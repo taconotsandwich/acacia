@@ -1,6 +1,6 @@
 use acacia_core::__private::collections::{HashMap, HashSet};
 use acacia_core::__private::sync::Mutex;
-use alloc::{collections::VecDeque, sync::Arc, vec, vec::Vec};
+use alloc::{collections::VecDeque, sync::Arc, vec::Vec};
 use core::alloc::Layout;
 use core::ops::Deref;
 use core::sync::atomic::{AtomicU32, Ordering};
@@ -19,6 +19,7 @@ use crate::change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentC
 use crate::column::{ColumnRegistration, OwnedColumn};
 use crate::component::Component;
 use crate::event::{Event, Events};
+use crate::id_map::IdMap;
 use crate::multi_instance::MultiInstanceMap;
 use crate::owned_value::OwnedValue;
 use crate::resource::{Resource, Resources};
@@ -57,7 +58,11 @@ impl ComponentRegistryMut<'_> {
         name: &'static str,
         removal_policy: RemovalPolicy,
     ) -> bool {
-        self.registry.add_required::<R>(component_id, name, removal_policy)
+        let added = self.registry.add_required::<R>(component_id, name, removal_policy);
+        if added {
+            self.archetypes.register_requirement(component_id);
+        }
+        added
     }
 
     /// Add a dynamically identified required component to a registration.
@@ -70,8 +75,13 @@ impl ComponentRegistryMut<'_> {
         default_fn: Option<RequiredDefaultFn>,
         removal_policy: RemovalPolicy,
     ) -> bool {
-        self.registry
-            .add_required_by_id(component_id, required_id, name, default_fn, removal_policy)
+        let added = self
+            .registry
+            .add_required_by_id(component_id, required_id, name, default_fn, removal_policy);
+        if added {
+            self.archetypes.register_requirement(component_id);
+        }
+        added
     }
 
     pub fn rebuild_required_by(&mut self) {
@@ -208,7 +218,7 @@ pub struct World {
     /// queue through `get_mut`.
     pending_reserved_releases: Mutex<Vec<Entity>>,
     /// Bidirectional Entity <-> EntityId (UUID) mapping.
-    entity_ids: HashMap<Entity, Uuid>,
+    entity_ids: IdMap<Entity, Uuid>,
     id_to_entity: HashMap<Uuid, Entity>,
     /// When an entity was last given an id.
     entity_ids_changed: ChangeCursor,
@@ -221,9 +231,9 @@ pub struct World {
     /// Event queues.
     events: Events,
     /// Hooks fired when a component is added to an entity.
-    on_add_hooks: HashMap<ComponentTypeId, Vec<ComponentHook>>,
+    on_add_hooks: IdMap<ComponentTypeId, Vec<ComponentHook>>,
     /// Hooks fired when a component is removed from an entity.
-    on_remove_hooks: HashMap<ComponentTypeId, Vec<ComponentHook>>,
+    on_remove_hooks: IdMap<ComponentTypeId, Vec<ComponentHook>>,
     deferred_component_hooks: Option<VecDeque<DeferredComponentHookBatch>>,
     /// Current hook dispatch depth (guards against infinite recursion).
     hook_depth: u32,
@@ -244,8 +254,9 @@ pub struct World {
     /// `Unmounted` event here too.
     despawn_observers: Vec<DespawnObserverFn>,
     /// Entities whose despawn observers are currently running. Prevents an
-    /// observer from dispatching the same entity's observers recursively.
-    despawn_in_progress: HashSet<Entity>,
+    /// observer from dispatching the same entity's observers recursively. Holds
+    /// one entity per nested despawn, so it is searched, not hashed.
+    despawn_in_progress: Vec<Entity>,
     /// Recent despawns, reported by [`iter_activity_changes`](Self::iter_activity_changes).
     despawn_log: activity::DespawnLog,
     /// Observers fired once per cloned entity at the end of

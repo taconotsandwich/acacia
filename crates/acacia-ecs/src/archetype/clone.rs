@@ -1,26 +1,25 @@
+use super::table::TableColumn;
 use super::*;
 
 impl ArchetypeTable {
     pub(super) fn clone_deep_with_registrations(
         &self,
-        registrations: &HashMap<ComponentTypeId, ColumnRegistration>,
+        registrations: &IdMap<ComponentTypeId, ColumnRegistration>,
     ) -> Self {
         let columns = self
-            .columns
+            .component_types
             .iter()
+            .zip(&self.columns)
             .map(|(type_id, column)| {
-                let column = column.borrow();
+                let values = column.cell.borrow();
                 let registration = registrations
                     .get(type_id)
                     .expect("stored component column has no registration");
-                (*type_id, ColumnCell::new(registration.clone_column(&column)))
+                TableColumn {
+                    cell: ColumnCell::new(registration.clone_column(&values)),
+                    changes: column.changes.clone_deep(),
+                }
             })
-            .collect();
-
-        let changes = self
-            .changes
-            .iter()
-            .map(|(type_id, trackers)| (*type_id, trackers.clone_deep()))
             .collect();
 
         Self {
@@ -29,9 +28,10 @@ impl ArchetypeTable {
             component_types: self.component_types.clone(),
             entities: self.entities.clone(),
             columns,
-            changes,
+            positions: self.positions.clone(),
             activity: self.activity.clone(),
             self_disabled: self.self_disabled,
+            in_hierarchy: self.in_hierarchy,
         }
     }
 }

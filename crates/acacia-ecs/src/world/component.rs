@@ -21,7 +21,7 @@ impl World {
 
         let type_id = ComponentTypeId::of::<T>();
         assert!(
-            self.component_registry.get(type_id).is_some(),
+            self.archetypes.registered_column(type_id).is_some(),
             "component type not registered"
         );
 
@@ -60,10 +60,11 @@ impl World {
             .map(|req| BoxedSource::new(req.type_id, (req.default_fn)()))
             .collect();
 
-        let mut all_new_types = Vec::with_capacity(1 + defaults.len());
-        all_new_types.push(type_id);
-        all_new_types.extend(defaults.iter().map(ComponentSource::type_id));
-        let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
+        // The primary first, then its requirements: also the order of the hooks.
+        let mut new_types: SmallVec<[ComponentTypeId; 8]> = SmallVec::new();
+        new_types.push(type_id);
+        new_types.extend(required.iter().map(|requirement| requirement.type_id));
+        let target_id = self.find_or_create_add_target(archetype_id, &new_types, true);
         let mut sources: SmallVec<[&mut dyn ComponentSource; 8]> = SmallVec::new();
         sources.push(source);
         sources.extend(defaults.iter_mut().map(|source| source as &mut dyn ComponentSource));
@@ -76,10 +77,7 @@ impl World {
             Some(self.resources.clock.next()),
         );
 
-        // Fire on_add hooks: primary first, then requirements.
-        let mut hook_types = vec![type_id];
-        hook_types.extend(required.iter().map(|req| req.type_id));
-        self.fire_on_add_hooks(entity, &hook_types);
+        self.fire_on_add_hooks(entity, &new_types);
     }
 
     /// Insert all values from one typed bundle with at most one archetype transition.
@@ -98,22 +96,23 @@ impl World {
         assert!(!sources.is_empty(), "bundle must not be empty");
         let source_types: SmallVec<[ComponentTypeId; 16]> = sources.iter().map(|source| source.type_id()).collect();
 
+        let mut has_requirements = false;
         for (index, &type_id) in source_types.iter().enumerate() {
             assert!(
                 !source_types[..index].contains(&type_id),
                 "bundle contains the same component type more than once"
             );
-            assert!(
-                self.component_registry.get(type_id).is_some(),
-                "component type not registered"
-            );
+            let registration = self.archetypes.registered_column(type_id);
+            assert!(registration.is_some(), "component type not registered");
+            has_requirements |= registration.is_some_and(|registration| registration.has_requirements);
         }
 
-        let old_types: Vec<ComponentTypeId> = self.archetypes.get(old_archetype_id).component_types().to_vec();
-        let mut present: SmallVec<[ComponentTypeId; 32]> = old_types.iter().copied().collect();
-        let mut new_types: SmallVec<[ComponentTypeId; 16]> = SmallVec::new();
+        // The entity's types, then the types this bundle adds in the order
+        // their hooks fire.
+        let mut present: SmallVec<[ComponentTypeId; 32]> =
+            SmallVec::from_slice(self.archetypes.get(old_archetype_id).component_types());
+        let old_len = present.len();
         let mut required_defaults: SmallVec<[ResolvedRequirement; 8]> = SmallVec::new();
-        let mut hook_types: SmallVec<[ComponentTypeId; 16]> = SmallVec::new();
 
         // Simulate the tuple's previous left-to-right insertion semantics while
         // only calculating storage once. An explicit value later in the bundle
@@ -122,31 +121,19 @@ impl World {
             if present.contains(&type_id) {
                 continue;
             }
-
             present.push(type_id);
-            new_types.push(type_id);
-            hook_types.push(type_id);
-
-            let has_requirements = self
-                .component_registry
-                .get(type_id)
-                .is_some_and(|info| !info.required_components.is_empty());
             if !has_requirements {
                 continue;
             }
-
-            let present_set: HashSet<ComponentTypeId> = present.iter().copied().collect();
-            let required = self.resolve_requirements_from_types(&present_set, type_id);
-            for requirement in required {
+            for requirement in self.resolve_requirements_from_types(&present, type_id) {
                 if present.contains(&requirement.type_id) {
                     continue;
                 }
                 present.push(requirement.type_id);
-                new_types.push(requirement.type_id);
-                hook_types.push(requirement.type_id);
                 required_defaults.push(requirement);
             }
         }
+        let (old_types, new_types) = present.split_at(old_len);
 
         // A bundle containing only existing component types is a set of
         // in-place overwrites and does not invalidate unrelated pointers.
@@ -166,7 +153,7 @@ impl World {
             for source in sources.iter_mut() {
                 source.drop_staged();
             }
-            return hook_types;
+            return SmallVec::new();
         }
 
         let change = self.resources.clock.next();
@@ -179,7 +166,7 @@ impl World {
             defaults.push(BoxedSource::new(requirement.type_id, (requirement.default_fn)()));
         }
 
-        let target_id = self.find_or_create_add_target(old_archetype_id, &new_types, false);
+        let target_id = self.find_or_create_add_target(old_archetype_id, new_types, false);
 
         // Replace existing values in place before the move. The move then
         // carries their original Added cursor and this new Changed cursor into
@@ -220,7 +207,7 @@ impl World {
             }
         }
 
-        hook_types
+        SmallVec::from_slice(new_types)
     }
 
     /// Finish a successful bulk bundle insertion after its source values have

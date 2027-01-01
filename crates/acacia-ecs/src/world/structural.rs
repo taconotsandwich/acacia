@@ -131,9 +131,8 @@ impl World {
         primary_type_id: ComponentTypeId,
     ) -> Vec<ResolvedRequirement> {
         let (archetype_id, _) = self.entity_location(entity).expect("entity is not alive");
-        let current_types = self.archetypes.get(archetype_id).component_types();
-        let present: HashSet<ComponentTypeId> = current_types.iter().copied().collect();
-        self.resolve_requirements_from_types(&present, primary_type_id)
+        let present = self.archetypes.get(archetype_id).component_types();
+        self.resolve_requirements_from_types(present, primary_type_id)
     }
 
     /// Resolve requirements against a prospective component set. This lets a
@@ -141,33 +140,40 @@ impl World {
     /// without moving the entity through intermediate archetypes.
     pub(super) fn resolve_requirements_from_types(
         &self,
-        present: &HashSet<ComponentTypeId>,
+        present: &[ComponentTypeId],
         primary_type_id: ComponentTypeId,
     ) -> Vec<ResolvedRequirement> {
-        let mut visited = present.clone();
-        visited.insert(primary_type_id);
+        if !self.archetypes.column_registration(primary_type_id).has_requirements {
+            return Vec::new();
+        }
+        let direct = &self
+            .component_registry
+            .get(primary_type_id)
+            .expect("a component with a requirement must be registered")
+            .required_components;
+        let mut visited: SmallVec<[ComponentTypeId; 32]> = SmallVec::from_slice(present);
+        visited.push(primary_type_id);
 
         let mut result = Vec::new();
         let mut queue = VecDeque::new();
 
         // Seed the stack with the primary's direct requirements.
-        if let Some(info) = self.component_registry.get(primary_type_id) {
-            for req in &info.required_components {
-                if let Some(default_fn) = req.default_fn.as_ref()
-                    && !visited.contains(&req.type_id)
-                {
-                    queue.push_back(ResolvedRequirement {
-                        type_id: req.type_id,
-                        default_fn: Arc::clone(default_fn),
-                    });
-                }
+        for req in direct {
+            if let Some(default_fn) = req.default_fn.as_ref()
+                && !visited.contains(&req.type_id)
+            {
+                queue.push_back(ResolvedRequirement {
+                    type_id: req.type_id,
+                    default_fn: Arc::clone(default_fn),
+                });
             }
         }
 
         while let Some(resolved) = queue.pop_front() {
-            if !visited.insert(resolved.type_id) {
+            if visited.contains(&resolved.type_id) {
                 continue;
             }
+            visited.push(resolved.type_id);
             result.push(resolved.clone());
 
             // Recursively add this type's requirements.
@@ -197,18 +203,19 @@ impl World {
         new_type_ids: &[ComponentTypeId],
         cache_primary_edge: bool,
     ) -> ArchetypeId {
-        let mut signature = new_type_ids.to_vec();
+        let primary = new_type_ids
+            .first()
+            .copied()
+            .expect("component add must include at least one type");
+        if cache_primary_edge && let Some(target) = self.archetypes.find_add_target(base_archetype_id, primary) {
+            return target;
+        }
+        let mut signature: SmallVec<[ComponentTypeId; 16]> = SmallVec::from_slice(new_type_ids);
         signature.sort_unstable();
         signature.dedup();
-        if cache_primary_edge {
-            let primary = new_type_ids
-                .first()
-                .copied()
-                .expect("component add must include at least one type");
-            if let Some(target) = self.archetypes.find_add_target(base_archetype_id, primary) {
-                return target;
-            }
-        } else if let Some(target) = self.archetypes.find_bundle_add_target(base_archetype_id, &signature) {
+        if !cache_primary_edge
+            && let Some(target) = self.archetypes.find_bundle_add_target(base_archetype_id, &signature)
+        {
             return target;
         }
 
@@ -223,14 +230,10 @@ impl World {
         let target = self.archetypes.get_or_insert(&all_type_ids);
 
         self.archetypes
-            .cache_bundle_add_edge(base_archetype_id, signature, target);
+            .cache_bundle_add_edge(base_archetype_id, signature.into_vec(), target);
 
         // Cache add edge for the primary component (first in new_type_ids).
         if cache_primary_edge {
-            let primary = new_type_ids
-                .first()
-                .copied()
-                .expect("component add must include at least one type");
             self.archetypes.cache_add_edge(base_archetype_id, primary, target);
         }
 
@@ -418,34 +421,17 @@ impl World {
 
     /// Fire on_add hooks for the given component types on an entity.
     pub(super) fn fire_on_add_hooks(&mut self, entity: Entity, type_ids: &[ComponentTypeId]) {
-        let hooks: Vec<HookFn> = type_ids
-            .iter()
-            .flat_map(|tid| {
-                self.on_add_hooks
-                    .get(tid)
-                    .into_iter()
-                    .flat_map(|hooks| hooks.iter().map(|hook| Arc::clone(&hook.callback)))
-            })
-            .collect();
+        let hooks = collect_hooks(&self.on_add_hooks, type_ids);
         self.queue_or_dispatch_component_hooks(entity, hooks);
     }
 
     /// Fire on_remove hooks for the given component types on an entity.
     pub(super) fn fire_on_remove_hooks(&mut self, entity: Entity, type_ids: &[ComponentTypeId]) {
-        let hooks: Vec<HookFn> = type_ids
-            .iter()
-            .flat_map(|tid| {
-                self.on_remove_hooks
-                    .get(tid)
-                    .into_iter()
-                    .flat_map(|hooks| hooks.iter().map(|hook| Arc::clone(&hook.callback)))
-            })
-            .collect();
-
+        let hooks = collect_hooks(&self.on_remove_hooks, type_ids);
         self.queue_or_dispatch_component_hooks(entity, hooks);
     }
 
-    fn queue_or_dispatch_component_hooks(&mut self, entity: Entity, callbacks: Vec<HookFn>) {
+    pub(super) fn queue_or_dispatch_component_hooks(&mut self, entity: Entity, callbacks: Vec<HookFn>) {
         if callbacks.is_empty() {
             return;
         }
@@ -470,4 +456,22 @@ impl World {
             resume_unwind(payload);
         }
     }
+}
+
+/// The callbacks of every hook on `type_ids`, in the order of the ids and then
+/// of registration.
+pub(super) fn collect_hooks(
+    hooks: &IdMap<ComponentTypeId, Vec<ComponentHook>>,
+    type_ids: &[ComponentTypeId],
+) -> Vec<HookFn> {
+    let mut callbacks = Vec::new();
+    if hooks.is_empty() {
+        return callbacks;
+    }
+    for type_id in type_ids {
+        if let Some(hooks) = hooks.get(type_id) {
+            callbacks.extend(hooks.iter().map(|hook| Arc::clone(&hook.callback)));
+        }
+    }
+    callbacks
 }

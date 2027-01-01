@@ -146,3 +146,31 @@ fn a_column_nothing_wrote_has_no_candidate_chunk() {
     };
     assert_eq!([chunks(1), chunks(3), chunks(4)], [2, 2, 0]);
 }
+
+#[test]
+fn a_chunk_that_empties_leaves_no_summary_to_the_rows_that_refill_it() {
+    let row = |cursor| RowChange {
+        added: ChangeCursor(cursor),
+        changed: ChangeCursor(cursor),
+    };
+    let mut trackers = ComponentChangeTrackers::new();
+    for _ in 0..CHANGE_CHUNK_ROWS {
+        trackers.push(row(1));
+    }
+    trackers.push(row(8));
+    trackers.push(row(8));
+
+    let read = ChangeRead::new(ChangeCursor(1), ChangeCursor(9));
+    trackers.swap_remove(CHANGE_CHUNK_ROWS + 1);
+    assert!(trackers.added_chunk_may_match(1, read) && trackers.changed_chunk_may_match(1, read));
+    trackers.swap_remove(CHANGE_CHUNK_ROWS);
+    trackers.push(row(1));
+    assert!(!trackers.added_chunk_may_match(1, read) && !trackers.changed_chunk_may_match(1, read));
+
+    trackers.push(row(8));
+    trackers.swap_remove(0);
+    assert!(
+        trackers.added_chunk_may_match(0, read) && trackers.changed_chunk_may_match(0, read),
+        "a row moved into a chunk brings its stamps"
+    );
+}

@@ -202,8 +202,8 @@ impl World {
             component_registry: self.component_registry.clone(),
             resources: Resources::from_cursor(self.change_cursor()),
             events: Events::new(),
-            on_add_hooks: HashMap::new(),
-            on_remove_hooks: HashMap::new(),
+            on_add_hooks: IdMap::default(),
+            on_remove_hooks: IdMap::default(),
             deferred_component_hooks: None,
             hook_depth: 0,
             transform_2d_changes: self.transform_2d_changes,
@@ -213,7 +213,7 @@ impl World {
             // Observers are runtime wiring (like hooks), not entity data; a
             // snapshot starts with none and is re-wired by its owner if needed.
             despawn_observers: Vec::new(),
-            despawn_in_progress: HashSet::new(),
+            despawn_in_progress: Vec::new(),
             despawn_log: activity::DespawnLog::default(),
             clone_observers: Vec::new(),
             keyed_clone_observers: HashSet::new(),

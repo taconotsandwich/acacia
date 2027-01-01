@@ -14,15 +14,15 @@ impl World {
             alive_count: 0,
             next_index: AtomicU32::new(0),
             pending_reserved_releases: Mutex::new(Vec::new()),
-            entity_ids: HashMap::new(),
+            entity_ids: IdMap::default(),
             id_to_entity: HashMap::new(),
             entity_ids_changed: ChangeCursor::START,
             archetypes,
             component_registry: ComponentRegistry::new(),
             resources: Resources::new(),
             events: Events::new(),
-            on_add_hooks: HashMap::new(),
-            on_remove_hooks: HashMap::new(),
+            on_add_hooks: IdMap::default(),
+            on_remove_hooks: IdMap::default(),
             deferred_component_hooks: None,
             hook_depth: 0,
             transform_2d_changes: ChangeReader::from_start(),
@@ -30,7 +30,7 @@ impl World {
             delayed_destroys: Vec::new(),
             multi_instance_map: MultiInstanceMap::new(),
             despawn_observers: Vec::new(),
-            despawn_in_progress: HashSet::new(),
+            despawn_in_progress: Vec::new(),
             despawn_log: activity::DespawnLog::default(),
             clone_observers: Vec::new(),
             keyed_clone_observers: HashSet::new(),
@@ -114,11 +114,14 @@ impl World {
         if !self.is_alive(entity) {
             return false;
         }
-        if !self.despawn_in_progress.insert(entity) {
+        if self.is_despawning(entity) {
             return false;
         }
+        self.despawn_in_progress.push(entity);
         let result = catch_unwind(AssertUnwindSafe(|| self.despawn_marked(entity)));
-        self.despawn_in_progress.remove(&entity);
+        if let Some(position) = self.despawn_in_progress.iter().rposition(|marked| *marked == entity) {
+            self.despawn_in_progress.swap_remove(position);
+        }
         match result {
             Ok(despawned) => despawned,
             Err(payload) => resume_unwind(payload),
@@ -142,33 +145,30 @@ impl World {
             return true;
         }
 
-        self.cleanup_hierarchy_references_for_despawn(entity);
+        let (archetype_id, _) = self.entity_location(entity).expect("entity liveness checked above");
+        if self.archetypes.get(archetype_id).in_hierarchy() {
+            self.cleanup_hierarchy_references_for_despawn(entity);
+        }
 
         let meta = self.entities[entity.index() as usize];
         let archetype_id = meta.archetype_id;
         let row = meta.row;
 
-        // Collect component types before removal so we can fire hooks after.
-        let component_types = if row != u32::MAX {
-            self.archetypes.get(archetype_id).component_types().to_vec()
-        } else {
-            Vec::new()
-        };
-
         // Fire on_remove hooks for multi-instance extras BEFORE cleanup.
         // This ensures hook_ids can still resolve base types.
         let extra_base_types = self.multi_instance_map.entity_base_types(entity).to_vec();
+        let mut first_panic = None;
         if !extra_base_types.is_empty() {
             self.fire_on_remove_hooks(entity, &extra_base_types);
-        }
 
-        // Clean up multi-instance side-table (drops extra instance data).
-        // Preserve a destructor panic while still completing base-row removal
-        // and entity metadata finalization below.
-        let extra_cleanup = catch_unwind(AssertUnwindSafe(|| {
-            self.multi_instance_map.remove_entity(entity);
-        }));
-        let mut first_panic = extra_cleanup.err();
+            // Clean up multi-instance side-table (drops extra instance data).
+            // Preserve a destructor panic while still completing base-row
+            // removal and entity metadata finalization below.
+            let extra_cleanup = catch_unwind(AssertUnwindSafe(|| {
+                self.multi_instance_map.remove_entity(entity);
+            }));
+            first_panic = extra_cleanup.err();
+        }
 
         // If the entity was reserved but not yet flushed (sentinel row),
         // skip the archetype swap-remove -- it was never inserted.
@@ -224,8 +224,10 @@ impl World {
 
         // Fire on_remove hooks AFTER the swap-remove. The entity's component
         // data is no longer accessible -- this is intentional.
-        if !component_types.is_empty() {
-            self.fire_on_remove_hooks(entity, &component_types);
+        if row != u32::MAX {
+            let component_types = self.archetypes.get(archetype_id).component_types();
+            let hooks = structural::collect_hooks(&self.on_remove_hooks, component_types);
+            self.queue_or_dispatch_component_hooks(entity, hooks);
         }
 
         true
@@ -344,9 +346,9 @@ impl World {
     /// [`Component::CLONE`] declaration decides what a clone does with it.
     pub fn register_component<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
         let type_id = ComponentTypeId::of::<T>();
-        if let Some(info) = self.component_registry.get(type_id) {
+        if let Some(registration) = self.archetypes.registered_column(type_id) {
             assert!(
-                !info.byte_accessible,
+                !registration.is_raw(),
                 "typed component registration collided with a dynamic component"
             );
             return type_id;

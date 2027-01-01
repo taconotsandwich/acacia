@@ -22,8 +22,13 @@ pub(crate) struct TypedSource<T> {
 
 impl<T: Send + Sync + 'static> TypedSource<T> {
     pub(crate) fn new(value: T) -> Self {
+        Self::with_id(ComponentTypeId::of::<T>(), value)
+    }
+
+    /// [`new`](Self::new) for a caller that holds the id of `T`.
+    pub(crate) fn with_id(type_id: ComponentTypeId, value: T) -> Self {
         Self {
-            type_id: ComponentTypeId::of::<T>(),
+            type_id,
             value: Some(value),
         }
     }

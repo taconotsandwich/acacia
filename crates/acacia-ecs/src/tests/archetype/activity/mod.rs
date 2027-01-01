@@ -119,3 +119,24 @@ fn the_track_summary_follows_the_latest_flip_of_each_kind() {
     assert!(activity.deactivated_may_match(after(first)));
     assert!(!activity.deactivated_may_match(after(second)));
 }
+
+#[test]
+fn a_chunk_that_empties_leaves_no_summary_to_the_rows_that_refill_it() {
+    let [fresh] = cursors(1)[..] else { unreachable!() };
+    let read = ChangeRead::new(ChangeCursor::START, fresh);
+    let stamped = RowActivation {
+        activated: fresh,
+        deactivated: fresh,
+    };
+    let mut activity = filled(64, |_| false);
+    activity.push(true, stamped);
+    activity.push(true, stamped);
+
+    activity.swap_remove(65);
+    assert!(activity.activated_chunk_may_match(1, read) && activity.deactivated_chunk_may_match(1, read));
+    assert!(activity.chunk_any_inactive(1));
+    activity.swap_remove(64);
+    activity.push(false, RowActivation::default());
+    assert!(!activity.activated_chunk_may_match(1, read) && !activity.deactivated_chunk_may_match(1, read));
+    assert!(!activity.chunk_any_inactive(1));
+}

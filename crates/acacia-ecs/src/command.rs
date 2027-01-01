@@ -414,8 +414,10 @@ macro_rules! impl_bundle_tuple {
     ($($idx:tt : $name:ident),+) => {
         impl<$($name: Component + Send + Sync),+> Bundle for ($($name,)+) {
             fn apply(self, entity: Entity, world: &mut World) {
-                $(world.register_component::<$name>($name::name());)+
-                let mut sources = ($(crate::column::TypedSource::new(self.$idx),)+);
+                let mut sources = ($({
+                    let type_id = world.register_component::<$name>($name::name());
+                    crate::column::TypedSource::with_id(type_id, self.$idx)
+                },)+);
                 let mut refs = [
                     $(&mut sources.$idx as &mut dyn crate::column::ComponentSource),+
                 ];

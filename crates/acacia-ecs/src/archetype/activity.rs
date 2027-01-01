@@ -44,7 +44,10 @@ impl ActivityBits {
             self.chunk_max.push(RowActivation::default());
         }
         self.activation.push(activation);
-        self.set_bit(row, inactive);
+        // A bit past the last row is clear.
+        if inactive {
+            self.set_bit(row, true);
+        }
         self.raise_chunk_max(row, activation);
     }
 
@@ -57,9 +60,10 @@ impl ActivityBits {
             self.set_bit(row, moved_bit);
             self.raise_chunk_max(row, self.activation[row]);
         }
-        let words = last.div_ceil(WORD_BITS);
-        self.inactive.truncate(words);
-        self.chunk_max.truncate(words);
+        if last.is_multiple_of(WORD_BITS) {
+            self.inactive.pop();
+            self.chunk_max.pop();
+        }
     }
 
     pub(crate) fn inactive(&self, row: usize) -> bool {
@@ -159,6 +163,9 @@ impl ActivityBits {
     }
 
     fn raise_chunk_max(&mut self, row: usize, activation: RowActivation) {
+        if activation == RowActivation::default() {
+            return;
+        }
         for max in [&mut self.chunk_max[row / WORD_BITS], &mut self.max] {
             max.activated = max.activated.max(activation.activated);
             max.deactivated = max.deactivated.max(activation.deactivated);

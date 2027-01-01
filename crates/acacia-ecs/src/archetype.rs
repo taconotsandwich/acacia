@@ -5,6 +5,7 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
 use crate::change_detection::{ChangeCursor, RowChange};
 use crate::column::{ColumnCell, ColumnRegistration};
+use crate::id_map::IdMap;
 
 // ---------------------------------------------------------------------------
 // Archetypes
@@ -14,21 +15,21 @@ use crate::column::{ColumnCell, ColumnRegistration};
 /// graph edges and identity lookups.
 pub struct Archetypes {
     tables: Vec<ArchetypeTable>,
-    column_registrations: HashMap<ComponentTypeId, ColumnRegistration>,
+    column_registrations: IdMap<ComponentTypeId, ColumnRegistration>,
     /// Identity map: sorted component-type set -> archetype id.
     by_components: HashMap<Vec<ComponentTypeId>, ArchetypeId>,
     /// Graph edge cache for component additions:
     /// (source archetype, added component type) -> target archetype.
-    add_edges: HashMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
+    add_edges: IdMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
     /// Graph edges for multi-component insertions, grouped by source so a
     /// canonical component slice can be borrowed for allocation-free lookup.
-    bundle_add_edges: HashMap<ArchetypeId, HashMap<Vec<ComponentTypeId>, ArchetypeId>>,
+    bundle_add_edges: IdMap<ArchetypeId, IdMap<Vec<ComponentTypeId>, ArchetypeId>>,
     /// Graph edge cache for component removals:
     /// (source archetype, removed component type) -> target archetype.
-    remove_edges: HashMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
+    remove_edges: IdMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
     /// Graph edges for multi-component removals, grouped by source so a
     /// canonical component slice can be borrowed for allocation-free lookup.
-    bundle_remove_edges: HashMap<ArchetypeId, HashMap<Vec<ComponentTypeId>, ArchetypeId>>,
+    bundle_remove_edges: IdMap<ArchetypeId, IdMap<Vec<ComponentTypeId>, ArchetypeId>>,
     /// Stable-id-ordered archetypes that currently contain at least one row.
     active_ids: Vec<ArchetypeId>,
     /// Monotonically increasing counter bumped whenever a new archetype is created.
@@ -39,7 +40,7 @@ impl Archetypes {
     /// Create the `Archetypes` collection with the mandatory empty archetype
     /// pre-inserted at index 0 (`ArchetypeId::EMPTY`).
     pub fn new() -> Self {
-        let column_registrations = HashMap::new();
+        let column_registrations = IdMap::default();
         let empty_table = ArchetypeTable::new(ArchetypeId::EMPTY, &[], &column_registrations);
         let mut by_components = HashMap::new();
         by_components.insert(Vec::new(), ArchetypeId::EMPTY);
@@ -48,10 +49,10 @@ impl Archetypes {
             tables: vec![empty_table],
             column_registrations,
             by_components,
-            add_edges: HashMap::new(),
-            bundle_add_edges: HashMap::new(),
-            remove_edges: HashMap::new(),
-            bundle_remove_edges: HashMap::new(),
+            add_edges: IdMap::default(),
+            bundle_add_edges: IdMap::default(),
+            remove_edges: IdMap::default(),
+            bundle_remove_edges: IdMap::default(),
             active_ids: Vec::new(),
             generation: 0,
         }
@@ -119,6 +120,16 @@ impl Archetypes {
         self.column_registrations.insert(type_id, registration);
     }
 
+    /// What `type_id` was registered with, or `None` before its registration.
+    /// The component registry holds the same types: every registration goes
+    /// through [`World::register_component`](crate::World::register_component)
+    /// or [`ComponentRegistryMut`](crate::world::ComponentRegistryMut), which
+    /// write both.
+    #[inline]
+    pub(crate) fn registered_column(&self, type_id: ComponentTypeId) -> Option<&ColumnRegistration> {
+        self.column_registrations.get(&type_id)
+    }
+
     pub(crate) fn register_enablement(&mut self, type_id: ComponentTypeId) {
         self.column_registrations
             .get_mut(&type_id)
@@ -129,6 +140,13 @@ impl Archetypes {
                 table.enableable.push(type_id);
             }
         }
+    }
+
+    pub(crate) fn register_requirement(&mut self, type_id: ComponentTypeId) {
+        self.column_registrations
+            .get_mut(&type_id)
+            .expect("a component with a requirement must be registered")
+            .has_requirements = true;
     }
 
     pub(crate) fn column_registration(&self, type_id: ComponentTypeId) -> &ColumnRegistration {

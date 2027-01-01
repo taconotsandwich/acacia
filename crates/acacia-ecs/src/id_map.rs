@@ -25,6 +25,11 @@ impl Hasher for IdHasher {
     }
 
     #[inline]
+    fn write_u32(&mut self, value: u32) {
+        self.write_u64(u64::from(value));
+    }
+
+    #[inline]
     fn write_u64(&mut self, value: u64) {
         self.0 = (self.0 ^ value).wrapping_mul(MULTIPLIER);
     }
