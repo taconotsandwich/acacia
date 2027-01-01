@@ -1,4 +1,5 @@
 use crate::ffi_types::{FfiAudioOnsetEvent, FfiAudioOnsetSnapshot};
+#[cfg(feature = "analysis")]
 use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;

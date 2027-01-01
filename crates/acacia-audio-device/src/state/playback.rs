@@ -2,6 +2,7 @@ use super::AudioState;
 use crate::state::source_tracking::AudioSourceTrackingInternal as _;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
+#[cfg(feature = "convolution")]
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;

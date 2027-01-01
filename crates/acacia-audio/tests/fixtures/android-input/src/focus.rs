@@ -153,7 +153,7 @@ pub(super) fn check(
     change(env, 1, true)?;
     state(clock, ResumeRequired)?;
     clock
-        .0
+        .dsp()
         .resume_session()
         .map_err(|error| error.to_string())?;
     state(clock, Active)?;

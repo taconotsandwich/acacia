@@ -117,7 +117,7 @@ fn hdr_rejects_invalid_data() {
 
 #[test]
 fn rooms_refuse_invalid_data_and_keep_what_they_had() {
-    let cases: [(fn(&mut AudioRoom) -> Result<(), AudioError>, &str); 4] = [
+    let cases: Refusals<AudioRoom, 4> = [
         (|room| room.set_name(""), "name"),
         (|room| room.set_room_tone(Some(String::new())), "room_tone"),
         (|room| room.set_room_tone_volume(f32::NAN), "room_tone_volume"),
@@ -149,7 +149,7 @@ fn rooms_report_their_assets() {
 #[test]
 fn portals_refuse_invalid_data_and_keep_what_they_had() {
     portal().validate().unwrap();
-    let cases: [(fn(&mut AudioPortal) -> Result<(), AudioError>, &str); 3] = [
+    let cases: Refusals<AudioPortal, 3> = [
         (|portal| portal.set_name(""), "name"),
         (|portal| portal.set_front_room(Some(String::new())), "front_room"),
         (|portal| portal.set_openness(1.5), "openness"),

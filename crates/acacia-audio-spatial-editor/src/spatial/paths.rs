@@ -78,18 +78,18 @@ fn optional(text: &str) -> Option<String> {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn authored_room(fields: &Fields) -> Result<AudioRoom, AudioError> {
-    Ok(AudioRoom::default()
+    AudioRoom::default()
         .with_name(fields.text("Name").to_owned())?
-        .with_wall_material(optional(fields.text("WallMaterial")))?)
+        .with_wall_material(optional(fields.text("WallMaterial")))
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn authored_portal(fields: &Fields) -> Result<AudioPortal, AudioError> {
-    Ok(AudioPortal::default()
+    AudioPortal::default()
         .with_name(fields.text("Name").to_owned())?
         .with_front_room(optional(fields.text("FrontRoom")))?
         .with_back_room(optional(fields.text("BackRoom")))?
-        .with_openness(fields.scalar("Openness"))?)
+        .with_openness(fields.scalar("Openness"))
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

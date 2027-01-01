@@ -115,7 +115,7 @@ fn a_material_saved_here_is_what_the_walls_pass_and_the_bounces_keep() {
         let snapshot = snapshot_of(editor);
         let node = snapshot.nodes.iter().find(|node| node.id == hall).unwrap();
         let room = AudioRoom::decode_component(&node.components[ROOM]).unwrap();
-        room.wall_material.as_deref() == Some(BRICK)
+        room.wall_material() == Some(BRICK)
     });
 
     // Through the wall, the saved transmission on the voice's way out.

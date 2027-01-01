@@ -1,3 +1,4 @@
+#[cfg(feature = "analysis")]
 use acacia_audio_core::engine::RawId as _;
 #[cfg(feature = "analysis")]
 use std::cell::RefCell;

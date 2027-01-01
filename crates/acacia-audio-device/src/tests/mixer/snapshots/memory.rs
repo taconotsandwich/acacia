@@ -1,7 +1,7 @@
+#[cfg(test)]
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioMemoryCategory;
-#[cfg(test)]
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioError, AudioMemory};
 #[cfg(test)]

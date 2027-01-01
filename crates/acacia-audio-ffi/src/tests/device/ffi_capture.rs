@@ -2,6 +2,7 @@
 //! hand, the way the render thread feeds it, so every test knows exactly
 //! what reached the file.
 
+#[cfg(feature = "wav")]
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 #[cfg(feature = "wav")]

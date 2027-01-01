@@ -150,7 +150,8 @@ impl Played {
             }
             if let Some(stored) = node.components.get(ROOM) {
                 let mut room = AudioRoom::decode_component(stored).unwrap();
-                room.wall_material = room.wall_material.map(|reference| in_bank(&reference, bank));
+                let material = room.wall_material().map(|reference| in_bank(reference, bank));
+                room.set_wall_material(material).unwrap();
                 world.add_component(entity, room);
             }
             if let Some(stored) = node.components.get(PORTAL) {

@@ -1,9 +1,9 @@
 //! A bus's analyzers, started by a live edit and read back from the inspection
 //! the way a client reads it: over the session, through JSON.
 
+#[cfg(feature = "analysis")]
 use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow};
 use acacia_audio_clock::AudioFade;
-#[cfg(feature = "analysis")]
 use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};

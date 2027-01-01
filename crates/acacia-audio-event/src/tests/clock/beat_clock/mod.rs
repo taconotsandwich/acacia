@@ -81,7 +81,7 @@ fn audio_plugin_registers_a_beat_clock_using_the_audio_clock() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(crate::AudioPlugin::without_output());
 
-    let dsp_clock = Arc::clone(&app.world.resource::<acacia_audio_clock::AudioClock>().dsp());
+    let dsp_clock = Arc::clone(app.world.resource::<acacia_audio_clock::AudioClock>().dsp());
     dsp_clock.advance(24_000);
 
     let beat_clock = app.world.resource::<BeatClock>();

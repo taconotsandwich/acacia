@@ -1,3 +1,4 @@
+#[cfg(feature = "dimension-3d")]
 use crate::state::AudioState;
 use crate::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use crate::state::{AudioSourceDomain, AudioSourceKey};

@@ -116,7 +116,7 @@ pub fn start_capture(
         .map_err(|_| JsValue::from_str("expected echo, noise, and gain processing modes"))?;
     SESSION.with_borrow_mut(|slot| {
         let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
-        let clock = AudioClock::from_dsp(Arc::clone(&session.app.world.resource::<AudioClock>().dsp()));
+        let clock = AudioClock::from_dsp(Arc::clone(session.app.world.resource::<AudioClock>().dsp()));
         let memory =
             acacia_audio::engine::AudioState::of(&session.app.world.resource::<acacia_audio::Audio>()).memory();
         let options = AudioInputOptions {
@@ -281,7 +281,8 @@ pub fn status() -> String {
             return "{\"alive\":false}".to_string();
         };
         let input = session.input.as_ref();
-        let clock = &session.app.world.resource::<AudioClock>().dsp();
+        let clock = session.app.world.resource::<AudioClock>();
+        let clock = clock.dsp();
         let format = input.and_then(AudioInputSession::format).map_or_else(
             || "null".to_string(),
             |format| {

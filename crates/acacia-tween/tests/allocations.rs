@@ -1,6 +1,5 @@
 #[path = "support/outcomes.rs"]
 mod outcomes;
-use acacia_audio::engine::AudioClipInternal;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::world::World;
 use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
@@ -87,7 +86,10 @@ fn a_one_shot_sequence_starts_on_the_storage_of_the_last_one() {
 #[cfg(feature = "audio")]
 #[test]
 fn audio_target_updates_and_completion_allocate_nothing() {
-    use acacia_audio::{AudioClip, AudioMixerSettings, AudioPlayOptions, engine::AudioState};
+    use acacia_audio::{
+        AudioClip, AudioMixerSettings, AudioPlayOptions,
+        engine::{AudioClipInternal as _, AudioState},
+    };
     use acacia_tween::{TweenClip, TweenTarget};
     let mut world = World::new();
     let (sender, receiver) = crossbeam_channel::bounded(4096);

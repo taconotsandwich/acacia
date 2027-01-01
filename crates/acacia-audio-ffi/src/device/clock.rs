@@ -242,7 +242,7 @@ pub fn ffi_quantization(value: Quantization) -> FfiAudioQuantization {
 }
 
 fn read_dsp<T>(operation: impl FnOnce(&DspClock) -> T) -> Result<T, StatusCode> {
-    read_resource::<AudioClock, _>(|clock| operation(&clock.dsp())).inspect_err(|_| {
+    read_resource::<AudioClock, _>(|clock| operation(clock.dsp())).inspect_err(|_| {
         set_last_error("AudioClock resource or world not found");
     })
 }

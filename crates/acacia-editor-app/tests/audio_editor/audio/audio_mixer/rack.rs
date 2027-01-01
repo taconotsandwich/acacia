@@ -3,6 +3,7 @@
 //! editor does not know stays on disk.
 
 use acacia_audio::engine::AudioClipInternal;
+use acacia_audio::engine::AudioEffectInternal as _;
 use acacia_audio::engine::AudioMixerInternal as _;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -10,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use acacia_audio::{
-    Audio, AudioClip, AudioEffectConfig, AudioEffectParameterInfo, AudioInspection, AudioLiveEdit, AudioMixer,
-    AudioPlayOptions, AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioSpeakerLayout,
+    Audio, AudioClip, AudioEffect, AudioEffectConfig, AudioEffectParameterInfo, AudioInspection, AudioLiveEdit,
+    AudioMixer, AudioPlayOptions, AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioSpeakerLayout,
     engine::AudioState,
 };
 use acacia_audio_mixer::processor::registry::{AudioProcessorId, AudioProcessorKind};
@@ -337,7 +338,8 @@ impl Game {
     fn replace_effect(&self) {
         let mut mix = self.mix.lock().unwrap();
         let bus = mix.buses.iter_mut().find(|bus| bus.path == "Music").unwrap();
-        bus.effects[0].handle.generation += 1;
+        let handle = &mut bus.effects[0].handle;
+        *handle = AudioEffect::from_parts(handle.target_kind(), handle.slot(), handle.generation() + 1);
     }
 
     fn register(&self, processors: AudioProcessorsInspection) {

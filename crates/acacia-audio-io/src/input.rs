@@ -318,7 +318,7 @@ impl AudioInput {
             let (reader, device) = microphone.open(options, memory)?;
             return Ok((None, reader, device));
         }
-        let opened = backend::open(options, Arc::clone(&clock.dsp()), sample_rate, memory)?;
+        let opened = backend::open(options, Arc::clone(clock.dsp()), sample_rate, memory)?;
         Ok((Some(opened.owner), opened.reader, opened.device))
     }
 

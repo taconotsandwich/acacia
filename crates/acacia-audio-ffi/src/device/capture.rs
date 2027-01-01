@@ -2,6 +2,7 @@
 //! `AudioMixer`.
 
 use crate::ffi_types::FfiAudioCaptureStatus;
+#[cfg(feature = "wav")]
 use acacia_audio_core::engine::RawId as _;
 #[cfg(feature = "wav")]
 use acacia_ffi_abi as abi;

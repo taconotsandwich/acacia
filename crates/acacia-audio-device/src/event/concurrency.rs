@@ -113,6 +113,9 @@ impl SharedConcurrency {
     }
 }
 
+/// The group and the owner an admission is counted under.
+type HistoryKey = (u64, Option<acacia_audio_core::AudioOwnerId>);
+
 pub struct Concurrency {
     pub decisions: super::notices::Notices,
     pub rejected: u64,
@@ -123,7 +126,7 @@ pub struct Concurrency {
     pub members: Table<AudioConcurrencyPlayback, Member>,
     pub forced_stops: Table<AudioConcurrencyPlayback, AudioFade>,
     pub(super) ducking_scratch: acacia_audio_core::memory::vector::DspVec<super::ducking::DuckCandidate>,
-    history: Table<(u64, Option<acacia_audio_core::AudioOwnerId>), u64>,
+    history: Table<HistoryKey, u64>,
     next_group: u64,
     memory: acacia_audio_core::AudioMemory,
     _storage: acacia_audio_core::memory::MemoryReservation,

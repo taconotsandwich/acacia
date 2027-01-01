@@ -35,7 +35,7 @@ fn main() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
     let clock = AudioClock::from_dsp(Arc::clone(
-        &app.world
+        app.world
             .get_resource::<AudioClock>()
             .expect("the audio plugin registers its clock")
             .dsp(),

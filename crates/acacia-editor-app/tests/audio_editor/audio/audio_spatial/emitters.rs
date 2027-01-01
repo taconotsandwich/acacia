@@ -151,8 +151,8 @@ fn positions_and_mode_reach_the_runtime_as_authored() {
         }
     });
     let decoded = <MultiPositionEmitter as acacia_node::NodeComponent>::decode_component(&stored).unwrap();
-    assert_eq!(decoded.mode, MultiPositionMode::MultiSource);
-    let positions: Vec<Vec3> = decoded.positions.iter().map(|at| at.to_array()).collect();
+    assert_eq!(decoded.mode(), MultiPositionMode::MultiSource);
+    let positions: Vec<Vec3> = decoded.positions().iter().map(|at| at.to_array()).collect();
     assert_eq!(positions, [[0.0, 2.0, 0.0], [0.0, 0.0, 3.0]]);
     assert!(decoded.validate().is_ok());
 

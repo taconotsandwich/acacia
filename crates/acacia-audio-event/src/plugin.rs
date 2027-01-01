@@ -307,7 +307,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     if let Some(clock) = app
         .world
         .get_resource::<AudioClock>()
-        .map(|audio_clock| Arc::clone(&audio_clock.dsp()))
+        .map(|audio_clock| Arc::clone(audio_clock.dsp()))
     {
         let needs_beat_clock = app
             .world

@@ -2,6 +2,7 @@
 //! `AudioInputSession::start_file_recording`.
 
 use crate::ffi_types::{FfiAudioFileRecordingStatus, FfiAudioPcmFormat};
+#[cfg(feature = "wav")]
 use acacia_audio_core::engine::RawId as _;
 #[cfg(feature = "wav")]
 use acacia_ffi_abi as abi;

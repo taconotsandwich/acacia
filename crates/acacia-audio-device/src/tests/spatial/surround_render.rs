@@ -41,7 +41,7 @@ impl Harness {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    spatializer: named.then(|| acacia_audio_spatial::AudioSpatializer::PANNING),
+                    spatializer: named.then_some(acacia_audio_spatial::AudioSpatializer::PANNING),
                     ..Default::default()
                 },
             )

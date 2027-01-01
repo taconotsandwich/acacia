@@ -3,6 +3,7 @@
 
 use super::game::{Game, editor};
 use crate::*;
+use acacia_audio::engine::RawId as _;
 
 const WINDOW: &str = "acacia-audio.profiler";
 const STATUS: &str = "profiler-status";
@@ -19,7 +20,7 @@ fn the_window_reads_a_game_and_follows_a_voice_until_it_goes() {
     let game = Game::start(editor.project.path());
     let voice = game.borrow_mut().tone(1000.0, 0.5);
     editor.enter_play();
-    let row = format!("Voice {} on Master", voice.0);
+    let row = format!("Voice {} on Master", voice.raw());
     editor.settle("the game is live with its voice", |editor| {
         game.borrow_mut().frame();
         editor.shown(STATUS).contains("Live.") && editor.shown("profiler-voices").contains(&row)
@@ -31,7 +32,7 @@ fn the_window_reads_a_game_and_follows_a_voice_until_it_goes() {
     assert!(editor.shown("profiler-trouble").contains("Output starved: "));
     assert_eq!(editor.shown("profiler-events"), "The game runs no events.");
 
-    editor.type_into("profiler-follow", &voice.0.to_string());
+    editor.type_into("profiler-follow", &voice.raw().to_string());
     editor.settle("the box follows the voice", |editor| {
         game.borrow_mut().frame();
         editor.shown(FOLLOWED).starts_with(&row)

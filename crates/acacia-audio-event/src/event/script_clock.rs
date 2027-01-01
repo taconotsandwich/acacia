@@ -106,7 +106,7 @@ fn read_output<R>(ctx: &ScriptCtx<'_>, read: impl FnOnce(&acacia_audio_clock::Ds
     let clock = ctx
         .resource::<AudioClock>()
         .ok_or_else(|| AudioError::InvalidEvent("AudioClock resource is not installed".into()))?;
-    Ok(read(&clock.dsp()))
+    Ok(read(clock.dsp()))
 }
 
 /// Keep the beat `beat` picks as a time that follows the tempo.

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::automation::control::AudioAutomationTargetInternal;
+#[cfg(feature = "convolution")]
 use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_voice::{
     voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulation,

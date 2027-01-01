@@ -13,9 +13,9 @@ pub struct AdmissionUndo {
     pub(super) id: AudioConcurrencyPlayback,
     order: u64,
     pub(super) victims: DspVec<(AudioConcurrencyPlayback, Member)>,
-    history: DspVec<((u64, Option<acacia_audio_core::AudioOwnerId>), Option<u64>)>,
+    history: DspVec<(HistoryKey, Option<u64>)>,
     members_storage: Option<Table<AudioConcurrencyPlayback, Member>>,
-    history_storage: Option<Table<(u64, Option<acacia_audio_core::AudioOwnerId>), u64>>,
+    history_storage: Option<Table<HistoryKey, u64>>,
     stops_storage: Option<Table<AudioConcurrencyPlayback, AudioFade>>,
     ducking_storage: Option<DspVec<super::super::ducking::DuckCandidate>>,
 }

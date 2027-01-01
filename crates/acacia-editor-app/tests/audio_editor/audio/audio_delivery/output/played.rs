@@ -11,7 +11,8 @@ use std::path::Path;
 use acacia_app::App;
 use acacia_audio::{
     AmbisonicOrder, Audio, AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlacement,
-    AudioPlayOptions, AudioPlugin, AudioSpeakerLayout, AudioVoiceId, HapticMotors, HrtfSpatializer, engine::AudioState,
+    AudioPlayOptions, AudioPlugin, AudioPriority, AudioSpeakerLayout, AudioVoiceId, HapticMotors, HrtfSpatializer,
+    engine::AudioState,
 };
 use acacia_loader::AssetLoaderPlugin;
 use glam::Vec3;
@@ -132,10 +133,10 @@ impl HrtfSpatializer for Marked {
 }
 
 /// The three placed voices: their levels, priorities and places.
-const PLACED: [(f32, u8, [f32; 3]); 3] = [
-    (0.25, 10, [-2.0, 0.0, 1.0]),
-    (0.5, 200, [2.0, 0.0, 1.0]),
-    (0.125, 100, [0.5, 1.0, -1.0]),
+const PLACED: [(f32, AudioPriority, [f32; 3]); 3] = [
+    (0.25, AudioPriority::new(10), [-2.0, 0.0, 1.0]),
+    (0.5, AudioPriority::new(200), [2.0, 0.0, 1.0]),
+    (0.125, AudioPriority::new(100), [0.5, 1.0, -1.0]),
 ];
 
 /// A booted engine whose default spatializer is marked, so the samples say which

@@ -122,9 +122,9 @@ fn harmonics_obey_the_addition_theorem_through_fifth_order() {
 fn no_value_or_file_holds_an_order_that_does_not_exist() {
     for bad in [0, 6, 9] {
         assert!(AmbisonicOrder::new(bad).is_err());
-        assert!(acacia_binary::from_value::<AmbisonicOrder>(acacia_binary::to_value(&bad).unwrap()).is_err());
+        assert!(acacia_binary::from_value::<AmbisonicOrder>(acacia_binary::to_value(bad).unwrap()).is_err());
     }
-    let fifth = acacia_binary::from_value::<AmbisonicOrder>(acacia_binary::to_value(&5u8).unwrap());
+    let fifth = acacia_binary::from_value::<AmbisonicOrder>(acacia_binary::to_value(5u8).unwrap());
     assert_eq!(fifth.unwrap(), AmbisonicOrder::new(5).unwrap());
 }
 

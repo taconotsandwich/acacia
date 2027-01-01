@@ -1,5 +1,4 @@
 use crate::{AudioMixer, AudioState};
-#[cfg(test)]
 use acacia_audio_clock::clock::automation::AudioAutomationPoint;
 use acacia_audio_clock::clock::automation::AudioAutomationTarget;
 use acacia_audio_clock::clock::automation::AutomationCurve;
