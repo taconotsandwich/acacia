@@ -1,4 +1,5 @@
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_protocol::viewport::GizmoKind;
@@ -64,9 +65,9 @@ fn placed(world: &mut World, position: Vec3, rotation: Quat) -> Entity {
     world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(rotation)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(position.to_script())
+            .with_local_rotation(rotation.to_script())
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     entity

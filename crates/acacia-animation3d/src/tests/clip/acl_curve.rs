@@ -1,8 +1,9 @@
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_binary::typed_payload;
+use acacia_core::{Quaternion, Vector3};
 use acacia_curve::{Curve, CurveExtrapolation, CurveInterpolation, CurveKey};
-use glam::{Quat, Vec3};
 use proptest::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -63,7 +64,7 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
         let vector = Curve::new(
             scalar
                 .keyframes()
-                .map(|key| kf(key.time, Vec3::new(key.value, key.value * 2.0, 4.0)))
+                .map(|key| kf(key.time, Vector3::new(key.value, key.value * 2.0, 4.0)))
                 .collect(),
             interpolation,
         );
@@ -73,7 +74,8 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
                 .map(|key| {
                     kf(
                         key.time,
-                        Quat::from_euler(glam::EulerRot::XYZ, key.value, key.value * 0.4, key.value * 0.2),
+                        glam::Quat::from_euler(glam::EulerRot::XYZ, key.value, key.value * 0.4, key.value * 0.2)
+                            .to_script(),
                     )
                 })
                 .collect(),
@@ -94,22 +96,22 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
         }
         if interpolation == CurveInterpolation::Step {
             assert_packed_step_holds_source_keys(&scalar, &scalar_packed, Curve::<f32>::sample);
-            assert_packed_step_holds_source_keys(&vector, &vector_packed, Curve::<Vec3>::sample);
-            assert_packed_step_holds_source_keys(&rotation, &rotation_packed, Curve::<Quat>::sample);
+            assert_packed_step_holds_source_keys(&vector, &vector_packed, Curve::<Vector3>::sample);
+            assert_packed_step_holds_source_keys(&rotation, &rotation_packed, Curve::<Quaternion>::sample);
         }
         assert!(scalar_packed.key(256).is_none());
         assert_eq!(scalar_packed.key(255).unwrap().time, scalar.key(255).unwrap().time);
     }
     let constant = Curve::new(
-        (0..128).map(|i| kf(i as f32, Vec3::ONE)).collect(),
+        (0..128).map(|i| kf(i as f32, Vector3::ONE)).collect(),
         CurveInterpolation::Linear,
     );
     let packed = compress_curve(&constant, 0.001).unwrap();
     let backing = acacia_curve::engine::curve_compressed_backing(&packed)
-        .and_then(|b| b.as_any().downcast_ref::<AclCurveBacking<Vec3>>())
+        .and_then(|b| b.as_any().downcast_ref::<AclCurveBacking<Vector3>>())
         .expect("constant components should compress");
     assert!(backing.keys.values.as_bytes().len() < 100);
-    assert_eq!(roundtrip(&packed).sample(32.5), Vec3::ONE);
+    assert_eq!(roundtrip(&packed).sample(32.5), Vector3::ONE);
 }
 
 #[test]
@@ -161,7 +163,7 @@ fn strict_bounds_keep_lossless_values_and_invalid_sources_report_errors() {
             Err(CurveCompressionError::InvalidCurve(_))
         ));
     }
-    let empty = Curve::<Vec3>::new(Vec::new(), CurveInterpolation::Linear);
+    let empty = Curve::<Vector3>::new(Vec::new(), CurveInterpolation::Linear);
     assert!(roundtrip(&compress_curve(&empty, 0.001).unwrap()).is_empty());
 }
 
@@ -228,7 +230,7 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
             "corruption {corrupt}"
         );
     }
-    let malformed_rotation = CurvePayload::<Quat> {
+    let malformed_rotation = CurvePayload::<Quaternion> {
         magic: CURVE_MAGIC,
         version: CURVE_FORMAT,
         keys: CurveKeys::Acl(AclKeys {
@@ -240,7 +242,7 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
         post_extrapolation: CurveExtrapolation::Clamp,
     };
     assert!(
-        typed_payload::decode::<WrappedCurve<Quat>>(
+        typed_payload::decode::<WrappedCurve<Quaternion>>(
             "curve",
             &typed_payload::encode("curve", &malformed_rotation).unwrap()
         )
@@ -297,7 +299,12 @@ fn off_grid_keys_preserve_step_boundaries_cubic_shape_and_rotation_arc() {
         let rotation = Curve::new(
             source
                 .keyframes()
-                .map(|key| kf(key.time, Quat::from_rotation_y(key.value * 2.5)))
+                .map(|key| {
+                    kf(
+                        key.time,
+                        Quaternion::create_from_axis_angle(Vector3::UNIT_Y, key.value * 2.5),
+                    )
+                })
                 .collect(),
             mode,
         );
@@ -311,18 +318,26 @@ fn off_grid_keys_preserve_step_boundaries_cubic_shape_and_rotation_arc() {
 
 #[test]
 fn quaternion_error_is_the_shortest_rotation_between_the_values_in_radians() {
-    let turn = Quat::from_rotation_z(0.5);
+    let turn = Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.5);
     for (from, to, angle) in [
-        (Quat::IDENTITY, Quat::IDENTITY, 0.0),
-        (Quat::IDENTITY, turn, 0.5),
-        (turn, Quat::IDENTITY, 0.5),
+        (Quaternion::IDENTITY, Quaternion::IDENTITY, 0.0),
+        (Quaternion::IDENTITY, turn, 0.5),
+        (turn, Quaternion::IDENTITY, 0.5),
         // Both signs of a quaternion are the same rotation.
-        (Quat::IDENTITY, -turn, 0.5),
-        (Quat::from_rotation_x(1.0), Quat::from_rotation_x(-2.0), 3.0),
+        (Quaternion::IDENTITY, -turn, 0.5),
+        (
+            Quaternion::create_from_axis_angle(Vector3::UNIT_X, 1.0),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_X, -2.0),
+            3.0,
+        ),
         // Four radians one way is the shorter way round the other.
-        (Quat::IDENTITY, Quat::from_rotation_y(4.0), std::f64::consts::TAU - 4.0),
+        (
+            Quaternion::IDENTITY,
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 4.0),
+            std::f64::consts::TAU - 4.0,
+        ),
     ] {
         let error = from.error(to);
-        assert!((error - angle).abs() < 1e-5, "{from} to {to}: {error}, not {angle}");
+        assert!((error - angle).abs() < 1e-5, "{from:?} to {to:?}: {error}, not {angle}");
     }
 }

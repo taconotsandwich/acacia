@@ -1,10 +1,10 @@
+use acacia_core::engine::ToGlam;
 use std::hint::black_box;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Matrix4x4, Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::AssetServer;
-use glam::{Mat4, Quat, Vec3};
 
 use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::components::{Animator3D, PoseOutput};
@@ -70,7 +70,7 @@ fn keyed_workload(bones: u16, keys: u16) -> (Skeleton3D, AnimationGraph3D, Asset
             .map(|bone| if bone == 0 { -1 } else { ((bone - 1) / 4) as i16 })
             .collect(),
         vec![BoneTransform::IDENTITY; bones as usize],
-        vec![Mat4::IDENTITY; bones as usize],
+        vec![Matrix4x4::IDENTITY.to_glam(); bones as usize],
     );
     skeleton.bone_lods = [bones / 4, bones / 16]
         .map(|count| BoneLodLevel {
@@ -87,13 +87,18 @@ fn keyed_workload(bones: u16, keys: u16) -> (Skeleton3D, AnimationGraph3D, Asset
                 bone_index: bone,
                 translations: Curve::new(
                     times()
-                        .map(|time| CurveKey::new(time, Vec3::Y * (bone as f32 * 0.001 + time * direction)))
+                        .map(|time| CurveKey::new(time, Vector3::UNIT_Y * (bone as f32 * 0.001 + time * direction)))
                         .collect(),
                     CurveInterpolation::Linear,
                 ),
                 rotations: Curve::new(
                     times()
-                        .map(|time| CurveKey::new(time, Quat::from_rotation_y(time * direction * 0.1)))
+                        .map(|time| {
+                            CurveKey::new(
+                                time,
+                                Quaternion::create_from_axis_angle(Vector3::UNIT_Y, time * direction * 0.1),
+                            )
+                        })
                         .collect(),
                     CurveInterpolation::Linear,
                 ),

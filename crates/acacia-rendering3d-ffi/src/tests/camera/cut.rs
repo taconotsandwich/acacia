@@ -142,7 +142,7 @@ fn camera_cut_uses_the_final_same_frame_transform_with_either_queue_flush_order(
             }
             let transform = |x| {
                 acacia_scripting_core::FfiTransform3D::from(
-                    acacia_ecs::Transform3D::identity().with_local_position(glam::Vec3::new(x, 0.0, 0.0)),
+                    acacia_ecs::Transform3D::identity().with_local_position(Vector3::new(x, 0.0, 0.0)),
                 )
             };
             assert_eq!(
@@ -174,7 +174,7 @@ fn camera_cut_uses_the_final_same_frame_transform_with_either_queue_flush_order(
                     .local_position()
             });
             assert_eq!(final_position.x, 42.0);
-            let final_pose = Some(glam::Mat4::from_translation(final_position));
+            let final_pose = Some(glam::Mat4::from_translation(final_position.to_glam()));
             scope.with_mut(|world| {
                 let mut store = world.resource_mut::<ViewHistoryStore>();
                 let cut = store.begin(key, cut_view_shape(), final_pose, &mut pool);

@@ -1,4 +1,5 @@
-use acacia_core::{BoundsInt, ShadowCastingMode};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{BoundsInt, ShadowCastingMode, Vector3};
 use glam::{IVec3, Quat, Vec3};
 
 use crate::{CellOrientation, TileCell3D, Tilemap3D, Tilemap3DSettingError, TilemapCellLayout};
@@ -36,9 +37,9 @@ fn tile_to_world_returns_the_centre_and_world_to_tile_inverts_it() {
     );
 
     let transform = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(10.0, 0.0, -4.0))
-        .with_local_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2))
-        .with_local_scale(Vec3::splat(2.0))
+        .with_local_position(Vector3::new(10.0, 0.0, -4.0))
+        .with_local_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2).to_script())
+        .with_local_scale(Vector3::splat(2.0))
         .to_world();
     let centre = tilemap.cell_to_world(IVec3::ZERO, &transform);
     assert!(centre.abs_diff_eq(Vec3::new(10.5, 1.0, -6.0), 1e-5), "{centre}");
@@ -47,8 +48,11 @@ fn tile_to_world_returns_the_centre_and_world_to_tile_inverts_it() {
         assert_eq!(tilemap.world_to_cell(world, &transform), Some(cell), "{cell}");
     }
 
-    let flat =
-        acacia_ecs::engine::world_transform_3d(transform.position(), transform.rotation(), Vec3::new(1.0, 0.0, 1.0));
+    let flat = acacia_ecs::engine::world_transform_3d(
+        transform.position().to_glam(),
+        transform.rotation().to_glam(),
+        Vec3::new(1.0, 0.0, 1.0),
+    );
     assert_eq!(tilemap.world_to_cell(Vec3::ZERO, &flat), None);
     assert_eq!(tilemap.world_to_cell(Vec3::NAN, &transform), None);
 }

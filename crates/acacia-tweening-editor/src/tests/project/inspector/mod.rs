@@ -7,8 +7,8 @@ fn document() -> TweenDocument {
     let clip = TweenClip::sequence()
         .append(
             TweenClip::to(
-                TweenTarget::<glam::Vec3>::named("position").unwrap(),
-                glam::Vec3::ONE,
+                TweenTarget::<acacia_core::Vector3>::named("position").unwrap(),
+                acacia_core::Vector3::ONE,
                 2.,
                 Default::default(),
             )

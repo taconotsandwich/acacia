@@ -1,9 +1,10 @@
 use acacia_core::color::srgb_to_linear;
-use acacia_core::{Asset, AssetId, AssetRef, Color, CompareFunction, FrontFace, Resource, TextureColorSpace};
+use acacia_core::{
+    Asset, AssetId, AssetRef, Color, CompareFunction, FrontFace, Resource, TextureColorSpace, Vector2, Vector3, Vector4,
+};
 use acacia_rhi::ShaderStages;
 use acacia_shader::Shader;
 use acacia_value::{Value, ValueShape};
-use glam::{Vec2, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
 use super::{MaterialPassTag, TextureSampler};
@@ -238,13 +239,13 @@ impl MaterialPropertyKind {
         }
         Ok(match self {
             Self::Float => Value::Float(f64::from(f32::from_bits(words[0]))),
-            Self::Vec2 => Value::Vec2(Vec2::new(f32::from_bits(words[0]), f32::from_bits(words[1]))),
-            Self::Vec3 => Value::Vec3(Vec3::new(
+            Self::Vec2 => Value::Vec2(Vector2::new(f32::from_bits(words[0]), f32::from_bits(words[1]))),
+            Self::Vec3 => Value::Vec3(Vector3::new(
                 f32::from_bits(words[0]),
                 f32::from_bits(words[1]),
                 f32::from_bits(words[2]),
             )),
-            Self::Vec4 => Value::Vec4(Vec4::new(
+            Self::Vec4 => Value::Vec4(Vector4::new(
                 f32::from_bits(words[0]),
                 f32::from_bits(words[1]),
                 f32::from_bits(words[2]),

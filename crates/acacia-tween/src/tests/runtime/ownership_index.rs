@@ -18,7 +18,7 @@ fn retirement_releases_buckets_across_entity_and_slot_reuse() {
         let handle = crate::engine::clip_play(
             &TweenClip::to(
                 TweenTarget::local_position_3d(entity).unwrap(),
-                glam::Vec3::X,
+                acacia_core::Vector3::UNIT_X,
                 1.,
                 Default::default(),
             )
@@ -45,7 +45,7 @@ fn a_word_keeps_its_other_writers_when_one_retires() {
         crate::engine::clip_play(
             &TweenClip::to(
                 TweenTarget::local_position_3d(entity).unwrap(),
-                glam::Vec3::X,
+                acacia_core::Vector3::UNIT_X,
                 1.,
                 crate::TweenSettings {
                     conflict: crate::TweenConflictPolicy::Coexist,

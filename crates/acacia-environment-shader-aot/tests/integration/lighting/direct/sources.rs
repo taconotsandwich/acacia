@@ -124,8 +124,8 @@ impl Bulb {
     /// color.
     fn source(&self, point: DVec3) -> Source {
         let color = self.color.to_linear().to_glam().truncate().as_dvec3();
-        let facing = (self.transform.rotation() * Vec3::Z).as_dvec3();
-        let position = self.transform.position().as_dvec3();
+        let facing = (self.transform.rotation().to_glam() * Vec3::Z).as_dvec3();
+        let position = self.transform.position().to_glam().as_dvec3();
         let (intensity, radius) = match self.kind {
             Kind::Sun { illuminance, diameter } => {
                 return Source {

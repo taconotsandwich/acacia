@@ -1,17 +1,16 @@
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_app::Time;
-use acacia_core::AssetId;
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 #[cfg(feature = "runtime-render")]
 use acacia_ecs::hierarchy::Parent;
 use acacia_loader::AssetServer;
 use glam::{Mat4, Vec3};
 
-use crate::clip::AnimationClip3D;
-use crate::clip::BoneTrack;
+use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SocketAttachment3D};
 use crate::graph::node::{AnimationGraph3D, GraphNode};
 use crate::motion_matching::lod::MotionMatchLodConfig;
@@ -111,8 +110,8 @@ fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip3D {
             bone_index: bone,
             translations: Curve::new(
                 vec![
-                    CurveKey::new(0.0, Vec3::X * (bone as f32 + offset)),
-                    CurveKey::new(2.0, Vec3::X * (bone as f32 + offset + 2.0)),
+                    CurveKey::new(0.0, (Vec3::X * (bone as f32 + offset)).to_script()),
+                    CurveKey::new(2.0, (Vec3::X * (bone as f32 + offset + 2.0)).to_script()),
                 ],
                 CurveInterpolation::Linear,
             ),

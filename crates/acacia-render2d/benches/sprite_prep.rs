@@ -1,6 +1,7 @@
 //! CPU instructions of sprite frame preparation while a 2D camera pans over
 //! static sprites or a subset moves each frame.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::hint::black_box;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -147,7 +148,7 @@ impl Fixture {
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)
             .expect("fixture retains its camera");
-        *wt = acacia_ecs::engine::world_transform_2d(position, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_2d(position, wt.rotation(), wt.scale().to_glam());
     }
 
     fn move_subset(&mut self) {
@@ -157,7 +158,11 @@ impl Fixture {
                 .world
                 .get_component_mut::<WorldTransform2D>(entity)
                 .expect("fixture retains moving sprite");
-            *tx = acacia_ecs::engine::world_transform_2d(tx.position() + delta, tx.rotation(), tx.scale());
+            *tx = acacia_ecs::engine::world_transform_2d(
+                tx.position().to_glam() + delta,
+                tx.rotation(),
+                tx.scale().to_glam(),
+            );
         }
     }
 
@@ -178,10 +183,10 @@ impl Fixture {
             .world
             .get_component::<WorldTransform2D>(self.camera)
             .map(|tx| tx.position())
-            .unwrap_or(Vec2::ZERO);
+            .unwrap_or(Vector2::ZERO);
         let vp = build_view_projection(
             &Camera2D::default(),
-            cam_pos,
+            cam_pos.to_glam(),
             &SCREEN,
             &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
         );
@@ -281,7 +286,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
         world.add_component(
             entity,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(position)
+                .with_local_position(position.to_script())
                 .to_world(),
         );
         if i % 2 == 0 {
@@ -301,12 +306,12 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
             let prev = acacia_ecs::engine::world_transform_2d(pos - Vec2::new(4.0, 2.0), 0.0, Vec2::ONE);
             let curr = acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE);
             let body: Entity = world.spawn();
-            world.add_component(body, Transform2D::identity().with_local_position(pos));
+            world.add_component(body, Transform2D::identity().with_local_position(pos.to_script()));
             world.add_component(body, curr);
             world.add_component(body, BenchInterpBody2D);
             world.add_component(body, BenchPrevPose2D(prev));
 
-            let child_local = Transform2D::identity().with_local_position(Vec2::new(0.0, 16.0));
+            let child_local = Transform2D::identity().with_local_position(Vector2::new(0.0, 16.0));
             let child = world.spawn();
             world.add_component(
                 child,

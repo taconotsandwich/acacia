@@ -1,7 +1,7 @@
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{TweenClip, TweenClock, TweenRepeat, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
-use glam::{Quat, Vec3};
 
 fn setup() -> (World, Entity) {
     let mut world = World::new();
@@ -13,7 +13,7 @@ fn setup() -> (World, Entity) {
 fn move_to(entity: Entity, to: f32) -> TweenClip {
     TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X * to,
+        Vector3::UNIT_X * to,
         1.,
         Default::default(),
     )
@@ -110,7 +110,7 @@ fn incremental_group_uses_actual_final_pose_for_yoyo_and_quaternions() {
     let (mut world, entity) = setup();
     let rotation = TweenClip::to(
         TweenTarget::local_rotation_3d(entity).unwrap(),
-        Quat::from_rotation_z(0.5),
+        Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.5),
         1.,
         Default::default(),
     )
@@ -130,7 +130,8 @@ fn incremental_group_uses_actual_final_pose_for_yoyo_and_quaternions() {
             .get_component::<Transform3D>(entity)
             .unwrap()
             .local_rotation()
-            .abs_diff_eq(Quat::from_rotation_z(1.5), 1e-5)
+            .to_glam()
+            .abs_diff_eq(Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 1.5).to_glam(), 1e-5)
     );
 }
 
@@ -141,8 +142,8 @@ fn zero_duration_group_repeats_finish_in_one_evaluation() {
         .append(
             TweenClip::from_to(
                 TweenTarget::local_position_3d(entity).unwrap(),
-                Vec3::ZERO,
-                Vec3::X,
+                Vector3::ZERO,
+                Vector3::UNIT_X,
                 0.,
                 Default::default(),
             )
@@ -165,13 +166,13 @@ fn world_and_local_targets_keep_independent_group_offsets() {
     world
         .get_component_mut::<Transform3D>(parent)
         .unwrap()
-        .set_local_position(Vec3::new(4., 0., 0.));
+        .set_local_position(Vector3::new(4., 0., 0.));
     let child = world.spawn();
     world.add_component(child, Parent(parent));
-    world.add_component(child, Transform3D::identity().with_local_position(Vec3::X));
+    world.add_component(child, Transform3D::identity().with_local_position(Vector3::UNIT_X));
     let clip = TweenClip::to(
         TweenTarget::world_position_3d(child).unwrap(),
-        Vec3::X * 15.,
+        Vector3::UNIT_X * 15.,
         1.,
         Default::default(),
     )

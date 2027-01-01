@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use std::mem::offset_of;
 mod builder;
 mod navigation_debug;
@@ -270,7 +271,7 @@ fn destination_and_move_update_a_2d_agent() {
             let entity = acacia_core::Entity::from(entity);
             assert_eq!(
                 world.get_component::<Transform2D>(entity).unwrap().local_position(),
-                glam::Vec2::new(1.0, -2.0)
+                Vector2::new(1.0, -2.0)
             );
         });
         assert_eq!(acacia_nav_agent2d_reset_path(entity), StatusCode::Ok);

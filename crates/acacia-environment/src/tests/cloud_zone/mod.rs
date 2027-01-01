@@ -1,6 +1,6 @@
 use super::*;
-use acacia_core::SettingOverride;
-use acacia_core::{AssetId, Entity};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Entity, SettingOverride};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_render::CurrentRenderZones;
@@ -45,7 +45,7 @@ fn zone(world: &mut World, value: VolumetricCloudsOverride, mut zone: Zone3D, ce
     world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(center)
+            .with_local_position(center.to_script())
             .to_world(),
     );
 }

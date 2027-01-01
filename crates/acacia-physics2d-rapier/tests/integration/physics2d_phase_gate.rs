@@ -10,6 +10,7 @@
 //! (parent-body + child-entity colliders).
 
 use acacia_app::App;
+use acacia_core::engine::ToScript;
 use acacia_core::{BodyType, CombineMode, Entity, PhysicsEventPhase};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_node::NodePlugin;
@@ -37,7 +38,7 @@ fn new_app() -> App {
 }
 
 fn local(pos: Vec2) -> Transform2D {
-    Transform2D::identity().with_local_position(pos)
+    Transform2D::identity().with_local_position(pos.to_script())
 }
 
 fn global(pos: Vec2) -> WorldTransform2D {

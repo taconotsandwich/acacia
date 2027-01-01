@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::Transform3D;
 use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
 use acacia_navigation_ffi::query::{
@@ -64,7 +65,7 @@ pub extern "C" fn acacia_nav_agent3d_move_by(entity: FfiEntity, offset: FfiVec3)
     acacia_ffi_abi::guard(|| {
         let off = vec3_from_ffi(offset);
         agent_move::<NavMeshAgent3D, Transform3D>(entity, MISSING_AGENT, "entity has no Transform3D", |local| {
-            local.set_local_position(local.local_position() + off);
+            local.set_local_position((local.local_position().to_glam() + off).to_script());
         })
     })
 }

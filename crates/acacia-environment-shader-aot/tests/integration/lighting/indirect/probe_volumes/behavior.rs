@@ -1,5 +1,6 @@
 use super::super::reflection_assets;
 use super::*;
+use acacia_core::engine::ToGlam;
 use glam::Quat;
 
 const BEHAVIOR_SCENE: &str = "project://assets/probe-behavior-room.acacianode";
@@ -287,7 +288,8 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             change_data(&mut scene, entity, usize::from(masked));
             let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
             let pos = Vec3::new(global.position().x, global.position().y, z_shift);
-            *global = acacia_ecs::engine::world_transform_3d(pos, global.rotation(), global.scale());
+            *global =
+                acacia_ecs::engine::world_transform_3d(pos, global.rotation().to_glam(), global.scale().to_glam());
             let frame = scene.render();
             for y in [12, 32, 52] {
                 for x in [16, 32, 48] {
@@ -349,10 +351,18 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             "rotated volume uses world normal SH and ignores node scale",
         );
         let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
-        *global = acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 0.0), global.rotation(), global.scale());
+        *global = acacia_ecs::engine::world_transform_3d(
+            Vec3::new(100.0, 0.0, 0.0),
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
+        );
         expect_diffuse(&mut scene, sky, "outside transformed box falls back to sky");
         let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
-        *global = acacia_ecs::engine::world_transform_3d(Vec3::new(0.25, 0.0, 0.0), global.rotation(), global.scale());
+        *global = acacia_ecs::engine::world_transform_3d(
+            Vec3::new(0.25, 0.0, 0.0),
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
+        );
         scene.set_exposure(2.0);
         let after_exposure = expect_diffuse(
             &mut scene,

@@ -3,6 +3,7 @@ use acacia_animation_core::engine::{
     parameter_layout_float_names_mut, parameter_layout_int_defaults_mut, parameter_layout_int_names_mut,
     parameter_layout_trigger_names_mut, parameter_layout_vec3_defaults_mut, parameter_layout_vec3_names_mut,
 };
+use acacia_core::engine::ToGlam;
 use acacia_value::Value;
 
 use super::emit::{EmitNodeContext, emit_node};
@@ -158,7 +159,7 @@ fn build_parameter_layout(
             (AnimationParameterKind::Vec3, Value::Vec3(default)) => {
                 let index = parameter_layout_vec3_names_mut(&mut layout).len() as u16;
                 parameter_layout_vec3_names_mut(&mut layout).insert(parameter.name.clone(), index);
-                parameter_layout_vec3_defaults_mut(&mut layout).push(*default);
+                parameter_layout_vec3_defaults_mut(&mut layout).push(default.to_glam());
                 ParameterBinding {
                     kind: AnimationParameterKind::Vec3,
                     index,

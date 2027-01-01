@@ -1,8 +1,8 @@
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, Vector3};
 use acacia_ecs::Entity;
 use acacia_light3d::{
     DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
@@ -139,9 +139,9 @@ fn spawn_at(app: &mut acacia_app::App, position: Vec3, rotation: Quat, scale: f3
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(rotation)
-            .with_local_scale(Vec3::splat(scale))
+            .with_local_position(position.to_script())
+            .with_local_rotation(rotation.to_script())
+            .with_local_scale(Vector3::splat(scale))
             .to_world(),
     );
     entity

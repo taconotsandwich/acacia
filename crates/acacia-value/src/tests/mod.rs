@@ -4,8 +4,7 @@ use alloc::{
 };
 use core::f32::consts::FRAC_PI_2;
 
-use acacia_core::{AssetId, Color};
-use glam::{Quat, Vec2, Vec3, Vec4};
+use acacia_core::{AssetId, Color, Quaternion, Vector2, Vector3, Vector4};
 
 use crate::{Length, LengthUnit, Value, ValueShape, blend_color, interpolate, slerp_quat};
 
@@ -47,8 +46,8 @@ fn f32_f64_and_int_promotions_preserve_exact_values_and_check_bounds() {
 
 #[test]
 fn validity_rejects_degenerate_quaternions() {
-    assert!(!Value::Quat(Quat::from_xyzw(0.0, 0.0, 0.0, 0.0)).is_valid());
-    assert!(Value::Quat(Quat::from_xyzw(0.0, 2.0, 0.0, 0.0)).is_valid());
+    assert!(!Value::Quat(Quaternion::new(0.0, 0.0, 0.0, 0.0)).is_valid());
+    assert!(Value::Quat(Quaternion::new(0.0, 2.0, 0.0, 0.0)).is_valid());
 }
 
 #[test]
@@ -59,23 +58,27 @@ fn continuous_lerp_preserves_exact_endpoints_and_interpolates_midpoints() {
     );
     assert_eq!(
         interpolate(
-            &Value::Vec2(Vec2::new(1.0, 2.0)),
-            &Value::Vec2(Vec2::new(5.0, 6.0)),
+            &Value::Vec2(Vector2::new(1.0, 2.0)),
+            &Value::Vec2(Vector2::new(5.0, 6.0)),
             0.5
         ),
-        Value::Vec2(Vec2::new(3.0, 4.0))
-    );
-    assert_eq!(
-        interpolate(&Value::Vec3(Vec3::ZERO), &Value::Vec3(Vec3::new(2.0, 4.0, 6.0)), 0.5),
-        Value::Vec3(Vec3::new(1.0, 2.0, 3.0))
+        Value::Vec2(Vector2::new(3.0, 4.0))
     );
     assert_eq!(
         interpolate(
-            &Value::Vec4(Vec4::ZERO),
-            &Value::Vec4(Vec4::new(4.0, 8.0, 12.0, 16.0)),
+            &Value::Vec3(Vector3::ZERO),
+            &Value::Vec3(Vector3::new(2.0, 4.0, 6.0)),
+            0.5
+        ),
+        Value::Vec3(Vector3::new(1.0, 2.0, 3.0))
+    );
+    assert_eq!(
+        interpolate(
+            &Value::Vec4(Vector4::ZERO),
+            &Value::Vec4(Vector4::new(4.0, 8.0, 12.0, 16.0)),
             0.25
         ),
-        Value::Vec4(Vec4::new(1.0, 2.0, 3.0, 4.0))
+        Value::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0))
     );
     assert_eq!(
         interpolate(&Value::Length(Length::px(10.0)), &Value::Length(Length::px(30.0)), 0.5),
@@ -104,14 +107,14 @@ fn color_interpolation_uses_linear_light_and_exact_endpoints() {
 
 #[test]
 fn quat_slerp_takes_shortest_arc_across_hemispheres() {
-    let a = Quat::IDENTITY;
-    let b_pos = Quat::from_rotation_y(FRAC_PI_2);
+    let a = Quaternion::IDENTITY;
+    let b_pos = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, FRAC_PI_2);
     let b_neg = -b_pos;
     let q = slerp_quat(a, b_neg, 0.5);
-    let expected = Quat::from_rotation_y(FRAC_PI_2 * 0.5);
+    let expected = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, FRAC_PI_2 * 0.5);
     assert!(q.dot(expected).abs() > 0.9999);
 
-    let zero = Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
+    let zero = Quaternion::new(0.0, 0.0, 0.0, 0.0);
     assert_eq!(slerp_quat(zero, b_pos, 0.25), zero);
     assert_eq!(slerp_quat(zero, b_pos, 0.75), b_pos);
 }
@@ -151,10 +154,10 @@ fn serde_round_trips_all_shapes_through_json() {
         Value::Bool(true),
         Value::Int(-7),
         Value::Float(3.5),
-        Value::Vec2(Vec2::new(1.0, 2.0)),
-        Value::Vec3(Vec3::new(1.0, 2.0, 3.0)),
-        Value::Vec4(Vec4::new(1.0, 2.0, 3.0, 4.0)),
-        Value::Quat(Quat::from_rotation_z(0.5)),
+        Value::Vec2(Vector2::new(1.0, 2.0)),
+        Value::Vec3(Vector3::new(1.0, 2.0, 3.0)),
+        Value::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0)),
+        Value::Quat(Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.5)),
         Value::Color(Color::new(0.25, 0.5, 0.75, 1.0)),
         Value::Length(Length::percent(62.5)),
         Value::Asset(AssetId::from_stable_name("asset")),
@@ -198,15 +201,15 @@ fn length_constructors_keep_value_and_unit() {
 #[test]
 fn accessors_return_only_their_own_shape_payload() {
     let asset = AssetId::from_stable_name("asset");
-    let quat = Quat::from_rotation_z(0.5);
+    let quat = Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.5);
     let color = Color::new(0.25, 0.5, 0.75, 1.0);
     let samples = [
         Value::Bool(true),
         Value::Int(-7),
         Value::Float(2.5),
-        Value::Vec2(Vec2::new(1.0, 2.0)),
-        Value::Vec3(Vec3::new(1.0, 2.0, 3.0)),
-        Value::Vec4(Vec4::new(1.0, 2.0, 3.0, 4.0)),
+        Value::Vec2(Vector2::new(1.0, 2.0)),
+        Value::Vec3(Vector3::new(1.0, 2.0, 3.0)),
+        Value::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0)),
         Value::Quat(quat),
         Value::Color(color),
         Value::Length(Length::percent(62.5)),
@@ -224,9 +227,12 @@ fn accessors_return_only_their_own_shape_payload() {
         assert_eq!(value.as_f64(), (index == 2).then_some(2.5));
         assert_eq!(value.as_f32(), (index == 2).then_some(2.5));
         assert_eq!(value.as_finite_f32(), (index == 2).then_some(2.5));
-        assert_eq!(value.as_vec2(), (index == 3).then_some(Vec2::new(1.0, 2.0)));
-        assert_eq!(value.as_vec3(), (index == 4).then_some(Vec3::new(1.0, 2.0, 3.0)));
-        assert_eq!(value.as_vec4(), (index == 5).then_some(Vec4::new(1.0, 2.0, 3.0, 4.0)));
+        assert_eq!(value.as_vec2(), (index == 3).then_some(Vector2::new(1.0, 2.0)));
+        assert_eq!(value.as_vec3(), (index == 4).then_some(Vector3::new(1.0, 2.0, 3.0)));
+        assert_eq!(
+            value.as_vec4(),
+            (index == 5).then_some(Vector4::new(1.0, 2.0, 3.0, 4.0))
+        );
         assert_eq!(value.as_quat(), (index == 6).then_some(quat));
         assert_eq!(value.as_color(), (index == 7).then_some(color));
         assert_eq!(value.as_length(), (index == 8).then_some(Length::percent(62.5)));
@@ -242,29 +248,29 @@ fn accessors_return_only_their_own_shape_payload() {
 fn list_validity_checks_every_item_against_its_shape_rules() {
     let zero_quat = Value::List(vec![
         Value::Int(1),
-        Value::List(vec![Value::Quat(Quat::from_xyzw(0.0, 0.0, 0.0, 0.0))]),
+        Value::List(vec![Value::Quat(Quaternion::new(0.0, 0.0, 0.0, 0.0))]),
     ]);
     assert!(zero_quat.is_finite());
     assert!(!zero_quat.is_valid());
-    assert!(Value::List(vec![Value::Color(Color::WHITE), Value::Quat(Quat::IDENTITY)]).is_valid());
+    assert!(Value::List(vec![Value::Color(Color::WHITE), Value::Quat(Quaternion::IDENTITY)]).is_valid());
 }
 
 #[test]
 fn quat_validity_needs_length_squared_above_the_threshold() {
-    let at_threshold = Quat::from_xyzw(1e-6, 0.0, 0.0, 0.0);
+    let at_threshold = Quaternion::new(1e-6, 0.0, 0.0, 0.0);
     assert_eq!(at_threshold.length_squared(), 1e-12);
     assert!(!Value::Quat(at_threshold).is_valid());
-    assert!(Value::Quat(Quat::from_xyzw(2e-6, 0.0, 0.0, 0.0)).is_valid());
-    assert!(!Value::Quat(Quat::from_xyzw(f32::INFINITY, 0.0, 0.0, 0.0)).is_valid());
+    assert!(Value::Quat(Quaternion::new(2e-6, 0.0, 0.0, 0.0)).is_valid());
+    assert!(!Value::Quat(Quaternion::new(f32::INFINITY, 0.0, 0.0, 0.0)).is_valid());
 }
 
 #[test]
 fn interpolate_slerps_quaternion_values() {
-    let a = Quat::IDENTITY;
-    let b = Quat::from_rotation_y(FRAC_PI_2);
+    let a = Quaternion::IDENTITY;
+    let b = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, FRAC_PI_2);
     let blended = interpolate(&Value::Quat(a), &Value::Quat(b), 0.25)
         .as_quat()
         .expect("quat blend stays a quat");
-    let expected = Quat::from_rotation_y(FRAC_PI_2 * 0.25);
+    let expected = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, FRAC_PI_2 * 0.25);
     assert!(blended.dot(expected).abs() > 0.9999, "blended={blended:?}");
 }

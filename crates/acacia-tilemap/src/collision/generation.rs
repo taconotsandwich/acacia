@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::transform2d::Transform2D;
 use acacia_ecs::world::World;
 use acacia_physics2d::Collider2D;
@@ -63,7 +63,10 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
 fn spawn_child(world: &mut World, tilemap_entity: Entity, generated: GeneratedCollider) {
     let child = world.spawn();
     world.add_component(child, Collider2D::default().with_shape(generated.shape));
-    world.add_component(child, Transform2D::identity().with_local_position(generated.position));
+    world.add_component(
+        child,
+        Transform2D::identity().with_local_position(generated.position.to_script()),
+    );
     world.add_component(
         child,
         TilemapColliderChild {

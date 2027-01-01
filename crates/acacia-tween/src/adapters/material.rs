@@ -37,7 +37,7 @@ impl<T: crate::TweenType> TweenTarget<T> {
     /// The color, vec4 or vec3 property `key` of the material `renderer`
     /// draws, written as that entity's override. RGB properties require
     /// alpha one; RGBA properties animate all four channels. `Color` or
-    /// `Vec4`, which leaves HDR values unrestricted.
+    /// `Vector4`, which leaves HDR values unrestricted.
     pub fn material_color(renderer: Entity, key: MaterialPropertyKey) -> Result<Self, TweenError> {
         crate::tween::require_rgba::<T>()?;
         Ok(Self::adapter(binding(renderer, key)?))
@@ -120,8 +120,8 @@ impl MaterialTarget {
         let [x, y, z, w] = words.map(f32::from_bits);
         let value = match self.kind {
             Kind::Float => Value::from_f32(x),
-            Kind::Vec3 => Value::Vec4(glam::Vec4::new(x, y, z, 1.)),
-            _ => Value::Vec4(glam::Vec4::new(x, y, z, w)),
+            Kind::Vec3 => Value::Vec4(acacia_core::Vector4::new(x, y, z, 1.)),
+            _ => Value::Vec4(acacia_core::Vector4::new(x, y, z, w)),
         };
         value_ops::validated(value).ok_or(TweenOutcome::BindingInvalidated)
     }

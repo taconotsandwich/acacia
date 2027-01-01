@@ -2,6 +2,7 @@ use super::*;
 
 #[cfg(test)]
 mod cases {
+    use acacia_core::engine::{ToGlam, ToScript};
     use acacia_ecs::world::World;
 
     use super::*;

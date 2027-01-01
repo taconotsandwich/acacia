@@ -4,6 +4,7 @@
 //! - Selected `SpriteRenderer` pivot crosshair/ring, 9-slice inner border
 //!   lines, and interactive drag handles for pivot and `Sliced`/`Tiled` size.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -252,7 +253,7 @@ impl Guides2dExtension {
         if hit.is_none()
             && let Some(center) = context
                 .projection
-                .screen_point(selected.transform.position().extend(0.0))
+                .screen_point(selected.transform.position().to_glam().extend(0.0))
             && Vec2::from_array(center).distance(cursor) <= PIVOT_HIT_RADIUS_PX * scale
         {
             hit = Some(SpriteHandle::Pivot);
@@ -511,8 +512,8 @@ fn draw_nine_slice_lines(
 
 fn sprite_world_point(transform: &WorldTransform2D, size: Vec2, pivot: Vec2, u: f32, v: f32) -> Vec2 {
     let rotation = Vec2::from_angle(transform.rotation());
-    let local = (Vec2::new(u, v) - pivot) * size * transform.scale();
-    transform.position() + rotation.rotate(local)
+    let local = (Vec2::new(u, v) - pivot) * size * transform.scale().to_glam();
+    transform.position().to_glam() + rotation.rotate(local)
 }
 
 fn world_to_sprite_local(transform: &WorldTransform2D, world_pt: Vec2) -> Option<Vec2> {
@@ -520,9 +521,9 @@ fn world_to_sprite_local(transform: &WorldTransform2D, world_pt: Vec2) -> Option
     if scale.x.abs() <= f32::EPSILON || scale.y.abs() <= f32::EPSILON {
         return None;
     }
-    let rel = world_pt - transform.position();
+    let rel = world_pt - transform.position().to_glam();
     let inv_rot = Vec2::from_angle(-transform.rotation());
-    Some(inv_rot.rotate(rel) / scale)
+    Some(inv_rot.rotate(rel) / scale.to_glam())
 }
 
 fn screen_to_world_2d(context: &WorldViewContext<'_>, cursor: Vec2) -> Option<Vec2> {

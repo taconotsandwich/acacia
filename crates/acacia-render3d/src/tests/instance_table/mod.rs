@@ -1,4 +1,4 @@
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Borrow, RenderLayers, World, WorldTransform3D};
 use bytemuck::Zeroable;
@@ -29,8 +29,12 @@ fn at(position: Vec3) -> WorldTransform3D {
 }
 
 fn model(transform: &WorldTransform3D) -> [[f32; 4]; 4] {
-    Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
-        .to_cols_array_2d()
+    Mat4::from_scale_rotation_translation(
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    )
+    .to_cols_array_2d()
 }
 
 fn spawn_mesh(world: &mut World, transform: WorldTransform3D) -> Entity {
@@ -42,7 +46,7 @@ fn spawn_mesh(world: &mut World, transform: WorldTransform3D) -> Entity {
 
 fn move_to(world: &mut World, entity: Entity, position: Vec3) {
     let mut global = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-    *global = acacia_ecs::engine::world_transform_3d(position, global.rotation(), global.scale());
+    *global = acacia_ecs::engine::world_transform_3d(position, global.rotation().to_glam(), global.scale().to_glam());
 }
 
 /// Sync, then forget the queued writes as the GPU upload would.
@@ -156,7 +160,7 @@ fn a_teleport_starts_the_destination_without_motion() {
     let slot = table(&world).slot_of(mesh).unwrap();
 
     let destination = at(Vec3::splat(50.0));
-    move_to(&mut world, mesh, destination.position());
+    move_to(&mut world, mesh, destination.position().to_glam());
     sync_instance_table(&mut world);
     let mut table = world.resource_mut::<InstanceTable>();
     table.apply_teleports(std::iter::once((mesh, Mat4::from_cols_array_2d(&model(&destination)))));
@@ -313,17 +317,17 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
         Vec3::new(3.0, 2.0, 1.0),
     );
     let teleport_mat = Mat4::from_scale_rotation_translation(
-        teleport_pose.scale(),
-        teleport_pose.rotation(),
-        teleport_pose.position(),
+        teleport_pose.scale().to_glam(),
+        teleport_pose.rotation().to_glam(),
+        teleport_pose.position().to_glam(),
     );
     // Teleport followed by a post-teleport move in the same frame preserves motion from destination.
     world.insert(
         entity,
         acacia_ecs::engine::world_transform_3d(
             Vec3::new(12.0, 20.0, 30.0),
-            teleport_pose.rotation(),
-            teleport_pose.scale(),
+            teleport_pose.rotation().to_glam(),
+            teleport_pose.scale().to_glam(),
         ),
     );
     sync_instance_table(&mut world);

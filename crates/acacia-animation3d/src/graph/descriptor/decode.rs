@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use acacia_value::Value;
 use glam::Vec3;
 use thiserror::Error;
@@ -110,7 +111,10 @@ fn read_parameter_descriptor(
         1 => (AnimationParameterKind::Bool, Value::Bool(reader.read_bool()?)),
         2 => (AnimationParameterKind::Int, Value::Int(i64::from(reader.read_i32()?))),
         3 => (AnimationParameterKind::Trigger, Value::Bool(false)),
-        4 => (AnimationParameterKind::Vec3, Value::Vec3(read_vec3(reader)?)),
+        4 => (
+            AnimationParameterKind::Vec3,
+            Value::Vec3(read_vec3(reader)?.to_script()),
+        ),
         value => return Err(AnimationGraphDecodeError::UnknownParameterKind(value)),
     };
     Ok(AnimationParameterDescriptor {

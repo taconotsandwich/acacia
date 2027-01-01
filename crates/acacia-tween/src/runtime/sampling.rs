@@ -193,13 +193,11 @@ impl Playback {
                             continue;
                         }
                         let value = if let Value::Color(c) = from {
-                            let lin = self.apply_color_group_offsets(leaf, c.to_linear().to_glam(), Some(index))?;
+                            let lin = self.apply_color_group_offsets(leaf, c.to_linear(), Some(index))?;
                             if !lin.is_finite() {
                                 return Err(TweenOutcome::BindingInvalidated);
                             }
-                            Value::Color(Color::from_linear(
-                                lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE).to_script(),
-                            ))
+                            Value::Color(Color::from_linear(lin.clamp(Vector4::ZERO, Vector4::ONE)))
                         } else {
                             self.apply_group_offsets(leaf, from.clone(), Some(index))?
                         };
@@ -239,7 +237,7 @@ impl Playback {
                             lin += (b_lin - a_lin) * (time.cycle as f32);
                         }
                         if has_group_offset {
-                            lin = self.apply_color_group_offsets(index, lin.to_glam(), None)?.to_script();
+                            lin = self.apply_color_group_offsets(index, lin, None)?;
                         }
                         if !lin.is_finite() {
                             return Err(TweenOutcome::BindingInvalidated);
@@ -268,13 +266,11 @@ impl Playback {
                 if let (Some(_), Value::Color(sampled)) = (effect, &value)
                     && !node.offsets.is_empty()
                 {
-                    let lin = self.apply_color_group_offsets(index, sampled.to_linear().to_glam(), None)?;
+                    let lin = self.apply_color_group_offsets(index, sampled.to_linear(), None)?;
                     if !lin.is_finite() {
                         return Err(TweenOutcome::BindingInvalidated);
                     }
-                    value = Value::Color(Color::from_linear(
-                        lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE).to_script(),
-                    ));
+                    value = Value::Color(Color::from_linear(lin.clamp(Vector4::ZERO, Vector4::ONE)));
                     visit(index, target, &value)?;
                     continue;
                 }
@@ -293,9 +289,9 @@ impl Playback {
     fn apply_color_group_offsets(
         &self,
         leaf: usize,
-        mut lin: glam::Vec4,
+        mut lin: Vector4,
         through: Option<usize>,
-    ) -> Result<glam::Vec4, TweenOutcome> {
+    ) -> Result<Vector4, TweenOutcome> {
         for offset in &self.nodes[leaf].offsets {
             if self.nodes[offset.group].settings.repeat.mode != TweenCycleMode::Incremental {
                 continue;
@@ -306,7 +302,7 @@ impl Playback {
             if let (Some(Value::Color(ga)), Some(Value::Color(gb)), Some(time)) =
                 (&offset.from, &offset.to, self.times[offset.group])
             {
-                lin += (gb.to_linear() - ga.to_linear()).to_glam() * (time.cycle as f32);
+                lin += (gb.to_linear() - ga.to_linear()) * (time.cycle as f32);
             }
         }
         Ok(lin)
@@ -347,8 +343,8 @@ pub(super) fn incremental(value: Value, from: &Value, to: &Value, cycle: u64) ->
             Value::Color(Color::from_linear(lin))
         }
         (Value::Quat(v), Value::Quat(a), Value::Quat(b)) => {
-            let (axis, angle) = (a.inverse() * *b).to_axis_angle();
-            Value::Quat(v * glam::Quat::from_axis_angle(axis, angle * count))
+            let (axis, angle) = (a.inverse() * *b).to_glam().to_axis_angle();
+            Value::Quat(v * glam::Quat::from_axis_angle(axis, angle * count).to_script())
         }
         _ => return None,
     };

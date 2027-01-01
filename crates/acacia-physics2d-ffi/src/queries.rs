@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::ToScript;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, write_iter};
 use acacia_physics2d::PhysicsLayerMask;
@@ -53,8 +54,8 @@ fn query_from_ffi(_world: &World, query: FfiPhysicsQuery2DFfi) -> Result<Physics
 
 fn hit_to_ffi(hit: PhysicsHit2D) -> FfiRaycastHit2DFfi {
     FfiRaycastHit2DFfi {
-        point: hit.point,
-        normal: hit.normal,
+        point: hit.point.to_script(),
+        normal: hit.normal.to_script(),
         distance: hit.distance,
         _padding: 0,
         entity: FfiEntity::from(hit.entity).0,

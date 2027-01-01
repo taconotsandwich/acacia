@@ -1,4 +1,6 @@
 use acacia_audio_mixer::state::options::{AudioPlacement, AudioPlayOptions};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Quaternion, Vector3};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_core::{AudioClip, AudioError};
@@ -109,10 +111,11 @@ pub fn spawn_2d(
         SpawnTarget::Create(position) => {
             let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D2);
             if let Some(mut transform) = world.get_component_mut::<acacia_ecs::Transform2D>(entity) {
-                transform.set_local_position(position);
+                transform.set_local_position(position.to_script());
             }
             if let Some(mut transform) = world.get_component_mut::<acacia_ecs::WorldTransform2D>(entity) {
-                *transform = acacia_ecs::engine::world_transform_2d(position, transform.rotation(), transform.scale());
+                *transform =
+                    acacia_ecs::engine::world_transform_2d(position, transform.rotation(), transform.scale().to_glam());
             }
             let mut source = AudioSource2D::default();
             source.settings_mut().sound_id = Some(sound.id());
@@ -137,11 +140,16 @@ pub fn spawn_2d(
     if let Some(clip) = clip {
         let (position, rotation) = world
             .get_component::<acacia_ecs::WorldTransform2D>(entity)
-            .map(|t| (t.position().extend(0.0), glam::Quat::from_rotation_z(t.rotation())))
+            .map(|t| {
+                (
+                    t.position().to_glam().extend(0.0),
+                    glam::Quat::from_rotation_z(t.rotation()),
+                )
+            })
             .or_else(|| {
                 world.get_component::<acacia_ecs::Transform2D>(entity).map(|t| {
                     (
-                        t.local_position().extend(0.0),
+                        t.local_position().to_glam().extend(0.0),
                         glam::Quat::from_rotation_z(t.local_rotation()),
                     )
                 })
@@ -254,10 +262,14 @@ pub fn spawn_3d(
         SpawnTarget::Create(position) => {
             let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
             if let Some(mut transform) = world.get_component_mut::<acacia_ecs::Transform3D>(entity) {
-                transform.set_local_position(position);
+                transform.set_local_position(position.to_script());
             }
             if let Some(mut transform) = world.get_component_mut::<acacia_ecs::WorldTransform3D>(entity) {
-                *transform = acacia_ecs::engine::world_transform_3d(position, transform.rotation(), transform.scale());
+                *transform = acacia_ecs::engine::world_transform_3d(
+                    position,
+                    transform.rotation().to_glam(),
+                    transform.scale().to_glam(),
+                );
             }
             let mut source = AudioSource3D::default();
             source.settings_mut().sound_id = Some(sound.id());
@@ -288,7 +300,7 @@ pub fn spawn_3d(
                     .get_component::<acacia_ecs::Transform3D>(entity)
                     .map(|t| (t.local_position(), t.local_rotation()))
             })
-            .unwrap_or((glam::Vec3::ZERO, glam::Quat::IDENTITY));
+            .unwrap_or((Vector3::ZERO, Quaternion::IDENTITY));
         let mut playback = options.playback.clone();
         playback.placement = Some(AudioPlacement::Attached3D(entity));
         let key = AudioSourceKey {
@@ -299,7 +311,7 @@ pub fn spawn_3d(
             let mut audio = world.resource_mut::<Audio>();
             let state = AudioState::of_mut(&mut audio);
             state
-                .observe_source_pose(key, position, rotation)
+                .observe_source_pose(key, position.to_glam(), rotation.to_glam())
                 .and_then(|()| state.play(&clip, &playback))
         };
         let voice_id = match play_result {

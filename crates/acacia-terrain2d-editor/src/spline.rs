@@ -2,6 +2,7 @@
 //! `Spline2D`, so a managed editor tool samples splines in a host that cannot reach the
 //! runtime's C exports.
 
+use acacia_core::engine::ToScript;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_spline::{Spline2D, SplinePoint2D};
 use glam::Vec2;
@@ -56,7 +57,7 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
             if !position.is_finite() {
                 return Err("spline query position must be finite".into());
             }
-            Ok(match spline.closest_point(position) {
+            Ok(match spline.closest_point(position.to_script()) {
                 Some(nearest) => json!({
                     "found": true,
                     "fraction": nearest.fraction,

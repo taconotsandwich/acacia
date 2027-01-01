@@ -163,7 +163,7 @@ fn a_handle_steps_the_system_and_reads_its_counts() {
     let effect = crate::test_support::rate_effect(10.0, 1.0);
     let mut cpu = TestCpuSystem::default();
     let mut handle = TestSystem::from(&mut cpu);
-    handle.simulate_step(&effect, 0.5, Vec3::ZERO, Quat::IDENTITY);
+    handle.simulate_step(&effect, 0.5, Vector3::ZERO, Quaternion::IDENTITY);
     assert_eq!(handle.particle_count(), 5);
     assert_eq!(handle.playback_time(), 0.5);
     assert!(handle.is_emitting());
@@ -187,7 +187,7 @@ fn a_handle_queues_a_simulation_the_next_step_runs() {
     let effect = crate::test_support::rate_effect(10.0, 1.0);
     let mut cpu = TestCpuSystem::default();
     TestSystem::from(&mut cpu).simulate(0.5, true);
-    step_env(&mut cpu, &effect, 0.016, Env::at(Vec3::ZERO));
+    step_env(&mut cpu, &effect, 0.016, Env::at(Vector3::ZERO));
     assert!(cpu.is_paused());
     assert!(cpu.playback_time() >= 0.5);
 }
@@ -199,7 +199,7 @@ fn a_handle_reads_and_overrides_the_effect_parameters() {
         .parameters
         .push(ParameterDecl::new("scale", Value::from_f32(1.0)));
     let mut cpu = TestCpuSystem::default();
-    step_env(&mut cpu, &effect, 0.25, Env::at(Vec3::ZERO));
+    step_env(&mut cpu, &effect, 0.25, Env::at(Vector3::ZERO));
 
     let mut handle = TestSystem::from(&mut cpu);
     assert_eq!(handle.parameters().get("scale"), Some(Value::from_f32(1.0)));

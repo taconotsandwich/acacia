@@ -1,7 +1,7 @@
 use super::*;
 #[test]
 fn indexed_binding_resolves_a_symbolic_source_inside_channel_targets() {
-    let source = crate::TweenTarget::<glam::Vec3>::named("position").unwrap();
+    let source = crate::TweenTarget::<acacia_core::Vector3>::named("position").unwrap();
     let clip = TweenClip::to(
         crate::TweenTarget::axis(source, crate::TweenAxis::X).unwrap(),
         1.,

@@ -1,4 +1,4 @@
-use acacia_core::{AssetRef, Entity};
+use acacia_core::{AssetRef, Entity, Quaternion, Vector3};
 use acacia_ecs::{Event, World};
 use acacia_ffi_abi::{In, Out};
 use acacia_loader::Handle;
@@ -13,12 +13,11 @@ use acacia_vfx::{
     ParticleParameterOverrides, ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior,
     ParticleSystemState,
 };
-use glam::{Quat, Vec3};
 
 use super::*;
 
 acacia_vfx::define_particle_events! {
-    vec = Vec3,
+    vec = Vector3,
     dim = "3D",
     death = TestDeathEvent,
     collision = TestCollisionEvent,
@@ -27,12 +26,12 @@ acacia_vfx::define_particle_events! {
 }
 
 acacia_vfx::define_particle_system! {
-    TestCpuSystem, Vec3, Quat, Vec3, "3D", Cpu,
+    TestCpuSystem, Vector3, Quaternion, Vector3, "3D", Cpu,
     events = TestEvents
 }
 
 acacia_vfx::define_particle_system! {
-    TestGpuSystem, Vec3, Quat, Vec3, "3D", Gpu,
+    TestGpuSystem, Vector3, Quaternion, Vector3, "3D", Gpu,
     events = TestEvents
 }
 
@@ -109,15 +108,15 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
             StatusCode::Ok
         );
         let valid_params = FfiParticleEmitParams {
-            position: Vec3::ONE,
-            velocity: Vec3::ZERO,
+            position: Vector3::ONE.to_glam(),
+            velocity: Vector3::ZERO.to_glam(),
             color: FfiColor {
                 r: 1.0,
                 g: 1.0,
                 b: 1.0,
                 a: 1.0,
             },
-            angular_velocity: Vec3::ZERO,
+            angular_velocity: Vector3::ZERO.to_glam(),
             rotation: [0.0, 0.0, 0.0, 1.0],
             custom_data: [0.0; 4],
             lifetime: 1.0,
@@ -239,7 +238,7 @@ fn particle_system_get_parameter_encodes_declared_float_values() {
         let entity = acacia_entity_create();
         scope.with_mut(|world| {
             let mut cpu = TestCpuSystem::default();
-            system::simulate_step(&mut cpu, &effect, 0.0, Vec3::ZERO, Quat::IDENTITY);
+            system::simulate_step(&mut cpu, &effect, 0.0, Vector3::ZERO, Quaternion::IDENTITY);
             world.add_component(Entity::from(entity), cpu);
         });
 

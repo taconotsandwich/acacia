@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Active, Parent, With, World, WorldTransform2D};
 use acacia_navigation::geometry::circle_footprint;
@@ -29,7 +30,7 @@ pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder
     }
     let transform = world
         .get_component::<WorldTransform2D>(entity)
-        .map_or(Affine2::IDENTITY, |transform| transform.affine())
+        .map_or(Affine2::IDENTITY, |transform| transform.to_matrix().to_glam())
         * Affine2::from_translation(collider.offset());
     let points = match collider.shape() {
         ColliderShape2D::Circle { radius } => circle_footprint(Vec2::ZERO, *radius),

@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_exact, out_slice};
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
@@ -59,7 +60,7 @@ fn map_frame(world: &World, e: acacia_core::Entity, tilemap: &Tilemap2D) -> Resu
         return Err(StatusCode::MissingRequiredComponent);
     };
     Ok(MapFrame {
-        origin: transform.position(),
+        origin: transform.position().to_glam(),
         math: CellMath::of(world, tilemap)?,
     })
 }

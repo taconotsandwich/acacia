@@ -1,7 +1,8 @@
 //! Sealed script extension on [`acacia_render2d::Camera2D`] for viewport
 //! fitting and world/screen coordinate conversion through [`ScriptCtx`].
 
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_render::ScreenSize;
 use acacia_render2d::engine::PixelPerfectDefaults;
@@ -65,10 +66,10 @@ fn read_camera_context(
             ctx.get_on::<Transform2D>(entity)
                 .map(|transform| transform.local_position())
         })
-        .unwrap_or(Vec2::ZERO);
+        .unwrap_or(Vector2::ZERO);
     let screen = ctx.resource::<ScreenSize>().map(|screen| *screen).unwrap_or_default();
     let settings = read_render_settings(ctx);
-    Ok((camera, position, screen, settings))
+    Ok((camera, position.to_glam(), screen, settings))
 }
 
 impl Camera2DScriptExt for Camera2D {

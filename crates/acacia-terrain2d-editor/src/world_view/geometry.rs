@@ -1,5 +1,6 @@
 //! Where a Terrain2D's shape mesh covers a World View point.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform2D;
 use acacia_terrain2d::{ShapeMesh, ShapeVertex};
 use glam::Vec2;
@@ -8,7 +9,7 @@ use glam::Vec2;
 /// fill or any edge or corner batch, placed by `transform` as the render
 /// path places it. A degenerate transform is a miss.
 pub(super) fn terrain2d_world_hit(world_pt: Vec2, transform: &WorldTransform2D, mesh: &ShapeMesh) -> bool {
-    let affine = transform.affine();
+    let affine = transform.to_matrix().to_glam();
     if affine.matrix2.determinant().abs() < f32::EPSILON {
         return false;
     }

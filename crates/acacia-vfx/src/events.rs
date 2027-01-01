@@ -8,13 +8,17 @@ pub(crate) mod kit;
 /// A world-space swept-query contact, before a dimension creates its event.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CollisionHit {
-    pub position: glam::Vec3,
-    pub normal: glam::Vec3,
+    pub position: acacia_core::Vector3,
+    pub normal: acacia_core::Vector3,
     pub collided: Option<acacia_core::Entity>,
 }
 
 impl CollisionHit {
-    pub fn new(position: glam::Vec3, normal: glam::Vec3, collided: Option<acacia_core::Entity>) -> Self {
+    pub fn new(
+        position: acacia_core::Vector3,
+        normal: acacia_core::Vector3,
+        collided: Option<acacia_core::Entity>,
+    ) -> Self {
         Self {
             position,
             normal,
@@ -23,7 +27,7 @@ impl CollisionHit {
     }
 }
 
-use glam::Vec3;
+use acacia_core::Vector3;
 use serde::{Deserialize, Serialize};
 
 /// Which dimension of particle system an event came from.
@@ -169,7 +173,7 @@ pub trait CollisionProvider {
     ///
     /// `layers` is the emitter's [`CollisionConfig::layers`] mask. Returns
     /// `Some(event)` on the first hit along the segment, else `None`.
-    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<CollisionHit>;
+    fn raycast(&self, prev: Vector3, curr: Vector3, layers: u32) -> Option<CollisionHit>;
 }
 
 /// The no-op [`CollisionProvider`]: never reports a collision.
@@ -183,7 +187,7 @@ pub struct NoCollisions;
 #[cfg(test)]
 impl CollisionProvider for NoCollisions {
     #[inline]
-    fn raycast(&self, _prev: Vec3, _curr: Vec3, _layers: u32) -> Option<CollisionHit> {
+    fn raycast(&self, _prev: Vector3, _curr: Vector3, _layers: u32) -> Option<CollisionHit> {
         None
     }
 }
@@ -197,8 +201,8 @@ pub fn publish_death_to_engine_queue(
     queue: &mut acacia_events::EngineEventQueue,
     dimension: ParticleDimension,
     emitter: acacia_core::Entity,
-    position: glam::Vec3,
-    velocity: glam::Vec3,
+    position: acacia_core::Vector3,
+    velocity: acacia_core::Vector3,
     lifetime: f32,
 ) {
     let event_id = match dimension {
@@ -223,8 +227,8 @@ pub fn publish_collision_to_engine_queue(
     queue: &mut acacia_events::EngineEventQueue,
     dimension: ParticleDimension,
     emitter: acacia_core::Entity,
-    position: glam::Vec3,
-    normal: glam::Vec3,
+    position: acacia_core::Vector3,
+    normal: acacia_core::Vector3,
     collided: Option<acacia_core::Entity>,
 ) {
     let event_id = match dimension {

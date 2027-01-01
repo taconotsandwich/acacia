@@ -1,8 +1,9 @@
+use acacia_core::engine::ToScript;
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, Time};
-use acacia_core::{Asset, AssetId, ComponentTypeId, Entity, PackCompression};
+use acacia_core::{Asset, AssetId, ComponentTypeId, Entity, PackCompression, Quaternion};
 use acacia_ecs::{ChangeReader, Children, Component, FixedTimestep, Parent, Transform3D, World, WorldTransform3D};
 use acacia_loader::{AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId, Handle, MemoryProvider};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
@@ -13,7 +14,7 @@ use acacia_navigation3d::{
     NavMeshAgent3D, NavMeshObstacle3D, NavMeshSource3D, NavMeshSurface3D, NavigationPlugin3D, NavigationSettings3D,
     NavigationWorld3D, ObstacleShape3D, SourceSurface3D,
 };
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 use crate::components::MeshFilter;
 use crate::navigation::{mesh_evaluated_entity_count, mesh_extraction_count, mesh_pending_removal_counts};
@@ -169,9 +170,9 @@ fn ground(app: &App, agent: NavAgentTypeId, point: Vec3) -> Option<(u8, Vec3)> {
 
 fn world_transform(position: Vec3, scale: Vec3) -> WorldTransform3D {
     Transform3D::identity()
-        .with_local_position(position)
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(scale)
+        .with_local_position(position.to_script())
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(scale.to_script())
         .to_world()
 }
 

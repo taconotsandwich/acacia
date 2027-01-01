@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::{hint::black_box, time::Duration};
 
 use acacia_core::{AssetId, Entity, SettingOverride, Vector3};
@@ -725,9 +726,9 @@ impl DirtyZoneRig3D {
         self.sign = -self.sign;
         let mut global = self.world.get_component_mut::<WorldTransform3D>(e).unwrap();
         *global = acacia_ecs::engine::world_transform_3d(
-            global.position() + Vec3::X * (0.05 * self.sign),
-            global.rotation(),
-            global.scale(),
+            global.position().to_glam() + Vec3::X * (0.05 * self.sign),
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
         );
     }
 }
@@ -767,9 +768,9 @@ impl DirtyZoneRig2D {
         self.sign = -self.sign;
         let mut global = self.world.get_component_mut::<WorldTransform2D>(e).unwrap();
         *global = acacia_ecs::engine::world_transform_2d(
-            global.position() + Vec2::X * (0.05 * self.sign),
+            global.position().to_glam() + Vec2::X * (0.05 * self.sign),
             global.rotation(),
-            global.scale(),
+            global.scale().to_glam(),
         );
     }
 }

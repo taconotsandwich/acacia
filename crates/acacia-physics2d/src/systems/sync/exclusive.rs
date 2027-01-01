@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::Without;
 use acacia_ecs::{Active, Transform2D, World, WorldTransform2D};
@@ -24,7 +25,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
         scratch.migrate_or_drop_stale_handles(&mut worlds);
         for (entity, rb, gt, collider) in &scratch.routing {
             let w = worlds.get_or_default(WorldId2D(rb.world_id()));
-            w.sync_entity(*entity, rb, gt.position(), gt.rotation(), collider.as_ref());
+            w.sync_entity(*entity, rb, gt.position().to_glam(), gt.rotation(), collider.as_ref());
         }
 
         for (entity, collider, immediate_parent, lt, gt) in &scratch.child_colliders {
@@ -42,12 +43,21 @@ pub fn sync_2d_exclusive(world: &mut World) {
                 if w.has_body(*entity) {
                     w.remove_body(*entity);
                 }
-                w.sync_child_collider(*entity, body_entity, collider, lt.local_position(), lt.local_rotation());
+                w.sync_child_collider(
+                    *entity,
+                    body_entity,
+                    collider,
+                    lt.local_position().to_glam(),
+                    lt.local_rotation(),
+                );
             } else {
                 remove_entity_from_other_worlds(&mut worlds, WorldId2D(0), *entity, &mut scratch.stale_migrations);
-                worlds
-                    .get_or_default(WorldId2D(0))
-                    .sync_bare_collider(*entity, gt.position(), gt.rotation(), collider);
+                worlds.get_or_default(WorldId2D(0)).sync_bare_collider(
+                    *entity,
+                    gt.position().to_glam(),
+                    gt.rotation(),
+                    collider,
+                );
             }
         }
     }
@@ -113,9 +123,9 @@ pub(crate) fn collect_interpolation_toggles_into(world: &World, out: &mut Vec<(E
             out.push((
                 entity,
                 PrevWorldTransform2D {
-                    position: gt.position(),
+                    position: gt.position().to_glam(),
                     rotation: gt.rotation(),
-                    scale: gt.scale(),
+                    scale: gt.scale().to_glam(),
                 },
             ));
         }
@@ -138,9 +148,9 @@ fn insert_prev_global_transforms(
             world.add_component(
                 *entity,
                 PrevWorldTransform2D {
-                    position: gt.position(),
+                    position: gt.position().to_glam(),
                     rotation: gt.rotation(),
-                    scale: gt.scale(),
+                    scale: gt.scale().to_glam(),
                 },
             );
         }

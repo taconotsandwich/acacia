@@ -1,10 +1,9 @@
 use super::outcomes::reported_outcome;
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenOutcome, TweenSequence, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
-use glam::Vec3;
 
 fn setup() -> (World, Entity, Entity) {
     let mut world = World::new();
@@ -18,7 +17,7 @@ fn setup() -> (World, Entity, Entity) {
 fn movement(entity: Entity, x: f32) -> TweenClip {
     TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X * x,
+        Vector3::UNIT_X * x,
         1.0,
         TweenSettings::default(),
     )

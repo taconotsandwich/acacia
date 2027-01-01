@@ -2,7 +2,7 @@
 //! bone physics constraint solvers.
 
 use acacia_core::acacia_math::delta_angle;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
@@ -251,10 +251,13 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
 
     let sample_at_dist = |dist: f32| -> (Vec2, f32) {
         if path_att.constant_speed {
-            (spline.position_at_distance(dist), spline.rotation_at_distance(dist))
+            (
+                spline.position_at_distance(dist).to_glam(),
+                spline.rotation_at_distance(dist),
+            )
         } else {
             let frac = dist / total_length;
-            (spline.position_at(frac), spline.rotation_at(frac))
+            (spline.position_at(frac).to_glam(), spline.rotation_at(frac))
         }
     };
 
@@ -361,9 +364,9 @@ fn build_spline_from_path_vertices(path_att: &PathAttachment2D, vertices: &[Vec2
         let pos = vertices[k * 3 + 1];
         let out_handle = vertices[k * 3 + 2];
         points.push(SplinePoint2D {
-            position: pos,
-            in_tangent: in_handle - pos,
-            out_tangent: out_handle - pos,
+            position: pos.to_script(),
+            in_tangent: (in_handle - pos).to_script(),
+            out_tangent: (out_handle - pos).to_script(),
             mode: SplineTangentMode::Broken,
         });
     }

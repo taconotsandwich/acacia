@@ -2,13 +2,11 @@ use crate::ffi_types::{
     FfiAabb3D, FfiFrustum, FfiNearestResult2D, FfiNearestResult3D, FfiRayHit, FfiRect, FfiSpatialHandle,
 };
 use acacia_collections::{SpatialHandle, SpatialMap2D, SpatialMap3D, SpatialMapConfig2D, SpatialMapConfig3D};
-use acacia_core::engine::ToScript;
-use acacia_core::{Frustum, Plane};
+use acacia_core::{Frustum, Plane, Vector2, Vector3};
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
-use glam::{Vec2, Vec3};
 
 use super::{
     aabb_from_ffi, fill, nearest_2d_to_ffi, nearest_3d_to_ffi, ray_hit_to_ffi, read_pairs, rect_from_ffi,
@@ -247,7 +245,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_aabb(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_sphere(
     map: u64,
-    center: Vec3,
+    center: Vector3,
     radius: f32,
     out_buf: *mut u64,
     buf_len: i32,
@@ -326,7 +324,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_frustum(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_point(
     map: u64,
-    point: Vec3,
+    point: Vector3,
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
@@ -358,8 +356,8 @@ pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_point(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map3d_raycast(
     map: u64,
-    origin: Vec3,
-    direction: Vec3,
+    origin: Vector3,
+    direction: Vector3,
     max_distance: f32,
     out_hit: Out<'_, FfiRayHit>,
 ) -> bool {
@@ -393,7 +391,7 @@ pub extern "C" fn acacia_collections_spatial_map3d_raycast(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map3d_nearest(
     map: u64,
-    point: Vec3,
+    point: Vector3,
     out_result: Out<'_, FfiNearestResult3D>,
 ) -> bool {
     acacia_ffi_abi::guard(|| {
@@ -424,9 +422,7 @@ fn frustum_from_ffi(f: FfiFrustum) -> Option<Frustum> {
     if !planes.iter().all(|p| vec3_is_finite(p.normal) && p.d.is_finite()) {
         return None;
     }
-    Some(acacia_core::engine::frustum(
-        planes.map(|p| Plane::new(p.normal.to_script(), p.d)),
-    ))
+    Some(acacia_core::engine::frustum(planes.map(|p| Plane::new(p.normal, p.d))))
 }
 
 /// Allocate a new `SpatialMap2D<u64>` with the given root bounds and
@@ -652,7 +648,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map2d_query_rect(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map2d_query_circle(
     map: u64,
-    center: Vec2,
+    center: Vector2,
     radius: f32,
     out_buf: *mut u64,
     buf_len: i32,
@@ -694,7 +690,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map2d_query_circle(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map2d_query_point(
     map: u64,
-    point: Vec2,
+    point: Vector2,
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
@@ -727,8 +723,8 @@ pub unsafe extern "C" fn acacia_collections_spatial_map2d_query_point(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map2d_raycast(
     map: u64,
-    origin: Vec2,
-    direction: Vec2,
+    origin: Vector2,
+    direction: Vector2,
     max_distance: f32,
     out_hit: Out<'_, FfiRayHit>,
 ) -> bool {
@@ -763,7 +759,7 @@ pub extern "C" fn acacia_collections_spatial_map2d_raycast(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map2d_nearest(
     map: u64,
-    point: Vec2,
+    point: Vector2,
     out_result: Out<'_, FfiNearestResult2D>,
 ) -> bool {
     acacia_ffi_abi::guard(|| {

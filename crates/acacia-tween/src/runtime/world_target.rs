@@ -1,4 +1,7 @@
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+#[cfg(feature = "dimension-2d")]
+use acacia_core::engine::ToScript;
 use acacia_ecs::{World, hierarchy::Parent};
 
 use super::target::ResolvedTarget;
@@ -96,13 +99,13 @@ impl ResolvedTarget {
                     None => WorldTransform3D::identity(),
                 };
                 // A singular parent has no unambiguous world-to-local mapping.
-                if !parent.scale().is_finite() || parent.scale().cmpeq(glam::Vec3::ZERO).any() {
+                if !parent.scale().is_finite() || parent.scale().to_glam().cmpeq(glam::Vec3::ZERO).any() {
                     return None;
                 }
                 let value = value_ops::validated(match (property, value) {
-                    (WorldPosition3D, Value::Vec3(v)) => {
-                        Value::Vec3((parent.rotation().inverse() * (v - parent.position())) / parent.scale())
-                    }
+                    (WorldPosition3D, Value::Vec3(v)) => Value::Vec3(
+                        (v - parent.position()).transform_by_quaternion(parent.rotation().inverse()) / parent.scale(),
+                    ),
                     (WorldRotation3D, Value::Quat(v)) => Value::Quat(parent.rotation().inverse() * v),
                     (WorldScale3D, Value::Vec3(v)) => Value::Vec3(v / parent.scale()),
                     _ => return None,
@@ -122,12 +125,13 @@ impl ResolvedTarget {
                     Some(p) => self.global_2d(world, p)?,
                     None => WorldTransform2D::identity(),
                 };
-                if !parent.scale().is_finite() || parent.scale().cmpeq(glam::Vec2::ZERO).any() {
+                if !parent.scale().is_finite() || parent.scale().to_glam().cmpeq(glam::Vec2::ZERO).any() {
                     return None;
                 }
                 let value = value_ops::validated(match (property, value) {
                     (WorldPosition2D, Value::Vec2(v)) => Value::Vec2(
-                        glam::Mat2::from_angle(-parent.rotation()) * (v - parent.position()) / parent.scale(),
+                        (glam::Mat2::from_angle(-parent.rotation()) * (v - parent.position()).to_glam()).to_script()
+                            / parent.scale(),
                     ),
                     (WorldRotation2D, Value::Float(v)) => Value::from_f32(v as f32 - parent.rotation()),
                     (WorldScale2D, Value::Vec2(v)) => Value::Vec2(v / parent.scale()),

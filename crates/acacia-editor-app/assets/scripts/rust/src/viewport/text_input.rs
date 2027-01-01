@@ -53,17 +53,14 @@ impl Viewport {
         let scale = windows
             .and_then(|windows| windows.get(window))
             .map_or(1.0, |state| state.scale_factor as f32);
-        let candidate_area = text
-            .candidate_area
-            .zip(frame)
-            .map(|([x, y, width, height], frame)| {
-                acacia_core::engine::rect(
-                    (frame.x + x * frame.width) * scale,
-                    (frame.y + y * frame.height) * scale,
-                    width * frame.width * scale,
-                    height * frame.height * scale,
-                )
-            });
+        let candidate_area = text.candidate_area.zip(frame).map(|([x, y, width, height], frame)| {
+            acacia_core::engine::rect(
+                (frame.x + x * frame.width) * scale,
+                (frame.y + y * frame.height) * scale,
+                width * frame.width * scale,
+                height * frame.height * scale,
+            )
+        });
         Some((
             window,
             TextInputClaim {

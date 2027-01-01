@@ -16,14 +16,14 @@ use std::collections::HashMap;
 use acacia_animation3d::Skin3D;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
-use acacia_core::{AssetId, NodePose3D, TextureColorSpace};
+use acacia_core::{AssetId, NodePose3D, Quaternion, TextureColorSpace, Vector3};
 use acacia_model_import::{
     CameraProjection, MaterialTextures, ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument,
     ModelImportSettings, ModelInfluence, ModelMaterial, ModelMesh, ModelMorph, ModelNode, ModelSkeleton, ModelSkin,
     ModelTexture, NodeAttachment, PassthroughEncoder, TextureBinding, TextureSource, emit_model,
 };
 use acacia_node::binary::read::read_binary;
-use glam::{Mat4, Quat, Vec3};
+use glam::Mat4;
 use mesh_fixtures::grid;
 
 fn triangle_positions() -> Vec<[f32; 3]> {
@@ -44,9 +44,9 @@ fn simple_animation(name: &str) -> ModelAnimation {
         looping: false,
         bone_tracks: vec![ModelBoneTrack {
             bone_index: 0,
-            translations: vec![CurveKey::new(0.0, Vec3::ZERO)],
-            rotations: vec![CurveKey::new(0.0, Quat::IDENTITY)],
-            scales: vec![CurveKey::new(0.0, Vec3::ONE)],
+            translations: vec![CurveKey::new(0.0, Vector3::ZERO)],
+            rotations: vec![CurveKey::new(0.0, Quaternion::IDENTITY)],
+            scales: vec![CurveKey::new(0.0, Vector3::ONE)],
             interpolation: CurveInterpolation::Linear,
         }],
         morph_tracks: Vec::new(),

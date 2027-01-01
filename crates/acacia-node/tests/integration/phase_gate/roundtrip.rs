@@ -7,6 +7,7 @@
 // This test is a black-box exercise of the public API. It does NOT peek at
 // internals -- it only uses the crate's public types and functions.
 
+use acacia_core::Vector3;
 use acacia_core::__private::collections::HashSet;
 
 use acacia_api_desc::FieldType;
@@ -19,7 +20,6 @@ use acacia_node::{
     MergeResult, NodeComponentRegistry, NodeData, NodeDimension, NodeFile, NodeHeader,
     NodeSettings, TransformData3D,
 };
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -118,7 +118,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let root_a = spawn_3d(&mut world);
     world.add_component(
         root_a,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 0.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 0.0, 0.0)),
     );
     world.add_component(
         root_a,
@@ -132,7 +132,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_a1 = spawn_3d(&mut world);
     world.add_component(
         child_a1,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 1.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 1.0, 0.0)),
     );
     world.add_component(
         child_a1,
@@ -146,7 +146,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let grandchild_a1a = spawn_3d(&mut world);
     world.add_component(
         grandchild_a1a,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 0.0, 1.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 0.0, 1.0)),
     );
     world.add_component(grandchild_a1a, Health { hp: 50, max_hp: 50 });
     world.set_parent(grandchild_a1a, child_a1);
@@ -154,7 +154,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let grandchild_a1b = spawn_3d(&mut world);
     world.add_component(
         grandchild_a1b,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 0.0, 2.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 0.0, 2.0)),
     );
     world.add_component(grandchild_a1b, Speed { value: 3.0 });
     world.add_component(grandchild_a1b, RenderLayers(0b101));
@@ -163,7 +163,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_a2 = spawn_3d(&mut world);
     world.add_component(
         child_a2,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 2.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 2.0, 0.0)),
     );
     world.add_component(
         child_a2,
@@ -184,7 +184,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let root_b = spawn_3d(&mut world);
     world.add_component(
         root_b,
-        Transform3D::identity().with_local_position(Vec3::new(10.0, 0.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(10.0, 0.0, 0.0)),
     );
     world.add_component(root_b, Speed { value: 8.0 });
     world.set_parent(root_b, root_a);
@@ -192,7 +192,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_b1 = spawn_3d(&mut world);
     world.add_component(
         child_b1,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 3.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 3.0, 0.0)),
     );
     world.add_component(child_b1, RenderLayers(0b11));
     world.set_parent(child_b1, root_b);
@@ -200,14 +200,14 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_b2 = spawn_3d(&mut world);
     world.add_component(
         child_b2,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 4.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 4.0, 0.0)),
     );
     world.set_parent(child_b2, root_b);
 
     let grandchild_b2a = spawn_3d(&mut world);
     world.add_component(
         grandchild_b2a,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 0.0, 5.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 0.0, 5.0)),
     );
     world.add_component(
         grandchild_b2a,
@@ -229,7 +229,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let root_c = spawn_3d(&mut world);
     world.add_component(
         root_c,
-        Transform3D::identity().with_local_position(Vec3::new(20.0, 0.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(20.0, 0.0, 0.0)),
     );
     world.set_parent(root_c, root_a);
 

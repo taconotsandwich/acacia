@@ -1,5 +1,5 @@
 use acacia_core::Frustum;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::WorldTransform3D;
 use acacia_render3d::Camera3D;
 use glam::Vec3;
@@ -24,7 +24,7 @@ impl CameraView3D {
     pub(crate) fn resolve<'a>(cameras: impl IntoIterator<Item = (&'a Camera3D, &'a WorldTransform3D)>) -> Option<Self> {
         let (camera, transform) = cameras.into_iter().max_by_key(|(camera, _)| camera.priority())?;
         Some(Self {
-            position: transform.position(),
+            position: transform.position().to_glam(),
             frustum: camera.frustum(transform),
         })
     }

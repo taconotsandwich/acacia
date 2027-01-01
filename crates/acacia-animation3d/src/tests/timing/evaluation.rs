@@ -1,13 +1,9 @@
 use super::*;
-use crate::graph::descriptor::AnimationGraphDescriptor;
-use crate::graph::descriptor::AnimationNodeDescriptor;
-use crate::graph::descriptor::encode_animation_graph_descriptor;
-use crate::montage::BlendParams;
-use crate::montage::Montage3D;
-use crate::montage::MontagePlayOptions;
-use crate::montage::MontageSection3D;
+use crate::graph::descriptor::{AnimationGraphDescriptor, AnimationNodeDescriptor, encode_animation_graph_descriptor};
+use crate::montage::{BlendParams, Montage3D, MontagePlayOptions, MontageSection3D};
 use acacia_animation_core::AnimationNodeId;
 use acacia_animation_core::SlotReplacement;
+use acacia_core::Vector3;
 use acacia_core::playback::PlaybackResult;
 use acacia_curve::Ease;
 use acacia_ecs::hierarchy::Parent;
@@ -423,7 +419,7 @@ fn animation_transform_propagate_resolves_parent_chains_and_stops_on_cycles() {
     let parent = app.world.spawn();
     app.world.insert(
         parent,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 2.0, 3.0)),
     );
     app.world.insert(parent, WorldTransform3D::identity());
 
@@ -431,7 +427,7 @@ fn animation_transform_propagate_resolves_parent_chains_and_stops_on_cycles() {
     app.world.insert(child, Parent(parent));
     app.world.insert(
         child,
-        Transform3D::identity().with_local_position(Vec3::new(4.0, 0.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(4.0, 0.0, 0.0)),
     );
     app.world.insert(child, WorldTransform3D::identity());
 

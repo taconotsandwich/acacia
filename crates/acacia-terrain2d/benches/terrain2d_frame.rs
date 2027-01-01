@@ -1,6 +1,7 @@
 //! Counts what a frame of 2D spline terrain costs the CPU without a graphics
 //! device: keeping the meshes of 2D shapes through `TerrainPlugin2D`.
 
+use acacia_core::engine::ToScript;
 use std::time::Duration;
 
 use acacia_app::{App, DefaultPlugins, Time};
@@ -55,7 +56,7 @@ fn counted_frame(app: &mut App) {
 fn shape_point(index: usize, bump: f32) -> SplinePoint2D {
     let angle = index as f32 / SHAPE_POINTS as f32 * std::f32::consts::TAU;
     SplinePoint2D {
-        position: Vec2::from_angle(angle) * (4.0 + 0.5 * (angle * 5.0).sin() + bump),
+        position: (Vec2::from_angle(angle) * (4.0 + 0.5 * (angle * 5.0).sin() + bump)).to_script(),
         mode: SplineTangentMode::Auto,
         ..SplinePoint2D::default()
     }

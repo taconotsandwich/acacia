@@ -10,7 +10,7 @@ mod dual_path_tests {
     };
     use acacia_ecs::world::World;
     use acacia_ffi_abi::Out;
-    use glam::{Quat, Vec3};
+    use acacia_core::{Quaternion, Vector3};
 
     /// Reset thread-local dispatch state and return an empty world with the
     /// transform component registered.
@@ -29,9 +29,9 @@ mod dual_path_tests {
         world.add_component(
             e,
             Transform3D::identity()
-                .with_local_position(Vec3::ZERO)
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::ONE),
+                .with_local_position(Vector3::ZERO)
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::ONE),
         );
         FfiEntity::from(e)
     }
@@ -39,7 +39,7 @@ mod dual_path_tests {
     fn identity_ffi_transform() -> FfiTransform3D {
         FfiTransform3D {
             position: FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
-            rotation: FfiQuat::from(Quat::IDENTITY),
+            rotation: FfiQuat::from(Quaternion::IDENTITY),
             scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
         }
     }
@@ -72,7 +72,8 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = with_transform(&mut world);
 
-        let status = acacia_transform3d_get_position(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
+        let mut out = FfiVec3::from(Vector3::splat(f32::NAN));
+            let status = acacia_transform3d_get_position(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -82,7 +83,8 @@ mod dual_path_tests {
         let entity = with_transform(&mut world);
         world.despawn(acacia_core::Entity::from(entity));
         enter_world(&mut world, |_| {
-            let status = acacia_transform3d_get_position(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
+            let mut out = FfiVec3::from(Vector3::splat(f32::NAN));
+            let status = acacia_transform3d_get_position(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::EntityDead);
         })
         .expect("no world is bound");
@@ -93,7 +95,8 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = FfiEntity::from(world.spawn());
         enter_world(&mut world, |_| {
-            let status = acacia_transform3d_get_position(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
+            let mut out = FfiVec3::from(Vector3::splat(f32::NAN));
+            let status = acacia_transform3d_get_position(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::ComponentNotFound);
         })
         .expect("no world is bound");
@@ -149,7 +152,7 @@ mod dual_path_tests {
         let live = world
             .get_component::<Transform3D>(e)
             .expect("set_transform must add the component");
-        assert_eq!(live.local_position(), Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(live.local_position(), Vector3::new(1.0, 2.0, 3.0));
     }
 
     // A test-local marker mirroring NodeDimension's wire codes, read back by an

@@ -59,7 +59,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             let handle = acacia_tween::engine::clip_play(
                 &TweenClip::to(
                     TweenTarget::local_position_3d(entity).unwrap(),
-                    glam::Vec3::X,
+                    acacia_core::Vector3::UNIT_X,
                     1.,
                     TweenSettings {
                         delay: 10.,

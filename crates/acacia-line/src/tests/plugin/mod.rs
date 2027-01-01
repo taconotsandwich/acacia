@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform3D;
 use acacia_render::AcaciaRenderer;
 use glam::Vec3;
@@ -85,7 +86,7 @@ fn plugin_builds_and_collects_trail_ribbon() {
 
     app.update();
     let mut global = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-    *global = acacia_ecs::engine::world_transform_3d(Vec3::X, global.rotation(), global.scale());
+    *global = acacia_ecs::engine::world_transform_3d(Vec3::X, global.rotation().to_glam(), global.scale().to_glam());
     app.update();
 
     let trail = app.world.get_component::<TrailRenderer>(entity).unwrap();
@@ -118,7 +119,7 @@ fn a_line_in_local_space_follows_its_transform_after_a_still_frame() {
     assert_eq!(ribbon_start(&app, entity), Vec3::ZERO);
 
     let mut global = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-    *global = acacia_ecs::engine::world_transform_3d(Vec3::Y, global.rotation(), global.scale());
+    *global = acacia_ecs::engine::world_transform_3d(Vec3::Y, global.rotation().to_glam(), global.scale().to_glam());
     app.update();
 
     assert_eq!(ribbon_start(&app, entity), Vec3::Y);

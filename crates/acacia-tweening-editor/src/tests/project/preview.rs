@@ -1,10 +1,10 @@
 use super::*;
+use acacia_core::Vector3;
 use acacia_tween::{TweenAxis, TweenTarget};
-use glam::Vec3;
 
 #[test]
 fn preview_bindings_use_source_type_for_axes_and_deduplicate_names() {
-    let vector = TweenTarget::<Vec3>::named("position").unwrap();
+    let vector = TweenTarget::<Vector3>::named("position").unwrap();
     let clip = TweenClip::to(
         TweenTarget::<f32>::axis(vector.clone(), TweenAxis::X).unwrap(),
         1.,
@@ -12,7 +12,7 @@ fn preview_bindings_use_source_type_for_axes_and_deduplicate_names() {
         Default::default(),
     )
     .unwrap()
-    .append(TweenClip::to(vector, Vec3::ZERO, 1., Default::default()).unwrap())
+    .append(TweenClip::to(vector, Vector3::ZERO, 1., Default::default()).unwrap())
     .unwrap();
     let doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     assert_eq!(
@@ -35,7 +35,7 @@ fn preview_bindings_use_source_type_for_axes_and_deduplicate_names() {
 
 #[test]
 fn motion_keys_are_the_end_values_of_vector_clips_without_an_effect() {
-    let position = TweenTarget::<Vec3>::named("position").unwrap();
+    let position = TweenTarget::<Vector3>::named("position").unwrap();
     let clip = TweenClip::sequence()
         .append(
             TweenClip::to(
@@ -47,12 +47,12 @@ fn motion_keys_are_the_end_values_of_vector_clips_without_an_effect() {
             .unwrap(),
         )
         .unwrap()
-        .append(TweenClip::to(position.clone(), Vec3::new(1., 2., 3.), 1., Default::default()).unwrap())
+        .append(TweenClip::to(position.clone(), Vector3::new(1., 2., 3.), 1., Default::default()).unwrap())
         .unwrap()
         .append(
             TweenClip::to(
-                TweenTarget::<glam::Vec2>::named("offset").unwrap(),
-                glam::Vec2::new(4., 5.),
+                TweenTarget::<acacia_core::Vector2>::named("offset").unwrap(),
+                acacia_core::Vector2::new(4., 5.),
                 2.,
                 Default::default(),
             )
@@ -64,7 +64,7 @@ fn motion_keys_are_the_end_values_of_vector_clips_without_an_effect() {
         .append(
             acacia_tween::TweenEffects::punch(
                 position,
-                Vec3::ONE,
+                Vector3::ONE,
                 0.5,
                 acacia_tween::TweenPunchSettings {
                     frequency: 2.,

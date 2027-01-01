@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::transform2d::Transform2D;
 use acacia_script_fields::node_guard::DIMENSION_2D;
 
@@ -19,7 +20,7 @@ fn local_transform_2d(entity: FfiEntity) -> Result<Transform2D, StatusCode> {
 }
 
 fn local_position_2d(entity: FfiEntity) -> Result<FfiVec2, StatusCode> {
-    local_transform_2d(entity).map(|lt| ffi_vec2(lt.local_position()))
+    local_transform_2d(entity).map(|lt| ffi_vec2(lt.local_position().to_glam()))
 }
 
 fn local_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
@@ -144,7 +145,7 @@ fn set_position_2d(entity: FfiEntity, position: FfiVec2) -> StatusCode {
             entity: e,
             position: [pos.x, pos.y],
         },
-        |lt| lt.set_local_position(pos),
+        |lt| lt.set_local_position(pos.to_script()),
     )
 }
 

@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::Active;
 use acacia_ecs::transform2d::Transform2D;
 use acacia_ecs::world::World;
@@ -80,7 +80,10 @@ fn spawn_child(world: &mut World, tilemap_entity: Entity, generated: GeneratedOc
     };
     let child = world.spawn();
     world.add_component(child, caster);
-    world.add_component(child, Transform2D::identity().with_local_position(generated.position));
+    world.add_component(
+        child,
+        Transform2D::identity().with_local_position(generated.position.to_script()),
+    );
     world.add_component(
         child,
         TilemapOccluderChild {

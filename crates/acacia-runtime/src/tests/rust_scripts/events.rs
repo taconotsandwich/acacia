@@ -19,7 +19,7 @@
 //! Gated on `acacia-physics3d`: the events a script may read are the physics
 //! ones, allowlisted behind that feature.
 
-use acacia_core::BodyType;
+use acacia_core::{BodyType, Vector3};
 use acacia_ecs::{Entity, Transform3D, World};
 use acacia_physics3d::events::CollisionEvent3D;
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
@@ -34,7 +34,7 @@ use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 /// A `Transform3D` at `(x, y, 0)`, unrotated and unscaled.
 fn transform_at(x: f32, y: f32) -> Transform3D {
     let mut local = Transform3D::identity();
-    local.set_local_position(Vec3::new(x, y, 0.0));
+    local.set_local_position(Vector3::new(x, y, 0.0));
     local
 }
 

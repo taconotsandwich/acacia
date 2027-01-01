@@ -272,7 +272,7 @@ fn encode_vector(vector: &[f32]) -> Value {
 /// `Linear`, and `component` names the component in an error.
 #[cfg(feature = "dimension-2d")]
 pub fn decode_spline_point2d(component: &str, table: &Table) -> Result<SplinePoint2D, NodeError> {
-    let vector = |key| decode_vector::<2>(component, key, table).map(glam::Vec2::from_array);
+    let vector = |key| decode_vector::<2>(component, key, table).map(acacia_core::Vector2::from_array);
     Ok(SplinePoint2D {
         position: vector("Position")?,
         in_tangent: vector("InTangent")?,
@@ -294,7 +294,7 @@ pub fn encode_spline_point2d(point: &SplinePoint2D) -> Table {
 
 #[cfg(feature = "dimension-3d")]
 fn decode_point3d(component: &str, table: &Table) -> Result<SplinePoint3D, NodeError> {
-    let vector = |key| decode_vector::<3>(component, key, table).map(glam::Vec3::from_array);
+    let vector = |key| decode_vector::<3>(component, key, table).map(acacia_core::Vector3::from_array);
     Ok(SplinePoint3D {
         position: vector("Position")?,
         in_tangent: vector("InTangent")?,

@@ -576,7 +576,8 @@ fn compute_socket_world_transform(
             return None;
         };
         let (pt_pos, pt_rot) = animator.pose.compute_point_pose(slot_bone, *point)?;
-        let combined = animator_world.affine() * Affine2::from_angle_translation(pt_rot, pt_pos) * offset_affine;
+        let combined =
+            animator_world.to_matrix().to_glam() * Affine2::from_angle_translation(pt_rot, pt_pos) * offset_affine;
         if !combined.is_finite() {
             return None;
         }

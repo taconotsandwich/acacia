@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform3D;
 use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_node::{
@@ -335,7 +336,7 @@ impl ViewportRenderer {
             let transform = self.app.world.get_component::<WorldTransform3D>(entity);
             for corner in aabb_corners(local_min, local_max) {
                 let world = match transform.as_ref() {
-                    Some(t) => t.rotation() * (corner * t.scale()) + t.position(),
+                    Some(t) => t.rotation().to_glam() * (corner * t.scale().to_glam()) + t.position().to_glam(),
                     None => corner,
                 };
                 if world.is_finite() {

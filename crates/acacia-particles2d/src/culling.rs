@@ -1,4 +1,4 @@
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Entity, Rect};
 use acacia_ecs::WorldTransform2D;
 use acacia_render::render_texture_asset::{AssetTargets, CameraTargetTexture, resolve_camera_target_from};
@@ -34,8 +34,8 @@ impl CameraView2D {
                 };
                 Some((
                     camera.culling_mask().value(),
-                    transform.position(),
-                    target.map(|size| viewport_rect(&camera, transform.position(), &size, &settings)),
+                    transform.position().to_glam(),
+                    target.map(|size| viewport_rect(&camera, transform.position().to_glam(), &size, &settings)),
                 ))
             })
             .collect();

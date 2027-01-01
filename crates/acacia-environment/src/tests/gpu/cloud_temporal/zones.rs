@@ -1,6 +1,6 @@
 use super::*;
-use acacia_core::AssetId;
-use acacia_core::SettingOverride;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, SettingOverride};
 use acacia_loader::Handle;
 use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
@@ -36,7 +36,7 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
     fixture.scene.app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(center)
+            .with_local_position(center.to_script())
             .to_world(),
     );
     entity
@@ -155,7 +155,8 @@ fn qualify(gpu: &GpuDevice) {
         .world
         .get_component_mut::<WorldTransform3D>(zone)
         .unwrap();
-    *zone_wt = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation(), zone_wt.scale());
+    *zone_wt =
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation().to_glam(), zone_wt.scale().to_glam());
     acacia_zone::engine::prepare_zones(&mut zoned.scene.app.world);
     let origin = cloud_render::capture_field(&mut zoned.scene.app.world).unwrap();
     assert_eq!(origin.key.params.layer[2], 0.5);
@@ -166,7 +167,8 @@ fn qualify(gpu: &GpuDevice) {
         .world
         .get_component_mut::<WorldTransform3D>(zone)
         .unwrap();
-    *zone_wt = acacia_ecs::engine::world_transform_3d(a.position, zone_wt.rotation(), zone_wt.scale());
+    *zone_wt =
+        acacia_ecs::engine::world_transform_3d(a.position, zone_wt.rotation().to_glam(), zone_wt.scale().to_glam());
     acacia_zone::engine::prepare_zones(&mut zoned.scene.app.world);
     assert!(cloud_render::capture_field(&mut zoned.scene.app.world).is_none());
     let after_capture = zoned.render(gpu, a, options);
@@ -230,7 +232,8 @@ fn qualify(gpu: &GpuDevice) {
         .world
         .get_component_mut::<WorldTransform3D>(zone)
         .unwrap();
-    *zone_wt = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation(), zone_wt.scale());
+    *zone_wt =
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation().to_glam(), zone_wt.scale().to_glam());
     assert_eq!(super::super::render(&mut zoned.scene.app, gpu), [super::super::CAPTURE]);
     assert_eq!(
         zoned
@@ -280,7 +283,8 @@ fn qualify(gpu: &GpuDevice) {
         .world
         .get_component_mut::<WorldTransform3D>(zone)
         .unwrap();
-    *zone_wt = acacia_ecs::engine::world_transform_3d(a.position, zone_wt.rotation(), zone_wt.scale());
+    *zone_wt =
+        acacia_ecs::engine::world_transform_3d(a.position, zone_wt.rotation().to_glam(), zone_wt.scale().to_glam());
     assert_eq!(super::super::render(&mut zoned.scene.app, gpu), [super::super::CAPTURE]);
     assert_eq!(
         super::super::capture::read_capture(&zoned.scene.app, gpu),

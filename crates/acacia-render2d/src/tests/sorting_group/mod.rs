@@ -183,7 +183,7 @@ fn sprite_sort_key_and_collect_sprites_respect_nested_and_tied_sorting_groups() 
     let key = |e: Entity| {
         let r = world.get_component::<SpriteRenderer>(e).unwrap();
         let tx = world.get_component::<WorldTransform2D>(e).unwrap();
-        sprite_sort_key(&world, e, &r, tx.position(), &atlas_ref, 0)
+        sprite_sort_key(&world, e, &r, tx.position().to_glam(), &atlas_ref, 0)
     };
     assert!(key(bg) < key(sub_child));
     assert!(key(sub_child) < key(g0_high));
@@ -204,7 +204,7 @@ fn sorting_group_ysort_and_isometric_sort_order_groups_by_root_position() {
     world.add_component(
         upper_group,
         Transform2D::identity()
-            .with_local_position(Vec2::new(0.0, 10.0))
+            .with_local_position(Vector2::new(0.0, 10.0))
             .to_world(),
     );
 
@@ -214,7 +214,7 @@ fn sorting_group_ysort_and_isometric_sort_order_groups_by_root_position() {
     world.add_component(
         lower_group,
         Transform2D::identity()
-            .with_local_position(Vec2::new(0.0, -5.0))
+            .with_local_position(Vector2::new(0.0, -5.0))
             .to_world(),
     );
 
@@ -224,7 +224,7 @@ fn sorting_group_ysort_and_isometric_sort_order_groups_by_root_position() {
     world.add_component(
         child_upper,
         Transform2D::identity()
-            .with_local_position(Vec2::new(0.0, -100.0))
+            .with_local_position(Vector2::new(0.0, -100.0))
             .to_world(),
     );
 
@@ -234,7 +234,7 @@ fn sorting_group_ysort_and_isometric_sort_order_groups_by_root_position() {
     world.add_component(
         child_lower,
         Transform2D::identity()
-            .with_local_position(Vec2::new(0.0, 100.0))
+            .with_local_position(Vector2::new(0.0, 100.0))
             .to_world(),
     );
 

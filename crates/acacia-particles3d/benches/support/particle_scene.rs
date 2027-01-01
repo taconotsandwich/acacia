@@ -1,11 +1,12 @@
 //! Plain 3D-only particle scene builder for `particle_draw_prep`.
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::FRAC_PI_3;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
-use acacia_core::{AssetId, AssetRef, ShaderBackend};
+use acacia_core::{AssetId, AssetRef, ShaderBackend, Vector2};
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::AssetServer;
@@ -19,7 +20,6 @@ use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
 use acacia_vfx::{EmitterShapeDesc, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode};
-use glam::Vec2;
 
 const WIDTH: u32 = 1920;
 const HEIGHT: u32 = 1080;
@@ -193,15 +193,15 @@ pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool)
     let emitters: Vec<Entity> = (0..scale.emitters)
         .map(|index| {
             let emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(u64::from(index));
-            let cell = Vec2::new((index % side) as f32, (index / side) as f32) + 0.5;
+            let cell = Vector2::new((index % side) as f32, (index / side) as f32).to_glam() + 0.5;
             let entity = app.world.spawn();
             app.world.add_component(entity, emitter);
             app.world.add_component(
                 entity,
                 acacia_ecs::engine::world_transform_3d(
                     (cell * spacing - 12.0).extend(25.0),
-                    glam::Quat::IDENTITY,
-                    glam::Vec3::ONE,
+                    acacia_core::Quaternion::IDENTITY.to_glam(),
+                    acacia_core::Vector3::ONE.to_glam(),
                 ),
             );
             entity

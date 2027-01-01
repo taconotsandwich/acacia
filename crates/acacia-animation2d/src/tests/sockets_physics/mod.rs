@@ -3,6 +3,7 @@
 //! ([`TransformAnimationTarget2D`]), deformed polygon colliders
 //! ([`SkeletonCollider`]), and 2D ragdoll coupling ([`RagdollMapping2D`]).
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::FRAC_PI_2;
 
 #[cfg(feature = "physics-2d")]
@@ -220,7 +221,7 @@ fn socket_attachment_2d_tracks_bone_point_slot_chains_and_children_with_n27_guar
     app.world.add_component(anim_a, a);
     app.world.add_component(
         anim_a,
-        Transform2D::identity().with_local_position(Vec2::new(100.0, 50.0)),
+        Transform2D::identity().with_local_position(Vector2::new(100.0, 50.0)),
     );
     app.world.add_component(
         anim_a,
@@ -246,7 +247,7 @@ fn socket_attachment_2d_tracks_bone_point_slot_chains_and_children_with_n27_guar
     app.world.add_component(child_of_socket, Parent(bone_socket));
     app.world.add_component(
         child_of_socket,
-        Transform2D::identity().with_local_position(Vec2::new(0.0, 5.0)),
+        Transform2D::identity().with_local_position(Vector2::new(0.0, 5.0)),
     );
     app.world.add_component(child_of_socket, WorldTransform2D::identity());
 
@@ -271,17 +272,17 @@ fn socket_attachment_2d_tracks_bone_point_slot_chains_and_children_with_n27_guar
     );
 
     let bone_gt = *app.world.get_component::<WorldTransform2D>(bone_socket).unwrap();
-    assert!((bone_gt.position() - Vec2::new(112.0, 53.0)).length() < 1e-4);
+    assert!((bone_gt.position().to_glam() - Vec2::new(112.0, 53.0)).length() < 1e-4);
 
     let child_gt = *app.world.get_component::<WorldTransform2D>(child_of_socket).unwrap();
-    assert!((child_gt.position() - Vec2::new(112.0, 58.0)).length() < 1e-4);
+    assert!((child_gt.position().to_glam() - Vec2::new(112.0, 58.0)).length() < 1e-4);
 
     let point_gt = *app.world.get_component::<WorldTransform2D>(point_socket).unwrap();
-    assert!((point_gt.position() - Vec2::new(114.0, 53.0)).length() < 1e-4);
+    assert!((point_gt.position().to_glam() - Vec2::new(114.0, 53.0)).length() < 1e-4);
     assert!((point_gt.rotation() - FRAC_PI_2).abs() < 1e-4);
 
     let chained_gt = *app.world.get_component::<WorldTransform2D>(chained_socket).unwrap();
-    assert!((chained_gt.position() - Vec2::new(120.0, 50.0)).length() < 1e-4);
+    assert!((chained_gt.position().to_glam() - Vec2::new(120.0, 50.0)).length() < 1e-4);
 
     let mut reader = ChangeReader::from_cursor(app.world.change_cursor());
     tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
@@ -361,8 +362,8 @@ fn transform_animation_target_2d_descriptor_and_nearest_controller_binding() {
     tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
 
     let tf_a = *app.world.get_component::<Transform2D>(target_a).unwrap();
-    assert_eq!(tf_a.local_position(), Vec2::new(20.0, 0.0));
-    assert_eq!(tf_a.local_scale(), Vec2::new(2.0, 2.0));
+    assert_eq!(tf_a.local_position(), Vector2::new(20.0, 0.0));
+    assert_eq!(tf_a.local_scale(), Vector2::new(2.0, 2.0));
     assert_eq!(
         *app.world.get_component::<Transform2D>(target_blocked).unwrap(),
         Transform2D::identity()

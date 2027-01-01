@@ -1,10 +1,10 @@
+use acacia_core::{AssetId, Quaternion};
 use acacia_editor_protocol::viewport::{
     ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse, ToolShape,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_core::AssetId;
 use acacia_ecs::Transform3D;
 use acacia_editor::host::EditorHost;
 use acacia_editor::package::WorldTransform3DProvider;
@@ -40,7 +40,7 @@ fn world_3d(chain: &[TransformData3D]) -> acacia_ecs::WorldTransform3D {
     let mut locals = chain.iter().map(|local| {
         Transform3D::identity()
             .with_local_position(local.position.into())
-            .with_local_rotation(Quat::from_array(local.rotation))
+            .with_local_rotation(Quaternion::from_array(local.rotation))
             .with_local_scale(local.scale.into())
     });
     let mut global = locals.next().unwrap_or_else(Transform3D::identity).to_world();

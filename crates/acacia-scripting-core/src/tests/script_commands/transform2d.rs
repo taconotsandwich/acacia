@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 fn sample_transform_2d(x: f32, y: f32) -> FfiTransform2D {
     FfiTransform2D {
@@ -23,9 +24,9 @@ fn flush_set_transform_2d() {
     let lt = world.get_component::<acacia_ecs::transform2d::Transform2D>(entity);
     assert!(lt.is_some(), "Transform2D must exist after flush");
     let lt = lt.unwrap();
-    assert_eq!(lt.local_position(), Vec2::new(1.0, 2.0));
+    assert_eq!(lt.local_position(), Vector2::new(1.0, 2.0));
     assert_eq!(lt.local_rotation(), 0.25);
-    assert_eq!(lt.local_scale(), Vec2::new(3.0, 4.0));
+    assert_eq!(lt.local_scale(), Vector2::new(3.0, 4.0));
 }
 
 #[test]
@@ -37,7 +38,7 @@ fn flush_set_position_2d_preserves_other_fields() {
         entity,
         acacia_ecs::transform2d::Transform2D::identity()
             .with_local_rotation(1.0)
-            .with_local_scale(Vec2::new(2.0, 2.0)),
+            .with_local_scale(Vector2::new(2.0, 2.0)),
     );
 
     push_command(CoreCommand::SetPosition2D {
@@ -49,9 +50,9 @@ fn flush_set_position_2d_preserves_other_fields() {
     let lt = world
         .get_component::<acacia_ecs::transform2d::Transform2D>(entity)
         .unwrap();
-    assert_eq!(lt.local_position(), Vec2::new(5.0, 6.0));
+    assert_eq!(lt.local_position(), Vector2::new(5.0, 6.0));
     assert_eq!(lt.local_rotation(), 1.0, "rotation must be unchanged");
-    assert_eq!(lt.local_scale(), Vec2::new(2.0, 2.0), "scale must be unchanged");
+    assert_eq!(lt.local_scale(), Vector2::new(2.0, 2.0), "scale must be unchanged");
 }
 
 #[test]
@@ -62,8 +63,8 @@ fn flush_set_rotation_2d_preserves_other_fields() {
     world.add_component(
         entity,
         acacia_ecs::transform2d::Transform2D::identity()
-            .with_local_position(Vec2::new(1.0, 2.0))
-            .with_local_scale(Vec2::new(2.0, 2.0)),
+            .with_local_position(Vector2::new(1.0, 2.0))
+            .with_local_scale(Vector2::new(2.0, 2.0)),
     );
 
     push_command(CoreCommand::SetRotation2D { entity, rotation: 1.5 });
@@ -73,8 +74,12 @@ fn flush_set_rotation_2d_preserves_other_fields() {
         .get_component::<acacia_ecs::transform2d::Transform2D>(entity)
         .unwrap();
     assert_eq!(lt.local_rotation(), 1.5);
-    assert_eq!(lt.local_position(), Vec2::new(1.0, 2.0), "position must be unchanged");
-    assert_eq!(lt.local_scale(), Vec2::new(2.0, 2.0), "scale must be unchanged");
+    assert_eq!(
+        lt.local_position(),
+        Vector2::new(1.0, 2.0),
+        "position must be unchanged"
+    );
+    assert_eq!(lt.local_scale(), Vector2::new(2.0, 2.0), "scale must be unchanged");
 }
 
 #[test]

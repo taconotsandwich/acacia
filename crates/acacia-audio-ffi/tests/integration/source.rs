@@ -11,6 +11,8 @@ use acacia_audio_ffi::{
     acacia_audio_source3d_stop_all,
 };
 use acacia_audio_mixer::components::AudioSourceComponent as _;
+use acacia_core::engine::ToScript;
+use acacia_core::{Vector2, Vector3};
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -471,8 +473,8 @@ fn sources_and_attached_voices_start_where_a_moved_parent_carried_them() {
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    let at_2d = |x, y| Transform2D::identity().with_local_position(Vec2::new(x, y));
-    let at_3d = |x, y| Transform3D::identity().with_local_position(Vec3::new(x, y, 0.0));
+    let at_2d = |x, y| Transform2D::identity().with_local_position(Vector2::new(x, y));
+    let at_3d = |x, y| Transform3D::identity().with_local_position(Vector3::new(x, y, 0.0));
     let [parent_2d, source_2d, parent_3d, source_3d] = std::array::from_fn(|_| world.spawn());
     world.add_component(parent_2d, at_2d(1.0, 0.0));
     world.add_component(source_2d, at_2d(0.0, 2.0));
@@ -486,7 +488,7 @@ fn sources_and_attached_voices_start_where_a_moved_parent_carried_them() {
     world.propagate_transforms_3d();
     *world.get_component_mut::<Transform2D>(parent_2d).unwrap() = at_2d(8.0, 0.0).with_local_rotation(FRAC_PI_2);
     let turn = glam::Quat::from_rotation_z(FRAC_PI_2);
-    *world.get_component_mut::<Transform3D>(parent_3d).unwrap() = at_3d(8.0, 0.0).with_local_rotation(turn);
+    *world.get_component_mut::<Transform3D>(parent_3d).unwrap() = at_3d(8.0, 0.0).with_local_rotation(turn.to_script());
 
     enter_world(&mut world, |_| {
         let heard_at = Vec3::new(6.0, 0.0, 0.0);

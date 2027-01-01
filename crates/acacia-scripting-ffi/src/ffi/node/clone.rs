@@ -115,8 +115,8 @@ pub extern "C" fn acacia_node_clone(
                     world.clone_entity_recursive_with_transform_3d(
                         source,
                         parent,
-                        glam::Vec3::new(pos_x, pos_y, pos_z),
-                        glam::Quat::from_xyzw(rot_x, rot_y, rot_z, rot_w),
+                        acacia_core::Vector3::new(pos_x, pos_y, pos_z),
+                        acacia_core::Quaternion::new(rot_x, rot_y, rot_z, rot_w),
                     )
                 }
                 #[cfg(not(feature = "dimension-3d"))]

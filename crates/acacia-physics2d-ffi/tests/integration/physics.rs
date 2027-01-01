@@ -4,6 +4,7 @@
 //! backend factory that is never invoked; the gravity setter, which does create
 //! a world, is tested in `gravity.rs`.
 
+use acacia_core::Vector2;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics2d::components::{CharacterController2D, Joint2D};
@@ -113,8 +114,8 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
     let zero = FfiVec2 { x: 0.0, y: 0.0 };
     let direction = FfiVec2 { x: 1.0, y: 0.0 };
     let mut hit = FfiRaycastHit2D {
-        point: Vec2::ZERO,
-        normal: Vec2::ZERO,
+        point: Vector2::ZERO,
+        normal: Vector2::ZERO,
         distance: 0.0,
         _padding: 0,
         entity: 0,

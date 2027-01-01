@@ -35,7 +35,7 @@ fn cpu_simulation_caps_a_zero_cap_emitter_at_the_effects_cap() {
     let effect = effect_with_cap(5);
     let mut emitter = TestCpuSystem::default();
     emitter.emit(20);
-    emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
+    emitter.simulate_step(&effect, 0.016, Vector3::ZERO, Quaternion::IDENTITY);
     assert_eq!(emitter.particle_count(), 5);
     assert_eq!(emitter.particle_buffer().capacity(), 5);
 }
@@ -85,14 +85,14 @@ fn a_write_keeps_the_first_capped_particles() {
     let effect = effect_with_cap(10);
     let mut emitter = TestCpuSystem::default();
     let particles: Vec<TestParticle> = (0..100)
-        .map(|i| TestParticle::new(Vec3::new(i as f32, 0.0, 0.0), Vec3::ZERO, 50.0))
+        .map(|i| TestParticle::new(Vector3::new(i as f32, 0.0, 0.0), Vector3::ZERO, 50.0))
         .collect();
     assert_eq!(
         emitter.set_particles(&particles),
         0,
         "nothing is kept before the effect is known"
     );
-    emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
+    emitter.simulate_step(&effect, 0.016, Vector3::ZERO, Quaternion::IDENTITY);
     assert_eq!(emitter.set_particles(&particles), 10, "the effect's cap");
     let mut kept = Vec::new();
     emitter.particles_into(&mut kept);
@@ -107,12 +107,12 @@ fn a_write_keeps_the_first_capped_particles() {
 fn raising_the_cap_while_full_keeps_every_particle() {
     let effect = filling_effect(5);
     let mut emitter = TestCpuSystem::default();
-    emitter.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
+    emitter.simulate_step(&effect, 0.25, Vector3::ZERO, Quaternion::IDENTITY);
     assert_eq!(emitter.particle_count(), 5, "10 asked for, 5 fit");
     let seeds = emitter.particle_buffer().seeds().to_vec();
 
     emitter.set_max_particles(20);
-    emitter.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
+    emitter.simulate_step(&effect, 0.25, Vector3::ZERO, Quaternion::IDENTITY);
     assert_eq!(emitter.particle_count(), 15);
     assert_eq!(&emitter.particle_buffer().seeds()[..5], &seeds[..]);
 }
@@ -121,11 +121,11 @@ fn raising_the_cap_while_full_keeps_every_particle() {
 fn lowering_the_cap_drains_without_killing() {
     let effect = filling_effect(20);
     let mut emitter = TestCpuSystem::default();
-    emitter.simulate_step(&effect, 0.5, Vec3::ZERO, Quat::IDENTITY);
+    emitter.simulate_step(&effect, 0.5, Vector3::ZERO, Quaternion::IDENTITY);
     assert_eq!(emitter.particle_count(), 20);
 
     emitter.set_max_particles(5);
-    emitter.simulate_step(&effect, 0.5, Vec3::ZERO, Quat::IDENTITY);
+    emitter.simulate_step(&effect, 0.5, Vector3::ZERO, Quaternion::IDENTITY);
     assert_eq!(
         emitter.particle_count(),
         20,

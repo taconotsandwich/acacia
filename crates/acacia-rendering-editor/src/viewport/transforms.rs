@@ -1,7 +1,8 @@
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector2, Vector3};
 use acacia_ecs::{Transform2D, Transform3D, World};
 use acacia_node::{NodeData, TransformData2D, TransformData3D};
-use glam::{Quat, Vec2, Vec3};
+use glam::Quat;
 
 use super::RuntimeSnapshotError;
 
@@ -69,13 +70,13 @@ fn local_transform_3d_from_data(
         });
     }
     Ok(Transform3D::identity()
-        .with_local_position(Vec3::new(
+        .with_local_position(Vector3::new(
             transform.position[0],
             transform.position[1],
             transform.position[2],
         ))
-        .with_local_rotation(rotation.normalize())
-        .with_local_scale(Vec3::new(transform.scale[0], transform.scale[1], transform.scale[2])))
+        .with_local_rotation(rotation.normalize().to_script())
+        .with_local_scale(Vector3::new(transform.scale[0], transform.scale[1], transform.scale[2])))
 }
 
 fn transform_2d_from_data(node: &NodeData, transform: &TransformData2D) -> Result<Transform2D, RuntimeSnapshotError> {
@@ -88,9 +89,9 @@ fn transform_2d_from_data(node: &NodeData, transform: &TransformData2D) -> Resul
         });
     }
     Ok(Transform2D::identity()
-        .with_local_position(Vec2::new(transform.position[0], transform.position[1]))
+        .with_local_position(Vector2::new(transform.position[0], transform.position[1]))
         .with_local_rotation(transform.rotation)
-        .with_local_scale(Vec2::new(transform.scale[0], transform.scale[1])))
+        .with_local_scale(Vector2::new(transform.scale[0], transform.scale[1])))
 }
 
 fn validate_finite<const N: usize>(

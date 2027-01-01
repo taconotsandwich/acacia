@@ -1,5 +1,6 @@
 use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBakeEvent};
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_gpu::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, TextureStore};
 use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE};
 use acacia_render::RenderFrame;
@@ -221,7 +222,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             completed: None,
         });
         let key = CaptureKey {
-            position: transform.position(),
+            position: transform.position().to_glam(),
             culling_mask: probe.culling_mask().value(),
         };
         if entry.cycle.plan(key, probe.update(), requests.contains(entity)) {
@@ -233,7 +234,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
                     crate::systems::plan_probe_face(
                         world,
                         entity,
-                        transform.position(),
+                        transform.position().to_glam(),
                         probe.culling_mask().value(),
                         face,
                     )
@@ -258,7 +259,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             completed: None,
         });
         let key = CaptureKey {
-            position: transform.position(),
+            position: transform.position().to_glam(),
             culling_mask: probe.culling_mask().value(),
         };
         if !bake.started {
@@ -273,7 +274,13 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             .cycle
             .planned_faces(1)
             .map(|face| {
-                crate::systems::plan_probe_face(world, entity, transform.position(), probe.culling_mask().value(), face)
+                crate::systems::plan_probe_face(
+                    world,
+                    entity,
+                    transform.position().to_glam(),
+                    probe.culling_mask().value(),
+                    face,
+                )
             })
             .collect();
         jobs.push(CaptureJob { entity, faces });

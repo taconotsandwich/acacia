@@ -2,7 +2,7 @@
 //! the map, one frame per iteration, for square cells and for hexagonal ones
 //! in maps of the same size and content.
 
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::hint::black_box;
 use std::sync::OnceLock;
 
@@ -75,7 +75,7 @@ impl Fixture {
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)
             .expect("fixture retains its camera");
-        *global = acacia_ecs::engine::world_transform_2d(position, global.rotation(), global.scale());
+        *global = acacia_ecs::engine::world_transform_2d(position, global.rotation(), global.scale().to_glam());
     }
 
     fn prepare(&mut self) -> usize {

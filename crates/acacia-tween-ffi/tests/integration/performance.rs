@@ -1,10 +1,10 @@
+use acacia_core::Vector3;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_events::EngineEventQueue;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
 use acacia_tween::{TweenClip, TweenPlugin, TweenTarget};
 use acacia_tween_ffi as ffi;
-use glam::Vec3;
 
 #[path = "../../../acacia-tween/tests/support/performance.rs"]
 mod metrics;
@@ -33,8 +33,8 @@ impl Fixture {
             clip = clip
                 .append(
                     TweenClip::to(
-                        TweenTarget::<Vec3>::named(format!("n{index}")).unwrap(),
-                        Vec3::ONE,
+                        TweenTarget::<Vector3>::named(format!("n{index}")).unwrap(),
+                        Vector3::ONE,
                         1.,
                         Default::default(),
                     )

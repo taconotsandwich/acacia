@@ -2,7 +2,7 @@
 //! the entity must be alive and already have a collider, a world must be bound,
 //! and a deferred write reads back at once and lands in the world at the flush.
 
-use acacia_core::{CombineMode, Entity};
+use acacia_core::{CombineMode, Entity, Vector3};
 use acacia_ecs::CollisionFilter;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
@@ -26,7 +26,7 @@ use crate::{blank_shape, sphere_shape, written};
 const UNREAD_PROPS: FfiColliderProps3D = FfiColliderProps3D {
     collision_membership: 0,
     collision_mask: 0,
-    offset: Vec3::ZERO,
+    offset: Vector3::ZERO,
     friction: 0.0,
     restitution: 0.0,
     density: 0.0,
@@ -69,7 +69,7 @@ fn props() -> FfiColliderProps3D {
     FfiColliderProps3D {
         collision_membership: 4,
         collision_mask: 6,
-        offset: Vec3::new(1.0, 2.0, 3.0),
+        offset: Vector3::new(1.0, 2.0, 3.0),
         friction: 0.3,
         restitution: 0.8,
         density: 5.0,
@@ -125,7 +125,7 @@ fn collider_props_get_reports_a_default_collider() {
             Ok(FfiColliderProps3D {
                 collision_membership: 1,
                 collision_mask: u32::MAX,
-                offset: Vec3::ZERO,
+                offset: Vector3::ZERO,
                 friction: 0.5,
                 restitution: 0.0,
                 density: 1.0,
@@ -148,7 +148,7 @@ fn collider_props_reject_each_invalid_value_and_keep_the_collider() {
     let cases = [
         (
             FfiColliderProps3D {
-                offset: Vec3::new(0.0, f32::NAN, 0.0),
+                offset: Vector3::new(0.0, f32::NAN, 0.0),
                 ..valid
             },
             "collider offset must contain only finite values",

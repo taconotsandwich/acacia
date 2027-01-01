@@ -1,5 +1,6 @@
 use acacia_app::{App, SettingsProvider};
 use acacia_binary::{Table, Value};
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::{Children, Parent, WorldTransform3D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area::NavAreaId;
@@ -8,7 +9,7 @@ use acacia_navigation3d::{
     BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, NavMeshObstacle3D, NavMeshSource3D, NavMeshSurface3D,
     NavigationPlugin3D, NavigationSettings3D, NavigationWorld3D, ObstacleShape3D, OffMeshLink, SourceSurface3D, engine,
 };
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 fn floor_quad(min_x: f32, min_z: f32, max_x: f32, max_z: f32, y: f32) -> (Vec<Vec3>, Vec<u32>) {
     (
@@ -85,9 +86,9 @@ fn scene_bake_collects_active_transformed_sources_static_obstacles_and_links() {
     app.world.add_component(
         source,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(10.0, 0.0, 20.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(10.0, 0.0, 20.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     let obstacle = app.world.spawn();
@@ -102,9 +103,9 @@ fn scene_bake_collects_active_transformed_sources_static_obstacles_and_links() {
     app.world.add_component(
         obstacle,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(14.0, 0.5, 24.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(14.0, 0.5, 24.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     let link_entity = app.world.spawn();

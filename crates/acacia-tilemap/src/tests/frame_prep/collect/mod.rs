@@ -102,7 +102,8 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
 
     let first = prepared(&mut world);
     let mut global = world.get_component_mut::<WorldTransform2D>(camera).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(30.0, 20.0), global.rotation(), global.scale());
+    *global =
+        acacia_ecs::engine::world_transform_2d(Vec2::new(30.0, 20.0), global.rotation(), global.scale().to_glam());
     let panned = prepared(&mut world);
     world.resource_mut::<TilemapFramePrepCache>().clear();
     let fresh = prepared(&mut world);

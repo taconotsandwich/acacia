@@ -1,17 +1,13 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector3};
 use acacia_value::Value;
 use glam::Vec3;
 
 use super::*;
-use crate::graph::descriptor::AnimationBlendSpace1DEntry;
-use crate::graph::descriptor::AnimationBlendSpace2DEntry;
-use crate::graph::descriptor::AnimationFullBodyIKEffectorDescriptor;
-use crate::graph::descriptor::AnimationIKChainNodeDescriptor;
-use crate::graph::descriptor::AnimationIKTwoBoneNodeDescriptor;
-use crate::graph::descriptor::AnimationLookAtNodeDescriptor;
-use crate::graph::descriptor::AnimationMotionMatchNodeDescriptor;
-use crate::graph::descriptor::AnimationStateDescriptor;
-use crate::graph::descriptor::decode_animation_graph_descriptor;
+use crate::graph::descriptor::{
+    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationFullBodyIKEffectorDescriptor,
+    AnimationIKChainNodeDescriptor, AnimationIKTwoBoneNodeDescriptor, AnimationLookAtNodeDescriptor,
+    AnimationMotionMatchNodeDescriptor, AnimationStateDescriptor, decode_animation_graph_descriptor,
+};
 use crate::graph::node::{
     AnimationAxisLimit, AnimationFootPlacementSettings, AnimationFullBodyIKBoneSetting,
     AnimationFullBodyIKSolverSettings,
@@ -44,7 +40,7 @@ fn parameters() -> Vec<AnimationParameterDescriptor> {
             5,
             "target",
             AnimationParameterKind::Vec3,
-            Value::Vec3(Vec3::new(1.0, 2.0, 3.0)),
+            Value::Vec3(Vector3::new(1.0, 2.0, 3.0)),
         ),
     ]
 }

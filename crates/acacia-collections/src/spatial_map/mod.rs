@@ -16,7 +16,6 @@
 //! or plane stay at the parent. The tree in `tree.rs` is written once over
 //! [`crate::space::Space`] and both maps wrap it.
 
-use acacia_core::engine::{ToGlam, ToScript};
 #[cfg(test)]
 use alloc::vec;
 use alloc::vec::Vec;
@@ -27,7 +26,7 @@ use crate::bvh_tree::RayHit;
 use crate::handle::SpatialHandle;
 use crate::kd_tree::{NearestResult2D, NearestResult3D};
 use crate::space::{Space2D, Space3D};
-use acacia_core::{Aabb3D, Frustum, Ray, Ray2D, Rect};
+use acacia_core::{Aabb3D, Frustum, Ray, Ray2D, Rect, Vector2, Vector3};
 
 mod query;
 mod tree;
@@ -143,12 +142,10 @@ impl<T: Clone> SpatialMap3D<T> {
     }
 
     /// Iterate over all elements whose AABBs overlap a sphere.
-    pub fn query_sphere(&self, center: Vec3, radius: f32) -> impl Iterator<Item = &T> + '_ {
+    pub fn query_sphere(&self, center: Vector3, radius: f32) -> impl Iterator<Item = &T> + '_ {
         let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
         if radius >= 0.0 {
-            buf = query::collect_smallvec(&self.inner, &|b: &Aabb3D| {
-                b.intersects_sphere(center.to_script(), radius)
-            });
+            buf = query::collect_smallvec(&self.inner, &|b: &Aabb3D| b.intersects_sphere(center, radius));
         }
         buf.into_iter()
     }
@@ -169,14 +166,10 @@ impl<T: Clone> SpatialMap3D<T> {
 
     /// Append sphere-query results to `out`. Returns the number of results
     /// appended by this call.
-    pub fn query_sphere_into<'a>(&'a self, center: Vec3, radius: f32, out: &mut Vec<&'a T>) -> usize {
+    pub fn query_sphere_into<'a>(&'a self, center: Vector3, radius: f32, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
         if radius >= 0.0 {
-            query::collect(
-                &self.inner,
-                &|b: &Aabb3D| b.intersects_sphere(center.to_script(), radius),
-                out,
-            );
+            query::collect(&self.inner, &|b: &Aabb3D| b.intersects_sphere(center, radius), out);
         }
         out.len() - before
     }
@@ -190,28 +183,27 @@ impl<T: Clone> SpatialMap3D<T> {
     }
 
     /// Iterate over all elements whose AABBs contain `point`, faces included.
-    pub fn query_point(&self, point: Vec3) -> impl Iterator<Item = &T> + '_ {
-        let buf: SmallVec<[&T; 8]> =
-            query::collect_smallvec(&self.inner, &|b: &Aabb3D| b.contains_point(point.to_script()));
+    pub fn query_point(&self, point: Vector3) -> impl Iterator<Item = &T> + '_ {
+        let buf: SmallVec<[&T; 8]> = query::collect_smallvec(&self.inner, &|b: &Aabb3D| b.contains_point(point));
         buf.into_iter()
     }
 
     /// Append point-query results to `out`. Returns the number of results
     /// appended by this call.
-    pub fn query_point_into<'a>(&'a self, point: Vec3, out: &mut Vec<&'a T>) -> usize {
+    pub fn query_point_into<'a>(&'a self, point: Vector3, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        query::collect(&self.inner, &|b: &Aabb3D| b.contains_point(point.to_script()), out);
+        query::collect(&self.inner, &|b: &Aabb3D| b.contains_point(point), out);
         out.len() - before
     }
 
     /// The first element a ray hits: the one whose AABB it enters soonest,
     /// within `max_distance`, 0 when it starts inside. `None` when it hits
     /// nothing, `direction` is zero or `max_distance` is not positive.
-    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<RayHit<'_, T>> {
+    pub fn raycast(&self, origin: Vector3, direction: Vector3, max_distance: f32) -> Option<RayHit<'_, T>> {
         if max_distance <= 0.0 {
             return None;
         }
-        let ray = Ray::try_new(origin.to_script(), direction.to_script())?;
+        let ray = Ray::try_new(origin, direction)?;
         let (_, value, distance) = query::cheapest(&self.inner, &|b: &Aabb3D| ray.intersect_aabb(b), max_distance)?;
         Some(RayHit { value, distance })
     }
@@ -219,12 +211,12 @@ impl<T: Clone> SpatialMap3D<T> {
     /// The element nearest `point`: the one whose AABB comes closest, with
     /// the closest point of that AABB and its squared distance, 0 when the
     /// AABB contains `point`. `None` when the map is empty.
-    pub fn nearest(&self, point: Vec3) -> Option<NearestResult3D<'_, T>> {
-        let distance_sq = |b: &Aabb3D| Some(b.closest_point(point.to_script()).distance_squared(point.to_script()));
+    pub fn nearest(&self, point: Vector3) -> Option<NearestResult3D<'_, T>> {
+        let distance_sq = |b: &Aabb3D| Some(b.closest_point(point).distance_squared(point));
         let (bounds, value, distance_sq) = query::cheapest(&self.inner, &distance_sq, f32::INFINITY)?;
         Some(NearestResult3D {
             value,
-            position: bounds.closest_point(point.to_script()).to_glam(),
+            position: bounds.closest_point(point),
             distance_sq,
         })
     }
@@ -338,10 +330,10 @@ impl<T: Clone> SpatialMap2D<T> {
     }
 
     /// Iterate over all elements whose rectangles overlap a circle.
-    pub fn query_circle(&self, center: Vec2, radius: f32) -> impl Iterator<Item = &T> + '_ {
+    pub fn query_circle(&self, center: Vector2, radius: f32) -> impl Iterator<Item = &T> + '_ {
         let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
         if radius >= 0.0 {
-            buf = query::collect_smallvec(&self.inner, &|b: &Rect| b.intersects_circle(center.to_script(), radius));
+            buf = query::collect_smallvec(&self.inner, &|b: &Rect| b.intersects_circle(center, radius));
         }
         buf.into_iter()
     }
@@ -356,41 +348,37 @@ impl<T: Clone> SpatialMap2D<T> {
 
     /// Append circle-query results to `out`. Returns the number of results
     /// appended by this call.
-    pub fn query_circle_into<'a>(&'a self, center: Vec2, radius: f32, out: &mut Vec<&'a T>) -> usize {
+    pub fn query_circle_into<'a>(&'a self, center: Vector2, radius: f32, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
         if radius >= 0.0 {
-            query::collect(
-                &self.inner,
-                &|b: &Rect| b.intersects_circle(center.to_script(), radius),
-                out,
-            );
+            query::collect(&self.inner, &|b: &Rect| b.intersects_circle(center, radius), out);
         }
         out.len() - before
     }
 
     /// Iterate over all elements whose rectangles contain `point`, edges
     /// included.
-    pub fn query_point(&self, point: Vec2) -> impl Iterator<Item = &T> + '_ {
-        let buf: SmallVec<[&T; 8]> = query::collect_smallvec(&self.inner, &|b: &Rect| b.contains(point.to_script()));
+    pub fn query_point(&self, point: Vector2) -> impl Iterator<Item = &T> + '_ {
+        let buf: SmallVec<[&T; 8]> = query::collect_smallvec(&self.inner, &|b: &Rect| b.contains(point));
         buf.into_iter()
     }
 
     /// Append point-query results to `out`. Returns the number of results
     /// appended by this call.
-    pub fn query_point_into<'a>(&'a self, point: Vec2, out: &mut Vec<&'a T>) -> usize {
+    pub fn query_point_into<'a>(&'a self, point: Vector2, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        query::collect(&self.inner, &|b: &Rect| b.contains(point.to_script()), out);
+        query::collect(&self.inner, &|b: &Rect| b.contains(point), out);
         out.len() - before
     }
 
     /// The first element a ray hits: the one whose rectangle it enters
     /// soonest, within `max_distance`, 0 when it starts inside. `None` when it
     /// hits nothing, `direction` is zero or `max_distance` is not positive.
-    pub fn raycast(&self, origin: Vec2, direction: Vec2, max_distance: f32) -> Option<RayHit<'_, T>> {
+    pub fn raycast(&self, origin: Vector2, direction: Vector2, max_distance: f32) -> Option<RayHit<'_, T>> {
         if max_distance <= 0.0 {
             return None;
         }
-        let ray = Ray2D::try_new(origin.to_script(), direction.to_script())?;
+        let ray = Ray2D::try_new(origin, direction)?;
         let (_, value, distance) = query::cheapest(&self.inner, &|b: &Rect| ray.intersect_rect(b), max_distance)?;
         Some(RayHit { value, distance })
     }
@@ -398,12 +386,12 @@ impl<T: Clone> SpatialMap2D<T> {
     /// The element nearest `point`: the one whose rectangle comes closest,
     /// with the closest point of that rectangle and its squared distance, 0
     /// when the rectangle contains `point`. `None` when the map is empty.
-    pub fn nearest(&self, point: Vec2) -> Option<NearestResult2D<'_, T>> {
-        let distance_sq = |b: &Rect| Some(b.closest_point(point.to_script()).distance_squared(point.to_script()));
+    pub fn nearest(&self, point: Vector2) -> Option<NearestResult2D<'_, T>> {
+        let distance_sq = |b: &Rect| Some(b.closest_point(point).distance_squared(point));
         let (bounds, value, distance_sq) = query::cheapest(&self.inner, &distance_sq, f32::INFINITY)?;
         Some(NearestResult2D {
             value,
-            position: bounds.closest_point(point.to_script()).to_glam(),
+            position: bounds.closest_point(point),
             distance_sq,
         })
     }

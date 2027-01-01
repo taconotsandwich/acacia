@@ -36,7 +36,7 @@ fn camera_guides_include_virtual_reference_rect_when_framing_differs() {
     app.world.add_component(
         cam,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(4.0, -2.0))
+            .with_local_position(Vector2::new(4.0, -2.0))
             .to_world(),
     );
 

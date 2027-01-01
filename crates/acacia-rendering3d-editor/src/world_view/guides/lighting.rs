@@ -2,6 +2,7 @@
 //! grids with their baked samples, and the active mesh's lightmap texel
 //! density.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, Entity, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_host::world_view::geometry;
@@ -16,11 +17,11 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
     let world = guide.world;
     world.query_each::<(&ReflectionProbe, &WorldTransform3D, Entity), Active, ()>(|(probe, transform, entity)| {
         let color = guide.color(entity);
-        let center = transform.position() + transform.rotation() * probe.center();
+        let center = transform.position().to_glam() + transform.rotation().to_glam() * probe.center();
         let mut segment = |from, to| painter.segment_3d(from, to, color);
         match probe.influence() {
             ReflectionProbeInfluence::Box => {
-                geometry::wire_box(center, transform.rotation(), probe.size(), &mut segment)
+                geometry::wire_box(center, transform.rotation().to_glam(), probe.size(), &mut segment)
             }
             ReflectionProbeInfluence::Sphere => geometry::wire_sphere(center, probe.radius(), &mut segment),
         }
@@ -29,7 +30,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
             match probe.influence() {
                 ReflectionProbeInfluence::Box => geometry::wire_box(
                     center,
-                    transform.rotation(),
+                    transform.rotation().to_glam(),
                     (probe.size() - Vec3::splat(blend * 2.0)).max(Vec3::ZERO),
                     &mut segment,
                 ),
@@ -45,9 +46,12 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
         }
         let color = guide.color(entity);
         let size = volume.size();
-        geometry::wire_box(transform.position(), transform.rotation(), size, &mut |from, to| {
-            painter.segment_3d(from, to, color)
-        });
+        geometry::wire_box(
+            transform.position().to_glam(),
+            transform.rotation().to_glam(),
+            size,
+            &mut |from, to| painter.segment_3d(from, to, color),
+        );
         if !guide.selected(entity) {
             return;
         }
@@ -64,8 +68,8 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
                     let mut to = from;
                     to[axis] = half[axis];
                     painter.segment_3d(
-                        transform.position() + transform.rotation() * from,
-                        transform.position() + transform.rotation() * to,
+                        transform.position().to_glam() + transform.rotation().to_glam() * from,
+                        transform.position().to_glam() + transform.rotation().to_glam() * to,
                         color,
                     );
                 }
@@ -90,7 +94,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
                             y as f32 / (counts[1] - 1) as f32,
                             z as f32 / (counts[2] - 1) as f32,
                         );
-                let center = transform.position() + transform.rotation() * local;
+                let center = transform.position().to_glam() + transform.rotation().to_glam() * local;
                 let color = if sample.validity > 0.0 {
                     rgba_u8(guide.palette.ok)
                 } else {
@@ -129,8 +133,11 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
     let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
         return;
     };
-    let matrix =
-        glam::Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
+    let matrix = glam::Affine3A::from_scale_rotation_translation(
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    );
     let Ok(density) = acacia_lightbake::lightmap_density(
         &mesh,
         matrix,

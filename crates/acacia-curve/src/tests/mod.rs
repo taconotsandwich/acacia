@@ -1,9 +1,8 @@
 use alloc::vec;
 use core::f32::consts::FRAC_PI_2;
 
-use acacia_core::Color;
+use acacia_core::{Color, Quaternion, Vector2, Vector3, Vector4};
 use acacia_value::{Length, Value};
-use glam::{Quat, Vec2, Vec3, Vec4};
 use proptest::prelude::*;
 
 use crate::{Curve, CurveError, CurveInterpolation, CurveKey, Ease, EaseDirection, StepPosition, ValueCurve};
@@ -193,32 +192,32 @@ fn value_curve_interpolates_every_shape_through_acacia_value() {
 
 #[test]
 fn catmull_rom_and_quaternion_slerp_match_contract() {
-    let a = Quat::IDENTITY;
-    let b = -Quat::from_rotation_y(FRAC_PI_2);
+    let a = Quaternion::IDENTITY;
+    let b = -Quaternion::create_from_axis_angle(Vector3::UNIT_Y, FRAC_PI_2);
     let q_curve = Curve::new(
         vec![CurveKey::new(0.0, a), CurveKey::new(1.0, b)],
         CurveInterpolation::CubicSpline,
     );
-    let expected = a.slerp(Quat::from_rotation_y(FRAC_PI_2), 0.5);
+    let expected = a.slerp(Quaternion::create_from_axis_angle(Vector3::UNIT_Y, FRAC_PI_2), 0.5);
     assert!(q_curve.sample(0.5).dot(expected).abs() > 0.999);
 
     let v_curve = Curve::new(
         vec![
-            CurveKey::new(0.0, Vec2::ZERO),
-            CurveKey::new(1.0, Vec2::new(2.0, 4.0)),
-            CurveKey::new(2.0, Vec2::new(4.0, 0.0)),
+            CurveKey::new(0.0, Vector2::ZERO),
+            CurveKey::new(1.0, Vector2::new(2.0, 4.0)),
+            CurveKey::new(2.0, Vector2::new(4.0, 0.0)),
         ],
         CurveInterpolation::CubicSpline,
     );
-    assert!((v_curve.sample(0.0) - Vec2::ZERO).length() < 1e-6);
-    assert!((v_curve.sample(1.0) - Vec2::new(2.0, 4.0)).length() < 1e-6);
+    assert!((v_curve.sample(0.0) - Vector2::ZERO).length() < 1e-6);
+    assert!((v_curve.sample(1.0) - Vector2::new(2.0, 4.0)).length() < 1e-6);
 }
 
 #[test]
 fn serde_round_trip_and_invalid_deserialization() {
-    let curve = Curve::from_pairs([(1.0, Vec3::ONE), (0.0, Vec3::ZERO), (0.5, Vec3::X)]);
+    let curve = Curve::from_pairs([(1.0, Vector3::ONE), (0.0, Vector3::ZERO), (0.5, Vector3::UNIT_X)]);
     let json = serde_json::to_string(&curve).unwrap();
-    let roundtrip: Curve<Vec3> = serde_json::from_str(&json).unwrap();
+    let roundtrip: Curve<Vector3> = serde_json::from_str(&json).unwrap();
     assert_eq!(roundtrip.as_keys().unwrap()[0].time, 0.0);
     assert_eq!(roundtrip, curve);
 
@@ -235,10 +234,10 @@ keys = [
     assert!(serde_json::from_str::<Curve<f32>>(non_finite).is_err());
 
     let wired = Curve::from_keys(vec![
-        CurveKey::with_ease(0.0, Vec4::ZERO, Ease::EASE_IN_OUT),
-        CurveKey::new(1.0, Vec4::ONE),
+        CurveKey::with_ease(0.0, Vector4::ZERO, Ease::EASE_IN_OUT),
+        CurveKey::new(1.0, Vector4::ONE),
     ]);
-    let round_wired: Curve<Vec4> = serde_json::from_str(&serde_json::to_string(&wired).unwrap()).unwrap();
+    let round_wired: Curve<Vector4> = serde_json::from_str(&serde_json::to_string(&wired).unwrap()).unwrap();
     assert_eq!(round_wired, wired);
 }
 

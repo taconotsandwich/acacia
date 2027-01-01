@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 
 // -------------------------------------------------------------------------
 // Stage 8 — CharacterController2D
@@ -42,7 +44,8 @@ fn character_position(app: &App, e: Entity) -> Vec2 {
     app.world
         .get_component::<Transform2D>(e)
         .map(|t| t.local_position())
-        .unwrap_or(Vec2::ZERO)
+        .unwrap_or(Vector2::ZERO)
+        .to_glam()
 }
 
 #[test]
@@ -117,7 +120,7 @@ fn character_controller_2d_slides_along_slope() {
     app.world.insert(
         slope,
         Transform2D::identity()
-            .with_local_position(Vec2::new(1.0, 0.0))
+            .with_local_position(Vector2::new(1.0, 0.0))
             .with_local_rotation(-std::f32::consts::FRAC_PI_6),
     );
     app.world.insert(

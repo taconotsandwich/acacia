@@ -3,6 +3,7 @@
 use super::*;
 use crate::emitter::control::ParticleStopBehavior;
 use crate::emitter::runtime::ParticleSystemExt;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Color};
 use acacia_value::{Value, ValueShape};
 
@@ -15,7 +16,7 @@ fn emitter() -> TestCpuSystem {
     TestCpuSystem::from_ref(AssetRef::new(AssetId::new()))
 }
 
-fn step_at(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, at: Vec3) {
+fn step_at(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, at: Vector3) {
     step_env(emitter, effect, dt, Env::at(at));
 }
 
@@ -30,7 +31,7 @@ fn particles_into_appends_the_live_particles_and_returns_their_count() {
     let effect = rate_effect(0.0, 1.0);
     let mut emitter = emitter();
     emitter.emit(3);
-    step_at(&mut emitter, &effect, 0.1, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.1, Vector3::ZERO);
     let live: Vec<TestParticle> = emitter.particles().collect();
     assert_eq!(live.len(), 3);
 
@@ -45,23 +46,23 @@ fn particles_into_appends_the_live_particles_and_returns_their_count() {
 fn emit_with_overrides_the_spawned_values() {
     let effect = rate_effect(0.0, 1.0);
     let mut emitter = emitter();
-    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
+    let red = Vector4::new(1.0, 0.0, 0.0, 1.0);
     emitter.emit_with(
         2,
         TestEmitParams::new()
-            .with_position(Vec3::new(1.0, 2.0, 3.0))
-            .with_velocity(Vec3::X)
+            .with_position(Vector3::new(1.0, 2.0, 3.0))
+            .with_velocity(Vector3::UNIT_X)
             .with_lifetime(0.75)
             .with_size(2.0)
             .with_color(red),
     );
     assert_eq!(emitter.pending_emit(), 2);
-    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.25, Vector3::ZERO);
     let particles = read(&emitter);
     assert_eq!(particles.len(), 2);
     for particle in &particles {
-        assert!((particle.position - Vec3::new(1.25, 2.0, 3.0)).length() < 1e-5);
-        assert_eq!(particle.velocity, Vec3::X);
+        assert!((particle.position - Vector3::new(1.25, 2.0, 3.0)).length() < 1e-5);
+        assert_eq!(particle.velocity, Vector3::UNIT_X);
         assert_eq!(particle.lifetime, 0.75);
         assert_eq!(particle.size, 2.0);
         assert_eq!(particle.color, red);
@@ -73,9 +74,9 @@ fn emit_with_overrides_the_spawned_values() {
 fn emit_with_turns_spins_and_tags_particles_in_their_own_frame() {
     let effect = rate_effect(0.0, 1.0);
     let mut emitter = emitter();
-    let start = Quat::from_rotation_x(0.5);
-    let spin = Vec3::new(0.0, 0.0, 2.0);
-    let tag = Vec4::new(1.0, -2.0, 3.0, -4.0);
+    let start = Quaternion::create_from_axis_angle(Vector3::UNIT_X, 0.5);
+    let spin = Vector3::new(0.0, 0.0, 2.0);
+    let tag = Vector4::new(1.0, -2.0, 3.0, -4.0);
     emitter.emit_with(
         1,
         TestEmitParams::new()
@@ -83,13 +84,17 @@ fn emit_with_turns_spins_and_tags_particles_in_their_own_frame() {
             .with_angular_velocity(spin)
             .with_custom_data(tag),
     );
-    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
-    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.25, Vector3::ZERO);
+    step_at(&mut emitter, &effect, 0.25, Vector3::ZERO);
 
     let particle = read(&emitter)[0];
-    let expected = start * Quat::from_scaled_axis(spin * particle.age);
+    let expected = start * glam::Quat::from_scaled_axis((spin * particle.age).to_glam()).to_script();
     assert!(particle.age > 0.25);
-    assert!(particle.rotation.abs_diff_eq(expected, 1e-6), "{:?}", particle.rotation);
+    assert!(
+        particle.rotation.to_glam().abs_diff_eq(expected.to_glam(), 1e-6),
+        "{:?}",
+        particle.rotation
+    );
     assert_eq!(particle.angular_velocity, spin);
     assert_eq!(particle.custom_data, tag);
 }
@@ -101,25 +106,29 @@ fn a_rotation_modifier_turns_a_3d_particle_about_its_own_y() {
         crate::effect::RotationModifier::new(ParticleValue::constant(0.75)),
     )];
     let mut emitter = emitter();
-    let start = Quat::from_rotation_z(0.3);
+    let start = Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.3);
     emitter.emit_with(1, TestEmitParams::new().with_rotation(start));
-    step_at(&mut emitter, &effect, 0.1, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.1, Vector3::ZERO);
 
     let particle = read(&emitter)[0];
-    let expected = start * Quat::from_rotation_y(0.75);
-    assert!(particle.rotation.abs_diff_eq(expected, 1e-6), "{:?}", particle.rotation);
+    let expected = start * Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 0.75);
+    assert!(
+        particle.rotation.to_glam().abs_diff_eq(expected.to_glam(), 1e-6),
+        "{:?}",
+        particle.rotation
+    );
 }
 
 #[test]
 fn the_texture_sheet_frame_leaves_custom_data_alone() {
     let mut effect = rate_effect(0.0, 1.0);
     effect.modifiers = vec![crate::effect::ModifierDesc::TextureSheetAnimation(
-        crate::effect::TextureSheetModifier::new(glam::UVec2::new(4, 4)),
+        crate::effect::TextureSheetModifier::new(acacia_core::Vector2Int::new(4, 4)),
     )];
     let mut emitter = emitter();
-    let tag = Vec4::new(9.0, 8.0, 7.0, 6.0);
+    let tag = Vector4::new(9.0, 8.0, 7.0, 6.0);
     emitter.emit_with(1, TestEmitParams::new().with_custom_data(tag));
-    step_at(&mut emitter, &effect, 0.5, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.5, Vector3::ZERO);
 
     let mut packed = Vec::new();
     crate::render_gpu::cpu::pack_particles(emitter.particle_buffer(), &mut packed);
@@ -132,21 +141,21 @@ fn the_texture_sheet_frame_leaves_custom_data_alone() {
 fn set_particles_normalizes_rotations_and_zeroes_bad_spins() {
     let effect = rate_effect(0.0, 1.0);
     let mut emitter = emitter();
-    step_at(&mut emitter, &effect, 0.0, Vec3::ZERO);
-    let mut scaled = TestParticle::new(Vec3::ZERO, Vec3::ZERO, 1.0);
-    scaled.rotation = Quat::from_xyzw(0.0, 0.0, 0.0, 2.0);
-    scaled.angular_velocity = Vec3::new(f32::NAN, 1.0, f32::INFINITY);
-    scaled.custom_data = Vec4::new(1.0, 2.0, 3.0, 4.0);
-    let mut zero = TestParticle::new(Vec3::X, Vec3::ZERO, 1.0);
-    zero.rotation = Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
+    step_at(&mut emitter, &effect, 0.0, Vector3::ZERO);
+    let mut scaled = TestParticle::new(Vector3::ZERO, Vector3::ZERO, 1.0);
+    scaled.rotation = Quaternion::new(0.0, 0.0, 0.0, 2.0);
+    scaled.angular_velocity = Vector3::new(f32::NAN, 1.0, f32::INFINITY);
+    scaled.custom_data = Vector4::new(1.0, 2.0, 3.0, 4.0);
+    let mut zero = TestParticle::new(Vector3::UNIT_X, Vector3::ZERO, 1.0);
+    zero.rotation = Quaternion::new(0.0, 0.0, 0.0, 0.0);
     assert_eq!(emitter.set_particles(&[scaled, zero]), 2);
 
     let read = read(&emitter);
-    assert_eq!(read[0].rotation, Quat::IDENTITY);
-    assert_eq!(read[0].angular_velocity, Vec3::new(0.0, 1.0, 0.0));
-    assert_eq!(read[0].custom_data, Vec4::new(1.0, 2.0, 3.0, 4.0));
-    assert_eq!(read[1].rotation, Quat::IDENTITY);
-    assert_eq!(read[1].custom_data, Vec4::ZERO);
+    assert_eq!(read[0].rotation, Quaternion::IDENTITY);
+    assert_eq!(read[0].angular_velocity, Vector3::new(0.0, 1.0, 0.0));
+    assert_eq!(read[0].custom_data, Vector4::new(1.0, 2.0, 3.0, 4.0));
+    assert_eq!(read[1].rotation, Quaternion::IDENTITY);
+    assert_eq!(read[1].custom_data, Vector4::ZERO);
 }
 
 #[test]
@@ -154,9 +163,9 @@ fn emit_with_overrides_reach_packed_gpu_particles_for_a_default_effect() {
     let effect = ParticleEffect::default();
     let mut emitter = emitter();
     emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
-    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
+    let red = Vector4::new(1.0, 0.0, 0.0, 1.0);
     emitter.emit_with(2, TestEmitParams::new().with_size(2.0).with_color(red));
-    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.25, Vector3::ZERO);
 
     let mut packed = Vec::new();
     crate::render_gpu::cpu::pack_particles(emitter.particle_buffer(), &mut packed);
@@ -173,9 +182,9 @@ fn emit_with_overrides_reach_packed_trail_samples_for_a_default_effect() {
     effect.render.mode = crate::effect::RenderMode::Trail;
     let mut emitter = emitter();
     emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
-    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
+    let red = Vector4::new(1.0, 0.0, 0.0, 1.0);
     emitter.emit_with(2, TestEmitParams::new().with_size(2.0).with_color(red));
-    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.25, Vector3::ZERO);
 
     let mut packed = Vec::new();
     let mut trails = Vec::new();
@@ -197,16 +206,16 @@ fn emit_with_takes_world_positions_in_a_local_space_effect() {
     let mut effect = rate_effect(0.0, 1.0);
     effect.lifecycle.simulation_space = SimulationSpace::Local;
     let mut emitter = emitter();
-    let at = Vec3::new(10.0, 0.0, 0.0);
+    let at = Vector3::new(10.0, 0.0, 0.0);
     // The first step records the emitter transform.
     step_at(&mut emitter, &effect, 0.25, at);
-    emitter.emit_with(1, TestEmitParams::new().with_position(Vec3::new(11.0, 0.0, 0.0)));
+    emitter.emit_with(1, TestEmitParams::new().with_position(Vector3::new(11.0, 0.0, 0.0)));
     step_at(&mut emitter, &effect, 0.25, at);
     let particles = read(&emitter);
     assert_eq!(particles.len(), 1);
-    assert!((particles[0].position - Vec3::new(11.0, 0.0, 0.0)).length() < 1e-5);
+    assert!((particles[0].position - Vector3::new(11.0, 0.0, 0.0)).length() < 1e-5);
     assert!(
-        (emitter.particle_buffer().positions()[0] - Vec3::X).length() < 1e-5,
+        (emitter.particle_buffer().positions()[0] - Vector3::UNIT_X).length() < 1e-5,
         "stored in the emitter's frame"
     );
 }
@@ -219,13 +228,13 @@ fn emit_with_a_shape_offset_adds_the_shape_sample() {
     emitter.emit_with(
         8,
         TestEmitParams::new()
-            .with_position(Vec3::new(5.0, 0.0, 0.0))
-            .with_velocity(Vec3::ZERO)
+            .with_position(Vector3::new(5.0, 0.0, 0.0))
+            .with_velocity(Vector3::ZERO)
             .with_shape_offset(),
     );
-    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.25, Vector3::ZERO);
     for particle in read(&emitter) {
-        let offset = particle.position - Vec3::new(5.0, 0.0, 0.0);
+        let offset = particle.position - Vector3::new(5.0, 0.0, 0.0);
         assert!(offset.length() <= 1.0 + 1e-4, "{offset:?}");
     }
 }
@@ -245,7 +254,7 @@ fn a_stopped_system_reads_its_effect_parameters() {
     let mut emitter = TestCpuSystem::from_authored(AssetRef::new(AssetId::new()), 0, 0, false);
     assert!(!emitter.parameters().has("scale"), "not loaded yet");
     assert_eq!(emitter.parameters().get("scale"), None);
-    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.25, Vector3::ZERO);
     assert!(emitter.is_stopped(), "never played");
     assert!(emitter.parameters().has("scale"));
     assert_eq!(emitter.parameters().get("scale"), Some(Value::from_f32(1.0)));
@@ -260,11 +269,11 @@ fn a_paused_system_takes_on_a_swapped_effect() {
         .parameters
         .push(ParameterDecl::new("tint", Value::Color(Color::WHITE)));
     let mut emitter = emitter();
-    step_at(&mut emitter, &scaled_effect(), 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &scaled_effect(), 0.25, Vector3::ZERO);
     assert_eq!(emitter.particle_count(), 1);
     emitter.pause();
 
-    step_at(&mut emitter, &tinted, 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &tinted, 0.25, Vector3::ZERO);
     assert!(emitter.is_paused());
     assert!(!emitter.parameters().has("scale"));
     assert_eq!(emitter.parameters().get("tint"), Some(Value::Color(Color::WHITE)));
@@ -280,7 +289,7 @@ fn a_parameter_override_drives_the_bound_value() {
     let effect = scaled_effect();
     let mut emitter = emitter();
     emitter.parameters_mut().set("scale", Value::from_f32(3.0));
-    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.25, Vector3::ZERO);
     assert_eq!(emitter.parameters().get("scale"), Some(Value::from_f32(3.0)));
     assert!(read(&emitter).iter().all(|particle| particle.size == 3.0));
 
@@ -338,18 +347,18 @@ fn written_particles_read_back_in_world_space() {
     let mut effect = rate_effect(0.0, 10.0);
     effect.lifecycle.simulation_space = SimulationSpace::Local;
     let mut emitter = emitter();
-    let at = Vec3::new(0.0, 5.0, 0.0);
+    let at = Vector3::new(0.0, 5.0, 0.0);
     step_at(&mut emitter, &effect, 0.25, at);
 
-    let mut particle = TestParticle::new(Vec3::new(1.0, 5.0, 0.0), Vec3::Y, 2.0);
+    let mut particle = TestParticle::new(Vector3::new(1.0, 5.0, 0.0), Vector3::UNIT_Y, 2.0);
     particle.age = 0.5;
     particle.size = 4.0;
-    particle.color = Vec4::new(0.0, 1.0, 0.0, 1.0);
+    particle.color = Vector4::new(0.0, 1.0, 0.0, 1.0);
     assert_eq!(emitter.set_particles(&[particle, particle]), 2);
     assert_eq!(emitter.particle_count(), 2);
     assert_eq!(read(&emitter), vec![particle, particle]);
     assert!(
-        (emitter.particle_buffer().positions()[0] - Vec3::X).length() < 1e-5,
+        (emitter.particle_buffer().positions()[0] - Vector3::UNIT_X).length() < 1e-5,
         "stored in the emitter's frame"
     );
 }
@@ -358,11 +367,11 @@ fn written_particles_read_back_in_world_space() {
 fn rewriting_particles_keeps_the_survivors_seeds() {
     let effect = rate_effect(8.0, 10.0);
     let mut emitter = emitter();
-    step_at(&mut emitter, &effect, 0.5, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.5, Vector3::ZERO);
     let seeds = emitter.particle_buffer().seeds().to_vec();
     assert_eq!(seeds.len(), 4);
     let mut particles = read(&emitter);
-    particles.push(TestParticle::new(Vec3::ZERO, Vec3::ZERO, 1.0));
+    particles.push(TestParticle::new(Vector3::ZERO, Vector3::ZERO, 1.0));
     assert_eq!(emitter.set_particles(&particles), 5);
     let after = emitter.particle_buffer().seeds();
     assert_eq!(&after[..4], &seeds[..]);

@@ -1,6 +1,7 @@
 use super::test_support::*;
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_loader::Handle;
@@ -125,7 +126,11 @@ fn colliders_sit_at_the_cells_of_shifted_bounds() {
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
-    assert_vec2_eq(pos, Vec2::new(-2.5 * 0.16, 2.5 * 0.16), "centre of cell (-3, 2)");
+    assert_vec2_eq(
+        pos.to_glam(),
+        Vec2::new(-2.5 * 0.16, 2.5 * 0.16),
+        "centre of cell (-3, 2)",
+    );
 }
 
 #[test]
@@ -143,7 +148,7 @@ fn iso_colliders_sit_at_the_cells_of_shifted_bounds() {
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
-    assert_vec2_eq(pos, Vec2::new(0.08, -0.04), "iso centre of cell (1, 0)");
+    assert_vec2_eq(pos.to_glam(), Vec2::new(0.08, -0.04), "iso centre of cell (1, 0)");
 }
 
 #[test]
@@ -159,7 +164,7 @@ fn iso_full_cell_emits_diamond_polygon_at_cell_centre() {
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1, "one Full cell → one polygon child");
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
-    assert_vec2_eq(pos, Vec2::ZERO, "cell (0,0) centre is the iso origin");
+    assert_vec2_eq(pos.to_glam(), Vec2::ZERO, "cell (0,0) centre is the iso origin");
     match world.get_component::<Collider2D>(kids[0]).unwrap().shape() {
         ColliderShape2D::Polygon { vertices } => {
             assert_eq!(vertices.len(), 4);
@@ -186,7 +191,7 @@ fn iso_merged_block_emits_single_parallelogram() {
     assert_eq!(kids.len(), 1, "2x2 all-solid block must merge to one polygon");
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
     // Centroid = iso image of the grid-rect centre (0.5, 0.5).
-    assert_vec2_eq(pos, Vec2::new(0.0, -0.04), "merged block centroid");
+    assert_vec2_eq(pos.to_glam(), Vec2::new(0.0, -0.04), "merged block centroid");
     match world.get_component::<Collider2D>(kids[0]).unwrap().shape() {
         ColliderShape2D::Polygon { vertices } => {
             assert_eq!(vertices.len(), 4);
@@ -220,7 +225,7 @@ fn iso_shape_child_sits_at_diamond_bbox_min() {
     assert_eq!(kids.len(), 1);
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
     // Cell (0,1) centre = iso (-0.08, -0.04); bbox min = centre - tws/2.
-    assert_vec2_eq(pos, Vec2::new(-0.16, -0.08), "diamond bbox min corner");
+    assert_vec2_eq(pos.to_glam(), Vec2::new(-0.16, -0.08), "diamond bbox min corner");
 }
 
 #[test]

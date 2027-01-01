@@ -2,6 +2,7 @@
 //! filling the view of a camera 3 m in front of it, lit by what each test
 //! spawns, drawn with or without the light clusters.
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::PI;
 use std::fmt;
 use std::sync::Arc;
@@ -131,7 +132,7 @@ pub(in crate::lighting) fn wall_point(x: u32, y: u32, width: u32, height: u32) -
 
 /// Where the camera looks from.
 pub(in crate::lighting) fn eye() -> Vec3 {
-    camera().1.position()
+    camera().1.position().to_glam()
 }
 
 /// A wall in front of a camera, drawn with one [`Config`].
@@ -297,9 +298,9 @@ impl LitScene {
             .world
             .get_component_mut::<WorldTransform3D>(self.camera)
             .unwrap() = acacia_ecs::engine::world_transform_3d(
-            rotation * source.position(),
-            rotation * source.rotation(),
-            source.scale(),
+            rotation * source.position().to_glam(),
+            rotation * source.rotation().to_glam(),
+            source.scale().to_glam(),
         );
         self.app
             .world
@@ -307,13 +308,21 @@ impl LitScene {
             .unwrap()
             .set_culling_mask(RenderLayerMask::new(culling_mask));
         let mut wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
-        *wall = acacia_ecs::engine::world_transform_3d(rotation * Vec3::new(0.0, 0.0, -0.5), rotation, wall.scale());
+        *wall = acacia_ecs::engine::world_transform_3d(
+            rotation * Vec3::new(0.0, 0.0, -0.5),
+            rotation,
+            wall.scale().to_glam(),
+        );
     }
 
     /// Tilt only the receiver; the authored camera and its readback stay fixed.
     pub(in crate::lighting) fn tilt_receiver(&mut self, rotation: Quat) {
         let mut wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
-        *wall = acacia_ecs::engine::world_transform_3d(rotation * Vec3::new(0.0, 0.0, -0.5), rotation, wall.scale());
+        *wall = acacia_ecs::engine::world_transform_3d(
+            rotation * Vec3::new(0.0, 0.0, -0.5),
+            rotation,
+            wall.scale().to_glam(),
+        );
     }
 
     pub(in crate::lighting) fn set_exposure(&mut self, ev100: f32) {

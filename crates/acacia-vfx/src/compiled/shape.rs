@@ -1,4 +1,5 @@
-use acacia_core::AssetId;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Vector3};
 use glam::{EulerRot, Quat, Vec2, Vec3};
 
 use crate::effect::{EmitFrom, EmitterShapeDesc, ShapeOptions};
@@ -74,7 +75,7 @@ impl CompiledShape {
                 radius: finite_or_zero(*radius).max(0.0),
             },
             EmitterShapeDesc::Box { half_extents } => ShapeForm::Box {
-                half_extents: finite_vec3(*half_extents).abs(),
+                half_extents: finite_vec3(half_extents.to_glam()).abs(),
             },
             EmitterShapeDesc::MeshSurface { .. } => ShapeForm::MeshSurface,
             EmitterShapeDesc::Circle { radius } => ShapeForm::Circle {
@@ -85,24 +86,27 @@ impl CompiledShape {
             },
             EmitterShapeDesc::Rectangle { half_extents } => ShapeForm::Rectangle {
                 half_extents: if half_extents.is_finite() {
-                    half_extents.abs()
+                    half_extents.abs().to_glam()
                 } else {
                     Vec2::ZERO
                 },
             },
             _ => ShapeForm::Point,
         };
-        let euler = finite_vec3(options.rotation);
+        let euler = finite_vec3(options.rotation.to_glam());
         let scale = if options.scale.is_finite() {
             options.scale
         } else {
-            Vec3::ONE
+            Vector3::ONE
         };
-        let offset = finite_vec3(options.offset);
+        let offset = finite_vec3(options.offset.to_glam());
         let randomize = finite_or_zero(options.randomize_direction).clamp(0.0, 1.0);
         let spherize = finite_or_zero(options.spherize_direction).clamp(0.0, 1.0);
-        let placed =
-            offset != Vec3::ZERO || euler != Vec3::ZERO || scale != Vec3::ONE || randomize > 0.0 || spherize > 0.0;
+        let placed = offset != Vec3::ZERO
+            || euler != Vec3::ZERO
+            || scale.to_glam() != Vec3::ONE
+            || randomize > 0.0
+            || spherize > 0.0;
         Self {
             form,
             mesh: desc.mesh().filter(|mesh| !mesh.is_nil()).map(|mesh| mesh.id()),
@@ -115,7 +119,7 @@ impl CompiledShape {
             offset,
             rotation: Quat::from_euler(EulerRot::YXZ, euler.y, euler.x, euler.z),
             rotation_2d: euler.z,
-            scale,
+            scale: scale.to_glam(),
             randomize,
             spherize,
             placed,
@@ -155,7 +159,7 @@ impl CompiledShape {
                 (position.extend(0.0), direction.extend(0.0))
             }
         };
-        (V::from_vec3(position), V::from_vec3(direction))
+        (V::from_vec3(position.to_script()), V::from_vec3(direction.to_script()))
     }
 
     /// Sample a `(position, direction)` pair for a 3D emitter. Shapes with
@@ -166,7 +170,7 @@ impl CompiledShape {
             ShapeForm::Sphere { radius } | ShapeForm::Hemisphere { radius } => {
                 let hemisphere = matches!(self.form, ShapeForm::Hemisphere { .. });
                 let base = if hemisphere { 0x61 } else { 0x51 };
-                let mut dir = random.unit_sphere(base, base + 1);
+                let mut dir = random.unit_sphere(base, base + 1).to_glam();
                 if hemisphere && dir.y < 0.0 {
                     dir.y = -dir.y;
                 }
@@ -197,9 +201,9 @@ impl CompiledShape {
             ShapeForm::Box { half_extents } => sample_box(half_extents, self.emit_from, random),
             ShapeForm::MeshSurface => match mesh {
                 Some(mesh) => sample_mesh(mesh, random),
-                None => (Vec3::ZERO, random.unit_sphere(0x41, 0x42)),
+                None => (Vec3::ZERO, random.unit_sphere(0x41, 0x42).to_glam()),
             },
-            _ => (Vec3::ZERO, random.unit_sphere(0x41, 0x42)),
+            _ => (Vec3::ZERO, random.unit_sphere(0x41, 0x42).to_glam()),
         };
         if !self.placed {
             return (position, direction);
@@ -214,7 +218,9 @@ impl CompiledShape {
         }
         if self.randomize > 0.0 {
             let other = random.unit_sphere(channel::RANDOMIZE_DIRECTION, channel::RANDOMIZE_DIRECTION + 1);
-            direction = direction.lerp(other, self.randomize).normalize_or(other);
+            direction = direction
+                .lerp(other.to_glam(), self.randomize)
+                .normalize_or(other.to_glam());
         }
         (position, direction)
     }
@@ -240,7 +246,7 @@ impl CompiledShape {
                 (Vec2::new(random.range(0xB1, -half, half), 0.0), Vec2::Y)
             }
             ShapeForm::Rectangle { half_extents } => sample_rectangle(half_extents, volume, random),
-            _ => (Vec2::ZERO, random.unit_circle(0x41)),
+            _ => (Vec2::ZERO, random.unit_circle(0x41).to_glam()),
         };
         if !self.placed {
             return (position, direction);
@@ -256,7 +262,9 @@ impl CompiledShape {
         }
         if self.randomize > 0.0 {
             let other = random.unit_circle(channel::RANDOMIZE_DIRECTION);
-            direction = direction.lerp(other, self.randomize).normalize_or(other);
+            direction = direction
+                .lerp(other.to_glam(), self.randomize)
+                .normalize_or(other.to_glam());
         }
         (position, direction)
     }
@@ -334,4 +342,5 @@ fn pick_weighted(weights: &[f32], u: f32) -> usize {
 
 fn sample_mesh(mesh: &dyn SurfaceSamples, random: ParticleRandom) -> (Vec3, Vec3) {
     mesh.sample([random.unit(0x91), random.unit(0x92), random.unit(0x93)])
+        .to_glam()
 }

@@ -6,6 +6,7 @@ use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{AudioAmbisonicOptions, AudioAmbisonicSpace};
+use acacia_core::engine::ToGlam;
 use glam::{Quat, Vec3};
 
 fn scene() -> (App, Entity, AudioClip) {
@@ -68,7 +69,7 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
         .world
         .get_component_mut::<acacia_ecs::WorldTransform2D>(entity)
         .unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(wt.position(), 0.0, wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(wt.position().to_glam(), 0.0, wt.scale().to_glam());
     app.run_once();
     assert_samples(&mut app, [1.0, 0.0]);
 }
@@ -81,7 +82,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(wt.position(), left, wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(wt.position().to_glam(), left, wt.scale().to_glam());
     app.run_once();
     let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
@@ -108,7 +109,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(wt.position(), left * left, wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(wt.position().to_glam(), left * left, wt.scale().to_glam());
     app.run_once();
     assert_samples(&mut app, [1.0, 0.0]);
     assert!(
@@ -132,7 +133,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(wt.position(), Quat::IDENTITY, wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(wt.position().to_glam(), Quat::IDENTITY, wt.scale().to_glam());
     app.run_once();
     assert_samples(&mut app, [0.0, 1.0]);
     assert!(
@@ -175,7 +176,7 @@ fn listener_relative_ambisonic_playback_ignores_the_attached_entity_orientation(
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(wt.position(), left.inverse(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(wt.position().to_glam(), left.inverse(), wt.scale().to_glam());
     app.run_once();
     assert_samples(&mut app, [1.0, 0.0]);
     AudioState::of(&app.world.resource::<Audio>())

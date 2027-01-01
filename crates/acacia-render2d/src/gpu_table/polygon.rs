@@ -2,6 +2,7 @@
 //! [`SpriteGpuTable`] and culled/sorted per view in exact painter sort order.
 
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity, FilterMode};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
@@ -84,9 +85,10 @@ pub(crate) fn build_polygon_sprite_record(
     normal_index: u32,
     previous: Option<SpriteInstance>,
 ) -> PolygonSpriteRecord {
-    let effective_position = transform.position() + parallax;
+    let effective_position = transform.position().to_glam() + parallax;
     let pivot = effective_pivot(renderer, sprite);
-    let (scale_eff, pivot_eff) = polygon_flip_transform(transform.scale(), pivot, renderer.flip_x(), renderer.flip_y());
+    let (scale_eff, pivot_eff) =
+        polygon_flip_transform(transform.scale().to_glam(), pivot, renderer.flip_x(), renderer.flip_y());
     let (r0, r1) = compose_affine(
         effective_position,
         transform.rotation(),
@@ -117,7 +119,7 @@ pub(crate) fn build_polygon_sprite_record(
             renderer.sort_layer,
             renderer.sort_order,
             sort_mode,
-            transform.position(),
+            transform.position().to_glam(),
             renderer.color.a() < 1.0 - f32::EPSILON,
             None,
         ),

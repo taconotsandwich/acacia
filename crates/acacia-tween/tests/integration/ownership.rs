@@ -1,10 +1,10 @@
 use super::outcomes::{reported_outcome, settled};
+use acacia_core::Vector3;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenConflictPolicy, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget,
     TweenUpdatePhase, runtime,
 };
-use glam::Vec3;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -20,7 +20,7 @@ fn setup() -> (World, acacia_core::Entity) {
 fn movement(entity: acacia_core::Entity, to: f32, duration: f64) -> TweenClip {
     TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X * to,
+        Vector3::UNIT_X * to,
         duration,
         Default::default(),
     )
@@ -233,8 +233,8 @@ fn conflict_results_follow_creation_order_after_physical_slots_are_recycled() {
             let new = acacia_tween::engine::clip_play(
                 &TweenClip::from_to(
                     TweenTarget::local_position_3d(entity).unwrap(),
-                    Vec3::ZERO,
-                    Vec3::X * 20.,
+                    Vector3::ZERO,
+                    Vector3::UNIT_X * 20.,
                     1.,
                     TweenSettings {
                         conflict: policy,
@@ -285,7 +285,7 @@ fn explicit_starts_wait_for_activation_and_seek_restores_nonuniform_scale() {
     world
         .get_component_mut::<Transform3D>(entity)
         .unwrap()
-        .set_local_scale(Vec3::new(2., 3., 4.));
+        .set_local_scale(Vector3::new(2., 3., 4.));
     let scale = acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::uniform_scale_3d(entity).unwrap(),
@@ -304,13 +304,13 @@ fn explicit_starts_wait_for_activation_and_seek_restores_nonuniform_scale() {
     acacia_tween::engine::handle_seek(&scale, &mut world, 0.).unwrap();
     assert_eq!(
         world.get_component::<Transform3D>(entity).unwrap().local_scale(),
-        Vec3::new(2., 3., 4.)
+        Vector3::new(2., 3., 4.)
     );
     let explicit = acacia_tween::engine::clip_play(
         &TweenClip::from_to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            Vec3::X * 50.,
-            Vec3::X * 100.,
+            Vector3::UNIT_X * 50.,
+            Vector3::UNIT_X * 100.,
             1.,
             TweenSettings {
                 delay: 0.5,
@@ -340,7 +340,7 @@ fn final_world_values_follow_parent_changes_at_the_same_boundary() {
     world.add_component(child, Parent(parent));
     let clip = TweenClip::to(
         TweenTarget::world_position_3d(child).unwrap(),
-        Vec3::X * 10.,
+        Vector3::UNIT_X * 10.,
         1.,
         Default::default(),
     )

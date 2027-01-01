@@ -1,11 +1,11 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_spatial::AttenuationModelInternal;
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 
 use acacia_app::App;
-use acacia_core::AssetState;
-use acacia_core::Entity;
+use acacia_core::{AssetState, Entity};
 use acacia_ecs::{Active, Added, Phase, Query, Res, ResMut};
 use acacia_loader::AssetServer;
 
@@ -90,7 +90,7 @@ fn start_sources(
                 domain: AudioSourceDomain::Source3D,
             },
             source.settings_mut(),
-            transform.map(|transform| (transform.position(), transform.rotation())),
+            transform.map(|transform| (transform.position().to_glam(), transform.rotation().to_glam())),
         );
     }
     #[cfg(feature = "dimension-2d")]
@@ -106,7 +106,7 @@ fn start_sources(
             source.settings_mut(),
             transform.map(|transform| {
                 (
-                    transform.position().extend(0.0),
+                    transform.position().to_glam().extend(0.0),
                     glam::Quat::from_rotation_z(transform.rotation()),
                 )
             }),

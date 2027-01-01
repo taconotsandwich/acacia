@@ -10,6 +10,7 @@
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
+use acacia_core::engine::ToGlam;
 use core::cell::{Cell, RefCell};
 use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
@@ -403,9 +404,9 @@ fn the_local_teleport_2d_queues_the_teleport_packet() {
         commands[0],
         CoreCommand::TeleportTransform2D { entity, transform }
             if entity == target
-                && transform.local_position() == position
+                && transform.local_position().to_glam() == position
                 && transform.local_rotation() == 1.25
-                && transform.local_scale() == Vec2::splat(3.0)
+                && transform.local_scale().to_glam() == Vec2::splat(3.0)
     ));
 }
 
@@ -450,7 +451,9 @@ fn the_local_teleport_queues_the_teleport_packet() {
     assert!(matches!(
         commands[0],
         CoreCommand::TeleportTransform { entity, transform }
-            if entity == target && transform.local_position() == position && transform.local_scale() == Vec3::splat(3.0)
+            if entity == target
+                && transform.local_position().to_glam() == position
+                && transform.local_scale().to_glam() == Vec3::splat(3.0)
     ));
 }
 

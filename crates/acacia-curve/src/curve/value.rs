@@ -1,9 +1,9 @@
-use acacia_core::Color;
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Color, Quaternion, Vector2, Vector3, Vector4};
 use acacia_value::{
     Length, blend_color, lerp_f32, lerp_f64, lerp_length, lerp_vec2, lerp_vec3, lerp_vec4, slerp_quat, step,
 };
-use glam::{Quat, Vec2, Vec3, Vec4};
+use glam::Quat;
 
 use crate::segment::CubicSegment;
 use crate::{CurveInterpolation, CurveKey};
@@ -237,23 +237,23 @@ fn scaled<const N: usize>(rates: [f64; N], scale: f64) -> [f32; N] {
 
 /// The shortest turn from `a` to `b` as a scaled axis, the arc `slerp_quat` travels. Rotations
 /// `slerp_quat` steps between do not turn.
-fn turn_between(a: Quat, b: Quat) -> Vec3 {
-    let usable = |q: Quat| q.is_finite() && q.length_squared() > 1e-12;
+fn turn_between(a: Quaternion, b: Quaternion) -> Vector3 {
+    let usable = |q: Quaternion| q.is_finite() && q.length_squared() > 1e-12;
     if !usable(a) || !usable(b) {
-        return Vec3::ZERO;
+        return Vector3::ZERO;
     }
-    let turn = b.normalize() * a.normalize().conjugate();
+    let turn = b.to_glam().normalize() * a.to_glam().normalize().conjugate();
     let turn = if turn.w < 0.0 { -turn } else { turn };
-    turn.to_scaled_axis()
+    turn.to_scaled_axis().to_script()
 }
 
 /// A color key with its value and tangents in linear-light channels.
-fn linear_key(key: &CurveKey<Color>) -> CurveKey<Vec4> {
+fn linear_key(key: &CurveKey<Color>) -> CurveKey<Vector4> {
     CurveKey {
         time: key.time,
-        value: key.value.to_linear().to_glam(),
-        in_tangent: key.in_tangent.map(Color::to_linear).to_glam(),
-        out_tangent: key.out_tangent.map(Color::to_linear).to_glam(),
+        value: key.value.to_linear(),
+        in_tangent: key.in_tangent.map(Color::to_linear),
+        out_tangent: key.out_tangent.map(Color::to_linear),
         in_weight: key.in_weight,
         out_weight: key.out_weight,
         ease: key.ease,
@@ -374,7 +374,7 @@ impl CurveValue for f64 {
     }
 }
 
-impl CurveValue for Vec2 {
+impl CurveValue for Vector2 {
     type Rate = Self;
 
     fn zero() -> Self {
@@ -426,7 +426,7 @@ impl CurveValue for Vec2 {
     }
 }
 
-impl CurveValue for Vec3 {
+impl CurveValue for Vector3 {
     type Rate = Self;
 
     fn zero() -> Self {
@@ -478,7 +478,7 @@ impl CurveValue for Vec3 {
     }
 }
 
-impl CurveValue for Vec4 {
+impl CurveValue for Vector4 {
     type Rate = Self;
 
     fn zero() -> Self {
@@ -530,8 +530,8 @@ impl CurveValue for Vec4 {
     }
 }
 
-impl CurveValue for Quat {
-    type Rate = Vec3;
+impl CurveValue for Quaternion {
+    type Rate = Vector3;
 
     fn zero() -> Self {
         Self::IDENTITY
@@ -561,22 +561,22 @@ impl CurveValue for Quat {
         k1: &CurveKey<Self>,
         _t: f32,
         scale: f64,
-    ) -> Vec3 {
+    ) -> Vector3 {
         if interpolation == CurveInterpolation::Step {
-            return Vec3::ZERO;
+            return Vector3::ZERO;
         }
-        Vec3::from_array(scaled(
+        Vector3::from_array(scaled(
             turn_between(k0.value, k1.value).to_array().map(f64::from),
             scale,
         ))
     }
-    fn advance(value: &Self, rate: &Vec3, time: f32) -> Self {
-        Self::from_scaled_axis(*rate * time) * *value
+    fn advance(value: &Self, rate: &Vector3, time: f32) -> Self {
+        (Quat::from_scaled_axis((*rate * time).to_glam()) * value.to_glam()).to_script()
     }
 }
 
 impl CurveValue for Color {
-    type Rate = Vec4;
+    type Rate = Vector4;
 
     fn zero() -> Self {
         Self::CLEAR
@@ -591,17 +591,11 @@ impl CurveValue for Color {
         blend_color(*a, *b, t)
     }
     fn catmull_rom(p0: &Self, p1: &Self, p2: &Self, p3: &Self, t: f32) -> Self {
-        let blended = Vec4::catmull_rom(
-            &p0.to_linear().to_glam(),
-            &p1.to_linear().to_glam(),
-            &p2.to_linear().to_glam(),
-            &p3.to_linear().to_glam(),
-            t,
-        );
-        Self::from_linear(blended.to_script())
+        let blended = Vector4::catmull_rom(&p0.to_linear(), &p1.to_linear(), &p2.to_linear(), &p3.to_linear(), t);
+        Self::from_linear(blended)
     }
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
-        Self::from_linear(Vec4::cubic_hermite(&linear_key(k0), &linear_key(k1), t).to_script())
+        Self::from_linear(Vector4::cubic_hermite(&linear_key(k0), &linear_key(k1), t))
     }
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool {
         k0.value.is_finite_value() && k1.value.is_finite_value()
@@ -613,16 +607,16 @@ impl CurveValue for Color {
         k1: &CurveKey<Self>,
         t: f32,
         scale: f64,
-    ) -> Vec4 {
-        let neighbours = [&p0.to_linear().to_glam(), &p3.to_linear().to_glam()];
-        Vec4::segment_rate(interpolation, neighbours, &linear_key(k0), &linear_key(k1), t, scale)
+    ) -> Vector4 {
+        let neighbours = [&p0.to_linear(), &p3.to_linear()];
+        Vector4::segment_rate(interpolation, neighbours, &linear_key(k0), &linear_key(k1), t, scale)
     }
-    fn advance(value: &Self, rate: &Vec4, time: f32) -> Self {
+    fn advance(value: &Self, rate: &Vector4, time: f32) -> Self {
         let change = *rate * time;
-        if change == Vec4::ZERO {
+        if change == Vector4::ZERO {
             return *value;
         }
-        Self::from_linear(value.to_linear() + change.to_script())
+        Self::from_linear(value.to_linear() + change)
     }
 }
 

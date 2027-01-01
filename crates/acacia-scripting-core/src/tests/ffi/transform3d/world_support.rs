@@ -4,7 +4,7 @@ use crate::script_commands::{begin_script_overlay, end_script_overlay, enter_def
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use glam::{Quat, Vec3};
+use acacia_core::{Quaternion, Vector3};
 
 /// Build a world with the transform + hierarchy components registered.
 fn fresh_world() -> World {
@@ -47,43 +47,43 @@ fn set_transform(entity: FfiEntity, t: FfiTransform3D) {
     assert_eq!(status, StatusCode::Ok);
 }
 
-fn get_global_position(entity: FfiEntity) -> Vec3 {
-    let mut out = FfiVec3::from(Vec3::NAN);
+fn get_global_position(entity: FfiEntity) -> Vector3 {
+    let mut out = FfiVec3::from(Vector3::splat(f32::NAN));
     let status = acacia_transform3d_get_world_position(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    Vec3::new(out.x, out.y, out.z)
+    Vector3::new(out.x, out.y, out.z)
 }
 
-fn get_global_rotation(entity: FfiEntity) -> Quat {
-    let mut out = FfiQuat::from(Quat::NAN);
+fn get_global_rotation(entity: FfiEntity) -> Quaternion {
+    let mut out = FfiQuat::from(Quaternion::from_array([f32::NAN; 4]));
     let status = acacia_transform3d_get_world_rotation(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    Quat::from_xyzw(out.x, out.y, out.z, out.w)
+    Quaternion::new(out.x, out.y, out.z, out.w)
 }
 
-fn get_global_transform(entity: FfiEntity) -> (Vec3, Quat, Vec3) {
+fn get_global_transform(entity: FfiEntity) -> (Vector3, Quaternion, Vector3) {
     let mut out = FfiTransform3D {
-        position: Vec3::NAN.into(),
-        rotation: Quat::NAN.into(),
-        scale: Vec3::NAN.into(),
+        position: Vector3::splat(f32::NAN).into(),
+        rotation: Quaternion::from_array([f32::NAN; 4]).into(),
+        scale: Vector3::splat(f32::NAN).into(),
     };
     let status = acacia_transform3d_get_world(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
     (
-        Vec3::new(out.position.x, out.position.y, out.position.z),
-        Quat::from_xyzw(out.rotation.x, out.rotation.y, out.rotation.z, out.rotation.w),
-        Vec3::new(out.scale.x, out.scale.y, out.scale.z),
+        Vector3::new(out.position.x, out.position.y, out.position.z),
+        Quaternion::new(out.rotation.x, out.rotation.y, out.rotation.z, out.rotation.w),
+        Vector3::new(out.scale.x, out.scale.y, out.scale.z),
     )
 }
 
-fn assert_vec3_eq(actual: Vec3, expected: Vec3, what: &str) {
+fn assert_vec3_eq(actual: Vector3, expected: Vector3, what: &str) {
     assert!(
         (actual - expected).length() < 1e-4,
         "{what}: expected {expected:?}, got {actual:?}"
     );
 }
 
-fn assert_quat_eq(actual: Quat, expected: Quat, what: &str) {
+fn assert_quat_eq(actual: Quaternion, expected: Quaternion, what: &str) {
     // Quaternions q and -q represent the same rotation.
     let dot = actual.dot(expected).abs();
     assert!(

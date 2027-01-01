@@ -1,6 +1,7 @@
 //! 2D navmesh, agent and obstacle overlays, drawn in the XY plane at `z = 0`.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, WorldTransform2D};
 use acacia_navigation::debug::{
@@ -83,7 +84,7 @@ pub fn nav_debug_draw_2d(
             push_agent_debug(
                 NavDebugPlane::Xy,
                 flags,
-                transform.position(),
+                transform.position().to_glam(),
                 &agent.state,
                 agent.radius,
                 preferred,
@@ -96,7 +97,7 @@ pub fn nav_debug_draw_2d(
         for (_, obstacle, transform) in obstacles.iter() {
             if obstacle.carve {
                 push_obstacle_carve(
-                    transform.position(),
+                    transform.position().to_glam(),
                     &obstacle.shape,
                     DEFAULT_OBSTACLE_AGENT_RADIUS,
                     &mut buffer.lines,

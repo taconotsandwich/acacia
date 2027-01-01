@@ -1,6 +1,6 @@
 use super::*;
+use acacia_core::{Vector2, Vector3};
 use acacia_value::{Value, ValueShape};
-use glam::{Vec2, Vec3};
 
 fn parse_decls(source: &str) -> Vec<ParameterDecl> {
     #[derive(Deserialize)]
@@ -67,12 +67,12 @@ min = 0.0
 
 #[test]
 fn values_pack_into_four_floats() {
-    assert_eq!(value_to_vec4(&Value::from_f32(2.0)), Vec4::new(2.0, 0.0, 0.0, 0.0));
+    assert_eq!(value_to_vec4(&Value::from_f32(2.0)), Vector4::new(2.0, 0.0, 0.0, 0.0));
     assert_eq!(value_to_vec4(&Value::Int(-3)).x, -3.0);
     assert_eq!(value_to_vec4(&Value::Bool(true)).x, 1.0);
     assert_eq!(
-        value_to_vec4(&Value::Vec3(Vec3::new(1.0, 2.0, 3.0))),
-        Vec4::new(1.0, 2.0, 3.0, 0.0)
+        value_to_vec4(&Value::Vec3(Vector3::new(1.0, 2.0, 3.0))),
+        Vector4::new(1.0, 2.0, 3.0, 0.0)
     );
 }
 
@@ -91,16 +91,16 @@ fn binding_compatibility_follows_component_counts() {
 fn overrides_win_over_defaults_when_their_type_matches() {
     let decls = vec![
         ParameterDecl::new("a", Value::from_f32(1.0)),
-        ParameterDecl::new("b", Value::Vec2(Vec2::ONE)),
+        ParameterDecl::new("b", Value::Vec2(Vector2::ONE)),
     ];
     let mut overrides = ParticleParameterOverrides::new();
-    overrides.set("b", Value::Vec2(Vec2::new(4.0, 5.0)));
+    overrides.set("b", Value::Vec2(Vector2::new(4.0, 5.0)));
     let mut values = Vec::new();
     let issues = resolve_parameters(&decls, &overrides, &mut values);
     assert!(issues.is_empty());
     assert_eq!(
         values,
-        vec![Vec4::new(1.0, 0.0, 0.0, 0.0), Vec4::new(4.0, 5.0, 0.0, 0.0)]
+        vec![Vector4::new(1.0, 0.0, 0.0, 0.0), Vector4::new(4.0, 5.0, 0.0, 0.0)]
     );
 }
 
@@ -112,7 +112,7 @@ fn invalid_overrides_fall_back_to_the_default_and_are_reported() {
     overrides.set("ghost", Value::from_f32(9.0));
     let mut values = Vec::new();
     let issues = resolve_parameters(&decls, &overrides, &mut values);
-    assert_eq!(values, vec![Vec4::new(1.0, 0.0, 0.0, 0.0)]);
+    assert_eq!(values, vec![Vector4::new(1.0, 0.0, 0.0, 0.0)]);
     assert!(issues.contains(&OverrideIssue::TypeMismatch {
         name: "a".into(),
         declared: ValueShape::Float,

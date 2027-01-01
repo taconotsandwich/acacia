@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 
 /// Drop a radius-0.3 ball from `start` onto a static body carrying `shape`
 /// at the origin, step `ticks` frames, and return the ball's final position
@@ -24,7 +25,7 @@ fn drop_ball_onto(shape: Collider2D, start: Vec2, ticks: u32) -> (Vec2, bool) {
             .any(|(_, _, kind)| *kind == "Enter");
     }
     let position = app.world.get::<WorldTransform2D>(ball).unwrap().position();
-    (position, touched)
+    (position.to_glam(), touched)
 }
 
 // -------------------------------------------------------------------------

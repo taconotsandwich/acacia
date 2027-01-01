@@ -1,11 +1,10 @@
 use std::collections::HashSet;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ecs::World;
 use acacia_tween::target::TransformProperty;
 use acacia_tween::{TweenBindings, TweenError, TweenTarget, TweenType};
 use acacia_value::ValueShape;
-use glam::{Quat, Vec2, Vec3, Vec4};
 
 use super::{TweenPreviewBinding, TweenPreviewTarget};
 
@@ -116,10 +115,10 @@ fn bind(
             }
             match kind {
                 ValueShape::Float => component!(f32),
-                ValueShape::Vec2 => component!(Vec2),
-                ValueShape::Vec3 => component!(Vec3),
-                ValueShape::Vec4 => component!(Vec4),
-                ValueShape::Quat => component!(Quat),
+                ValueShape::Vec2 => component!(Vector2),
+                ValueShape::Vec3 => component!(Vector3),
+                ValueShape::Vec4 => component!(Vector4),
+                ValueShape::Quat => component!(Quaternion),
                 ValueShape::Color => component!(acacia_core::Color),
                 _ => return Err(TweenError::TypeMismatch),
             };

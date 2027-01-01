@@ -1,10 +1,9 @@
 use std::collections::{HashMap, hash_map::Entry};
 
-use acacia_core::{AssetId, Resource};
+use acacia_core::{AssetId, Resource, Vector3};
 use acacia_ecs::world::World;
 use acacia_loader::AssetServer;
 use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
 
 use crate::geometry::VfxGeometryVertex;
 
@@ -33,7 +32,7 @@ const _: () = assert!(MESH_TRIANGLE_GPU_STRIDE == 96);
 /// Surface data shared by CPU sampling and the GPU spawn upload.
 pub trait SurfaceSamples: std::fmt::Debug + Send + Sync {
     /// Sample a position and normal from three uniform draws in `[0, 1)`.
-    fn sample(&self, draws: [f32; 3]) -> (Vec3, Vec3);
+    fn sample(&self, draws: [f32; 3]) -> (Vector3, Vector3);
 
     /// Pack the same surface for the GPU sampler.
     fn gpu_triangles(&self) -> Vec<MeshTriangleGpu>;

@@ -3,6 +3,7 @@
 //! load/unload invalidates cached paths mid-traversal, and the
 //! NavigationWorld3D dispatch picks the correct backend per agent type.
 
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_app::{App, Time};
@@ -113,7 +114,7 @@ fn make_test_app() -> App {
 
 fn spawn_agent_at(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = Transform3D::identity().with_local_position(position);
+    let local = Transform3D::identity().with_local_position(position.to_script());
     let global = acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);

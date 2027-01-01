@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -88,13 +89,13 @@ fn valid(probe: &ReflectionProbe, transform: &WorldTransform3D) -> bool {
 
 fn record(probe: &ReflectionProbe, transform: &WorldTransform3D, layer: i32) -> GpuReflectionProbe {
     let rotation = transform.rotation().normalize();
-    let inverse = Mat4::from_rotation_translation(rotation, transform.position()).inverse();
+    let inverse = Mat4::from_rotation_translation(rotation.to_glam(), transform.position().to_glam()).inverse();
     let half = probe.size() * 0.5;
     let radius = match probe.influence() {
         ReflectionProbeInfluence::Box => half.length(),
         ReflectionProbeInfluence::Sphere => probe.radius(),
     };
-    let center = transform.position() + rotation * probe.center();
+    let center = transform.position().to_glam() + rotation.to_glam() * probe.center();
     GpuReflectionProbe {
         world_to_probe: [
             inverse.row(0).to_array(),

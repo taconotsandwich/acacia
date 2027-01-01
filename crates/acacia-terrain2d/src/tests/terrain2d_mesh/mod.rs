@@ -67,7 +67,7 @@ fn linear(points: &[[f32; 2]]) -> Shape {
         points: points
             .iter()
             .map(|&position| SplinePoint2D {
-                position: Vec2::from(position),
+                position: Vec2::from(position).to_script(),
                 ..SplinePoint2D::default()
             })
             .collect(),

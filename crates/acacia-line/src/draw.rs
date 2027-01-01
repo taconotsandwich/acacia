@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{
     Active, Resource, WorldTransform3D,
     system::param::{Query, Res, ResMut},
@@ -82,7 +83,7 @@ pub fn line_renderer_collect_draws(
         let Some(center) = line.state.ribbon.center() else {
             continue;
         };
-        let sort_position = transform.map_or(center, |transform| transform.position());
+        let sort_position = transform.map_or(center, |transform| transform.position().to_glam());
         push_ribbon_draw(
             &mut draw_lists,
             entity,

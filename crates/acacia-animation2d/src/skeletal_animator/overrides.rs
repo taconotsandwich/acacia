@@ -3,7 +3,7 @@
 
 use acacia_animation_core::{AnimationFade, BoneIndex};
 use acacia_core::acacia_math::delta_angle;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::playback::{PlaybackHandle, PlaybackResult};
 use acacia_core::{AssetId, AssetRef, NodePose2D};
 use acacia_ecs::{Transform2D, WorldTransform2D, decompose_affine_2d};
@@ -560,7 +560,7 @@ impl Animator2D {
         };
         let (pt_pos, pt_rot) = self.pose.compute_point_pose(slot_data.bone, *point)?;
         let world = resolve_entity_world(entity_world, entity_local);
-        let combined = world.affine() * Affine2::from_angle_translation(pt_rot, pt_pos);
+        let combined = world.to_matrix().to_glam() * Affine2::from_angle_translation(pt_rot, pt_pos);
         if !combined.is_finite() {
             return None;
         }
@@ -582,7 +582,7 @@ impl Animator2D {
             return None;
         }
         let world = resolve_entity_world(entity_world, entity_local);
-        let affine = world.affine();
+        let affine = world.to_matrix().to_glam();
         if !affine.is_finite() || affine.matrix2.determinant().abs() <= 1e-8 {
             return None;
         }

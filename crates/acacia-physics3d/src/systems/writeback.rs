@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::With;
@@ -87,9 +88,10 @@ pub fn physics_writeback_3d(
 
         // Update WorldTransform3D with the world-space position from
         // Rapier so that physics_sync_3d sees the current position.
-        *global_transform = acacia_ecs::engine::world_transform_3d(world_pos, world_rot, global_transform.scale());
-        transform.set_local_position(local_pos);
-        transform.set_local_rotation(local_rot);
+        *global_transform =
+            acacia_ecs::engine::world_transform_3d(world_pos, world_rot, global_transform.scale().to_glam());
+        transform.set_local_position(local_pos.to_script());
+        transform.set_local_rotation(local_rot.to_script());
     }
 }
 
@@ -114,10 +116,14 @@ pub fn cache_parent_transforms(
 }
 
 fn local_from_parent_global(parent: &WorldTransform3D, world_pos: Vec3, world_rot: Quat) -> (Vec3, Quat) {
-    let parent_affine = Affine3A::from_scale_rotation_translation(parent.scale(), parent.rotation(), parent.position());
+    let parent_affine = Affine3A::from_scale_rotation_translation(
+        parent.scale().to_glam(),
+        parent.rotation().to_glam(),
+        parent.position().to_glam(),
+    );
     (
         parent_affine.inverse().transform_point3(world_pos),
-        parent.rotation().inverse() * world_rot,
+        parent.rotation().inverse().to_glam() * world_rot,
     )
 }
 

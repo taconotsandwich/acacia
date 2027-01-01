@@ -1,5 +1,6 @@
 use acacia_audio_device::state::AudioSourceVelocityCacheAccessInternal as _;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 
 use acacia_app::{App, Time};
@@ -132,7 +133,7 @@ pub(super) fn audio_source_spatial_update(
                 entity,
                 AudioSourceDomain::Source3D,
                 source.settings(),
-                (transform.position(), transform.rotation()),
+                (transform.position().to_glam(), transform.rotation().to_glam()),
                 dt,
             );
         }
@@ -170,7 +171,7 @@ pub(super) fn audio_source_spatial_update(
                         &mut velocity_cache,
                         entity,
                         AudioSourceDomain::Source3D,
-                        (transform.position(), transform.rotation()),
+                        (transform.position().to_glam(), transform.rotation().to_glam()),
                     );
                 }
             }

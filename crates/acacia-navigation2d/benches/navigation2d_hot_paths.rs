@@ -8,6 +8,7 @@
 //! `find_path_async` uses worker threads, and [`assert_one_thread`] fails a
 //! target that started one.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::hint::black_box;
 
 use acacia_app::{App, DefaultPlugins, Time};
@@ -197,7 +198,7 @@ impl Game {
                 .get_component_mut::<Transform2D>(self.obstacles[0])
                 .expect("an obstacle keeps its transform");
             let position = transform.local_position();
-            transform.set_local_position(position + Vec2::X);
+            transform.set_local_position((position.to_glam() + Vec2::X).to_script());
         }
         self.app.world.propagate_transforms_2d();
     }
@@ -238,6 +239,7 @@ impl Game {
                     .get_component::<Transform2D>(entity)
                     .expect("an agent keeps its transform")
                     .local_position()
+                    .to_glam()
             })
             .collect()
     }
@@ -253,7 +255,7 @@ impl Game {
 
 fn place(app: &mut App, position: Vec2, rotation: f32) -> Entity {
     let entity = app.world.spawn();
-    let mut transform = Transform2D::identity().with_local_position(position);
+    let mut transform = Transform2D::identity().with_local_position(position.to_script());
     transform.set_local_rotation(rotation);
     app.world.insert(entity, transform);
     app.world.insert(entity, transform.to_world());

@@ -6,6 +6,8 @@ use acacia_core::AssetId;
 use acacia_core::Entity;
 #[cfg(feature = "physics-2d")]
 use acacia_core::Resource;
+#[cfg(feature = "physics-2d")]
+use acacia_core::engine::ToGlam;
 use acacia_ecs::Component;
 #[cfg(feature = "physics-2d")]
 use acacia_ecs::{Active, Parent, World, WorldTransform2D};
@@ -317,12 +319,12 @@ fn sample_bounding_box_vertices(world: &World, entity: Entity, sc: &SkeletonColl
         let Some(entity_world) = world.get_component::<WorldTransform2D>(entity) else {
             return true;
         };
-        let entity_affine = entity_world.affine();
+        let entity_affine = entity_world.to_matrix().to_glam();
         if !entity_affine.is_finite() || entity_affine.matrix2.determinant().abs() <= INVERTIBLE_DET_EPSILON {
             out.clear();
             return false;
         }
-        let skeleton_to_local = entity_affine.inverse() * anim_world.affine();
+        let skeleton_to_local = entity_affine.inverse() * anim_world.to_matrix().to_glam();
         if !skeleton_to_local.is_finite() {
             out.clear();
             return false;

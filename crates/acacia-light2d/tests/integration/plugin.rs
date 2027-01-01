@@ -2,6 +2,7 @@
 
 use acacia_app::App;
 use acacia_core::Color;
+use acacia_core::engine::ToScript;
 use acacia_light2d::{
     AmbientLight, DirectionalLight2D, GpuLight2D, LightActive2D, LightPlugin2D, LightViewport2D, PointLight2D,
     ShadowCaster, SpotLight2D,
@@ -351,7 +352,7 @@ fn shadow_frame_uses_same_frame_transforms_for_moved_light_and_caster() {
 
         let initial_light_pos = Vec2::new(-10.0, 0.0);
         let light = app.world.spawn();
-        let light_tf = Transform2D::identity().with_local_position(initial_light_pos);
+        let light_tf = Transform2D::identity().with_local_position(initial_light_pos.to_script());
         app.world.add_component(light, light_tf);
         app.world.add_component(light, light_tf.to_world());
         app.world
@@ -393,11 +394,11 @@ fn shadow_frame_uses_same_frame_transforms_for_moved_light_and_caster() {
         app.world
             .get_component_mut::<Transform2D>(light)
             .unwrap()
-            .set_local_position(moved_light_pos);
+            .set_local_position(moved_light_pos.to_script());
         app.update();
         assert_eq!(
             app.world.get_component::<WorldTransform2D>(light).unwrap().position(),
-            moved_light_pos,
+            moved_light_pos.to_script(),
             "light_first={light_first}: PropagateTransforms must update light WorldTransform2D"
         );
         {
@@ -413,11 +414,11 @@ fn shadow_frame_uses_same_frame_transforms_for_moved_light_and_caster() {
         app.world
             .get_component_mut::<Transform2D>(caster)
             .unwrap()
-            .set_local_position(moved_caster_pos);
+            .set_local_position(moved_caster_pos.to_script());
         app.update();
         assert_eq!(
             app.world.get_component::<WorldTransform2D>(caster).unwrap().position(),
-            moved_caster_pos,
+            moved_caster_pos.to_script(),
             "light_first={light_first}: PropagateTransforms must update caster WorldTransform2D"
         );
         {

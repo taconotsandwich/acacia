@@ -2,6 +2,7 @@
 //! [`acacia_physics_core::resolve_character_motion`].
 
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform2D};
 use acacia_physics_core::{
@@ -122,35 +123,35 @@ pub fn character_move_2d(
         let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec2::ZERO);
         let world_id = rb.map(|r| WorldId2D(r.world_id())).unwrap_or_default();
         let Some(physics_world) = physics_worlds.get(world_id) else {
-            let new_position = transform.local_position() + motion;
+            let new_position = transform.local_position().to_glam() + motion;
             update_character_controller_state(
                 &mut controller,
-                transform.local_position(),
+                transform.local_position().to_glam(),
                 new_position,
                 CollisionFlags::NONE,
                 None,
                 Vec2::ZERO,
             );
-            transform.set_local_position(new_position);
+            transform.set_local_position(new_position.to_script());
             continue;
         };
 
         let (new_position, flags, ground_entity, ground_normal) = resolve_motion(
             &controller,
-            transform.local_position(),
+            transform.local_position().to_glam(),
             motion,
             physics_world,
             Some(entity),
         );
         update_character_controller_state(
             &mut controller,
-            transform.local_position(),
+            transform.local_position().to_glam(),
             new_position,
             flags,
             ground_entity,
             ground_normal,
         );
-        transform.set_local_position(new_position);
+        transform.set_local_position(new_position.to_script());
     }
     motion_buffer.motion_map.clear();
 }

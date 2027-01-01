@@ -181,7 +181,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     world
         .get_component_mut::<Transform3D>(parent)
         .unwrap()
-        .set_local_position(Vec3::new(100.0, 0.0, 0.0));
+        .set_local_position(Vector3::new(100.0, 0.0, 0.0));
     world.propagate_transforms_3d();
     prepare_zones(&mut world);
     let snap2 = crate::engine::snapshot_3d(&world);

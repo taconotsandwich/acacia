@@ -246,7 +246,7 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
 
     // Move e1: only e1's slot is dirty and preserves previous transform.
     let mut global = world.get_component_mut::<WorldTransform2D>(e1).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(12.0, 4.0), global.rotation(), global.scale());
+    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(12.0, 4.0), global.rotation(), global.scale().to_glam());
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(table.dirty_slot_count(), 1);
     let slot_e1 = *table.entity_to_slot.get(&e1).unwrap() as usize;
@@ -472,14 +472,14 @@ fn visual_pose_2d_updates_interpolated_parent_and_child_slots_across_overstep_fr
     world.add_component(parent, SpriteRenderer::new(sprite.clone()));
     world.add_component(
         parent,
-        Transform2D::identity().with_local_position(Vec2::new(20.0, 0.0)),
+        Transform2D::identity().with_local_position(Vector2::new(20.0, 0.0)),
     );
     world.add_component(parent, curr);
     world.add_component(parent, TestBody(true));
     world.add_component(parent, TestPrev(prev));
 
     let child = world.spawn();
-    let child_local = Transform2D::identity().with_local_position(Vec2::new(3.0, 0.0));
+    let child_local = Transform2D::identity().with_local_position(Vector2::new(3.0, 0.0));
     world.add_component(child, SpriteRenderer::new(sprite.clone()));
     world.add_component(child, child_local);
     world.add_component(child, curr.combined_with_local(&child_local));
@@ -596,13 +596,16 @@ fn visual_pose_2d_body_without_sprite_dirties_only_descendant_slot_and_settles_o
     let body = world.spawn();
     let prev = world_transform_2d(Vec2::new(0.0, 0.0), 0.0, Vec2::ONE);
     let curr = world_transform_2d(Vec2::new(40.0, 0.0), 0.0, Vec2::ONE);
-    world.add_component(body, Transform2D::identity().with_local_position(Vec2::new(40.0, 0.0)));
+    world.add_component(
+        body,
+        Transform2D::identity().with_local_position(Vector2::new(40.0, 0.0)),
+    );
     world.add_component(body, curr);
     world.add_component(body, TestBody(true));
     world.add_component(body, TestPrev(prev));
 
     let child_sprite = world.spawn();
-    let child_local = Transform2D::identity().with_local_position(Vec2::new(5.0, 0.0));
+    let child_local = Transform2D::identity().with_local_position(Vector2::new(5.0, 0.0));
     world.add_component(child_sprite, SpriteRenderer::new(sprite));
     world.add_component(child_sprite, child_local);
     world.add_component(child_sprite, curr.combined_with_local(&child_local));

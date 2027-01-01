@@ -80,9 +80,9 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
             .all(|&child| { app.world.get_component::<TilemapColliderChild>(child).is_some() })
     );
     acacia_navigation2d::engine::bake_scene(&mut app.world, NavAgentTypeId::default()).unwrap();
-    let full_center = transform.affine().transform_point2(Vec2::splat(0.5));
-    let polygon_center = transform.affine().transform_point2(Vec2::new(1.2, 0.2));
-    let polygon_bay = transform.affine().transform_point2(Vec2::new(1.8, 0.8));
+    let full_center = transform.to_matrix().to_glam().transform_point2(Vec2::splat(0.5));
+    let polygon_center = transform.to_matrix().to_glam().transform_point2(Vec2::new(1.2, 0.2));
+    let polygon_bay = transform.to_matrix().to_glam().transform_point2(Vec2::new(1.8, 0.8));
     {
         let nav = app.world.resource::<NavigationWorld2D>();
         let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::default())

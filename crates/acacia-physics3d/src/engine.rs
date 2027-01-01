@@ -3,6 +3,7 @@
 //! Pure `check_*` and infallible `apply_*` write helpers keep Rust setters and
 //! C ABI exports enforcing the same validation rules without side effects.
 
+use acacia_core::engine::ToGlam;
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_ecs::transform3d::Transform3D;
 use acacia_physics_core::RigidbodyError;
@@ -104,7 +105,7 @@ pub fn unbuilt_mass(rigidbody: &Rigidbody3D) -> f32 {
 /// The center of mass a rigidbody reads as before its body is built: the
 /// local position of its node, or the origin when the node has no transform.
 pub fn unbuilt_center_of_mass(transform: Option<&Transform3D>) -> Vec3 {
-    transform.map_or(Vec3::ZERO, |transform| transform.local_position())
+    transform.map_or(Vec3::ZERO, |transform| transform.local_position().to_glam())
 }
 
 /// Construct a [`CollisionEvent3D`] from backend contact storage without

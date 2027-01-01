@@ -5,6 +5,7 @@
 //! unchanged sprites performs zero ECS entity walks and zero GPU uploads;
 //! moving a subset of sprites updates and uploads only the affected slots.
 
+use acacia_core::engine::ToGlam;
 pub(crate) mod groups;
 pub(crate) mod masked;
 pub(crate) mod material;
@@ -275,12 +276,12 @@ pub(crate) fn build_gpu_sprite_record_grouped(
     normal_index: u32,
     previous: Option<([f32; 3], [f32; 3], u32)>,
 ) -> GpuSpriteRecord {
-    let effective_position = transform.position() + parallax;
+    let effective_position = transform.position().to_glam() + parallax;
     let pivot = effective_pivot(renderer, sprite);
     let (r0, r1) = compose_affine(
         effective_position,
         transform.rotation(),
-        transform.scale(),
+        transform.scale().to_glam(),
         sprite_size_world(sprite),
     );
     let aw = atlas.width.max(1) as f32;
@@ -322,7 +323,7 @@ pub(crate) fn build_gpu_sprite_record_grouped(
                 renderer.sort_order,
                 renderer.color.a() < 1.0 - f32::EPSILON,
                 sort_mode,
-                transform.position(),
+                transform.position().to_glam(),
                 entity.generation(),
                 entity.index(),
                 false,
@@ -389,12 +390,12 @@ pub(crate) fn build_gpu_sprite_patch_record(
     patch: SpritePatch,
     previous: Option<([f32; 3], [f32; 3], u32)>,
 ) -> GpuSpriteRecord {
-    let effective_position = transform.position() + parallax;
+    let effective_position = transform.position().to_glam() + parallax;
     let pivot = effective_pivot(renderer, sprite);
     let (r0, r1) = compose_patch_affine(
         effective_position,
         transform.rotation(),
-        transform.scale(),
+        transform.scale().to_glam(),
         renderer.size(),
         pivot,
         patch.local_min,
@@ -432,7 +433,7 @@ pub(crate) fn build_gpu_sprite_patch_record(
                 renderer.sort_order,
                 renderer.color.a() < 1.0 - f32::EPSILON,
                 sort_mode,
-                transform.position(),
+                transform.position().to_glam(),
                 entity.generation(),
                 entity.index(),
                 false,

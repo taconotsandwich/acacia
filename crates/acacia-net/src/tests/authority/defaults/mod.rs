@@ -1,13 +1,10 @@
 use super::*;
+use acacia_core::{Quaternion, Vector2, Vector3};
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::Transform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::Transform3D;
 use acacia_ecs::World;
-#[cfg(feature = "dimension-3d")]
-use glam::Quat;
-#[cfg(feature = "dimension-2d")]
-use glam::Vec2;
 use glam::Vec3;
 
 fn ctx(world: &World) -> ValidationCtx<'_> {
@@ -20,9 +17,9 @@ fn local_transform_2d_validator_accepts_within_speed() {
     let world = World::new();
     let prev = Transform2D::identity();
     let curr = Transform2D::identity()
-        .with_local_position(Vec2::new(1.0, 0.0))
+        .with_local_position(Vector2::new(1.0, 0.0))
         .with_local_rotation(0.0)
-        .with_local_scale(Vec2::ONE);
+        .with_local_scale(Vector2::ONE);
     assert!(curr.validate(&prev, 1.0, &ctx(&world)).is_ok());
 }
 
@@ -34,9 +31,9 @@ fn local_transform_2d_validator_rejects_speed_hack() {
     c.max_speed = 50.0;
     let prev = Transform2D::identity();
     let curr = Transform2D::identity()
-        .with_local_position(Vec2::new(100.0, 0.0))
+        .with_local_position(Vector2::new(100.0, 0.0))
         .with_local_rotation(0.0)
-        .with_local_scale(Vec2::ONE);
+        .with_local_scale(Vector2::ONE);
     let result = curr.validate(&prev, 0.001, &c);
     assert_eq!(result, Err(ViolationKind::SpeedHack));
 }
@@ -47,9 +44,9 @@ fn local_transform_validator_accepts_within_speed() {
     let world = World::new();
     let prev = Transform3D::identity();
     let curr = Transform3D::identity()
-        .with_local_position(Vec3::new(1.0, 0.0, 0.0))
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::ONE);
+        .with_local_position(Vector3::new(1.0, 0.0, 0.0))
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::ONE);
     // 1m at dt=1.0 means 1 m/s, well under the default 50 m/s cap.
     assert!(curr.validate(&prev, 1.0, &ctx(&world)).is_ok());
 }
@@ -64,9 +61,9 @@ fn local_transform_validator_rejects_speed_hack() {
     c.max_speed = 50.0;
     let prev = Transform3D::identity();
     let curr = Transform3D::identity()
-        .with_local_position(Vec3::new(100.0, 0.0, 0.0))
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::ONE);
+        .with_local_position(Vector3::new(100.0, 0.0, 0.0))
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::ONE);
     // dt = 1ms = 0.001s. 50 m/s * 0.001 = 0.05m max -- 100m is a hack.
     let dt = 0.001_f32;
     let result = curr.validate(&prev, dt, &c);

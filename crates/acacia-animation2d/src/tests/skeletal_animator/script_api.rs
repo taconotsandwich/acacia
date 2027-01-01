@@ -176,7 +176,10 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
     let (skel_id, skin_id, clip_a_id, clip_b_id) = serve_skeletal_assets(&mut harness);
     let node = harness.spawn();
     harness.add_component(node, Animator2D::new(Handle::new(AssetId::NIL)));
-    harness.add_component(node, Transform2D::default().with_local_position(Vec2::new(100.0, 50.0)));
+    harness.add_component(
+        node,
+        Transform2D::default().with_local_position(Vector2::new(100.0, 50.0)),
+    );
 
     let (first, chained, empty_chained, counts, hit, point_pose) = harness.ctx(node, |ctx| {
         assert_eq!(

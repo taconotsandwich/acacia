@@ -433,7 +433,7 @@ dimension = "general"
         &registry,
         toml,
         Some(NodeRootPlacement::D3(
-            Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
+            Transform3D::identity().with_local_position(Vector3::new(1.0, 2.0, 3.0)),
         )),
     );
     assert!(
@@ -477,7 +477,7 @@ scale = [1.0, 1.0]
         &registry,
         toml,
         Some(NodeRootPlacement::D3(
-            Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
+            Transform3D::identity().with_local_position(Vector3::new(1.0, 2.0, 3.0)),
         )),
     );
     assert!(
@@ -521,11 +521,11 @@ scale = [1.0, 1.0, 1.0]
         &registry,
         toml,
         Some(NodeRootPlacement::D3(
-            Transform3D::identity().with_local_position(Vec3::new(5.0, 6.0, 7.0)),
+            Transform3D::identity().with_local_position(Vector3::new(5.0, 6.0, 7.0)),
         )),
     )
     .expect("3D-rooted asset accepts a root_transform override");
     let root = result.root_entities[0];
     let transform = world.get_component::<Transform3D>(root).unwrap();
-    assert_eq!(transform.local_position(), Vec3::new(5.0, 6.0, 7.0));
+    assert_eq!(transform.local_position(), Vector3::new(5.0, 6.0, 7.0));
 }

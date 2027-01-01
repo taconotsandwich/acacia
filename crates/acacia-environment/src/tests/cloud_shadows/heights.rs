@@ -1,6 +1,6 @@
 use super::*;
-use acacia_core::AssetId;
-use acacia_core::SettingOverride;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, SettingOverride};
 use acacia_gpu::TexturePool;
 use acacia_loader::Handle;
 use acacia_render::PlannedRenderView;
@@ -46,7 +46,7 @@ fn qualify(gpu: &GpuDevice) {
     app.world.insert(
         zone,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(query_point)
+            .with_local_position(query_point.to_script())
             .to_world(),
     );
     app.update();

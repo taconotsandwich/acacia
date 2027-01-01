@@ -1,11 +1,11 @@
 // Batch 5: ECS components
 
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::AssetState;
 use acacia_core::playback::{PlaybackOwner, PlaybackTable};
-use acacia_core::{AssetId, AssetRef, ClockId, Entity};
+use acacia_core::{AssetId, AssetRef, AssetState, ClockId, Entity};
 use acacia_derive::Component;
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
@@ -469,7 +469,7 @@ impl Animator3D {
     /// Override a three-component vector parameter until `owner` is released,
     /// as [`Self::set_owned_float`] does.
     pub fn set_owned_vector3(&mut self, owner: PlaybackOwner, parameter: &AnimationVector3, value: Vec3) -> bool {
-        self.set_owned_parameter(owner, parameter.name(), Value::Vec3(value))
+        self.set_owned_parameter(owner, parameter.name(), Value::Vec3(value.to_script()))
     }
 
     pub(crate) fn float_named(&self, name: AnimationParameterName) -> Option<f32> {

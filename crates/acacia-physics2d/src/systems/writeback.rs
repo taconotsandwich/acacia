@@ -4,6 +4,7 @@
 //! `Transform2D` (so propagation renders consistently), plus the
 //! `PrevWorldTransform2D` shadow (inserted lazily via Commands if absent).
 
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{BodyType, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::With;
@@ -97,11 +98,18 @@ pub fn physics_writeback_2d(
             // Update WorldTransform2D so the next FixedUpdate's sync reads
             // the current rapier-driven position.
             *global_transform =
-                acacia_ecs::engine::world_transform_2d(world_pos, world_angle, global_transform.scale());
-            transform.set_local_position(local_pos);
+                acacia_ecs::engine::world_transform_2d(world_pos, world_angle, global_transform.scale().to_glam());
+            transform.set_local_position(local_pos.to_script());
             transform.set_local_rotation(local_rot);
         }
-        write_prev(&mut commands, entity, maybe_prev, prev_pos, prev_rot, prev_scale);
+        write_prev(
+            &mut commands,
+            entity,
+            maybe_prev,
+            prev_pos.to_glam(),
+            prev_rot,
+            prev_scale.to_glam(),
+        );
     }
 }
 
@@ -137,7 +145,7 @@ fn local_from_parent_pose(parent_pos: Vec2, parent_rot: f32, world_pos: Vec2, wo
 
 fn local_from_parent_global(parent: &WorldTransform2D, world_pos: Vec2, world_angle: f32) -> (Vec2, f32) {
     (
-        parent.affine().inverse().transform_point2(world_pos),
+        parent.to_matrix().to_glam().inverse().transform_point2(world_pos),
         world_angle - parent.rotation(),
     )
 }
@@ -196,14 +204,14 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
             .get_component::<WorldTransform2D>(entity)
             .map(|transform| *transform)
             .unwrap_or(WorldTransform2D::identity());
-        let new_global = acacia_ecs::engine::world_transform_2d(world_pos, world_angle, prev_gt.scale());
+        let new_global = acacia_ecs::engine::world_transform_2d(world_pos, world_angle, prev_gt.scale().to_glam());
 
         let parent_entity = world.get_component::<Parent>(entity).map(|p| p.0);
         let new_local = if let Some(pe) = parent_entity {
             if let Some((parent_pos, parent_rot)) = w.body_pose(pe) {
                 let (position, rotation) = local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
                 Transform2D::identity()
-                    .with_local_position(position)
+                    .with_local_position(position.to_script())
                     .with_local_rotation(rotation)
                     .with_local_scale(prev_gt.scale())
             } else {
@@ -214,27 +222,27 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                     Some(parent_global) => {
                         let (position, rotation) = local_from_parent_global(&parent_global, world_pos, world_angle);
                         Transform2D::identity()
-                            .with_local_position(position)
+                            .with_local_position(position.to_script())
                             .with_local_rotation(rotation)
                             .with_local_scale(prev_gt.scale())
                     }
                     _ => Transform2D::identity()
-                        .with_local_position(world_pos)
+                        .with_local_position(world_pos.to_script())
                         .with_local_rotation(world_angle)
                         .with_local_scale(prev_gt.scale()),
                 }
             }
         } else {
             Transform2D::identity()
-                .with_local_position(world_pos)
+                .with_local_position(world_pos.to_script())
                 .with_local_rotation(world_angle)
                 .with_local_scale(prev_gt.scale())
         };
 
         let new_prev = PrevWorldTransform2D {
-            position: prev_gt.position(),
+            position: prev_gt.position().to_glam(),
             rotation: prev_gt.rotation(),
-            scale: prev_gt.scale(),
+            scale: prev_gt.scale().to_glam(),
         };
 
         out.push((entity, new_global, new_local, new_prev));

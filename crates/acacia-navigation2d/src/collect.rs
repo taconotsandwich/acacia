@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, Parent, With, World, WorldTransform2D};
 use acacia_navigation::area::{AREA_WALKABLE, NavAreaId};
 use acacia_navigation::geometry::circle_footprint;
@@ -39,7 +40,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
         crate::physics::collect_entity(world, entity, layers, builder);
         let transform = world
             .get_component::<WorldTransform2D>(entity)
-            .map_or(Affine2::IDENTITY, |transform| transform.affine());
+            .map_or(Affine2::IDENTITY, |transform| transform.to_matrix().to_glam());
         if let Some(surface) = active_surface(world, entity)
             && !surface.outline.is_empty()
         {

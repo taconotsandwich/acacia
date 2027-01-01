@@ -1,9 +1,9 @@
 use super::*;
 use crate::clip_source::AnimationClipSource;
-use crate::graph::descriptor::AnimationGraphDescriptor;
-use crate::graph::descriptor::AnimationMotionMatchNodeDescriptor;
-use crate::graph::descriptor::AnimationNodeDescriptor;
-use crate::graph::descriptor::encode_animation_graph_descriptor;
+use crate::graph::descriptor::{
+    AnimationGraphDescriptor, AnimationMotionMatchNodeDescriptor, AnimationNodeDescriptor,
+    encode_animation_graph_descriptor,
+};
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database};
 use crate::motion_matching::features::FeatureWeights;
@@ -13,6 +13,7 @@ use crate::retarget::{
     RetargetTranslation, UnmappedBonePolicy,
 };
 use acacia_animation_core::AnimationNodeId;
+use acacia_core::engine::ToScript;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
 fn rig(lengths: &[f32]) -> Skeleton3D {
@@ -83,8 +84,8 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
             translations: Curve::new(vec![], CurveInterpolation::Linear),
             rotations: Curve::new(
                 vec![
-                    CurveKey::new(0.0, Quat::from_rotation_z(angles[0])),
-                    CurveKey::new(1.0, Quat::from_rotation_z(angles[1])),
+                    CurveKey::new(0.0, Quat::from_rotation_z(angles[0]).to_script()),
+                    CurveKey::new(1.0, Quat::from_rotation_z(angles[1]).to_script()),
                 ],
                 CurveInterpolation::Linear,
             ),

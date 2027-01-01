@@ -85,7 +85,7 @@ pub(super) fn terrain_sort_key(terrain: &Terrain2D) -> u128 {
 }
 
 fn world_bounds(bounds: Rect, transform: &WorldTransform2D) -> Rect {
-    let affine = transform.affine();
+    let affine = transform.to_matrix().to_glam();
     let corners = [
         bounds.min(),
         Vector2::new(bounds.max().x, bounds.min().y),

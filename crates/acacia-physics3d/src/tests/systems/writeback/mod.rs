@@ -1,8 +1,7 @@
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Vector3};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::system::function_system::{IntoSystem, System};
 use acacia_ecs::{Transform3D, World, WorldTransform3D};
-use glam::Vec3;
 
 use super::cache_parent_transforms;
 use crate::components::Rigidbody3D;
@@ -16,7 +15,7 @@ fn writeback_skips_static_bodies() {
 
 fn placed(world: &mut World, x: f32) -> Entity {
     let entity = world.spawn();
-    let transform = Transform3D::identity().with_local_position(Vec3::new(x, 0.0, 0.0));
+    let transform = Transform3D::identity().with_local_position(Vector3::new(x, 0.0, 0.0));
     world.add_component(entity, transform.to_world());
     entity
 }

@@ -3,27 +3,26 @@
 use std::alloc::Layout;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
-use acacia_core::ComponentTypeId;
 use acacia_derive::Component;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_ecs::world::World;
 use acacia_tween::registry::TweenRegistry;
 use acacia_value::Value;
 mod sample;
-use glam::{Quat, Vec3, Vec4};
+use acacia_core::{ComponentTypeId, Quaternion, Vector3, Vector4};
 use sample::{TweenProperty, write_interpolated_value};
 
 const EPS: f32 = 1e-5;
 
-fn vec3_close(a: Vec3, b: Vec3) -> bool {
+fn vec3_close(a: Vector3, b: Vector3) -> bool {
     (a.x - b.x).abs() < EPS && (a.y - b.y).abs() < EPS && (a.z - b.z).abs() < EPS
 }
 
-fn vec4_close(a: Vec4, b: Vec4) -> bool {
+fn vec4_close(a: Vector4, b: Vector4) -> bool {
     (a.x - b.x).abs() < EPS && (a.y - b.y).abs() < EPS && (a.z - b.z).abs() < EPS && (a.w - b.w).abs() < EPS
 }
 
-fn quat_close(a: Quat, b: Quat) -> bool {
+fn quat_close(a: Quaternion, b: Quaternion) -> bool {
     let [ax, ay, az, aw] = a.to_array();
     let [bx, by, bz, bw] = b.to_array();
     (ax - bx).abs() < EPS && (ay - by).abs() < EPS && (az - bz).abs() < EPS && (aw - bw).abs() < EPS
@@ -51,7 +50,7 @@ struct Health {
 
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 struct Tint {
-    color: Vec4,
+    color: Vector4,
 }
 
 #[test]
@@ -60,8 +59,8 @@ fn position_lerps_to_target_at_t_05() {
     let e = world.spawn();
     world.add_component(e, Transform3D::identity());
 
-    let from = Value::Vec3(Vec3::ZERO);
-    let to = Value::Vec3(Vec3::new(10.0, 0.0, 0.0));
+    let from = Value::Vec3(Vector3::ZERO);
+    let to = Value::Vec3(Vector3::new(10.0, 0.0, 0.0));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -73,7 +72,7 @@ fn position_lerps_to_target_at_t_05() {
 
     let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(
-        vec3_close(lt.local_position(), Vec3::new(5.0, 0.0, 0.0)),
+        vec3_close(lt.local_position(), Vector3::new(5.0, 0.0, 0.0)),
         "got {:?}",
         lt.local_position(),
     );
@@ -85,8 +84,8 @@ fn position_at_t_zero_equals_from() {
     let e = world.spawn();
     world.add_component(e, Transform3D::identity());
 
-    let from = Value::Vec3(Vec3::ZERO);
-    let to = Value::Vec3(Vec3::new(10.0, 0.0, 0.0));
+    let from = Value::Vec3(Vector3::ZERO);
+    let to = Value::Vec3(Vector3::new(10.0, 0.0, 0.0));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -97,7 +96,7 @@ fn position_at_t_zero_equals_from() {
     ));
     let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(
-        vec3_close(lt.local_position(), Vec3::ZERO),
+        vec3_close(lt.local_position(), Vector3::ZERO),
         "got {:?}",
         lt.local_position()
     );
@@ -109,8 +108,8 @@ fn position_at_t_one_equals_to() {
     let e = world.spawn();
     world.add_component(e, Transform3D::identity());
 
-    let from = Value::Vec3(Vec3::ZERO);
-    let to = Value::Vec3(Vec3::new(10.0, 0.0, 0.0));
+    let from = Value::Vec3(Vector3::ZERO);
+    let to = Value::Vec3(Vector3::new(10.0, 0.0, 0.0));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -121,7 +120,7 @@ fn position_at_t_one_equals_to() {
     ));
     let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(
-        vec3_close(lt.local_position(), Vec3::new(10.0, 0.0, 0.0)),
+        vec3_close(lt.local_position(), Vector3::new(10.0, 0.0, 0.0)),
         "got {:?}",
         lt.local_position(),
     );
@@ -133,8 +132,8 @@ fn rotation_slerps_quaternions() {
     let e = world.spawn();
     world.add_component(e, Transform3D::identity());
 
-    let from = Value::Quat(Quat::IDENTITY);
-    let to = Value::Quat(Quat::from_rotation_y(FRAC_PI_2));
+    let from = Value::Quat(Quaternion::IDENTITY);
+    let to = Value::Quat(Quaternion::create_from_axis_angle(Vector3::UNIT_Y, FRAC_PI_2));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -145,7 +144,7 @@ fn rotation_slerps_quaternions() {
     ));
 
     let lt = world.get_component::<Transform3D>(e).unwrap();
-    let expected = Quat::from_rotation_y(FRAC_PI_4);
+    let expected = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, FRAC_PI_4);
     assert!(
         quat_close(lt.local_rotation(), expected),
         "got {:?}, expected {:?}",
@@ -160,8 +159,8 @@ fn scale_lerps_vec3() {
     let e = world.spawn();
     world.add_component(e, Transform3D::identity());
 
-    let from = Value::Vec3(Vec3::ONE);
-    let to = Value::Vec3(Vec3::splat(3.0));
+    let from = Value::Vec3(Vector3::ONE);
+    let to = Value::Vec3(Vector3::splat(3.0));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -173,7 +172,7 @@ fn scale_lerps_vec3() {
 
     let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(
-        vec3_close(lt.local_scale(), Vec3::splat(2.0)),
+        vec3_close(lt.local_scale(), Vector3::splat(2.0)),
         "got {:?}",
         lt.local_scale()
     );
@@ -198,7 +197,7 @@ fn uniform_scale_broadcasts_f32() {
 
     let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(
-        vec3_close(lt.local_scale(), Vec3::splat(2.5)),
+        vec3_close(lt.local_scale(), Vector3::splat(2.5)),
         "got {:?}",
         lt.local_scale()
     );
@@ -232,11 +231,11 @@ fn float_writes_at_byte_offset() {
 fn color_writes_at_byte_offset() {
     let mut world = World::new();
     let type_id = register_byte_component(&mut world, 16, "DynamicTint");
-    acacia_tween::engine::binding_register::<Vec4>(&mut world, type_id, "color", 0).unwrap();
+    acacia_tween::engine::binding_register::<Vector4>(&mut world, type_id, "color", 0).unwrap();
     let e = world.spawn();
 
-    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
-    let blue = Vec4::new(0.0, 0.0, 1.0, 1.0);
+    let red = Vector4::new(1.0, 0.0, 0.0, 1.0);
+    let blue = Vector4::new(0.0, 0.0, 1.0, 1.0);
     let initial: Vec<u8> = red.to_array().into_iter().flat_map(f32::to_ne_bytes).collect();
     world.add_component_by_id(e, type_id, &initial).unwrap();
     let from = Value::Vec4(red);
@@ -252,9 +251,9 @@ fn color_writes_at_byte_offset() {
     for (value, chunk) in color.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *value = f32::from_ne_bytes(*chunk);
     }
-    let expected = Vec4::new(0.5, 0.0, 0.5, 1.0);
+    let expected = Vector4::new(0.5, 0.0, 0.5, 1.0);
     assert!(
-        vec4_close(Vec4::from_array(color), expected),
+        vec4_close(Vector4::from_array(color), expected),
         "got {:?}, expected {:?}",
         color,
         expected,
@@ -360,8 +359,8 @@ fn dead_entity_returns_false() {
     world.add_component(e, Transform3D::identity());
     assert!(world.despawn(e));
 
-    let from = Value::Vec3(Vec3::ZERO);
-    let to = Value::Vec3(Vec3::new(1.0, 2.0, 3.0));
+    let from = Value::Vec3(Vector3::ZERO);
+    let to = Value::Vec3(Vector3::new(1.0, 2.0, 3.0));
     let ok = write_interpolated_value(&mut world, e, &TweenProperty::Position, &from, &to, 0.5);
     assert!(!ok, "dead entity must return false");
 }

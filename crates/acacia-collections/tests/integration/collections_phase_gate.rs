@@ -7,9 +7,7 @@
 //!   - `bvh_tree_snapshot.rs`    — 100 AABBs x 10 rays
 
 use acacia_collections::{BvhTree3D, KdTree3D, SpatialMap3D, SpatialMapConfig3D};
-use acacia_core::engine::ToScript;
 use acacia_core::{Aabb3D, Vector3};
-use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
@@ -17,10 +15,10 @@ use rand::{RngExt, SeedableRng};
 /// a single constant keeps reruns bit-for-bit identical across machines.
 const SEED: u64 = 0xACAC1A;
 
-fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vec3> {
+fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vector3> {
     (0..n)
         .map(|_| {
-            Vec3::new(
+            Vector3::new(
                 rng.random_range(-range..range),
                 rng.random_range(-range..range),
                 rng.random_range(-range..range),
@@ -32,22 +30,22 @@ fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vec3> {
 fn random_aabbs(rng: &mut StdRng, n: usize, world: f32, min_half: f32, max_half: f32) -> Vec<Aabb3D> {
     (0..n)
         .map(|_| {
-            let center = Vec3::new(
+            let center = Vector3::new(
                 rng.random_range(-world..world),
                 rng.random_range(-world..world),
                 rng.random_range(-world..world),
             );
-            let half = Vec3::new(
+            let half = Vector3::new(
                 rng.random_range(min_half..max_half),
                 rng.random_range(min_half..max_half),
                 rng.random_range(min_half..max_half),
             );
-            Aabb3D::from_center_half_extents(center.to_script(), half.to_script())
+            Aabb3D::from_center_half_extents(center, half)
         })
         .collect()
 }
 
-fn brute_force_nearest(points: &[Vec3], query: Vec3) -> (usize, f32) {
+fn brute_force_nearest(points: &[Vector3], query: Vector3) -> (usize, f32) {
     let mut best = (0usize, f32::INFINITY);
     for (i, p) in points.iter().enumerate() {
         let d = (*p - query).length_squared();
@@ -69,11 +67,11 @@ fn brute_force_aabb_overlap(elements: &[Aabb3D], query: Aabb3D) -> Vec<usize> {
     hits
 }
 
-fn brute_force_sphere_overlap(elements: &[Aabb3D], center: Vec3, radius: f32) -> Vec<usize> {
+fn brute_force_sphere_overlap(elements: &[Aabb3D], center: Vector3, radius: f32) -> Vec<usize> {
     let mut hits: Vec<usize> = elements
         .iter()
         .enumerate()
-        .filter(|(_, a)| a.intersects_sphere(center.to_script(), radius))
+        .filter(|(_, a)| a.intersects_sphere(center, radius))
         .map(|(i, _)| i)
         .collect();
     hits.sort();
@@ -83,7 +81,7 @@ fn brute_force_sphere_overlap(elements: &[Aabb3D], center: Vec3, radius: f32) ->
 /// Slab-method ray/AABB entry distance. Mirrors the helper used by the BVH
 /// raycast itself so the brute-force scan and the tree agree on which boxes
 /// the ray crosses within `max_distance`.
-fn ray_aabb_entry(aabb: &Aabb3D, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<f32> {
+fn ray_aabb_entry(aabb: &Aabb3D, origin: Vector3, direction: Vector3, max_distance: f32) -> Option<f32> {
     let mut t_min: f32 = 0.0;
     let mut t_max: f32 = max_distance;
     for axis in 0..3 {
@@ -257,7 +255,7 @@ fn integration_spatial_map_sphere_brute_force_parity() {
         SpatialMap3D::build(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
 
     for _ in 0..50 {
-        let center = Vec3::new(
+        let center = Vector3::new(
             rng.random_range(-500.0..500.0),
             rng.random_range(-500.0..500.0),
             rng.random_range(-500.0..500.0),
@@ -292,9 +290,9 @@ fn integration_bvh_tree_raycast_ordering() {
         let oz = rng.random_range(-0.25..0.25);
         let ox = rng.random_range(-20.0..50.0);
         let max = rng.random_range(5.0..1100.0);
-        let origin = Vec3::new(ox, oy, oz);
+        let origin = Vector3::new(ox, oy, oz);
 
-        let hits: Vec<_> = tree.raycast_all(origin, Vec3::X, max).collect();
+        let hits: Vec<_> = tree.raycast_all(origin, Vector3::UNIT_X, max).collect();
 
         // Non-decreasing distance ordering.
         for w in hits.windows(2) {
@@ -310,7 +308,7 @@ fn integration_bvh_tree_raycast_ordering() {
         let mut brute: Vec<u32> = entities
             .iter()
             .enumerate()
-            .filter_map(|(i, a)| ray_aabb_entry(a, origin, Vec3::X, max).map(|_| i as u32))
+            .filter_map(|(i, a)| ray_aabb_entry(a, origin, Vector3::UNIT_X, max).map(|_| i as u32))
             .collect();
         brute.sort();
         let mut got_set: Vec<u32> = hits.iter().map(|h| *h.value).collect();
@@ -332,15 +330,20 @@ fn integration_bvh_tree_raycast_ordering() {
 #[test]
 fn failure_kd_tree_nearest_on_empty_returns_none() {
     let tree: KdTree3D<u32> = KdTree3D::empty();
-    assert!(tree.nearest(Vec3::new(1.0, 2.0, 3.0)).is_none());
+    assert!(tree.nearest(Vector3::new(1.0, 2.0, 3.0)).is_none());
 }
 
 /// Failure mode: KdTree3D::k_nearest with k = 0 returns an empty
 /// result.
 #[test]
 fn failure_kd_tree_k_nearest_with_zero_returns_empty() {
-    let tree = KdTree3D::build([(Vec3::ZERO, 0u32), (Vec3::X, 1), (Vec3::Y, 2), (Vec3::Z, 3)]);
-    assert!(tree.k_nearest(Vec3::ZERO, 0).next().is_none());
+    let tree = KdTree3D::build([
+        (Vector3::ZERO, 0u32),
+        (Vector3::UNIT_X, 1),
+        (Vector3::UNIT_Y, 2),
+        (Vector3::UNIT_Z, 3),
+    ]);
+    assert!(tree.k_nearest(Vector3::ZERO, 0).next().is_none());
 }
 
 /// Failure mode: SpatialMap3D query with a zero-volume AABB
@@ -350,8 +353,8 @@ fn failure_spatial_map_zero_volume_query_returns_contained() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let element = Aabb3D::from_min_max(Vector3::splat(-1.0), Vector3::splat(1.0));
     let _h = map.insert(element, 5);
-    let point = Vec3::new(0.25, 0.0, -0.5);
-    let degenerate = Aabb3D::from_min_max(point.to_script(), point.to_script());
+    let point = Vector3::new(0.25, 0.0, -0.5);
+    let degenerate = Aabb3D::from_min_max(point, point);
     let hits: Vec<u32> = map.query_aabb(degenerate).copied().collect();
     assert_eq!(hits, vec![5]);
 }
@@ -361,8 +364,8 @@ fn failure_spatial_map_zero_volume_query_returns_contained() {
 #[test]
 fn failure_spatial_map_out_of_bounds_insert_succeeds() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
-    let center = Vec3::splat(10_000.0);
-    let aabb = Aabb3D::from_center_half_extents(center.to_script(), Vector3::splat(0.5));
+    let center = Vector3::splat(10_000.0);
+    let aabb = Aabb3D::from_center_half_extents(center, Vector3::splat(0.5));
     let _h = map.insert(aabb, 13);
     assert_eq!(map.len(), 1);
     let hits: Vec<u32> = map.query_aabb(aabb).copied().collect();
@@ -386,6 +389,6 @@ fn failure_bvh_tree_remove_stale_handle_returns_none() {
 fn failure_bvh_tree_raycast_zero_length_direction_returns_empty() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     tree.insert(Aabb3D::from_min_max(Vector3::ZERO, Vector3::ONE), 1);
-    let hits: Vec<_> = tree.raycast_all(Vec3::ZERO, Vec3::ZERO, 10.0).collect();
+    let hits: Vec<_> = tree.raycast_all(Vector3::ZERO, Vector3::ZERO, 10.0).collect();
     assert!(hits.is_empty());
 }

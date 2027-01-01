@@ -1,8 +1,9 @@
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::path::Path;
 
-use acacia_core::{AssetId, Color, ShadowCastingMode};
+use acacia_core::{AssetId, Color, ShadowCastingMode, Vector3};
 use acacia_ecs::Entity;
 use acacia_light3d::{
     DirectionalLight3D, DiscLight, LightBakeMode, LightingBakeProfile, PointLight3D, ProbeVolume, RectLight,
@@ -110,7 +111,7 @@ fn realtime_mixed_and_baked_lights_differ_in_probes_and_lightmaps() {
         let floor = spawn_mesh(
             &mut app,
             uv1_plane_mesh(),
-            acacia_ecs::Transform3D::identity().with_local_scale(Vec3::splat(200.0)),
+            acacia_ecs::Transform3D::identity().with_local_scale(Vector3::splat(200.0)),
             PbrMaterial::default().with_base_color(Color::WHITE),
             GlobalIllumination::Lightmap,
             ShadowCastingMode::On,
@@ -339,7 +340,7 @@ fn shadow_casting_mode_off_on_two_sided_and_shadows_only_in_lightbake() {
         let floor = spawn_mesh(
             &mut app,
             uv1_plane_mesh(),
-            acacia_ecs::Transform3D::identity().with_local_scale(Vec3::splat(10.0)),
+            acacia_ecs::Transform3D::identity().with_local_scale(Vector3::splat(10.0)),
             PbrMaterial::default().with_base_color(Color::WHITE),
             GlobalIllumination::Lightmap,
             ShadowCastingMode::On,
@@ -353,9 +354,9 @@ fn shadow_casting_mode_off_on_two_sided_and_shadows_only_in_lightbake() {
                 &mut app,
                 mesh,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_position(Vec3::new(0.0, 3.0, 0.0))
-                    .with_local_rotation(rotation)
-                    .with_local_scale(Vec3::new(20.0, 1.0, 20.0)),
+                    .with_local_position(Vector3::new(0.0, 3.0, 0.0))
+                    .with_local_rotation(rotation.to_script())
+                    .with_local_scale(Vector3::new(20.0, 1.0, 20.0)),
                 material,
                 blocker_gi,
                 shadow_mode,

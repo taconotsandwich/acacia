@@ -3,6 +3,7 @@ use crate::custom::CustomProperties;
 use crate::parser::{CssDropReason, parse_inline_style_with_diagnostics, parse_stylesheet};
 use crate::property::LengthPercentageAuto;
 use crate::units;
+use acacia_core::{Vector2, Vector3, Vector4};
 
 /// The one declaration `css` writes for the first rule's only longhand.
 fn only_declaration(css: &str) -> Declaration {
@@ -154,15 +155,15 @@ fn material_longhand_and_material_properties_parse_and_cascade() {
     assert_eq!(style.material_properties.get("intensity"), Some(&Value::Float(0.75)));
     assert_eq!(
         style.material_properties.get("offset"),
-        Some(&Value::Vec2(glam::Vec2::new(0.25, 0.5)))
+        Some(&Value::Vec2(Vector2::new(0.25, 0.5)))
     );
     assert_eq!(
         style.material_properties.get("axes"),
-        Some(&Value::Vec3(glam::Vec3::new(1.0, 2.0, 3.0)))
+        Some(&Value::Vec3(Vector3::new(1.0, 2.0, 3.0)))
     );
     assert_eq!(
         style.material_properties.get("bounds"),
-        Some(&Value::Vec4(glam::Vec4::new(1.0, 2.0, 3.0, 4.0)))
+        Some(&Value::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0)))
     );
     assert_eq!(
         style.material_properties.get("tint"),

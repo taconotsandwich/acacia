@@ -11,7 +11,7 @@ fn spawn_finishing_emitter_3d(
     count: u32,
     action: ParticleFinishedAction,
 ) -> Entity {
-    let entity = spawn_emitter_3d(world, effect_id, Vec3::ZERO);
+    let entity = spawn_emitter_3d(world, effect_id, Vector3::ZERO);
     let mut emitter = world
         .get_component_mut::<CpuParticleSystem3D>(entity)
         .expect("emitter component");
@@ -109,9 +109,9 @@ fn simulate_3d_respects_game_real_and_custom_clocks() {
         world.insert_resource(time);
     }
 
-    let game_e = spawn_emitter_3d(&mut world, id, Vec3::ZERO);
-    let real_e = spawn_emitter_3d(&mut world, id, Vec3::ZERO);
-    let cutscene_e = spawn_emitter_3d(&mut world, id, Vec3::ZERO);
+    let game_e = spawn_emitter_3d(&mut world, id, Vector3::ZERO);
+    let real_e = spawn_emitter_3d(&mut world, id, Vector3::ZERO);
+    let cutscene_e = spawn_emitter_3d(&mut world, id, Vector3::ZERO);
     world
         .get_component_mut::<CpuParticleSystem3D>(real_e)
         .unwrap()

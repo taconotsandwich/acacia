@@ -1,4 +1,4 @@
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
@@ -131,7 +131,7 @@ fn world_polygon(world: &World, child: Entity) -> Vec<Vec2> {
         .unwrap()
         .shape()
         .iter()
-        .map(|&v| v + pos)
+        .map(|&v| v + pos.to_glam())
         .collect()
 }
 
@@ -319,7 +319,7 @@ fn isometric_staggered_and_hexagonal_projections_emit_exact_outlines() {
         .get_component::<Transform2D>(iso_kids[0])
         .unwrap()
         .local_position();
-    assert_vec2_eq(iso_pos, Vec2::new(0.0, -0.04), "iso merged centroid");
+    assert_vec2_eq(iso_pos.to_glam(), Vec2::new(0.0, -0.04), "iso merged centroid");
     assert_eq!(
         world.get_component::<ShadowCaster>(iso_kids[0]).unwrap().shape().len(),
         4
@@ -543,14 +543,16 @@ fn plugin_pre_render_order_hydrates_generates_propagates_and_prepares_shadows_in
         );
         app.world.add_component(
             tilemap_entity,
-            Transform2D::identity().with_local_position(Vec2::new(10.0, 20.0)),
+            Transform2D::identity().with_local_position(Vector2::new(10.0, 20.0)),
         );
 
         let light = app.world.spawn();
         app.world
             .add_component(light, PointLight2D::default().with_radius(30.0).unwrap());
-        app.world
-            .add_component(light, Transform2D::identity().with_local_position(Vec2::new(4.0, 24.0)));
+        app.world.add_component(
+            light,
+            Transform2D::identity().with_local_position(Vector2::new(4.0, 24.0)),
+        );
 
         app.run_frame(FrameExecution::UpdateAndRender);
 
@@ -598,7 +600,11 @@ fn shifted_bounds_idempotence_and_dependency_rebuilds_keep_occluders_accurate() 
     let kids = occluder_children(&world, entity);
     assert_eq!(kids.len(), 1);
     assert_vec2_eq(
-        world.get_component::<Transform2D>(kids[0]).unwrap().local_position(),
+        world
+            .get_component::<Transform2D>(kids[0])
+            .unwrap()
+            .local_position()
+            .to_glam(),
         Vec2::new(-2.5 * 0.16, 2.5 * 0.16),
         "shifted orthogonal cell center",
     );
@@ -616,7 +622,8 @@ fn shifted_bounds_idempotence_and_dependency_rebuilds_keep_occluders_accurate() 
         world
             .get_component::<Transform2D>(rescaled[0])
             .unwrap()
-            .local_position(),
+            .local_position()
+            .to_glam(),
         Vec2::new(-2.5, 2.5),
         "rescaled center at 16 ppu",
     );

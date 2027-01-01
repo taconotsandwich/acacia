@@ -6,7 +6,7 @@
 //!
 //! Pure-CPU test: the LOD selection system runs on the `World` without any GPU.
 
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Aabb3D, AssetId, Entity, Vector3};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::GpuTextureId;
@@ -180,8 +180,8 @@ fn hysteresis_prevents_oscillation_at_lod_boundary() {
     let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
     let transform = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, inside_band_dist),
-        transform.rotation(),
-        transform.scale(),
+        transform.rotation().to_glam(),
+        transform.scale().to_glam(),
     );
     world.add_component(entity, transform);
     run_lod_system(&mut world);
@@ -199,8 +199,8 @@ fn hysteresis_prevents_oscillation_at_lod_boundary() {
     let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
     let transform = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, below_band_dist),
-        transform.rotation(),
-        transform.scale(),
+        transform.rotation().to_glam(),
+        transform.scale().to_glam(),
     );
     world.add_component(entity, transform);
     run_lod_system(&mut world);

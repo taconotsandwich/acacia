@@ -1,5 +1,6 @@
 use acacia_app::Time;
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, Transform2D};
 use acacia_navigation::agent::{navigation_delta_secs, step_angle_toward};
@@ -37,8 +38,8 @@ pub fn integrate_rvo_agents_2d(mut agents: RvoAgentQuery2D<'_>, rvo: &RvoSimulat
     for (entity, mut agent, mut transform) in agents.iter_mut() {
         let pending_move = agent.state.take_pending_move();
         if pending_move != Vec2::ZERO {
-            let moved = transform.local_position() + pending_move;
-            transform.set_local_position(moved);
+            let moved = transform.local_position().to_glam() + pending_move;
+            transform.set_local_position(moved.to_script());
         }
 
         if agent.state.has_reached {
@@ -52,8 +53,8 @@ pub fn integrate_rvo_agents_2d(mut agents: RvoAgentQuery2D<'_>, rvo: &RvoSimulat
             agent.state.velocity = velocity;
         }
 
-        let advanced = transform.local_position() + agent.state.velocity * dt;
-        transform.set_local_position(advanced);
+        let advanced = transform.local_position().to_glam() + agent.state.velocity * dt;
+        transform.set_local_position(advanced.to_script());
 
         if agent.state.velocity.length_squared() > 1e-6 {
             let target = agent.state.velocity.y.atan2(agent.state.velocity.x);

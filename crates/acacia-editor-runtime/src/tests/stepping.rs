@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 
 #[test]
 fn send_command_without_session_errors() {
@@ -94,7 +95,7 @@ fn reentering_after_mutated_play_discards_prior_session_state() {
         let entity = world.entities().next().expect("single node entity");
         if let Some(mut transform) = world.get_component_mut::<Transform3D>(entity) {
             let pos = transform.local_position();
-            transform.set_local_position(glam::Vec3::new(pos.x, pos.y - 0.1, pos.z));
+            transform.set_local_position(Vector3::new(pos.x, pos.y - 0.1, pos.z));
         }
     }
 

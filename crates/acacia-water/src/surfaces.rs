@@ -2,6 +2,7 @@
 //! and scripts make against them.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, FixedTimestep, Query, Res, ResMut, WorldTransform3D};
 use glam::{Vec2, Vec3};
 
@@ -131,7 +132,7 @@ pub fn update_water_surfaces(
     placed.place(
         surfaces
             .iter()
-            .map(|(entity, surface, transform)| (entity, surface, transform.position())),
+            .map(|(entity, surface, transform)| (entity, surface, transform.position().to_glam())),
         time,
     );
 }

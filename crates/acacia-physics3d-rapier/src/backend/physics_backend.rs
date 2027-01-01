@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::any::Any;
 
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
@@ -47,7 +48,7 @@ impl PhysicsBackend3D for RapierBackend3D {
                 (None, Some(_)) => self.remove_collider(entity),
                 (_, None) => {}
             }
-            let iso = isometry_to_rapier(global.position(), global.rotation());
+            let iso = isometry_to_rapier(global.position().to_glam(), global.rotation().to_glam());
             let Some(matches) = self
                 .core
                 .rigid_body_set

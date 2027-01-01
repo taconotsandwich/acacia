@@ -1,15 +1,15 @@
+use acacia_core::engine::ToGlam;
 use std::any::Any;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_animation_core::LoopMode;
 use acacia_benchmark_support::allocations_during;
-use acacia_core::AssetId;
 use acacia_core::playback::PlaybackHandle;
+use acacia_core::{AssetId, Matrix4x4, Quaternion, Vector3};
 use acacia_curve::engine::curve_from_compressed;
 use acacia_curve::{Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue};
 use acacia_loader::{AssetError, AssetLoader, AssetServer, LoadContext};
-use glam::{Mat4, Quat, Vec3};
 
 use super::*;
 use crate::clip::{AnimationClip3D, BoneTrack};
@@ -57,7 +57,7 @@ fn skeleton(bones: u16) -> Arc<Skeleton3D> {
         (0..bones).map(|bone| format!("bone_{bone}")).collect(),
         (0..bones).map(|bone| bone as i16 - 1).collect(),
         vec![BoneTransform::IDENTITY; usize::from(bones)],
-        vec![Mat4::IDENTITY; usize::from(bones)],
+        vec![Matrix4x4::IDENTITY.to_glam(); usize::from(bones)],
     ))
 }
 
@@ -88,18 +88,21 @@ fn track(
         curve.post_extrapolation = post;
         curve
     }
-    let wave = move |at: f32| Vec3::new((at * 0.7 + seed).sin(), (at * 1.3).cos() * seed, at * 0.1);
+    let wave = move |at: f32| Vector3::new((at * 0.7 + seed).sin(), (at * 1.3).cos() * seed, at * 0.1);
     let ends = [pre, post];
     BoneTrack {
         bone_index,
         translations: curve(times, wave, interpolation, ends),
         rotations: curve(
             times,
-            |at| Quat::from_rotation_y(at * 0.4 + seed) * Quat::from_rotation_x(at * 0.2),
+            |at| {
+                Quaternion::create_from_axis_angle(Vector3::UNIT_Y, at * 0.4 + seed)
+                    * Quaternion::create_from_axis_angle(Vector3::UNIT_X, at * 0.2)
+            },
             interpolation,
             ends,
         ),
-        scales: curve(times, |at| Vec3::ONE + wave(at) * 0.25, interpolation, ends),
+        scales: curve(times, |at| Vector3::ONE + wave(at) * 0.25, interpolation, ends),
     }
 }
 

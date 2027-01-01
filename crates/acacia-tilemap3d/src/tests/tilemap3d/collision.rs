@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 
 use acacia_app::App;
-use acacia_core::{AssetId, BodyType, Entity};
+use acacia_core::{AssetId, BodyType, Entity, Quaternion, Vector3};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
-use glam::{Affine3A, IVec3, Quat, Vec3};
+use glam::{Affine3A, IVec3, Vec3};
 
 use crate::{
     CellOrientation, ChunkColliderChild, ChunkColliderState, TileBox3D, TileCell3D, TileCollision3D, TileDef3D,
@@ -235,9 +235,9 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
     world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(-2.0, 1.0, 1.0))
+            .with_local_position(Vector3::new(5.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(-2.0, 1.0, 1.0))
             .to_world(),
     );
     let trigger = Collider3D::default()

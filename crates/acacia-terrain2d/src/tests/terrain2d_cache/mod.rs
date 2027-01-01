@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::App;
+use acacia_core::engine::ToScript;
 use acacia_core::{Asset, Rect, Vector2};
 use acacia_loader::Handle;
 use acacia_spline::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
@@ -36,7 +37,7 @@ fn terrain() -> Terrain2D {
 
 fn linear(position: Vec2) -> SplinePoint2D {
     SplinePoint2D {
-        position,
+        position: position.to_script(),
         ..SplinePoint2D::default()
     }
 }
@@ -172,26 +173,26 @@ fn replacing_equivalent_component_restores_cached_local_bounds() {
 fn continuous_point_edits_preserve_the_other_tangents_length() {
     let mut terrain = terrain();
     let point = SplinePoint2D {
-        position: Vec2::ZERO,
-        in_tangent: Vec2::new(-3.0, 0.0),
-        out_tangent: Vec2::new(5.0, 0.0),
+        position: Vector2::ZERO,
+        in_tangent: Vector2::new(-3.0, 0.0),
+        out_tangent: Vector2::new(5.0, 0.0),
         mode: SplineTangentMode::Continuous,
     };
     terrain.set_point(0, point, style()).unwrap();
 
     let mut point = terrain.point(0).unwrap();
-    point.out_tangent = Vec2::new(0.0, 10.0);
+    point.out_tangent = Vector2::new(0.0, 10.0);
     terrain.set_point(0, point, style()).unwrap();
     let point = terrain.point(0).unwrap();
-    assert_eq!(point.in_tangent, Vec2::new(0.0, -3.0));
-    assert_eq!(point.out_tangent, Vec2::new(0.0, 10.0));
+    assert_eq!(point.in_tangent, Vector2::new(0.0, -3.0));
+    assert_eq!(point.out_tangent, Vector2::new(0.0, 10.0));
 
     let mut point = point;
-    point.in_tangent = Vec2::new(4.0, 0.0);
+    point.in_tangent = Vector2::new(4.0, 0.0);
     terrain.set_point(0, point, style()).unwrap();
     let point = terrain.point(0).unwrap();
-    assert_eq!(point.in_tangent, Vec2::new(4.0, 0.0));
-    assert_eq!(point.out_tangent, Vec2::new(-10.0, 0.0));
+    assert_eq!(point.in_tangent, Vector2::new(4.0, 0.0));
+    assert_eq!(point.out_tangent, Vector2::new(-10.0, 0.0));
     assert_eq!(point.mode, SplineTangentMode::Continuous);
 
     let revision = terrain.revision();
@@ -200,7 +201,7 @@ fn continuous_point_edits_preserve_the_other_tangents_length() {
 
     // A broken point keeps each tangent as given.
     let broken = SplinePoint2D {
-        out_tangent: Vec2::new(0.0, 2.0),
+        out_tangent: Vector2::new(0.0, 2.0),
         mode: SplineTangentMode::Broken,
         ..point
     };
@@ -220,13 +221,13 @@ fn points_and_styles_edit_together() {
     terrain.insert_point(1, linear(Vec2::new(2.0, -1.0)), raised).unwrap();
     assert_eq!(terrain.spline().points().len(), 5);
     assert_eq!(terrain.point_styles().len(), 5);
-    assert_eq!(terrain.point(1).unwrap().position, Vec2::new(2.0, -1.0));
+    assert_eq!(terrain.point(1).unwrap().position, Vector2::new(2.0, -1.0));
     assert_eq!(terrain.point_styles().get(1), Some(&raised));
     assert_eq!(terrain.point_styles().get(2), Some(&style()));
     assert!(terrain.spline().closed());
 
     terrain.insert_point(5, linear(Vec2::new(-1.0, 2.0)), style()).unwrap();
-    assert_eq!(terrain.point(5).unwrap().position, Vec2::new(-1.0, 2.0));
+    assert_eq!(terrain.point(5).unwrap().position, Vector2::new(-1.0, 2.0));
     terrain.remove_point(1).unwrap();
     terrain.remove_point(4).unwrap();
     assert_eq!(terrain.spline(), original.spline());
@@ -271,11 +272,11 @@ fn invalid_point_replacements_leave_points_and_revision_unchanged() {
     for invalid in [
         linear(Vec2::new(f32::NAN, 0.0)),
         SplinePoint2D {
-            in_tangent: Vec2::new(f32::INFINITY, 0.0),
+            in_tangent: Vector2::new(f32::INFINITY, 0.0),
             ..SplinePoint2D::default()
         },
         SplinePoint2D {
-            out_tangent: Vec2::new(0.0, f32::NEG_INFINITY),
+            out_tangent: Vector2::new(0.0, f32::NEG_INFINITY),
             ..SplinePoint2D::default()
         },
     ] {

@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 
 #[test]
 fn compound_collider_via_app() {
@@ -103,9 +105,9 @@ fn kinematic_move_position() {
 
     let target = Vec3::new(5.0, 0.0, 0.0);
     let mut t = app.world.get_mut::<Transform3D>(entity).unwrap();
-    t.set_local_position(target);
+    t.set_local_position(target.to_script());
     let mut gt = app.world.get_mut::<WorldTransform3D>(entity).unwrap();
-    *gt = acacia_ecs::engine::world_transform_3d(target, gt.rotation(), gt.scale());
+    *gt = acacia_ecs::engine::world_transform_3d(target, gt.rotation().to_glam(), gt.scale().to_glam());
 
     for _ in 0..5 {
         app.update();
@@ -146,9 +148,13 @@ fn trigger_enter_exit_cycle() {
     assert!(entered, "trigger Enter event should fire when mover overlaps sensor");
 
     let mut t = app.world.get_mut::<Transform3D>(mover).unwrap();
-    t.set_local_position(Vec3::new(100.0, 0.0, 0.0));
+    t.set_local_position(Vector3::new(100.0, 0.0, 0.0));
     let mut gt = app.world.get_mut::<WorldTransform3D>(mover).unwrap();
-    *gt = acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 0.0), gt.rotation(), gt.scale());
+    *gt = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(100.0, 0.0, 0.0),
+        gt.rotation().to_glam(),
+        gt.scale().to_glam(),
+    );
 
     let mut exited = false;
     for _ in 0..10 {

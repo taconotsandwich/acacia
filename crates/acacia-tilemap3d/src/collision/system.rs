@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -126,7 +127,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
         .unwrap_or_default();
     let placement = CollisionPlacement {
         tileset,
-        scale: transform.scale(),
+        scale: transform.scale().to_glam(),
         cell_size: tilemap.cell_size(),
         tile_anchor: tilemap.tile_anchor(),
         hexagons: tilemap.hexagons(),
@@ -159,7 +160,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
             &tilemap,
             &plan.placement.tileset,
             server.as_deref(),
-            transform.scale(),
+            transform.scale().to_glam(),
             key,
             chunk,
             |tile| Some(&tile.collision),

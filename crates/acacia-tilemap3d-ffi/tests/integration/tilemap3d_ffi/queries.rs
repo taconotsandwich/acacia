@@ -88,7 +88,11 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
             let mut global = w
                 .get_component_mut::<WorldTransform3D>(acacia_core::Entity::from(entity))
                 .expect("transform present");
-            *global = acacia_ecs::engine::world_transform_3d(global.position(), global.rotation(), Vec3::splat(2.0));
+            *global = acacia_ecs::engine::world_transform_3d(
+                global.position().to_glam(),
+                global.rotation().to_glam(),
+                Vec3::splat(2.0),
+            );
         });
         let (cell, _, distance, _, _) = raycast(entity, Vec3::new(2.0, 1.0, 1.0), Vec3::X, 20.0).expect("a hit");
         assert_eq!(cell, IVec3::new(5, 0, 0));

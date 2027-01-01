@@ -193,7 +193,7 @@ fn ten_entity_integration() {
     world.assign_id(root1);
     world.add_component(
         root1,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 0.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 0.0, 0.0)),
     );
     world.add_component(root1, Health { hp: 100, max_hp: 100 });
 
@@ -210,7 +210,7 @@ fn ten_entity_integration() {
         world.assign_id(child);
         world.add_component(
             child,
-            Transform3D::identity().with_local_position(Vec3::new(0.0, i as f32, 0.0)),
+            Transform3D::identity().with_local_position(Vector3::new(0.0, i as f32, 0.0)),
         );
         world.add_component(child, Speed { value: i as f32 * 2.0 });
         world.set_parent(child, root1);
@@ -223,7 +223,7 @@ fn ten_entity_integration() {
         world.assign_id(child);
         world.add_component(
             child,
-            Transform3D::identity().with_local_position(Vec3::new(0.0, 0.0, i as f32)),
+            Transform3D::identity().with_local_position(Vector3::new(0.0, 0.0, i as f32)),
         );
         world.set_parent(child, root2);
         entities.push(child);
@@ -236,7 +236,7 @@ fn ten_entity_integration() {
         world.assign_id(grandchild);
         world.add_component(
             grandchild,
-            Transform3D::identity().with_local_position(Vec3::new(i as f32, 0.0, 0.0)),
+            Transform3D::identity().with_local_position(Vector3::new(i as f32, 0.0, 0.0)),
         );
         world.add_component(grandchild, Health { hp: 50, max_hp: 50 });
         world.set_parent(grandchild, first_child);
@@ -293,7 +293,7 @@ fn round_trip_identity() {
     world1.add_component(root, NodeDimension::D3);
     world1.add_component(
         root,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 2.0, 3.0)),
     );
     world1.add_component(root, Health { hp: 42, max_hp: 100 });
 
@@ -302,7 +302,7 @@ fn round_trip_identity() {
     world1.add_component(child, NodeDimension::D3);
     world1.add_component(
         child,
-        Transform3D::identity().with_local_position(Vec3::new(4.0, 5.0, 6.0)),
+        Transform3D::identity().with_local_position(Vector3::new(4.0, 5.0, 6.0)),
     );
     world1.add_component(child, Speed { value: 3.5 });
     world1.set_parent(child, root);

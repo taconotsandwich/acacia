@@ -2,6 +2,7 @@
 //! records of the entities whose components changed, removed or added, whose
 //! mesh loaded, reloaded or went, or whose vertex override appeared or went.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -288,10 +289,13 @@ fn entity_bounds(
     billboard_size: Option<Vec2>,
 ) -> RecordBounds {
     if let Some(size) = billboard_size {
-        return RecordBounds::settled(transform.position(), billboard_bounding_radius(size, transform.scale()));
+        return RecordBounds::settled(
+            transform.position().to_glam(),
+            billboard_bounding_radius(size, transform.scale().to_glam()),
+        );
     }
     let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
-        return RecordBounds::settled(transform.position(), 0.0);
+        return RecordBounds::settled(transform.position().to_glam(), 0.0);
     };
     let skinned = world
         .query_one::<&SkinnedMeshRenderer, Active, ()>(entity)
@@ -302,7 +306,7 @@ fn entity_bounds(
         let (center, radius) = mesh
             .as_ref()
             .map(|mesh| render_bounding_sphere(&mesh.bounds(), transform, skinned.as_ref()))
-            .unwrap_or((transform.position(), 0.0));
+            .unwrap_or((transform.position().to_glam(), 0.0));
         return RecordBounds::settled(center, radius);
     }
     if let Some(skinned) = skinned.as_ref() {
@@ -310,7 +314,7 @@ fn entity_bounds(
         let (center, radius) = mesh
             .as_ref()
             .map(|mesh| render_bounding_sphere(&mesh.bounds(), transform, Some(skinned)))
-            .unwrap_or((transform.position(), 0.0));
+            .unwrap_or((transform.position().to_glam(), 0.0));
         return RecordBounds {
             center,
             radius,
@@ -332,7 +336,7 @@ fn entity_bounds(
     let (center, radius) = selected
         .or_else(|| mesh_filter.mesh.get())
         .map(|mesh| bounding_sphere(&mesh.bounds(), transform))
-        .unwrap_or((transform.position(), 0.0));
+        .unwrap_or((transform.position().to_glam(), 0.0));
     RecordBounds {
         center,
         radius,
@@ -382,7 +386,11 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
     let override_slot = table.override_slot_of(entity);
     let model = if let Some((_, size)) = billboard {
         record.flags = pack_instance_flags(INSTANCE_FLAG_BILLBOARD, override_slot);
-        billboard_instance_matrix(transform.position(), billboard_extents(size, transform.scale())).to_cols_array_2d()
+        billboard_instance_matrix(
+            transform.position().to_glam(),
+            billboard_extents(size, transform.scale().to_glam()),
+        )
+        .to_cols_array_2d()
     } else {
         let low_flags = if mesh_renderer.is_none_or(|(_, receive_shadows)| receive_shadows) {
             0
@@ -390,8 +398,12 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
             INSTANCE_FLAG_NO_RECEIVE_SHADOWS
         };
         record.flags = pack_instance_flags(low_flags, override_slot);
-        Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
-            .to_cols_array_2d()
+        Mat4::from_scale_rotation_translation(
+            transform.scale().to_glam(),
+            transform.rotation().to_glam(),
+            transform.position().to_glam(),
+        )
+        .to_cols_array_2d()
     };
     record.previous_model_matrix = if fresh { model } else { record.model_matrix };
     record.model_matrix = model;

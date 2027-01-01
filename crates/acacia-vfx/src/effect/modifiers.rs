@@ -2,7 +2,7 @@
 //!
 //! Documented in full on [`ModifierDesc`].
 
-use glam::{UVec2, Vec3};
+use acacia_core::{Vector2Int, Vector3};
 use serde::{Deserialize, Serialize};
 
 use super::lifecycle::SimulationSpace;
@@ -93,8 +93,8 @@ modifier_from!(
     TextureSheetAnimation(TextureSheetModifier),
 );
 
-fn earth_gravity() -> ParticleValue<Vec3> {
-    ParticleValue::Constant(Vec3::new(0.0, -9.81, 0.0))
+fn earth_gravity() -> ParticleValue<Vector3> {
+    ParticleValue::Constant(Vector3::new(0.0, -9.81, 0.0))
 }
 
 /// A world-space acceleration: `velocity += acceleration * dt`.
@@ -104,12 +104,12 @@ fn earth_gravity() -> ParticleValue<Vec3> {
 pub struct GravityModifier {
     /// Acceleration in world units per second squared.
     #[serde(default = "earth_gravity")]
-    pub acceleration: ParticleValue<Vec3>,
+    pub acceleration: ParticleValue<Vector3>,
 }
 
 impl GravityModifier {
     /// Gravity with the given acceleration.
-    pub fn new(acceleration: impl Into<ParticleValue<Vec3>>) -> Self {
+    pub fn new(acceleration: impl Into<ParticleValue<Vector3>>) -> Self {
         Self {
             acceleration: acceleration.into(),
         }
@@ -130,14 +130,14 @@ impl Default for GravityModifier {
 #[non_exhaustive]
 pub struct ForceModifier {
     /// Acceleration in units per second squared.
-    pub force: ParticleValue<Vec3>,
+    pub force: ParticleValue<Vector3>,
     /// The frame `force` is expressed in.
     pub space: SimulationSpace,
 }
 
 impl ForceModifier {
     /// A world-space force.
-    pub fn new(force: impl Into<ParticleValue<Vec3>>) -> Self {
+    pub fn new(force: impl Into<ParticleValue<Vector3>>) -> Self {
         Self {
             force: force.into(),
             space: SimulationSpace::World,
@@ -152,14 +152,14 @@ impl ForceModifier {
 #[non_exhaustive]
 pub struct VelocityModifier {
     /// Offset velocity in units per second.
-    pub velocity: ParticleValue<Vec3>,
+    pub velocity: ParticleValue<Vector3>,
     /// The frame `velocity` is expressed in.
     pub space: SimulationSpace,
 }
 
 impl VelocityModifier {
     /// A world-space velocity offset.
-    pub fn new(velocity: impl Into<ParticleValue<Vec3>>) -> Self {
+    pub fn new(velocity: impl Into<ParticleValue<Vector3>>) -> Self {
         Self {
             velocity: velocity.into(),
             space: SimulationSpace::World,
@@ -343,8 +343,8 @@ fn linear_playback() -> ParticleValue<f32> {
     ParticleValue::curve(Curve::from_pairs([(0.0, 0.0), (1.0, 1.0)]))
 }
 
-fn one_grid() -> UVec2 {
-    UVec2::ONE
+fn one_grid() -> Vector2Int {
+    Vector2Int::ONE
 }
 
 fn one_cycle() -> u32 {
@@ -362,7 +362,7 @@ fn one_cycle() -> u32 {
 pub struct TextureSheetModifier {
     /// Columns and rows in the sheet.
     #[serde(default = "one_grid")]
-    pub grid: UVec2,
+    pub grid: Vector2Int,
     /// Playback progress through the sheet, in `[0, 1]`.
     #[serde(default = "linear_playback")]
     pub frame: ParticleValue<f32>,
@@ -373,7 +373,7 @@ pub struct TextureSheetModifier {
 
 impl TextureSheetModifier {
     /// Play a `grid` sheet once per life at a constant rate.
-    pub fn new(grid: UVec2) -> Self {
+    pub fn new(grid: Vector2Int) -> Self {
         Self {
             grid,
             ..Self::default()

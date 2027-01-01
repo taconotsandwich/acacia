@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use glam::Vec2;
 
@@ -55,7 +57,7 @@ fn sync_scratch_collectors_reuse_capacity() {
     assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
 
     let mut global = world.get_component_mut::<WorldTransform2D>(body).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 3.0), global.rotation(), global.scale());
+    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 3.0), global.rotation(), global.scale().to_glam());
     collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
     collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
     collect_parent_map_into(&world, &mut scratch.parent_map);
@@ -96,7 +98,7 @@ fn exclusive_sync_observes_component_enable_changes() {
     collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
     assert_eq!(scratch.routing.len(), 1);
     assert!(scratch.routing[0].3.is_none());
-    assert_eq!(scratch.routing[0].2.position(), Vec2::ONE);
+    assert_eq!(scratch.routing[0].2.position(), Vector2::ONE);
 
     world.set_component_enabled::<Rigidbody2D>(entity, false);
     world.set_component_enabled::<Collider2D>(entity, true);
@@ -112,7 +114,7 @@ fn exclusive_sync_observes_component_enable_changes() {
     collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
     collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
     assert_eq!(scratch.routing.len(), 1);
-    assert_eq!(scratch.routing[0].2.position(), Vec2::ONE);
+    assert_eq!(scratch.routing[0].2.position(), Vector2::ONE);
     assert!(scratch.routing[0].3.is_some());
     assert!(scratch.child_colliders.is_empty());
 }

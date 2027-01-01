@@ -11,7 +11,7 @@ fn spawn_finishing_emitter_2d(
     count: u32,
     action: ParticleFinishedAction,
 ) -> Entity {
-    let entity = spawn_emitter_2d(world, effect_id, Vec2::ZERO);
+    let entity = spawn_emitter_2d(world, effect_id, Vector2::ZERO);
     let mut emitter = world
         .get_component_mut::<CpuParticleSystem2D>(entity)
         .expect("emitter component");

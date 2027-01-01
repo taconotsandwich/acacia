@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::Active;
 
 #[derive(Clone, Copy)]
@@ -176,7 +177,7 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
             return;
         }
         let (zone_query, zone_anchor) =
-            acacia_render3d::camera_3d_zone_query(world, entity, camera, Some(transform.position()));
+            acacia_render3d::camera_3d_zone_query(world, entity, camera, Some(transform.position().to_glam()));
         let pre_exposure =
             acacia_render3d::camera_3d_exposure_for_query(world, entity, camera, zone_query.as_ref()).pre_exposure;
         let settings = match camera.render_type() {

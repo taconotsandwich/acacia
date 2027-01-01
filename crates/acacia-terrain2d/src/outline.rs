@@ -6,7 +6,7 @@
 //! open ones keep the points' direction.
 
 use acacia_core::Geometry2D;
-use acacia_core::engine::script_slice;
+use acacia_core::engine::{ToGlam, script_slice};
 use acacia_spline::engine::spline2d_segment;
 use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
@@ -81,12 +81,12 @@ pub(crate) fn flatten(spline: &Spline2D, detail: u32, out: &mut Vec<Vec2>) {
     }
     let detail = clamp_detail(detail);
     let points = spline.points();
-    out.push(points[0].position);
+    out.push(points[0].position.to_glam());
     for segment in 0..segments {
         let closing = spline.closed() && segment + 1 == segments;
         if is_straight(spline, segment) {
             if !closing {
-                out.push(points[segment + 1].position);
+                out.push(points[segment + 1].position.to_glam());
             }
             continue;
         }
@@ -94,7 +94,7 @@ pub(crate) fn flatten(spline: &Spline2D, detail: u32, out: &mut Vec<Vec2>) {
             continue;
         };
         let samples = if closing { detail - 1 } else { detail };
-        out.extend((1..=samples).map(|step| curve.value(step as f32 / detail as f32)));
+        out.extend((1..=samples).map(|step| curve.value(step as f32 / detail as f32).to_glam()));
     }
 }
 

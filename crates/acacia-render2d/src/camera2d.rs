@@ -3,6 +3,7 @@
 //! `Camera2D` is a camera of its own; it does not require or mirror a
 //! `Camera3D` component.
 
+use acacia_core::engine::ToGlam;
 pub(crate) mod pixel_perfect;
 
 use acacia_app::RenderLayerMask;
@@ -555,7 +556,7 @@ pub fn viewport_rect_from_transform(
     screen: &ScreenSize,
     settings: &Render2DSettings,
 ) -> Rect {
-    viewport_rect(cam2d, transform.position(), screen, settings)
+    viewport_rect(cam2d, transform.position().to_glam(), screen, settings)
 }
 
 /// Return the active `Camera2D`'s `background_color`, picking the entity with

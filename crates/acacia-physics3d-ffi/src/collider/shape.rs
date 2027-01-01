@@ -1,6 +1,7 @@
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector3};
 use core::convert::Infallible;
 
-use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, out_slice, required, slice};
 use acacia_physics3d::{Collider3D, ColliderShape3D};
 use acacia_scripting_core::checked_write;
@@ -63,7 +64,7 @@ impl<'a> ShapeArgs<'a> {
             })
         } else if kind == FfiColliderShapeKind3D::BOX {
             Ok(ColliderShape3D::Box {
-                half_extents: require_positive_vec3(shape.half_extents, "box half extents")?,
+                half_extents: require_positive_vec3(shape.half_extents.to_glam(), "box half extents")?,
             })
         } else if kind == FfiColliderShapeKind3D::CAPSULE {
             Ok(ColliderShape3D::Capsule {
@@ -93,7 +94,7 @@ impl<'a> ShapeArgs<'a> {
         } else if kind == FfiColliderShapeKind3D::HEIGHTFIELD {
             Ok(ColliderShape3D::Heightfield {
                 heights: height_rows(self.heights, shape.rows, shape.cols)?,
-                scale: require_positive_vec3(shape.scale, "heightfield scale")?,
+                scale: require_positive_vec3(shape.scale.to_glam(), "heightfield scale")?,
             })
         } else {
             invalid_arg("collider shape kind is not a ColliderShapeKind3D")
@@ -153,8 +154,8 @@ fn shape_to_ffi(shape: &ColliderShape3D) -> Result<(FfiColliderShape3D, i32, i32
         pad2: 0,
         radius: 0.0,
         half_height: 0.0,
-        half_extents: Vec3::ZERO,
-        scale: Vec3::ZERO,
+        half_extents: Vector3::ZERO,
+        scale: Vector3::ZERO,
         rows: 0,
         cols: 0,
     };
@@ -165,7 +166,7 @@ fn shape_to_ffi(shape: &ColliderShape3D) -> Result<(FfiColliderShape3D, i32, i32
             ffi.kind = FfiColliderShapeKind3D::SPHERE;
             ffi.radius = *radius;
         }
-        ColliderShape3D::Box { half_extents } => ffi.half_extents = *half_extents,
+        ColliderShape3D::Box { half_extents } => ffi.half_extents = half_extents.to_script(),
         ColliderShape3D::Capsule { half_height, radius } => {
             ffi.kind = FfiColliderShapeKind3D::CAPSULE;
             ffi.half_height = *half_height;
@@ -202,7 +203,7 @@ fn shape_to_ffi(shape: &ColliderShape3D) -> Result<(FfiColliderShape3D, i32, i32
             }
             ffi.rows = count(heights.len(), "heightfield rows")?;
             ffi.cols = count(cols, "heightfield cols")?;
-            ffi.scale = *scale;
+            ffi.scale = scale.to_script();
         }
         _ => {
             set_last_error("collider shape has no C ABI form");

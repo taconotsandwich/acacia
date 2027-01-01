@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::BTreeMap;
 
 use acacia_core::{AssetId, Color};
@@ -82,19 +83,19 @@ impl PropertyValue {
     }
 
     pub fn vec2(value: Vec2) -> Self {
-        Self::value(Value::Vec2(value))
+        Self::value(Value::Vec2(value.to_script()))
     }
 
     pub fn vec3(value: Vec3) -> Self {
-        Self::value(Value::Vec3(value))
+        Self::value(Value::Vec3(value.to_script()))
     }
 
     pub fn vec4(value: Vec4) -> Self {
-        Self::value(Value::Vec4(value))
+        Self::value(Value::Vec4(value.to_script()))
     }
 
     pub fn quat(value: Quat) -> Self {
-        Self::value(Value::Quat(value))
+        Self::value(Value::Quat(value.to_script()))
     }
 
     pub fn color(value: Color) -> Self {
@@ -170,19 +171,19 @@ impl PropertyValue {
     }
 
     pub fn as_vec2(&self) -> Option<Vec2> {
-        self.as_value().and_then(Value::as_vec2)
+        self.as_value().and_then(Value::as_vec2).to_glam()
     }
 
     pub fn as_vec3(&self) -> Option<Vec3> {
-        self.as_value().and_then(Value::as_vec3)
+        self.as_value().and_then(Value::as_vec3).to_glam()
     }
 
     pub fn as_vec4(&self) -> Option<Vec4> {
-        self.as_value().and_then(Value::as_vec4)
+        self.as_value().and_then(Value::as_vec4).to_glam()
     }
 
     pub fn as_quat(&self) -> Option<Quat> {
-        self.as_value().and_then(Value::as_quat)
+        self.as_value().and_then(Value::as_quat).to_glam()
     }
 
     pub fn as_color(&self) -> Option<Color> {

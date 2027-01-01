@@ -1,10 +1,11 @@
 use alloc::vec::Vec;
 
 use acacia_derive::Component;
-use glam::{Affine3A, Mat3, Quat, Vec3};
+use glam::{Affine3A, Mat3, Quat};
 use hashbrown::HashSet;
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{ComponentTypeId, Entity, Quaternion, Vector3};
 
 use crate::change_detection::{ChangeCursor, ChangeReader};
 use crate::hierarchy::Children;
@@ -16,55 +17,55 @@ use crate::{TransformMotionResets, TransformTeleportError};
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[serde(default)]
 pub struct Transform3D {
-    pub(crate) position: Vec3,
-    pub(crate) rotation: Quat,
-    pub(crate) scale: Vec3,
+    pub(crate) position: Vector3,
+    pub(crate) rotation: Quaternion,
+    pub(crate) scale: Vector3,
 }
 
 impl Transform3D {
     pub const fn identity() -> Self {
         Self {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
+            position: Vector3::ZERO,
+            rotation: Quaternion::IDENTITY,
+            scale: Vector3::ONE,
         }
     }
 
-    pub const fn local_position(&self) -> Vec3 {
+    pub const fn local_position(&self) -> Vector3 {
         self.position
     }
 
-    pub fn set_local_position(&mut self, position: Vec3) {
+    pub fn set_local_position(&mut self, position: Vector3) {
         self.position = position;
     }
 
-    pub const fn with_local_position(mut self, position: Vec3) -> Self {
+    pub const fn with_local_position(mut self, position: Vector3) -> Self {
         self.position = position;
         self
     }
 
-    pub const fn local_rotation(&self) -> Quat {
+    pub const fn local_rotation(&self) -> Quaternion {
         self.rotation
     }
 
-    pub fn set_local_rotation(&mut self, rotation: Quat) {
+    pub fn set_local_rotation(&mut self, rotation: Quaternion) {
         self.rotation = rotation;
     }
 
-    pub const fn with_local_rotation(mut self, rotation: Quat) -> Self {
+    pub const fn with_local_rotation(mut self, rotation: Quaternion) -> Self {
         self.rotation = rotation;
         self
     }
 
-    pub const fn local_scale(&self) -> Vec3 {
+    pub const fn local_scale(&self) -> Vector3 {
         self.scale
     }
 
-    pub fn set_local_scale(&mut self, scale: Vec3) {
+    pub fn set_local_scale(&mut self, scale: Vector3) {
         self.scale = scale;
     }
 
-    pub const fn with_local_scale(mut self, scale: Vec3) -> Self {
+    pub const fn with_local_scale(mut self, scale: Vector3) -> Self {
         self.scale = scale;
         self
     }
@@ -79,25 +80,25 @@ impl Transform3D {
 
     /// Move by `offset` in the parent's space, the frame the local position
     /// is in.
-    pub fn move_local(&mut self, offset: Vec3) {
+    pub fn move_local(&mut self, offset: Vector3) {
         self.position += offset;
     }
 
     /// Move by `offset` in world space, under a parent whose world transform
     /// is `parent` ([`WorldTransform3D::identity`] for a root).
-    pub fn move_world(&mut self, parent: &WorldTransform3D, offset: Vec3) {
+    pub fn move_world(&mut self, parent: &WorldTransform3D, offset: Vector3) {
         let world = parent.transform_point(self.position) + offset;
         self.position = parent.inverse_transform_point(world);
     }
 
     /// Apply `rotation` before the local rotation, in the parent's space.
-    pub fn rotate_local(&mut self, rotation: Quat) {
+    pub fn rotate_local(&mut self, rotation: Quaternion) {
         self.rotation = rotation * self.rotation;
     }
 
     /// Apply `rotation` in world space, under a parent whose world transform
     /// is `parent`.
-    pub fn rotate_world(&mut self, parent: &WorldTransform3D, rotation: Quat) {
+    pub fn rotate_world(&mut self, parent: &WorldTransform3D, rotation: Quaternion) {
         let world = rotation * (parent.rotation * self.rotation);
         self.rotation = parent.rotation.inverse() * world;
     }
@@ -105,7 +106,7 @@ impl Transform3D {
     /// Turn so the local +Z axis points at `target` in world space, under a
     /// parent whose world transform is `parent`. A target closer than
     /// `1e-4` leaves the rotation as it is.
-    pub fn look_at(&mut self, parent: &WorldTransform3D, target: Vec3) {
+    pub fn look_at(&mut self, parent: &WorldTransform3D, target: Vector3) {
         let direction = target - parent.transform_point(self.position);
         if direction.length_squared() < LOOK_AT_MIN_DISTANCE_SQUARED {
             return;
@@ -116,19 +117,19 @@ impl Transform3D {
 
     /// Place this node at the world position `position`, under a parent whose
     /// world transform is `parent`.
-    pub fn set_world_position(&mut self, parent: &WorldTransform3D, position: Vec3) {
+    pub fn set_world_position(&mut self, parent: &WorldTransform3D, position: Vector3) {
         self.position = parent.inverse_transform_point(position);
     }
 
     /// Give this node the world rotation `rotation`, under a parent whose
     /// world transform is `parent`.
-    pub fn set_world_rotation(&mut self, parent: &WorldTransform3D, rotation: Quat) {
+    pub fn set_world_rotation(&mut self, parent: &WorldTransform3D, rotation: Quaternion) {
         self.rotation = parent.rotation.inverse() * rotation;
     }
 
     /// Give this node the world scale `scale`, under a parent whose world
     /// transform is `parent`. An axis the parent scales to zero gets zero.
-    pub fn set_world_scale(&mut self, parent: &WorldTransform3D, scale: Vec3) {
+    pub fn set_world_scale(&mut self, parent: &WorldTransform3D, scale: Vector3) {
         self.scale = divide_or_zero(scale, parent.scale);
     }
 
@@ -151,21 +152,21 @@ impl Default for Transform3D {
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[serde(default)]
 pub struct WorldTransform3D {
-    pub(crate) position: Vec3,
-    pub(crate) rotation: Quat,
-    pub(crate) scale: Vec3,
+    pub(crate) position: Vector3,
+    pub(crate) rotation: Quaternion,
+    pub(crate) scale: Vector3,
 }
 
 impl WorldTransform3D {
     pub const fn identity() -> Self {
         Self {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
+            position: Vector3::ZERO,
+            rotation: Quaternion::IDENTITY,
+            scale: Vector3::ONE,
         }
     }
 
-    pub(crate) const fn from_parts(position: Vec3, rotation: Quat, scale: Vec3) -> Self {
+    pub(crate) const fn from_parts(position: Vector3, rotation: Quaternion, scale: Vector3) -> Self {
         Self {
             position,
             rotation,
@@ -173,15 +174,15 @@ impl WorldTransform3D {
         }
     }
 
-    pub const fn position(&self) -> Vec3 {
+    pub const fn position(&self) -> Vector3 {
         self.position
     }
 
-    pub const fn rotation(&self) -> Quat {
+    pub const fn rotation(&self) -> Quaternion {
         self.rotation
     }
 
-    pub const fn scale(&self) -> Vec3 {
+    pub const fn scale(&self) -> Vector3 {
         self.scale
     }
 
@@ -197,41 +198,44 @@ impl WorldTransform3D {
     }
 
     /// The world-space direction of the local +Z axis.
-    pub fn forward(&self) -> Vec3 {
-        self.rotation * Vec3::Z
+    pub fn forward(&self) -> Vector3 {
+        Vector3::UNIT_Z.transform_by_quaternion(self.rotation)
     }
 
     /// The world-space direction of the local +X axis.
-    pub fn right(&self) -> Vec3 {
-        self.rotation * Vec3::X
+    pub fn right(&self) -> Vector3 {
+        Vector3::UNIT_X.transform_by_quaternion(self.rotation)
     }
 
     /// The world-space direction of the local +Y axis.
-    pub fn up(&self) -> Vec3 {
-        self.rotation * Vec3::Y
+    pub fn up(&self) -> Vector3 {
+        Vector3::UNIT_Y.transform_by_quaternion(self.rotation)
     }
 
     /// Carry `point` from this transform's local space into world space.
-    pub fn transform_point(&self, point: Vec3) -> Vec3 {
-        self.rotation * (point * self.scale) + self.position
+    pub fn transform_point(&self, point: Vector3) -> Vector3 {
+        (point * self.scale).transform_by_quaternion(self.rotation) + self.position
     }
 
     /// Carry `point` from world space into this transform's local space. An
     /// axis this transform scales to zero maps to zero.
-    pub fn inverse_transform_point(&self, point: Vec3) -> Vec3 {
-        divide_or_zero(self.rotation.inverse() * (point - self.position), self.scale)
+    pub fn inverse_transform_point(&self, point: Vector3) -> Vector3 {
+        divide_or_zero(
+            (point - self.position).transform_by_quaternion(self.rotation.inverse()),
+            self.scale,
+        )
     }
 
     /// Rotate `direction` from this transform's local space into world space,
     /// ignoring position and scale.
-    pub fn transform_direction(&self, direction: Vec3) -> Vec3 {
-        self.rotation * direction
+    pub fn transform_direction(&self, direction: Vector3) -> Vector3 {
+        direction.transform_by_quaternion(self.rotation)
     }
 
     /// Rotate `direction` from world space into this transform's local space,
     /// ignoring position and scale.
-    pub fn inverse_transform_direction(&self, direction: Vec3) -> Vec3 {
-        self.rotation.inverse() * direction
+    pub fn inverse_transform_direction(&self, direction: Vector3) -> Vector3 {
+        direction.transform_by_quaternion(self.rotation.inverse())
     }
 }
 
@@ -246,9 +250,9 @@ impl Default for WorldTransform3D {
 const LOOK_AT_MIN_DISTANCE_SQUARED: f32 = 1e-8;
 
 /// `value / divisor` per axis, with zero wherever the divisor is zero.
-fn divide_or_zero(value: Vec3, divisor: Vec3) -> Vec3 {
+fn divide_or_zero(value: Vector3, divisor: Vector3) -> Vector3 {
     let axis = |value: f32, divisor: f32| if divisor == 0.0 { 0.0 } else { value / divisor };
-    Vec3::new(
+    Vector3::new(
         axis(value.x, divisor.x),
         axis(value.y, divisor.y),
         axis(value.z, divisor.z),
@@ -258,28 +262,31 @@ fn divide_or_zero(value: Vec3, divisor: Vec3) -> Vec3 {
 /// The rotation that turns +Z onto the unit vector `forward`, keeping +Y as
 /// close to world up as it can; world +X stands in for up when `forward` is
 /// nearly vertical.
-fn rotation_from_forward(forward: Vec3) -> Quat {
-    let up = if forward.dot(Vec3::Y).abs() > 0.999 {
-        Vec3::X
+fn rotation_from_forward(forward: Vector3) -> Quaternion {
+    let up = if forward.dot(Vector3::UNIT_Y).abs() > 0.999 {
+        Vector3::UNIT_X
     } else {
-        Vec3::Y
+        Vector3::UNIT_Y
     };
     let right = up.cross(forward).normalize();
     let up = forward.cross(right);
-    Quat::from_mat3(&Mat3::from_cols(right, up, forward))
+    Quat::from_mat3(&Mat3::from_cols(right.to_glam(), up.to_glam(), forward.to_glam())).to_script()
+}
+
+fn affine(scale: Vector3, rotation: Quaternion, position: Vector3) -> Affine3A {
+    Affine3A::from_scale_rotation_translation(scale.to_glam(), rotation.to_glam(), position.to_glam())
 }
 
 /// Combine a parent's world-space transform with a child's local-space transform
 /// to produce the child's world-space transform.
 pub(crate) fn combine(parent: &WorldTransform3D, child: &Transform3D) -> WorldTransform3D {
-    let parent_affine = Affine3A::from_scale_rotation_translation(parent.scale, parent.rotation, parent.position);
-    let child_affine = Affine3A::from_scale_rotation_translation(child.scale, child.rotation, child.position);
-    let combined = parent_affine * child_affine;
+    let combined =
+        affine(parent.scale, parent.rotation, parent.position) * affine(child.scale, child.rotation, child.position);
     let (scale, rotation, position) = combined.to_scale_rotation_translation();
     WorldTransform3D {
-        position,
-        rotation,
-        scale,
+        position: position.to_script(),
+        rotation: rotation.to_script(),
+        scale: scale.to_script(),
     }
 }
 
@@ -324,13 +331,11 @@ impl World {
         if self.get_resource::<TransformMotionResets>().is_none() {
             self.insert_resource(TransformMotionResets::default());
         }
-        self.resource_mut::<TransformMotionResets>()
-            .extend(poses.into_iter().map(|(entity, pose)| {
-                (
-                    entity,
-                    glam::Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position),
-                )
-            }));
+        self.resource_mut::<TransformMotionResets>().extend(
+            poses
+                .into_iter()
+                .map(|(entity, pose)| (entity, affine(pose.scale, pose.rotation, pose.position).into())),
+        );
         Ok(())
     }
 

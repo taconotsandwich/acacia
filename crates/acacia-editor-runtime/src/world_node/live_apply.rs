@@ -1,10 +1,11 @@
 use acacia_api_desc::{DescriptorId, DescriptorKey};
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::engine::ToScript;
+use acacia_core::{ComponentTypeId, Entity, Vector2, Vector3};
 use acacia_ecs::{Name, Transform2D, Transform3D, World};
 use acacia_editor_play::{LiveNodeEdit, PlayError};
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::{DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, SerializeFn};
-use glam::{Quat, Vec2, Vec3};
+use glam::Quat;
 
 use super::script_application::{apply_script_application, prepare_script_application};
 
@@ -131,18 +132,18 @@ fn apply_transform(world: &mut World, entity: Entity, node: &NodeData) {
         world.add_component(
             entity,
             Transform3D::identity()
-                .with_local_position(Vec3::from_array(transform.position))
-                .with_local_rotation(Quat::from_array(transform.rotation).normalize())
-                .with_local_scale(Vec3::from_array(transform.scale)),
+                .with_local_position(Vector3::from_array(transform.position))
+                .with_local_rotation(Quat::from_array(transform.rotation).normalize().to_script())
+                .with_local_scale(Vector3::from_array(transform.scale)),
         );
     }
     if let Some(transform) = &node.transform_2d {
         world.add_component(
             entity,
             Transform2D::identity()
-                .with_local_position(Vec2::from_array(transform.position))
+                .with_local_position(Vector2::from_array(transform.position))
                 .with_local_rotation(transform.rotation)
-                .with_local_scale(Vec2::from_array(transform.scale)),
+                .with_local_scale(Vector2::from_array(transform.scale)),
         );
     }
 }

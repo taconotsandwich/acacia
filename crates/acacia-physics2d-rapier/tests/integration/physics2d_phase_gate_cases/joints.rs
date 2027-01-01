@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 
 // -------------------------------------------------------------------------
 // Stage 7 — Joint2D
@@ -16,7 +18,8 @@ fn body_global(app: &App, e: Entity) -> Vec2 {
     app.world
         .get_component::<WorldTransform2D>(e)
         .map(|t| t.position())
-        .unwrap_or(Vec2::ZERO)
+        .unwrap_or(Vector2::ZERO)
+        .to_glam()
 }
 
 #[test]

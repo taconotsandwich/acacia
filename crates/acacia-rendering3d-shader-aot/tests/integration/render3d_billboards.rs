@@ -2,11 +2,11 @@
 //! across both `shaders/common/vertex.wgsl` and the public surface ABI
 //! `shaders/public/render/surface.wgsl`, plus live multi-view camera orbits.
 
+use acacia_core::engine::ToGlam;
 use std::collections::BTreeSet;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3};
 
-use acacia_core::AlphaMode;
-use acacia_core::{AssetId, Color as CoreColor};
+use acacia_core::{AlphaMode, AssetId, Color as CoreColor};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::api::{
     CommandEncoderDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
@@ -66,12 +66,12 @@ fn cpu_reference_billboard_model_matrix(
     transform_scale: Vec3,
     camera_transform: &WorldTransform3D,
 ) -> Mat4 {
-    let camera_forward = camera_transform.rotation() * Vec3::Z;
+    let camera_forward = camera_transform.rotation().to_glam() * Vec3::Z;
     let normal = cpu_safe_normalize(
-        camera_transform.position() - center,
+        camera_transform.position().to_glam() - center,
         cpu_safe_normalize(-camera_forward, Vec3::Z),
     );
-    let up_hint = camera_transform.rotation() * Vec3::Y;
+    let up_hint = camera_transform.rotation().to_glam() * Vec3::Y;
     let fallback_up = if normal.y.abs() < 0.95 { Vec3::Y } else { Vec3::X };
     let fallback_right = cpu_safe_normalize(fallback_up.cross(normal), Vec3::X);
     let right = cpu_safe_normalize(up_hint.cross(normal), fallback_right);
@@ -113,7 +113,13 @@ fn build_camera_uniforms(camera: &Camera3D, transform: &WorldTransform3D) -> (Ca
     let view_matrix = camera.view_matrix(transform);
     let proj = camera.projection_matrix();
     let view_proj = proj * view_matrix;
-    let view = CurrentRenderView::new(None, RenderViewSpace::World3D, view_proj, transform.rotation(), None);
+    let view = CurrentRenderView::new(
+        None,
+        RenderViewSpace::World3D,
+        view_proj,
+        transform.rotation().to_glam(),
+        None,
+    );
     let uniforms = CameraUniforms {
         view: view_matrix.to_cols_array_2d(),
         proj: proj.to_cols_array_2d(),

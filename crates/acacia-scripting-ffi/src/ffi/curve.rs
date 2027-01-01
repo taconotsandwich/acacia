@@ -1,4 +1,4 @@
-use acacia_core::Color;
+use acacia_core::{Color, Quaternion, Vector2, Vector3, Vector4};
 use acacia_curve::engine::{CurveKeySource, sample_keys, sample_keys_derivative, wrap_time};
 use acacia_curve::{
     Curve, CurveError, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue, Ease, EaseWire, FloatCurve,
@@ -9,7 +9,6 @@ use acacia_scripting_core::assets::loaded_asset;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_value::ValueShape;
-use glam::{Quat, Vec2, Vec3, Vec4};
 
 const FLAG_HAS_IN_TANGENT: u32 = 1 << 0;
 const FLAG_HAS_OUT_TANGENT: u32 = 1 << 1;
@@ -120,7 +119,7 @@ fn pack_float(v: f32) -> FfiCurveValue {
         w: 0.0,
     }
 }
-fn pack_vec2(v: Vec2) -> FfiCurveValue {
+fn pack_vec2(v: Vector2) -> FfiCurveValue {
     FfiCurveValue {
         x: v.x,
         y: v.y,
@@ -128,7 +127,7 @@ fn pack_vec2(v: Vec2) -> FfiCurveValue {
         w: 0.0,
     }
 }
-fn pack_vec3(v: Vec3) -> FfiCurveValue {
+fn pack_vec3(v: Vector3) -> FfiCurveValue {
     FfiCurveValue {
         x: v.x,
         y: v.y,
@@ -136,7 +135,7 @@ fn pack_vec3(v: Vec3) -> FfiCurveValue {
         w: 0.0,
     }
 }
-fn pack_vec4(v: Vec4) -> FfiCurveValue {
+fn pack_vec4(v: Vector4) -> FfiCurveValue {
     FfiCurveValue {
         x: v.x,
         y: v.y,
@@ -144,7 +143,7 @@ fn pack_vec4(v: Vec4) -> FfiCurveValue {
         w: v.w,
     }
 }
-fn pack_quat(v: Quat) -> FfiCurveValue {
+fn pack_quat(v: Quaternion) -> FfiCurveValue {
     FfiCurveValue {
         x: v.x,
         y: v.y,
@@ -164,17 +163,17 @@ fn pack_color(v: Color) -> FfiCurveValue {
 fn unpack_float(v: FfiCurveValue) -> f32 {
     v.x
 }
-fn unpack_vec2(v: FfiCurveValue) -> Vec2 {
-    Vec2::new(v.x, v.y)
+fn unpack_vec2(v: FfiCurveValue) -> Vector2 {
+    Vector2::new(v.x, v.y)
 }
-fn unpack_vec3(v: FfiCurveValue) -> Vec3 {
-    Vec3::new(v.x, v.y, v.z)
+fn unpack_vec3(v: FfiCurveValue) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
 }
-fn unpack_vec4(v: FfiCurveValue) -> Vec4 {
-    Vec4::new(v.x, v.y, v.z, v.w)
+fn unpack_vec4(v: FfiCurveValue) -> Vector4 {
+    Vector4::new(v.x, v.y, v.z, v.w)
 }
-fn unpack_quat(v: FfiCurveValue) -> Quat {
-    Quat::from_xyzw(v.x, v.y, v.z, v.w)
+fn unpack_quat(v: FfiCurveValue) -> Quaternion {
+    Quaternion::new(v.x, v.y, v.z, v.w)
 }
 fn unpack_color(v: FfiCurveValue) -> Color {
     acacia_core::engine::color(v.x, v.y, v.z, v.w)

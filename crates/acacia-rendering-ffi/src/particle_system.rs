@@ -1,7 +1,8 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetRef, Entity};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetRef, Entity, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ffi_abi::{ArgError, IdIn, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, with_world_status, write_component_or_report};
@@ -17,7 +18,6 @@ use acacia_vfx::engine::component_kit::{
 use acacia_vfx::{
     Particle, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
-use glam::{Quat, Vec2, Vec3, Vec4};
 
 const CPU: u8 = 1;
 const GPU: u8 = 2;
@@ -268,8 +268,8 @@ fn decode_parameter(value: &FfiParticleParameterValue) -> Result<Value, StatusCo
         SHAPE_BOOL => Ok(Value::Bool(value.x != 0.0)),
         SHAPE_INT => Ok(Value::Int(i64::from(value.int_value))),
         SHAPE_FLOAT => Ok(Value::from_f32(value.x)),
-        SHAPE_VEC2 => Ok(Value::Vec2(Vec2::new(value.x, value.y))),
-        SHAPE_VEC3 => Ok(Value::Vec3(Vec3::new(value.x, value.y, value.z))),
+        SHAPE_VEC2 => Ok(Value::Vec2(Vector2::new(value.x, value.y))),
+        SHAPE_VEC3 => Ok(Value::Vec3(Vector3::new(value.x, value.y, value.z))),
         SHAPE_COLOR => acacia_core::Color::try_new(value.x, value.y, value.z, value.w)
             .map(Value::Color)
             .ok_or_else(|| invalid("color parameter channels must lie in 0..=1")),
@@ -432,8 +432,8 @@ pub fn particle_system_clear_parameters<Cpu: ParticleSystemComponent, Gpu: Parti
 fn encode_particle<V: ParticleVec>(particle: &Particle<V, V::Rotation, V::Spin>) -> FfiParticle {
     let color = particle.color;
     FfiParticle {
-        position: particle.position.to_vec3(),
-        velocity: particle.velocity.to_vec3(),
+        position: particle.position.to_vec3().to_glam(),
+        velocity: particle.velocity.to_vec3().to_glam(),
         color: FfiColor {
             r: color.x,
             g: color.y,
@@ -441,7 +441,7 @@ fn encode_particle<V: ParticleVec>(particle: &Particle<V, V::Rotation, V::Spin>)
             a: color.w,
         },
         rotation: V::rotation_lanes(particle.rotation),
-        angular_velocity: Vec3::from_array(V::spin_lanes(particle.angular_velocity)),
+        angular_velocity: Vector3::from_array(V::spin_lanes(particle.angular_velocity)).to_glam(),
         custom_data: particle.custom_data.to_array(),
         age: particle.age,
         lifetime: particle.lifetime,
@@ -451,17 +451,17 @@ fn encode_particle<V: ParticleVec>(particle: &Particle<V, V::Rotation, V::Spin>)
 
 fn decode_particle<V: ParticleVec>(particle: &FfiParticle) -> Particle<V, V::Rotation, V::Spin> {
     let mut out = Particle::new(
-        V::from_vec3(particle.position),
-        V::from_vec3(particle.velocity),
+        V::from_vec3(particle.position.to_script()),
+        V::from_vec3(particle.velocity.to_script()),
         particle.lifetime,
     );
     let color = particle.color;
-    out.color = Vec4::new(color.r, color.g, color.b, color.a);
+    out.color = Vector4::new(color.r, color.g, color.b, color.a);
     out.age = particle.age;
     out.size = particle.size;
     out.rotation = V::rotation_from_lanes(particle.rotation);
     out.angular_velocity = V::spin_from_lanes(particle.angular_velocity.to_array());
-    out.custom_data = Vec4::from_array(particle.custom_data);
+    out.custom_data = Vector4::from_array(particle.custom_data);
     out
 }
 
@@ -610,10 +610,10 @@ pub fn particle_system_simulate_step3d<Cpu, Gpu>(
     rotation: FfiQuat,
 ) -> StatusCode
 where
-    Cpu: ParticleSystemComponent<Vec = Vec3>,
-    Gpu: ParticleSystemComponent<Vec = Vec3>,
+    Cpu: ParticleSystemComponent<Vec = Vector3>,
+    Gpu: ParticleSystemComponent<Vec = Vector3>,
 {
-    let rotation = Quat::from(rotation);
+    let rotation = Quaternion::from(rotation);
     if !rotation.is_finite() || rotation.length_squared() <= 0.0 {
         return invalid("rotation must be a finite, non-zero quaternion");
     }
@@ -633,8 +633,8 @@ pub fn particle_system_simulate_step2d<Cpu, Gpu>(
     rotation: f32,
 ) -> StatusCode
 where
-    Cpu: ParticleSystemComponent<Vec = Vec2>,
-    Gpu: ParticleSystemComponent<Vec = Vec2>,
+    Cpu: ParticleSystemComponent<Vec = Vector2>,
+    Gpu: ParticleSystemComponent<Vec = Vector2>,
 {
     if !rotation.is_finite() {
         return invalid("rotation must be finite");
@@ -662,7 +662,7 @@ where
     if !dt.is_finite() || dt < 0.0 {
         return invalid("dt must be finite and not negative");
     }
-    let position = Vec3::from(position);
+    let position = Vector3::from(position);
     if !position.is_finite() {
         return invalid("position must be finite");
     }
@@ -695,16 +695,16 @@ pub fn particle_system_emit<Cpu: ParticleSystemComponent, Gpu: ParticleSystemCom
 fn decode_emit_params<V: ParticleVec>(params: &FfiParticleEmitParams) -> ParticleEmitParams<V, V::Rotation, V::Spin> {
     let set = |bit: u32| params.flags & bit != 0;
     let mut emit = ParticleEmitParams::new();
-    emit.position = set(EMIT_POSITION).then(|| V::from_vec3(params.position));
-    emit.velocity = set(EMIT_VELOCITY).then(|| V::from_vec3(params.velocity));
+    emit.position = set(EMIT_POSITION).then(|| V::from_vec3(params.position.to_script()));
+    emit.velocity = set(EMIT_VELOCITY).then(|| V::from_vec3(params.velocity.to_script()));
     emit.lifetime = set(EMIT_LIFETIME).then_some(params.lifetime);
     emit.size = set(EMIT_SIZE).then_some(params.size);
     emit.rotation = set(EMIT_ROTATION).then(|| V::rotation_from_lanes(params.rotation));
     emit.angular_velocity = set(EMIT_ANGULAR_VELOCITY).then(|| V::spin_from_lanes(params.angular_velocity.to_array()));
-    emit.custom_data = set(EMIT_CUSTOM_DATA).then(|| Vec4::from_array(params.custom_data));
+    emit.custom_data = set(EMIT_CUSTOM_DATA).then(|| Vector4::from_array(params.custom_data));
     emit.color = set(EMIT_COLOR).then(|| {
         let color = params.color;
-        Vec4::new(color.r, color.g, color.b, color.a)
+        Vector4::new(color.r, color.g, color.b, color.a)
     });
     emit.apply_shape_to_position = set(EMIT_APPLY_SHAPE);
     emit

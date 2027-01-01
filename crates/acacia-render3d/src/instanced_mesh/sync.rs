@@ -1,6 +1,7 @@
 //! PreRender synchronization from [`InstancedMeshRenderer`] components into
 //! [`StaticInstanceBatches`].
 
+use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
@@ -290,7 +291,11 @@ fn sync_one(
         InstanceSpace::Local => world
             .get_component::<WorldTransform3D>(entity)
             .map(|transform| {
-                Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
+                Mat4::from_scale_rotation_translation(
+                    transform.scale().to_glam(),
+                    transform.rotation().to_glam(),
+                    transform.position().to_glam(),
+                )
             })
             .unwrap_or(Mat4::IDENTITY),
         InstanceSpace::World => Mat4::IDENTITY,

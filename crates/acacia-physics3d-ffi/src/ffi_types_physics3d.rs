@@ -5,7 +5,7 @@
 pub struct FfiColliderProps3D {
     pub collision_membership: u32,
     pub collision_mask: u32,
-    pub offset: Vec3,
+    pub offset: Vector3,
     pub friction: f32,
     pub restitution: f32,
     pub density: f32,
@@ -52,8 +52,8 @@ pub struct FfiColliderShape3D {
     pub pad2: u8,
     pub radius: f32,
     pub half_height: f32,
-    pub half_extents: Vec3,
-    pub scale: Vec3,
+    pub half_extents: Vector3,
+    pub scale: Vector3,
     pub rows: i32,
     pub cols: i32,
 }
@@ -89,9 +89,9 @@ impl FfiJointKind3D {
 pub struct FfiJoint3D {
     pub body_a: u64,
     pub body_b: u64,
-    pub anchor_a: Vec3,
-    pub anchor_b: Vec3,
-    pub axis: Vec3,
+    pub anchor_a: Vector3,
+    pub anchor_b: Vector3,
+    pub axis: Vector3,
     pub min_limit: f32,
     pub max_limit: f32,
     pub twist_min: f32,
@@ -169,8 +169,8 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiRaycastHitFfi {
-    pub point: Vec3,
-    pub normal: Vec3,
+    pub point: Vector3,
+    pub normal: Vector3,
     pub distance: f32,
     pub entity: u64,
 }

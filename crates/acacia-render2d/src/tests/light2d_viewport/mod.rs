@@ -1,5 +1,6 @@
 use super::*;
 use crate::PixelsPerUnit;
+use acacia_core::Vector2;
 use acacia_ecs::world::World;
 
 fn run_output_prep(world: &mut World) {
@@ -516,7 +517,6 @@ fn prerender_leaves_light_viewport_for_output_preparation() {
     use acacia_app::{App, FrameExecution};
     use acacia_ecs::Transform2D;
     use acacia_node::NodePlugin;
-    use glam::Vec2;
 
     let mut app = App::new();
     app.add_plugin(NodePlugin);
@@ -527,8 +527,10 @@ fn prerender_leaves_light_viewport_for_output_preparation() {
 
     let cam = app.world.spawn();
     app.world.add_component(cam, Camera2D::default());
-    app.world
-        .add_component(cam, Transform2D::identity().with_local_position(Vec2::new(12.0, -4.0)));
+    app.world.add_component(
+        cam,
+        Transform2D::identity().with_local_position(Vector2::new(12.0, -4.0)),
+    );
     app.world.add_component(cam, WorldTransform2D::default());
 
     app.run_frame(FrameExecution::UpdateAndRender);

@@ -2,7 +2,7 @@ use super::*;
 use crate::ffi::world_ptr::enter_world;
 use crate::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands};
 use acacia_ecs::world::World;
-use glam::{Quat, Vec3};
+use acacia_core::{Quaternion, Vector3};
 
 /// Reset all thread-local dispatch state and build a world with a single
 /// entity that owns an identity `Transform3D`.
@@ -17,15 +17,15 @@ fn setup() -> (World, FfiEntity) {
     world.add_component(
         entity,
         Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 0.0, 0.0))
-            .with_local_rotation(Quat::from_rotation_z(1.0))
-            .with_local_scale(Vec3::new(2.0, 3.0, 4.0)),
+            .with_local_position(Vector3::new(0.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 1.0))
+            .with_local_scale(Vector3::new(2.0, 3.0, 4.0)),
     );
     (world, FfiEntity::from(entity))
 }
 
 fn get_position(entity: FfiEntity) -> FfiVec3 {
-    let mut out = FfiVec3::from(Vec3::NAN);
+    let mut out = FfiVec3::from(Vector3::splat(f32::NAN));
     let status = acacia_transform3d_get_position(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
     out
@@ -33,9 +33,9 @@ fn get_position(entity: FfiEntity) -> FfiVec3 {
 
 fn get_transform(entity: FfiEntity) -> FfiTransform3D {
     let mut out = FfiTransform3D {
-        position: Vec3::NAN.into(),
-        rotation: Quat::NAN.into(),
-        scale: Vec3::NAN.into(),
+        position: Vector3::splat(f32::NAN).into(),
+        rotation: Quaternion::from_array([f32::NAN; 4]).into(),
+        scale: Vector3::splat(f32::NAN).into(),
     };
     let status = acacia_transform3d_get(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);

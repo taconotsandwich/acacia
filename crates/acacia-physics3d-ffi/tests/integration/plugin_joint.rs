@@ -6,7 +6,7 @@
 //! plugin registered.
 
 use acacia_app::App;
-use acacia_core::ComponentTypeId;
+use acacia_core::{ComponentTypeId, Vector3};
 use acacia_physics3d::{Joint3D, JointKind3D};
 use acacia_physics3d_ffi::ffi_types::{FfiJoint3D, FfiJointKind3D};
 use acacia_physics3d_ffi::joints::acacia_joint3d_set;
@@ -29,7 +29,7 @@ fn a_script_writes_a_joint_in_a_world_the_plugin_built() {
     app.world
         .add_component(body, Joint3D::default().with_body_a(body).with_body_b(anchor));
     let joint = FfiJoint3D {
-        axis: Vec3::Z,
+        axis: Vector3::UNIT_Z,
         ..ffi_joint(FfiJointKind3D::REVOLUTE, FfiEntity::from(body), FfiEntity::from(anchor))
     };
     let status = enter_world(&mut app.world, |_| {

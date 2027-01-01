@@ -1,4 +1,6 @@
 use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+use acacia_core::engine::ToScript;
+use acacia_core::{Vector2, Vector3};
 
 use super::*;
 use acacia_asset::{
@@ -184,13 +186,13 @@ fn live_apply_restores_a_failed_component_and_leaves_the_rest_of_the_node() {
     world.register_component::<AtomicFirstComponent>("AtomicFirstComponent");
     world.register_component::<AtomicLateFailureComponent>("AtomicLateFailureComponent");
     let original_3d = Transform3D::identity()
-        .with_local_position(Vec3::new(1.0, 2.0, 3.0))
-        .with_local_rotation(Quat::from_rotation_y(0.25))
-        .with_local_scale(Vec3::splat(2.0));
+        .with_local_position(Vector3::new(1.0, 2.0, 3.0))
+        .with_local_rotation(Quat::from_rotation_y(0.25).to_script())
+        .with_local_scale(Vector3::splat(2.0));
     let original_2d = Transform2D::identity()
-        .with_local_position(Vec2::new(4.0, 5.0))
+        .with_local_position(Vector2::new(4.0, 5.0))
         .with_local_rotation(0.5)
-        .with_local_scale(Vec2::splat(3.0));
+        .with_local_scale(Vector2::splat(3.0));
     world.add_component(entity, original_3d);
     world.add_component(entity, original_2d);
     world.add_component(entity, AtomicFirstComponent { value: 1 });

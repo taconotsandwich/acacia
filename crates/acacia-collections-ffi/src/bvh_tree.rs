@@ -1,15 +1,10 @@
-use crate::ffi_types::FfiAabb3D;
-use crate::ffi_types::FfiBvhHandle;
-use crate::ffi_types::FfiNearestResult2D;
-use crate::ffi_types::FfiNearestResult3D;
-use crate::ffi_types::FfiRayHit;
-use crate::ffi_types::FfiRect;
+use crate::ffi_types::{FfiAabb3D, FfiBvhHandle, FfiNearestResult2D, FfiNearestResult3D, FfiRayHit, FfiRect};
 use acacia_collections::{BvhHandle, BvhTree2D, BvhTree3D};
+use acacia_core::{Vector2, Vector3};
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
-use glam::{Vec2, Vec3};
 
 use super::{
     aabb_from_ffi, fill, nearest_2d_to_ffi, nearest_3d_to_ffi, ray_hit_to_ffi, read_pairs, rect_from_ffi,
@@ -254,7 +249,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_aabb(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_sphere(
     tree: u64,
-    center: Vec3,
+    center: Vector3,
     radius: f32,
     out_buf: *mut u64,
     buf_len: i32,
@@ -297,8 +292,8 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_sphere(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree3d_raycast_all(
     tree: u64,
-    origin: Vec3,
-    direction: Vec3,
+    origin: Vector3,
+    direction: Vector3,
     max_distance: f32,
     out_buf: *mut FfiRayHit,
     buf_len: i32,
@@ -334,8 +329,8 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_raycast_all(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree3d_raycast(
     tree: u64,
-    origin: Vec3,
-    direction: Vec3,
+    origin: Vector3,
+    direction: Vector3,
     max_distance: f32,
     out_hit: Out<'_, FfiRayHit>,
 ) -> bool {
@@ -374,7 +369,7 @@ pub extern "C" fn acacia_collections_bvh_tree3d_raycast(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_point(
     tree: u64,
-    point: Vec3,
+    point: Vector3,
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
@@ -408,7 +403,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_point(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree3d_nearest(
     tree: u64,
-    point: Vec3,
+    point: Vector3,
     out_result: Out<'_, FfiNearestResult3D>,
 ) -> bool {
     acacia_ffi_abi::guard(|| {
@@ -665,7 +660,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree2d_query_rect(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree2d_query_circle(
     tree: u64,
-    center: Vec2,
+    center: Vector2,
     radius: f32,
     out_buf: *mut u64,
     buf_len: i32,
@@ -708,8 +703,8 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree2d_query_circle(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree2d_raycast_all(
     tree: u64,
-    origin: Vec2,
-    direction: Vec2,
+    origin: Vector2,
+    direction: Vector2,
     max_distance: f32,
     out_buf: *mut FfiRayHit,
     buf_len: i32,
@@ -745,8 +740,8 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree2d_raycast_all(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree2d_raycast(
     tree: u64,
-    origin: Vec2,
-    direction: Vec2,
+    origin: Vector2,
+    direction: Vector2,
     max_distance: f32,
     out_hit: Out<'_, FfiRayHit>,
 ) -> bool {
@@ -786,7 +781,7 @@ pub extern "C" fn acacia_collections_bvh_tree2d_raycast(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree2d_query_point(
     tree: u64,
-    point: Vec2,
+    point: Vector2,
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
@@ -820,7 +815,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree2d_query_point(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree2d_nearest(
     tree: u64,
-    point: Vec2,
+    point: Vector2,
     out_result: Out<'_, FfiNearestResult2D>,
 ) -> bool {
     acacia_ffi_abi::guard(|| {

@@ -176,13 +176,13 @@ pub fn apply_transform_animation_targets_2d(
         if !position.is_finite() || !rotation.is_finite() || !scale.is_finite() {
             continue;
         }
-        if local.local_position() != position.to_glam()
+        if local.local_position().to_glam() != position.to_glam()
             || local.local_rotation() != rotation
-            || local.local_scale() != scale.to_glam()
+            || local.local_scale().to_glam() != scale.to_glam()
         {
-            local.set_local_position(position.to_glam());
+            local.set_local_position(position);
             local.set_local_rotation(rotation);
-            local.set_local_scale(scale.to_glam());
+            local.set_local_scale(scale);
         }
     }
 }

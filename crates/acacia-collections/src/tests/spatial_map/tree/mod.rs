@@ -2,7 +2,6 @@ use super::*;
 use crate::space::{Space2D, Space3D};
 use acacia_core::engine::{ToGlam, rect_between};
 use acacia_core::{Aabb3D, Rect, Vector2, Vector3};
-use glam::Vec2;
 
 #[test]
 fn enclosing_child_picks_corner_octants() {
@@ -86,6 +85,9 @@ fn a_box_is_divisible_while_its_center_lies_strictly_inside_on_some_axis() {
 
     let overflowing = Aabb3D::from_min_max(Vector3::splat(2.0e38), Vector3::splat(3.0e38));
     assert!(!divisible::<Space3D>(&overflowing));
-    let wide = rect_between(Vec2::new(-3.0e38, 0.0), Vec2::new(3.0e38, 0.0));
+    let wide = rect_between(
+        Vector2::new(-3.0e38, 0.0).to_glam(),
+        Vector2::new(3.0e38, 0.0).to_glam(),
+    );
     assert!(!divisible::<Space2D>(&wide));
 }

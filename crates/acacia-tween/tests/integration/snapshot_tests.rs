@@ -1,9 +1,9 @@
 //! Regression snapshot for the tween system.
 
+use acacia_core::Vector3;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_ecs::world::World;
 use acacia_tween::{Ease, TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
-use glam::Vec3;
 
 #[test]
 fn out_bounce_position_trace_60_ticks() {
@@ -15,8 +15,8 @@ fn out_bounce_position_trace_60_ticks() {
     acacia_tween::engine::clip_play(
         &TweenClip::from_to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            Vec3::ZERO,
-            Vec3::new(0.0, 10.0, 0.0),
+            Vector3::ZERO,
+            Vector3::new(0.0, 10.0, 0.0),
             1.0,
             TweenSettings {
                 ease: Ease::OutBounce,

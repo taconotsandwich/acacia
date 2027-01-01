@@ -1,3 +1,5 @@
+use acacia_core::engine::ToScript;
+use acacia_core::{Vector2, Vector3};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use uuid::Uuid;
 
@@ -8,15 +10,13 @@ use crate::error::NodeError;
 use crate::file::transforms::TransformData2D;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::Transform2D;
-#[cfg(feature = "dimension-2d")]
-use glam::Vec2;
 
 #[cfg(feature = "dimension-3d")]
 use crate::file::transforms::TransformData3D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::Transform3D;
 #[cfg(feature = "dimension-3d")]
-use glam::{Quat, Vec3};
+use glam::Quat;
 
 #[cfg(feature = "dimension-3d")]
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
@@ -67,9 +67,9 @@ pub fn transform_from_data(node_id: Uuid, transform: &TransformData3D) -> Result
     validate_finite_array(node_id, "Transform3D", "position", &transform.position)?;
     validate_finite_array(node_id, "Transform3D", "scale", &transform.scale)?;
     Ok(Transform3D::identity()
-        .with_local_position(Vec3::from_array(transform.position))
-        .with_local_rotation(normalize_rotation(node_id, transform.rotation)?)
-        .with_local_scale(Vec3::from_array(transform.scale)))
+        .with_local_position(Vector3::from_array(transform.position))
+        .with_local_rotation(normalize_rotation(node_id, transform.rotation)?.to_script())
+        .with_local_scale(Vector3::from_array(transform.scale)))
 }
 
 #[cfg(feature = "dimension-2d")]
@@ -84,9 +84,9 @@ pub fn transform_2d_from_data(node_id: Uuid, transform: &TransformData2D) -> Res
         ));
     }
     Ok(Transform2D::identity()
-        .with_local_position(Vec2::from_array(transform.position))
+        .with_local_position(Vector2::from_array(transform.position))
         .with_local_rotation(transform.rotation)
-        .with_local_scale(Vec2::from_array(transform.scale)))
+        .with_local_scale(Vector2::from_array(transform.scale)))
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -103,7 +103,7 @@ pub fn validate_root_transform_override(node_id: Uuid, transform: Transform3D) -
         "root_transform.scale",
         &transform.local_scale().to_array(),
     )?;
-    Ok(transform.with_local_rotation(normalize_rotation(node_id, transform.local_rotation().to_array())?))
+    Ok(transform.with_local_rotation(normalize_rotation(node_id, transform.local_rotation().to_array())?.to_script()))
 }
 
 #[cfg(feature = "dimension-2d")]

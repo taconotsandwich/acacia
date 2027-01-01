@@ -1,5 +1,6 @@
 //! [`SortingGroup`] rank computation and change tracking for [`SpriteGpuTable`].
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 
 use acacia_core::Entity;
@@ -152,7 +153,7 @@ pub(crate) fn compute_group_assignments(
             let key = intra_group_key(
                 world,
                 &chain,
-                sprite_level(world, entity, renderer, pos, iso_axis),
+                sprite_level(world, entity, renderer, pos.to_glam(), iso_axis),
                 iso_axis,
                 any_previous.then_some(visual_alpha),
             );

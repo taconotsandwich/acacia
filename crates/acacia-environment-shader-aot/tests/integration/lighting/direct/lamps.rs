@@ -71,7 +71,7 @@ impl Lamp {
 
     /// The way the light's face points.
     pub(super) fn facing(&self) -> Vec3 {
-        self.transform.rotation() * Vec3::Z
+        self.transform.rotation().to_glam() * Vec3::Z
     }
 
     /// The lamp as the reference sees it: a Lambertian emitter of its power
@@ -88,8 +88,8 @@ impl Lamp {
         };
         Emitter {
             shape,
-            position: self.transform.position().as_dvec3(),
-            rotation: self.transform.rotation().as_dquat(),
+            position: self.transform.position().to_glam().as_dvec3(),
+            rotation: self.transform.rotation().to_glam().as_dquat(),
             radiance: self.color.to_linear().to_glam().truncate().as_dvec3() * f64::from(POWER)
                 / (std::f64::consts::PI * shape.area()),
         }

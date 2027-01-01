@@ -215,7 +215,7 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
 
     let camera3d = world.spawn();
     world.insert_resource(current(Some(rendered), Some(CameraSourceKind::Camera2D)));
-    assert_eq!(view(&world), Some(Ok((rendered, Vec2::new(10.0, 0.0)))));
+    assert_eq!(view(&world), Some(Ok((rendered, Vector2::new(10.0, 0.0)))));
     let cameras = KindCameras::new(|_| Vec::new(), |_, _, _| {});
     // No `Camera2D` renders a job of its own among `Camera3D` jobs, so the
     // active one draws its layer over every other output, as it does where
@@ -227,9 +227,9 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
         }
         world.insert_resource(renderers);
         world.insert_resource(current(Some(camera3d), Some(CameraSourceKind::Camera3D)));
-        assert_eq!(view(&world), Some(Ok((active, Vec2::ZERO))), "{registered:?}");
+        assert_eq!(view(&world), Some(Ok((active, Vector2::ZERO))), "{registered:?}");
         world.insert_resource(current(None, None));
-        assert_eq!(view(&world), Some(Ok((active, Vec2::ZERO))), "{registered:?}");
+        assert_eq!(view(&world), Some(Ok((active, Vector2::ZERO))), "{registered:?}");
     }
     // Each `Camera2D` renders in its own job among the `Camera3D` jobs, so a
     // 3D camera sees the sprites in its world and an output with no camera

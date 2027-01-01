@@ -1,8 +1,7 @@
 use super::*;
 
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, Vector2Int, Vector3, Vector4};
 use acacia_value::Value;
-use glam::{UVec2, Vec3, Vec4};
 
 use crate::events::CollisionMode;
 use crate::sub_emitter::SubEmitterEvent;
@@ -48,7 +47,7 @@ fn sample_effect() -> ParticleEffect {
     };
     effect.shape_options.emit_from = EmitFrom::Shell;
     effect.shape_options.arc = std::f32::consts::PI;
-    effect.shape_options.offset = Vec3::new(0.0, 1.0, 0.0);
+    effect.shape_options.offset = Vector3::new(0.0, 1.0, 0.0);
     effect.shape_options.randomize_direction = 0.25;
     effect.initial.speed = ParticleValue::range(2.0, 5.0);
     effect.initial.lifetime = ParticleValue::RangeCurve {
@@ -67,12 +66,12 @@ fn sample_effect() -> ParticleEffect {
         intensity: 2.0,
     };
     let mut force = ForceModifier::new(ParticleValue::curve(Curve::from_pairs([
-        (0.0, Vec3::X),
-        (1.0, Vec3::ZERO),
+        (0.0, Vector3::UNIT_X),
+        (1.0, Vector3::ZERO),
     ])));
     force.space = SimulationSpace::Local;
     effect.modifiers = vec![
-        ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
+        ModifierDesc::Gravity(GravityModifier::new(Vector3::new(0.0, -9.81, 0.0))),
         ModifierDesc::ForceOverLifetime(force),
         ModifierDesc::LinearDrag(DragModifier::new(0.5)),
         ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::from_pairs([
@@ -81,10 +80,10 @@ fn sample_effect() -> ParticleEffect {
             (1.0, 0.2),
         ])))),
         ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Curve::from_pairs([
-            (0.0, Vec4::ONE),
-            (1.0, Vec4::new(1.0, 1.0, 1.0, 0.0)),
+            (0.0, Vector4::ONE),
+            (1.0, Vector4::new(1.0, 1.0, 1.0, 0.0)),
         ])))),
-        ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(4, 4))),
+        ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(Vector2Int::new(4, 4))),
     ];
     effect.render.mode = RenderMode::Trail;
     effect.render.blend = BlendMode::Additive;
@@ -151,7 +150,7 @@ fn a_sprite_sheet_without_a_grid_is_one_cell_played_once() {
     let [ModifierDesc::TextureSheetAnimation(sheet)] = effect.modifiers.as_slice() else {
         panic!("one sheet modifier: {:?}", effect.modifiers);
     };
-    assert_eq!(sheet.grid, UVec2::ONE);
+    assert_eq!(sheet.grid, Vector2Int::ONE);
     assert_eq!(sheet.cycles, 1);
     assert_eq!(*sheet, TextureSheetModifier::default());
     assert!(effect.validate().is_clean(), "{:?}", effect.validate());
@@ -218,7 +217,7 @@ size = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 0.2 }, { time =
     );
     assert_eq!(
         effect.initial.color,
-        ParticleColor::Constant(Vec4::new(1.0, 0.0, 0.0, 1.0))
+        ParticleColor::Constant(Vector4::new(1.0, 0.0, 0.0, 1.0))
     );
     assert_eq!(
         effect.emission.rate_over_time,

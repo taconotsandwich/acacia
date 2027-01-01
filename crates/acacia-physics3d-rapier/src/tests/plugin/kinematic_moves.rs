@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::{ToGlam, ToScript};
 
 fn physics(app: &mut App) -> acacia_ecs::MutRef<'_, PhysicsWorld3D> {
     app.world.resource_mut::<PhysicsWorld3D>()
@@ -6,7 +7,7 @@ fn physics(app: &mut App) -> acacia_ecs::MutRef<'_, PhysicsWorld3D> {
 
 fn pose(app: &App, entity: Entity) -> (Vec3, Quat) {
     let transform = app.world.get_component::<WorldTransform3D>(entity).unwrap();
-    (transform.position(), transform.rotation())
+    (transform.position().to_glam(), transform.rotation().to_glam())
 }
 
 /// A kinematic body at the origin that a first update has built.
@@ -24,7 +25,7 @@ fn teleport(app: &mut App, entity: Entity, position: Vec3) {
     app.world
         .get_component_mut::<Transform3D>(entity)
         .unwrap()
-        .set_local_position(position);
+        .set_local_position(position.to_script());
     *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = make_global_transform(position);
 }
 

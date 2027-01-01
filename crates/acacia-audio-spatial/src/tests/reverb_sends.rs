@@ -1,5 +1,6 @@
 use acacia_audio_core::AudioBusId;
-use acacia_core::SettingOverride;
+use acacia_core::engine::ToScript;
+use acacia_core::{SettingOverride, Vector3};
 use acacia_zone::ZoneOverride;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -376,9 +377,9 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(4.0, 0.0, 0.0))
-            .with_local_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(4.0, 0.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2).to_script())
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     world.add_component(
@@ -438,7 +439,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         world.add_component(
             e,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(i as f32 * 10.0, 0.0, 0.0))
+                .with_local_position(Vector3::new(i as f32 * 10.0, 0.0, 0.0))
                 .to_world(),
         );
         world.add_component(

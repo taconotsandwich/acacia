@@ -1,9 +1,8 @@
 use std::fmt::Debug;
 
 use super::ParticleDimension;
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::Event;
-use glam::Vec3;
 
 /// The event records a concrete particle system stores and publishes.
 pub trait ParticleEvents: Debug + Clone + Send + Sync + 'static {
@@ -11,10 +10,10 @@ pub trait ParticleEvents: Debug + Clone + Send + Sync + 'static {
     type Collision: Event + Debug + Copy;
     type Finished: Event;
 
-    fn death(position: Vec3, velocity: Vec3, lifetime: f32) -> Self::Death;
-    fn collision(position: Vec3, normal: Vec3, collided: Option<Entity>) -> Self::Collision;
-    fn death_vectors(event: &Self::Death) -> (Vec3, Vec3);
-    fn collision_vectors(event: &Self::Collision) -> (Vec3, Vec3);
+    fn death(position: Vector3, velocity: Vector3, lifetime: f32) -> Self::Death;
+    fn collision(position: Vector3, normal: Vector3, collided: Option<Entity>) -> Self::Collision;
+    fn death_vectors(event: &Self::Death) -> (Vector3, Vector3);
+    fn collision_vectors(event: &Self::Collision) -> (Vector3, Vector3);
     fn death_meta(event: &Self::Death) -> (Entity, f32);
     fn collision_meta(event: &Self::Collision) -> (Entity, Option<Entity>);
     fn name_death(event: &mut Self::Death, emitter: Entity, dimension: ParticleDimension);
@@ -23,7 +22,7 @@ pub trait ParticleEvents: Debug + Clone + Send + Sync + 'static {
 }
 
 /// Defines the concrete death, collision, finished events and [`ParticleEvents`]
-/// carrier type for one dimension (`Vec2` or `Vec3`).
+/// carrier type for one dimension (`Vector2` or `Vector3`).
 #[doc(hidden)]
 #[macro_export]
 macro_rules! define_particle_events {
@@ -104,7 +103,7 @@ macro_rules! define_particle_events {
             type Collision = $collision;
             type Finished = $finished;
 
-            fn death(position: glam::Vec3, velocity: glam::Vec3, lifetime: f32) -> Self::Death {
+            fn death(position: acacia_core::Vector3, velocity: acacia_core::Vector3, lifetime: f32) -> Self::Death {
                 $death::new(
                     Entity::PLACEHOLDER,
                     <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
@@ -113,7 +112,11 @@ macro_rules! define_particle_events {
                 )
             }
 
-            fn collision(position: glam::Vec3, normal: glam::Vec3, collided: Option<Entity>) -> Self::Collision {
+            fn collision(
+                position: acacia_core::Vector3,
+                normal: acacia_core::Vector3,
+                collided: Option<Entity>,
+            ) -> Self::Collision {
                 $collision::new(
                     Entity::PLACEHOLDER,
                     <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
@@ -122,14 +125,14 @@ macro_rules! define_particle_events {
                 )
             }
 
-            fn death_vectors(event: &Self::Death) -> (glam::Vec3, glam::Vec3) {
+            fn death_vectors(event: &Self::Death) -> (acacia_core::Vector3, acacia_core::Vector3) {
                 (
                     <$vec as $crate::engine::component_kit::ParticleVec>::to_vec3(event.position),
                     <$vec as $crate::engine::component_kit::ParticleVec>::to_vec3(event.velocity),
                 )
             }
 
-            fn collision_vectors(event: &Self::Collision) -> (glam::Vec3, glam::Vec3) {
+            fn collision_vectors(event: &Self::Collision) -> (acacia_core::Vector3, acacia_core::Vector3) {
                 (
                     <$vec as $crate::engine::component_kit::ParticleVec>::to_vec3(event.position),
                     <$vec as $crate::engine::component_kit::ParticleVec>::to_vec3(event.normal),

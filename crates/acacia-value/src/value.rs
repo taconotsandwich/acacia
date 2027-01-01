@@ -1,7 +1,6 @@
 use alloc::{string::String, vec::Vec};
 
-use acacia_core::{AssetId, Color};
-use glam::{Quat, Vec2, Vec3, Vec4};
+use acacia_core::{AssetId, Color, Quaternion, Vector2, Vector3, Vector4};
 use serde::{Deserialize, Serialize};
 
 use crate::{Length, ValueShape, interpolate};
@@ -13,10 +12,10 @@ pub enum Value {
     Bool(bool),
     Int(i64),
     Float(f64),
-    Vec2(Vec2),
-    Vec3(Vec3),
-    Vec4(Vec4),
-    Quat(Quat),
+    Vec2(Vector2),
+    Vec3(Vector3),
+    Vec4(Vector4),
+    Quat(Quaternion),
     Color(Color),
     Length(Length),
     Asset(AssetId),
@@ -51,10 +50,10 @@ impl Value {
             ValueShape::Bool => Self::Bool(false),
             ValueShape::Int => Self::Int(0),
             ValueShape::Float => Self::Float(0.0),
-            ValueShape::Vec2 => Self::Vec2(Vec2::ZERO),
-            ValueShape::Vec3 => Self::Vec3(Vec3::ZERO),
-            ValueShape::Vec4 => Self::Vec4(Vec4::ZERO),
-            ValueShape::Quat => Self::Quat(Quat::IDENTITY),
+            ValueShape::Vec2 => Self::Vec2(Vector2::ZERO),
+            ValueShape::Vec3 => Self::Vec3(Vector3::ZERO),
+            ValueShape::Vec4 => Self::Vec4(Vector4::ZERO),
+            ValueShape::Quat => Self::Quat(Quaternion::IDENTITY),
             ValueShape::Color => Self::Color(Color::default()),
             ValueShape::Length => Self::Length(Length::px(0.0)),
             ValueShape::Asset => Self::Asset(AssetId::default()),
@@ -100,7 +99,7 @@ impl Value {
     }
 
     /// Whether numeric components are finite and shape-specific invariants hold
-    /// (unit-range `[0.0, 1.0]` for `Color`, non-zero length for `Quat`, and finite `f32` range for `Float`).
+    /// (unit-range `[0.0, 1.0]` for `Color`, non-zero length for `Quaternion`, and finite `f32` range for `Float`).
     pub fn is_valid(&self) -> bool {
         match self {
             Self::Quat(q) => q.is_finite() && q.length_squared() > 1e-12,
@@ -156,28 +155,28 @@ impl Value {
         }
     }
 
-    pub const fn as_vec2(&self) -> Option<Vec2> {
+    pub const fn as_vec2(&self) -> Option<Vector2> {
         match *self {
             Self::Vec2(v) => Some(v),
             _ => None,
         }
     }
 
-    pub const fn as_vec3(&self) -> Option<Vec3> {
+    pub const fn as_vec3(&self) -> Option<Vector3> {
         match *self {
             Self::Vec3(v) => Some(v),
             _ => None,
         }
     }
 
-    pub const fn as_vec4(&self) -> Option<Vec4> {
+    pub const fn as_vec4(&self) -> Option<Vector4> {
         match *self {
             Self::Vec4(v) => Some(v),
             _ => None,
         }
     }
 
-    pub const fn as_quat(&self) -> Option<Quat> {
+    pub const fn as_quat(&self) -> Option<Quaternion> {
         match *self {
             Self::Quat(v) => Some(v),
             _ => None,
@@ -263,26 +262,26 @@ impl From<f64> for Value {
     }
 }
 
-impl From<Vec2> for Value {
-    fn from(value: Vec2) -> Self {
+impl From<Vector2> for Value {
+    fn from(value: Vector2) -> Self {
         Self::Vec2(value)
     }
 }
 
-impl From<Vec3> for Value {
-    fn from(value: Vec3) -> Self {
+impl From<Vector3> for Value {
+    fn from(value: Vector3) -> Self {
         Self::Vec3(value)
     }
 }
 
-impl From<Vec4> for Value {
-    fn from(value: Vec4) -> Self {
+impl From<Vector4> for Value {
+    fn from(value: Vector4) -> Self {
         Self::Vec4(value)
     }
 }
 
-impl From<Quat> for Value {
-    fn from(value: Quat) -> Self {
+impl From<Quaternion> for Value {
+    fn from(value: Quaternion) -> Self {
         Self::Quat(value)
     }
 }

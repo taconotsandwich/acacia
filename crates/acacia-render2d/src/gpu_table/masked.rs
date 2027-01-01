@@ -4,6 +4,7 @@
 //! copies, and [`crate::SortingGroup`]).
 
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity, FilterMode};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
@@ -102,16 +103,16 @@ pub(crate) fn build_masked_sprite_record(
             renderer.sort_layer,
             renderer.sort_order,
             sort_mode,
-            transform.position(),
+            transform.position().to_glam(),
             renderer.color.a() < 1.0 - f32::EPSILON,
             None,
         ),
     };
-    let effective_position = transform.position() + parallax;
+    let effective_position = transform.position().to_glam() + parallax;
     let pivot = effective_pivot(renderer, sprite);
     let (r0, r1, region_uv, bounds_pivot, pivot_packed, flags_atlas) = if is_polygon_mesh {
         let (scale_eff, pivot_eff) =
-            polygon_flip_transform(transform.scale(), pivot, renderer.flip_x(), renderer.flip_y());
+            polygon_flip_transform(transform.scale().to_glam(), pivot, renderer.flip_x(), renderer.flip_y());
         let (r0, r1) = compose_affine(
             effective_position,
             transform.rotation(),
@@ -138,7 +139,7 @@ pub(crate) fn build_masked_sprite_record(
         let (r0, r1) = compose_patch_affine(
             effective_position,
             transform.rotation(),
-            transform.scale(),
+            transform.scale().to_glam(),
             renderer.size(),
             pivot,
             patch.local_min,
@@ -157,7 +158,7 @@ pub(crate) fn build_masked_sprite_record(
         let (r0, r1) = compose_affine(
             effective_position,
             transform.rotation(),
-            transform.scale(),
+            transform.scale().to_glam(),
             sprite_size_world(sprite),
         );
         let aw = atlas.width.max(1) as f32;

@@ -10,7 +10,7 @@ use acacia_ecs::tags::{Name, Tags};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{WorldTransform3D, Transform3D};
 #[cfg(feature = "dimension-3d")]
-use glam::{Quat, Vec3};
+use glam::{Quat, };
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]

@@ -58,7 +58,7 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
     app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(100.0, 0.0, 5.0))
+            .with_local_position(Vector3::new(100.0, 0.0, 5.0))
             .to_world(),
     );
     app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);

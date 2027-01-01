@@ -9,6 +9,7 @@ use crate::render_gpu::registry::{
 };
 use crate::render_gpu::state::{CpuRenderState, GpuDrawShape};
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::ToGlam;
 
 use crate::effect::{ParticleEffect, RenderMode, SortMode, SubEmitterDesc};
 use crate::test_support::components::TestCpuSystem;
@@ -60,8 +61,8 @@ pub(crate) fn buffer_spec(
         parameters: effect.default_parameters.clone(),
         effect,
         effect_id: AssetId::new(),
-        position: Vec3::ZERO,
-        rotation: Quat::IDENTITY,
+        position: Vector3::ZERO.to_glam(),
+        rotation: Quaternion::IDENTITY.to_glam(),
         local: false,
         planar: false,
         particles,
@@ -82,9 +83,9 @@ pub(crate) fn emitter_id(entity_index: u32) -> GpuEmitterId {
 #[test]
 fn pack_trails_reserves_capacity_for_all_samples() {
     use crate::buffer::{ParticleBuffer, ParticleInit};
-    let mut buf = ParticleBuffer::<Vec3>::with_capacity(4);
+    let mut buf = ParticleBuffer::<Vector3>::with_capacity(4);
     for i in 0..3 {
-        buf.push_particle(ParticleInit::new(Vec3::new(i as f32, 0.0, 0.0), Vec3::ZERO, 2.0));
+        buf.push_particle(ParticleInit::new(Vector3::new(i as f32, 0.0, 0.0), Vector3::ZERO, 2.0));
     }
     buf.enable_trail();
     let mut out = Vec::new();
@@ -100,7 +101,7 @@ fn cpu_staging_tracks_draws_and_clears() {
 
     let empty_job = render_cpu::CpuEmitterJob {
         id: emitter_id(1),
-        emitter_position: Vec3::ZERO,
+        emitter_position: Vector3::ZERO.to_glam(),
         sort_layer: SortLayer::new(0),
         sort_order: SortOrder::new(0),
         main: None,
@@ -112,7 +113,7 @@ fn cpu_staging_tracks_draws_and_clears() {
     let child_spec = buffer_spec(compiled_with(RenderMode::Billboard, SortMode::None), 1, false, 0.0);
     staging.jobs.push(render_cpu::CpuEmitterJob {
         id: emitter_id(2),
-        emitter_position: Vec3::ZERO,
+        emitter_position: Vector3::ZERO.to_glam(),
         sort_layer: SortLayer::new(0),
         sort_order: SortOrder::new(0),
         main: None,
@@ -281,10 +282,10 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     use crate::test_support::components::TestGpuSystem;
     use acacia_ecs::{RenderLayers, WorldTransform3D};
 
-    fn masked_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
+    fn masked_pose(world: &World, entity: Entity) -> (Vector3, Quaternion) {
         world
             .get_component::<WorldTransform3D>(entity)
-            .map_or((Vec3::ZERO, Quat::IDENTITY), |t| (t.position(), t.rotation()))
+            .map_or((Vector3::ZERO, Quaternion::IDENTITY), |t| (t.position(), t.rotation()))
     }
 
     let mut world = World::new();
@@ -321,10 +322,14 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
 
     let visible_entity = world.spawn();
     world.add_component(visible_entity, visible);
-    let expected_rot = Quat::from_rotation_y(0.75);
+    let expected_rot = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 0.75);
     world.add_component(
         visible_entity,
-        acacia_ecs::engine::world_transform_3d(Vec3::new(3.0, 4.0, 5.0), expected_rot, Vec3::ONE),
+        acacia_ecs::engine::world_transform_3d(
+            Vector3::new(3.0, 4.0, 5.0).to_glam(),
+            expected_rot.to_glam(),
+            Vector3::ONE.to_glam(),
+        ),
     );
 
     let hidden_entity = world.spawn();
@@ -332,7 +337,11 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     world.add_component(hidden_entity, RenderLayers(1 << 2));
     world.add_component(
         hidden_entity,
-        acacia_ecs::engine::world_transform_3d(Vec3::new(9.0, 9.0, 9.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
+        acacia_ecs::engine::world_transform_3d(
+            Vector3::new(9.0, 9.0, 9.0).to_glam(),
+            acacia_core::Quaternion::IDENTITY.to_glam(),
+            acacia_core::Vector3::ONE.to_glam(),
+        ),
     );
 
     let mut cache = CompiledEffectCache::default();
@@ -341,14 +350,14 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     (executor.collect_cpu)(&world, &mut cache, &executor, &mut staging);
 
     let visible_job = staging.jobs.iter().find(|j| j.id.entity == visible_entity).unwrap();
-    assert_eq!(visible_job.emitter_position, Vec3::new(3.0, 4.0, 5.0));
+    assert_eq!(visible_job.emitter_position, Vector3::new(3.0, 4.0, 5.0).to_glam());
     let main = visible_job.main.as_ref().unwrap();
-    assert_eq!(main.position, Vec3::new(3.0, 4.0, 5.0));
-    assert_eq!(main.rotation, expected_rot);
+    assert_eq!(main.position, Vector3::new(3.0, 4.0, 5.0).to_glam());
+    assert_eq!(main.rotation, expected_rot.to_glam());
     assert_eq!(main.parameters[0].x, 4.5);
 
     let hidden_job = staging.jobs.iter().find(|j| j.id.entity == hidden_entity).unwrap();
-    assert_eq!(hidden_job.emitter_position, Vec3::ZERO);
+    assert_eq!(hidden_job.emitter_position, Vector3::ZERO.to_glam());
     assert!(hidden_job.main.is_none());
     assert!(hidden_job.children.is_empty());
 }
@@ -412,7 +421,11 @@ fn register_gpu_particle_system_wires_cpu_and_replaces_same_dimension() {
         &world
     ));
 
-    register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(&mut world, |_, _| (Vec3::X, Quat::IDENTITY), mask_a);
+    register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(
+        &mut world,
+        |_, _| (Vector3::UNIT_X, Quaternion::IDENTITY),
+        mask_a,
+    );
     assert_eq!(world.get_resource::<GpuExecutorRegistry>().unwrap().entries.len(), 1);
     assert!(is_gpu_particle_system_registered::<TestCpuSystem, TestGpuSystem>(
         &world
@@ -423,7 +436,7 @@ fn register_gpu_particle_system_wires_cpu_and_replaces_same_dimension() {
 
     register_gpu_particle_system::<TestCpuSystem2D, TestGpuSystem2D>(
         &mut world,
-        |_, _| (Vec3::Y, Quat::IDENTITY),
+        |_, _| (Vector3::UNIT_Y, Quaternion::IDENTITY),
         mask_a,
     );
     assert_eq!(world.get_resource::<GpuExecutorRegistry>().unwrap().entries.len(), 2);
@@ -431,7 +444,11 @@ fn register_gpu_particle_system_wires_cpu_and_replaces_same_dimension() {
         &world
     ));
 
-    register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(&mut world, |_, _| (Vec3::Z, Quat::IDENTITY), mask_b);
+    register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(
+        &mut world,
+        |_, _| (Vector3::UNIT_Z, Quaternion::IDENTITY),
+        mask_b,
+    );
     let registry = world.get_resource::<GpuExecutorRegistry>().unwrap();
     assert_eq!(registry.entries.len(), 2);
     let d3 = registry
@@ -440,5 +457,8 @@ fn register_gpu_particle_system_wires_cpu_and_replaces_same_dimension() {
         .find(|entry| entry.dimension == ParticleDimension::D3)
         .unwrap();
     assert_eq!((d3.camera_mask)(&world), 1 << 3);
-    assert_eq!((d3.node_pose)(&world, Entity::new(0, 0)), (Vec3::Z, Quat::IDENTITY));
+    assert_eq!(
+        (d3.node_pose)(&world, Entity::new(0, 0)),
+        (Vector3::UNIT_Z, Quaternion::IDENTITY)
+    );
 }

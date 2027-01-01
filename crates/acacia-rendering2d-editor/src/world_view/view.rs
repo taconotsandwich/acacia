@@ -2,7 +2,7 @@
 //! seeded from the camera a player would draw through.
 
 use acacia_core::engine::ToGlam;
-use acacia_core::{Entity, Rect, Resource};
+use acacia_core::{Entity, Rect, Resource, Vector2};
 use acacia_ecs::{Active, IncludeInactive, Transform2D, World, WorldTransform2D};
 use acacia_editor_host::world_view::view2d::{WorldView2d, WorldView2dProvider};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
@@ -49,7 +49,8 @@ pub(super) fn camera_position(world: &World, entity: Entity) -> Vec2 {
                 .get_component::<Transform2D>(entity)
                 .map(|transform| transform.local_position())
         })
-        .unwrap_or(Vec2::ZERO)
+        .unwrap_or(Vector2::ZERO)
+        .to_glam()
 }
 
 /// Virtual reference resolution rectangle in world space for a non-`Free`
@@ -164,7 +165,7 @@ impl WorldView2d for Editor2dView {
             .map(|transform| transform.position())?;
         Some(acacia_render2d::viewport_rect(
             &camera,
-            position,
+            position.to_glam(),
             &screen(size),
             &Render2DSettings::from_world(world),
         ))
@@ -280,7 +281,7 @@ impl WorldView2d for Editor2dView {
         let position = world.get_component::<WorldTransform2D>(entity)?.position();
         Some(acacia_render2d::viewport_rect(
             &camera,
-            position,
+            position.to_glam(),
             &screen(size),
             &Render2DSettings::from_world(world),
         ))

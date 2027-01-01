@@ -92,6 +92,24 @@ impl<T: ToScript> ToScript for Option<T> {
     }
 }
 
+impl<A: ToGlam, B: ToGlam> ToGlam for (A, B) {
+    type Glam = (A::Glam, B::Glam);
+
+    #[inline]
+    fn to_glam(self) -> Self::Glam {
+        (self.0.to_glam(), self.1.to_glam())
+    }
+}
+
+impl<A: ToScript, B: ToScript> ToScript for (A, B) {
+    type Script = (A::Script, B::Script);
+
+    #[inline]
+    fn to_script(self) -> Self::Script {
+        (self.0.to_script(), self.1.to_script())
+    }
+}
+
 impl<T: ToGlam, const N: usize> ToGlam for [T; N] {
     type Glam = [T::Glam; N];
 

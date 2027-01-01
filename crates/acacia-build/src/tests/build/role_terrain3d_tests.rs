@@ -339,7 +339,7 @@ mod role_terrain3d {
         app.world.add_component(
             source,
             Transform3D::identity()
-                .with_local_position(Vec3::new(32.0, 0.0, 32.0))
+                .with_local_position(acacia_core::Vector3::new(32.0, 0.0, 32.0))
                 .to_world(),
         );
 

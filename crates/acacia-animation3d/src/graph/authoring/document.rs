@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 
 use acacia_core::AssetId;
@@ -188,7 +189,7 @@ fn parameter_default(variable: &acacia_graph::GraphVariable) -> ValueResult<(Ani
                 if !value.is_finite() {
                     return Err(error("has a vec3 default outside f32 range"));
                 }
-                (AnimationParameterKind::Vec3, Value::Vec3(value))
+                (AnimationParameterKind::Vec3, Value::Vec3(value.to_script()))
             }
             _ => return Err(error("requires a vec3 default value")),
         },

@@ -9,6 +9,7 @@ use acacia_audio_mixer::components::AudioSource2D;
 use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::components::AudioSourceComponent;
 use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::Active;
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_scripting_core::FfiEntity;
@@ -63,11 +64,11 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
     const DOMAIN: AudioSourceDomain = AudioSourceDomain::Source3D;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
-        world_transform_3d(world, entity).map_or(Vec3::ZERO, |transform| transform.position())
+        world_transform_3d(world, entity).map_or(Vec3::ZERO, |transform| transform.position().to_glam())
     }
 
     fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat {
-        world_transform_3d(world, entity).map_or(glam::Quat::IDENTITY, |transform| transform.rotation())
+        world_transform_3d(world, entity).map_or(glam::Quat::IDENTITY, |transform| transform.rotation().to_glam())
     }
 
     fn placement(entity: acacia_core::Entity) -> AudioPlacement {

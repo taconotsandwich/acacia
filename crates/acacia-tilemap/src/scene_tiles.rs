@@ -6,11 +6,11 @@
 //! cell's flips. It stays while the cell's tile and flips stay, goes when
 //! they change, and is not brought back once something else destroyed it.
 
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, AssetState, Entity};
+use acacia_core::{AssetId, AssetState, Entity, Vector2};
 use acacia_ecs::transform2d::Transform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Component, IncludeInactive, With};
@@ -146,9 +146,9 @@ fn placement(centre: Vec2, key: SceneTileKey) -> Transform2D {
     };
     let mirror = x_axis.perp_dot(y_axis);
     Transform2D::identity()
-        .with_local_position(centre)
+        .with_local_position(centre.to_script())
         .with_local_rotation(x_axis.y.atan2(x_axis.x))
-        .with_local_scale(Vec2::new(1.0, mirror))
+        .with_local_scale(Vector2::new(1.0, mirror))
 }
 
 /// The scene tile at `cell`, if its tile names a scene.

@@ -1,3 +1,4 @@
+use acacia_core::{Quaternion, Vector3};
 use acacia_editor_host::world_view::WorldView;
 use acacia_editor_protocol::viewport::{GizmoShape, ToolShape};
 use acacia_editor_test_support::world_view::at;
@@ -190,9 +191,9 @@ fn gizmo_drawer_lines_are_depth_tested_against_3d_geometry() {
     r.app.world.add_component(
         cube,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::ZERO)
-            .with_local_rotation(glam::Quat::IDENTITY)
-            .with_local_scale(Vec3::splat(1.0))
+            .with_local_position(Vector3::ZERO)
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(1.0))
             .to_world(),
     );
     let is_yellow = |px: [u8; 4]| px[0] > 200 && px[1] > 200 && px[2] < 50;
@@ -296,9 +297,9 @@ fn gizmo_drawer_labels_draw_on_top_of_3d_geometry() {
     r.app.world.add_component(
         cube,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::ZERO)
-            .with_local_rotation(glam::Quat::IDENTITY)
-            .with_local_scale(Vec3::splat(1.0))
+            .with_local_position(Vector3::ZERO)
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(1.0))
             .to_world(),
     );
     let count_yellow = |pixels: &[u8]| {

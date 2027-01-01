@@ -270,7 +270,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
                 "uv_scale",
                 MaterialPropertyKind::Vec2,
                 32,
-                Value::Vec2(glam::Vec2::new(2.0, 3.0)),
+                Value::Vec2(Vector2::new(2.0, 3.0)),
             ),
         ],
         samplers: Vec::new(),
@@ -376,7 +376,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
     );
     assert_eq!(
         read_prop(&world, "uv_scale"),
-        Some(Value::Vec2(glam::Vec2::new(2.0, 3.0)))
+        Some(Value::Vec2(Vector2::new(2.0, 3.0)))
     );
 
     assert_eq!(

@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform3D;
 use acacia_gizmos::GizmoCameraView;
 use glam::Vec3;
@@ -23,7 +24,8 @@ impl ViewportRenderer {
             Vec3::new(-half_w, half_h, 0.0),
         ];
         let points = local.map(|point| {
-            let world = transform.position() + transform.rotation() * (point * transform.scale());
+            let world =
+                transform.position().to_glam() + transform.rotation().to_glam() * (point * transform.scale().to_glam());
             camera
                 .world_to_screen(world)
                 .map(|screen| (screen.x.round() as i32, screen.y.round() as i32))

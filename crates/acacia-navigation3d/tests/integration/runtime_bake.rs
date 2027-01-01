@@ -1,7 +1,7 @@
+use acacia_core::{Entity, Quaternion, Vector3};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, Time};
-use acacia_core::Entity;
 use acacia_ecs::{Children, FixedTimestep, Parent, WorldTransform3D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::settings::NavigationSettings;
@@ -10,7 +10,7 @@ use acacia_navigation3d::{
     NavMeshSurface3D, NavigationPlugin3D, NavigationSettings3D, NavigationWorld3D, ObstacleShape3D, SourceSurface3D,
     engine,
 };
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 const DT: f32 = 1.0 / 60.0;
 
@@ -182,9 +182,9 @@ fn auto_bake_tracks_sources_transforms_surfaces_modifiers_and_removed_agent_type
     app.world.add_component(
         wall,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.5, 0.5, 5.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(0.5, 0.5, 5.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     settle_auto_bake(&mut app);
@@ -195,9 +195,9 @@ fn auto_bake_tracks_sources_transforms_surfaces_modifiers_and_removed_agent_type
     {
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(source).unwrap();
         *wt = acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(20.0, 0.0, 20.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(20.0, 0.0, 20.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world();
     }
     settle_auto_bake(&mut app);
@@ -218,7 +218,7 @@ fn auto_bake_tracks_sources_transforms_surfaces_modifiers_and_removed_agent_type
     app.world.add_component(
         modifier,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(25.0, 0.0, 25.0))
+            .with_local_position(Vector3::new(25.0, 0.0, 25.0))
             .to_world(),
     );
     app.world.resource_mut::<NavigationSettings>().agent_types.pop();
@@ -365,7 +365,7 @@ fn static_and_carving_obstacles_apply_correctly_across_async_bakes() {
     app.world.add_component(
         obstacle,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(5.0, 0.5, 5.0))
+            .with_local_position(Vector3::new(5.0, 0.5, 5.0))
             .to_world(),
     );
     settle_auto_bake(&mut app);
@@ -374,7 +374,7 @@ fn static_and_carving_obstacles_apply_correctly_across_async_bakes() {
     {
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(obstacle).unwrap();
         *wt = acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(8.0, 0.5, 5.0))
+            .with_local_position(Vector3::new(8.0, 0.5, 5.0))
             .to_world();
     }
     settle_auto_bake(&mut app);

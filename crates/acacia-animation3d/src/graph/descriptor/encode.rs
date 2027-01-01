@@ -1,4 +1,5 @@
 use acacia_core::AssetId;
+use acacia_core::engine::ToGlam;
 use acacia_value::Value;
 use glam::Vec3;
 
@@ -109,7 +110,7 @@ fn write_parameter_descriptor(writer: &mut GraphWriter, parameter: &AnimationPar
         (AnimationParameterKind::Trigger, _) => writer.write_u8(3),
         (AnimationParameterKind::Vec3, Value::Vec3(value)) => {
             writer.write_u8(4);
-            write_vec3(writer, *value);
+            write_vec3(writer, value.to_glam());
         }
         (kind, _) => match kind {
             AnimationParameterKind::Float => {

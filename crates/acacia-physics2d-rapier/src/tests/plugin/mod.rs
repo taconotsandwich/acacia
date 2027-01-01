@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::App;
-use acacia_core::{BodyType, Entity, PhysicsEventPhase};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{BodyType, Entity, PhysicsEventPhase, Vector2};
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform2D, WorldTransform2D};
 use acacia_node::{NodeDimension, NodePlugin};
 use glam::{BVec2, Vec2};
@@ -33,7 +34,7 @@ fn make_app() -> App {
 }
 
 fn local(pos: Vec2) -> Transform2D {
-    Transform2D::identity().with_local_position(pos)
+    Transform2D::identity().with_local_position(pos.to_script())
 }
 
 fn global(pos: Vec2) -> WorldTransform2D {
@@ -55,7 +56,8 @@ fn body_pos(app: &App, e: Entity) -> Vec2 {
     app.world
         .get_component::<WorldTransform2D>(e)
         .map(|gt| gt.position())
-        .unwrap_or(Vec2::ZERO)
+        .unwrap_or(Vector2::ZERO)
+        .to_glam()
 }
 
 fn body_rot(app: &App, e: Entity) -> f32 {

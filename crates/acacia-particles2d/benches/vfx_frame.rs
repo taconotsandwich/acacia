@@ -9,7 +9,7 @@
 
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{Instructions, criterion_case, criterion_parameterized_cases};
-use acacia_core::{Asset, AssetId, AssetRef, AssetState, Entity};
+use acacia_core::{Asset, AssetId, AssetRef, AssetState, Entity, Vector2};
 use acacia_ecs::Transform2D;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
 use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
@@ -18,7 +18,6 @@ use acacia_particles2d::{CpuParticleSystem2D, ParticlePlugin2D};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_vfx::{ParticleEffect, ParticleFinishedAction};
 use criterion::{Criterion, criterion_main};
-use glam::Vec2;
 use uuid::Uuid;
 
 const DT: f32 = 1.0 / 60.0;
@@ -34,7 +33,7 @@ const CHILD_EFFECT: AssetId = AssetId::from_uuid(Uuid::from_u128(2));
 /// The children alive once an emitter that releases them is in its stride.
 const CHILDREN: usize = 800;
 /// Outside the 1920x1080 view of a camera at the origin.
-const OUT_OF_VIEW: Vec2 = Vec2::new(1_000.0, 0.0);
+const OUT_OF_VIEW: Vector2 = Vector2::new(1_000.0, 0.0);
 
 /// What an effect with falling, slowing, shrinking and fading particles
 /// authors after its `[lifecycle]` and `[emission]`.
@@ -166,7 +165,7 @@ fn game(effect: &str) -> (App, Entity) {
         "{:?}",
         acacia_loader::engine::handle_error(&handle)
     );
-    let camera = place(&mut app, Vec2::ZERO);
+    let camera = place(&mut app, Vector2::ZERO);
     app.world.insert(camera, Camera2D::default());
     (app, camera)
 }
@@ -194,7 +193,7 @@ fn serving(documents: &[(AssetId, &str)]) -> AssetServer {
     server
 }
 
-fn place(app: &mut App, position: Vec2) -> Entity {
+fn place(app: &mut App, position: Vector2) -> Entity {
     let entity = app.world.spawn();
     let transform = Transform2D::identity().with_local_position(position);
     app.world.insert(entity, transform);
@@ -209,7 +208,7 @@ fn emitters(app: &mut App, count: usize, finished: ParticleFinishedAction) -> Ve
     (0..count)
         .map(|index| {
             let (column, row) = ((index % ROW) as f32, (index / ROW) as f32);
-            let entity = place(app, Vec2::new(column * 0.4 - 8.0, row * 0.3 - 4.0));
+            let entity = place(app, Vector2::new(column * 0.4 - 8.0, row * 0.3 - 4.0));
             let system = CpuParticleSystem2D::from_ref(AssetRef::new(EFFECT))
                 .with_seed(index as u64 + 1)
                 .with_finished_action(finished);

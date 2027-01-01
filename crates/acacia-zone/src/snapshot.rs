@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -119,9 +120,9 @@ impl PreparedDimension for Dim2D {
     ) -> Option<(Arc<Self::Geom>, Self::Bounds)> {
         let geometry = match ZoneGeometry2D::prepare(
             &zone.shape,
-            transform.position(),
+            transform.position().to_glam(),
             transform.rotation(),
-            transform.scale(),
+            transform.scale().to_glam(),
         ) {
             Ok(geom) => Arc::new(geom),
             Err(err) => {
@@ -179,9 +180,9 @@ impl PreparedDimension for Dim3D {
     ) -> Option<(Arc<Self::Geom>, Self::Bounds)> {
         let geometry = match ZoneGeometry3D::prepare(
             &zone.shape,
-            transform.position(),
-            transform.rotation(),
-            transform.scale(),
+            transform.position().to_glam(),
+            transform.rotation().to_glam(),
+            transform.scale().to_glam(),
         ) {
             Ok(geom) => Arc::new(geom),
             Err(err) => {

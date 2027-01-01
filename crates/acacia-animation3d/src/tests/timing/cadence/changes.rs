@@ -1,7 +1,6 @@
 use super::*;
-use crate::montage::BlendParams;
-use crate::montage::Montage3D;
-use crate::montage::MontageSection3D;
+use crate::montage::{BlendParams, Montage3D, MontageSection3D};
+use acacia_core::engine::ToScript;
 use acacia_curve::Ease;
 
 #[derive(Debug, Clone, Copy)]
@@ -259,23 +258,23 @@ fn hold_drawn_at_full_alpha_replaces_history_without_blending_from_stale_pose() 
     let mut jumped = clip.get().unwrap().as_ref().clone();
     jumped.tracks.resident_mut().unwrap().bones[0].translations = Curve::new(
         vec![
-            CurveKey::new(0.0, Vec3::X * 10_000_000.0),
-            CurveKey::new(0.05, Vec3::X * 10_000_000.0),
-            CurveKey::new(0.25, Vec3::X * 0.1),
-            CurveKey::new(0.45, Vec3::X * 0.3),
-            CurveKey::new(1.0, Vec3::X * 0.3),
+            CurveKey::new(0.0, (Vec3::X * 10_000_000.0).to_script()),
+            CurveKey::new(0.05, (Vec3::X * 10_000_000.0).to_script()),
+            CurveKey::new(0.25, (Vec3::X * 0.1).to_script()),
+            CurveKey::new(0.45, (Vec3::X * 0.3).to_script()),
+            CurveKey::new(1.0, (Vec3::X * 0.3).to_script()),
         ],
         CurveInterpolation::Linear,
     );
     // Blending from an antipodal prior rotation flips `slerp` sign even at alpha 1.
     jumped.tracks.resident_mut().unwrap().bones[0].rotations = Curve::new(
         vec![
-            CurveKey::new(0.0, Quat::from_rotation_y(1.8)),
-            CurveKey::new(0.06, Quat::from_rotation_y(1.8)),
-            CurveKey::new(0.24, Quat::from_rotation_y(-1.8)),
-            CurveKey::new(0.26, Quat::from_rotation_y(-1.8)),
-            CurveKey::new(0.44, Quat::from_rotation_y(-1.2)),
-            CurveKey::new(1.0, Quat::from_rotation_y(-1.2)),
+            CurveKey::new(0.0, Quat::from_rotation_y(1.8).to_script()),
+            CurveKey::new(0.06, Quat::from_rotation_y(1.8).to_script()),
+            CurveKey::new(0.24, Quat::from_rotation_y(-1.8).to_script()),
+            CurveKey::new(0.26, Quat::from_rotation_y(-1.8).to_script()),
+            CurveKey::new(0.44, Quat::from_rotation_y(-1.2).to_script()),
+            CurveKey::new(1.0, Quat::from_rotation_y(-1.2).to_script()),
         ],
         CurveInterpolation::Linear,
     );

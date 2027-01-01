@@ -25,7 +25,7 @@ fn set_transform_2d_batch_deferred_reads_through_and_flushes() {
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_component::<Transform2D>(e).unwrap().local_position(),
-                Vec2::ZERO,
+                Vector2::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
         });
@@ -36,9 +36,9 @@ fn set_transform_2d_batch_deferred_reads_through_and_flushes() {
 
         scope.with_mut(|world| {
             let live = world.get_component::<Transform2D>(e).unwrap();
-            assert_eq!(live.local_position(), Vec2::new(8.0, 9.0));
+            assert_eq!(live.local_position(), Vector2::new(8.0, 9.0));
             assert_eq!(live.local_rotation(), 1.5);
-            assert_eq!(live.local_scale(), Vec2::new(3.0, 4.0));
+            assert_eq!(live.local_scale(), Vector2::new(3.0, 4.0));
         });
     })
     .expect("no world is bound");
@@ -53,9 +53,9 @@ fn get_global_transform_2d_batch_reports_partial_statuses() {
     world.add_component(
         e,
         Transform2D::identity()
-            .with_local_position(Vec2::new(11.0, 12.0))
+            .with_local_position(Vector2::new(11.0, 12.0))
             .with_local_rotation(2.0)
-            .with_local_scale(Vec2::new(5.0, 6.0)),
+            .with_local_scale(Vector2::new(5.0, 6.0)),
     );
     world.add_component(e, WorldTransform2D::identity());
     world.propagate_transforms_2d();
@@ -129,7 +129,7 @@ fn set_position_and_rotation_2d_batches_deferred_read_through_and_flush() {
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_component::<Transform2D>(e).unwrap().local_position(),
-                Vec2::ZERO,
+                Vector2::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
         });
@@ -148,11 +148,11 @@ fn set_position_and_rotation_2d_batches_deferred_read_through_and_flush() {
     crate::script_commands::flush_core_commands(&mut world);
 
     let live = world.get_component::<Transform2D>(e).unwrap();
-    assert_eq!(live.local_position(), Vec2::new(14.0, 15.0));
+    assert_eq!(live.local_position(), Vector2::new(14.0, 15.0));
     assert_eq!(live.local_rotation(), 2.25);
     assert_eq!(
         live.local_scale(),
-        Vec2::new(2.0, 3.0),
+        Vector2::new(2.0, 3.0),
         "granular batch writes must preserve other fields"
     );
 }
@@ -215,9 +215,9 @@ fn get_global_position_and_rotation_2d_batches_report_partial_statuses() {
     world.add_component(
         e,
         Transform2D::identity()
-            .with_local_position(Vec2::new(21.0, 22.0))
+            .with_local_position(Vector2::new(21.0, 22.0))
             .with_local_rotation(2.5)
-            .with_local_scale(Vec2::ONE),
+            .with_local_scale(Vector2::ONE),
     );
     world.add_component(e, WorldTransform2D::identity());
     world.propagate_transforms_2d();

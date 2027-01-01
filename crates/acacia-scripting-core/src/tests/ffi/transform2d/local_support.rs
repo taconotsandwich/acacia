@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use super::*;
 use crate::ffi::world_ptr::enter_world;
 use crate::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands};
@@ -17,9 +18,9 @@ fn setup() -> (World, FfiEntity) {
     world.add_component(
         entity,
         Transform2D::identity()
-            .with_local_position(Vec2::new(0.0, 0.0))
+            .with_local_position(Vector2::new(0.0, 0.0))
             .with_local_rotation(1.0)
-            .with_local_scale(Vec2::new(2.0, 3.0)),
+            .with_local_scale(Vector2::new(2.0, 3.0)),
     );
     (world, FfiEntity::from(entity))
 }

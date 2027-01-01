@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
 use glam::{BVec3, Quat, Vec3};
@@ -28,7 +29,7 @@ fn make_app() -> App {
 }
 
 fn make_transform(pos: Vec3) -> Transform3D {
-    Transform3D::identity().with_local_position(pos)
+    Transform3D::identity().with_local_position(pos.to_script())
 }
 
 fn make_global_transform(pos: Vec3) -> WorldTransform3D {
@@ -244,7 +245,7 @@ fn writeback_under_transform_only_parent_keeps_global_world_space() {
     };
 
     assert!(
-        (cg.position() - body_pos).length() < 1e-4,
+        (cg.position().to_glam() - body_pos).length() < 1e-4,
         "global should stay at the rapier body pose. global={:?} body={:?}",
         cg.position(),
         body_pos

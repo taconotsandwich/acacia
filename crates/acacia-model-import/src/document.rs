@@ -6,9 +6,11 @@
 //! set plus the campaign's material-extension surface; it deliberately holds no
 //! format-specific state.
 
-use acacia_core::{AssetId, FilterMode, MaterialPipelineKind, NodePose3D, TextureColorSpace, TextureWrapMode};
+use acacia_core::{
+    AssetId, FilterMode, MaterialPipelineKind, NodePose3D, Quaternion, TextureColorSpace, TextureWrapMode, Vector3,
+};
 use acacia_curve::{CurveInterpolation, CurveKey};
-use glam::{Mat4, Quat, Vec3};
+use glam::Mat4;
 
 /// The parsed contents of one model file, ready for emission.
 ///
@@ -419,9 +421,9 @@ pub struct ModelAnimation {
 #[derive(Debug, Clone)]
 pub struct ModelBoneTrack {
     pub bone_index: u16,
-    pub translations: Vec<CurveKey<Vec3>>,
-    pub rotations: Vec<CurveKey<Quat>>,
-    pub scales: Vec<CurveKey<Vec3>>,
+    pub translations: Vec<CurveKey<Vector3>>,
+    pub rotations: Vec<CurveKey<Quaternion>>,
+    pub scales: Vec<CurveKey<Vector3>>,
     pub interpolation: CurveInterpolation,
 }
 

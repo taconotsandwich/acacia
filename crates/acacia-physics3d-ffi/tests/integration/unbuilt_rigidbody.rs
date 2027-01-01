@@ -1,7 +1,7 @@
 //! The rigidbody entry points before a sync builds the body, and on entities
 //! that have no rigidbody.
 
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Vector3};
 use acacia_ecs::transform3d::Transform3D;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
@@ -347,7 +347,7 @@ fn mass_and_center_of_mass_come_from_the_components_before_the_body_is_built() {
     let plain = spawn(&mut world, Rigidbody3D::default());
     let heavy = spawn(&mut world, Rigidbody3D::default().with_mass_override(Some(4.0)));
     let mut transform = Transform3D::default();
-    transform.set_local_position(Vec3::new(1.0, 2.0, 3.0));
+    transform.set_local_position(Vector3::new(1.0, 2.0, 3.0));
     world.add_component(Entity::from(heavy), transform);
     enter_world(&mut world, |_| {
         assert_eq!(mass(plain), 1.0);

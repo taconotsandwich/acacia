@@ -4,6 +4,7 @@ use crate::retarget::{
     BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace,
     RetargetMapDescriptor, RetargetMapLoader, RetargetTranslation, UnmappedBonePolicy,
 };
+use acacia_core::engine::ToScript;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Quat;
 
@@ -112,7 +113,7 @@ fn retarget_goal_chain_the_level_omits_reaches_its_goal() {
             bone_index: bone,
             translations: Curve::new(Vec::new(), CurveInterpolation::Linear),
             rotations: Curve::new(
-                vec![CurveKey::new(0.0, Quat::from_rotation_z(angle))],
+                vec![CurveKey::new(0.0, Quat::from_rotation_z(angle).to_script())],
                 CurveInterpolation::Linear,
             ),
             scales: Curve::new(Vec::new(), CurveInterpolation::Linear),

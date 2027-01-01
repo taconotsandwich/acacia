@@ -1,7 +1,8 @@
+use acacia_core::engine::ToScript;
 use std::collections::BTreeMap;
 
 use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType};
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, Quaternion, Vector2, Vector3, Vector4};
 use acacia_editor_protocol::EditorHostValue;
 use acacia_node::SerializedReferenceTable;
 use acacia_value::Value;
@@ -57,10 +58,19 @@ fn property_value_from_toml(
         ),
         FieldType::F64 => property_canonical_value(Value::Float(toml_number(value).unwrap_or(0.0)), None),
         FieldType::String => property_canonical_value(Value::String(value.as_str().unwrap_or_default().into()), None),
-        FieldType::Vec2 => property_canonical_value(Value::Vec2(toml_vec2(value).unwrap_or(Vec2::ZERO)), None),
-        FieldType::Vec3 => property_canonical_value(Value::Vec3(toml_vec3(value).unwrap_or(Vec3::ZERO)), None),
-        FieldType::Vec4 => property_canonical_value(Value::Vec4(toml_vec4(value).unwrap_or(Vec4::ZERO)), None),
-        FieldType::Quat => property_canonical_value(Value::Quat(toml_quat(value).unwrap_or(Quat::IDENTITY)), None),
+        FieldType::Vec2 => {
+            property_canonical_value(Value::Vec2(toml_vec2(value).unwrap_or(Vec2::ZERO).to_script()), None)
+        }
+        FieldType::Vec3 => {
+            property_canonical_value(Value::Vec3(toml_vec3(value).unwrap_or(Vec3::ZERO).to_script()), None)
+        }
+        FieldType::Vec4 => {
+            property_canonical_value(Value::Vec4(toml_vec4(value).unwrap_or(Vec4::ZERO).to_script()), None)
+        }
+        FieldType::Quat => property_canonical_value(
+            Value::Quat(toml_quat(value).unwrap_or(Quat::IDENTITY).to_script()),
+            None,
+        ),
         FieldType::Color => property_canonical_value(Value::Color(toml_color(value).unwrap_or(Color::BLACK)), None),
         FieldType::Enum { .. } => property_enum_value(&format_component_value(ty, value)),
         FieldType::AssetRef { asset_type } => property_canonical_value(
@@ -136,10 +146,19 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
         ),
         FieldType::F64 => property_canonical_value(Value::Float(value.as_f64().unwrap_or(0.0)), None),
         FieldType::String => property_canonical_value(Value::String(value.as_str().unwrap_or_default().into()), None),
-        FieldType::Vec2 => property_canonical_value(Value::Vec2(json_vec2(value).unwrap_or(Vec2::ZERO)), None),
-        FieldType::Vec3 => property_canonical_value(Value::Vec3(json_vec3(value).unwrap_or(Vec3::ZERO)), None),
-        FieldType::Vec4 => property_canonical_value(Value::Vec4(json_vec4(value).unwrap_or(Vec4::ZERO)), None),
-        FieldType::Quat => property_canonical_value(Value::Quat(json_quat(value).unwrap_or(Quat::IDENTITY)), None),
+        FieldType::Vec2 => {
+            property_canonical_value(Value::Vec2(json_vec2(value).unwrap_or(Vec2::ZERO).to_script()), None)
+        }
+        FieldType::Vec3 => {
+            property_canonical_value(Value::Vec3(json_vec3(value).unwrap_or(Vec3::ZERO).to_script()), None)
+        }
+        FieldType::Vec4 => {
+            property_canonical_value(Value::Vec4(json_vec4(value).unwrap_or(Vec4::ZERO).to_script()), None)
+        }
+        FieldType::Quat => property_canonical_value(
+            Value::Quat(json_quat(value).unwrap_or(Quat::IDENTITY).to_script()),
+            None,
+        ),
         FieldType::Color => property_canonical_value(Value::Color(json_color(value).unwrap_or(Color::BLACK)), None),
         FieldType::Enum { .. } => property_enum_value(&format_component_json(ty, value)),
         FieldType::AssetRef { asset_type } => property_canonical_value(
@@ -189,10 +208,10 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
         | FieldType::U32 => property_canonical_value(Value::Int(0), None),
         FieldType::U64 => property_uint_value(0),
         FieldType::F32 | FieldType::F64 => property_canonical_value(Value::Float(0.0), None),
-        FieldType::Vec2 => property_canonical_value(Value::Vec2(Vec2::ZERO), None),
-        FieldType::Vec3 => property_canonical_value(Value::Vec3(Vec3::ZERO), None),
-        FieldType::Vec4 => property_canonical_value(Value::Vec4(Vec4::ZERO), None),
-        FieldType::Quat => property_canonical_value(Value::Quat(Quat::IDENTITY), None),
+        FieldType::Vec2 => property_canonical_value(Value::Vec2(Vector2::ZERO), None),
+        FieldType::Vec3 => property_canonical_value(Value::Vec3(Vector3::ZERO), None),
+        FieldType::Vec4 => property_canonical_value(Value::Vec4(Vector4::ZERO), None),
+        FieldType::Quat => property_canonical_value(Value::Quat(Quaternion::IDENTITY), None),
         FieldType::Color => property_canonical_value(Value::Color(Color::BLACK), None),
         FieldType::String => property_canonical_value(Value::String(String::new()), None),
         FieldType::Enum { variants, .. } => {

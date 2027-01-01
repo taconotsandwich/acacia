@@ -3,10 +3,10 @@
 //! checked-in fixture byte for byte.
 
 use super::*;
-use crate::graph::descriptor::DescriptorCompileError;
-use crate::graph::descriptor::compile_descriptor;
+use crate::graph::descriptor::{DescriptorCompileError, compile_descriptor};
 use crate::graph::node::GraphNode;
 use acacia_animation_core::AnimationParameterKind;
+use acacia_core::Vector3;
 
 const FIXTURE: &[u8] = include_bytes!("../../../../../tests/fixtures/animation-graph-motion-match.bin");
 
@@ -20,9 +20,14 @@ fn steering_graph() -> AnimationGraphDescriptor {
                 1,
                 "desiredVelocity",
                 AnimationParameterKind::Vec3,
-                Value::Vec3(Vec3::new(0.0, 0.0, 1.5)),
+                Value::Vec3(Vector3::new(0.0, 0.0, 1.5)),
             ),
-            parameter(2, "desiredFacing", AnimationParameterKind::Vec3, Value::Vec3(Vec3::X)),
+            parameter(
+                2,
+                "desiredFacing",
+                AnimationParameterKind::Vec3,
+                Value::Vec3(Vector3::UNIT_X),
+            ),
         ],
         slots: Vec::new(),
         nodes: vec![AnimationNodeDescriptor::MotionMatch {

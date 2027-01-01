@@ -1,6 +1,7 @@
 //! Reads one animator into the form an inspector shows.
 
 use acacia_core::AssetId;
+use acacia_core::engine::ToScript;
 use acacia_core::playback::{PlaybackContribution, PlaybackEntry, PlaybackHandle, PlaybackPhase, PlaybackRow};
 use acacia_loader::AssetServer;
 use acacia_value::Value;
@@ -514,7 +515,7 @@ fn parameter_values(layout: &ParameterLayout, values: &AnimationParameters) -> V
         parameter_layout_vec3_names(layout),
         animation_parameters_vec3s(values),
         AnimationParameterKind::Vec3,
-        Value::Vec3,
+        |v: glam::Vec3| Value::Vec3(v.to_script()),
     );
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out

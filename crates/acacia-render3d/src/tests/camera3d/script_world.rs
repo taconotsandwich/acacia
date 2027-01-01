@@ -1,4 +1,5 @@
-use acacia_core::AssetId;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Vector3};
 use acacia_ecs::Transform3D;
 use acacia_gpu::TexturePool;
 use acacia_render::camera::{CameraRenderType, ExposureMode};
@@ -59,10 +60,10 @@ fn camera3d_aspect_orthographic_size_renderer_and_screen_math_round_trip() {
     assert!((ortho.orthographic_size() - 8.0).abs() < 1e-6);
 
     let transform = Transform3D::identity()
-        .with_local_position(Vec3::new(3.0, 1.0, -2.0))
-        .with_local_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_4))
+        .with_local_position(Vector3::new(3.0, 1.0, -2.0))
+        .with_local_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_4).to_script())
         .to_world();
-    let target = transform.position() + (transform.rotation() * Vec3::Z) * 10.0 + Vec3::Y * 1.5;
+    let target = (transform.position().to_glam() + (transform.rotation().to_glam() * Vec3::Z) * 10.0) + Vec3::Y * 1.5;
     let screen = persp
         .world_to_screen_point(&transform, target, 1600.0, 900.0)
         .expect("projection succeeds");

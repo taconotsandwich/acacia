@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -30,7 +31,7 @@ impl LineViewUniform {
     fn from_camera(camera: &Camera3D, transform: &WorldTransform3D) -> Self {
         Self {
             view_projection: (camera.projection_matrix() * camera.view_matrix(transform)).to_cols_array_2d(),
-            camera_position: transform.position().extend(1.0).into(),
+            camera_position: transform.position().to_glam().extend(1.0).into(),
         }
     }
 }

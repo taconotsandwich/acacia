@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_core::Vector3;
 
 use crate::GizmosPlugin;
 
@@ -63,7 +64,7 @@ fn plugin_collects_3d_renderer_components() {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(2.0, 0.0, 0.0))
+            .with_local_position(Vector3::new(2.0, 0.0, 0.0))
             .to_world(),
     );
     app.world.add_component(

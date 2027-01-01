@@ -1,7 +1,7 @@
 use super::*;
 use crate::routes::api;
+use acacia_core::Vector2;
 use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
-use glam::Vec2;
 
 fn request(api: &str, fields: Value) -> EditorHostRequest {
     let mut request = EditorHostRequest::new(api);
@@ -18,13 +18,13 @@ fn value(response: EditorHostResponse) -> Value {
 
 fn line() -> Vec<SplinePoint2D> {
     let start = SplinePoint2D {
-        position: Vec2::ZERO,
-        out_tangent: Vec2::Y,
+        position: Vector2::ZERO,
+        out_tangent: Vector2::UNIT_Y,
         mode: SplineTangentMode::Broken,
         ..SplinePoint2D::default()
     };
     let end = SplinePoint2D {
-        position: Vec2::X,
+        position: Vector2::UNIT_X,
         ..SplinePoint2D::default()
     };
     vec![start, end]

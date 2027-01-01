@@ -120,7 +120,7 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
         };
         let clip = TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            glam::Vec3::X,
+            acacia_core::Vector3::UNIT_X,
             1.,
             settings.clone(),
         )

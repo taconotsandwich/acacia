@@ -1,6 +1,7 @@
 //! A project with a tween open whose position target is bound to a node:
 //! the session the motion path tests drive.
 
+use acacia_core::engine::ToScript;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_tween::{TweenClip, TweenSettings, TweenTarget};
@@ -46,7 +47,13 @@ pub(crate) fn moving_to(to: Vec3, duration: f64, settings: TweenSettings) -> Fix
     let file = project
         .path()
         .join(&snapshot.assets.iter().find(|asset| asset.id == asset_id).unwrap().path);
-    let clip = TweenClip::to(TweenTarget::<Vec3>::named("position").unwrap(), to, duration, settings).unwrap();
+    let clip = TweenClip::to(
+        TweenTarget::<acacia_core::Vector3>::named("position").unwrap(),
+        to.to_script(),
+        duration,
+        settings,
+    )
+    .unwrap();
     assert!(session.tween_insert_clip(&asset_id, 0, 0.0, &clip).is_success());
     let key = session
         .snapshot()

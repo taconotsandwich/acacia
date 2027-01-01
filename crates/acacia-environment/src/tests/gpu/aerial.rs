@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_app::App;
@@ -27,7 +28,7 @@ fn camera(app: &mut App, gpu: &GpuDevice, altitude: f32, ortho: bool) -> (Mat4, 
     app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
     set_output(app, Some(entity), 1.0e-4);

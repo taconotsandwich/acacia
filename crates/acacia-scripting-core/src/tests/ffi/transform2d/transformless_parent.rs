@@ -11,10 +11,10 @@ mod transformless_parent_read_through_tests2d {
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::world::World;
     use acacia_ffi_abi::Out;
-    use glam::Vec2;
+    use acacia_core::Vector2;
 
     fn at(x: f32, y: f32) -> Transform2D {
-        Transform2D::identity().with_local_position(Vec2::new(x, y))
+        Transform2D::identity().with_local_position(Vector2::new(x, y))
     }
 
     /// A same-frame move of a 2D node above the transformless parent does not
@@ -59,9 +59,9 @@ mod transformless_parent_read_through_tests2d {
         .expect("no world is bound");
 
         assert_eq!(status, StatusCode::Ok);
-        let read = Vec2::new(read.x, read.y);
+        let read = Vector2::new(read.x, read.y);
         assert!(
-            read.abs_diff_eq(Vec2::new(3.0, 4.0), 1e-5),
+            read.to_glam().abs_diff_eq(Vector2::new(3.0, 4.0).to_glam(), 1e-5),
             "the child of a transformless parent reads its own local as world, got {read:?}"
         );
     }

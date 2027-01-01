@@ -171,7 +171,7 @@
 //! spins it about each axis of its own frame; the effect's authored angles
 //! and spins turn it about its `+Y`, which rolls a billboard and yaws a mesh.
 //! A 2D particle's rotation is an angle and its angular velocity a rate.
-//! Custom data is a `Vec4` per particle that scripts set and read; the
+//! Custom data is a `Vector4` per particle that scripts set and read; the
 //! simulation never changes it.
 //!
 //! Emitting into a `Stopped` system starts it without its own emission: the
@@ -221,7 +221,7 @@
 //!
 //! An effect declares named parameters (`[[parameters]]`, each a
 //! [`ParameterDecl`] with a `name` and a typed `default`: a float, int, bool,
-//! `Vec2`, `Vec3` or color). Any value can bind to one
+//! `Vector2`, `Vector3` or color). Any value can bind to one
 //! (`{ mode = "Binding", parameter = "name" }`). A system overrides
 //! parameters per instance; other systems playing the same effect keep the
 //! defaults.

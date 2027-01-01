@@ -1,6 +1,7 @@
 use super::reflection_assets::{cube, packed_probes, solid};
 use crate::lighting::direct::scene::{LitScene, configs, shader_library, wall_point};
 use crate::lighting::fixture::{fill_sky, reflection_sky as sky};
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, ReflectionProbe, ReflectionProbeInfluence};
@@ -33,14 +34,19 @@ fn check_reflections(gpu: &GpuDevice) {
             "{config}: a catalog-backed reflection probe lights the metal without a sky: {got:?}"
         );
         let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(probe).unwrap();
-        *global = acacia_ecs::engine::world_transform_3d(Vec3::X * 20.0, global.rotation(), global.scale());
+        *global = acacia_ecs::engine::world_transform_3d(
+            Vec3::X * 20.0,
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
+        );
         near(
             center(&mut scene),
             Vec3::ZERO,
             "moving the influence away removes its reflection",
         );
         let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(probe).unwrap();
-        *global = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, global.rotation(), global.scale());
+        *global =
+            acacia_ecs::engine::world_transform_3d(Vec3::ZERO, global.rotation().to_glam(), global.scale().to_glam());
         near(
             center(&mut scene),
             got,
@@ -111,7 +117,11 @@ fn check_blending(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<WorldTransform3D>(blue_entity)
             .unwrap();
-        *global = acacia_ecs::engine::world_transform_3d(point + Vec3::X * 1.5, global.rotation(), global.scale());
+        *global = acacia_ecs::engine::world_transform_3d(
+            point + Vec3::X * 1.5,
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
+        );
         for influence in [ReflectionProbeInfluence::Box, ReflectionProbeInfluence::Sphere] {
             let mut probe = scene
                 .world_mut()
@@ -168,7 +178,11 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
         );
         let entity = probes[0].entity;
         let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
-        *global = acacia_ecs::engine::world_transform_3d(Vec3::new(-3.0, 0.0, 0.0), global.rotation(), global.scale());
+        *global = acacia_ecs::engine::world_transform_3d(
+            Vec3::new(-3.0, 0.0, 0.0),
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
+        );
         {
             let mut probe = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
             probe.set_box_projection(false);
@@ -195,9 +209,9 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
         );
         let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
         *global = acacia_ecs::engine::world_transform_3d(
-            global.position(),
+            global.position().to_glam(),
             Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-            global.scale(),
+            global.scale().to_glam(),
         );
         let rotated = scene.render();
         near(
@@ -206,7 +220,8 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
             "rotating a cubic influence preserves world-oriented captured radiance",
         );
         let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
-        *global = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, global.rotation(), global.scale());
+        *global =
+            acacia_ecs::engine::world_transform_3d(Vec3::ZERO, global.rotation().to_glam(), global.scale().to_glam());
         assert!(acacia_loader::engine::handle_reload_with(
             &probes[0].handle,
             cube(4, &[[blue; 6], [Vec3::new(0.0, 4.0, 0.0); 6], [red; 6]])

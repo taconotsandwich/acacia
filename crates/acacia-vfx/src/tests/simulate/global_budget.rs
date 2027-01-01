@@ -40,16 +40,16 @@ fn every_backend_and_dimension_counts_without_a_transform() {
     register_budget_components(&mut world);
     let mut cpu_3d = TestCpuSystem::default();
     cpu_3d.emit(2);
-    cpu_3d.simulate_step(&effect, DT, Vec3::ZERO, Quat::IDENTITY);
+    cpu_3d.simulate_step(&effect, DT, Vector3::ZERO, Quaternion::IDENTITY);
     let mut cpu_2d = TestCpuSystem2D::default();
     cpu_2d.emit(3);
-    cpu_2d.simulate_step(&effect, DT, Vec2::ZERO, 0.0);
+    cpu_2d.simulate_step(&effect, DT, Vector2::ZERO, 0.0);
     let mut gpu_3d = TestGpuSystem::default();
     gpu_3d.emit(4);
-    gpu_3d.simulate_step(&effect, DT, Vec3::ZERO, Quat::IDENTITY);
+    gpu_3d.simulate_step(&effect, DT, Vector3::ZERO, Quaternion::IDENTITY);
     let mut gpu_2d = TestGpuSystem2D::default();
     gpu_2d.emit(5);
-    gpu_2d.simulate_step(&effect, DT, Vec2::ZERO, 0.0);
+    gpu_2d.simulate_step(&effect, DT, Vector2::ZERO, 0.0);
     let entity = world.spawn();
     world.add_component(entity, cpu_3d);
     world.add_component(entity, cpu_2d);
@@ -70,7 +70,7 @@ fn repeated_gpu_frames_cannot_spend_unreported_admissions() {
         world.insert_resource(VfxBudget::with_global_budget(100));
         let entity = world.spawn();
         world.add_component(entity, TestGpuSystem::from_ref(AssetRef::new(id)));
-        world.add_component(entity, fixture_transform(Vec3::ZERO));
+        world.add_component(entity, fixture_transform(Vector3::ZERO));
         let mut actual = 0;
         for frame in 1..=12 {
             begin_budget(&mut world);
@@ -138,7 +138,7 @@ keys = ["project://assets/child.acaciadata"]
         acacia_loader::engine::handle_error(&handle)
     );
     world.insert_resource(VfxBudget::with_global_budget(7));
-    let first = spawn_fixture(&mut world, id, Vec3::ZERO);
+    let first = spawn_fixture(&mut world, id, Vector3::ZERO);
     begin_budget(&mut world);
     run_simulate_fixture(&mut world);
     assert_eq!(fixture_emitter(&world, first).particle_count(), 2);
@@ -146,7 +146,7 @@ keys = ["project://assets/child.acaciadata"]
 
     world.set_component_enabled::<TestCpuSystem>(first, false);
     world.remove_component::<WorldTransform3D>(first);
-    let second = spawn_fixture(&mut world, id, Vec3::ZERO);
+    let second = spawn_fixture(&mut world, id, Vector3::ZERO);
     for _ in 0..3 {
         begin_budget(&mut world);
         assert_eq!(world.get_resource::<VfxBudget>().unwrap().frame_remaining(), 0);

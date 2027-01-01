@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::ToGlam;
 use acacia_mesh::Mesh;
 use acacia_render::sort_key::bias_order;
 
@@ -383,9 +384,9 @@ pub(super) fn collect_mesh_entity(
         };
     let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds(), input.transform);
     let model_matrix = Mat4::from_scale_rotation_translation(
-        input.transform.scale(),
-        input.transform.rotation(),
-        input.transform.position(),
+        input.transform.scale().to_glam(),
+        input.transform.rotation().to_glam(),
+        input.transform.position().to_glam(),
     );
     let moving = table.is_moving(slot);
     let incoming = if input.visible && !is_runtime && vertex_buffer_override.is_none() && dithers_lod(&prepared) {
@@ -504,9 +505,9 @@ pub(super) fn collect_skinned_entity(
     };
     live_skinned_entities.insert(input.entity);
     let model_matrix = Mat4::from_scale_rotation_translation(
-        input.transform.scale(),
-        input.transform.rotation(),
-        input.transform.position(),
+        input.transform.scale().to_glam(),
+        input.transform.rotation().to_glam(),
+        input.transform.position().to_glam(),
     );
     let previous_vertex_buffer = skinned_gpu_store.previous_vertices(input.entity);
     let moving = skinned_moving(table.is_moving(slot), previous_vertex_buffer.is_some());
@@ -586,7 +587,7 @@ pub(super) fn collect_billboard_entity(
         previous_vertex_buffer: None,
         moving,
         model_matrix,
-        bounds_center: transform.position(),
+        bounds_center: transform.position().to_glam(),
         bounds_radius: radius,
         slot,
         crossfade: false,

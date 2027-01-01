@@ -1,4 +1,5 @@
 use acacia_core::BodyType;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform3D;
 use acacia_physics_rapier::common::configure_joint_limits_and_motor;
 use acacia_physics_rapier::dim3::{body_type_to_rapier, interaction_groups, isometry_to_rapier, vec3_to_rapier};
@@ -78,7 +79,7 @@ pub fn build_rapier_body(rb: &Rigidbody3D, transform: &WorldTransform3D, config:
         BodyType::Static => RigidBodyBuilder::fixed(),
     };
 
-    let iso = isometry_to_rapier(transform.position(), transform.rotation());
+    let iso = isometry_to_rapier(transform.position().to_glam(), transform.rotation().to_glam());
     let mut body = builder
         .pose(iso)
         .gravity_scale(rb.gravity_scale())

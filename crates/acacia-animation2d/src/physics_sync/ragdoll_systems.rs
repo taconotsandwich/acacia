@@ -1,7 +1,7 @@
 //! Fixed-step 2D ragdoll preparation, kinematic body drive, and dynamic pose
 //! writeback systems coupled with `acacia-physics2d`.
 
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -208,8 +208,14 @@ fn place_bodies_2d(world: &mut World) {
         };
         let prev = mapping.clone();
         let _ = mapping.place_bodies(
-            world.get_component::<WorldTransform2D>(entity).map(|g| g.affine()),
-            |body| world.get_component::<WorldTransform2D>(body).map(|b| b.affine()),
+            world
+                .get_component::<WorldTransform2D>(entity)
+                .map(|g| g.to_matrix().to_glam()),
+            |body| {
+                world
+                    .get_component::<WorldTransform2D>(body)
+                    .map(|b| b.to_matrix().to_glam())
+            },
         );
         if mapping != prev
             && let Some(mut slot) = world.get_component_mut::<RagdollMapping2D>(entity)
@@ -254,7 +260,7 @@ fn build_control_plan_2d(
     let global = world
         .get_component::<WorldTransform2D>(entity)
         .ok_or(RagdollError2D::InvalidTransform("missing controller transform"))?;
-    let controller_affine = global.affine();
+    let controller_affine = global.to_matrix().to_glam();
     if !is_invertible_affine(controller_affine) {
         return Err(RagdollError2D::InvalidTransform("controller"));
     }
@@ -347,7 +353,11 @@ fn build_control_plan_2d(
                 })
                 .flatten();
             let (pos, angle) = simulated.unwrap_or((targets[row].target_pos, targets[row].target_angle));
-            Some(acacia_ecs::engine::world_transform_2d(pos, angle, body_global.scale()))
+            Some(acacia_ecs::engine::world_transform_2d(
+                pos,
+                angle,
+                body_global.scale().to_glam(),
+            ))
         } else {
             None
         };
@@ -384,13 +394,16 @@ fn reanchor_controller_2d(world: &mut World, plan: &ControlPlan2D) {
     let Some(global) = world.get_component::<WorldTransform2D>(entity).map(|g| *g) else {
         return;
     };
-    let global_affine = global.affine();
+    let global_affine = global.to_matrix().to_glam();
     if !is_invertible_affine(global_affine) {
         return;
     }
     let local_shift = global_affine.inverse().transform_vector2(plan.shift);
-    let moved_global =
-        acacia_ecs::engine::world_transform_2d(global.position() + plan.shift, global.rotation(), global.scale());
+    let moved_global = acacia_ecs::engine::world_transform_2d(
+        global.position().to_glam() + plan.shift,
+        global.rotation(),
+        global.scale().to_glam(),
+    );
     let parent_world = parent_world_2d(world, entity);
     if let Some(mut local) = world.get_component_mut::<Transform2D>(entity) {
         let mut updated = *local;
@@ -494,7 +507,7 @@ pub fn animation_drive_physics_2d(
             .body_targets_into(
                 &skeleton,
                 animator.pose(),
-                global.affine(),
+                global.to_matrix().to_glam(),
                 mapping.blend_weight(),
                 &mut scratch.targets,
             )
@@ -570,7 +583,7 @@ pub fn animation_blend_physics_2d(
             &skeleton,
             &scratch.animated_locals,
             animator.pose(),
-            global.affine(),
+            global.to_matrix().to_glam(),
             &scratch.targets,
             |body| {
                 let &(BodyType::Dynamic, world_id) = body_info.get(&body)? else {

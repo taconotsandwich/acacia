@@ -1,5 +1,6 @@
 //! Unit and fixed-step coupling tests for [`RagdollMapping2D`].
 
+use acacia_core::engine::ToGlam;
 use std::any::Any;
 use std::collections::HashMap;
 use std::f32::consts::FRAC_PI_2;
@@ -8,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use acacia_animation_core::{AnimationUpdateMode, RagdollPhase};
 use acacia_app::App;
 use acacia_binary::{Table, Value};
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Vector2};
 use acacia_ecs::change_detection::ChangeReader;
 use acacia_ecs::component::MapEntities;
 use acacia_ecs::{Active, Changed, FixedTimestep, FrameExecution, Phase, Transform2D, World, WorldTransform2D};
@@ -413,7 +414,7 @@ fn ragdoll_2d_animated_kinematic_to_dynamic_handoff_and_blend_back_recovery() {
         .add_component(hand_body, Rigidbody2D::default().with_body_type(BodyType::Kinematic));
     app.world.add_component(
         hand_body,
-        Transform2D::identity().with_local_position(Vec2::new(10.0, 0.0)),
+        Transform2D::identity().with_local_position(Vector2::new(10.0, 0.0)),
     );
     app.world.add_component(
         hand_body,
@@ -512,7 +513,7 @@ fn ragdoll_2d_animated_kinematic_to_dynamic_handoff_and_blend_back_recovery() {
             .unwrap()
             .position();
         assert!(
-            (ctrl_pos - Vec2::new(5.0, -3.0)).length() < 1e-3,
+            (ctrl_pos.to_glam() - Vec2::new(5.0, -3.0)).length() < 1e-3,
             "ctrl_pos={ctrl_pos:?}"
         );
     }

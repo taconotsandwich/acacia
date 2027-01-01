@@ -11,6 +11,7 @@
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases};
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_light2d::frame_prep::SHADOW_LIGHT_SOFT_CAP;
 use acacia_light2d::shadow::ShadowLightSlot;
@@ -94,7 +95,7 @@ impl Game {
 
     fn place(&mut self, position: Vec2) -> Entity {
         let entity = self.app.world.spawn();
-        let transform = Transform2D::identity().with_local_position(position);
+        let transform = Transform2D::identity().with_local_position(position.to_script());
         self.app.world.insert(entity, transform);
         self.app.world.insert(entity, transform.to_world());
         entity
@@ -116,7 +117,7 @@ impl Game {
                 .get_component_mut::<Transform2D>(entity)
                 .expect("an entity keeps its transform");
             let position = transform.local_position();
-            transform.set_local_position(position + STEP);
+            transform.set_local_position((position.to_glam() + STEP).to_script());
         }
     }
 
@@ -128,7 +129,7 @@ impl Game {
             let placed = world
                 .get_component::<WorldTransform2D>(entity)
                 .expect("an entity keeps its place in the world");
-            assert_eq!(placed.position(), self.position(entity));
+            assert_eq!(placed.position(), self.position(entity).to_script());
         }
         let prepared = world.resource::<ShadowPreparedFrame>();
         assert_eq!(prepared.light_entities, lights);
@@ -152,6 +153,7 @@ impl Game {
             .get_component::<Transform2D>(entity)
             .expect("an entity keeps its transform")
             .local_position()
+            .to_glam()
     }
 
     /// Empty the prepared frame, so that what it holds next is the work of

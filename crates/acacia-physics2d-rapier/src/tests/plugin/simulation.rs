@@ -301,7 +301,7 @@ fn physics_step_does_not_see_in_frame_spawns() {
         let e = commands.spawn_empty();
         commands.insert(e, Rigidbody2D::default());
         commands.insert(e, circle(0.5));
-        commands.insert(e, Transform2D::identity().with_local_position(Vec2::new(0.0, 10.0)));
+        commands.insert(e, Transform2D::identity().with_local_position(Vector2::new(0.0, 10.0)));
         commands.insert(
             e,
             acacia_ecs::engine::world_transform_2d(Vec2::new(0.0, 10.0), 0.0, Vec2::ONE),
@@ -491,7 +491,7 @@ fn teleport_transform_2d_resets_interpolation_and_physics_body() {
     let dest_pos = Vec2::new(80.0, 40.0);
     let dest_rot = std::f32::consts::FRAC_PI_2;
     let dest = Transform2D::identity()
-        .with_local_position(dest_pos)
+        .with_local_position(dest_pos.to_script())
         .with_local_rotation(dest_rot);
     app.world.teleport_transform_2d(body, dest).unwrap();
 
@@ -503,7 +503,7 @@ fn teleport_transform_2d_resets_interpolation_and_physics_body() {
     let current = *app.world.get_component::<WorldTransform2D>(body).unwrap();
     let visual = visual_world_transform_2d(&app.world, body, &current, 0.5);
     assert!(
-        (visual.position() - dest_pos).length() < 1e-4,
+        (visual.position().to_glam() - dest_pos).length() < 1e-4,
         "visual pose at alpha=0.5 must sit at destination, not interpolate from {pre_teleport_prev:?}: got {:?}",
         visual.position()
     );
@@ -513,7 +513,7 @@ fn teleport_transform_2d_resets_interpolation_and_physics_body() {
     let child_current = *app.world.get_component::<WorldTransform2D>(child).unwrap();
     let child_visual = visual_world_transform_2d(&app.world, child, &child_current, 0.5);
     assert!(
-        (child_visual.position() - Vec2::new(80.0, 42.0)).length() < 1e-4,
+        (child_visual.position().to_glam() - Vec2::new(80.0, 42.0)).length() < 1e-4,
         "child visual pose must land on (80, 42), got {:?}",
         child_visual.position()
     );

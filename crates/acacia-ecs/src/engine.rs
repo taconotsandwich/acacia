@@ -1,5 +1,6 @@
 //! Cross-crate engine helpers and seal supertraits for `acacia-ecs`.
 
+use acacia_core::engine::ToScript;
 use alloc::vec::Vec;
 
 use acacia_core::{ComponentTypeId, Entity};
@@ -45,15 +46,15 @@ pub fn register_tags(world: &mut World) -> acacia_core::ComponentTypeId {
 /// Construct a [`WorldTransform2D`] from world-space components.
 #[cfg(feature = "dimension-2d")]
 #[inline]
-pub const fn world_transform_2d(position: Vec2, rotation: f32, scale: Vec2) -> WorldTransform2D {
-    WorldTransform2D::from_parts(position, rotation, scale)
+pub fn world_transform_2d(position: Vec2, rotation: f32, scale: Vec2) -> WorldTransform2D {
+    WorldTransform2D::from_parts(position.to_script(), rotation, scale.to_script())
 }
 
 /// Construct a [`WorldTransform3D`] from world-space components.
 #[cfg(feature = "dimension-3d")]
 #[inline]
-pub const fn world_transform_3d(position: Vec3, rotation: Quat, scale: Vec3) -> WorldTransform3D {
-    WorldTransform3D::from_parts(position, rotation, scale)
+pub fn world_transform_3d(position: Vec3, rotation: Quat, scale: Vec3) -> WorldTransform3D {
+    WorldTransform3D::from_parts(position.to_script(), rotation.to_script(), scale.to_script())
 }
 
 /// Whether `entity`'s local transform or parent changed since world transforms

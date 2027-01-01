@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 
 #[test]
 fn native_cut_suppresses_only_its_views_object_motion() {
@@ -22,9 +23,9 @@ fn check_cut_motion(gpu: &GpuDevice) {
     second_camera.set_priority(second_camera.priority() + 1);
     let base = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
     let pose = acacia_ecs::engine::world_transform_3d(
-        base.position() + Vec3::new(SIZE as f32, 0.0, 0.0),
-        base.rotation(),
-        base.scale(),
+        base.position().to_glam() + Vec3::new(SIZE as f32, 0.0, 0.0),
+        base.rotation().to_glam(),
+        base.scale().to_glam(),
     );
     app.world.add_component(second, second_camera);
     app.world.add_component(second, pose);
@@ -58,7 +59,11 @@ fn check_cut_motion(gpu: &GpuDevice) {
     render_probed(&mut app, &target, gpu);
     for &entity in &moving {
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() + Vec3::X * 4.0,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
     }
     app.world
         .resource_mut::<acacia_render::ViewHistoryStore>()
@@ -82,7 +87,11 @@ fn check_cut_motion(gpu: &GpuDevice) {
     }
     for &entity in &moving {
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() + Vec3::X * 4.0,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
     }
     let (_, ordinary) = render_probed(&mut app, &target, gpu);
     for row in ROWS {

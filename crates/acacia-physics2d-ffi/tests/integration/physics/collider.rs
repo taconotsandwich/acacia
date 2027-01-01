@@ -1,7 +1,7 @@
 //! `Collider2D` properties and shapes through the collider exports, in both
 //! the immediate and the deferred path.
 
-use acacia_core::{CombineMode, Entity};
+use acacia_core::{CombineMode, Entity, Vector2};
 use acacia_ecs::{CollisionFilter, World};
 use acacia_ffi_abi::Out;
 use acacia_physics2d::{Collider2D, ColliderShape2D};
@@ -29,7 +29,7 @@ pub(super) fn shape(kind: FfiColliderShapeKind2D) -> FfiColliderShape2D {
         pad2: 0,
         radius: 0.0,
         half_height: 0.0,
-        half_extents: Vec2::ZERO,
+        half_extents: Vector2::ZERO,
     }
 }
 
@@ -96,7 +96,7 @@ fn props() -> FfiColliderProps2D {
     FfiColliderProps2D {
         collision_membership: 0x8000_0002,
         collision_mask: 0x8000_0004,
-        offset: Vec2::new(1.0, -2.0),
+        offset: Vector2::new(1.0, -2.0),
         friction: 0.3,
         restitution: 0.8,
         density: 3.0,
@@ -166,7 +166,7 @@ fn collider_shape_round_trips_every_kind() {
         (circle(2.0), &[], ColliderShape2D::Circle { radius: 2.0 }),
         (
             FfiColliderShape2D {
-                half_extents: Vec2::new(0.5, 1.5),
+                half_extents: Vector2::new(0.5, 1.5),
                 ..shape(FfiColliderShapeKind2D::BOX)
             },
             &[],
@@ -352,9 +352,9 @@ fn collider_shape_rejects_invalid_scalars_and_kinds_and_changes_nothing() {
     let cases = [
         ("circle radius", circle(0.0)),
         ("circle radius", circle(f32::NAN)),
-        ("box half extents", rect(Vec2::new(1.0, 0.0))),
-        ("box half extents", rect(Vec2::new(-1.0, 1.0))),
-        ("box half extents", rect(Vec2::new(f32::INFINITY, 1.0))),
+        ("box half extents", rect(Vector2::new(1.0, 0.0))),
+        ("box half extents", rect(Vector2::new(-1.0, 1.0))),
+        ("box half extents", rect(Vector2::new(f32::INFINITY, 1.0))),
         ("capsule half height", capsule(-0.5, 1.0)),
         ("capsule radius", capsule(1.0, 0.0)),
         ("collider shape kind", shape(FfiColliderShapeKind2D(5))),
@@ -414,7 +414,7 @@ fn deferred_collider_shape_2d_reads_through_and_flushes() {
         begin_script_overlay();
 
         let bx = FfiColliderShape2D {
-            half_extents: Vec2::new(3.0, 4.0),
+            half_extents: Vector2::new(3.0, 4.0),
             ..shape(FfiColliderShapeKind2D::BOX)
         };
         assert_eq!(set_shape(entity, &bx, &[]), StatusCode::Ok);

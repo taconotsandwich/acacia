@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_core::engine::ToScript;
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_ecs::{Borrow, Transform3D, World, WorldTransform3D};
 use acacia_node::NodePlugin;
@@ -9,7 +10,7 @@ use acacia_physics3d_rapier::{PhysicsPlugin3D, RapierBackend3D};
 use glam::{Quat, Vec3};
 
 fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
-    world.insert(entity, Transform3D::identity().with_local_position(pos));
+    world.insert(entity, Transform3D::identity().with_local_position(pos.to_script()));
     world.insert(
         entity,
         acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE),

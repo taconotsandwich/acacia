@@ -1,9 +1,10 @@
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, Time};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Quaternion, Vector3};
 use acacia_ecs::FixedTimestep;
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
@@ -12,7 +13,7 @@ use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation3d::{NavMeshSource3D, NavigationPlugin3D, NavigationSettings3D, NavigationWorld3D};
-use glam::{Affine3A, IVec3, Quat, Vec3};
+use glam::{Affine3A, IVec3, Vec3};
 
 use crate::{
     CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
@@ -103,9 +104,9 @@ fn spawn_tilemap(world: &mut World, position: Vec3, tiles: Vec<TileDef3D>, cells
     world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     entity

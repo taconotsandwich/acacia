@@ -70,13 +70,13 @@ scale = [1.0, 1.0, 1.0]
         assert_eq!(parent(0xc002), Some(node(0xc001)));
         assert_eq!(parent(0xc003), Some(node(0xc002)));
         assert_eq!(parent(0xc004), Some(node(0xc001)));
-        assert_eq!(position_2d(0xc002), Some(Vec2::new(4.0, 5.0)));
-        assert_eq!(position_2d(0xc003), Some(Vec2::new(5.0, 5.0)));
+        assert_eq!(position_2d(0xc002), Some(Vec2::new(4.0, 5.0)).to_script());
+        assert_eq!(position_2d(0xc003), Some(Vec2::new(5.0, 5.0)).to_script());
         assert_eq!(
             world
                 .get_component::<WorldTransform3D>(node(0xc004))
                 .map(|global| global.position()),
-            Some(Vec3::new(1.0, 2.0, 3.0))
+            Some(Vec3::new(1.0, 2.0, 3.0)).to_script()
         );
     };
 

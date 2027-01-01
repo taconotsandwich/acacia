@@ -10,6 +10,7 @@
 //! where cells are: [`Tilemap3D::tile_to_local`] is the cell centre whatever
 //! the anchor, like `Tilemap2D` and Godot.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{Affine3A, IVec2, IVec3, Vec2, Vec3};
 
@@ -21,7 +22,11 @@ use acacia_tilemap_core::engine::{GridKind, GridLayout, MAX_NEIGHBORS, Stagger};
 const MAX_NEIGHBORS_3D: usize = MAX_NEIGHBORS + 2;
 
 pub(super) fn world_from_local(transform: &WorldTransform3D) -> Affine3A {
-    Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
+    Affine3A::from_scale_rotation_translation(
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    )
 }
 
 impl Tilemap3D {

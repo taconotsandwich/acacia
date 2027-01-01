@@ -4,6 +4,7 @@
 //! one shelf-packed atlas implementation, change-stamp caching, aspect-preserving
 //! downscale, and full-atlas handling.
 
+use acacia_core::engine::ToGlam;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::TextureRef;
@@ -330,8 +331,8 @@ fn collect_requests_into(world: &World, requests: &mut Vec<LightCookieRequest>) 
         if light.bake_mode() != LightBakeMode::Baked && !light.cookie().is_nil() {
             requests.push(LightCookieRequest::Directional {
                 entity,
-                origin: transform.position(),
-                rotation: transform.rotation(),
+                origin: transform.position().to_glam(),
+                rotation: transform.rotation().to_glam(),
                 cookie: light.cookie(),
                 cookie_size: light.cookie_size(),
             });
@@ -341,7 +342,7 @@ fn collect_requests_into(world: &World, requests: &mut Vec<LightCookieRequest>) 
         if light.bake_mode() != LightBakeMode::Baked && (!light.cookie().is_nil() || !light.ies_profile().is_nil()) {
             requests.push(LightCookieRequest::Point {
                 entity,
-                rotation: transform.rotation(),
+                rotation: transform.rotation().to_glam(),
                 cookie: light.cookie(),
                 ies_profile: light.ies_profile(),
             });
@@ -351,8 +352,8 @@ fn collect_requests_into(world: &World, requests: &mut Vec<LightCookieRequest>) 
         if light.bake_mode() != LightBakeMode::Baked && (!light.cookie().is_nil() || !light.ies_profile().is_nil()) {
             requests.push(LightCookieRequest::Spot {
                 entity,
-                origin: transform.position(),
-                rotation: transform.rotation(),
+                origin: transform.position().to_glam(),
+                rotation: transform.rotation().to_glam(),
                 outer_angle: light.outer_angle(),
                 cookie: light.cookie(),
                 ies_profile: light.ies_profile(),
@@ -363,8 +364,8 @@ fn collect_requests_into(world: &World, requests: &mut Vec<LightCookieRequest>) 
         if light.bake_mode() != LightBakeMode::Baked && !light.cookie().is_nil() {
             requests.push(LightCookieRequest::Rect {
                 entity,
-                origin: transform.position(),
-                rotation: transform.rotation(),
+                origin: transform.position().to_glam(),
+                rotation: transform.rotation().to_glam(),
                 size: light.size(),
                 cookie: light.cookie(),
             });

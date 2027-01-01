@@ -1,16 +1,18 @@
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_gizmos::GizmoCameraView;
 use acacia_rendering_editor::viewport::camera::perspective_pose;
-use glam::{Quat, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
 use super::{mesh_triangles, ray_aabb_world};
 use crate::world_view::camera::{camera_of, view_projection};
 
 fn at(position: Vec3) -> WorldTransform3D {
     acacia_ecs::Transform3D::identity()
-        .with_local_position(position)
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(position.to_script())
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::ONE)
         .to_world()
 }
 
@@ -32,7 +34,7 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
     let (eye, projection, lens) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
     let view_proj = view_projection(&eye, projection, lens);
     let camera = GizmoCameraView::from_view_proj(
-        eye.position(),
+        eye.position().to_glam(),
         Vec3::Z,
         Vec3::Y,
         view_proj,

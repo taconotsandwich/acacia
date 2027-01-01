@@ -3,14 +3,12 @@ use std::sync::Arc;
 #[cfg(all(test, feature = "runtime-render"))]
 use acacia_core::playback::PlaybackContribution;
 use acacia_core::playback::{PlaybackHandle, PlaybackResult};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
 
-use crate::clip::AnimationClip3D;
-use crate::clip::AnimationClip3DLoader;
-use crate::clip::BoneTrack;
+use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack};
 use crate::components::{Animator3D, PoseOutput};
 use crate::graph::descriptor::*;
 use crate::graph::node::AnimationGraph3D;
@@ -60,8 +58,8 @@ pub(in crate::systems) fn ramp(server: &mut AssetServer, duration: f32, loop_mod
         bone_index: 0,
         translations: Curve::new(
             vec![
-                CurveKey::new(0.0, Vec3::new(0.0, height, 0.0)),
-                CurveKey::new(duration, Vec3::new(duration, height, 0.0)),
+                CurveKey::new(0.0, Vector3::new(0.0, height, 0.0)),
+                CurveKey::new(duration, Vector3::new(duration, height, 0.0)),
             ],
             CurveInterpolation::Linear,
         ),

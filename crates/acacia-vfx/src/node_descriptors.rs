@@ -77,7 +77,7 @@ fn emitter_fields() -> Vec<desc::FieldDescriptor> {
                 element: Box::new(desc::FieldType::Table {
                     fields: vec![
                         field("name", "Name", desc::FieldType::String),
-                        enum_field!("type", "Type", &["Float", "Int", "Bool", "Vec2", "Vec3", "Color"]),
+                        enum_field!("type", "Type", &["Float", "Int", "Bool", "Vector2", "Vector3", "Color"]),
                         field("value", "Value", desc::FieldType::Vec4),
                     ],
                 }),

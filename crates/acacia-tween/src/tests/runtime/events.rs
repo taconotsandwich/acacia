@@ -19,7 +19,7 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
     let handle = crate::engine::clip_play(
         &TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            glam::Vec3::ONE,
+            acacia_core::Vector3::ONE,
             1.,
             Default::default(),
         )
@@ -47,12 +47,12 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
             );
             assert_eq!(
                 world.get_component::<Transform3D>(entity).unwrap().local_position(),
-                glam::Vec3::ZERO
+                acacia_core::Vector3::ZERO
             );
             assert!(playback.evaluate(world, &mut runtime.outputs, 1., false).unwrap());
             assert_eq!(
                 world.get_component::<Transform3D>(entity).unwrap().local_position(),
-                glam::Vec3::ONE
+                acacia_core::Vector3::ONE
             );
             assert_eq!(lease.snapshot(), terminal);
             runtime.retire(world, lease.id, TweenOutcome::Completed);

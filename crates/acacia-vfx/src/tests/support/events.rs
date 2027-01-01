@@ -1,8 +1,7 @@
 use crate::ParticleDimension;
 use crate::events::kit::ParticleEvents;
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::Event;
-use glam::Vec3;
 
 /// Emitted when a particle reaches the end of its lifetime and is removed.
 ///
@@ -18,9 +17,9 @@ pub struct TestDeathEvent {
     /// Which kind of emitter it is.
     pub dimension: ParticleDimension,
     /// World-space position of the particle at death.
-    pub position: Vec3,
+    pub position: Vector3,
     /// World-space velocity of the particle at death.
-    pub velocity: Vec3,
+    pub velocity: Vector3,
     /// The particle's total lifetime in seconds.
     pub lifetime: f32,
 }
@@ -29,7 +28,7 @@ impl Event for TestDeathEvent {}
 
 impl TestDeathEvent {
     /// A death at `position`; the step names the emitter afterwards.
-    pub(crate) fn new(position: Vec3, velocity: Vec3, lifetime: f32) -> Self {
+    pub(crate) fn new(position: Vector3, velocity: Vector3, lifetime: f32) -> Self {
         Self {
             emitter: Entity::PLACEHOLDER,
             dimension: ParticleDimension::D3,
@@ -53,9 +52,9 @@ pub struct TestCollisionEvent {
     /// Which kind of emitter it is.
     pub dimension: ParticleDimension,
     /// World-space contact point.
-    pub position: Vec3,
+    pub position: Vector3,
     /// World-space surface normal at the contact point.
-    pub normal: Vec3,
+    pub normal: Vector3,
     /// The entity the particle collided with, if known.
     pub collided_node: Option<Entity>,
 }
@@ -64,7 +63,7 @@ impl Event for TestCollisionEvent {}
 
 impl TestCollisionEvent {
     /// A contact at `position`; the step names the emitter afterwards.
-    pub(crate) fn new(position: Vec3, normal: Vec3, collided_node: Option<Entity>) -> Self {
+    pub(crate) fn new(position: Vector3, normal: Vector3, collided_node: Option<Entity>) -> Self {
         Self {
             emitter: Entity::PLACEHOLDER,
             dimension: ParticleDimension::D3,
@@ -105,19 +104,19 @@ impl ParticleEvents for TestEvents {
     type Collision = TestCollisionEvent;
     type Finished = TestFinishedEvent;
 
-    fn death(position: Vec3, velocity: Vec3, lifetime: f32) -> Self::Death {
+    fn death(position: Vector3, velocity: Vector3, lifetime: f32) -> Self::Death {
         TestDeathEvent::new(position, velocity, lifetime)
     }
 
-    fn collision(position: Vec3, normal: Vec3, collided: Option<Entity>) -> Self::Collision {
+    fn collision(position: Vector3, normal: Vector3, collided: Option<Entity>) -> Self::Collision {
         TestCollisionEvent::new(position, normal, collided)
     }
 
-    fn death_vectors(event: &Self::Death) -> (Vec3, Vec3) {
+    fn death_vectors(event: &Self::Death) -> (Vector3, Vector3) {
         (event.position, event.velocity)
     }
 
-    fn collision_vectors(event: &Self::Collision) -> (Vec3, Vec3) {
+    fn collision_vectors(event: &Self::Collision) -> (Vector3, Vector3) {
         (event.position, event.normal)
     }
 

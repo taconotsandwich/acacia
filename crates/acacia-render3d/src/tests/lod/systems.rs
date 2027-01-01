@@ -547,7 +547,11 @@ fn lod_select_computes_distance_relative_to_offset_camera() {
     let cam = spawn_test_camera(&mut world);
     let mut global = world.get_component_mut::<WorldTransform3D>(cam).unwrap();
     *global =
-        acacia_ecs::engine::world_transform_3d(glam::Vec3::new(0.0, 0.0, 10.0), global.rotation(), global.scale());
+        acacia_ecs::engine::world_transform_3d(
+            glam::Vec3::new(0.0, 0.0, 10.0),
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
+        );
 
     let mesh = make_unit_mesh_handle_with_thresholds(&[]);
     let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, 14.0), mesh, 2);

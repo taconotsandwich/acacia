@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use core::convert::Infallible;
 
 use acacia_core::{CombineMode, Entity};
@@ -39,7 +40,7 @@ fn props_from_ffi(ffi: &FfiColliderProps2D) -> Result<Props, StatusCode> {
             membership: ffi.collision_membership,
             mask: ffi.collision_mask,
         },
-        offset: require_finite_vec2(ffi.offset, "collider offset")?,
+        offset: require_finite_vec2(ffi.offset.to_glam(), "collider offset")?,
         friction: require_non_negative(ffi.friction, "collider friction")?,
         restitution: require_non_negative(ffi.restitution, "collider restitution")?,
         density: require_positive(ffi.density, "collider density")?,
@@ -54,7 +55,7 @@ fn props_to_ffi(collider: &Collider2D) -> FfiColliderProps2D {
     FfiColliderProps2D {
         collision_membership: collider.filter().membership,
         collision_mask: collider.filter().mask,
-        offset: collider.offset(),
+        offset: collider.offset().to_script(),
         friction: collider.friction(),
         restitution: collider.restitution(),
         density: collider.density(),

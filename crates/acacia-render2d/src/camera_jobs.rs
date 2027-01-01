@@ -2,6 +2,7 @@
 //! lowest priority first, so the active camera renders last.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, World, WorldTransform2D};
 use acacia_render::{
     CameraClearMode, CameraRenderers, CameraSourceKind, CameraViewport, CurrentRenderView, KindCameras, RenderFrame,
@@ -56,7 +57,12 @@ pub(crate) fn camera2d_render_output(
     };
     let settings = Render2DSettings::from_world(world);
     let target_size = camera_2d_target_size(world, &camera.camera);
-    let proj = resolve_camera_2d_projection(&camera.camera, camera.transform.position(), &target_size, &settings);
+    let proj = resolve_camera_2d_projection(
+        &camera.camera,
+        camera.transform.position().to_glam(),
+        &target_size,
+        &settings,
+    );
     let letterboxed = proj.active_pixels != proj.base_pixels;
     let custom_framing = proj.render_extent.is_some() || letterboxed;
     // The first camera on a target clears all of it, so pixels no camera
@@ -111,7 +117,7 @@ fn resolve_camera2d_zone_query(
     if let Some(anchor) = camera.camera.zone_anchor {
         if let Some(anchor_tx) = world.query_one::<&WorldTransform2D, Active, ()>(anchor) {
             let pos = anchor_tx.get().position();
-            match acacia_zone::engine::query_zones_2d(world, pos, layers) {
+            match acacia_zone::engine::query_zones_2d(world, pos.to_glam(), layers) {
                 Ok(query) => return (Some(acacia_zone::ZoneQuery::Query2D(query)), Some(anchor)),
                 Err(error) => {
                     tracing::warn!(
@@ -133,7 +139,7 @@ fn resolve_camera2d_zone_query(
             );
         }
     }
-    match acacia_zone::engine::query_zones_2d(world, camera.transform.position(), layers) {
+    match acacia_zone::engine::query_zones_2d(world, camera.transform.position().to_glam(), layers) {
         Ok(query) => (Some(acacia_zone::ZoneQuery::Query2D(query)), None),
         Err(error) => {
             tracing::warn!(

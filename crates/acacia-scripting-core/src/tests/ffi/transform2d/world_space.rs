@@ -20,7 +20,7 @@ mod world_space_read_your_writes_tests2d {
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::world::World;
     use acacia_ffi_abi::{Out, out_value};
-    use glam::Vec2;
+    use acacia_core::Vector2;
     use std::f32::consts::FRAC_PI_2;
 
     const EPS: f32 = 1e-5;
@@ -38,7 +38,7 @@ mod world_space_read_your_writes_tests2d {
         world
     }
 
-    fn assert_vec2_eq(actual: Vec2, expected: Vec2, ctx: &str) {
+    fn assert_vec2_eq(actual: Vector2, expected: Vector2, ctx: &str) {
         assert!(
             (actual.x - expected.x).abs() < EPS && (actual.y - expected.y).abs() < EPS,
             "{ctx}: expected {expected:?}, got {actual:?}",
@@ -58,7 +58,7 @@ mod world_space_read_your_writes_tests2d {
         assert_eq!(status, StatusCode::Ok);
     }
 
-    fn set_transform_full(entity: FfiEntity, position: Vec2, rotation: f32, scale: Vec2) {
+    fn set_transform_full(entity: FfiEntity, position: Vector2, rotation: f32, scale: Vector2) {
         let t = FfiTransform2D {
             position: FfiVec2 {
                 x: position.x,
@@ -81,14 +81,14 @@ mod world_space_read_your_writes_tests2d {
         assert_eq!(status, StatusCode::Ok);
     }
 
-    fn get_global_position(entity: FfiEntity) -> Vec2 {
+    fn get_global_position(entity: FfiEntity) -> Vector2 {
         let mut out = FfiVec2 {
             x: f32::NAN,
             y: f32::NAN,
         };
         let status = acacia_transform2d_get_world_position(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        Vec2::new(out.x, out.y)
+        Vector2::new(out.x, out.y)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> f32 {
@@ -97,7 +97,7 @@ mod world_space_read_your_writes_tests2d {
         out
     }
 
-    fn get_global_transform(entity: FfiEntity) -> (Vec2, f32, Vec2) {
+    fn get_global_transform(entity: FfiEntity) -> (Vector2, f32, Vector2) {
         let mut out = FfiTransform2D {
             position: FfiVec2 {
                 x: f32::NAN,
@@ -112,9 +112,9 @@ mod world_space_read_your_writes_tests2d {
         let status = acacia_transform2d_get_world(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         (
-            Vec2::new(out.position.x, out.position.y),
+            Vector2::new(out.position.x, out.position.y),
             out.rotation,
-            Vec2::new(out.scale.x, out.scale.y),
+            Vector2::new(out.scale.x, out.scale.y),
         )
     }
 
@@ -137,7 +137,7 @@ mod world_space_read_your_writes_tests2d {
     }
 
     fn local_at(x: f32, y: f32) -> Transform2D {
-        Transform2D::identity().with_local_position(Vec2::new(x, y))
+        Transform2D::identity().with_local_position(Vector2::new(x, y))
     }
 
     // ---- Layer 1: per-entity own same-frame world reads ----
@@ -158,16 +158,16 @@ mod world_space_read_your_writes_tests2d {
             set_position(e, 5.0, 6.0);
             assert_vec2_eq(
                 get_global_position(e),
-                Vec2::new(5.0, 6.0),
+                Vector2::new(5.0, 6.0),
                 "root world position reflects own same-frame position write",
             );
 
             // Full transform: position + rotation + scale.
-            set_transform_full(e, Vec2::new(7.0, 8.0), FRAC_PI_2, Vec2::new(2.0, 3.0));
+            set_transform_full(e, Vector2::new(7.0, 8.0), FRAC_PI_2, Vector2::new(2.0, 3.0));
             let (p, r, s) = get_global_transform(e);
-            assert_vec2_eq(p, Vec2::new(7.0, 8.0), "own world position after full write");
+            assert_vec2_eq(p, Vector2::new(7.0, 8.0), "own world position after full write");
             assert_f32_eq(r, FRAC_PI_2, "own world rotation after full write");
-            assert_vec2_eq(s, Vec2::new(2.0, 3.0), "own world scale after full write");
+            assert_vec2_eq(s, Vector2::new(2.0, 3.0), "own world scale after full write");
             assert_f32_eq(
                 get_global_rotation(e),
                 FRAC_PI_2,
@@ -194,13 +194,13 @@ mod world_space_read_your_writes_tests2d {
             begin_script_overlay();
             assert_vec2_eq(
                 get_global_position(entity),
-                Vec2::new(5.0, 6.0),
+                Vector2::new(5.0, 6.0),
                 "second callback world read",
             );
             begin_script_overlay();
             assert_vec2_eq(
                 get_global_position(entity),
-                Vec2::new(5.0, 6.0),
+                Vector2::new(5.0, 6.0),
                 "third callback world read",
             );
             assert_eq!(take_commands().len(), 1);
@@ -238,7 +238,7 @@ mod world_space_read_your_writes_tests2d {
             // propagation: child local identity under parent at (100,0) -> (100,0).
             assert_vec2_eq(
                 get_global_position(child_ffi),
-                Vec2::new(100.0, 0.0),
+                Vector2::new(100.0, 0.0),
                 "child 2D world must reflect the same-frame parent move",
             );
 
@@ -263,7 +263,7 @@ mod world_space_read_your_writes_tests2d {
         // Sanity: start-of-phase child world = 0 + 2 + 3 = 5.
         assert_vec2_eq(
             world.get_component::<WorldTransform2D>(child).unwrap().position(),
-            Vec2::new(5.0, 0.0),
+            Vector2::new(5.0, 0.0),
             "start-of-phase child world",
         );
 
@@ -280,7 +280,7 @@ mod world_space_read_your_writes_tests2d {
             set_position(gp_ffi, 10.0, 0.0);
             assert_vec2_eq(
                 get_global_position(child_ffi),
-                Vec2::new(15.0, 0.0),
+                Vector2::new(15.0, 0.0),
                 "grandparent move alone must reach the grandchild",
             );
 
@@ -290,7 +290,7 @@ mod world_space_read_your_writes_tests2d {
             set_position(child_ffi, 1.0, 0.0);
             assert_vec2_eq(
                 get_global_position(child_ffi),
-                Vec2::new(16.0, 0.0),
+                Vector2::new(16.0, 0.0),
                 "multi-level writes must compose down the chain",
             );
 
@@ -315,31 +315,31 @@ mod world_space_read_your_writes_tests2d {
         world.add_component(
             root,
             Transform2D::identity()
-                .with_local_position(Vec2::new(1.0, -2.0))
+                .with_local_position(Vector2::new(1.0, -2.0))
                 .with_local_rotation(0.3)
-                .with_local_scale(Vec2::new(1.5, 1.5)),
+                .with_local_scale(Vector2::new(1.5, 1.5)),
         );
         world.add_component(root, WorldTransform2D::identity());
         let a = spawn_under(
             &mut world,
             root,
             Transform2D::identity()
-                .with_local_position(Vec2::new(2.0, 0.0))
+                .with_local_position(Vector2::new(2.0, 0.0))
                 .with_local_rotation(0.7)
-                .with_local_scale(Vec2::new(2.0, 1.0)),
+                .with_local_scale(Vector2::new(2.0, 1.0)),
         );
         let b = spawn_under(
             &mut world,
             a,
             Transform2D::identity()
-                .with_local_position(Vec2::new(0.0, 3.0))
+                .with_local_position(Vector2::new(0.0, 3.0))
                 .with_local_rotation(0.4)
-                .with_local_scale(Vec2::new(1.0, 2.0)),
+                .with_local_scale(Vector2::new(1.0, 2.0)),
         );
         let c = spawn_under(
             &mut world,
             root,
-            Transform2D::identity().with_local_position(Vec2::new(-1.0, 1.0)),
+            Transform2D::identity().with_local_position(Vector2::new(-1.0, 1.0)),
         );
         world.propagate_transforms_2d();
         // NB: we deliberately do NOT clear change bits here. The flush path
@@ -359,17 +359,17 @@ mod world_space_read_your_writes_tests2d {
 
             // A spread of writes across levels and kinds.
             // root: full transform write (translate + rotate + scale).
-            set_transform_full(root_ffi, Vec2::new(5.0, 6.0), 1.1, Vec2::new(2.0, 2.0));
+            set_transform_full(root_ffi, Vector2::new(5.0, 6.0), 1.1, Vector2::new(2.0, 2.0));
             // a: position only (local).
             set_position(a_ffi, -4.0, 2.0);
             // b: full transform (translation + rotation + scale).
-            set_transform_full(b_ffi, Vec2::new(1.0, -1.0), 0.9, Vec2::new(0.5, 1.5));
+            set_transform_full(b_ffi, Vector2::new(1.0, -1.0), 0.9, Vector2::new(0.5, 1.5));
             // c untouched (sibling): its world still changes because root moved.
 
             // Capture same-frame overlaid reads for every node.
             let nodes: Vec<(acacia_core::Entity, FfiEntity)> =
                 vec![(root, root_ffi), (a, a_ffi), (b, b_ffi), (c, c_ffi)];
-            let reads: Vec<(Vec2, f32, Vec2)> = nodes.iter().map(|&(_, ffi)| get_global_transform(ffi)).collect();
+            let reads: Vec<(Vector2, f32, Vector2)> = nodes.iter().map(|&(_, ffi)| get_global_transform(ffi)).collect();
 
             // Tear down the deferred scope, apply the writes, then propagate.
             end_script_overlay();
@@ -416,7 +416,7 @@ mod world_space_read_your_writes_tests2d {
             set_position(b_ffi, 50.0, 0.0);
             assert_vec2_eq(
                 get_global_position(a_ffi),
-                Vec2::new(51.0, 0.0),
+                Vector2::new(51.0, 0.0),
                 "A must compose under its NEW (pending) parent B's same-frame move",
             );
 
@@ -440,7 +440,7 @@ mod world_space_read_your_writes_tests2d {
         // Sanity: child world = 105 under the parent.
         assert_vec2_eq(
             world.get_component::<WorldTransform2D>(child).unwrap().position(),
-            Vec2::new(105.0, 0.0),
+            Vector2::new(105.0, 0.0),
             "start-of-phase child world under parent",
         );
 
@@ -454,7 +454,7 @@ mod world_space_read_your_writes_tests2d {
             remove_parent(child_ffi);
             assert_vec2_eq(
                 get_global_position(child_ffi),
-                Vec2::new(5.0, 0.0),
+                Vector2::new(5.0, 0.0),
                 "detached child must read its local as world (parent dropped same-frame)",
             );
 
@@ -486,10 +486,10 @@ mod world_space_read_your_writes_tests2d {
             begin_script_overlay();
 
             // Rotate the parent +90deg this frame. Child local +X -> world +Y.
-            set_transform_full(parent_ffi, Vec2::ZERO, FRAC_PI_2, Vec2::ONE);
+            set_transform_full(parent_ffi, Vector2::ZERO, FRAC_PI_2, Vector2::ONE);
             assert_vec2_eq(
                 get_global_position(child_ffi),
-                Vec2::new(0.0, 1.0),
+                Vector2::new(0.0, 1.0),
                 "child world must rotate with the same-frame parent rotation (+Y up)",
             );
             // Child world rotation equals the parent rotation (child local identity).
@@ -500,10 +500,10 @@ mod world_space_read_your_writes_tests2d {
             );
 
             // Now scale the parent by 3 uniform: child world offset scales to 3.
-            set_transform_full(parent_ffi, Vec2::ZERO, 0.0, Vec2::new(3.0, 3.0));
+            set_transform_full(parent_ffi, Vector2::ZERO, 0.0, Vector2::new(3.0, 3.0));
             assert_vec2_eq(
                 get_global_position(child_ffi),
-                Vec2::new(3.0, 0.0),
+                Vector2::new(3.0, 0.0),
                 "parent scale must multiply the child's world offset",
             );
 
@@ -534,7 +534,7 @@ mod world_space_read_your_writes_tests2d {
             // The clean, unrelated entity must still read its live global.
             assert_vec2_eq(
                 get_global_position(clean),
-                Vec2::new(7.0, 8.0),
+                Vector2::new(7.0, 8.0),
                 "clean entity must read live global despite an unrelated pending write",
             );
 
@@ -567,12 +567,12 @@ mod world_space_read_your_writes_tests2d {
             // Must terminate (visited guard) and fall back to the live global.
             assert_vec2_eq(
                 get_global_position(a),
-                Vec2::new(1.0, 0.0),
+                Vector2::new(1.0, 0.0),
                 "cycle must fall back to A's live global, not hang",
             );
             assert_vec2_eq(
                 get_global_position(b),
-                Vec2::new(2.0, 0.0),
+                Vector2::new(2.0, 0.0),
                 "cycle must fall back to B's live global, not hang",
             );
 

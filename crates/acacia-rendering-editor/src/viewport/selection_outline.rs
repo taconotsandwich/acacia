@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform3D;
 use acacia_editor_theme::viewport::{rgba_f32, with_alpha};
 use acacia_render::{OutlineKind, OutlineShape, OutlineStyle, SelectionOutline};
@@ -104,7 +105,9 @@ impl ViewportRenderer {
             .into_iter()
             .map(|triangle| {
                 triangle.map(|corner| {
-                    (transform.position() + transform.rotation() * (corner * transform.scale())).to_array()
+                    (transform.position().to_glam()
+                        + transform.rotation().to_glam() * (corner * transform.scale().to_glam()))
+                    .to_array()
                 })
             })
             .collect()

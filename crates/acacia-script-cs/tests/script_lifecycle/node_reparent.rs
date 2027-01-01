@@ -9,7 +9,7 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     use acacia_node::NodeDimension;
     use acacia_script_cs::ffi::world_ptr::enter_world;
     use acacia_script_cs::types::FfiEntity;
-    use glam::Vec2;
+    use acacia_core::Vector2;
 
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
@@ -37,17 +37,17 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     world.add_component(
         holder,
         Transform2D::identity()
-            .with_local_position(Vec2::new(100.0, 0.0))
+            .with_local_position(Vector2::new(100.0, 0.0))
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::splat(2.0)),
+            .with_local_scale(Vector2::splat(2.0)),
     );
     let node = acacia_node::create_node(&mut world, NodeDimension::D2);
     world.add_component(
         node,
         Transform2D::identity()
-            .with_local_position(Vec2::new(5.0, 10.0))
+            .with_local_position(Vector2::new(5.0, 10.0))
             .with_local_rotation(0.25)
-            .with_local_scale(Vec2::ONE),
+            .with_local_scale(Vector2::ONE),
     );
     world.set_parent(node, holder);
     world.propagate_transforms_2d();
@@ -73,9 +73,9 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
         ("world", (after.position(), after.rotation(), after.scale())),
     ] {
         assert!(
-            pose.0.abs_diff_eq(before.position(), 1e-4)
+            pose.0.to_glam().abs_diff_eq(before.position().to_glam(), 1e-4)
                 && (pose.1 - before.rotation()).abs() < 1e-5
-                && pose.2.abs_diff_eq(before.scale(), 1e-5),
+                && pose.2.to_glam().abs_diff_eq(before.scale().to_glam(), 1e-5),
             "{what} pose {pose:?} must equal the world pose before {before:?}"
         );
     }

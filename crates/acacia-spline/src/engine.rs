@@ -2,8 +2,8 @@
 //! mode's wire byte, the segments the sampling reads, and the node registration and
 //! point table codec.
 
+use acacia_core::Vector2;
 use acacia_curve::engine::CubicSegment;
-use glam::Vec2;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub use crate::node::install_splines;
@@ -31,6 +31,6 @@ pub fn spline_segment_at(point_count: usize, closed: bool, fraction: f32) -> Opt
 /// The Bezier segment `spline` runs along from its point `segment` to the next, with the
 /// handles the two points' tangent modes give them; `None` past its segments. A follower
 /// that samples a segment at its own parameters reads the curve the spline samples.
-pub fn spline2d_segment(spline: &Spline2D, segment: usize) -> Option<CubicSegment<Vec2>> {
+pub fn spline2d_segment(spline: &Spline2D, segment: usize) -> Option<CubicSegment<Vector2>> {
     spline.segment_internal(segment)
 }

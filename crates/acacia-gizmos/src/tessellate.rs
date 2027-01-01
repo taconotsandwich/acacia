@@ -1,4 +1,4 @@
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use core::f32::consts::{FRAC_PI_2, TAU};
 
 use acacia_core::{Color, Frustum, Plane, TextureRef};
@@ -643,9 +643,11 @@ pub(crate) fn push_frustum_3d(ctx: &mut TessellateTarget<'_>, frustum: &Frustum,
 }
 
 pub(crate) fn push_bezier(ctx: &mut TessellateTarget<'_>, control_pts: [Vec3; 4], segments: u32, color: Color) {
-    let curve = CubicSegment::new(control_pts);
+    let curve = CubicSegment::new(control_pts.to_script());
     let steps = segments.clamp(2, 128) as usize;
-    let pts: Vec<Vec3> = (0..=steps).map(|i| curve.value(i as f32 / steps as f32)).collect();
+    let pts: Vec<Vec3> = (0..=steps)
+        .map(|i| curve.value(i as f32 / steps as f32).to_glam())
+        .collect();
     push_polyline(ctx, &pts, false, color);
 }
 

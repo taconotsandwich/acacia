@@ -67,8 +67,8 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(10.0, 20.0))
-            .with_local_scale(Vec2::splat(2.0))
+            .with_local_position(Vector2::new(10.0, 20.0))
+            .with_local_scale(Vector2::splat(2.0))
             .to_world(),
     );
     tick(&mut app);

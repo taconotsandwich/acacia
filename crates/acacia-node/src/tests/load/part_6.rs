@@ -28,7 +28,7 @@ scale = [1.0, 1.0, 1.0]
     let transform = world.get_component::<Transform3D>(entity).unwrap();
 
     assert!((transform.local_rotation().length() - 1.0).abs() < 1e-6);
-    assert!(transform.local_rotation().abs_diff_eq(Quat::IDENTITY, 1e-6));
+    assert!(transform.local_rotation().to_glam().abs_diff_eq(Quat::IDENTITY, 1e-6));
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -61,7 +61,7 @@ scale = [1.0, 1.0, 1.0]
         &registry,
         toml_str,
         Some(NodeRootPlacement::D3(
-            Transform3D::identity().with_local_position(Vec3::new(f32::INFINITY, 0.0, 0.0)),
+            Transform3D::identity().with_local_position(Vector3::new(f32::INFINITY, 0.0, 0.0)),
         )),
     );
 

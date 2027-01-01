@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use glam::Vec2;
+use acacia_core::Vector2;
 
 use crate::engine::CubicSegment;
 
@@ -8,7 +8,7 @@ fn assert_close(actual: f64, expected: f64, what: &str) {
     assert!((actual - expected).abs() < 1e-9, "{what}: {actual} != {expected}");
 }
 
-fn assert_near(actual: Vec2, expected: Vec2, what: &str) {
+fn assert_near(actual: Vector2, expected: Vector2, what: &str) {
     assert!((actual - expected).length() < 1e-6, "{what}: {actual} != {expected}");
 }
 
@@ -28,16 +28,16 @@ fn a_hermite_segment_leaves_and_arrives_at_its_velocities() {
 #[test]
 fn a_catmull_rom_segment_runs_between_its_middle_points_at_half_the_neighbour_spread() {
     let (previous, start, end, next) = (
-        Vec2::ZERO,
-        Vec2::new(1.0, 2.0),
-        Vec2::new(4.0, 2.0),
-        Vec2::new(7.0, -4.0),
+        Vector2::ZERO,
+        Vector2::new(1.0, 2.0),
+        Vector2::new(4.0, 2.0),
+        Vector2::new(7.0, -4.0),
     );
     let segment = CubicSegment::catmull_rom(previous, start, end, next);
     assert_eq!(segment.value(0.0), start);
     assert_eq!(segment.value(1.0), end);
-    assert_near(segment.derivative(0.0), Vec2::new(2.0, 1.0), "leaving");
-    assert_near(segment.derivative(1.0), Vec2::new(3.0, -3.0), "arriving");
+    assert_near(segment.derivative(0.0), Vector2::new(2.0, 1.0), "leaving");
+    assert_near(segment.derivative(1.0), Vector2::new(3.0, -3.0), "arriving");
 }
 
 #[test]

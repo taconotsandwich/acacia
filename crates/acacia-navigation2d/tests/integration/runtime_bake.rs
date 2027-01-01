@@ -1,5 +1,6 @@
 use acacia_app::{App, Time};
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -128,7 +129,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     assert!(contains(&app, Vec2::splat(0.5), 0));
     assert!(!contains(&app, Vec2::splat(0.5), 3));
     let mut global = app.world.get_component_mut::<WorldTransform2D>(source).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(Vec2::splat(20.0), global.rotation(), global.scale());
+    *global = acacia_ecs::engine::world_transform_2d(Vec2::splat(20.0), global.rotation(), global.scale().to_glam());
     tick(&mut app);
     assert_eq!(generation(&app), 2);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
@@ -237,7 +238,11 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
     tick(&mut app);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(8.0), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(
+        wt.position().to_glam().with_x(8.0),
+        wt.rotation(),
+        wt.scale().to_glam(),
+    );
     tick(&mut app);
     assert!(contains(&app, Vec2::splat(5.0), 0));
     app.world
@@ -274,12 +279,20 @@ fn carving_accumulates_small_moves_and_restores_fully_blocked_meshes() {
     let initial = generation(&app);
     for x in [5.04, 5.08] {
         let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-        *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(x), wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_2d(
+            wt.position().to_glam().with_x(x),
+            wt.rotation(),
+            wt.scale().to_glam(),
+        );
         tick(&mut app);
         assert_eq!(generation(&app), initial);
     }
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(5.12), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(
+        wt.position().to_glam().with_x(5.12),
+        wt.rotation(),
+        wt.scale().to_glam(),
+    );
     tick(&mut app);
     assert_eq!(generation(&app), initial + 1);
     app.world.set_component_enabled::<NavMeshObstacle2D>(entity, false);
@@ -315,12 +328,16 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     assert!(!contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     let mut global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(global.position(), std::f32::consts::FRAC_PI_2, global.scale());
+    *global = acacia_ecs::engine::world_transform_2d(
+        global.position().to_glam(),
+        std::f32::consts::FRAC_PI_2,
+        global.scale().to_glam(),
+    );
     tick(&mut app);
     assert!(contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(!contains(&app, Vec2::new(5.0, 6.5), 0));
     let mut global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(global.position(), global.rotation(), Vec2::splat(0.5));
+    *global = acacia_ecs::engine::world_transform_2d(global.position().to_glam(), global.rotation(), Vec2::splat(0.5));
     tick(&mut app);
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     app.world

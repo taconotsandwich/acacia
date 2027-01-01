@@ -3,8 +3,8 @@
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAabb3D {
-    pub min: Vec3,
-    pub max: Vec3,
+    pub min: Vector3,
+    pub max: Vector3,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiAabb3D>() == 24);
@@ -40,7 +40,7 @@ const _: () = {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNearestResult3D {
     pub value: u64,
-    pub position: Vec3,
+    pub position: Vector3,
     pub distance_sq: f32,
 }
 const _: () = {
@@ -65,7 +65,7 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiPlane {
-    pub normal: Vec3,
+    pub normal: Vector3,
     pub d: f32,
 }
 const _: () = {
@@ -97,8 +97,8 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiRect {
-    pub min: Vec2,
-    pub max: Vec2,
+    pub min: Vector2,
+    pub max: Vector2,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiRect>() == 16);
@@ -110,7 +110,7 @@ const _: () = {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNearestResult2D {
     pub value: u64,
-    pub position: Vec2,
+    pub position: Vector2,
     pub distance_sq: f32,
 }
 const _: () = {

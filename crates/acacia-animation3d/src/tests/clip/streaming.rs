@@ -1,28 +1,26 @@
+use acacia_core::engine::ToGlam;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
 use super::*;
-use crate::clip::AnimationClip3D;
-use crate::clip::AnimationClip3DLoader;
-use crate::clip::BoneTrack;
-use crate::clip::RootMotionTrack;
+use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, RootMotionTrack};
 use crate::{AnimationClipSource, BoneTransform, ClipSamplingScratch, MorphTrack, PoseBuffer, Skeleton3D};
 use acacia_animation_core::LoopMode;
+use acacia_core::{Matrix4x4, Quaternion, Vector3};
 use acacia_loader::AssetServer;
-use glam::{Mat4, Quat, Vec3};
 
 fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton3D>, AnimationClip3D) {
     let skeleton = Skeleton3D::new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
-        vec![Mat4::IDENTITY],
+        vec![Matrix4x4::IDENTITY.to_glam()],
     );
     let vector = Curve::new(
         (0..129)
             .map(|i| {
                 let t = i as f32 / 32.0;
-                CurveKey::new(t, Vec3::new(t.sin(), t.cos(), t * 0.25))
+                CurveKey::new(t, Vector3::new(t.sin(), t.cos(), t * 0.25))
             })
             .collect(),
         mode,
@@ -31,7 +29,7 @@ fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton3D>, AnimationClip3D) {
         (0..129)
             .map(|i| {
                 let t = i as f32 / 32.0;
-                CurveKey::new(t, Quat::from_rotation_y(t * 0.2))
+                CurveKey::new(t, Quaternion::create_from_axis_angle(Vector3::UNIT_Y, t * 0.2))
             })
             .collect(),
         mode,

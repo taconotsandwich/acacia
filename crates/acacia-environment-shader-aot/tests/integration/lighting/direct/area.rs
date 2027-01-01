@@ -4,7 +4,7 @@
 //! behind them.
 
 use acacia_core::Color;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 
 use glam::DVec3;
@@ -360,7 +360,7 @@ fn diffuse_area_integral_preserves_rotated_front_and_horizon_receivers() {
                         lamp.transform = acacia_ecs::engine::world_transform_3d(
                             rotation * Vec3::new(0.0, 1.0, z),
                             rotation * Quat::from_rotation_x(std::f32::consts::PI - 0.7),
-                            lamp.transform.scale(),
+                            lamp.transform.scale().to_glam(),
                         );
                         let white = centre_light(&mut scene, &lamp, iris_material(Standard, false, false));
                         let black = centre_light(&mut scene, &lamp, iris_material(Standard, false, true));

@@ -19,7 +19,7 @@ fn scalar_axis_authoring_changes_only_the_selected_native_channel() {
     doc.encode().unwrap();
     let values = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let recorded = values.clone();
-    let target = acacia_tween::engine::target_output(glam::Vec3::new(1., 2., 3.), move |_, value| {
+    let target = acacia_tween::engine::target_output(acacia_core::Vector3::new(1., 2., 3.), move |_, value| {
         recorded.lock().unwrap().push(value)
     })
     .unwrap();
@@ -30,7 +30,7 @@ fn scalar_axis_authoring_changes_only_the_selected_native_channel() {
     TweenPlugin::advance_manual(&mut world, 1.).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
-    assert_eq!(*values.lock().unwrap(), [glam::Vec3::new(1., 10., 3.)]);
+    assert_eq!(*values.lock().unwrap(), [acacia_core::Vector3::new(1., 10., 3.)]);
     super::super::edit::apply(&mut doc, "tween:0:@channels", "All (uniform)").unwrap();
     doc.encode().unwrap();
     super::super::edit::apply(&mut doc, "tween:0:@binding-type", "Float").unwrap();

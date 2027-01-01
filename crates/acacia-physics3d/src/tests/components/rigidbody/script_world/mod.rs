@@ -1,4 +1,4 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::transform3d::Transform3D;
 use acacia_physics_core::RigidbodyError;
 use acacia_script_host::test_harness::ScriptHarness;
@@ -157,7 +157,7 @@ fn mass_and_center_of_mass_come_from_the_body_or_stand_in_before_it_is_built() {
     harness.add_component(plain, Rigidbody3D::default());
     harness.add_component(
         overridden,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 2.0, 3.0)),
     );
     add_physics(
         &mut harness,

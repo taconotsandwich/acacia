@@ -1,12 +1,11 @@
 use super::outcomes::{reported_outcome, settled};
 use std::sync::{Arc, Mutex};
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{transform3d::Transform3D, world::World};
 use acacia_tween::{
     Ease, TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
-use glam::Vec3;
 
 fn world(capacity: u32) -> World {
     let mut world = World::new();
@@ -24,7 +23,7 @@ fn entity(world: &mut World) -> Entity {
 fn to(entity: Entity, x: f32, duration: f64) -> TweenClip {
     TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X * x,
+        Vector3::UNIT_X * x,
         duration,
         TweenSettings::default(),
     )

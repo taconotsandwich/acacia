@@ -6,8 +6,8 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use acacia_core::{Vector2, Vector3, Vector4};
 use acacia_curve::{Curve, CurveValue};
-use glam::{Vec2, Vec3, Vec4};
 use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::de::{DeserializeOwned, IntoDeserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -16,12 +16,12 @@ pub(super) mod color;
 mod sealed {
     pub trait Sealed {}
     impl Sealed for f32 {}
-    impl Sealed for glam::Vec2 {}
-    impl Sealed for glam::Vec3 {}
-    impl Sealed for glam::Vec4 {}
+    impl Sealed for acacia_core::Vector2 {}
+    impl Sealed for acacia_core::Vector3 {}
+    impl Sealed for acacia_core::Vector4 {}
 }
 
-/// A type a [`ParticleValue`] can produce: `f32`, `Vec2`, `Vec3` or `Vec4`.
+/// A type a [`ParticleValue`] can produce: `f32`, `Vector2`, `Vector3` or `Vector4`.
 ///
 /// Sealed: the evaluator, the GPU encoding and the parameter bindings are
 /// written for exactly these.
@@ -62,7 +62,7 @@ impl ValueType for f32 {
     }
 }
 
-impl ValueType for Vec2 {
+impl ValueType for Vector2 {
     const COMPONENTS: usize = 2;
     const NAME: &'static str = "2-vector";
 
@@ -71,11 +71,11 @@ impl ValueType for Vec2 {
     }
 
     fn from_array(values: [f32; 4]) -> Self {
-        Vec2::new(values[0], values[1])
+        Vector2::new(values[0], values[1])
     }
 }
 
-impl ValueType for Vec3 {
+impl ValueType for Vector3 {
     const COMPONENTS: usize = 3;
     const NAME: &'static str = "3-vector";
 
@@ -84,20 +84,20 @@ impl ValueType for Vec3 {
     }
 
     fn from_array(values: [f32; 4]) -> Self {
-        Vec3::new(values[0], values[1], values[2])
+        Vector3::new(values[0], values[1], values[2])
     }
 }
 
-impl ValueType for Vec4 {
+impl ValueType for Vector4 {
     const COMPONENTS: usize = 4;
     const NAME: &'static str = "4-vector";
 
     fn to_array(self) -> [f32; 4] {
-        Vec4::to_array(&self)
+        Vector4::to_array(self)
     }
 
     fn from_array(values: [f32; 4]) -> Self {
-        Vec4::from_array(values)
+        Vector4::from_array(values)
     }
 }
 

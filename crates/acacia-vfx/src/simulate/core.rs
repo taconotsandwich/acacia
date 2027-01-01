@@ -1,5 +1,4 @@
-use acacia_core::Entity;
-use glam::Vec4;
+use acacia_core::{Entity, Vector4};
 
 use crate::budget::{VfxBudget, should_simulate_while_culled};
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleInit};
@@ -501,7 +500,7 @@ pub(crate) fn initial_values<V: SimVec>(
             channel::ANGULAR_VELOCITY,
             eval,
         ))),
-        custom_data: Vec4::ZERO,
+        custom_data: Vector4::ZERO,
     }
 }
 
@@ -511,12 +510,12 @@ pub(crate) fn finite(value: f32) -> f32 {
     if value.is_finite() { value } else { 0.0 }
 }
 
-fn finite_vec4(value: Vec4) -> Vec4 {
-    if value.is_finite() { value } else { Vec4::ONE }
+fn finite_vec4(value: Vector4) -> Vector4 {
+    if value.is_finite() { value } else { Vector4::ONE }
 }
 
 /// Custom data from untrusted input, or zeros when any component is not
 /// finite.
-pub(crate) fn finite_custom_data(value: Vec4) -> Vec4 {
-    if value.is_finite() { value } else { Vec4::ZERO }
+pub(crate) fn finite_custom_data(value: Vector4) -> Vector4 {
+    if value.is_finite() { value } else { Vector4::ZERO }
 }

@@ -35,7 +35,7 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiRootMotionDelta {
-    pub translation: Vec3,
+    pub translation: Vector3,
     pub rotation: FfiQuat,
 }
 const _: () = {

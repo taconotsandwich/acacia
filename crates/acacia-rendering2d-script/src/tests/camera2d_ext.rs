@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use acacia_ecs::Transform2D;
 use acacia_render::{CameraViewport, ScreenSize};
 use acacia_render2d::{Camera2D, PixelsPerUnit};
@@ -67,7 +68,7 @@ fn world_and_screen_point_conversions_round_trip_and_validate() {
     harness.add_component(
         world_cam,
         Transform2D::identity()
-            .with_local_position(Vec2::new(3.0, -1.5))
+            .with_local_position(Vector2::new(3.0, -1.5))
             .to_world(),
     );
 
@@ -75,7 +76,7 @@ fn world_and_screen_point_conversions_round_trip_and_validate() {
     harness.add_component(local_cam, Camera2D::default());
     harness.add_component(
         local_cam,
-        Transform2D::identity().with_local_position(Vec2::new(-2.0, 4.0)),
+        Transform2D::identity().with_local_position(Vector2::new(-2.0, 4.0)),
     );
 
     let plain = harness.spawn();
@@ -130,7 +131,7 @@ fn world_and_screen_point_inherit_project_default_snap_mode() {
     harness.add_component(
         inherited,
         Transform2D::identity()
-            .with_local_position(Vec2::new(0.004, 0.0))
+            .with_local_position(Vector2::new(0.004, 0.0))
             .to_world(),
     );
 
@@ -142,7 +143,7 @@ fn world_and_screen_point_inherit_project_default_snap_mode() {
     harness.add_component(
         explicit_none,
         Transform2D::identity()
-            .with_local_position(Vec2::new(0.004, 0.0))
+            .with_local_position(Vector2::new(0.004, 0.0))
             .to_world(),
     );
 

@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_core::{Asset, AssetId, Rect, ShaderBackend, Vector2};
@@ -112,9 +113,9 @@ fn spawn_sprite(world: &mut World, sprite: Handle<Sprite>, position: Vec2) {
     world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
 }
@@ -651,7 +652,7 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
         world.add_component(
             back,
             acacia_ecs::Transform2D::identity()
-                .with_local_scale(Vec2::splat(4.0))
+                .with_local_scale(Vector2::splat(4.0))
                 .to_world(),
         );
 
@@ -675,8 +676,8 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
         world.add_component(
             front,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-3.0, 3.0))
-                .with_local_scale(Vec2::splat(0.5))
+                .with_local_position(Vector2::new(-3.0, 3.0))
+                .with_local_scale(Vector2::splat(0.5))
                 .to_world(),
         );
 

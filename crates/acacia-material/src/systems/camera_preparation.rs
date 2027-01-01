@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentViewHistory};
 
@@ -55,7 +56,7 @@ fn finalize_camera_draws_for_view(world: &mut acacia_ecs::World, job: Option<&Ca
             world,
             &frustum,
             job.camera.culling_mask().value(),
-            job.transform.position(),
+            job.transform.position().to_glam(),
         );
     } else if let Some(mut batches) = world.get_resource_mut::<crate::opaque_batches::OpaqueBatches>() {
         batches.clear();

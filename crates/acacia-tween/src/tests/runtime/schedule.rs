@@ -34,7 +34,7 @@ fn moved_in_one_fixed_step(game_scale: f32, game_paused: bool, driver: Driver) -
     world.add_component(entity, Transform3D::identity());
     let clip = crate::TweenClip::to(
         crate::TweenTarget::local_position_3d(entity).unwrap(),
-        glam::Vec3::X,
+        acacia_core::Vector3::UNIT_X,
         10.0,
         crate::TweenSettings {
             clock,

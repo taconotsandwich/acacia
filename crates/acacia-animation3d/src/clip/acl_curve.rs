@@ -2,8 +2,10 @@ use std::any::Any;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector3};
 use acacia_curve::{Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey};
-use glam::{Quat, Vec3};
+use glam::Quat;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -27,8 +29,8 @@ pub enum CurveCompressionError {
 mod sealed {
     pub trait Sealed {}
     impl Sealed for f32 {}
-    impl Sealed for glam::Vec3 {}
-    impl Sealed for glam::Quat {}
+    impl Sealed for acacia_core::Vector3 {}
+    impl Sealed for acacia_core::Quaternion {}
 }
 
 /// Values supported by ACL-compressed animation track storage. Vector error is Euclidean distance;
@@ -67,7 +69,7 @@ impl AclCurveValue for f32 {
     }
 }
 
-impl AclCurveValue for Vec3 {
+impl AclCurveValue for Vector3 {
     const COMPONENTS: usize = 3;
     #[cfg(any(feature = "authoring", test))]
     fn components(self) -> [f32; 4] {
@@ -79,7 +81,9 @@ impl AclCurveValue for Vec3 {
     }
     #[cfg(any(feature = "authoring", test))]
     fn error(self, other: Self) -> f64 {
-        (self.as_dvec3() - other.as_dvec3()).length()
+        use acacia_core::engine::ToGlam;
+
+        (self.to_glam().as_dvec3() - other.to_glam().as_dvec3()).length()
     }
     fn valid(self) -> bool {
         self.is_finite()
@@ -90,21 +94,23 @@ impl AclCurveValue for Vec3 {
     }
 }
 
-impl AclCurveValue for Quat {
+impl AclCurveValue for Quaternion {
     const COMPONENTS: usize = 4;
     #[cfg(any(feature = "authoring", test))]
     fn components(self) -> [f32; 4] {
         self.to_array()
     }
     fn from_components(value: [f32; 4]) -> Option<Self> {
-        let value = Self::from_array(value);
+        let value = Quat::from_array(value);
         let length = value.length_squared();
-        (value.is_finite() && (0.9..=1.1).contains(&length)).then(|| value.normalize())
+        (value.is_finite() && (0.9..=1.1).contains(&length)).then(|| value.normalize().to_script())
     }
     #[cfg(any(feature = "authoring", test))]
     fn error(self, other: Self) -> f64 {
-        let a = self.as_dquat().normalize();
-        let mut b = other.as_dquat().normalize();
+        use acacia_core::engine::ToGlam;
+
+        let a = self.to_glam().as_dquat().normalize();
+        let mut b = other.to_glam().as_dquat().normalize();
         if a.dot(b) < 0.0 {
             b = -b;
         }

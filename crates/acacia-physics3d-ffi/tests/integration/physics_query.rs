@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use std::ptr;
 
 use acacia_ecs::WorldTransform3D;
@@ -124,8 +125,8 @@ fn rotation() -> FfiQuat {
 /// A hit no query in a world without physics writes.
 fn blank_hit() -> FfiRaycastHit {
     FfiRaycastHit {
-        point: Vec3::ZERO,
-        normal: Vec3::ZERO,
+        point: Vector3::ZERO,
+        normal: Vector3::ZERO,
         distance: 0.0,
         entity: 0,
     }
@@ -196,8 +197,8 @@ fn invalid_query_values_set_last_error_and_return_empty() {
 #[test]
 fn raycast_all_without_physics_world_returns_zero() {
     let mut buf = [FfiRaycastHit {
-        point: Vec3::ZERO,
-        normal: Vec3::ZERO,
+        point: Vector3::ZERO,
+        normal: Vector3::ZERO,
         distance: 0.0,
         entity: 0,
     }; 8];

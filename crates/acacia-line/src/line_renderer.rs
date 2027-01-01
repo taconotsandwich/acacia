@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::borrow::Cow;
 
 use acacia_core::{Color, Entity};
@@ -329,14 +330,17 @@ fn world_points<'a>(
     let Some(transform) = transform.filter(|_| !use_world_space) else {
         return Cow::Borrowed(points);
     };
-    let affine =
-        Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
+    let affine = Affine3A::from_scale_rotation_translation(
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    );
     points.iter().map(|point| affine.transform_point3(*point)).collect()
 }
 
 fn transform_z_axis(transform: Option<&WorldTransform3D>) -> Vec3 {
     transform.map_or(Vec3::Z, |transform| {
-        (transform.rotation() * Vec3::Z).normalize_or_zero()
+        (transform.rotation().to_glam() * Vec3::Z).normalize_or_zero()
     })
 }
 
@@ -361,7 +365,7 @@ pub(crate) fn active_camera_position(
             .filter(|(entity, _, _)| acacia_render3d::ExclusiveCamera3D::admits(exclusive, *entity))
             .map(|(entity, camera, transform)| (entity, camera.clone(), transform.position())),
     )
-    .map_or(Vec3::new(0.0, 0.0, 1.0), |(_, _, position)| position)
+    .map_or(Vec3::new(0.0, 0.0, 1.0), |(_, _, position)| position.to_glam())
 }
 
 #[cfg(test)]

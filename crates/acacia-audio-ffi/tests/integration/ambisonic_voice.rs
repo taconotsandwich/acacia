@@ -2,6 +2,7 @@ use acacia_audio::{AudioClip, AudioCommand};
 use acacia_audio_ffi::ffi_types::FfiAudioAmbisonicOptions;
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
+use acacia_core::engine::ToGlam;
 use acacia_ffi_abi::Out;
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
@@ -170,7 +171,11 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
             if dimension == 3 {
                 scope.with_mut(|world| {
                     let mut wt = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-                    *wt = acacia_ecs::engine::world_transform_3d(wt.position(), rotation * rotation, wt.scale());
+                    *wt = acacia_ecs::engine::world_transform_3d(
+                        wt.position().to_glam(),
+                        rotation * rotation,
+                        wt.scale().to_glam(),
+                    );
                 });
                 let attached_3d = acacia_audio_ffi::ffi_types::FfiAudioPlacement {
                     entity: entity.into(),
@@ -195,7 +200,11 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
                             .is_empty()
                     );
                     let mut wt = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-                    *wt = acacia_ecs::engine::world_transform_3d(Vec3::NAN, wt.rotation(), wt.scale());
+                    *wt = acacia_ecs::engine::world_transform_3d(
+                        Vec3::NAN,
+                        wt.rotation().to_glam(),
+                        wt.scale().to_glam(),
+                    );
                 });
                 assert_eq!(
                     acacia_audio_voice_set_placement(voice, Some(&attached_3d)),

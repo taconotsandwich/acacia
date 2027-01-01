@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::{Active, Entity, RenderLayers, World, WorldTransform3D};
@@ -355,8 +356,11 @@ fn decal_uniforms(
         return None;
     }
 
-    let decal_to_world =
-        Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
+    let decal_to_world = Mat4::from_scale_rotation_translation(
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    );
     let world_to_decal = decal_to_world.inverse();
     if !world_to_decal.to_cols_array().iter().all(|value| value.is_finite()) {
         return None;
@@ -364,7 +368,7 @@ fn decal_uniforms(
 
     let material = decal_material_params(world, decal, overrides);
     let [red, green, blue, alpha] = material.base_color;
-    let projection_normal = (transform.rotation() * Vec3::Y).normalize_or_zero();
+    let projection_normal = (transform.rotation().to_glam() * Vec3::Y).normalize_or_zero();
 
     Some(DecalUniforms {
         world_to_decal: world_to_decal.to_cols_array_2d(),

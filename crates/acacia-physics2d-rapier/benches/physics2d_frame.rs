@@ -7,6 +7,7 @@
 //! solver run on the thread that drives the frame. [`assert_one_thread`]
 //! fails a case that started another.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::hint::black_box;
 
 use acacia_app::{App, DefaultPlugins, Time};
@@ -81,7 +82,7 @@ fn crate_collider() -> Collider2D {
 
 fn place(app: &mut App, position: Vec2) -> Entity {
     let entity = app.world.spawn();
-    let transform = Transform2D::identity().with_local_position(position);
+    let transform = Transform2D::identity().with_local_position(position.to_script());
     app.world.insert(entity, transform);
     app.world.insert(entity, transform.to_world());
     entity
@@ -147,7 +148,7 @@ fn move_platforms(mut bodies: Query<(&Rigidbody2D, &mut Transform2D), Active>) {
     for (body, mut transform) in bodies.iter_mut() {
         if body.body_type() == BodyType::Kinematic {
             let position = transform.local_position();
-            transform.set_local_position(position + Vec2::new(0.02, 0.0));
+            transform.set_local_position((position.to_glam() + Vec2::new(0.02, 0.0)).to_script());
         }
     }
 }
@@ -362,7 +363,7 @@ fn step_cases(c: &mut Criterion<Instructions>) {
                 .world
                 .get_component::<Transform2D>(character)
                 .expect("a character keeps its transform");
-            let walked = transform.local_position() - start;
+            let walked = transform.local_position().to_glam() - start;
             assert!(walked.x > 0.5, "a character stood still at {walked}");
             climbed += usize::from(walked.y > 0.9);
         }

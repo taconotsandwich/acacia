@@ -31,11 +31,11 @@ fn move_to(world: &mut World, node: acacia_core::Entity, local: Transform2D) {
 }
 
 /// The world positions scripts read, with no callback running.
-fn read_positions<const N: usize>(world: &mut World, nodes: [acacia_core::Entity; N]) -> [Vec2; N] {
+fn read_positions<const N: usize>(world: &mut World, nodes: [acacia_core::Entity; N]) -> [Vector2; N] {
     enter_world(world, |_| nodes.map(|node| get_global_position(FfiEntity::from(node)))).expect("no world is bound")
 }
 
-fn stored_positions<const N: usize>(world: &World, nodes: [acacia_core::Entity; N]) -> [Vec2; N] {
+fn stored_positions<const N: usize>(world: &World, nodes: [acacia_core::Entity; N]) -> [Vector2; N] {
     nodes.map(|node| world.get_component::<WorldTransform2D>(node).unwrap().position())
 }
 
@@ -50,22 +50,22 @@ fn applied_moves_and_reparents_show_before_propagation_2d() {
 
     move_to(&mut world, top, local_at(200.0, 0.0));
     let read = read_positions(&mut world, [top, middle, leaf]);
-    assert_eq!(read, [Vec2::new(200.0, 0.0), Vec2::new(210.0, 0.0), Vec2::new(211.0, 0.0)]);
+    assert_eq!(read, [Vector2::new(200.0, 0.0), Vector2::new(210.0, 0.0), Vector2::new(211.0, 0.0)]);
     move_to(&mut world, leaf, local_at(2.0, 0.0));
     let read = read_positions(&mut world, [top, middle, leaf]);
-    assert_eq!(read, [Vec2::new(200.0, 0.0), Vec2::new(210.0, 0.0), Vec2::new(212.0, 0.0)]);
+    assert_eq!(read, [Vector2::new(200.0, 0.0), Vector2::new(210.0, 0.0), Vector2::new(212.0, 0.0)]);
     world.propagate_transforms_2d();
     assert_eq!(stored_positions(&world, [top, middle, leaf]), read);
 
     world.set_parent(middle, other);
     let read = read_positions(&mut world, [middle, leaf]);
-    assert_eq!(read, [Vec2::new(10.0, 50.0), Vec2::new(12.0, 50.0)]);
+    assert_eq!(read, [Vector2::new(10.0, 50.0), Vector2::new(12.0, 50.0)]);
     world.propagate_transforms_2d();
     assert_eq!(stored_positions(&world, [middle, leaf]), read);
 
     world.remove_parent(middle);
     let read = read_positions(&mut world, [middle, leaf]);
-    assert_eq!(read, [Vec2::new(10.0, 0.0), Vec2::new(12.0, 0.0)]);
+    assert_eq!(read, [Vector2::new(10.0, 0.0), Vector2::new(12.0, 0.0)]);
     world.propagate_transforms_2d();
     assert_eq!(stored_positions(&world, [middle, leaf]), read);
 }
@@ -84,7 +84,7 @@ fn pending_writes_compose_with_applied_ones_2d() {
         set_position(FfiEntity::from(middle), 20.0, 0.0);
         for (node, x) in [(top, 200.0), (middle, 220.0), (leaf, 222.0)] {
             let read = get_global_position(FfiEntity::from(node));
-            assert_vec2_eq(read, Vec2::new(x, 0.0), "world read mid-callback");
+            assert_vec2_eq(read, Vector2::new(x, 0.0), "world read mid-callback");
         }
         end_script_overlay();
         exit_deferred();
@@ -107,15 +107,15 @@ fn a_world_placed_node_keeps_its_stored_pose_2d() {
 
     move_to(&mut world, top, local_at(200.0, 0.0));
     move_to(&mut world, mount, local_at(30.0, 0.0));
-    assert_eq!(read_positions(&mut world, [mount, leaf]), [Vec2::new(0.0, 70.0), Vec2::new(1.0, 70.0)]);
+    assert_eq!(read_positions(&mut world, [mount, leaf]), [Vector2::new(0.0, 70.0), Vector2::new(1.0, 70.0)]);
     move_to(&mut world, leaf, local_at(2.0, 0.0));
-    assert_eq!(read_positions(&mut world, [mount, leaf]), [Vec2::new(0.0, 70.0), Vec2::new(2.0, 70.0)]);
+    assert_eq!(read_positions(&mut world, [mount, leaf]), [Vector2::new(0.0, 70.0), Vector2::new(2.0, 70.0)]);
 
     enter_world(&mut world, |_| {
         enter_deferred();
         begin_script_overlay();
         set_position(FfiEntity::from(mount), 40.0, 0.0);
-        for (node, expected) in [(mount, Vec2::new(0.0, 70.0)), (leaf, Vec2::new(2.0, 70.0))] {
+        for (node, expected) in [(mount, Vector2::new(0.0, 70.0)), (leaf, Vector2::new(2.0, 70.0))] {
             assert_vec2_eq(get_global_position(FfiEntity::from(node)), expected, "placed node mid-callback");
         }
         end_script_overlay();
@@ -134,5 +134,5 @@ fn a_node_with_no_local_transform_is_where_its_world_transform_says_2d() {
     world.add_component(base, local_at(0.0, 70.0).to_world());
     let [leaf] = spawn_chain(&mut world, [local_at(1.0, 0.0)]);
     world.set_parent(leaf, base);
-    assert_eq!(read_positions(&mut world, [base, leaf]), [Vec2::new(0.0, 70.0), Vec2::new(1.0, 70.0)]);
+    assert_eq!(read_positions(&mut world, [base, leaf]), [Vector2::new(0.0, 70.0), Vector2::new(1.0, 70.0)]);
 }

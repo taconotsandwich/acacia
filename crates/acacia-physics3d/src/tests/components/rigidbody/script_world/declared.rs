@@ -5,6 +5,7 @@
 //! call from one that left it out, faults the frame.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToScript;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
@@ -156,7 +157,7 @@ fn a_script_declaring_the_rigidbody_for_reading_reads_a_body_before_it_is_built(
     let mut harness = ScriptHarness::new();
     let node = harness.spawn();
     harness.add_component(node, Rigidbody3D::default().with_mass_override(Some(3.0)));
-    harness.add_component(node, Transform3D::identity().with_local_position(POINT));
+    harness.add_component(node, Transform3D::identity().with_local_position(POINT.to_script()));
     add_physics(&mut harness, &[]);
     harness.ctx(node, |ctx| {
         Rigidbody3D::set_linear_velocity(ctx, node, Vec3::X).unwrap();

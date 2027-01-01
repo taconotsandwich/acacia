@@ -1,6 +1,7 @@
 //! What a reading of a running animator says, taken by the real schedule.
 
 use acacia_app::{App, MinimalPlugins, Time};
+use acacia_core::Vector3;
 use acacia_core::playback::{
     PlaybackContribution, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult,
     PlaybackStop,
@@ -12,14 +13,10 @@ use acacia_value::Value;
 use glam::{Mat4, Vec3};
 
 use super::*;
-use crate::clip::AnimationClip3D;
-use crate::clip::BoneTrack;
+use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::descriptor::*;
-use crate::montage::BlendParams;
-use crate::montage::Montage3D;
-use crate::montage::MontagePlayOptions;
-use crate::montage::MontageSection3D;
+use crate::montage::{BlendParams, Montage3D, MontagePlayOptions, MontageSection3D};
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::SkinningData;
@@ -74,7 +71,10 @@ fn ramp(server: &mut AssetServer, skeleton: AssetId, duration: f32, mode: LoopMo
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(
-            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(duration, Vec3::X)],
+            vec![
+                CurveKey::new(0.0, Vector3::ZERO),
+                CurveKey::new(duration, Vector3::UNIT_X),
+            ],
             CurveInterpolation::Linear,
         ),
         rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
@@ -457,7 +457,7 @@ fn a_reading_carries_parameter_values_by_name() {
             ParameterInspection {
                 name: "aim".into(),
                 kind: AnimationParameterKind::Vec3,
-                value: Value::Vec3(Vec3::Y),
+                value: Value::Vec3(Vector3::UNIT_Y),
             },
             ParameterInspection {
                 name: "armed".into(),

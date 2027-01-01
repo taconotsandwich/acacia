@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 
 #[test]
 fn angle_between_identical_quats_is_zero() {
@@ -34,7 +35,7 @@ fn integrate_rvo_agents_3d_applies_move_by_even_when_arrived_or_on_link() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        Transform3D::identity().with_local_position(Vec3::new(5.0, 0.0, 7.0)),
+        Transform3D::identity().with_local_position(Vector3::new(5.0, 0.0, 7.0)),
     );
     app.world.insert(
         entity,
@@ -50,7 +51,7 @@ fn integrate_rvo_agents_3d_applies_move_by_even_when_arrived_or_on_link() {
 
     assert_eq!(
         app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
-        Vec3::new(6.0, 2.0, 4.0)
+        Vector3::new(6.0, 2.0, 4.0)
     );
     {
         let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
@@ -63,6 +64,6 @@ fn integrate_rvo_agents_3d_applies_move_by_even_when_arrived_or_on_link() {
     app.update();
     assert_eq!(
         app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
-        Vec3::new(6.0, 2.0, 4.0)
+        Vector3::new(6.0, 2.0, 4.0)
     );
 }

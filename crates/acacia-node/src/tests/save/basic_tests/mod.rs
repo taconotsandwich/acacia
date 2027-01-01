@@ -1,6 +1,7 @@
 use crate::{NodeComponentRegistry, NodeError};
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::{NodeDimension, NodeFile};
+use acacia_core::{Vector2, Vector3};
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::transform2d::Transform2D;
 use uuid::Uuid;
@@ -24,14 +25,14 @@ fn save_simple_hierarchy() {
 
     let parent = spawn_3d(
         &mut world,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 2.0, 3.0)),
     );
     let parent_id = world.assign_id(parent);
     world.add_component(parent, Speed { value: 5.0 });
 
     let child = spawn_3d(
         &mut world,
-        Transform3D::identity().with_local_position(Vec3::new(4.0, 5.0, 6.0)),
+        Transform3D::identity().with_local_position(Vector3::new(4.0, 5.0, 6.0)),
     );
     let child_id = world.assign_id(child);
     world.set_parent(child, parent);
@@ -291,9 +292,9 @@ fn engine_transforms_and_disabled_marker_round_trip_through_save_and_load() {
                 world.add_component(
                     entity,
                     Transform2D::identity()
-                        .with_local_position(Vec2::new(1.0, 2.0))
+                        .with_local_position(Vector2::new(1.0, 2.0))
                         .with_local_rotation(0.5)
-                        .with_local_scale(Vec2::new(3.0, 4.0)),
+                        .with_local_scale(Vector2::new(3.0, 4.0)),
                 );
                 world.add_component(entity, acacia_ecs::WorldTransform2D::identity());
             }
@@ -301,8 +302,8 @@ fn engine_transforms_and_disabled_marker_round_trip_through_save_and_load() {
                 world.add_component(
                     entity,
                     Transform3D::identity()
-                        .with_local_position(Vec3::new(1.0, 2.0, 3.0))
-                        .with_local_scale(Vec3::splat(2.0)),
+                        .with_local_position(Vector3::new(1.0, 2.0, 3.0))
+                        .with_local_scale(Vector3::splat(2.0)),
                 );
                 world.add_component(entity, acacia_ecs::WorldTransform3D::identity());
             }

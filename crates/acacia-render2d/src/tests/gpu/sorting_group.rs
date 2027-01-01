@@ -36,8 +36,8 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(
                 fg,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(4.0, 0.0))
-                    .with_local_scale(Vec2::new(0.5, 1.0))
+                    .with_local_position(Vector2::new(4.0, 0.0))
+                    .with_local_scale(Vector2::new(0.5, 1.0))
                     .to_world(),
             );
 
@@ -65,8 +65,8 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(
                 child_high,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(0.0, -4.0))
-                    .with_local_scale(Vec2::new(1.0, 0.5))
+                    .with_local_position(Vector2::new(0.0, -4.0))
+                    .with_local_scale(Vector2::new(1.0, 0.5))
                     .to_world(),
             );
 
@@ -139,8 +139,8 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(
                 sub_child,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(-4.0, 0.0))
-                    .with_local_scale(Vec2::new(0.5, 1.0))
+                    .with_local_position(Vector2::new(-4.0, 0.0))
+                    .with_local_scale(Vector2::new(0.5, 1.0))
                     .to_world(),
             );
 
@@ -161,8 +161,8 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(
                 g0_direct,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(-4.0, 0.0))
-                    .with_local_scale(Vec2::new(0.5, 1.0))
+                    .with_local_position(Vector2::new(-4.0, 0.0))
+                    .with_local_scale(Vector2::new(0.5, 1.0))
                     .to_world(),
             );
 
@@ -176,8 +176,8 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(
                 g0_high,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(4.0, 4.0))
-                    .with_local_scale(Vec2::splat(0.5))
+                    .with_local_position(Vector2::new(4.0, 4.0))
+                    .with_local_scale(Vector2::splat(0.5))
                     .to_world(),
             );
 
@@ -187,8 +187,8 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(
                 g1_low,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(4.0, 4.0))
-                    .with_local_scale(Vec2::splat(0.5))
+                    .with_local_position(Vector2::new(4.0, 4.0))
+                    .with_local_scale(Vector2::splat(0.5))
                     .to_world(),
             );
 
@@ -204,8 +204,8 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(
                 g1_masked,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(4.0, -4.0))
-                    .with_local_scale(Vec2::splat(0.5))
+                    .with_local_position(Vector2::new(4.0, -4.0))
+                    .with_local_scale(Vector2::splat(0.5))
                     .to_world(),
             );
 
@@ -599,7 +599,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             world.add_component(
                 e,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_scale(Vec2::splat(2.0))
+                    .with_local_scale(Vector2::splat(2.0))
                     .to_world(),
             );
 
@@ -665,7 +665,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             world.add_component(
                 mask,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(-4.0, -4.0))
+                    .with_local_position(Vector2::new(-4.0, -4.0))
                     .to_world(),
             );
 
@@ -682,7 +682,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             world.add_component(
                 fg,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(4.0, -4.0))
+                    .with_local_position(Vector2::new(4.0, -4.0))
                     .to_world(),
             );
 
@@ -720,7 +720,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             world.add_component(
                 tiled,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(4.0, 4.0))
+                    .with_local_position(Vector2::new(4.0, 4.0))
                     .to_world(),
             );
 
@@ -740,7 +740,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             world.add_component(
                 poly_entity,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(-4.0, -4.0))
+                    .with_local_position(Vector2::new(-4.0, -4.0))
                     .to_world(),
             );
 

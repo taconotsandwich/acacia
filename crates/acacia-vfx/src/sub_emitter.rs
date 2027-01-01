@@ -129,7 +129,7 @@ pub struct TriggerPoint<V> {
 /// the sub-emitter release loop reads them.
 ///
 /// Deaths and collisions reuse the engine's existing event structs (both store
-/// [`Vec3`]); they are projected back onto the emitter's own vector type with
+/// [`Vector3`]); they are projected back onto the emitter's own vector type with
 /// [`ParticleVec::from_vec3`], which round-trips exactly for both dimensions.
 pub struct TriggerSources<'a, V: ParticleVec, E: ParticleEvents> {
     /// Parent particles spawned this step.

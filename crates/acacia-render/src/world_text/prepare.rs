@@ -1,4 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::AssetServer;
@@ -172,7 +173,11 @@ pub(crate) fn gizmo_label_matrix(
 #[cfg(feature = "dimension-3d")]
 fn placement_3d(world: &World, entity: Entity) -> Option<(Vec3, Quat, Vec3)> {
     let transform = world.get_component::<acacia_ecs::WorldTransform3D>(entity)?;
-    Some((transform.scale(), transform.rotation(), transform.position()))
+    Some((
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    ))
 }
 
 #[cfg(not(feature = "dimension-3d"))]

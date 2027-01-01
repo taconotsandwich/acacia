@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_asset::{ImportTarget, ProjectImportStore};
-use acacia_core::{AssetId, AssetState};
+use acacia_core::{AssetId, AssetState, Vector3};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_editor::session::{AssetCreation, EditorCommandStatus};
@@ -190,7 +190,7 @@ fn renaming_or_deleting_referenced_tile_warns_and_renamed_tile_still_loads() {
     app.world.add_component(
         source,
         Transform3D::identity()
-            .with_local_position(Vec3::new(2.0, 0.0, 1.0))
+            .with_local_position(Vector3::new(2.0, 0.0, 1.0))
             .to_world(),
     );
 

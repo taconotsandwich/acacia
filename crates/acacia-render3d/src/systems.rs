@@ -1,4 +1,4 @@
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetState, Entity, Frustum};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, RenderLayers, World, WorldTransform3D};
@@ -150,8 +150,8 @@ pub fn frustum_cull_system(
         if !entity_layers.intersects(camera.culling_mask) {
             continue;
         }
-        let radius = billboard_bounding_radius(billboard.size, transform.scale());
-        if frustum.contains_sphere(transform.position().to_script(), radius) {
+        let radius = billboard_bounding_radius(billboard.size, transform.scale().to_glam());
+        if frustum.contains_sphere(transform.position(), radius) {
             visibility.set(entity.index(), true);
         }
     }
@@ -200,8 +200,8 @@ pub fn cull_3d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
             if !entity_layers.intersects(culling_mask) {
                 return;
             }
-            let radius = billboard_bounding_radius(billboard.size, transform.scale());
-            if frustum.contains_sphere(transform.position().to_script(), radius) {
+            let radius = billboard_bounding_radius(billboard.size, transform.scale().to_glam());
+            if frustum.contains_sphere(transform.position(), radius) {
                 visible.push(entity);
             }
         },

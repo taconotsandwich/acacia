@@ -1,4 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Color, Rect};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
@@ -313,9 +314,11 @@ impl Terrain2D {
         let previous = self.point(index).ok_or(TerrainError::PointIndex)?;
         if point.mode == SplineTangentMode::Continuous {
             if point.out_tangent != previous.out_tangent && point.in_tangent == previous.in_tangent {
-                point.in_tangent = -point.out_tangent.normalize_or_zero() * point.in_tangent.length();
+                point.in_tangent =
+                    (-point.out_tangent.to_glam().normalize_or_zero() * point.in_tangent.length()).to_script();
             } else if point.in_tangent != previous.in_tangent && point.out_tangent == previous.out_tangent {
-                point.out_tangent = -point.in_tangent.normalize_or_zero() * point.out_tangent.length();
+                point.out_tangent =
+                    (-point.in_tangent.to_glam().normalize_or_zero() * point.out_tangent.length()).to_script();
             }
         }
         self.edit_points(|points, styles| {

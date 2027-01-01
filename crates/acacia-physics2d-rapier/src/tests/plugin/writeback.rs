@@ -121,7 +121,7 @@ fn writeback_with_no_physics_parent() {
         w.body_pose(child).unwrap().0
     };
     assert!(
-        (cg.position() - body_pos).length() < 1e-4,
+        (cg.position().to_glam() - body_pos).length() < 1e-4,
         "global should stay at the rapier body pose. global={:?} body={:?}",
         cg.position(),
         body_pos
@@ -195,7 +195,7 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
         .unwrap();
     assert!(parent_y < 10.0, "parent should have fallen, y was {parent_y}");
     assert!(
-        (child_local - Vec2::new(5.0, 10.0 - parent_y)).length() < 1e-4,
+        (child_local.to_glam() - Vec2::new(5.0, 10.0 - parent_y)).length() < 1e-4,
         "child local should follow the falling parent. parent y={parent_y} local={child_local:?}"
     );
 }

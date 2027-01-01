@@ -7,8 +7,8 @@
 //! backends pick the triangle and the barycentric point from the same hashed
 //! draws, so a particle lands on the same spot on either.
 
-use acacia_core::AssetId;
-use acacia_core::AssetState;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, AssetState, Vector3};
 use acacia_loader::AssetServer;
 use acacia_mesh::Mesh;
 use glam::Vec3;
@@ -152,7 +152,7 @@ impl SurfaceSamples for MeshSampleData {
 
     /// Sample a `(position, unit_normal)` pair on the mesh surface from a
     /// particle's hashed draws (salts `0x91..=0x93`, as the GPU kernel).
-    fn sample(&self, draws: [f32; 3]) -> (Vec3, Vec3) {
+    fn sample(&self, draws: [f32; 3]) -> (Vector3, Vector3) {
         // Area-weighted triangle selection via the cumulative-area prefix sum.
         let target = draws[0] * self.total_area;
         let idx = self
@@ -173,7 +173,7 @@ impl SurfaceSamples for MeshSampleData {
         let normal = (tri.normals[0] * w + tri.normals[1] * u + tri.normals[2] * v).normalize_or_zero();
         // Fall back to a stable axis if interpolated normals cancel out.
         let normal = if normal == Vec3::ZERO { UP_3D } else { normal };
-        (pos, normal)
+        (pos.to_script(), normal.to_script())
     }
 }
 

@@ -1,7 +1,8 @@
 //! The `Joint3D` exports: every joint kind through set and get, the joint's
 //! own `broken` state, each joint a script cannot set, and deferred writes.
 
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_physics_core::engine::break_joint;
@@ -57,9 +58,9 @@ pub(crate) fn ffi_joint(kind: FfiJointKind3D, body_a: FfiEntity, body_b: FfiEnti
     FfiJoint3D {
         body_a: body_a.0,
         body_b: body_b.0,
-        anchor_a: Vec3::ZERO,
-        anchor_b: Vec3::ZERO,
-        axis: Vec3::Y,
+        anchor_a: Vector3::ZERO,
+        anchor_b: Vector3::ZERO,
+        axis: Vector3::UNIT_Y,
         min_limit: 0.0,
         max_limit: 0.0,
         twist_min: 0.0,
@@ -145,8 +146,8 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
     vec![
         Accepted {
             ffi: FfiJoint3D {
-                anchor_a: Vec3::new(0.5, 0.0, 0.0),
-                anchor_b: Vec3::new(-0.5, 0.0, 0.0),
+                anchor_a: Vector3::new(0.5, 0.0, 0.0),
+                anchor_b: Vector3::new(-0.5, 0.0, 0.0),
                 has_break_force: 1,
                 break_force: 100.0,
                 enable_collision: 1,
@@ -160,7 +161,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
         },
         Accepted {
             ffi: FfiJoint3D {
-                axis: Vec3::Z,
+                axis: Vector3::UNIT_Z,
                 has_limits: 1,
                 min_limit: -0.5,
                 max_limit: 0.5,
@@ -177,7 +178,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
         },
         Accepted {
             ffi: FfiJoint3D {
-                axis: Vec3::X,
+                axis: Vector3::UNIT_X,
                 ..base(FfiJointKind3D::REVOLUTE)
             },
             stored: joint(JointKind3D::Revolute {
@@ -188,7 +189,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
         },
         Accepted {
             ffi: FfiJoint3D {
-                axis: Vec3::X,
+                axis: Vector3::UNIT_X,
                 has_limits: 1,
                 min_limit: 1.5,
                 max_limit: 1.5,
@@ -410,14 +411,14 @@ fn joint_set_rejects_each_invalid_value_and_keeps_the_joint() {
     let cases = [
         (
             FfiJoint3D {
-                anchor_a: Vec3::NAN,
+                anchor_a: Vec3::NAN.to_script(),
                 ..fixed
             },
             "joint anchor a must contain only finite values",
         ),
         (
             FfiJoint3D {
-                anchor_b: Vec3::new(0.0, f32::INFINITY, 0.0),
+                anchor_b: Vector3::new(0.0, f32::INFINITY, 0.0),
                 ..fixed
             },
             "joint anchor b must contain only finite values",
@@ -461,7 +462,7 @@ fn joint_set_rejects_each_invalid_value_and_keeps_the_joint() {
         ),
         (
             FfiJoint3D {
-                axis: Vec3::ZERO,
+                axis: Vector3::ZERO,
                 ..revolute
             },
             "revolute joint axis must not be the zero vector",
@@ -542,7 +543,7 @@ fn joint_set_rejects_each_invalid_value_and_keeps_the_joint() {
         ),
         (
             FfiJoint3D {
-                axis: Vec3::ZERO,
+                axis: Vector3::ZERO,
                 ..prismatic
             },
             "prismatic joint axis must not be the zero vector",

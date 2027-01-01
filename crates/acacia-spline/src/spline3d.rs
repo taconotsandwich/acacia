@@ -2,7 +2,9 @@
 
 use alloc::vec::Vec;
 
-use glam::{Mat3, Quat, Vec3};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Quaternion, Vector3};
+use glam::{Mat3, Quat};
 
 use crate::error::SplineError;
 use crate::path::{MAX_SPLINE_POINTS, Path, direction, locate};
@@ -26,7 +28,7 @@ pub struct Spline3D {
 pub struct SplineNearest3D {
     /// Where it is along the spline, as a fraction.
     pub fraction: f32,
-    pub position: Vec3,
+    pub position: Vector3,
     /// How far it is from the position asked about.
     pub distance: f32,
 }
@@ -67,39 +69,39 @@ impl Spline3D {
 
     /// The position at `fraction`. A spline without a segment holds its one point, or the
     /// origin.
-    pub fn position_at(&self, fraction: f32) -> Vec3 {
+    pub fn position_at(&self, fraction: f32) -> Vector3 {
         self.position(locate(self.points.len(), self.closed, fraction))
     }
 
     /// The unit direction of travel at `fraction`, zero where the spline does not move.
-    pub fn tangent_at(&self, fraction: f32) -> Vec3 {
+    pub fn tangent_at(&self, fraction: f32) -> Vector3 {
         self.tangent(locate(self.points.len(), self.closed, fraction))
     }
 
     /// The orientation at `fraction`: +Z along [`Self::tangent_at`], +Y as near world up
     /// as the tangent allows (world +X when the tangent runs up or down), then turned
     /// about the tangent by the roll blended between the segment's points.
-    pub fn rotation_at(&self, fraction: f32) -> Quat {
+    pub fn rotation_at(&self, fraction: f32) -> Quaternion {
         self.rotation(locate(self.points.len(), self.closed, fraction))
     }
 
     /// The position `distance` along the curve.
-    pub fn position_at_distance(&self, distance: f32) -> Vec3 {
+    pub fn position_at_distance(&self, distance: f32) -> Vector3 {
         self.position(self.path().locate_distance(distance))
     }
 
     /// The unit direction of travel `distance` along the curve.
-    pub fn tangent_at_distance(&self, distance: f32) -> Vec3 {
+    pub fn tangent_at_distance(&self, distance: f32) -> Vector3 {
         self.tangent(self.path().locate_distance(distance))
     }
 
     /// The orientation `distance` along the curve, as [`Self::rotation_at`] gives it.
-    pub fn rotation_at_distance(&self, distance: f32) -> Quat {
+    pub fn rotation_at_distance(&self, distance: f32) -> Quaternion {
         self.rotation(self.path().locate_distance(distance))
     }
 
     /// The nearest place on the curve to `position`, or `None` without a segment.
-    pub fn closest_point(&self, position: Vec3) -> Option<SplineNearest3D> {
+    pub fn closest_point(&self, position: Vector3) -> Option<SplineNearest3D> {
         let path = self.path();
         path.nearest(position).map(|nearest| SplineNearest3D {
             fraction: path.fraction(nearest.segment, nearest.u),
@@ -127,23 +129,24 @@ impl Spline3D {
         Path::new(&self.points, self.closed)
     }
 
-    fn position(&self, at: Option<(usize, f32)>) -> Vec3 {
+    fn position(&self, at: Option<(usize, f32)>) -> Vector3 {
         match at {
             Some((segment, u)) => self.path().segment(segment).value(u),
-            None => self.points.first().map_or(Vec3::ZERO, |point| point.position),
+            None => self.points.first().map_or(Vector3::ZERO, |point| point.position),
         }
     }
 
-    fn tangent(&self, at: Option<(usize, f32)>) -> Vec3 {
-        at.map_or(Vec3::ZERO, |(segment, u)| direction(&self.path().segment(segment), u))
+    fn tangent(&self, at: Option<(usize, f32)>) -> Vector3 {
+        at.map_or(Vector3::ZERO, |(segment, u)| {
+            direction(&self.path().segment(segment), u)
+        })
     }
 
-    fn rotation(&self, at: Option<(usize, f32)>) -> Quat {
+    fn rotation(&self, at: Option<(usize, f32)>) -> Quaternion {
         let Some((segment, u)) = at else {
-            return self
-                .points
-                .first()
-                .map_or(Quat::IDENTITY, |point| Quat::from_rotation_z(point.roll));
+            return self.points.first().map_or(Quaternion::IDENTITY, |point| {
+                Quaternion::create_from_axis_angle(Vector3::UNIT_Z, point.roll)
+            });
         };
         let path = self.path();
         let (start, end) = (&self.points[segment], &self.points[path.end_of(segment)]);
@@ -166,16 +169,17 @@ impl Spline3D {
 
 /// The rotation whose +Z is `forward` and whose +Y is as near world up as `forward`
 /// allows, turned `roll` radians about `forward`. A zero `forward` keeps +Z.
-fn orientation(forward: Vec3, roll: f32) -> Quat {
-    if forward == Vec3::ZERO {
-        return Quat::from_rotation_z(roll);
+fn orientation(forward: Vector3, roll: f32) -> Quaternion {
+    if forward == Vector3::ZERO {
+        return Quaternion::create_from_axis_angle(Vector3::UNIT_Z, roll);
     }
-    let up = if forward.dot(Vec3::Y).abs() > 0.999 {
-        Vec3::X
+    let up = if forward.dot(Vector3::UNIT_Y).abs() > 0.999 {
+        Vector3::UNIT_X
     } else {
-        Vec3::Y
+        Vector3::UNIT_Y
     };
     let right = up.cross(forward).normalize();
     let up = forward.cross(right);
-    Quat::from_axis_angle(forward, roll) * Quat::from_mat3(&Mat3::from_cols(right, up, forward))
+    Quaternion::create_from_axis_angle(forward, roll)
+        * Quat::from_mat3(&Mat3::from_cols(right.to_glam(), up.to_glam(), forward.to_glam())).to_script()
 }

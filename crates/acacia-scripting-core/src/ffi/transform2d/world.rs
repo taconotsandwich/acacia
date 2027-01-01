@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
 
@@ -21,7 +22,7 @@ fn global_transform_2d(entity: FfiEntity) -> Result<WorldTransform2D, StatusCode
 }
 
 fn global_position_2d(entity: FfiEntity) -> Result<FfiVec2, StatusCode> {
-    global_transform_2d(entity).map(|gt| ffi_vec2(gt.position()))
+    global_transform_2d(entity).map(|gt| ffi_vec2(gt.position().to_glam()))
 }
 
 fn global_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {

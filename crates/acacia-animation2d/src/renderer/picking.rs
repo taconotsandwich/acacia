@@ -3,6 +3,7 @@
 //! rules.
 
 use acacia_app::SortOrder;
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, IncludeInactive, World, WorldTransform2D};
 use acacia_loader::AssetServer;
@@ -126,11 +127,11 @@ pub fn pick_skeleton_2d_at(
             runtime_skin.as_deref(),
             &mut fallback_pose,
         );
-        let depth = sort_depth(world, entity, transform.position());
+        let depth = sort_depth(world, entity, transform.position().to_glam());
 
         if let Some(hit_key) = pick_single_entity(
             entity_rank as u32,
-            transform.affine(),
+            transform.to_matrix().to_glam(),
             depth,
             world_point,
             &skeleton,
@@ -390,7 +391,7 @@ pub fn collect_skeleton_2d_guides(
         runtime_skin.as_deref(),
         &mut fallback,
     );
-    let entity_affine = transform.affine();
+    let entity_affine = transform.to_matrix().to_glam();
 
     let mut guides = SkeletonGuideGeometry2D::default();
     for (idx, bone) in skeleton.bones().iter().enumerate() {

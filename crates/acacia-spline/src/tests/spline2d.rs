@@ -2,14 +2,14 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::f32::consts::{FRAC_PI_2, PI};
 
-use glam::Vec2;
+use acacia_core::Vector2;
 
 use acacia_curve::engine::CubicSegment;
 
 use crate::engine::{MAX_SPLINE_POINTS, spline_segment_at, spline_tangent_mode_from_u8, spline2d_segment};
 use crate::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 
-fn assert_near(actual: Vec2, expected: Vec2, tolerance: f32, what: &str) {
+fn assert_near(actual: Vector2, expected: Vector2, tolerance: f32, what: &str) {
     assert!(
         (actual - expected).length() <= tolerance,
         "{what}: {actual} != {expected}"
@@ -22,13 +22,13 @@ fn assert_close(actual: f32, expected: f32, tolerance: f32, what: &str) {
 
 fn point(x: f32, y: f32, mode: SplineTangentMode) -> SplinePoint2D {
     SplinePoint2D {
-        position: Vec2::new(x, y),
+        position: Vector2::new(x, y),
         mode,
         ..SplinePoint2D::default()
     }
 }
 
-fn curved(position: Vec2, in_tangent: Vec2, out_tangent: Vec2, mode: SplineTangentMode) -> SplinePoint2D {
+fn curved(position: Vector2, in_tangent: Vector2, out_tangent: Vector2, mode: SplineTangentMode) -> SplinePoint2D {
     SplinePoint2D {
         position,
         in_tangent,
@@ -67,29 +67,34 @@ fn polyline_length(spline: &Spline2D, samples: usize) -> f32 {
 fn linear_points_trace_straight_sides_at_an_even_pace() {
     let corner = corner();
     assert_eq!(corner.segment_count(), 2);
-    assert_near(corner.position_at(0.0), Vec2::ZERO, 1e-6, "start");
+    assert_near(corner.position_at(0.0), Vector2::ZERO, 1e-6, "start");
     assert_near(
         corner.position_at(0.25),
-        Vec2::new(1.5, 0.0),
+        Vector2::new(1.5, 0.0),
         1e-6,
         "half the first side",
     );
-    assert_near(corner.position_at(0.5), Vec2::new(3.0, 0.0), 1e-6, "the corner");
-    assert_near(corner.position_at(0.625), Vec2::new(3.0, 1.0), 1e-6, "a quarter up");
-    assert_near(corner.position_at(1.0), Vec2::new(3.0, 4.0), 1e-6, "end");
+    assert_near(corner.position_at(0.5), Vector2::new(3.0, 0.0), 1e-6, "the corner");
+    assert_near(corner.position_at(0.625), Vector2::new(3.0, 1.0), 1e-6, "a quarter up");
+    assert_near(corner.position_at(1.0), Vector2::new(3.0, 4.0), 1e-6, "end");
     assert_close(corner.length(), 7.0, 1e-5, "length");
 }
 
 #[test]
 fn an_open_spline_clamps_and_a_closed_one_wraps() {
     let open = corner();
-    assert_near(open.position_at(-0.5), Vec2::ZERO, 1e-6, "before");
-    assert_near(open.position_at(1.5), Vec2::new(3.0, 4.0), 1e-6, "after");
-    assert_near(open.position_at(f32::NAN), Vec2::ZERO, 1e-6, "not a number");
-    assert_near(open.position_at_distance(-2.0), Vec2::ZERO, 1e-6, "before by distance");
+    assert_near(open.position_at(-0.5), Vector2::ZERO, 1e-6, "before");
+    assert_near(open.position_at(1.5), Vector2::new(3.0, 4.0), 1e-6, "after");
+    assert_near(open.position_at(f32::NAN), Vector2::ZERO, 1e-6, "not a number");
+    assert_near(
+        open.position_at_distance(-2.0),
+        Vector2::ZERO,
+        1e-6,
+        "before by distance",
+    );
     assert_near(
         open.position_at_distance(9.0),
-        Vec2::new(3.0, 4.0),
+        Vector2::new(3.0, 4.0),
         1e-6,
         "after by distance",
     );
@@ -97,28 +102,28 @@ fn an_open_spline_clamps_and_a_closed_one_wraps() {
     let closed = spline(open.points().to_vec(), true);
     assert_eq!(closed.segment_count(), 3);
     assert_close(closed.length(), 12.0, 1e-5, "closing side adds 5");
-    assert_near(closed.position_at(1.0), Vec2::ZERO, 1e-6, "one wraps to the start");
+    assert_near(closed.position_at(1.0), Vector2::ZERO, 1e-6, "one wraps to the start");
     assert_near(
         closed.position_at(-1.0 / 3.0),
-        Vec2::new(3.0, 4.0),
+        Vector2::new(3.0, 4.0),
         1e-5,
         "negative wraps",
     );
     assert_near(
         closed.position_at(4.0 / 3.0),
-        Vec2::new(3.0, 0.0),
+        Vector2::new(3.0, 0.0),
         1e-5,
         "past one wraps",
     );
     assert_near(
         closed.position_at_distance(14.0),
-        Vec2::new(2.0, 0.0),
+        Vector2::new(2.0, 0.0),
         1e-5,
         "distance wraps",
     );
     assert_near(
         closed.position_at_distance(-1.0),
-        Vec2::new(0.6, 0.8),
+        Vector2::new(0.6, 0.8),
         1e-5,
         "negative distance wraps",
     );
@@ -129,18 +134,18 @@ fn distance_walks_the_sides_by_their_length() {
     let corner = corner();
     assert_near(
         corner.position_at_distance(2.0),
-        Vec2::new(2.0, 0.0),
+        Vector2::new(2.0, 0.0),
         1e-5,
         "first side",
     );
     assert_near(
         corner.position_at_distance(5.0),
-        Vec2::new(3.0, 2.0),
+        Vector2::new(3.0, 2.0),
         1e-5,
         "second side",
     );
-    assert_near(corner.tangent_at_distance(1.0), Vec2::X, 1e-6, "along x");
-    assert_near(corner.tangent_at_distance(6.0), Vec2::Y, 1e-6, "along y");
+    assert_near(corner.tangent_at_distance(1.0), Vector2::UNIT_X, 1e-6, "along x");
+    assert_near(corner.tangent_at_distance(6.0), Vector2::UNIT_Y, 1e-6, "along y");
     assert_close(corner.rotation_at_distance(1.0), 0.0, 1e-6, "facing x");
     assert_close(corner.rotation_at_distance(6.0), FRAC_PI_2, 1e-6, "facing y");
 }
@@ -152,7 +157,12 @@ fn tangents_and_rotation_follow_travel_even_where_a_handle_sits_on_its_point() {
     let bend = spline(
         vec![
             point(0.0, 0.0, linear),
-            curved(Vec2::new(2.0, 0.0), Vec2::new(0.0, 1.0), Vec2::new(0.0, -1.0), broken),
+            curved(
+                Vector2::new(2.0, 0.0),
+                Vector2::new(0.0, 1.0),
+                Vector2::new(0.0, -1.0),
+                broken,
+            ),
         ],
         false,
     );
@@ -163,7 +173,7 @@ fn tangents_and_rotation_follow_travel_even_where_a_handle_sits_on_its_point() {
     assert!(start.x > 0.0 && start.y > 0.0, "leaves toward the in handle: {start}");
     assert_near(
         bend.tangent_at(1.0),
-        Vec2::new(0.0, -1.0),
+        Vector2::new(0.0, -1.0),
         1e-5,
         "arrives along its in tangent",
     );
@@ -173,12 +183,12 @@ fn tangents_and_rotation_follow_travel_even_where_a_handle_sits_on_its_point() {
     assert_close(reversed.rotation_at(0.5).abs(), PI, 1e-6, "facing -x");
 
     let still = spline(vec![point(1.0, 1.0, linear), point(1.0, 1.0, linear)], false);
-    assert_eq!(still.tangent_at(0.5), Vec2::ZERO);
+    assert_eq!(still.tangent_at(0.5), Vector2::ZERO);
     assert_eq!(still.rotation_at(0.5), 0.0);
     assert_eq!(still.length(), 0.0);
     assert_near(
         still.position_at_distance(1.0),
-        Vec2::ONE,
+        Vector2::ONE,
         1e-6,
         "a still spline holds its point",
     );
@@ -188,10 +198,10 @@ fn tangents_and_rotation_follow_travel_even_where_a_handle_sits_on_its_point() {
 fn auto_points_take_catmull_rom_tangents_and_open_ends_stand_in_for_their_neighbours() {
     let auto = SplineTangentMode::Auto;
     let points = [
-        Vec2::ZERO,
-        Vec2::new(1.0, 2.0),
-        Vec2::new(4.0, 2.0),
-        Vec2::new(7.0, -4.0),
+        Vector2::ZERO,
+        Vector2::new(1.0, 2.0),
+        Vector2::new(4.0, 2.0),
+        Vector2::new(7.0, -4.0),
     ];
     let open = spline(points.iter().map(|p| point(p.x, p.y, auto)).collect(), false);
     let middle = CubicSegment::catmull_rom(points[0], points[1], points[2], points[3]);
@@ -213,13 +223,18 @@ fn auto_points_take_catmull_rom_tangents_and_open_ends_stand_in_for_their_neighb
 
 #[test]
 fn continuous_and_broken_points_read_their_tangents_and_linear_ones_ignore_them() {
-    let tangent = Vec2::new(0.0, 3.0);
-    let segment = CubicSegment::new([Vec2::ZERO, tangent, Vec2::new(4.0, 0.0) + tangent, Vec2::new(4.0, 0.0)]);
+    let tangent = Vector2::new(0.0, 3.0);
+    let segment = CubicSegment::new([
+        Vector2::ZERO,
+        tangent,
+        Vector2::new(4.0, 0.0) + tangent,
+        Vector2::new(4.0, 0.0),
+    ]);
     for mode in [SplineTangentMode::Continuous, SplineTangentMode::Broken] {
         let arch = spline(
             vec![
-                curved(Vec2::ZERO, -tangent, tangent, mode),
-                curved(Vec2::new(4.0, 0.0), tangent, -tangent, mode),
+                curved(Vector2::ZERO, -tangent, tangent, mode),
+                curved(Vector2::new(4.0, 0.0), tangent, -tangent, mode),
             ],
             false,
         );
@@ -227,12 +242,12 @@ fn continuous_and_broken_points_read_their_tangents_and_linear_ones_ignore_them(
     }
     let ignored = spline(
         vec![
-            curved(Vec2::ZERO, -tangent, tangent, SplineTangentMode::Linear),
-            curved(Vec2::new(4.0, 0.0), tangent, -tangent, SplineTangentMode::Linear),
+            curved(Vector2::ZERO, -tangent, tangent, SplineTangentMode::Linear),
+            curved(Vector2::new(4.0, 0.0), tangent, -tangent, SplineTangentMode::Linear),
         ],
         false,
     );
-    assert_near(ignored.position_at(0.5), Vec2::new(2.0, 0.0), 1e-6, "straight");
+    assert_near(ignored.position_at(0.5), Vector2::new(2.0, 0.0), 1e-6, "straight");
 }
 
 #[test]
@@ -240,17 +255,22 @@ fn the_length_matches_a_fine_polyline_and_distance_inverts_it() {
     let continuous = SplineTangentMode::Continuous;
     let wave = spline(
         vec![
-            curved(Vec2::ZERO, Vec2::new(-1.0, -2.0), Vec2::new(1.0, 2.0), continuous),
             curved(
-                Vec2::new(3.0, 0.0),
-                Vec2::new(-1.0, -1.0),
-                Vec2::new(1.0, 1.0),
+                Vector2::ZERO,
+                Vector2::new(-1.0, -2.0),
+                Vector2::new(1.0, 2.0),
                 continuous,
             ),
             curved(
-                Vec2::new(6.0, 1.0),
-                Vec2::new(-2.0, 0.5),
-                Vec2::new(2.0, -0.5),
+                Vector2::new(3.0, 0.0),
+                Vector2::new(-1.0, -1.0),
+                Vector2::new(1.0, 1.0),
+                continuous,
+            ),
+            curved(
+                Vector2::new(6.0, 1.0),
+                Vector2::new(-2.0, 0.5),
+                Vector2::new(2.0, -0.5),
                 continuous,
             ),
         ],
@@ -277,29 +297,34 @@ fn spline_prefix(spline: &Spline2D, fraction: f32) -> Spline2D {
 #[test]
 fn the_closest_point_lies_on_the_curve_at_its_fraction() {
     let corner = corner();
-    let nearest = corner.closest_point(Vec2::new(1.0, 1.0)).expect("segments");
-    assert_near(nearest.position, Vec2::new(1.0, 0.0), 1e-5, "foot on the first side");
+    let nearest = corner.closest_point(Vector2::new(1.0, 1.0)).expect("segments");
+    assert_near(nearest.position, Vector2::new(1.0, 0.0), 1e-5, "foot on the first side");
     assert_close(nearest.distance, 1.0, 1e-5, "distance");
     assert_close(nearest.fraction, 1.0 / 6.0, 1e-5, "fraction");
 
     let continuous = SplineTangentMode::Continuous;
     let arch = spline(
         vec![
-            curved(Vec2::ZERO, Vec2::new(0.0, -2.0), Vec2::new(0.0, 2.0), continuous),
             curved(
-                Vec2::new(4.0, 0.0),
-                Vec2::new(0.0, 2.0),
-                Vec2::new(0.0, -2.0),
+                Vector2::ZERO,
+                Vector2::new(0.0, -2.0),
+                Vector2::new(0.0, 2.0),
+                continuous,
+            ),
+            curved(
+                Vector2::new(4.0, 0.0),
+                Vector2::new(0.0, 2.0),
+                Vector2::new(0.0, -2.0),
                 continuous,
             ),
         ],
         true,
     );
     for query in [
-        Vec2::new(2.0, 5.0),
-        Vec2::new(-3.0, 0.5),
-        Vec2::new(2.0, -0.3),
-        Vec2::new(5.0, 1.0),
+        Vector2::new(2.0, 5.0),
+        Vector2::new(-3.0, 0.5),
+        Vector2::new(2.0, -0.3),
+        Vector2::new(5.0, 1.0),
     ] {
         let nearest = arch.closest_point(query).expect("segments");
         assert_near(
@@ -318,7 +343,7 @@ fn the_closest_point_lies_on_the_curve_at_its_fraction() {
             nearest.distance
         );
     }
-    assert_eq!(Spline2D::default().closest_point(Vec2::ZERO), None);
+    assert_eq!(Spline2D::default().closest_point(Vector2::ZERO), None);
 }
 
 #[test]
@@ -336,9 +361,9 @@ fn splitting_keeps_the_shape_and_inserts_after_the_segment_start() {
         vec![
             point(0.0, 0.0, auto),
             curved(
-                Vec2::new(2.0, 2.0),
-                Vec2::new(-1.0, 0.0),
-                Vec2::new(1.0, 0.0),
+                Vector2::new(2.0, 2.0),
+                Vector2::new(-1.0, 0.0),
+                Vector2::new(1.0, 0.0),
                 continuous,
             ),
             point(4.0, 0.0, auto),
@@ -404,11 +429,11 @@ fn points_must_be_finite_and_few_enough() {
 fn a_spline_without_segments_holds_its_point() {
     let single = spline(vec![point(2.0, 3.0, SplineTangentMode::Auto)], true);
     assert_eq!(single.segment_count(), 0);
-    assert_eq!(single.position_at(0.4), Vec2::new(2.0, 3.0));
-    assert_eq!(single.position_at_distance(0.4), Vec2::new(2.0, 3.0));
-    assert_eq!(single.tangent_at(0.4), Vec2::ZERO);
+    assert_eq!(single.position_at(0.4), Vector2::new(2.0, 3.0));
+    assert_eq!(single.position_at_distance(0.4), Vector2::new(2.0, 3.0));
+    assert_eq!(single.tangent_at(0.4), Vector2::ZERO);
     assert_eq!(single.length(), 0.0);
-    assert_eq!(Spline2D::default().position_at(0.5), Vec2::ZERO);
+    assert_eq!(Spline2D::default().position_at(0.5), Vector2::ZERO);
     assert!(!Spline2D::default().closed());
     assert!(single.closed());
 }
@@ -439,9 +464,9 @@ fn the_engine_reads_each_segment_the_spline_samples() {
         vec![
             point(0.0, 0.0, SplineTangentMode::Linear),
             curved(
-                Vec2::new(4.0, 0.0),
-                Vec2::new(-1.0, 2.0),
-                Vec2::new(1.0, -2.0),
+                Vector2::new(4.0, 0.0),
+                Vector2::new(-1.0, 2.0),
+                Vector2::new(1.0, -2.0),
                 SplineTangentMode::Broken,
             ),
             point(4.0, 4.0, SplineTangentMode::Auto),
@@ -463,9 +488,9 @@ fn the_engine_reads_each_segment_the_spline_samples() {
 #[test]
 fn points_serialize_by_field_and_mode_name() {
     let point = curved(
-        Vec2::new(1.0, 2.0),
-        Vec2::new(-0.5, 0.0),
-        Vec2::new(0.5, 0.25),
+        Vector2::new(1.0, 2.0),
+        Vector2::new(-0.5, 0.0),
+        Vector2::new(0.5, 0.25),
         SplineTangentMode::Continuous,
     );
     let json = serde_json::to_value(point).unwrap();

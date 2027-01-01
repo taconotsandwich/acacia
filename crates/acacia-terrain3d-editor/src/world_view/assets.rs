@@ -1,6 +1,7 @@
 //! Editor camera streaming source lifecycle, terrain asset readiness counts,
 //! and targeted live refresh of changed or removed terrain assets.
 
+use acacia_core::engine::ToGlam;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -186,7 +187,7 @@ fn active_streaming_sources(world: &World) -> Vec<Vec3> {
     let mut sources = Vec::new();
     world.query_each::<(&TerrainStreamingSource, &WorldTransform3D), Active, ()>(|(_, transform)| {
         if transform.position().is_finite() {
-            sources.push(transform.position());
+            sources.push(transform.position().to_glam());
         }
     });
     sources

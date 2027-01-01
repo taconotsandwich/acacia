@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_ecs::world::World;
 use acacia_render2d::{Camera2D, Render2DSettings, ScreenSize, active_camera_2d_with_transform, build_view_projection};
 use glam::{Vec2, Vec3};
@@ -25,7 +26,7 @@ pub(crate) fn register(world: &mut World) {
             emitter_position: |world, entity| {
                 world
                     .get_component::<acacia_ecs::WorldTransform2D>(entity)
-                    .map_or(Vec3::ZERO, |transform| transform.position().extend(0.0))
+                    .map_or(Vec3::ZERO, |transform| transform.position().to_glam().extend(0.0))
             },
             prepare_draw_order: |world| {
                 if let Some(camera) = camera_position(world) {
@@ -53,12 +54,13 @@ fn active_camera_with_entity(world: &World) -> Option<(acacia_core::Entity, Came
     if world.get_resource::<acacia_render::CurrentRenderCamera>().is_some() {
         return match acacia_render2d::render_2d_view(world) {
             Some(acacia_render2d::Render2DView::Camera2D(camera)) => {
-                Some((camera.entity, camera.camera, camera.transform.position()))
+                Some((camera.entity, camera.camera, camera.transform.position().to_glam()))
             }
             _ => None,
         };
     }
-    active_camera_2d_with_transform(world).map(|(entity, camera, transform)| (entity, camera, transform.position()))
+    active_camera_2d_with_transform(world)
+        .map(|(entity, camera, transform)| (entity, camera, transform.position().to_glam()))
 }
 
 fn active_camera(world: &World) -> Option<(Camera2D, Vec2)> {

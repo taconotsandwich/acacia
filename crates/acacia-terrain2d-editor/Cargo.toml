@@ -63,6 +63,7 @@ serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-core = { path = "../acacia-core" }
 glam.workspace = true
 
 [build-dependencies]

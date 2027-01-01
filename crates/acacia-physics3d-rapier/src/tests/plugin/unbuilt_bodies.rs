@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 
 fn physics(app: &mut App) -> acacia_ecs::MutRef<'_, PhysicsWorld3D> {
     app.world.resource_mut::<PhysicsWorld3D>()
@@ -17,7 +19,11 @@ fn spawn_free(app: &mut App, position: Vec3) -> Entity {
 }
 
 fn position(app: &App, entity: Entity) -> Vec3 {
-    app.world.get_component::<WorldTransform3D>(entity).unwrap().position()
+    app.world
+        .get_component::<WorldTransform3D>(entity)
+        .unwrap()
+        .position()
+        .to_glam()
 }
 
 #[test]
@@ -160,6 +166,6 @@ fn a_kinematic_move_asked_before_the_body_is_built_runs_on_its_first_step() {
     app.update();
 
     let transform = app.world.get_component::<WorldTransform3D>(entity).unwrap();
-    assert_eq!(transform.position(), Vec3::new(1.0, 2.0, 3.0));
-    assert!(transform.rotation().abs_diff_eq(turn, 1e-5));
+    assert_eq!(transform.position(), Vector3::new(1.0, 2.0, 3.0));
+    assert!(transform.rotation().to_glam().abs_diff_eq(turn, 1e-5));
 }

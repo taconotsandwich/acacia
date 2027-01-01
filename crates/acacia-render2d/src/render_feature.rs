@@ -7,7 +7,7 @@
 //! on-demand CPU reader for editor stats, picking tests, and GPU readback
 //! reference comparisons.
 
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 mod contributor;
 pub(crate) mod cull_pass;
 pub mod feature;
@@ -175,8 +175,13 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
             if any_copy_visible {
                 return;
             }
-            let effective_position = visual.position() + copy_offset;
-            let affine = compose_affine(effective_position, visual.rotation(), visual.scale(), size_world);
+            let effective_position = visual.position().to_glam() + copy_offset;
+            let affine = compose_affine(
+                effective_position,
+                visual.rotation(),
+                visual.scale().to_glam(),
+                size_world,
+            );
             let bounds = quad_bounds(affine, pivot);
             let aabb = acacia_core::engine::aabb3d(
                 Vec3::new(bounds.min().x, bounds.min().y, 0.0),
@@ -214,7 +219,12 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
     let (culling_mask, viewport) = match view {
         Render2DView::Camera2D(camera) => {
             let screen = camera_2d_target_size(world, &camera.camera);
-            let viewport = viewport_rect(&camera.camera, camera.transform.position(), &screen, &settings);
+            let viewport = viewport_rect(
+                &camera.camera,
+                camera.transform.position().to_glam(),
+                &screen,
+                &settings,
+            );
             (camera.camera.culling_mask, Some(viewport))
         }
         Render2DView::World3D { culling_mask, .. } => (*culling_mask, None),
@@ -257,9 +267,14 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         let parallax_val = parallax.copied().unwrap_or_default();
         let mut pushed_any = false;
         parallax_val.for_each_copy_offset(|copy_idx, copy_offset| {
-            let effective_position = visual.position() + copy_offset;
+            let effective_position = visual.position().to_glam() + copy_offset;
             if let Some(viewport) = viewport {
-                let affine = compose_affine(effective_position, visual.rotation(), visual.scale(), size_world);
+                let affine = compose_affine(
+                    effective_position,
+                    visual.rotation(),
+                    visual.scale().to_glam(),
+                    size_world,
+                );
                 if !quad_bounds(affine, pivot).intersects_open(viewport) {
                     return;
                 }
@@ -332,7 +347,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         } else {
             *transform
         };
-        let effective_position = visual.position() + copy_offset;
+        let effective_position = visual.position().to_glam() + copy_offset;
         let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
         let (outer_words, intra_levels, sort_key) = if let Some(ref index) = group_index
             && !index.is_empty()
@@ -344,14 +359,21 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
             let levels = intra_group_key(
                 world,
                 &chain,
-                sprite_level(world, entity, renderer, visual.position(), iso_axis),
+                sprite_level(world, entity, renderer, visual.position().to_glam(), iso_axis),
                 iso_axis,
                 any_previous.then_some(alpha),
             );
             let key = (u128::from(words[0]) << 64) | (u128::from(words[1]) << 32) | u128::from(root.group_rank);
             (words, levels, key)
         } else {
-            let key = sprite_sort_key(world, entity, renderer, visual.position(), &atlas, atlas_index);
+            let key = sprite_sort_key(
+                world,
+                entity,
+                renderer,
+                visual.position().to_glam(),
+                &atlas,
+                atlas_index,
+            );
             let words = [
                 ((key >> 64) & 0xFFFF_FFFF) as u32,
                 ((key >> 32) & 0xFFFF_FFFF) as u32,
@@ -371,7 +393,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                 renderer,
                 effective_position,
                 visual.rotation(),
-                visual.scale(),
+                visual.scale().to_glam(),
                 &sprite,
                 &atlas,
                 atlas_index,
@@ -410,7 +432,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                     renderer,
                     effective_position,
                     visual.rotation(),
-                    visual.scale(),
+                    visual.scale().to_glam(),
                     &sprite,
                     patch,
                     atlas_index,

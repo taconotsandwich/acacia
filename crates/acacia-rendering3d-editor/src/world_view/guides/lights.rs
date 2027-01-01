@@ -8,6 +8,7 @@
 //! where it shines, with parallel rays. Area lights draw their outline at
 //! their authored size and the way they face.
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::TAU;
 
 use acacia_core::Entity;
@@ -50,10 +51,10 @@ struct Frame {
 impl Frame {
     fn of(transform: &WorldTransform3D) -> Self {
         Self {
-            position: transform.position(),
-            right: transform.rotation() * Vec3::X,
-            up: transform.rotation() * Vec3::Y,
-            forward: transform.rotation() * Vec3::Z,
+            position: transform.position().to_glam(),
+            right: transform.rotation().to_glam() * Vec3::X,
+            up: transform.rotation().to_glam() * Vec3::Y,
+            forward: transform.rotation().to_glam() * Vec3::Z,
         }
     }
 }
@@ -80,8 +81,8 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         };
         let color = color(entity);
         point_light(
-            transform.position(),
-            transform.rotation(),
+            transform.position().to_glam(),
+            transform.rotation().to_glam(),
             light.range(),
             view_proj,
             &mut |from, to| painter.segment_3d(from, to, color),
@@ -121,7 +122,12 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         };
         let color = color(entity);
         let mut segment = |from, to| painter.segment_3d(from, to, color);
-        geometry::wire_rect(transform.position(), transform.rotation(), light.size(), &mut segment);
+        geometry::wire_rect(
+            transform.position().to_glam(),
+            transform.rotation().to_glam(),
+            light.size(),
+            &mut segment,
+        );
         area_direction(Frame::of(&transform), &mut segment);
     });
     world.for_each_instance::<DiscLight>(Active, |entity, light| {

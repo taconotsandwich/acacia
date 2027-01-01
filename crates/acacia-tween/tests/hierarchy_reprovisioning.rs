@@ -3,9 +3,9 @@
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, counting_alloc::measure_memory_operations};
+use acacia_core::Vector3;
 use acacia_ecs::{World, hierarchy::Parent, transform3d::Transform3D};
 use acacia_tween::*;
-use glam::Vec3;
 use outcomes::reported_outcome;
 
 #[global_allocator]
@@ -13,7 +13,7 @@ static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 fn entity(world: &mut World, x: f32) -> acacia_core::Entity {
     let entity = world.spawn();
-    world.add_component(entity, Transform3D::identity().with_local_position(Vec3::X * x));
+    world.add_component(entity, Transform3D::identity().with_local_position(Vector3::UNIT_X * x));
     entity
 }
 
@@ -39,7 +39,7 @@ fn deeper_reparenting_reprovisions_once_and_observes_in_place_hierarchy_changes(
         let handle = acacia_tween::engine::clip_play(
             &TweenClip::to(
                 TweenTarget::world_position_3d(child).unwrap(),
-                Vec3::X * 101.,
+                Vector3::UNIT_X * 101.,
                 100.,
                 Default::default(),
             )

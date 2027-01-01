@@ -2,8 +2,10 @@
 //! rotate, how its emitter shapes sample, and where an emitter sits.
 //!
 //! The 3D and 2D emitters share one simulation written over [`SimVec`]:
-//! `Vec3` rotates by a quaternion, `Vec2` by an angle in the XY plane.
+//! `Vector3` rotates by a quaternion, `Vector2` by an angle in the XY plane.
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Quaternion, Vector2, Vector3};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::buffer::ParticleVec;
@@ -26,7 +28,7 @@ pub trait SimVec: ParticleVec + PartialEq + std::fmt::Debug + Send + Sync + 'sta
 
     /// `rotation` as a quaternion: itself in 3D, a turn about `+Z` in 2D
     /// (the GPU kernels rotate both dimensions this way).
-    fn rotation_quat(rotation: Self::Rotation) -> Quat;
+    fn rotation_quat(rotation: Self::Rotation) -> Quaternion;
 
     /// The rotation an authored angle gives a particle: a turn of `angle`
     /// about the particle's facing axis, `+Y` in 3D (the axis a mesh
@@ -38,8 +40,8 @@ pub trait SimVec: ParticleVec + PartialEq + std::fmt::Debug + Send + Sync + 'sta
     fn spin_from_rate(rate: f32) -> Self::Spin;
 
     /// `start` turned by `spin` for `age` seconds, the spin taken in the
-    /// particle's own frame: `start * Quat::from_scaled_axis(spin * age)` in
-    /// 3D, `start + spin * age` in 2D.
+    /// particle's own frame: `start` times the turn by the scaled axis
+    /// `spin * age` in 3D, `start + spin * age` in 2D.
     fn spun(start: Self::Rotation, spin: Self::Spin, age: f32) -> Self::Rotation;
 
     /// `rotation` turned further by `angle` about the particle's facing axis,
@@ -56,86 +58,86 @@ pub trait SimVec: ParticleVec + PartialEq + std::fmt::Debug + Send + Sync + 'sta
     fn finite_spin(spin: Self::Spin) -> Self::Spin;
 }
 
-impl SimVec for Vec3 {
+impl SimVec for Vector3 {
     const DIMENSION: ParticleDimension = ParticleDimension::D3;
 
     #[inline]
-    fn rotate(rotation: Quat, v: Vec3) -> Vec3 {
-        rotation * v
+    fn rotate(rotation: Quaternion, v: Vector3) -> Vector3 {
+        v.transform_by_quaternion(rotation)
     }
 
     #[inline]
-    fn unrotate(rotation: Quat, v: Vec3) -> Vec3 {
-        rotation.inverse() * v
+    fn unrotate(rotation: Quaternion, v: Vector3) -> Vector3 {
+        v.transform_by_quaternion(rotation.inverse())
     }
 
     #[inline]
-    fn rotation_quat(rotation: Quat) -> Quat {
+    fn rotation_quat(rotation: Quaternion) -> Quaternion {
         rotation
     }
 
-    fn rotation_from_dir(dir: Vec3) -> Quat {
+    fn rotation_from_dir(dir: Vector3) -> Quaternion {
         if dir.is_finite() && dir.length_squared() > 1.0e-12 {
-            Quat::from_rotation_arc(Vec3::Y, dir.normalize())
+            Quat::from_rotation_arc(Vec3::Y, dir.normalize().to_glam()).to_script()
         } else {
-            Quat::IDENTITY
+            Quaternion::IDENTITY
         }
     }
 
     #[inline]
-    fn rotation_from_angle(angle: f32) -> Quat {
-        Quat::from_rotation_y(angle)
+    fn rotation_from_angle(angle: f32) -> Quaternion {
+        Quaternion::create_from_axis_angle(Vector3::UNIT_Y, angle)
     }
 
     #[inline]
-    fn spin_from_rate(rate: f32) -> Vec3 {
-        Vec3::new(0.0, rate, 0.0)
+    fn spin_from_rate(rate: f32) -> Vector3 {
+        Vector3::new(0.0, rate, 0.0)
     }
 
     #[inline]
-    fn spun(start: Quat, spin: Vec3, age: f32) -> Quat {
-        start * Quat::from_scaled_axis(spin * age)
+    fn spun(start: Quaternion, spin: Vector3, age: f32) -> Quaternion {
+        start * Quat::from_scaled_axis((spin * age).to_glam()).to_script()
     }
 
     #[inline]
-    fn turned(rotation: Quat, angle: f32) -> Quat {
-        rotation * Quat::from_rotation_y(angle)
+    fn turned(rotation: Quaternion, angle: f32) -> Quaternion {
+        rotation * Quaternion::create_from_axis_angle(Vector3::UNIT_Y, angle)
     }
 
-    fn finite_rotation(rotation: Quat) -> Quat {
+    fn finite_rotation(rotation: Quaternion) -> Quaternion {
         let length_squared = rotation.length_squared();
         if rotation.is_finite() && length_squared.is_finite() && length_squared > 0.0 {
             rotation.normalize()
         } else {
-            Quat::IDENTITY
+            Quaternion::IDENTITY
         }
     }
 
-    fn finite_spin(spin: Vec3) -> Vec3 {
+    fn finite_spin(spin: Vector3) -> Vector3 {
         let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
-        Vec3::new(finite(spin.x), finite(spin.y), finite(spin.z))
+        Vector3::new(finite(spin.x), finite(spin.y), finite(spin.z))
     }
 }
 
-impl SimVec for Vec2 {
+impl SimVec for Vector2 {
     const DIMENSION: ParticleDimension = ParticleDimension::D2;
 
     #[inline]
-    fn rotate(angle: f32, v: Vec2) -> Vec2 {
-        Vec2::from_angle(angle).rotate(v)
+    fn rotate(angle: f32, v: Vector2) -> Vector2 {
+        Vec2::from_angle(angle).rotate(v.to_glam()).to_script()
     }
 
     #[inline]
-    fn unrotate(angle: f32, v: Vec2) -> Vec2 {
-        Vec2::from_angle(-angle).rotate(v)
+    fn unrotate(angle: f32, v: Vector2) -> Vector2 {
+        Vec2::from_angle(-angle).rotate(v.to_glam()).to_script()
     }
 
     #[inline]
-    fn rotation_quat(angle: f32) -> Quat {
-        Quat::from_rotation_z(angle)
+    fn rotation_quat(angle: f32) -> Quaternion {
+        Quaternion::create_from_axis_angle(Vector3::UNIT_Z, angle)
     }
 
-    fn rotation_from_dir(dir: Vec2) -> f32 {
+    fn rotation_from_dir(dir: Vector2) -> f32 {
         if dir.is_finite() && dir.length_squared() > 1.0e-12 {
             dir.y.atan2(dir.x) - std::f32::consts::FRAC_PI_2
         } else {

@@ -1,4 +1,5 @@
-use acacia_core::AssetId;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Vector2, Vector3};
 use acacia_editor_test_support::world_view::at;
 use acacia_light3d::DirectionalLight3D;
 use acacia_light3d::PointLight3D;
@@ -10,7 +11,6 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::gizmo::node_at;
 use acacia_rendering_editor::viewport::test_support::navigation_and_guides::light_guide_pixels;
 use glam::Quat;
-use glam::Vec2;
 use glam::Vec3;
 
 #[test]
@@ -21,7 +21,7 @@ fn editor_camera_default_frames_origin_from_unit_diagonal() {
     assert!((eye - Vec3::new(1.0, 1.0, 1.0)).length() < 1.0e-5);
     assert!((camera.target() - Vec3::ZERO).length() < 1.0e-6);
 
-    let forward = camera.world_transform().rotation() * Vec3::Z;
+    let forward = camera.world_transform().rotation().to_glam() * Vec3::Z;
     assert!((forward.normalize() + Vec3::ONE.normalize()).length() < 1.0e-5);
 }
 
@@ -68,9 +68,9 @@ fn frame_node_bounds_frames_a_box_in_the_node_space() {
     renderer.app.world.add_component(
         solid,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, 0.0, 0.0))
-            .with_local_rotation(Quat::from_rotation_y(FRAC_PI_2))
-            .with_local_scale(Vec3::splat(2.0))
+            .with_local_position(Vector3::new(1.0, 0.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_y(FRAC_PI_2).to_script())
+            .with_local_scale(Vector3::splat(2.0))
             .to_world(),
     );
     renderer.entity_to_node.insert(solid, "solid".to_string());
@@ -78,9 +78,9 @@ fn frame_node_bounds_frames_a_box_in_the_node_space() {
     renderer.app.world.add_component(
         flat,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(10.0, 0.0))
+            .with_local_position(Vector2::new(10.0, 0.0))
             .with_local_rotation(FRAC_PI_2)
-            .with_local_scale(Vec2::new(2.0, 1.0))
+            .with_local_scale(Vector2::new(2.0, 1.0))
             .to_world(),
     );
     renderer.entity_to_node.insert(flat, "flat".to_string());

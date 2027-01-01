@@ -1,4 +1,5 @@
 use acacia_core::Rect;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform2D;
 use glam::Vec2;
 
@@ -34,7 +35,7 @@ impl ViewportRenderer {
         let cos_r = transform.rotation().cos();
         let sin_r = transform.rotation().sin();
         let corners = local.map(|point| {
-            let scaled = point * transform.scale();
+            let scaled = point * transform.scale().to_glam();
             Vec2::new(
                 transform.position().x + scaled.x * cos_r - scaled.y * sin_r,
                 transform.position().y + scaled.x * sin_r + scaled.y * cos_r,

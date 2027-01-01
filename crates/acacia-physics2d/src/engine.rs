@@ -3,6 +3,7 @@
 //! Pure `check_*` and infallible `apply_*` write helpers keep Rust setters and
 //! C ABI exports enforcing the same validation rules without side effects.
 
+use acacia_core::engine::ToGlam;
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_physics_core::RigidbodyError;
 use glam::{BVec2, Vec2};
@@ -198,9 +199,9 @@ fn reset_physics_2d_on_teleport(world: &mut acacia_ecs::World, poses: &[(Entity,
     for &(entity, pose) in poses {
         if let Some(mut prev) = world.get_component_mut::<crate::components::PrevWorldTransform2D>(entity) {
             prev.write_if_changed(crate::components::PrevWorldTransform2D {
-                position: pose.position(),
+                position: pose.position().to_glam(),
                 rotation: pose.rotation(),
-                scale: pose.scale(),
+                scale: pose.scale().to_glam(),
             });
         }
         let rb = world.get_component::<Rigidbody2D>(entity).map(|rb| *rb);
@@ -222,13 +223,19 @@ fn reset_physics_2d_on_teleport(world: &mut acacia_ecs::World, poses: &[(Entity,
             if let Some(physics_world) = worlds.get_mut(crate::components::WorldId2D(rb.world_id()))
                 && physics_world.has_body(entity)
             {
-                physics_world.sync_entity(entity, &rb, pose.position(), pose.rotation(), collider.as_ref());
+                physics_world.sync_entity(
+                    entity,
+                    &rb,
+                    pose.position().to_glam(),
+                    pose.rotation(),
+                    collider.as_ref(),
+                );
             }
         } else if let Some(collider) = collider
             && let Some(physics_world) = worlds.get_mut(crate::components::WorldId2D(0))
             && physics_world.has_body(entity)
         {
-            physics_world.sync_bare_collider(entity, pose.position(), pose.rotation(), &collider);
+            physics_world.sync_bare_collider(entity, pose.position().to_glam(), pose.rotation(), &collider);
         }
     }
 }

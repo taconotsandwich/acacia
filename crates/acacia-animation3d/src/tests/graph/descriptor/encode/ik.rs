@@ -3,11 +3,11 @@
 //! checked-in fixture byte for byte.
 
 use super::*;
-use crate::graph::descriptor::DescriptorCompileError;
-use crate::graph::descriptor::compile_descriptor;
 use crate::graph::descriptor::decode::AnimationGraphDecodeError;
+use crate::graph::descriptor::{DescriptorCompileError, compile_descriptor};
 use crate::graph::node::{FullBodyIKRootBehavior, GraphNode};
 use acacia_animation_core::AnimationParameterKind;
+use acacia_core::Vector3;
 
 const FIXTURE: &[u8] = include_bytes!("../../../../../tests/fixtures/animation-graph-ik.bin");
 
@@ -22,20 +22,20 @@ fn ik_graph() -> AnimationGraphDescriptor {
                 1,
                 "target",
                 AnimationParameterKind::Vec3,
-                Value::Vec3(Vec3::new(0.5, 1.5, 0.25)),
+                Value::Vec3(Vector3::new(0.5, 1.5, 0.25)),
             ),
             parameter(
                 2,
                 "pole",
                 AnimationParameterKind::Vec3,
-                Value::Vec3(Vec3::new(0.0, 1.0, 2.0)),
+                Value::Vec3(Vector3::new(0.0, 1.0, 2.0)),
             ),
             parameter(3, "weight", AnimationParameterKind::Float, Value::from_f32(1.0)),
             parameter(
                 4,
                 "targetRotation",
                 AnimationParameterKind::Vec3,
-                Value::Vec3(Vec3::ZERO),
+                Value::Vec3(Vector3::ZERO),
             ),
         ],
         slots: Vec::new(),

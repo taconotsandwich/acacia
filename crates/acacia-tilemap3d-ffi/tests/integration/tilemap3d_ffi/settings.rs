@@ -1,6 +1,7 @@
 //! The tilemap-wide settings over FFI, and the cell, local and world
 //! coordinates the cell size and the global transform drive.
 
+use acacia_core::Vector3;
 use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_receive_shadows, acacia_tilemap3d_get_shadow_casting_mode,
     acacia_tilemap3d_get_tile_anchor, acacia_tilemap3d_local_to_tile, acacia_tilemap3d_set_receive_shadows,
@@ -163,8 +164,11 @@ fn ffi_coordinates_follow_the_cell_size_and_global_transform() {
             let mut global = w
                 .get_component_mut::<WorldTransform3D>(acacia_core::Entity::from(entity))
                 .expect("transform present");
-            *global =
-                acacia_ecs::engine::world_transform_3d(global.position(), global.rotation(), Vec3::new(1.0, 0.0, 1.0));
+            *global = acacia_ecs::engine::world_transform_3d(
+                global.position().to_glam(),
+                global.rotation().to_glam(),
+                Vec3::new(1.0, 0.0, 1.0),
+            );
         });
         assert_eq!(
             acacia_tilemap3d_world_to_tile(entity, ffi(Vec3::ZERO), cell.out()),
@@ -209,7 +213,7 @@ fn ffi_world_coordinates_follow_a_parent_moved_since_propagation() {
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    let at = |x, y| Transform3D::identity().with_local_position(Vec3::new(x, y, 0.0));
+    let at = |x, y| Transform3D::identity().with_local_position(Vector3::new(x, y, 0.0));
     enter_world(&mut world, |_| {
         let entity = spawn_tilemap(loaded_tileset(), &[]);
         with_world_mut(|w| {

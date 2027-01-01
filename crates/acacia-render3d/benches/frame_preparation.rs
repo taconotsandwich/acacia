@@ -1,4 +1,5 @@
 use acacia_benchmark_support::criterion_case;
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity, MaterialPipelineKind, SkinInfluence, SkinInfluences};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::GpuTextureId;
@@ -69,7 +70,8 @@ fn mostly_static(bencher: &mut Bencher<'_, acacia_benchmark_support::Instruction
         for &entity in entities.iter().skip(frame % MOVING_EVERY).step_by(MOVING_EVERY) {
             let mut global = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
             let pos = Vec3::new(global.position().x, frame as f32, global.position().z);
-            *global = acacia_ecs::engine::world_transform_3d(pos, global.rotation(), global.scale());
+            *global =
+                acacia_ecs::engine::world_transform_3d(pos, global.rotation().to_glam(), global.scale().to_glam());
         }
         sync_instance_table(&mut world);
         black_box(world.resource::<InstanceTable>().pending_upload_count());

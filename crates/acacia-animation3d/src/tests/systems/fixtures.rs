@@ -2,9 +2,7 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
 use crate::clip::{AnimationClip3DLoader, BoneTrack, RootMotionTrack};
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, GraphNode, MotionMatchConfig};
 use acacia_animation_core::ParameterLayout;
-use crate::montage::BlendParams;
-use crate::montage::Montage3DLoader;
-use crate::montage::MontageSection3D;
+use crate::montage::{BlendParams, Montage3DLoader, MontageSection3D};
 use crate::morph::{scoped_morph_target_name, MorphTarget, MorphTrack};
 use crate::motion_matching::database::{MotionDatabase, MotionDatabaseLoader};
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
@@ -13,7 +11,7 @@ use acacia_animation_core::SyncGroupConfig;
 use acacia_animation_core::TagPayload;
 use crate::test_assets::add_asset_catalog;
 use acacia_app::{App, MinimalPlugins};
-use acacia_core::{Asset, Resource};
+use acacia_core::{Asset, Quaternion, Resource, Vector3};
 use acacia_ecs::{IntoSystem, System, World};
 use acacia_loader::{
     AssetError, AssetLoader, Handle, LoadContext, MemoryProvider, TomlCatalog,
@@ -138,17 +136,17 @@ fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> Animatio
         bone_index: 0,
         translations: Curve::new(
             vec![
-                keyframe(0.0, Vec3::ZERO),
-                keyframe(1.0, Vec3::new(x_at_one_second, 0.0, 0.0)),
+                keyframe(0.0, Vector3::ZERO),
+                keyframe(1.0, Vector3::new(x_at_one_second, 0.0, 0.0)),
             ],
             CurveInterpolation::Linear,
         ),
         rotations: Curve::new(
-            vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
+            vec![keyframe(0.0, Quaternion::IDENTITY), keyframe(1.0, Quaternion::IDENTITY)],
             CurveInterpolation::Linear,
         ),
         scales: Curve::new(
-            vec![keyframe(0.0, Vec3::ONE), keyframe(1.0, Vec3::ONE)],
+            vec![keyframe(0.0, Vector3::ONE), keyframe(1.0, Vector3::ONE)],
             CurveInterpolation::Linear,
         ),
     });
@@ -161,13 +159,13 @@ fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> Animatio
     clip.root_motion = Some(RootMotionTrack {
         translations: Curve::new(
             vec![
-                keyframe(0.0, Vec3::ZERO),
-                keyframe(1.0, Vec3::new(x_at_one_second, 0.0, 0.0)),
+                keyframe(0.0, Vector3::ZERO),
+                keyframe(1.0, Vector3::new(x_at_one_second, 0.0, 0.0)),
             ],
             CurveInterpolation::Linear,
         ),
         rotations: Curve::new(
-            vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
+            vec![keyframe(0.0, Quaternion::IDENTITY), keyframe(1.0, Quaternion::IDENTITY)],
             CurveInterpolation::Linear,
         ),
     });

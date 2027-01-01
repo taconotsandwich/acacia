@@ -1,10 +1,9 @@
 use std::sync::Arc;
 
-use acacia_core::AssetRef;
-use glam::Vec4;
+use acacia_core::{AssetId, AssetRef, Quaternion, Vector3, Vector4};
 
 use crate::compiled::CompiledEffect;
-use crate::effect::ParticleEffect;
+use crate::effect::{Burst, ParticleEffect};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
 use crate::gpu::GpuFramePlan;
@@ -19,14 +18,10 @@ use super::*;
 use crate::{ParticleFinishedAction, ParticleSeedMode};
 
 use crate::test_support::components::{TestCpuSystem, TestEmitParams, TestGpuSystem, TestParticle};
-use glam::Quat;
 
 mod test_helpers;
-use acacia_core::AssetId;
 use acacia_loader::Handle;
-use glam::Vec3;
 
-use crate::effect::Burst;
 use crate::test_support::rate_effect;
 use crate::value::ParticleValue;
 
@@ -113,8 +108,8 @@ fn taking_event_buffers_preserves_internal_capacity() {
         .core_mut()
         .death_events
         .push(crate::test_support::events::TestDeathEvent::new(
-            Vec3::ONE,
-            Vec3::ZERO,
+            Vector3::ONE,
+            Vector3::ZERO,
             1.0,
         ));
 
@@ -129,8 +124,8 @@ fn taking_event_buffers_preserves_internal_capacity() {
         .core_mut()
         .collision_events
         .push(crate::test_support::events::TestCollisionEvent::new(
-            Vec3::ZERO,
-            Vec3::Y,
+            Vector3::ZERO,
+            Vector3::UNIT_Y,
             None,
         ));
 
@@ -150,8 +145,8 @@ fn draining_event_buffers_preserves_internal_capacity() {
         .core_mut()
         .death_events
         .push(crate::test_support::events::TestDeathEvent::new(
-            Vec3::ONE,
-            Vec3::ZERO,
+            Vector3::ONE,
+            Vector3::ZERO,
             1.0,
         ));
 
@@ -166,8 +161,8 @@ fn draining_event_buffers_preserves_internal_capacity() {
         .core_mut()
         .collision_events
         .push(crate::test_support::events::TestCollisionEvent::new(
-            Vec3::ZERO,
-            Vec3::Y,
+            Vector3::ZERO,
+            Vector3::UNIT_Y,
             None,
         ));
 

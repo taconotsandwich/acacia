@@ -5,6 +5,7 @@
 use super::*;
 use crate::motion_paths::fixture::{Fixture, motion, moving_to};
 use crate::motion_paths::sampling::sample_count;
+use acacia_core::engine::ToGlam;
 use acacia_editor::session::{EditorCommandStatus, EditorSession};
 use acacia_tween::{Ease, TweenPreview, TweenSettings};
 
@@ -159,7 +160,11 @@ fn evaluated(fixture: &Fixture, viewport: &mut Viewport) -> Vec<Vec3> {
                 .unwrap();
             let world = preview.world_mut();
             world.propagate_transforms_3d();
-            world.get_component::<WorldTransform3D>(hero).unwrap().position()
+            world
+                .get_component::<WorldTransform3D>(hero)
+                .unwrap()
+                .position()
+                .to_glam()
         })
         .collect();
     preview.restore().unwrap();

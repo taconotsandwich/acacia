@@ -1,9 +1,8 @@
 //! [`CurveValue`] for dynamically typed [`Value`]s: each continuous shape samples as its
 //! typed curve, and mismatched or discrete shapes step.
 
-use acacia_core::Color;
+use acacia_core::{Color, Quaternion, Vector2, Vector3, Vector4};
 use acacia_value::{Length, Value, interpolate, slerp_quat, step};
-use glam::{Quat, Vec2, Vec3, Vec4};
 
 use super::CurveValue;
 use crate::{CurveInterpolation, CurveKey};
@@ -61,28 +60,28 @@ const fn float(value: &Value) -> Option<f64> {
     }
 }
 
-const fn vec2(value: &Value) -> Option<Vec2> {
+const fn vec2(value: &Value) -> Option<Vector2> {
     match value {
         Value::Vec2(v) => Some(*v),
         _ => None,
     }
 }
 
-const fn vec3(value: &Value) -> Option<Vec3> {
+const fn vec3(value: &Value) -> Option<Vector3> {
     match value {
         Value::Vec3(v) => Some(*v),
         _ => None,
     }
 }
 
-const fn vec4(value: &Value) -> Option<Vec4> {
+const fn vec4(value: &Value) -> Option<Vector4> {
     match value {
         Value::Vec4(v) => Some(*v),
         _ => None,
     }
 }
 
-const fn quat(value: &Value) -> Option<Quat> {
+const fn quat(value: &Value) -> Option<Quaternion> {
     match value {
         Value::Quat(v) => Some(*v),
         _ => None,
@@ -104,8 +103,8 @@ const fn length(value: &Value) -> Option<Length> {
 }
 
 impl CurveValue for Value {
-    /// The rate of the shape the keys hold: a `Vec3` angular velocity for `Quat`, a linear-light
-    /// `Vec4` for `Color`, and `Float(0.0)` for shapes that only step.
+    /// The rate of the shape the keys hold: a `Vector3` angular velocity for `Quaternion`, a linear-light
+    /// `Vector4` for `Color`, and `Float(0.0)` for shapes that only step.
     type Rate = Self;
 
     fn zero() -> Self {
@@ -126,13 +125,13 @@ impl CurveValue for Value {
                 Self::Float(f64::catmull_rom(a, b, c, d, t))
             }
             (Self::Vec2(a), Self::Vec2(b), Self::Vec2(c), Self::Vec2(d)) => {
-                Self::Vec2(Vec2::catmull_rom(a, b, c, d, t))
+                Self::Vec2(Vector2::catmull_rom(a, b, c, d, t))
             }
             (Self::Vec3(a), Self::Vec3(b), Self::Vec3(c), Self::Vec3(d)) => {
-                Self::Vec3(Vec3::catmull_rom(a, b, c, d, t))
+                Self::Vec3(Vector3::catmull_rom(a, b, c, d, t))
             }
             (Self::Vec4(a), Self::Vec4(b), Self::Vec4(c), Self::Vec4(d)) => {
-                Self::Vec4(Vec4::catmull_rom(a, b, c, d, t))
+                Self::Vec4(Vector4::catmull_rom(a, b, c, d, t))
             }
             (Self::Quat(_), Self::Quat(b), Self::Quat(c), Self::Quat(_)) => Self::Quat(slerp_quat(*b, *c, t)),
             (Self::Color(a), Self::Color(b), Self::Color(c), Self::Color(d)) => {
@@ -147,9 +146,9 @@ impl CurveValue for Value {
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
         let sampled = match &k0.value {
             Self::Float(_) => typed_keys(k0, k1, float).map(|(a, b)| Self::Float(f64::cubic_hermite(&a, &b, t))),
-            Self::Vec2(_) => typed_keys(k0, k1, vec2).map(|(a, b)| Self::Vec2(Vec2::cubic_hermite(&a, &b, t))),
-            Self::Vec3(_) => typed_keys(k0, k1, vec3).map(|(a, b)| Self::Vec3(Vec3::cubic_hermite(&a, &b, t))),
-            Self::Vec4(_) => typed_keys(k0, k1, vec4).map(|(a, b)| Self::Vec4(Vec4::cubic_hermite(&a, &b, t))),
+            Self::Vec2(_) => typed_keys(k0, k1, vec2).map(|(a, b)| Self::Vec2(Vector2::cubic_hermite(&a, &b, t))),
+            Self::Vec3(_) => typed_keys(k0, k1, vec3).map(|(a, b)| Self::Vec3(Vector3::cubic_hermite(&a, &b, t))),
+            Self::Vec4(_) => typed_keys(k0, k1, vec4).map(|(a, b)| Self::Vec4(Vector4::cubic_hermite(&a, &b, t))),
             Self::Quat(_) => typed_keys(k0, k1, quat).map(|(a, b)| Self::Quat(slerp_quat(a.value, b.value, t))),
             Self::Color(_) => typed_keys(k0, k1, color).map(|(a, b)| Self::Color(Color::cubic_hermite(&a, &b, t))),
             Self::Length(_) => typed_keys(k0, k1, length).map(|(a, b)| Self::Length(Length::cubic_hermite(&a, &b, t))),
@@ -187,10 +186,10 @@ impl CurveValue for Value {
     fn advance(value: &Self, rate: &Self, time: f32) -> Self {
         match (value, rate) {
             (Self::Float(v), Self::Float(r)) => Self::Float(f64::advance(v, r, time)),
-            (Self::Vec2(v), Self::Vec2(r)) => Self::Vec2(Vec2::advance(v, r, time)),
-            (Self::Vec3(v), Self::Vec3(r)) => Self::Vec3(Vec3::advance(v, r, time)),
-            (Self::Vec4(v), Self::Vec4(r)) => Self::Vec4(Vec4::advance(v, r, time)),
-            (Self::Quat(v), Self::Vec3(r)) => Self::Quat(Quat::advance(v, r, time)),
+            (Self::Vec2(v), Self::Vec2(r)) => Self::Vec2(Vector2::advance(v, r, time)),
+            (Self::Vec3(v), Self::Vec3(r)) => Self::Vec3(Vector3::advance(v, r, time)),
+            (Self::Vec4(v), Self::Vec4(r)) => Self::Vec4(Vector4::advance(v, r, time)),
+            (Self::Quat(v), Self::Vec3(r)) => Self::Quat(Quaternion::advance(v, r, time)),
             (Self::Color(v), Self::Vec4(r)) => Self::Color(Color::advance(v, r, time)),
             (Self::Length(v), Self::Length(r)) => Self::Length(Length::advance(v, r, time)),
             _ => value.clone(),

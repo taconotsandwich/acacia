@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
+use acacia_core::engine::ToScript;
 use acacia_core::{Asset, AssetId, Vector2};
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
@@ -72,7 +73,7 @@ fn spawn_terrain(
     world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
     entity
@@ -208,7 +209,7 @@ fn linear_spline(positions: &[Vec2], closed: bool) -> acacia_spline::Spline2D {
     let points = positions
         .iter()
         .map(|&position| acacia_spline::SplinePoint2D {
-            position,
+            position: position.to_script(),
             ..acacia_spline::SplinePoint2D::default()
         })
         .collect();

@@ -11,7 +11,7 @@ use crate::point::SplineTangentMode;
 /// The most points a spline holds.
 pub const MAX_SPLINE_POINTS: usize = 1 << 16;
 
-/// A spline's vector type: `Vec2` or `Vec3`.
+/// A spline's vector type: `Vector2` or `Vector3`.
 pub(crate) trait Vector: SegmentPoint<Scalar = f32> + Default + PartialEq {
     fn dot(self, other: Self) -> f32;
 

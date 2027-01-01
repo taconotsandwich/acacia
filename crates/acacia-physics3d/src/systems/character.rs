@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform3D};
 use acacia_physics_core::{
@@ -110,20 +111,20 @@ pub fn character_move_3d(
         let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec3::ZERO);
         let (new_position, flags, ground_entity, ground_normal) = resolve_motion(
             &controller,
-            transform.local_position(),
+            transform.local_position().to_glam(),
             motion,
             &physics_world,
             Some(entity),
         );
         update_character_controller_state(
             &mut controller,
-            transform.local_position(),
+            transform.local_position().to_glam(),
             new_position,
             flags,
             ground_entity,
             ground_normal,
         );
-        transform.set_local_position(new_position);
+        transform.set_local_position(new_position.to_script());
     }
     motion_buffer.motion_map.clear();
 }

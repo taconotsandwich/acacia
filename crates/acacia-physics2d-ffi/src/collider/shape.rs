@@ -1,6 +1,7 @@
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector2};
 use core::convert::Infallible;
 
-use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, out_slice, required, slice};
 use acacia_physics2d::{Collider2D, ColliderShape2D, engine};
 use acacia_scripting_core::checked_write;
@@ -49,7 +50,7 @@ impl<'a> ShapeArgs<'a> {
                 radius: require_positive(shape.radius, "circle radius")?,
             }),
             FfiColliderShapeKind2D::BOX => Ok(ColliderShape2D::Box {
-                half_extents: require_positive_vec2(shape.half_extents, "box half extents")?,
+                half_extents: require_positive_vec2(shape.half_extents.to_glam(), "box half extents")?,
             }),
             FfiColliderShapeKind2D::CAPSULE => Ok(ColliderShape2D::Capsule {
                 half_height: require_non_negative(shape.half_height, "capsule half height")?,
@@ -101,7 +102,7 @@ fn shape_to_ffi(shape: &ColliderShape2D) -> Result<(FfiColliderShape2D, i32), St
         pad2: 0,
         radius: 0.0,
         half_height: 0.0,
-        half_extents: Vec2::ZERO,
+        half_extents: Vector2::ZERO,
     };
     let mut points = 0;
     match shape {
@@ -109,7 +110,7 @@ fn shape_to_ffi(shape: &ColliderShape2D) -> Result<(FfiColliderShape2D, i32), St
             ffi.kind = FfiColliderShapeKind2D::CIRCLE;
             ffi.radius = *radius;
         }
-        ColliderShape2D::Box { half_extents } => ffi.half_extents = *half_extents,
+        ColliderShape2D::Box { half_extents } => ffi.half_extents = half_extents.to_script(),
         ColliderShape2D::Capsule { half_height, radius } => {
             ffi.kind = FfiColliderShapeKind2D::CAPSULE;
             ffi.half_height = *half_height;

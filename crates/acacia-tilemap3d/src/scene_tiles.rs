@@ -7,6 +7,7 @@
 //! cell's tile and orientation stay, goes when they change, and is not
 //! brought back once something else destroyed it.
 
+use acacia_core::engine::ToScript;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -128,8 +129,8 @@ fn tile_key(cell: TileCell3D, tile_id: u32, scene: AssetId) -> SceneTileKey {
 fn placement(tilemap: &Tilemap3D, cell: IVec3, cell_tile: TileCell3D) -> Transform3D {
     let placed = tilemap.tile_placement(cell, cell_tile.orientation());
     Transform3D::identity()
-        .with_local_position(Vec3::from(placed.translation))
-        .with_local_rotation(Quat::from_mat3a(&placed.matrix3))
+        .with_local_position(Vec3::from(placed.translation).to_script())
+        .with_local_rotation(Quat::from_mat3a(&placed.matrix3).to_script())
 }
 
 /// The scene tile at `cell`, if its tile names a scene.

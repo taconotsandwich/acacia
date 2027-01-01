@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -71,7 +72,7 @@ pub(super) fn position(renderer: &dyn WorldView, id: Uuid) -> Vec2 {
     let world = renderer.world().expect("the rendering World View keeps a world");
     let entity = world.lookup_by_id(id).unwrap();
     let transform = world.get_component::<Transform2D>(entity).unwrap();
-    transform.local_position()
+    transform.local_position().to_glam()
 }
 
 /// How many console entries name the node.

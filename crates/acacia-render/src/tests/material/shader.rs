@@ -1,4 +1,4 @@
-use acacia_core::{AssetRef, Color};
+use acacia_core::{AssetRef, Color, Vector4};
 use acacia_rhi::ShaderStages;
 use acacia_value::Value;
 
@@ -101,7 +101,7 @@ cull = "back"
 
 #[test]
 fn a_vec4_uniform_packs_its_four_components_in_order() {
-    let value = Value::Vec4(glam::Vec4::new(1.0, -2.0, 0.5, 8.0));
+    let value = Value::Vec4(Vector4::new(1.0, -2.0, 0.5, 8.0));
     let (words, count) = MaterialPropertyKind::Vec4.pack_uniform_words(&value).unwrap();
 
     assert_eq!(count, 4);
@@ -214,7 +214,7 @@ fn pack_material_instance_uniforms_turns_only_colors_into_linear_light() {
                 "offset",
                 MaterialPropertyKind::Vec4,
                 0,
-                Value::Vec4(glam::Vec4::splat(0.5)),
+                Value::Vec4(Vector4::splat(0.5)),
             ),
             MaterialProperty::uniform("tint", MaterialPropertyKind::Color, 16, Value::Color(half)),
             MaterialProperty::uniform("gain", MaterialPropertyKind::Float, 32, Value::from_f32(0.5)),

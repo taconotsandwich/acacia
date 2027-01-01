@@ -7,7 +7,8 @@ use crate::skeleton::{BoneTransform, Skeleton3D};
 use acacia_animation_core::{AnimationTag, LoopMode, SyncMarker};
 use acacia_curve::Curve;
 
-use acacia_core::AssetId;
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetId, Quaternion, Vector3};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
 
@@ -54,22 +55,29 @@ pub enum AdditiveMode {
 pub struct BoneTrack {
     pub bone_index: u16,
     #[serde(with = "crate::clip::acl_curve::serde_curve")]
-    pub translations: Curve<Vec3>,
+    pub translations: Curve<Vector3>,
     #[serde(with = "crate::clip::acl_curve::serde_curve")]
-    pub rotations: Curve<Quat>,
+    pub rotations: Curve<Quaternion>,
     #[serde(with = "crate::clip::acl_curve::serde_curve")]
-    pub scales: Curve<Vec3>,
+    pub scales: Curve<Vector3>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RootMotionTrack {
     #[serde(with = "crate::clip::acl_curve::serde_curve")]
-    pub translations: Curve<Vec3>,
+    pub translations: Curve<Vector3>,
     #[serde(with = "crate::clip::acl_curve::serde_curve")]
-    pub rotations: Curve<Quat>,
+    pub rotations: Curve<Quaternion>,
 }
 
 impl RootMotionTrack {
+    fn transform_at(&self, time: f32) -> RootMotionTransform {
+        RootMotionTransform {
+            translation: self.translations.sample(time).to_glam(),
+            rotation: self.rotations.sample(time).to_glam(),
+        }
+    }
+
     /// Compute the translation and rotation delta between two times.
     ///
     /// For simple forward playback (`prev_time < curr_time` within the same loop
@@ -84,34 +92,19 @@ impl RootMotionTrack {
             return (Vec3::ZERO, Quat::IDENTITY);
         }
 
-        let prev = RootMotionTransform {
-            translation: self.translations.sample(prev_time),
-            rotation: self.rotations.sample(prev_time),
-        };
+        let prev = self.transform_at(prev_time);
 
         // Check for loop boundary crossing.
         if loop_mode == LoopMode::Loop && curr_time < prev_time {
             // Accumulate: prev_time -> end, then start -> curr_time.
-            let end = RootMotionTransform {
-                translation: self.translations.sample(duration),
-                rotation: self.rotations.sample(duration),
-            };
-            let start = RootMotionTransform {
-                translation: self.translations.sample(0.0),
-                rotation: self.rotations.sample(0.0),
-            };
-            let curr = RootMotionTransform {
-                translation: self.translations.sample(curr_time),
-                rotation: self.rotations.sample(curr_time),
-            };
+            let end = self.transform_at(duration);
+            let start = self.transform_at(0.0);
+            let curr = self.transform_at(curr_time);
 
             let delta = prev.inverse().then(end).then(start.inverse().then(curr));
             (delta.translation, delta.rotation)
         } else {
-            let curr = RootMotionTransform {
-                translation: self.translations.sample(curr_time),
-                rotation: self.rotations.sample(curr_time),
-            };
+            let curr = self.transform_at(curr_time);
 
             let delta = prev.inverse().then(curr);
             (delta.translation, delta.rotation)
@@ -137,18 +130,9 @@ impl RootMotionTrack {
         let cycles = (raw_time / duration).floor() as i64;
         let wrapped = raw_time - cycles as f32 * duration;
 
-        let start = RootMotionTransform {
-            translation: self.translations.sample(0.0),
-            rotation: self.rotations.sample(0.0),
-        };
-        let end = RootMotionTransform {
-            translation: self.translations.sample(duration),
-            rotation: self.rotations.sample(duration),
-        };
-        let wrapped_sample = RootMotionTransform {
-            translation: self.translations.sample(wrapped),
-            rotation: self.rotations.sample(wrapped),
-        };
+        let start = self.transform_at(0.0);
+        let end = self.transform_at(duration);
+        let wrapped_sample = self.transform_at(wrapped);
 
         let loop_motion = start.inverse().then(end);
         let local = start.inverse().then(wrapped_sample);

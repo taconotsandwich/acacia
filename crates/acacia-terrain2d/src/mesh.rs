@@ -245,7 +245,7 @@ impl FlatOutline {
         let points: Vec<OutlinePoint> = order
             .iter()
             .map(|&index| OutlinePoint {
-                position: spline.points()[index].position,
+                position: spline.points()[index].position.to_glam(),
                 style: point_styles.get(index).copied().unwrap_or_default(),
             })
             .collect();
@@ -264,7 +264,7 @@ impl FlatOutline {
                         (end.position, end.style.height)
                     } else {
                         (
-                            curve.value(t),
+                            curve.value(t).to_glam(),
                             start.style.height + (end.style.height - start.style.height) * t,
                         )
                     };

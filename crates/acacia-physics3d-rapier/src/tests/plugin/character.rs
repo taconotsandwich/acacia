@@ -1,4 +1,5 @@
 use acacia_app::{App, DefaultPlugins, Time};
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, Transform3D};
 use acacia_node::NodePlugin;
@@ -24,7 +25,7 @@ fn step_frame(app: &mut App) {
 
 fn spawn_placed(app: &mut App, position: Vec3) -> Entity {
     let entity = app.world.spawn();
-    let transform = Transform3D::identity().with_local_position(position);
+    let transform = Transform3D::identity().with_local_position(position.to_script());
     app.world.insert(entity, transform);
     app.world.insert(entity, transform.to_world());
     entity
@@ -69,7 +70,7 @@ fn assert_stands_and_walks(with_kinematic_body: bool) {
         let stood_pos = app.world.get::<Transform3D>(character).unwrap().local_position();
         let stood_ctrl = app.world.get::<CharacterController3D>(character).unwrap();
         assert!(
-            (stood_pos - start).length() < 1e-3,
+            (stood_pos.to_glam() - start).length() < 1e-3,
             "character with own collider drifted while standing still: pos={stood_pos:?}, expected={start:?}"
         );
         assert!(stood_ctrl.is_grounded, "standing character should stay grounded");
@@ -128,8 +129,8 @@ fn character_with_kinematic_body_and_collider_stands_and_walks_on_floor() {
 fn spawn_static_box_3d(app: &mut App, position: Vec3, rotation: Quat, half_extents: Vec3) -> Entity {
     let entity = app.world.spawn();
     let transform = Transform3D::identity()
-        .with_local_position(position)
-        .with_local_rotation(rotation);
+        .with_local_position(position.to_script())
+        .with_local_rotation(rotation.to_script());
     app.world.insert(entity, transform);
     app.world.insert(entity, transform.to_world());
     app.world
@@ -347,7 +348,7 @@ fn resting_at_skin_gap_two_touching_boxes_and_slope_do_not_jitter_or_climb_3d() 
             "3D slope character climbed uphill under gravity at frame {frame}: y={} > prev_y={prev_y}",
             pos.y
         );
-        let clearance = (pos - Vec3::new(0.0, 0.5, 0.0)).dot(normal) - 0.3;
+        let clearance = (pos.to_glam() - Vec3::new(0.0, 0.5, 0.0)).dot(normal) - 0.3;
         min_clearance = min_clearance.min(clearance);
         max_clearance = max_clearance.max(clearance);
         prev_y = pos.y;

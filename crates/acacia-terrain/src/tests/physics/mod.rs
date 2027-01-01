@@ -1,5 +1,6 @@
 use super::*;
 use crate::hole_mask::HoleMask;
+use acacia_core::{AssetId, Vector3};
 use acacia_ecs::CollisionFilter;
 
 fn build_tile(resolution: u32, format: HeightmapFormat) -> TerrainTileData {
@@ -431,7 +432,6 @@ fn collision_filter_propagates_to_collider() {
 // The fix is `ColliderActionKind::ClearStaleRebuildLatch`: when
 // the rebuild inputs are unresolvable we still consume the latch.
 
-use acacia_core::AssetId;
 use acacia_ecs::hierarchy::Parent;
 use acacia_loader::Handle;
 
@@ -671,7 +671,7 @@ fn collider_updates_material_scale_and_origin_when_terrain_data_reloads() {
             .get_component::<Transform3D>(tile_entity)
             .unwrap()
             .local_position(),
-        Vec3::new(64.0, 0.0, 0.0)
+        Vector3::new(64.0, 0.0, 0.0)
     );
 
     let mut reloaded_data = terrain_handle.get().unwrap().as_ref().clone();
@@ -707,7 +707,7 @@ fn collider_updates_material_scale_and_origin_when_terrain_data_reloads() {
             .get_component::<Transform3D>(tile_entity)
             .unwrap()
             .local_position(),
-        Vec3::new(128.0, 0.0, 0.0)
+        Vector3::new(128.0, 0.0, 0.0)
     );
 }
 

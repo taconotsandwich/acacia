@@ -14,6 +14,7 @@
 //! dimension an emitter runs it on: a feature that backend does not run (see
 //! [`CAPABILITIES`](crate::CAPABILITIES)) is an error there.
 
+use acacia_core::engine::ToGlam;
 use std::fmt;
 
 use crate::effect::{EmitterShapeDesc, ModifierDesc, ParticleEffect};
@@ -286,8 +287,8 @@ impl Checker<'_> {
             | EmitterShapeDesc::Circle { radius }
             | EmitterShapeDesc::Cone { radius, .. } => *radius < 0.0,
             EmitterShapeDesc::Edge { length } => *length < 0.0,
-            EmitterShapeDesc::Box { half_extents } => half_extents.min_element() < 0.0,
-            EmitterShapeDesc::Rectangle { half_extents } => half_extents.min_element() < 0.0,
+            EmitterShapeDesc::Box { half_extents } => half_extents.to_glam().min_element() < 0.0,
+            EmitterShapeDesc::Rectangle { half_extents } => half_extents.to_glam().min_element() < 0.0,
             _ => false,
         };
         if negative {

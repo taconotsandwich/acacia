@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use acacia_ecs::Transform2D;
 use acacia_navigation::agent_type::NavAgentTypeId;
 
@@ -24,7 +25,9 @@ fn observed(index: u32, position: Vec2) -> ObservedObstacle2D {
     ObservedObstacle2D {
         entity: Entity::new(index, 1),
         obstacle: NavMeshObstacle2D::default(),
-        transform: Transform2D::identity().with_local_position(position).to_world(),
+        transform: Transform2D::identity()
+            .with_local_position(position.to_script())
+            .to_world(),
     }
 }
 

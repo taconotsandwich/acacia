@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use acacia_core::engine::ToScript;
 use acacia_curve::{CurveInterpolation, CurveKey};
 use acacia_model_import::{ModelAnimation, ModelBoneTrack, ModelMorphTrack};
 use ufbx::BakeOpts;
@@ -73,17 +74,17 @@ impl<'a> Builder<'a> {
                     translations: node
                         .translation_keys
                         .iter()
-                        .map(|k| CurveKey::new(k.time as f32, vec3f(k.value)))
+                        .map(|k| CurveKey::new(k.time as f32, vec3f(k.value).to_script()))
                         .collect(),
                     rotations: node
                         .rotation_keys
                         .iter()
-                        .map(|k| CurveKey::new(k.time as f32, quatf(k.value)))
+                        .map(|k| CurveKey::new(k.time as f32, quatf(k.value).to_script()))
                         .collect(),
                     scales: node
                         .scale_keys
                         .iter()
-                        .map(|k| CurveKey::new(k.time as f32, vec3f(k.value)))
+                        .map(|k| CurveKey::new(k.time as f32, vec3f(k.value).to_script()))
                         .collect(),
                     interpolation: CurveInterpolation::Linear,
                 });

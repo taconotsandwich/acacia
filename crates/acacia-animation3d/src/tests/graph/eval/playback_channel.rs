@@ -2,15 +2,14 @@
 //! enters it.
 
 use super::*;
-use crate::clip::AnimationClip3D;
-use crate::clip::AnimationClip3DLoader;
-use crate::clip::BoneTrack;
+use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack};
 use crate::graph::descriptor::*;
 use crate::graph::eval::ChannelCommand;
 use acacia_animation_core::LoopMode;
 use acacia_animation_core::{
     AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, FollowOnOptions, PlayStateOptions,
 };
+use acacia_core::Vector3;
 use acacia_core::playback::PlaybackHandle;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::AssetServer;
@@ -42,8 +41,8 @@ pub(super) fn ramp(
         bone_index: 0,
         translations: Curve::new(
             vec![
-                CurveKey::new(0.0, Vec3::new(0.0, height, 0.0)),
-                CurveKey::new(duration, Vec3::new(duration, height, 0.0)),
+                CurveKey::new(0.0, Vector3::new(0.0, height, 0.0)),
+                CurveKey::new(duration, Vector3::new(duration, height, 0.0)),
             ],
             CurveInterpolation::Linear,
         ),

@@ -58,11 +58,11 @@ fn world_fixture(effect_id: AssetId, effect: &ParticleEffect) -> World {
     world
 }
 
-fn fixture_transform(position: Vec3) -> WorldTransform3D {
-    acacia_ecs::engine::world_transform_3d(position, glam::Quat::IDENTITY, glam::Vec3::ONE)
+fn fixture_transform(position: Vector3) -> WorldTransform3D {
+    acacia_ecs::engine::world_transform_3d(position.to_glam(), glam::Quat::IDENTITY, glam::Vec3::ONE)
 }
 
-fn spawn_fixture(world: &mut World, effect_id: AssetId, position: Vec3) -> Entity {
+fn spawn_fixture(world: &mut World, effect_id: AssetId, position: Vector3) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, TestCpuSystem::from_ref(AssetRef::new(effect_id)));
     world.add_component(entity, fixture_transform(position));
@@ -81,24 +81,24 @@ fn fixture_emitter(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, Test
 
 #[test]
 fn bounding_radius_is_the_distance_to_the_farthest_particle() {
-    let mut core = EmitterCore::<Vec3, crate::test_support::events::TestEvents> {
+    let mut core = EmitterCore::<Vector3, crate::test_support::events::TestEvents> {
         particles: ParticleBuffer::with_capacity(4),
         ..Default::default()
     };
-    core.particles.push(Vec3::new(3.0, 4.0, 0.0), Vec3::ZERO, 1.0);
-    core.particles.push(Vec3::new(1.0, 0.0, 0.0), Vec3::ZERO, 1.0);
-    assert_eq!(emitter_bounding_radius(&core, Vec3::ZERO), 5.0);
+    core.particles.push(Vector3::new(3.0, 4.0, 0.0), Vector3::ZERO, 1.0);
+    core.particles.push(Vector3::new(1.0, 0.0, 0.0), Vector3::ZERO, 1.0);
+    assert_eq!(emitter_bounding_radius(&core, Vector3::ZERO), 5.0);
     // Measured from the emitter, not the origin.
-    assert_eq!(emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)), 10.0);
+    assert_eq!(emitter_bounding_radius(&core, Vector3::new(-3.0, -4.0, 0.0)), 10.0);
     // Local-space particles are measured from the emitter they are stored
     // relative to, wherever it is.
     core.local = true;
-    assert_eq!(emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)), 5.0);
+    assert_eq!(emitter_bounding_radius(&core, Vector3::new(-3.0, -4.0, 0.0)), 5.0);
     // An emitter that has not spawned yet is a point.
     assert_eq!(
         emitter_bounding_radius(
-            &EmitterCore::<Vec3, crate::test_support::events::TestEvents>::default(),
-            Vec3::ZERO
+            &EmitterCore::<Vector3, crate::test_support::events::TestEvents>::default(),
+            Vector3::ZERO
         ),
         0.0
     );
@@ -108,7 +108,7 @@ fn bounding_radius_is_the_distance_to_the_farthest_particle() {
 fn gpu_effect_bound_radius_sums_shape_speed_and_gravity() {
     let mut effect = ParticleEffect {
         shape: EmitterShapeDesc::Sphere { radius: 3.0 },
-        modifiers: vec![ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -6.0, 0.0)))],
+        modifiers: vec![ModifierDesc::Gravity(GravityModifier::new(Vector3::new(0.0, -6.0, 0.0)))],
         ..Default::default()
     };
     effect.initial.speed = ParticleValue::constant(4.0);
@@ -135,8 +135,8 @@ fn gpu_effect_bound_radius_is_infinite_for_unbounded_effects() {
 
     let variable_gravity = ParticleEffect {
         modifiers: vec![ModifierDesc::Gravity(GravityModifier::new(ParticleValue::range(
-            Vec3::ZERO,
-            Vec3::NEG_Y,
+            Vector3::ZERO,
+            -Vector3::UNIT_Y,
         )))],
         ..Default::default()
     };
@@ -146,8 +146,8 @@ fn gpu_effect_bound_radius_is_infinite_for_unbounded_effects() {
     );
 
     let unbounded_modifiers = [
-        ModifierDesc::ForceOverLifetime(ForceModifier::new(Vec3::X)),
-        ModifierDesc::VelocityOverLifetime(VelocityModifier::new(Vec3::X)),
+        ModifierDesc::ForceOverLifetime(ForceModifier::new(Vector3::UNIT_X)),
+        ModifierDesc::VelocityOverLifetime(VelocityModifier::new(Vector3::UNIT_X)),
         ModifierDesc::Noise(NoiseModifier::default()),
         ModifierDesc::InheritVelocity(InheritVelocityModifier {
             mode: InheritModeDesc::Initial,

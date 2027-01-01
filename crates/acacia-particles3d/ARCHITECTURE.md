@@ -42,7 +42,7 @@ Package: `acacia-particles3d`. Zone: runtime.
 ## Key types
 
 - `CpuParticleSystem3D`, `GpuParticleSystem3D`: the same authored fields
-  and controls over a `Vec3` particle and a `Quat` rotation; the type is
+  and controls over a `Vector3` particle and a `Quaternion` rotation; the type is
   the backend. The CPU one exposes its particles to game code, the GPU
   one keeps them on the device.
 - `ParticlePlugin3D`: the simulation half; `ParticleRenderPlugin3D`: the

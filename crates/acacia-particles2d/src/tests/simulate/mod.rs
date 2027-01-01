@@ -5,9 +5,7 @@ use crate::{
 };
 use acacia_app::RenderLayerMask;
 use acacia_binary::binary_value::encode as encode_binary_value;
-use acacia_core::AssetId;
-use acacia_core::AssetRef;
-use acacia_core::AssetState;
+use acacia_core::{AssetId, AssetRef, AssetState};
 use acacia_ecs::{IntoSystem, System, World};
 
 use acacia_vfx::{LodConfig, ParticleEffect, ParticleFinishedAction, ParticleValue};
@@ -91,18 +89,18 @@ fn screen_800x600() -> ScreenSize {
     ScreenSize::new(800, 600)
 }
 
-fn transform_2d(position: Vec2) -> WorldTransform2D {
-    acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE)
+fn transform_2d(position: Vector2) -> WorldTransform2D {
+    acacia_ecs::engine::world_transform_2d(position.to_glam(), 0.0, acacia_core::Vector2::ONE.to_glam())
 }
 
-fn spawn_camera_2d(world: &mut World, position: Vec2) -> Entity {
+fn spawn_camera_2d(world: &mut World, position: Vector2) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, Camera2D::default());
     world.add_component(entity, transform_2d(position));
     entity
 }
 
-fn spawn_emitter_2d(world: &mut World, effect_id: AssetId, position: Vec2) -> Entity {
+fn spawn_emitter_2d(world: &mut World, effect_id: AssetId, position: Vector2) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, CpuParticleSystem2D::from_ref(AssetRef::new(effect_id)));
     world.add_component(entity, transform_2d(position));
@@ -128,10 +126,10 @@ fn simulate_2d_lod_bands_follow_camera_distance() {
     *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
-    spawn_camera_2d(&mut world, Vec2::ZERO);
-    let full = spawn_emitter_2d(&mut world, effect_id, Vec2::new(10.0, 0.0));
-    let reduced = spawn_emitter_2d(&mut world, effect_id, Vec2::new(35.0, 0.0));
-    let culled = spawn_emitter_2d(&mut world, effect_id, Vec2::new(60.0, 0.0));
+    spawn_camera_2d(&mut world, Vector2::ZERO);
+    let full = spawn_emitter_2d(&mut world, effect_id, Vector2::new(10.0, 0.0));
+    let reduced = spawn_emitter_2d(&mut world, effect_id, Vector2::new(35.0, 0.0));
+    let culled = spawn_emitter_2d(&mut world, effect_id, Vector2::new(60.0, 0.0));
     run_simulate_2d(&mut world);
 
     assert_eq!(emitter_2d(&world, full).particle_count(), 25);
@@ -146,9 +144,9 @@ fn simulate_2d_off_screen_emitter_freezes_when_effect_opts_out() {
     acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
-    spawn_camera_2d(&mut world, Vec2::ZERO);
-    let on_screen = spawn_emitter_2d(&mut world, effect_id, Vec2::new(100.0, 0.0));
-    let off_screen = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1000.0, 0.0));
+    spawn_camera_2d(&mut world, Vector2::ZERO);
+    let on_screen = spawn_emitter_2d(&mut world, effect_id, Vector2::new(100.0, 0.0));
+    let off_screen = spawn_emitter_2d(&mut world, effect_id, Vector2::new(1000.0, 0.0));
     run_simulate_2d(&mut world);
 
     assert_eq!(emitter_2d(&world, on_screen).particle_count(), 25);
@@ -162,11 +160,11 @@ fn simulate_2d_culls_against_the_exclusive_camera_only() {
     acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
-    spawn_camera_2d(&mut world, Vec2::ZERO);
-    let named = spawn_camera_2d(&mut world, Vec2::new(1000.0, 0.0));
+    spawn_camera_2d(&mut world, Vector2::ZERO);
+    let named = spawn_camera_2d(&mut world, Vector2::new(1000.0, 0.0));
     world.insert_resource(acacia_render2d::ExclusiveCamera2D(named));
-    let under_named = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1000.0, 0.0));
-    let under_other = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
+    let under_named = spawn_emitter_2d(&mut world, effect_id, Vector2::new(1000.0, 0.0));
+    let under_other = spawn_emitter_2d(&mut world, effect_id, Vector2::ZERO);
     run_simulate_2d(&mut world);
 
     assert_eq!(emitter_2d(&world, under_named).particle_count(), 25);
@@ -181,7 +179,7 @@ fn simulate_2d_without_camera_keeps_full_lod_and_never_culls() {
     acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
-    let emitter = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1000.0, 0.0));
+    let emitter = spawn_emitter_2d(&mut world, effect_id, Vector2::new(1000.0, 0.0));
     run_simulate_2d(&mut world);
 
     assert_eq!(emitter_2d(&world, emitter).particle_count(), 25);
@@ -198,8 +196,8 @@ fn simulate_2d_without_screen_size_does_not_cull() {
     acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_2d(effect_id, &effect, None);
-    spawn_camera_2d(&mut world, Vec2::ZERO);
-    let emitter = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1000.0, 0.0));
+    spawn_camera_2d(&mut world, Vector2::ZERO);
+    let emitter = spawn_emitter_2d(&mut world, effect_id, Vector2::new(1000.0, 0.0));
     run_simulate_2d(&mut world);
 
     assert_eq!(emitter_2d(&world, emitter).particle_count(), 25);
@@ -208,7 +206,7 @@ fn simulate_2d_without_screen_size_does_not_cull() {
 #[test]
 fn no_camera_view_2d_is_full_lod_and_visible() {
     assert_eq!(
-        emitter_lod_inputs_2d(None, Vec2::new(1000.0, 0.0), 0.0, u32::MAX),
+        emitter_lod_inputs_2d(None, Vector2::new(1000.0, 0.0).to_glam(), 0.0, u32::MAX),
         (None, true)
     );
 }
@@ -221,19 +219,19 @@ fn simulate_2d_keeps_emitters_seen_by_each_camera_at_the_nearest_views_lod() {
     acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
     world.register_component::<acacia_ecs::RenderLayers>("RenderLayers");
-    let first = spawn_camera_2d(&mut world, Vec2::ZERO);
+    let first = spawn_camera_2d(&mut world, Vector2::ZERO);
     world
         .get_component_mut::<Camera2D>(first)
         .unwrap()
         .set_culling_mask(RenderLayerMask::new(1));
-    let last = spawn_camera_2d(&mut world, Vec2::new(1000.0, 0.0));
+    let last = spawn_camera_2d(&mut world, Vector2::new(1000.0, 0.0));
     let mut last_camera = world.get_component_mut::<Camera2D>(last).unwrap();
     last_camera.set_priority(1);
     last_camera.set_culling_mask(RenderLayerMask::new(2));
-    let near_first = spawn_emitter_2d(&mut world, effect_id, Vec2::new(10.0, 0.0));
-    let near_last = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1005.0, 0.0));
+    let near_first = spawn_emitter_2d(&mut world, effect_id, Vector2::new(10.0, 0.0));
+    let near_last = spawn_emitter_2d(&mut world, effect_id, Vector2::new(1005.0, 0.0));
     world.add_component(near_last, acacia_ecs::RenderLayers(2));
-    let hidden = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
+    let hidden = spawn_emitter_2d(&mut world, effect_id, Vector2::ZERO);
     world.add_component(hidden, acacia_ecs::RenderLayers(4));
     run_simulate_2d(&mut world);
     assert_eq!(emitter_2d(&world, near_first).particle_count(), 25);
@@ -258,9 +256,9 @@ fn simulate_2d_respects_game_real_and_custom_clocks() {
         world.insert_resource(time);
     }
 
-    let game_e = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
-    let real_e = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
-    let cutscene_e = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
+    let game_e = spawn_emitter_2d(&mut world, effect_id, Vector2::ZERO);
+    let real_e = spawn_emitter_2d(&mut world, effect_id, Vector2::ZERO);
+    let cutscene_e = spawn_emitter_2d(&mut world, effect_id, Vector2::ZERO);
     world
         .get_component_mut::<CpuParticleSystem2D>(real_e)
         .unwrap()

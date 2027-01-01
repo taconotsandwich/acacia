@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_core::{Aabb3D, Vector3};
 use acacia_mesh::MeshVertexAttributes;
 
@@ -52,7 +53,7 @@ fn mesh_surface_samples_on_quad() {
         assert!((0.0..=1.0).contains(&pos.x));
         assert!((0.0..=1.0).contains(&pos.z));
         // Normal is +Y.
-        assert!(dir.abs_diff_eq(Vec3::Y, 1e-4));
+        assert!(dir.to_glam().abs_diff_eq(Vec3::Y, 1e-4));
     }
 }
 

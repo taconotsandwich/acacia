@@ -1,5 +1,6 @@
 use super::*;
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Transform3D, World};
 use acacia_ffi_abi::Out;
 use acacia_navigation_ffi::status::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
@@ -53,7 +54,7 @@ fn destination_and_move_update_a_3d_agent() {
             let entity = acacia_core::Entity::from(entity);
             assert_eq!(
                 world.get_component::<Transform3D>(entity).unwrap().local_position(),
-                glam::Vec3::new(1.0, 0.0, -2.0)
+                Vector3::new(1.0, 0.0, -2.0)
             );
         });
         assert_eq!(acacia_nav_agent3d_reset_path(entity), StatusCode::Ok);
@@ -127,7 +128,10 @@ fn world_with_agent_at(position: Vec3) -> (World, Entity) {
     world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
     world.add_component(entity, acacia_navigation3d::NavMeshAgent3D::default());
-    world.add_component(entity, Transform3D::identity().with_local_position(position));
+    world.add_component(
+        entity,
+        Transform3D::identity().with_local_position(position.to_script()),
+    );
     (world, entity)
 }
 
@@ -148,7 +152,7 @@ fn move_offsets_local_transform_without_clearing_destination() {
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_component::<Transform3D>(entity).unwrap().local_position(),
-                Vec3::new(6.0, 0.0, 7.0)
+                Vector3::new(6.0, 0.0, 7.0)
             );
             assert_eq!(
                 world

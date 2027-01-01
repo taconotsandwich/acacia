@@ -1,7 +1,7 @@
 mod clock;
 use super::test_support::{two_root_world, write_test_manifest, write_test_setting};
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector3};
 use acacia_ecs::Transform3D;
 use acacia_editor_play::PlaySessionStart;
 use acacia_node::create_node;
@@ -57,7 +57,7 @@ fn node_world_at(y: f32) -> NodeFile {
     app.world.assign_id(entity);
     if let Some(mut transform) = app.world.get_component_mut::<Transform3D>(entity) {
         let pos = transform.local_position();
-        transform.set_local_position(glam::Vec3::new(pos.x, y, pos.z));
+        transform.set_local_position(Vector3::new(pos.x, y, pos.z));
     }
     save_world_node(&app.world, Uuid::new_v4(), "NodeWorld", &[entity]).expect("world should serialize")
 }

@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, WorldTransform2D};
 use acacia_navigation::geometry::{self, PolygonWithHoles};
@@ -35,7 +36,7 @@ impl ObservedObstacle2D {
     }
 
     pub fn navigation_position(&self) -> Vec2 {
-        self.transform.position()
+        self.transform.position().to_glam()
     }
 
     pub fn carve_enabled(&self) -> bool {
@@ -52,7 +53,7 @@ impl ObservedObstacle2D {
         if !self.obstacle.carve {
             return Vec::new();
         }
-        let points = crate::collect::obstacle_points(&self.obstacle, self.transform.affine());
+        let points = crate::collect::obstacle_points(&self.obstacle, self.transform.to_matrix().to_glam());
         if agent_radius <= 0.0 {
             return points;
         }
@@ -138,7 +139,7 @@ pub fn collect_nav_mesh_obstacles_2d(
     let mut observed = Vec::new();
     for (entity, obstacle, transform) in obstacles.iter() {
         let transform = transform.copied().unwrap_or_default();
-        let points = crate::collect::obstacle_points(obstacle, transform.affine());
+        let points = crate::collect::obstacle_points(obstacle, transform.to_matrix().to_glam());
         for (&start, &end) in points.iter().zip(points.iter().cycle().skip(1)).take(points.len()) {
             rvo.add_static_obstacle(start, end);
         }

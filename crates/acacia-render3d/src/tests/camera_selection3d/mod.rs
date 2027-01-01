@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 use acacia_render::camera::CameraRenderType;
 
 fn world() -> World {
@@ -189,7 +190,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     assert!(world.get_component::<Camera3D>(probe).is_none());
     assert_eq!(
         world.get_component::<WorldTransform3D>(probe).unwrap().position(),
-        glam::Vec3::ZERO
+        Vector3::ZERO
     );
     world.resource_mut::<CurrentRenderCamera>().target_texture = Some(8);
     assert_eq!(render_entity(&world), None);

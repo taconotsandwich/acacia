@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_core::{BodyType, Entity};
 use glam::{BVec3, Quat, Vec3};
 use rapier3d::prelude::*;
@@ -258,8 +259,11 @@ fn sync_applies_each_changed_setting_to_an_existing_body() {
 
     // Each field changes alone, so a sync that skips unchanged bodies must
     // still see every one of them.
-    transform =
-        acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 2.0, 3.0), transform.rotation(), transform.scale());
+    transform = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(1.0, 2.0, 3.0),
+        transform.rotation().to_glam(),
+        transform.scale().to_glam(),
+    );
     backend.sync_entity(entity, &rb, &transform, None, &config);
     let position = backend.body(entity).unwrap().position().translation;
     assert_eq!((position.x, position.y, position.z), (1.0, 2.0, 3.0));

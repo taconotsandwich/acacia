@@ -1,6 +1,7 @@
 //! CPU slot/attachment batching, two-color tint combination, deformed 2D
 //! tangent-frame computation, and [`SkeletonClipper2D`] polygon clipping.
 
+use acacia_core::engine::ToGlam;
 use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
@@ -303,11 +304,11 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
             &fallback_pose
         };
 
-        let depth = sort_depth(world, entity, visual_transform.position());
+        let depth = sort_depth(world, entity, visual_transform.position().to_glam());
         batch_single_entity(
             entity,
             entity_rank as u32,
-            visual_transform.affine(),
+            visual_transform.to_matrix().to_glam(),
             depth,
             viewport,
             &skeleton,

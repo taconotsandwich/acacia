@@ -3,7 +3,8 @@
 //! after `complete_off_mesh_link()` is called.
 
 use acacia_app::{App, Time};
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
@@ -104,7 +105,7 @@ fn install_mesh_with_link(app: &mut App, link: OffMeshLink) {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
     let entity = app.world.spawn();
-    let local = Transform3D::identity().with_local_position(position);
+    let local = Transform3D::identity().with_local_position(position.to_script());
     let global = acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
@@ -247,7 +248,7 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     // mirrors what gameplay code would do.
     {
         let mut local = app.world.get_component_mut::<Transform3D>(entity).unwrap();
-        local.set_local_position(Vec3::new(12.0, 0.0, 10.0));
+        local.set_local_position(Vector3::new(12.0, 0.0, 10.0));
     }
     {
         let mut agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();

@@ -4,7 +4,7 @@
 //! that despawns a terrain and verifies the storage component
 //! drops without panicking.
 
-use acacia_core::{AssetId, Entity, HeightmapFormat};
+use acacia_core::{AssetId, Entity, HeightmapFormat, Vector3};
 use acacia_ecs::Transform3D;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
@@ -192,9 +192,9 @@ fn two_terrains_each_get_independent_tile_sets_and_colliders() {
         })
     };
     let a_10 = find_transform_for(a, UVec2::new(1, 0)).expect("A tile (1, 0) has transform");
-    assert_eq!(a_10.local_position(), Vec3::new(64.0, 0.0, 0.0));
+    assert_eq!(a_10.local_position(), Vector3::new(64.0, 0.0, 0.0));
     let b_10 = find_transform_for(b, UVec2::new(1, 0)).expect("B tile (1, 0) has transform");
-    assert_eq!(b_10.local_position(), Vec3::new(1064.0, 0.0, 1000.0));
+    assert_eq!(b_10.local_position(), Vector3::new(1064.0, 0.0, 1000.0));
 }
 
 /// Spawn a terrain, transition tiles to Active, then despawn the

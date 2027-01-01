@@ -2,11 +2,12 @@
 // CPU-simulated particles on the GPU draw and sort path
 // ---------------------------------------------------------------------------
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Quaternion, Vector3};
 use acacia_ecs::IncludeInactive;
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuError};
@@ -75,7 +76,7 @@ pub(crate) fn pack_particles<V: ParticleVec>(particles: &ParticleBuffer<V>, out:
             rotation: V::rotation_lanes(rotations.map_or(start_rotations[i], |r| r[i])),
             start_rotation: V::rotation_lanes(start_rotations[i]),
             angular_velocity: V::spin_lanes(angular_velocities.map_or(V::Spin::default(), |a| a[i])),
-            custom_data: custom_data.map_or(Vec4::ZERO, |d| d[i]).to_array(),
+            custom_data: custom_data.map_or(Vec4::ZERO, |d| d[i].to_glam()).to_array(),
             frame: frames.map_or(0.0, |f| f[i]),
             seed: seeds[i],
             flags: PARTICLE_ALIVE,
@@ -94,7 +95,7 @@ pub(crate) fn pack_trails<V: ParticleVec>(particles: &ParticleBuffer<V>, out: &m
     out.reserve(trails.len() * TRAIL_SAMPLES);
     for samples in trails {
         for &sample in samples {
-            out.push(sample.to_vec3().extend(0.0).to_array());
+            out.push(sample.to_vec3().to_glam().extend(0.0).to_array());
         }
     }
     true
@@ -113,7 +114,7 @@ pub(crate) struct CpuDeviceState<'a> {
 pub(crate) struct CpuBufferSpec {
     pub effect: Arc<CompiledEffect>,
     pub effect_id: AssetId,
-    pub parameters: Vec<glam::Vec4>,
+    pub parameters: Vec<acacia_core::Vector4>,
     pub position: Vec3,
     pub rotation: Quat,
     pub local: bool,
@@ -258,11 +259,11 @@ pub(super) fn collect_cpu_dimension<C: ParticleSystemComponent>(
                 None => (executor.node_pose)(world, entity),
             }
         } else {
-            (Vec3::ZERO, Quat::IDENTITY)
+            (Vector3::ZERO, Quaternion::IDENTITY)
         };
         let mut job = CpuEmitterJob {
             id,
-            emitter_position: position,
+            emitter_position: position.to_glam(),
             sort_layer: emitter.sort_layer(),
             sort_order: emitter.sort_order(),
             main: None,
@@ -286,8 +287,8 @@ pub(super) fn collect_cpu_dimension<C: ParticleSystemComponent>(
                 effect,
                 effect_id,
                 parameters,
-                position,
-                rotation,
+                position: position.to_glam(),
+                rotation: rotation.to_glam(),
                 local: core.local,
                 planar,
                 particles,

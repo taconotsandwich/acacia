@@ -44,16 +44,16 @@ fn death_collision_and_finished_events_cross_unified_queue_for_3d() {
         &mut queue,
         ParticleDimension::D3,
         emitter,
-        glam::Vec3::new(3.0, 0.0, 0.0),
-        glam::Vec3::ZERO,
+        acacia_core::Vector3::new(3.0, 0.0, 0.0),
+        acacia_core::Vector3::ZERO,
         2.0,
     );
     publish_collision_to_engine_queue(
         &mut queue,
         ParticleDimension::D3,
         Entity::PLACEHOLDER,
-        glam::Vec3::new(1.0, 2.0, 3.0),
-        glam::Vec3::Y,
+        acacia_core::Vector3::new(1.0, 2.0, 3.0),
+        acacia_core::Vector3::UNIT_Y,
         Some(collider),
     );
     publish_finished_to_engine_queue(&mut queue, ParticleDimension::D3, emitter);

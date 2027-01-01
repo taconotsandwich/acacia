@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_curve::engine::{CurveSegmentHint, curve_sample_near};
 use serde::{Deserialize, Serialize};
 
@@ -76,17 +77,17 @@ impl ClipTracks {
             transform.translation = if track.translations.is_empty() {
                 rest.translation
             } else {
-                curve_sample_near(&track.translations, time, &mut near.translations)
+                curve_sample_near(&track.translations, time, &mut near.translations).to_glam()
             };
             transform.rotation = if track.rotations.is_empty() {
                 rest.rotation
             } else {
-                curve_sample_near(&track.rotations, time, &mut near.rotations)
+                curve_sample_near(&track.rotations, time, &mut near.rotations).to_glam()
             };
             transform.scale = if track.scales.is_empty() {
                 rest.scale
             } else {
-                curve_sample_near(&track.scales, time, &mut near.scales)
+                curve_sample_near(&track.scales, time, &mut near.scales).to_glam()
             };
         }
     }

@@ -29,8 +29,8 @@ fn callback_delivery_does_not_advance_the_hosts_ecs_event_epoch() {
 #[cfg(feature = "dimension-3d")]
 mod targets {
     use super::*;
+    use acacia_core::Vector3;
     use acacia_ecs::transform3d::Transform3D;
-    use glam::Vec3;
 
     fn world() -> (World, acacia_core::Entity) {
         let mut world = World::new();
@@ -46,7 +46,7 @@ mod targets {
             let (mut world, entity) = world();
             let child = TweenClip::to(
                 TweenTarget::local_position_3d(entity).unwrap(),
-                Vec3::X * 20.,
+                Vector3::UNIT_X * 20.,
                 1.,
                 Default::default(),
             )
@@ -58,7 +58,7 @@ mod targets {
                         world
                             .get_component_mut::<Transform3D>(entity)
                             .unwrap()
-                            .set_local_position(Vec3::X * 10.);
+                            .set_local_position(Vector3::UNIT_X * 10.);
                     }))
                     .unwrap()
                     .append(TweenClip::delay(0.25).unwrap())
@@ -89,14 +89,14 @@ mod targets {
         let (mut world, entity) = world();
         let target = TweenTarget::local_position_3d(entity).unwrap();
         let old = acacia_tween::engine::clip_play(
-            &TweenClip::to(target.clone(), Vec3::X * 5., 2., Default::default()).unwrap(),
+            &TweenClip::to(target.clone(), Vector3::UNIT_X * 5., 2., Default::default()).unwrap(),
             &mut world,
         )
         .unwrap();
         runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         let child = TweenClip::to(
             target,
-            Vec3::X * 10.,
+            Vector3::UNIT_X * 10.,
             1.,
             TweenSettings {
                 clock: TweenClock::REAL,

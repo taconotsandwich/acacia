@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToScript;
 
 #[test]
 fn gravity_trace_300_ticks() {
@@ -367,9 +368,9 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
     app.world.insert(
         entity,
         Transform3D::identity()
-            .with_local_position(initial_pos)
-            .with_local_rotation(initial_rot)
-            .with_local_scale(initial_scale),
+            .with_local_position(initial_pos.to_script())
+            .with_local_rotation(initial_rot.to_script())
+            .with_local_scale(initial_scale.to_script()),
     );
     app.world.insert(
         entity,

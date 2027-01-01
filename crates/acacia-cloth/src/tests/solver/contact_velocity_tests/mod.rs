@@ -1,5 +1,6 @@
 use acacia_app::App;
 use acacia_core::Entity;
+use acacia_core::engine::ToScript;
 use acacia_ecs::FixedTimestep;
 use acacia_physics3d::{Collider3D, ColliderShape3D};
 use glam::Vec3;
@@ -74,7 +75,7 @@ fn place_sphere(app: &mut App, body: Entity, center: Vec3) {
     app.world.insert(
         body,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(center)
+            .with_local_position(center.to_script())
             .to_world(),
     );
 }

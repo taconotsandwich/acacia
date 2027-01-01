@@ -1,4 +1,4 @@
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Frustum, Matrix4x4};
 use std::num::NonZeroU64;
 
@@ -249,7 +249,7 @@ pub(crate) fn extract_view_cull_params(world: &World) -> Option<ViewCullParams> 
         {
             return Some(view_params_from_frustum(
                 &frustum,
-                transform.position(),
+                transform.position().to_glam(),
                 camera.culling_mask().value(),
             ));
         }
@@ -267,7 +267,7 @@ pub(crate) fn extract_view_cull_params(world: &World) -> Option<ViewCullParams> 
     let (_, camera, transform) = render_camera_3d(world)?;
     Some(view_params_from_frustum(
         &camera.frustum(&transform),
-        transform.position(),
+        transform.position().to_glam(),
         camera.culling_mask().value(),
     ))
 }

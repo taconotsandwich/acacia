@@ -1,5 +1,6 @@
 use acacia_app::App;
 use acacia_core::BodyType;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsWorld3D, Rigidbody3D};
@@ -15,7 +16,7 @@ fn make_app() -> App {
 }
 
 fn local_transform(position: Vec3) -> Transform3D {
-    Transform3D::identity().with_local_position(position)
+    Transform3D::identity().with_local_position(position.to_script())
 }
 
 fn global_transform(position: Vec3) -> WorldTransform3D {

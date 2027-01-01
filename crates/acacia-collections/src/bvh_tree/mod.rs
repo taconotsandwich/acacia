@@ -26,7 +26,7 @@ use smallvec::SmallVec;
 use crate::handle::BvhHandle;
 use crate::kd_tree::{NearestResult2D, NearestResult3D};
 use crate::space::{Space2D, Space3D};
-use acacia_core::{Aabb3D, Ray, Ray2D, Rect};
+use acacia_core::{Aabb3D, Ray, Ray2D, Rect, Vector2, Vector3};
 
 mod parry;
 mod query;
@@ -121,9 +121,9 @@ impl<T: Clone> BvhTree3D<T> {
     }
 
     /// Iterate over all elements whose AABBs overlap the query sphere.
-    pub fn query_sphere(&self, center: Vec3, radius: f32) -> impl Iterator<Item = &T> + '_ {
+    pub fn query_sphere(&self, center: Vector3, radius: f32) -> impl Iterator<Item = &T> + '_ {
         let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
-        self.collect_sphere(center, radius, &mut buf);
+        self.collect_sphere(center.to_glam(), radius, &mut buf);
         buf.into_iter()
     }
 
@@ -137,31 +137,31 @@ impl<T: Clone> BvhTree3D<T> {
 
     /// Append sphere-query results to `out`. Returns the number of results
     /// appended by this call.
-    pub fn query_sphere_into<'a>(&'a self, center: Vec3, radius: f32, out: &mut Vec<&'a T>) -> usize {
+    pub fn query_sphere_into<'a>(&'a self, center: Vector3, radius: f32, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        self.collect_sphere(center, radius, out);
+        self.collect_sphere(center.to_glam(), radius, out);
         out.len() - before
     }
 
     /// Iterate over all elements whose AABBs contain `point`, faces included.
-    pub fn query_point(&self, point: Vec3) -> impl Iterator<Item = &T> + '_ {
-        self.query_aabb(acacia_core::engine::aabb3d(point, point))
+    pub fn query_point(&self, point: Vector3) -> impl Iterator<Item = &T> + '_ {
+        self.query_aabb(acacia_core::engine::aabb3d(point.to_glam(), point.to_glam()))
     }
 
     /// Append point-query results to `out`. Returns the number of results
     /// appended by this call.
-    pub fn query_point_into<'a>(&'a self, point: Vec3, out: &mut Vec<&'a T>) -> usize {
-        self.query_aabb_into(acacia_core::engine::aabb3d(point, point), out)
+    pub fn query_point_into<'a>(&'a self, point: Vector3, out: &mut Vec<&'a T>) -> usize {
+        self.query_aabb_into(acacia_core::engine::aabb3d(point.to_glam(), point.to_glam()), out)
     }
 
     /// The first element a ray hits: the one whose AABB it enters soonest,
     /// within `max_distance`, 0 when it starts inside. `None` when it hits
     /// nothing, `direction` is zero or `max_distance` is not positive.
-    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<RayHit<'_, T>> {
-        let ray = Ray::try_new(origin.to_script(), direction.to_script())?;
+    pub fn raycast(&self, origin: Vector3, direction: Vector3, max_distance: f32) -> Option<RayHit<'_, T>> {
+        let ray = Ray::try_new(origin, direction)?;
         query::first_ray_hit(
             &self.inner,
-            origin,
+            origin.to_glam(),
             ray.direction().to_glam(),
             max_distance,
             |b: &Aabb3D| ray.intersect_aabb(b),
@@ -170,8 +170,14 @@ impl<T: Clone> BvhTree3D<T> {
 
     /// Cast a ray through the BVH and return all elements whose AABBs the ray
     /// intersects, ordered by ascending entry distance.
-    pub fn raycast_all(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> impl Iterator<Item = RayHit<'_, T>> {
-        self.ray_hits(origin, direction, max_distance).into_iter()
+    pub fn raycast_all(
+        &self,
+        origin: Vector3,
+        direction: Vector3,
+        max_distance: f32,
+    ) -> impl Iterator<Item = RayHit<'_, T>> {
+        self.ray_hits(origin.to_glam(), direction.to_glam(), max_distance)
+            .into_iter()
     }
 
     /// Append every element whose AABB the ray intersects to `out`, ordered
@@ -179,26 +185,26 @@ impl<T: Clone> BvhTree3D<T> {
     /// the number of hits appended by this call.
     pub fn raycast_all_into<'a>(
         &'a self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         out: &mut Vec<RayHit<'a, T>>,
     ) -> usize {
         let before = out.len();
-        out.extend(self.ray_hits(origin, direction, max_distance));
+        out.extend(self.ray_hits(origin.to_glam(), direction.to_glam(), max_distance));
         out.len() - before
     }
 
     /// The element nearest `point`: the one whose AABB comes closest, with
     /// the closest point of that AABB and its squared distance, 0 when the
     /// AABB contains `point`. `None` when the tree is empty.
-    pub fn nearest(&self, point: Vec3) -> Option<NearestResult3D<'_, T>> {
-        let (value, position, distance_sq) = query::nearest(&self.inner, point, |b: &Aabb3D| {
-            b.closest_point(point.to_script()).to_glam()
+    pub fn nearest(&self, point: Vector3) -> Option<NearestResult3D<'_, T>> {
+        let (value, position, distance_sq) = query::nearest(&self.inner, point.to_glam(), |b: &Aabb3D| {
+            b.closest_point(point).to_glam()
         })?;
         Some(NearestResult3D {
             value,
-            position,
+            position: position.to_script(),
             distance_sq,
         })
     }
@@ -319,9 +325,9 @@ impl<T: Clone> BvhTree2D<T> {
     }
 
     /// Iterate over all elements whose rectangles overlap a circle.
-    pub fn query_circle(&self, center: Vec2, radius: f32) -> impl Iterator<Item = &T> + '_ {
+    pub fn query_circle(&self, center: Vector2, radius: f32) -> impl Iterator<Item = &T> + '_ {
         let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
-        self.collect_circle(center, radius, &mut buf);
+        self.collect_circle(center.to_glam(), radius, &mut buf);
         buf.into_iter()
     }
 
@@ -335,32 +341,32 @@ impl<T: Clone> BvhTree2D<T> {
 
     /// Append circle-query results to `out`. Returns the number of results
     /// appended by this call.
-    pub fn query_circle_into<'a>(&'a self, center: Vec2, radius: f32, out: &mut Vec<&'a T>) -> usize {
+    pub fn query_circle_into<'a>(&'a self, center: Vector2, radius: f32, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        self.collect_circle(center, radius, out);
+        self.collect_circle(center.to_glam(), radius, out);
         out.len() - before
     }
 
     /// Iterate over all elements whose rectangles contain `point`, edges
     /// included.
-    pub fn query_point(&self, point: Vec2) -> impl Iterator<Item = &T> + '_ {
-        self.query_rect(acacia_core::engine::rect_between(point, point))
+    pub fn query_point(&self, point: Vector2) -> impl Iterator<Item = &T> + '_ {
+        self.query_rect(acacia_core::engine::rect_between(point.to_glam(), point.to_glam()))
     }
 
     /// Append point-query results to `out`. Returns the number of results
     /// appended by this call.
-    pub fn query_point_into<'a>(&'a self, point: Vec2, out: &mut Vec<&'a T>) -> usize {
-        self.query_rect_into(acacia_core::engine::rect_between(point, point), out)
+    pub fn query_point_into<'a>(&'a self, point: Vector2, out: &mut Vec<&'a T>) -> usize {
+        self.query_rect_into(acacia_core::engine::rect_between(point.to_glam(), point.to_glam()), out)
     }
 
     /// The first element a ray hits: the one whose rectangle it enters
     /// soonest, within `max_distance`, 0 when it starts inside. `None` when it
     /// hits nothing, `direction` is zero or `max_distance` is not positive.
-    pub fn raycast(&self, origin: Vec2, direction: Vec2, max_distance: f32) -> Option<RayHit<'_, T>> {
-        let ray = Ray2D::try_new(origin.to_script(), direction.to_script())?;
+    pub fn raycast(&self, origin: Vector2, direction: Vector2, max_distance: f32) -> Option<RayHit<'_, T>> {
+        let ray = Ray2D::try_new(origin, direction)?;
         query::first_ray_hit(
             &self.inner,
-            origin,
+            origin.to_glam(),
             ray.direction().to_glam(),
             max_distance,
             |b: &Rect| ray.intersect_rect(b),
@@ -369,8 +375,14 @@ impl<T: Clone> BvhTree2D<T> {
 
     /// Cast a ray through the BVH and return all elements whose rectangles
     /// the ray intersects, ordered by ascending entry distance.
-    pub fn raycast_all(&self, origin: Vec2, direction: Vec2, max_distance: f32) -> impl Iterator<Item = RayHit<'_, T>> {
-        self.ray_hits(origin, direction, max_distance).into_iter()
+    pub fn raycast_all(
+        &self,
+        origin: Vector2,
+        direction: Vector2,
+        max_distance: f32,
+    ) -> impl Iterator<Item = RayHit<'_, T>> {
+        self.ray_hits(origin.to_glam(), direction.to_glam(), max_distance)
+            .into_iter()
     }
 
     /// Append every element whose rectangle the ray intersects to `out`,
@@ -378,26 +390,26 @@ impl<T: Clone> BvhTree2D<T> {
     /// Returns the number of hits appended by this call.
     pub fn raycast_all_into<'a>(
         &'a self,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         out: &mut Vec<RayHit<'a, T>>,
     ) -> usize {
         let before = out.len();
-        out.extend(self.ray_hits(origin, direction, max_distance));
+        out.extend(self.ray_hits(origin.to_glam(), direction.to_glam(), max_distance));
         out.len() - before
     }
 
     /// The element nearest `point`: the one whose rectangle comes closest,
     /// with the closest point of that rectangle and its squared distance, 0
     /// when the rectangle contains `point`. `None` when the tree is empty.
-    pub fn nearest(&self, point: Vec2) -> Option<NearestResult2D<'_, T>> {
-        let (value, position, distance_sq) = query::nearest(&self.inner, point, |b: &Rect| {
-            b.closest_point(point.to_script()).to_glam()
+    pub fn nearest(&self, point: Vector2) -> Option<NearestResult2D<'_, T>> {
+        let (value, position, distance_sq) = query::nearest(&self.inner, point.to_glam(), |b: &Rect| {
+            b.closest_point(point).to_glam()
         })?;
         Some(NearestResult2D {
             value,
-            position,
+            position: position.to_script(),
             distance_sq,
         })
     }

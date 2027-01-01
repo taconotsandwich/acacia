@@ -1,11 +1,10 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::engine::WorldTween;
 use acacia_tween::{
     Ease, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase,
     runtime,
 };
-use glam::{Quat, Vec3};
 use std::sync::{Arc, Mutex};
 
 fn entity(world: &mut World) -> Entity {
@@ -18,15 +17,15 @@ fn pose(world: &World, entity: Entity) -> Transform3D {
     *world.get_component::<Transform3D>(entity).unwrap()
 }
 
-fn position(entity: Entity) -> TweenTarget<Vec3> {
+fn position(entity: Entity) -> TweenTarget<Vector3> {
     TweenTarget::local_position_3d(entity).unwrap()
 }
 
-fn scale(entity: Entity) -> TweenTarget<Vec3> {
+fn scale(entity: Entity) -> TweenTarget<Vector3> {
     TweenTarget::local_scale_3d(entity).unwrap()
 }
 
-fn rotation(entity: Entity) -> TweenTarget<Quat> {
+fn rotation(entity: Entity) -> TweenTarget<Quaternion> {
     TweenTarget::local_rotation_3d(entity).unwrap()
 }
 
@@ -40,11 +39,11 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
         let mut world = World::new();
         world.register_component::<Transform3D>("Transform");
         let (shot, clip) = (entity(&mut world), entity(&mut world));
-        let spin = Quat::from_rotation_z(1.);
+        let spin = Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 1.);
         let played = acacia_tween::engine::clip_play(
-            &TweenClip::to(position(clip), Vec3::X, 1., Default::default())
+            &TweenClip::to(position(clip), Vector3::UNIT_X, 1., Default::default())
                 .unwrap()
-                .join(TweenClip::to(scale(clip), Vec3::splat(2.), 2., Default::default()).unwrap())
+                .join(TweenClip::to(scale(clip), Vector3::splat(2.), 2., Default::default()).unwrap())
                 .unwrap()
                 .append(TweenClip::delay(0.5).unwrap())
                 .unwrap()
@@ -57,9 +56,9 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
         .unwrap();
         let one_shot = WorldTween::sequence(&mut world)
             .unwrap()
-            .append(position(shot), Vec3::X, 1., Default::default())
+            .append(position(shot), Vector3::UNIT_X, 1., Default::default())
             .unwrap()
-            .join(scale(shot), Vec3::splat(2.), 2., Default::default())
+            .join(scale(shot), Vector3::splat(2.), 2., Default::default())
             .unwrap()
             .append_delay(0.5)
             .unwrap()
@@ -97,7 +96,7 @@ fn a_one_shot_sequence_reports_termination_and_releases_its_targets() {
     let target = entity(&mut world);
     let handle = WorldTween::sequence(&mut world)
         .unwrap()
-        .append(position(target), Vec3::X, 1., Default::default())
+        .append(position(target), Vector3::UNIT_X, 1., Default::default())
         .unwrap()
         .play()
         .unwrap();
@@ -123,7 +122,7 @@ fn a_one_shot_sequence_rejects_what_a_clip_rejects() {
     assert_eq!(
         WorldTween::sequence(&mut world)
             .unwrap()
-            .append(position(target), Vec3::NAN, 1., Default::default())
+            .append(position(target), Vector3::splat(f32::NAN), 1., Default::default())
             .err(),
         Some(TweenError::InvalidValue)
     );
@@ -141,7 +140,7 @@ fn a_one_shot_sequence_rejects_a_missing_target_when_it_is_added() {
     assert_eq!(
         WorldTween::sequence(&mut world)
             .unwrap()
-            .append(position(bare), Vec3::X, 1., Default::default())
+            .append(position(bare), Vector3::UNIT_X, 1., Default::default())
             .err(),
         Some(TweenError::MissingBinding)
     );
@@ -155,7 +154,7 @@ fn a_dropped_one_shot_sequence_leaves_later_ones_working() {
     let target = entity(&mut world);
     let finished = WorldTween::sequence(&mut world)
         .unwrap()
-        .append(position(target), Vec3::X, 1., Default::default())
+        .append(position(target), Vector3::UNIT_X, 1., Default::default())
         .unwrap()
         .play()
         .unwrap();
@@ -163,19 +162,19 @@ fn a_dropped_one_shot_sequence_leaves_later_ones_working() {
     drop(
         WorldTween::sequence(&mut world)
             .unwrap()
-            .append(position(target), Vec3::Y, 1., Default::default())
+            .append(position(target), Vector3::UNIT_Y, 1., Default::default())
             .unwrap(),
     );
     let handle = WorldTween::sequence(&mut world)
         .unwrap()
-        .append(position(target), Vec3::Z, 1., Default::default())
+        .append(position(target), Vector3::UNIT_Z, 1., Default::default())
         .unwrap()
-        .append(scale(target), Vec3::ONE, 1., Default::default())
+        .append(scale(target), Vector3::ONE, 1., Default::default())
         .unwrap()
         .play()
         .unwrap();
     runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-    assert_eq!(pose(&world, target).local_position(), Vec3::Z);
+    assert_eq!(pose(&world, target).local_position(), Vector3::UNIT_Z);
     assert!(acacia_tween::engine::handle_is_active(&handle, &world));
     assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
 }

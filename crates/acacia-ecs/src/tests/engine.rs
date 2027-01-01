@@ -1,5 +1,7 @@
 use crate::World;
 use crate::engine::WorldPlacedComponents;
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 
 #[derive(Clone, Copy)]
 struct Socket;
@@ -111,7 +113,7 @@ fn visual_pose_2d_interpolates_shortest_arc_and_composes_hierarchy_children() {
     world.add_component(root, PrevPose(prev));
 
     let child = world.spawn();
-    let child_local = Transform2D::identity().with_local_position(Vec2::new(1.0, 0.0));
+    let child_local = Transform2D::identity().with_local_position(Vector2::new(1.0, 0.0));
     world.add_component(child, child_local);
     world.add_component(child, curr.combined_with_local(&child_local));
     world.set_parent(child, root);
@@ -133,8 +135,8 @@ fn visual_pose_2d_interpolates_shortest_arc_and_composes_hierarchy_children() {
 
     let root_vis = visual_world_transform_2d(&world, root, &curr, 0.5);
     assert_eq!(root_vis, blend_world_transform_2d(&prev, &curr, 0.5));
-    assert!((root_vis.position() - Vec2::new(4.0, 2.0)).length() < 1e-5);
-    assert!((root_vis.scale() - Vec2::splat(2.0)).length() < 1e-5);
+    assert!((root_vis.position().to_glam() - Vec2::new(4.0, 2.0)).length() < 1e-5);
+    assert!((root_vis.scale().to_glam() - Vec2::splat(2.0)).length() < 1e-5);
     assert!(
         (root_vis.rotation().abs() - PI).abs() < 1e-4,
         "expected shortest-arc midpoint near +/- PI, got {}",

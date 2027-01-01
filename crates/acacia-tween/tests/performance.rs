@@ -1,8 +1,8 @@
 #![cfg(feature = "dimension-3d")]
 use acacia_benchmark_support::ThreadCountingAllocator;
+use acacia_core::Vector3;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::*;
-use glam::Vec3;
 #[path = "support/performance.rs"]
 mod metrics;
 use metrics::report;
@@ -25,7 +25,7 @@ fn entity(world: &mut World) -> acacia_core::Entity {
 fn movement(entity: acacia_core::Entity, settings: TweenSettings) -> TweenClip {
     TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::ONE,
+        Vector3::ONE,
         100.,
         settings,
     )
@@ -236,7 +236,7 @@ fn playback_costs() {
                 let (mut world, entity) = world();
                 let leaf = TweenClip::to(
                     TweenTarget::local_position_3d(entity).unwrap(),
-                    Vec3::ONE,
+                    Vector3::ONE,
                     0.001,
                     Default::default(),
                 )

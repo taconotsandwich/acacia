@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_core::engine::ToScript;
 use glam::{Quat, Vec3};
 
 use crate::PhysicsPlugin3D;
@@ -6,7 +7,7 @@ use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsWorld3D, Rigidbody3D};
 
 fn make_transform(pos: Vec3) -> Transform3D {
-    Transform3D::identity().with_local_position(pos)
+    Transform3D::identity().with_local_position(pos.to_script())
 }
 
 fn make_global_transform(pos: Vec3) -> WorldTransform3D {

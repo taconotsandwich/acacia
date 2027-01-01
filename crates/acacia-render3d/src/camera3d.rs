@@ -575,9 +575,13 @@ impl Camera3D {
     }
 
     pub fn view_matrix(&self, transform: &WorldTransform3D) -> Mat4 {
-        let forward = transform.rotation() * Vec3::Z;
-        let up = transform.rotation() * Vec3::Y;
-        look_at_mat4(transform.position(), transform.position() + forward, up)
+        let forward = transform.rotation().to_glam() * Vec3::Z;
+        let up = transform.rotation().to_glam() * Vec3::Y;
+        look_at_mat4(
+            transform.position().to_glam(),
+            transform.position().to_glam() + forward,
+            up,
+        )
     }
 
     pub fn frustum(&self, transform: &WorldTransform3D) -> Frustum {
@@ -620,7 +624,9 @@ impl Camera3D {
         let a = near_h.truncate() / near_h.w;
         let b = far_h.truncate() / far_h.w;
 
-        let (origin, toward) = if a.distance_squared(transform.position()) <= b.distance_squared(transform.position()) {
+        let (origin, toward) = if a.distance_squared(transform.position().to_glam())
+            <= b.distance_squared(transform.position().to_glam())
+        {
             (a, b)
         } else {
             (b, a)
@@ -658,8 +664,8 @@ impl Camera3D {
         let ndc_y = clip.y / clip.w;
         let screen_x = (ndc_x + 1.0) * 0.5 * viewport_width;
         let screen_y = (1.0 - ndc_y) * 0.5 * viewport_height;
-        let forward = transform.rotation() * Vec3::Z;
-        let depth = (world_point - transform.position()).dot(forward);
+        let forward = transform.rotation().to_glam() * Vec3::Z;
+        let depth = (world_point - transform.position().to_glam()).dot(forward);
         Ok(Vec3::new(screen_x, screen_y, depth))
     }
 
@@ -679,8 +685,8 @@ impl Camera3D {
             return Err(Camera3DError::NonFiniteInput);
         }
         let ray = self.pixel_ray(transform, screen_point.truncate(), viewport_width, viewport_height)?;
-        let forward = transform.rotation() * Vec3::Z;
-        let depth_at_origin = (ray.origin().to_glam() - transform.position()).dot(forward);
+        let forward = transform.rotation().to_glam() * Vec3::Z;
+        let depth_at_origin = (ray.origin().to_glam() - transform.position().to_glam()).dot(forward);
         let depth_rate = ray.direction().dot(forward.to_script());
         if depth_rate.abs() < 1e-6 {
             return Err(Camera3DError::RayParallelToCameraPlane);
@@ -760,7 +766,7 @@ pub fn current_render_view_from_camera_3d(
         Some(entity),
         RenderViewSpace::World3D,
         camera.projection_matrix() * camera.view_matrix(transform),
-        transform.rotation(),
+        transform.rotation().to_glam(),
         target_texture,
     )
 }

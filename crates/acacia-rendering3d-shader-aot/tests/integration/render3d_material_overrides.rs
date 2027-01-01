@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::engine::{TextureRefParts, ToGlam, texture_ref_from_parts};
 use acacia_core::{
     AlphaMode, AssetId, AssetRef, Color, CompareFunction, Entity, FrontFace, TextureColorSpace, Vector4,
 };
@@ -399,8 +399,8 @@ fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
             line,
             LineRenderer::default()
                 .with_positions(vec![
-                    at.position() + Vec3::new(0.0, -8.0, 8.0),
-                    at.position() + Vec3::new(0.0, 8.0, 8.0),
+                    at.position().to_glam() + Vec3::new(0.0, -8.0, 8.0),
+                    at.position().to_glam() + Vec3::new(0.0, 8.0, 8.0),
                 ])
                 .with_start_width(8.0)
                 .with_end_width(8.0)

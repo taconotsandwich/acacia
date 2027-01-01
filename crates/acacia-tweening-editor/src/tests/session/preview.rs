@@ -1,9 +1,9 @@
 use super::*;
 use crate::session::TweenEditing;
+use acacia_core::Vector3;
 use acacia_editor::session::AssetCreation;
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_tween::TweenTarget;
-use glam::Vec3;
 
 #[test]
 fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
@@ -34,8 +34,8 @@ fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
         .id
         .clone();
     let clip = TweenClip::to(
-        TweenTarget::<Vec3>::named("position").unwrap(),
-        Vec3::ONE,
+        TweenTarget::<Vector3>::named("position").unwrap(),
+        Vector3::ONE,
         1.,
         Default::default(),
     )

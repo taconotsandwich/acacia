@@ -5,6 +5,7 @@
 //! unjittered projection, and the canonical drawing-camera resolver owns pose.
 //! Streamed view storage still avoids writes for an unchanged view.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
@@ -46,7 +47,7 @@ pub fn active_camera_world_position(world: &World) -> Vec3 {
     {
         return Vec3::ZERO;
     }
-    render_camera_3d(world).map_or(Vec3::ZERO, |(_, _, transform)| transform.position())
+    render_camera_3d(world).map_or(Vec3::ZERO, |(_, _, transform)| transform.position().to_glam())
 }
 
 /// `PreRender` system: walk every [`Terrain3D`] entity and ensure

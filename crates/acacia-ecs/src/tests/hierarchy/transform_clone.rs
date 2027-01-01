@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToScript;
 
 #[test]
 fn cloning_inherited_disabled_child_as_root_resets_derived_state() {
@@ -23,9 +24,9 @@ fn recursive_clone_with_transform_3d_overrides_only_root_position_and_rotation()
     let mut world = setup_world();
     world.register_component::<Transform3D>("Transform3D");
     let source_transform = Transform3D {
-        position: glam::Vec3::new(1.0, 2.0, 3.0),
-        rotation: glam::Quat::from_rotation_x(0.25),
-        scale: glam::Vec3::new(2.0, 3.0, 4.0),
+        position: Vector3::new(1.0, 2.0, 3.0),
+        rotation: glam::Quat::from_rotation_x(0.25).to_script(),
+        scale: Vector3::new(2.0, 3.0, 4.0),
     };
     let source = world.spawn();
     world.add_component(source, source_transform);
@@ -33,14 +34,14 @@ fn recursive_clone_with_transform_3d_overrides_only_root_position_and_rotation()
     let rotation = glam::Quat::from_rotation_y(0.75);
 
     let cloned = world
-        .clone_entity_recursive_with_transform_3d(source, None, position, rotation)
+        .clone_entity_recursive_with_transform_3d(source, None, position.to_script(), rotation.to_script())
         .expect("live source clones");
     let cloned_transform = world
         .get_component::<Transform3D>(cloned)
         .expect("clone retains local transform");
 
-    assert_eq!(cloned_transform.position, position);
-    assert_eq!(cloned_transform.rotation, rotation);
+    assert_eq!(cloned_transform.position, position.to_script());
+    assert_eq!(cloned_transform.rotation, rotation.to_script());
     assert_eq!(cloned_transform.scale, source_transform.scale);
     assert_eq!(
         world.get_component::<Transform3D>(source).as_deref(),

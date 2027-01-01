@@ -3,6 +3,7 @@
 //! installed twice, an agent's components are removed, or a NavigationWorld3D
 //! is reloaded -- the runtime must keep its invariants and never panic.
 
+use acacia_core::engine::ToScript;
 use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -127,7 +128,7 @@ fn make_app_with_grid() -> App {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
     let entity = app.world.spawn();
-    let local = Transform3D::identity().with_local_position(position);
+    let local = Transform3D::identity().with_local_position(position.to_script());
     let global = acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);

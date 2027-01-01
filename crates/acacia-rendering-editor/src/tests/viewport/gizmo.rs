@@ -220,9 +220,9 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
     let parent_ent = renderer.app.world.spawn();
     let parent_rot = Quat::from_rotation_z(30.0_f32.to_radians());
     let parent_tr = Transform3D::identity()
-        .with_local_position(Vec3::new(0.5, 0.2, 0.0))
-        .with_local_rotation(parent_rot)
-        .with_local_scale(Vec3::new(2.0, 2.0, 1.0));
+        .with_local_position(Vector3::new(0.5, 0.2, 0.0))
+        .with_local_rotation(parent_rot.to_script())
+        .with_local_scale(Vector3::new(2.0, 2.0, 1.0));
     let parent_wt = parent_tr.to_world();
     renderer.app.world.add_component(parent_ent, parent_tr);
     renderer.app.world.add_component(parent_ent, parent_wt);
@@ -230,9 +230,9 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
 
     let child_ent = renderer.app.world.spawn();
     let child_local = Transform3D::identity()
-        .with_local_position(Vec3::new(0.1, -0.1, 0.0))
-        .with_local_rotation(Quat::from_rotation_z(15.0_f32.to_radians()))
-        .with_local_scale(Vec3::new(-1.0, 1.0, 1.0));
+        .with_local_position(Vector3::new(0.1, -0.1, 0.0))
+        .with_local_rotation(Quat::from_rotation_z(15.0_f32.to_radians()).to_script())
+        .with_local_scale(Vector3::new(-1.0, 1.0, 1.0));
     let child_wt = parent_wt.combined_with_local(&child_local);
     renderer.app.world.add_component(child_ent, Parent(parent_ent));
     renderer.app.world.add_component(child_ent, child_local);
@@ -246,11 +246,11 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
     assert!(rect_size.abs_diff_eq(Vec2::new(2.0, 2.0), 1e-3), "{rect_size:?}");
     assert!(rect_offset.abs_diff_eq(Vec2::ZERO, 1e-4));
 
-    let u = (child_wt.rotation() * Vec3::X).normalize();
-    let v = (child_wt.rotation() * Vec3::Y).normalize();
+    let u = (child_wt.rotation().to_glam() * Vec3::X).normalize();
+    let v = (child_wt.rotation().to_glam() * Vec3::Y).normalize();
     let child_origin = child_wt.position();
-    let opp_before = child_origin - u - v;
-    let tr_before = child_origin + u + v;
+    let opp_before = child_origin.to_glam() - u - v;
+    let tr_before = child_origin.to_glam() + u + v;
     let target = tr_before + u * 0.5 + v * 0.4;
     let start_px = cam.world_to_screen(tr_before).unwrap();
     let end_px = cam.world_to_screen(target).unwrap();
@@ -259,9 +259,9 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
         TransformGizmoPart::RectCorner(2)
     );
     let child_local_pose = NodePose3D::new(
-        child_local.local_position().to_script(),
-        child_local.local_rotation().to_script(),
-        child_local.local_scale().to_script(),
+        child_local.local_position(),
+        child_local.local_rotation(),
+        child_local.local_scale(),
     );
     assert!(renderer.try_begin_gizmo_drag(f64::from(start_px.x), f64::from(start_px.y), child_local_pose,));
     let next_local = renderer
@@ -269,14 +269,14 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
         .unwrap();
     assert!(next_local.scale.x < 0.0, "mirror preserved: {:?}", next_local.scale);
     let next_tr = Transform3D::identity()
-        .with_local_position(next_local.position.to_glam())
-        .with_local_rotation(next_local.rotation.to_glam())
-        .with_local_scale(next_local.scale.to_glam());
+        .with_local_position(next_local.position)
+        .with_local_rotation(next_local.rotation)
+        .with_local_scale(next_local.scale);
     let next_wt = parent_wt.combined_with_local(&next_tr);
     let next_hx = 0.5 * next_wt.scale().x.abs();
     let next_hy = 0.5 * next_wt.scale().y.abs();
-    let opp_after = next_wt.position() - u * next_hx - v * next_hy;
-    let tr_after = next_wt.position() + u * next_hx + v * next_hy;
+    let opp_after = next_wt.position().to_glam() - u * next_hx - v * next_hy;
+    let tr_after = next_wt.position().to_glam() + u * next_hx + v * next_hy;
     assert!(
         opp_after.abs_diff_eq(opp_before, 2e-2),
         "opposite corner drifted: before={opp_before:?} after={opp_after:?}"

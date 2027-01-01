@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, ChangeCursor, ChangeReader, Changed, Component};
 
 use super::*;
@@ -62,7 +63,7 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
         .unwrap();
     assert!(parent_y < 10.0, "parent should have fallen, y was {parent_y}");
     assert!(
-        (child_local - Vec3::new(5.0, 10.0 - parent_y, 0.0)).length() < 1e-4,
+        (child_local.to_glam() - Vec3::new(5.0, 10.0 - parent_y, 0.0)).length() < 1e-4,
         "child local should follow the falling parent. parent y={parent_y} local={child_local:?}"
     );
 }

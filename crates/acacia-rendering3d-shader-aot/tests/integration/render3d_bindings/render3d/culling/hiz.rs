@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::f32::consts::PI;
 use std::sync::{Arc, Mutex};
 
@@ -493,7 +494,11 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     // frame 0's pyramid, then phase 2 recovers only Disoccluded R against the rebuilt HiZ.
     {
         let mut tr = app.world.get_mut::<WorldTransform3D>(blocker_r).unwrap();
-        *tr = acacia_ecs::engine::world_transform_3d(blocker_r_frame1_pos, tr.rotation(), blocker_r_frame1_scale);
+        *tr = acacia_ecs::engine::world_transform_3d(
+            blocker_r_frame1_pos,
+            tr.rotation().to_glam(),
+            blocker_r_frame1_scale,
+        );
     }
     app.run_frame(FrameExecution::UpdateAndRender);
     app.world.resource::<FrameTarget>().render_result().unwrap();

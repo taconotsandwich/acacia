@@ -7,6 +7,7 @@
 //! crates whose components hold a spline take the 2D point wire codec and
 //! [`read_spline2d`] from here.
 
+use acacia_core::{Vector2, Vector3};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::{Entity, World};
 use acacia_ffi_abi::{ArgError, Out, guard, query_out_slice, slice};
@@ -18,15 +19,14 @@ use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiQuat, StatusCode, report};
 use acacia_spline::engine::spline_tangent_mode_from_u8;
 use acacia_spline::{Spline2D, Spline3D, SplineError, SplinePoint2D, SplinePoint3D, SplineTangentMode};
-use glam::{Vec2, Vec3};
 
 /// One point of a 2D spline on the wire.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FfiSplinePoint2D {
-    pub position: Vec2,
-    pub in_tangent: Vec2,
-    pub out_tangent: Vec2,
+    pub position: Vector2,
+    pub in_tangent: Vector2,
+    pub out_tangent: Vector2,
     /// A `SplineTangentMode` discriminant.
     pub mode: u8,
     pub _pad0: u8,
@@ -38,9 +38,9 @@ pub struct FfiSplinePoint2D {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FfiSplinePoint3D {
-    pub position: Vec3,
-    pub in_tangent: Vec3,
-    pub out_tangent: Vec3,
+    pub position: Vector3,
+    pub in_tangent: Vector3,
+    pub out_tangent: Vector3,
     pub roll: f32,
     /// A `SplineTangentMode` discriminant.
     pub mode: u8,
@@ -53,27 +53,27 @@ pub struct FfiSplinePoint3D {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FfiSplineSample2D {
-    pub position: Vec2,
-    pub tangent: Vec2,
+    pub position: Vector2,
+    pub tangent: Vector2,
     pub rotation: f32,
 }
 
-/// What a 3D spline holds at one place along it. The rotation is an `FfiQuat`, not a
-/// glam `Quat`, whose 16-byte alignment the managed side does not share.
+/// What a 3D spline holds at one place along it. The rotation is an `FfiQuat`, the wire
+/// form the other exports pass rotations in.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiSplineSample3D {
-    pub position: Vec3,
-    pub tangent: Vec3,
+    pub position: Vector3,
+    pub tangent: Vector3,
     pub rotation: FfiQuat,
 }
 
 impl Default for FfiSplineSample3D {
     fn default() -> Self {
         Self {
-            position: Vec3::ZERO,
-            tangent: Vec3::ZERO,
-            rotation: glam::Quat::IDENTITY.into(),
+            position: Vector3::ZERO,
+            tangent: Vector3::ZERO,
+            rotation: acacia_core::Quaternion::IDENTITY.into(),
         }
     }
 }
@@ -83,7 +83,7 @@ impl Default for FfiSplineSample3D {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FfiSplineNearest2D {
     pub fraction: f32,
-    pub position: Vec2,
+    pub position: Vector2,
     pub distance: f32,
 }
 
@@ -92,7 +92,7 @@ pub struct FfiSplineNearest2D {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FfiSplineNearest3D {
     pub fraction: f32,
-    pub position: Vec3,
+    pub position: Vector3,
     pub distance: f32,
 }
 
@@ -352,7 +352,7 @@ pub unsafe extern "C" fn acacia_spline2d_closest_point(
     points: *const FfiSplinePoint2D,
     count: u32,
     closed: u8,
-    position: Vec2,
+    position: Vector2,
     out_found: Out<'_, u8>,
     out_nearest: Out<'_, FfiSplineNearest2D>,
 ) -> StatusCode {
@@ -537,7 +537,7 @@ pub unsafe extern "C" fn acacia_spline3d_closest_point(
     points: *const FfiSplinePoint3D,
     count: u32,
     closed: u8,
-    position: Vec3,
+    position: Vector3,
     out_found: Out<'_, u8>,
     out_nearest: Out<'_, FfiSplineNearest3D>,
 ) -> StatusCode {

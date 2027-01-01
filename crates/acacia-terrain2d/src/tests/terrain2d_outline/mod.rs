@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Geometry2D;
+use acacia_core::engine::ToScript;
 use acacia_spline::SplineData;
 use glam::Vec2;
 
@@ -9,16 +10,16 @@ const EPSILON: f32 = 1e-4;
 
 fn linear_point(position: [f32; 2]) -> SplinePoint2D {
     SplinePoint2D {
-        position: Vec2::from(position),
+        position: Vec2::from(position).to_script(),
         ..SplinePoint2D::default()
     }
 }
 
 fn curved(position: Vec2, in_tangent: Vec2, out_tangent: Vec2, mode: SplineTangentMode) -> SplinePoint2D {
     SplinePoint2D {
-        position,
-        in_tangent,
-        out_tangent,
+        position: position.to_script(),
+        in_tangent: in_tangent.to_script(),
+        out_tangent: out_tangent.to_script(),
         mode,
     }
 }
@@ -113,7 +114,7 @@ fn curved_segment_yields_detail_samples_of_the_spline() {
     assert_eq!(outline.len(), 1 + 8 + 1);
     assert_close(outline[0], Vec2::ZERO);
     for (step, actual) in outline.iter().enumerate().take(9).skip(1) {
-        assert_close(*actual, path.position_at(step as f32 / 16.0));
+        assert_close(*actual, path.position_at(step as f32 / 16.0).to_glam());
     }
     assert_close(outline[8], Vec2::new(4.0, 0.0));
     assert_close(outline[9], Vec2::new(6.0, 0.0));
@@ -144,7 +145,7 @@ fn auto_points_flatten_as_curves_and_close_without_repeating_the_start() {
     // Four curved segments of four samples each, less the repeated first point.
     assert_eq!(outline.len(), 1 + 4 * 4 - 1);
     for (index, sample) in outline.iter().enumerate() {
-        assert_close(*sample, path.position_at(index as f32 / 16.0));
+        assert_close(*sample, path.position_at(index as f32 / 16.0).to_glam());
     }
     assert!(!is_straight(&path, 0));
     assert!(is_straight(&linear(&[[0.0, 0.0], [1.0, 0.0]], false), 0));
@@ -236,7 +237,7 @@ fn a_split_point_takes_the_blended_style_of_its_segment() {
     assert_eq!(style.sprite_variant, 2);
     assert!(style.corner);
     let split = path.split(0.25 / 3.0).unwrap();
-    assert_close(split.points()[index].position, Vec2::new(1.0, 0.0));
+    assert_close(split.points()[index].position.to_glam(), Vec2::new(1.0, 0.0));
 
     // The closing segment inserts after the last point and blends toward the first.
     let (index, style) = Terrain2D::split_style(&path, &styles, 2.5 / 3.0).unwrap();

@@ -256,7 +256,7 @@ fn preparing_a_camera_job_recomputes_offsets_for_that_camera() {
     );
     assert_eq!(
         world.get_component::<WorldTransform2D>(sprite).unwrap().position(),
-        Vec2::ZERO
+        Vector2::ZERO
     );
 }
 

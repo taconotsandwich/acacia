@@ -6,6 +6,7 @@
 //! pixels they cover from the current frame.
 
 use acacia_app::App;
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Color};
 use acacia_ecs::{Entity, MutRef, WorldTransform3D};
 use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
@@ -196,7 +197,11 @@ impl TemporalView {
             .world
             .get_component_mut::<WorldTransform3D>(self.camera3d)
             .unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() - Vec3::X * pixels, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() - Vec3::X * pixels,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
     }
 
     fn camera(&mut self) -> MutRef<'_, Camera3D> {

@@ -4,6 +4,7 @@
 
 use acacia_app::App;
 use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::{AssetLoaderPlugin, Handle};
@@ -51,7 +52,7 @@ fn spawn_with_sphere<T: acacia_ecs::Component>(app: &mut App, component: T, cent
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(center)
+            .with_local_position(center.to_script())
             .to_world(),
     );
     app.world

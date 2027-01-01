@@ -1,10 +1,10 @@
 use crate::ffi_types::{FfiNearestResult2D, FfiNearestResult3D};
 use acacia_collections::{KdTree2D, KdTree3D};
+use acacia_core::{Vector2, Vector3};
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
-use glam::{Vec2, Vec3};
 
 use super::{fill, nearest_2d_to_ffi, nearest_3d_to_ffi, validate_non_negative_radius, vec2_is_finite, vec3_is_finite};
 
@@ -19,12 +19,12 @@ static TREES_2D: SyncHandleTable<KdTree2D<u64>> = SyncHandleTable::new();
 ///
 /// # Safety
 ///
-/// `points` is null or points to `count` readable `Vec3` values, and `values`
+/// `points` is null or points to `count` readable `Vector3` values, and `values`
 /// is null or points to `count` readable `u64` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree3d_build(
-    points: *const Vec3,
+    points: *const Vector3,
     values: *const u64,
     count: i32,
 ) -> u64 {
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_collections_kd_tree3d_len(tree: u64) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree3d_nearest(
     tree: u64,
-    query: Vec3,
+    query: Vector3,
     out_result: Out<'_, FfiNearestResult3D>,
 ) -> bool {
     acacia_ffi_abi::guard(|| {
@@ -124,7 +124,7 @@ pub extern "C" fn acacia_collections_kd_tree3d_nearest(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree3d_k_nearest(
     tree: u64,
-    query: Vec3,
+    query: Vector3,
     k: i32,
     out_buf: *mut FfiNearestResult3D,
     buf_len: i32,
@@ -168,7 +168,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree3d_k_nearest(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree3d_within_radius(
     tree: u64,
-    query: Vec3,
+    query: Vector3,
     radius: f32,
     out_buf: *mut FfiNearestResult3D,
     buf_len: i32,
@@ -205,12 +205,12 @@ pub unsafe extern "C" fn acacia_collections_kd_tree3d_within_radius(
 ///
 /// # Safety
 ///
-/// `points` is null or points to `count` readable `Vec2` values, and `values`
+/// `points` is null or points to `count` readable `Vector2` values, and `values`
 /// is null or points to `count` readable `u64` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree2d_build(
-    points: *const Vec2,
+    points: *const Vector2,
     values: *const u64,
     count: i32,
 ) -> u64 {
@@ -269,7 +269,7 @@ pub extern "C" fn acacia_collections_kd_tree2d_len(tree: u64) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree2d_nearest(
     tree: u64,
-    query: Vec2,
+    query: Vector2,
     out_result: Out<'_, FfiNearestResult2D>,
 ) -> bool {
     acacia_ffi_abi::guard(|| {
@@ -310,7 +310,7 @@ pub extern "C" fn acacia_collections_kd_tree2d_nearest(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree2d_k_nearest(
     tree: u64,
-    query: Vec2,
+    query: Vector2,
     k: i32,
     out_buf: *mut FfiNearestResult2D,
     buf_len: i32,
@@ -354,7 +354,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree2d_k_nearest(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree2d_within_radius(
     tree: u64,
-    query: Vec2,
+    query: Vector2,
     radius: f32,
     out_buf: *mut FfiNearestResult2D,
     buf_len: i32,

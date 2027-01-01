@@ -1,5 +1,6 @@
 use acacia_benchmark_support::criterion_case;
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector2, Vector3};
 use acacia_ecs::{
     Children, IncludeInactive, Parent, Transform2D, Transform3D, World, WorldTransform2D, WorldTransform3D,
 };
@@ -26,7 +27,7 @@ fn fixture_2d(sample_offset: f32) -> Fixture2D {
     let entities: Vec<_> = (0..NODE_COUNT)
         .map(|_| {
             world.spawn_bundle((
-                Transform2D::identity().with_local_position(Vec2::new(1.0 + sample_offset, sample_offset)),
+                Transform2D::identity().with_local_position(Vector2::new(1.0 + sample_offset, sample_offset)),
             ))
         })
         .collect();
@@ -34,8 +35,8 @@ fn fixture_2d(sample_offset: f32) -> Fixture2D {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.propagate_transforms_2d();
     world.query_each_mut::<&mut Transform2D, IncludeInactive, ()>(|(_, mut local)| {
-        let moved = local.local_position() + Vec2::X;
-        local.set_local_position(moved);
+        let moved = local.local_position().to_glam() + Vec2::X;
+        local.set_local_position(moved.to_script());
     });
     Fixture2D {
         world,
@@ -49,7 +50,7 @@ fn fixture_3d(sample_offset: f32) -> Fixture3D {
     world.register_component::<Children>("Children");
     let entities: Vec<_> = (0..NODE_COUNT)
         .map(|_| {
-            world.spawn_bundle((Transform3D::identity().with_local_position(Vec3::new(
+            world.spawn_bundle((Transform3D::identity().with_local_position(Vector3::new(
                 1.0 + sample_offset,
                 sample_offset,
                 sample_offset,
@@ -60,8 +61,8 @@ fn fixture_3d(sample_offset: f32) -> Fixture3D {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.propagate_transforms_3d();
     world.query_each_mut::<&mut Transform3D, IncludeInactive, ()>(|(_, mut local)| {
-        let moved = local.local_position() + Vec3::X;
-        local.set_local_position(moved);
+        let moved = local.local_position().to_glam() + Vec3::X;
+        local.set_local_position(moved.to_script());
     });
     Fixture3D {
         world,
@@ -78,7 +79,7 @@ fn flat_roots_3d(sample_offset: f32) -> Fixture3D {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entities: Vec<_> = (0..NODE_COUNT)
         .map(|index| {
-            world.spawn_bundle((Transform3D::identity().with_local_position(Vec3::new(
+            world.spawn_bundle((Transform3D::identity().with_local_position(Vector3::new(
                 index as f32,
                 sample_offset,
                 sample_offset,
@@ -90,8 +91,8 @@ fn flat_roots_3d(sample_offset: f32) -> Fixture3D {
         let mut local = world
             .get_component_mut::<Transform3D>(*entity)
             .expect("root local transform");
-        let position = local.local_position() + Vec3::Y;
-        local.set_local_position(position);
+        let position = local.local_position().to_glam() + Vec3::Y;
+        local.set_local_position(position.to_script());
     }
     Fixture3D {
         world,
@@ -110,7 +111,7 @@ fn scene_root_3d(sample_offset: f32, root_moves: bool) -> Fixture3D {
     let root = world.spawn_bundle((Transform3D::identity(),));
     let bodies: Vec<_> = (0..NODE_COUNT)
         .map(|index| {
-            world.spawn_bundle((Transform3D::identity().with_local_position(Vec3::new(
+            world.spawn_bundle((Transform3D::identity().with_local_position(Vector3::new(
                 index as f32,
                 sample_offset,
                 sample_offset,
@@ -125,15 +126,15 @@ fn scene_root_3d(sample_offset: f32, root_moves: bool) -> Fixture3D {
         let mut local = world
             .get_component_mut::<Transform3D>(*entity)
             .expect("body local transform");
-        let position = local.local_position() + Vec3::Y;
-        local.set_local_position(position);
+        let position = local.local_position().to_glam() + Vec3::Y;
+        local.set_local_position(position.to_script());
     }
     if root_moves {
         let mut local = world
             .get_component_mut::<Transform3D>(root)
             .expect("root local transform");
-        let position = local.local_position() + Vec3::X;
-        local.set_local_position(position);
+        let position = local.local_position().to_glam() + Vec3::X;
+        local.set_local_position(position.to_script());
     }
     Fixture3D {
         world,

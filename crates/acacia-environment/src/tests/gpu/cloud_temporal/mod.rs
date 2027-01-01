@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 mod convergence;
 mod lifecycle;
 mod support;
@@ -243,7 +244,7 @@ impl Fixture {
         app.world.insert(
             view.camera,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(view.position)
+                .with_local_position(view.position.to_script())
                 .to_world(),
         );
         super::sky_view::set_output(app, Some(view.camera), options.exposure);

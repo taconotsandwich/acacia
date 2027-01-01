@@ -1,21 +1,23 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{World, hierarchy::Parent, transform3d::Transform3D};
 use acacia_tween::engine::WorldTween;
 use acacia_tween::{TweenBindings, TweenClip, TweenError, TweenPlugin, TweenPreview, TweenTarget, runtime};
-use glam::Vec3;
 
 fn setup() -> (World, Entity) {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
     world.register_component::<Parent>("Parent");
     let entity = world.spawn();
-    world.add_component(entity, Transform3D::identity().with_local_position(Vec3::X * 4.));
+    world.add_component(
+        entity,
+        Transform3D::identity().with_local_position(Vector3::UNIT_X * 4.),
+    );
     (world, entity)
 }
 fn move_to(entity: Entity, x: f32) -> TweenClip {
     TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X * x,
+        Vector3::UNIT_X * x,
         1.,
         Default::default(),
     )
@@ -69,7 +71,7 @@ fn restoration_survives_missing_targets_and_preserves_unrelated_changes() {
             .world_mut()
             .get_component_mut::<Transform3D>(survivor)
             .unwrap()
-            .set_local_scale(Vec3::splat(3.));
+            .set_local_scale(Vector3::splat(3.));
         assert_eq!(preview.seek(0.75), Err(TweenError::MissingBinding));
         preview.restore().unwrap();
         preview.restore().unwrap();
@@ -80,7 +82,7 @@ fn restoration_survives_missing_targets_and_preserves_unrelated_changes() {
                 .get_component::<Transform3D>(survivor)
                 .unwrap()
                 .local_scale(),
-            Vec3::splat(3.)
+            Vector3::splat(3.)
         );
         assert_eq!(preview.seek(0.), Err(TweenError::InvalidHandle));
     }
@@ -94,12 +96,12 @@ fn world_space_preview_orders_parent_writes_and_restores_nonuniform_scale() {
     world.add_component(
         child,
         Transform3D::identity()
-            .with_local_position(Vec3::X)
-            .with_local_scale(Vec3::new(2., 3., 4.)),
+            .with_local_position(Vector3::UNIT_X)
+            .with_local_scale(Vector3::new(2., 3., 4.)),
     );
     let child_clip = TweenClip::to(
         TweenTarget::world_position_3d(child).unwrap(),
-        Vec3::X * 15.,
+        Vector3::UNIT_X * 15.,
         1.,
         Default::default(),
     )
@@ -130,7 +132,7 @@ fn world_space_preview_orders_parent_writes_and_restores_nonuniform_scale() {
     assert_eq!(x(&world, child), 1.);
     assert_eq!(
         world.get_component::<Transform3D>(child).unwrap().local_scale(),
-        Vec3::new(2., 3., 4.)
+        Vector3::new(2., 3., 4.)
     );
     // The same direct sampling path serves ordinary seek/complete.
     let playback = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();

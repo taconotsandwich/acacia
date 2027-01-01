@@ -1,7 +1,7 @@
 use super::outcomes::reported_outcome;
+use acacia_core::Vector3;
 use acacia_ecs::{World, hierarchy::Parent, transform3d::Transform3D};
 use acacia_tween::*;
-use glam::Vec3;
 
 fn entity(world: &mut World) -> acacia_core::Entity {
     let entity = world.spawn();
@@ -22,7 +22,7 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::local_scale_3d(parent).unwrap(),
-            Vec3::ZERO,
+            Vector3::ZERO,
             1.,
             Default::default(),
         )
@@ -36,7 +36,7 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
         world.add_component(child, Parent(parent));
         let clip = TweenClip::to(
             TweenTarget::world_position_3d(child).unwrap(),
-            Vec3::ONE,
+            Vector3::ONE,
             10.,
             Default::default(),
         )
@@ -44,7 +44,7 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
         .join(
             TweenClip::to(
                 TweenTarget::world_scale_3d(child).unwrap(),
-                Vec3::splat(2.),
+                Vector3::splat(2.),
                 10.,
                 Default::default(),
             )
@@ -57,7 +57,7 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     let completed = acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::local_position_3d(healthy).unwrap(),
-            Vec3::X * 10.,
+            Vector3::UNIT_X * 10.,
             1.,
             Default::default(),
         )
@@ -85,7 +85,7 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     world
         .get_component_mut::<Transform3D>(parent)
         .unwrap()
-        .set_local_scale(Vec3::ONE);
+        .set_local_scale(Vector3::ONE);
     let replayed: Vec<_> = failed
         .iter()
         .map(|(_, clip)| acacia_tween::engine::clip_play(clip, &mut world).unwrap())

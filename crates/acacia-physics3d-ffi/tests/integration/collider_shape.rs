@@ -1,6 +1,7 @@
 //! The `Collider3D` shape exports: every shape kind through set and get, the
 //! shape data buffers and their counts, and each shape a script cannot set.
 
+use acacia_core::engine::ToScript;
 use std::ptr;
 
 use acacia_ffi_abi::Out;
@@ -117,7 +118,7 @@ fn heightfield(rows: i32, cols: i32, scale: Vec3) -> FfiColliderShape3D {
     FfiColliderShape3D {
         rows,
         cols,
-        scale,
+        scale: scale.to_script(),
         ..blank_shape(FfiColliderShapeKind3D::HEIGHTFIELD)
     }
 }

@@ -8,7 +8,7 @@
 // -----------------------------------------------------------------------
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::World;
 use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_ui_api::{

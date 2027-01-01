@@ -1,5 +1,6 @@
 //! Where the World View's 2D picking finds sprites and world-space canvases.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform2D;
 use glam::Vec2;
 
@@ -15,11 +16,11 @@ pub(super) fn canvas2d_world_hit(world_pt: Vec2, transform: &WorldTransform2D, w
         return false;
     }
 
-    let rel = world_pt - transform.position();
+    let rel = world_pt - transform.position().to_glam();
     let cos_r = transform.rotation().cos();
     let sin_r = transform.rotation().sin();
     let local_scaled = Vec2::new(cos_r * rel.x + sin_r * rel.y, -sin_r * rel.x + cos_r * rel.y);
-    let local = local_scaled / transform.scale();
+    let local = local_scaled / transform.scale().to_glam();
     (-half.x..=half.x).contains(&local.x) && (-half.y..=half.y).contains(&local.y)
 }
 
@@ -70,9 +71,9 @@ impl SpriteQuad {
     pub(super) fn contains(&self, world_pt: Vec2) -> bool {
         sprite_world_hit(
             world_pt,
-            self.transform.position(),
+            self.transform.position().to_glam(),
             self.transform.rotation(),
-            self.transform.scale(),
+            self.transform.scale().to_glam(),
             self.size,
             self.pivot,
         )
@@ -82,9 +83,9 @@ impl SpriteQuad {
     /// origin.
     pub(super) fn corners(&self) -> [Vec2; 4] {
         let rotation = Vec2::from_angle(self.transform.rotation());
-        let scale = self.transform.scale() * self.size;
+        let scale = self.transform.scale().to_glam() * self.size;
         [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y]
-            .map(|corner| self.transform.position() + rotation.rotate((corner - self.pivot) * scale))
+            .map(|corner| self.transform.position().to_glam() + rotation.rotate((corner - self.pivot) * scale))
     }
 }
 

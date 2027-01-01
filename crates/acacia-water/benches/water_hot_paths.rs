@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{Instructions, criterion_case};
+use acacia_core::engine::ToScript;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform3D};
 use acacia_node::NodePlugin;
 use acacia_water::{
@@ -44,7 +45,7 @@ fn game(surfaces: impl IntoIterator<Item = (WaterSurface, Vec3)>) -> App {
     app.add_plugin(WaterPlugin);
     for (surface, position) in surfaces {
         let entity = app.world.spawn();
-        let transform = Transform3D::identity().with_local_position(position);
+        let transform = Transform3D::identity().with_local_position(position.to_script());
         app.world.insert(entity, surface);
         app.world.insert(entity, transform);
         app.world.insert(entity, transform.to_world());

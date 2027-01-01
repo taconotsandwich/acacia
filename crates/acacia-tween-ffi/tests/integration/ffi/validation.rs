@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Quaternion;
 use acacia_tween_ffi::acacia_tween_advance;
 
 #[test]
@@ -64,7 +65,7 @@ fn explicit_quaternion_start_keeps_w_and_normalizes_without_overflow() {
         assert_eq!(lease.control(5, 0.0), StatusCode::Ok);
         assert_eq!(
             scope.with_mut(|world| world.get_component::<Transform3D>(entity).unwrap().local_rotation()),
-            glam::Quat::IDENTITY
+            Quaternion::IDENTITY
         );
         wire["nodes"][0]["from"] = serde_json::json!({"quat": [0, 0, 0, 0]});
         assert!(Lease::play(&wire, 2).is_err());

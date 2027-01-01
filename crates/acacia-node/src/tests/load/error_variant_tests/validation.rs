@@ -7,8 +7,6 @@ use alloc::format;
 use alloc::string::ToString;
 
 #[cfg(feature = "dimension-3d")]
-use glam::Vec3;
-#[cfg(feature = "dimension-3d")]
 use uuid::Uuid;
 
 use crate::error::NodeError;

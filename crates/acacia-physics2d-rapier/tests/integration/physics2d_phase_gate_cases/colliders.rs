@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 // -------------------------------------------------------------------------
 // 9. Capsule collider — a dynamic circle dropped onto a static (vertical)
@@ -392,7 +393,7 @@ fn compound_collider_two_children_form_one_body() {
     app.world.insert(child_a, circle(0.3));
     app.world.insert(
         child_a,
-        Transform2D::identity().with_local_position(Vec2::new(0.5, 0.0)),
+        Transform2D::identity().with_local_position(Vector2::new(0.5, 0.0)),
     );
     app.world.insert(child_a, WorldTransform2D::default());
     app.world.set_parent(child_a, parent);
@@ -401,7 +402,7 @@ fn compound_collider_two_children_form_one_body() {
     app.world.insert(child_b, circle(0.3));
     app.world.insert(
         child_b,
-        Transform2D::identity().with_local_position(Vec2::new(-0.5, 0.0)),
+        Transform2D::identity().with_local_position(Vector2::new(-0.5, 0.0)),
     );
     app.world.insert(child_b, WorldTransform2D::default());
     app.world.set_parent(child_b, parent);
@@ -490,8 +491,10 @@ fn compound_collider_rotates_with_parent_body() {
     // Child collider offset at (1, 0) in body-local space.
     let child = app.world.spawn();
     app.world.insert(child, circle(0.1));
-    app.world
-        .insert(child, Transform2D::identity().with_local_position(Vec2::new(1.0, 0.0)));
+    app.world.insert(
+        child,
+        Transform2D::identity().with_local_position(Vector2::new(1.0, 0.0)),
+    );
     app.world.insert(child, WorldTransform2D::default());
     app.world.set_parent(child, parent);
 

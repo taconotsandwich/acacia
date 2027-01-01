@@ -89,13 +89,22 @@ fn incremental_vec4_output_accumulates_cycle_displacement() {
     use acacia_tween::TweenPlugin;
     use std::sync::{Arc, Mutex};
     let mut world = World::new();
-    let value = Arc::new(Mutex::new(glam::Vec4::ZERO));
+    let value = Arc::new(Mutex::new(acacia_core::Vector4::ZERO));
     let capture = value.clone();
     let target =
-        acacia_tween::engine::target_output(glam::Vec4::ZERO, move |_, v| *capture.lock().unwrap() = v).unwrap();
+        acacia_tween::engine::target_output(acacia_core::Vector4::ZERO, move |_, v| *capture.lock().unwrap() = v)
+            .unwrap();
     acacia_tween::engine::clip_play(
         &TweenClip::sequence()
-            .append(TweenClip::to(target, glam::Vec4::new(2., 4., 6., 8.), 1., Default::default()).unwrap())
+            .append(
+                TweenClip::to(
+                    target,
+                    acacia_core::Vector4::new(2., 4., 6., 8.),
+                    1.,
+                    Default::default(),
+                )
+                .unwrap(),
+            )
             .unwrap()
             .with(TweenSettings {
                 repeat: TweenRepeat::incremental(3).unwrap(),
@@ -107,7 +116,7 @@ fn incremental_vec4_output_accumulates_cycle_displacement() {
     .unwrap();
     runtime::advance(&mut world, 2.5, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
-    assert_eq!(*value.lock().unwrap(), glam::Vec4::new(5., 10., 15., 20.));
+    assert_eq!(*value.lock().unwrap(), acacia_core::Vector4::new(5., 10., 15., 20.));
 }
 
 #[test]
@@ -115,17 +124,18 @@ fn incremental_vec4_output_subtracts_nonzero_origin_from_cycle_displacement() {
     use acacia_tween::TweenPlugin;
     use std::sync::{Arc, Mutex};
     let mut world = World::new();
-    let value = Arc::new(Mutex::new(glam::Vec4::ZERO));
+    let value = Arc::new(Mutex::new(acacia_core::Vector4::ZERO));
     let capture = value.clone();
     let target =
-        acacia_tween::engine::target_output(glam::Vec4::ZERO, move |_, v| *capture.lock().unwrap() = v).unwrap();
+        acacia_tween::engine::target_output(acacia_core::Vector4::ZERO, move |_, v| *capture.lock().unwrap() = v)
+            .unwrap();
     acacia_tween::engine::clip_play(
         &TweenClip::sequence()
             .append(
                 TweenClip::from_to(
                     target,
-                    glam::Vec4::new(1., 2., 3., 4.),
-                    glam::Vec4::new(3., 6., 9., 12.),
+                    acacia_core::Vector4::new(1., 2., 3., 4.),
+                    acacia_core::Vector4::new(3., 6., 9., 12.),
                     1.,
                     Default::default(),
                 )
@@ -143,5 +153,5 @@ fn incremental_vec4_output_subtracts_nonzero_origin_from_cycle_displacement() {
     .unwrap();
     runtime::advance(&mut world, 1.5, TweenClock::Manual, TweenUpdatePhase::Update).unwrap();
     assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
-    assert_eq!(*value.lock().unwrap(), glam::Vec4::new(4., 8., 12., 16.));
+    assert_eq!(*value.lock().unwrap(), acacia_core::Vector4::new(4., 8., 12., 16.));
 }

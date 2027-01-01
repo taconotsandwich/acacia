@@ -1,4 +1,4 @@
-use acacia_core::Resource;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Commands, Component, WorldTransform3D};
 use acacia_loader::Handle;
@@ -8,7 +8,7 @@ use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::camera3d::{Camera3D, ProjectionType};
 use crate::components::MeshFilter;
 use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Resource};
 use acacia_render::frame_target::FrameTarget;
 
 /// Component storing the selected LOD level for an entity.
@@ -300,7 +300,7 @@ pub fn lod_select_system(
         // Level 0 draws the primary mesh and each LOD mesh adds a level.
         let lod_count = (mesh_filter.lod_meshes.len() + 1).min(u8::MAX as usize) as u8;
 
-        let distance = (center - cam_pos).length();
+        let distance = (center - cam_pos.to_glam()).length();
         let screen_size = lod_screen_size(radius, distance, fov_y, viewport_height);
 
         let previous = current.map(|c| c.0).unwrap_or(0);

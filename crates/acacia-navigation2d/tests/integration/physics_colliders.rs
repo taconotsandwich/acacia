@@ -1,5 +1,6 @@
 use acacia_app::{App, Time};
-use acacia_core::{BodyType, Entity};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{BodyType, Entity, Vector2};
 use acacia_ecs::{Children, CollisionFilter, FixedTimestep, Parent, WorldTransform2D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area::NavAreaId;
@@ -50,7 +51,7 @@ fn collider(app: &mut App, shape: ColliderShape2D, position: Vec2) -> Entity {
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
     entity
@@ -119,9 +120,9 @@ fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
         surface(&mut app);
         let entity = collider(&mut app, shape, Vec2::ZERO);
         let transform = acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(3.0, 4.0))
+            .with_local_position(Vector2::new(3.0, 4.0))
             .with_local_rotation(std::f32::consts::FRAC_PI_2)
-            .with_local_scale(Vec2::new(-2.0, 1.5))
+            .with_local_scale(Vector2::new(-2.0, 1.5))
             .to_world();
         app.world.add_component(entity, transform);
         let offset = Vec2::new(0.75, -0.5);
@@ -130,8 +131,14 @@ fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
             .unwrap()
             .set_offset(offset);
         bake(&mut app);
-        assert!(!contains(&app, transform.affine().transform_point2(inside + offset)));
-        assert!(contains(&app, transform.affine().transform_point2(outside + offset)));
+        assert!(!contains(
+            &app,
+            transform.to_matrix().to_glam().transform_point2(inside + offset)
+        ));
+        assert!(contains(
+            &app,
+            transform.to_matrix().to_glam().transform_point2(outside + offset)
+        ));
         assert!(contains(&app, Vec2::ZERO));
     }
 }
@@ -276,7 +283,11 @@ fn auto_bake_tracks_collider_changes_and_removal() {
         generation
     );
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(8.0), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(
+        wt.position().to_glam().with_x(8.0),
+        wt.rotation(),
+        wt.scale().to_glam(),
+    );
     tick(&mut app);
     assert!(contains(&app, Vec2::ZERO));
     assert!(!contains(&app, Vec2::new(8.0, 0.0)));

@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_core::engine::ToScript;
 use acacia_core::{Asset, AssetId, Color, Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
@@ -40,7 +41,7 @@ fn square(size: f32) -> Shape {
     ]
     .into_iter()
     .map(|position| SplinePoint2D {
-        position,
+        position: position.to_script(),
         ..SplinePoint2D::default()
     })
     .collect();
@@ -199,7 +200,7 @@ fn deferred_point_writes_are_visible_inside_the_same_callback() {
     let (mut app, entity) = setup();
     let written = square(6.0);
     let mut points = written.clone();
-    points.0[2].position = Vec2::new(8.0, 6.0);
+    points.0[2].position = Vector2::new(8.0, 6.0);
     points.1[2].height = 2.5;
     let edited = FfiSplinePoint2D::encode(&points.0[2]);
     let edited_style = FfiShapePointStyle::encode(&points.1[2]);

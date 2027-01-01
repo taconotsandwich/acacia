@@ -116,13 +116,7 @@ impl ViewportRenderer {
         self.app
             .world
             .get_component::<WorldTransform3D>(entity)
-            .map(|t| {
-                NodePose3D::new(
-                    t.position().to_script(),
-                    t.rotation().to_script(),
-                    t.scale().to_script(),
-                )
-            })
+            .map(|t| NodePose3D::new(t.position(), t.rotation(), t.scale()))
             .or_else(|| {
                 self.app.world.get_component::<WorldTransform2D>(entity).map(|t| {
                     NodePose3D::new(
@@ -208,8 +202,9 @@ impl ViewportRenderer {
         let world = &self.app.world;
         if let Some(transform) = world.get_component::<WorldTransform3D>(entity) {
             return Some((
-                transform.position() + transform.rotation() * (center * transform.scale()),
-                (extents * transform.scale().abs()).length(),
+                transform.position().to_glam()
+                    + transform.rotation().to_glam() * (center * transform.scale().to_glam()),
+                (extents * transform.scale().abs().to_glam()).length(),
             ));
         }
         let (position, rotation, scale) = world
@@ -220,10 +215,10 @@ impl ViewportRenderer {
                     .get_component::<Transform2D>(entity)
                     .map(|t| (t.local_position(), t.local_rotation(), t.local_scale()))
             })?;
-        let offset = Vec2::from_angle(rotation).rotate(center.truncate() * scale);
+        let offset = Vec2::from_angle(rotation).rotate(center.truncate() * scale.to_glam());
         Some((
-            (position + offset).extend(0.0),
-            (extents.truncate() * scale.abs()).length(),
+            (position.to_glam() + offset).extend(0.0),
+            (extents.truncate() * scale.abs().to_glam()).length(),
         ))
     }
 
@@ -240,8 +235,11 @@ impl ViewportRenderer {
             .world
             .get_component::<WorldTransform3D>(entity)
             .map(|transform| *transform)?;
-        let center = transform.position() + transform.rotation() * ((min + max) * 0.5 * transform.scale());
-        let radius = ((max - min) * 0.5 * transform.scale().abs()).length().max(0.5);
+        let center = transform.position().to_glam()
+            + transform.rotation().to_glam() * ((min + max) * 0.5 * transform.scale().to_glam());
+        let radius = ((max - min) * 0.5 * transform.scale().abs().to_glam())
+            .length()
+            .max(0.5);
         Some((center, radius))
     }
 

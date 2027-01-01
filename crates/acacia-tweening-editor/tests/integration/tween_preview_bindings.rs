@@ -1,11 +1,11 @@
 use acacia_app::App;
+use acacia_core::Vector3;
 use acacia_ecs::{Phase, Transform3D, World, WorldTransform3D};
 use acacia_tween::target::TransformProperty;
 use acacia_tween::{TweenClip, TweenPreview, TweenTarget};
 use acacia_tweening_editor::tween_preview::bindings::resolve_bindings;
 use acacia_tweening_editor::tween_preview::frame::TweenFramePreview;
 use acacia_tweening_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
-use glam::Vec3;
 
 fn binding(name: &str, target: TweenPreviewTarget) -> TweenPreviewBinding {
     TweenPreviewBinding {
@@ -21,15 +21,15 @@ fn transform_bindings_resolve_frame_preview_and_restore_original_values() {
     app.world.register_component::<Transform3D>("Transform3D");
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let node = app.world.spawn();
-    let initial = Vec3::new(1., 2., 3.);
+    let initial = Vector3::new(1., 2., 3.);
     app.world
         .add_component(node, Transform3D::identity().with_local_position(initial));
     app.world.add_component(node, WorldTransform3D::default());
     app.update();
 
     let clip = TweenClip::to(
-        TweenTarget::<Vec3>::named("position").unwrap(),
-        Vec3::new(5., 6., 7.),
+        TweenTarget::<Vector3>::named("position").unwrap(),
+        Vector3::new(5., 6., 7.),
         1.,
         Default::default(),
     )
@@ -48,7 +48,7 @@ fn transform_bindings_resolve_frame_preview_and_restore_original_values() {
                 .get_component::<Transform3D>(node)
                 .unwrap()
                 .local_position(),
-            Vec3::new(3., 4., 5.)
+            Vector3::new(3., 4., 5.)
         );
     }
     assert_eq!(
@@ -56,14 +56,14 @@ fn transform_bindings_resolve_frame_preview_and_restore_original_values() {
         initial
     );
 
-    let rendered = std::sync::Arc::new(std::sync::Mutex::new(Vec3::ZERO));
+    let rendered = std::sync::Arc::new(std::sync::Mutex::new(Vector3::ZERO));
     let observed = rendered.clone();
     app.add_exclusive_system(Phase::Render, move |world: &mut World| {
         *observed.lock().unwrap() = world.get_component::<WorldTransform3D>(node).unwrap().position();
     });
     let frame = TweenFramePreview::new(&mut app.world, clip, bindings, 0.5).unwrap();
     frame.render(&mut app).unwrap();
-    assert_eq!(*rendered.lock().unwrap(), Vec3::new(3., 4., 5.));
+    assert_eq!(*rendered.lock().unwrap(), Vector3::new(3., 4., 5.));
     assert_eq!(
         app.world.get_component::<Transform3D>(node).unwrap().local_position(),
         initial

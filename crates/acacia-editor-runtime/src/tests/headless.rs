@@ -2,6 +2,7 @@
 //! packaged headless player does: on the player's own assembly, with no
 //! picture, no audio output and no device a package would open to be read.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::cell::RefCell;
 
 use acacia_ecs::{Phase, Resource, World};
@@ -64,7 +65,7 @@ fn sink(world: &mut World) {
     for node in nodes {
         if let Some(mut transform) = world.get_component_mut::<Transform3D>(node) {
             let position = transform.local_position();
-            transform.set_local_position(position - glam::Vec3::Y);
+            transform.set_local_position((position.to_glam() - glam::Vec3::Y).to_script());
         }
     }
 }

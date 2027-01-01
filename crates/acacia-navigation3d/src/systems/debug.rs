@@ -1,6 +1,7 @@
 //! 3D agent and obstacle overlays appended to the shared navmesh debug draw.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, WorldTransform3D};
 use acacia_navigation::debug::{
@@ -44,7 +45,7 @@ pub fn nav_debug_draw_3d(
             push_agent_debug(
                 NavDebugPlane::Xz,
                 flags,
-                transform.position(),
+                transform.position().to_glam(),
                 &agent.state,
                 agent.radius,
                 preferred,
@@ -57,7 +58,7 @@ pub fn nav_debug_draw_3d(
         for (_, obstacle, transform) in obstacles.iter() {
             if obstacle.carve {
                 push_obstacle_carve(
-                    transform.position(),
+                    transform.position().to_glam(),
                     &obstacle.shape,
                     DEFAULT_OBSTACLE_AGENT_RADIUS,
                     &mut buffer.lines,

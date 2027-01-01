@@ -2,9 +2,9 @@
 //! extension hands the session: selecting a key's clip in the Timeline and
 //! moving a key's value.
 
+use acacia_core::{Vector2, Vector3};
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_value::Value;
-use glam::{Vec2, Vec3};
 use serde_json::{Value as Json, json};
 
 use crate::session::TweenEditing;
@@ -99,8 +99,8 @@ pub fn apply(session: &mut EditorSession, payload: &Json) -> EditorCommandResult
             asset_id, node, value, ..
         } => {
             let value = match value[..] {
-                [x, y] => Value::Vec2(Vec2::new(x, y)),
-                [x, y, z] => Value::Vec3(Vec3::new(x, y, z)),
+                [x, y] => Value::Vec2(Vector2::new(x, y)),
+                [x, y, z] => Value::Vec3(Vector3::new(x, y, z)),
                 _ => return rejected("A key holds a 2D or 3D position."),
             };
             let value = serde_json::to_value(value).expect("a vector serializes");

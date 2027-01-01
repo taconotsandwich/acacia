@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::motion_matching::trajectory::entity_trajectory;
+use acacia_core::engine::ToScript;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
 const FORWARD: u16 = 0;
@@ -22,7 +23,10 @@ fn turning_clip(skeleton_id: AssetId) -> AnimationClip3D {
             let yaw = TURN_RATE * time;
             let value = Vec3::new(1.0 - yaw.cos(), 0.0, yaw.sin()) * (SPEED / TURN_RATE);
             let rotation = Quat::from_rotation_y(yaw);
-            (CurveKey::new(time, value), CurveKey::new(time, rotation))
+            (
+                CurveKey::new(time, value.to_script()),
+                CurveKey::new(time, rotation.to_script()),
+            )
         })
         .unzip();
     clip.root_motion = Some(RootMotionTrack {

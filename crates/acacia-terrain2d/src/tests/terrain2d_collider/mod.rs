@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_core::Geometry2D;
-use acacia_core::engine::script_slice;
+use acacia_core::engine::{ToScript, script_slice};
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D};
 
 use crate::{ShapePointStyle, TerrainPlugin2D};
@@ -13,7 +13,7 @@ fn setup(open: bool, shape: ColliderShape2D) -> (App, Entity) {
     let points = [Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
         .into_iter()
         .map(|position| SplinePoint2D {
-            position,
+            position: position.to_script(),
             ..SplinePoint2D::default()
         })
         .collect();

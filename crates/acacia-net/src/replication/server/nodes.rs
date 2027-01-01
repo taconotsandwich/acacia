@@ -1,4 +1,3 @@
-use acacia_core::engine::ToScript;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use acacia_core::{ComponentTypeId, Entity};
@@ -146,9 +145,9 @@ pub(super) fn snapshot(
         }
         .ok_or(ServerReplicationError::MissingNodePose { entity })?;
         node.local_pose = Some(SpawnPlacement::D2(acacia_core::NodePose2D::new(
-            pose.local_position().to_script(),
+            pose.local_position(),
             pose.local_rotation(),
-            pose.local_scale().to_script(),
+            pose.local_scale(),
         )));
     }
     #[cfg(feature = "dimension-3d")]
@@ -169,9 +168,9 @@ pub(super) fn snapshot(
         }
         .ok_or(ServerReplicationError::MissingNodePose { entity })?;
         node.local_pose = Some(SpawnPlacement::D3(acacia_core::NodePose3D::new(
-            pose.local_position().to_script(),
-            pose.local_rotation().to_script(),
-            pose.local_scale().to_script(),
+            pose.local_position(),
+            pose.local_rotation(),
+            pose.local_scale(),
         )));
     }
     Ok(Some(node))

@@ -1,3 +1,5 @@
+use acacia_core::Vector2;
+use acacia_core::engine::{ToGlam, ToScript};
 use core::f32::consts::FRAC_PI_2;
 
 use glam::Vec2;
@@ -36,8 +38,8 @@ fn root_identity_propagation() {
     let global = world
         .get_component::<WorldTransform2D>(entity)
         .expect("WorldTransform2D should be present after propagation");
-    assert!(vec2_approx_eq(global.position, Vec2::ZERO));
-    assert!(vec2_approx_eq(global.scale, Vec2::ONE));
+    assert!(vec2_approx_eq(global.position.to_glam(), Vec2::ZERO));
+    assert!(vec2_approx_eq(global.scale.to_glam(), Vec2::ONE));
 }
 
 #[test]
@@ -47,9 +49,9 @@ fn root_with_offset() {
     world.add_component(
         entity,
         Transform2D {
-            position: Vec2::new(1.0, 2.0),
+            position: Vector2::new(1.0, 2.0),
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         },
     );
 
@@ -58,7 +60,7 @@ fn root_with_offset() {
     let global = world
         .get_component::<WorldTransform2D>(entity)
         .expect("WorldTransform2D should be present");
-    assert!(vec2_approx_eq(global.position, Vec2::new(1.0, 2.0)));
+    assert!(vec2_approx_eq(global.position.to_glam(), Vec2::new(1.0, 2.0)));
 }
 
 #[test]
@@ -69,9 +71,9 @@ fn single_child_translation() {
     world.add_component(
         parent,
         Transform2D {
-            position: Vec2::new(10.0, 0.0),
+            position: Vector2::new(10.0, 0.0),
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         },
     );
 
@@ -79,9 +81,9 @@ fn single_child_translation() {
     world.add_component(
         child,
         Transform2D {
-            position: Vec2::new(5.0, 0.0),
+            position: Vector2::new(5.0, 0.0),
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         },
     );
     world.add_component(child, Parent(parent));
@@ -92,7 +94,7 @@ fn single_child_translation() {
     let global = world
         .get_component::<WorldTransform2D>(child)
         .expect("Child should have WorldTransform2D");
-    assert!(vec2_approx_eq(global.position, Vec2::new(15.0, 0.0)));
+    assert!(vec2_approx_eq(global.position.to_glam(), Vec2::new(15.0, 0.0)));
 }
 
 #[test]
@@ -103,9 +105,9 @@ fn three_level_propagation() {
     world.add_component(
         grandparent,
         Transform2D {
-            position: Vec2::new(1.0, 0.0),
+            position: Vector2::new(1.0, 0.0),
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         },
     );
 
@@ -113,9 +115,9 @@ fn three_level_propagation() {
     world.add_component(
         parent,
         Transform2D {
-            position: Vec2::new(2.0, 0.0),
+            position: Vector2::new(2.0, 0.0),
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         },
     );
     world.add_component(parent, Parent(grandparent));
@@ -125,9 +127,9 @@ fn three_level_propagation() {
     world.add_component(
         child,
         Transform2D {
-            position: Vec2::new(3.0, 0.0),
+            position: Vector2::new(3.0, 0.0),
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         },
     );
     world.add_component(child, Parent(parent));
@@ -138,7 +140,7 @@ fn three_level_propagation() {
     let global = world
         .get_component::<WorldTransform2D>(child)
         .expect("Child should have WorldTransform2D");
-    assert!(vec2_approx_eq(global.position, Vec2::new(6.0, 0.0)));
+    assert!(vec2_approx_eq(global.position.to_glam(), Vec2::new(6.0, 0.0)));
 }
 
 #[test]
@@ -149,9 +151,9 @@ fn rotation_propagation() {
     world.add_component(
         parent,
         Transform2D {
-            position: Vec2::ZERO,
+            position: Vector2::ZERO,
             rotation: FRAC_PI_2, // 90 degrees
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         },
     );
 
@@ -159,9 +161,9 @@ fn rotation_propagation() {
     world.add_component(
         child,
         Transform2D {
-            position: Vec2::new(1.0, 0.0),
+            position: Vector2::new(1.0, 0.0),
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         },
     );
     world.add_component(child, Parent(parent));
@@ -174,7 +176,7 @@ fn rotation_propagation() {
         .expect("Child should have WorldTransform2D");
     // 90deg rotates +X to +Y under +Y up convention.
     assert!(
-        vec2_approx_eq(global.position, Vec2::new(0.0, 1.0)),
+        vec2_approx_eq(global.position.to_glam(), Vec2::new(0.0, 1.0)),
         "Expected (0, 1), got {:?}",
         global.position
     );
@@ -188,9 +190,9 @@ fn scale_inheritance() {
     world.add_component(
         parent,
         Transform2D {
-            position: Vec2::ZERO,
+            position: Vector2::ZERO,
             rotation: 0.0,
-            scale: Vec2::new(2.0, 2.0),
+            scale: Vector2::new(2.0, 2.0),
         },
     );
 
@@ -198,9 +200,9 @@ fn scale_inheritance() {
     world.add_component(
         child,
         Transform2D {
-            position: Vec2::new(1.0, 1.0),
+            position: Vector2::new(1.0, 1.0),
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         },
     );
     world.add_component(child, Parent(parent));
@@ -212,12 +214,12 @@ fn scale_inheritance() {
         .get_component::<WorldTransform2D>(child)
         .expect("Child should have WorldTransform2D");
     assert!(
-        vec2_approx_eq(global.position, Vec2::new(2.0, 2.0)),
+        vec2_approx_eq(global.position.to_glam(), Vec2::new(2.0, 2.0)),
         "Expected position (2, 2), got {:?}",
         global.position
     );
     assert!(
-        vec2_approx_eq(global.scale, Vec2::new(2.0, 2.0)),
+        vec2_approx_eq(global.scale.to_glam(), Vec2::new(2.0, 2.0)),
         "Expected scale (2, 2), got {:?}",
         global.scale
     );
@@ -229,32 +231,58 @@ fn combine_identity_is_noop() {
     let identity_local = Transform2D::identity();
 
     let local_with_offset = Transform2D {
-        position: Vec2::new(3.0, 4.0),
+        position: Vector2::new(3.0, 4.0),
         rotation: 0.0,
-        scale: Vec2::ONE,
+        scale: Vector2::ONE,
     };
 
     let result = combine_2d(&identity_global, &local_with_offset);
-    assert!(vec2_approx_eq(result.position, local_with_offset.position));
-    assert!(vec2_approx_eq(result.scale, local_with_offset.scale));
+    assert!(vec2_approx_eq(
+        result.position.to_glam(),
+        local_with_offset.position.to_glam()
+    ));
+    assert!(vec2_approx_eq(
+        result.scale.to_glam(),
+        local_with_offset.scale.to_glam()
+    ));
 
     let global_with_offset = WorldTransform2D {
-        position: Vec2::new(7.0, 8.0),
+        position: Vector2::new(7.0, 8.0),
         rotation: 0.0,
-        scale: Vec2::ONE,
+        scale: Vector2::ONE,
     };
 
     let result2 = combine_2d(&global_with_offset, &identity_local);
-    assert!(vec2_approx_eq(result2.position, global_with_offset.position));
-    assert!(vec2_approx_eq(result2.scale, global_with_offset.scale));
+    assert!(vec2_approx_eq(
+        result2.position.to_glam(),
+        global_with_offset.position.to_glam()
+    ));
+    assert!(vec2_approx_eq(
+        result2.scale.to_glam(),
+        global_with_offset.scale.to_glam()
+    ));
+}
+
+#[test]
+fn the_matrix_scales_then_rotates_then_moves() {
+    let local = Transform2D {
+        position: Vector2::new(10.0, 20.0),
+        rotation: FRAC_PI_2,
+        scale: Vector2::new(2.0, 3.0),
+    };
+    for matrix in [local.to_matrix(), local.to_world().to_matrix()] {
+        let moved = Vector2::new(1.0, 1.0).transform(matrix);
+        assert!(moved.distance(Vector2::new(7.0, 22.0)) < 1e-5, "{moved:?}");
+        assert_eq!((matrix.m31, matrix.m32), (10.0, 20.0));
+    }
 }
 
 #[test]
 fn serde_round_trip_local_transform_2d() {
     let lt = Transform2D {
-        position: Vec2::new(1.0, 2.0),
+        position: Vector2::new(1.0, 2.0),
         rotation: 0.5,
-        scale: Vec2::new(1.0, 1.0),
+        scale: Vector2::new(1.0, 1.0),
     };
     let toml_str = toml::to_string(&lt).unwrap();
     let deserialized: Transform2D = toml::from_str(&toml_str).unwrap();
@@ -264,9 +292,9 @@ fn serde_round_trip_local_transform_2d() {
 #[test]
 fn serde_round_trip_global_transform_2d() {
     let gt = WorldTransform2D {
-        position: Vec2::new(4.0, 5.0),
+        position: Vector2::new(4.0, 5.0),
         rotation: 1.5,
-        scale: Vec2::new(2.0, 2.0),
+        scale: Vector2::new(2.0, 2.0),
     };
     let toml_str = toml::to_string(&gt).unwrap();
     let deserialized: WorldTransform2D = toml::from_str(&toml_str).unwrap();
@@ -274,7 +302,9 @@ fn serde_round_trip_global_transform_2d() {
 }
 
 fn transform_approx_eq(a: WorldTransform2D, b: WorldTransform2D) -> bool {
-    vec2_approx_eq(a.position, b.position) && approx_eq(a.rotation, b.rotation) && vec2_approx_eq(a.scale, b.scale)
+    vec2_approx_eq(a.position.to_glam(), b.position.to_glam())
+        && approx_eq(a.rotation, b.rotation)
+        && vec2_approx_eq(a.scale.to_glam(), b.scale.to_glam())
 }
 
 /// Propagate a child rotated 0.5 under a parent rotated 0.3 with
@@ -283,14 +313,14 @@ fn transform_approx_eq(a: WorldTransform2D, b: WorldTransform2D) -> bool {
 fn assert_child_under_parent_scale(parent_scale: Vec2, rotation: f32, scale: Vec2) {
     let mut world = setup_world();
     let parent_local = Transform2D {
-        position: Vec2::new(1.0, 2.0),
+        position: Vector2::new(1.0, 2.0),
         rotation: 0.3,
-        scale: parent_scale,
+        scale: parent_scale.to_script(),
     };
     let child_local = Transform2D {
-        position: Vec2::new(2.0, 1.0),
+        position: Vector2::new(2.0, 1.0),
         rotation: 0.5,
-        scale: Vec2::ONE,
+        scale: Vector2::ONE,
     };
     let parent = world.spawn();
     world.add_component(parent, parent_local);
@@ -310,9 +340,9 @@ fn assert_child_under_parent_scale(parent_scale: Vec2, rotation: f32, scale: Vec
         "{global:?} does not draw the composed affine"
     );
     let expected = WorldTransform2D {
-        position: composed.translation,
+        position: composed.translation.to_script(),
         rotation,
-        scale,
+        scale: scale.to_script(),
     };
     assert!(
         transform_approx_eq(global, expected),
@@ -344,14 +374,14 @@ fn composing_keeps_each_flip_on_the_axis_that_carries_it() {
     ];
     for (parent_scale, child_scale, rotation, scale) in cases {
         let parent = WorldTransform2D {
-            position: Vec2::ZERO,
+            position: Vector2::ZERO,
             rotation: 0.3,
-            scale: parent_scale,
+            scale: parent_scale.to_script(),
         };
         let child = Transform2D {
-            position: Vec2::ZERO,
+            position: Vector2::ZERO,
             rotation: 0.5,
-            scale: child_scale,
+            scale: child_scale.to_script(),
         };
         let global = combine_2d(&parent, &child);
         assert!(
@@ -359,9 +389,9 @@ fn composing_keeps_each_flip_on_the_axis_that_carries_it() {
             "{global:?} does not draw {parent:?} composed with {child:?}"
         );
         let expected = WorldTransform2D {
-            position: Vec2::ZERO,
+            position: Vector2::ZERO,
             rotation,
-            scale,
+            scale: scale.to_script(),
         };
         assert!(
             transform_approx_eq(global, expected),
@@ -380,9 +410,9 @@ fn decomposing_a_flipped_transform_round_trips() {
         Vec2::new(0.5, -2.0),
     ] {
         let global = WorldTransform2D {
-            position: Vec2::new(1.0, 2.0),
+            position: Vector2::new(1.0, 2.0),
             rotation: 0.3,
-            scale,
+            scale: scale.to_script(),
         };
         let round_trip = global.combined_with_local(&Transform2D::identity());
         assert!(
@@ -391,9 +421,9 @@ fn decomposing_a_flipped_transform_round_trips() {
         );
         let (scale, rotation, position) = decompose_affine_2d(global.affine(), global.scale.y < 0.0);
         let decomposed = WorldTransform2D {
-            position,
+            position: position.to_script(),
             rotation,
-            scale,
+            scale: scale.to_script(),
         };
         assert!(
             transform_approx_eq(decomposed, global),
@@ -404,64 +434,64 @@ fn decomposing_a_flipped_transform_round_trips() {
 
 #[test]
 fn set_world_pose_lands_the_child_on_the_pose() {
-    let parent = WorldTransform2D::from_parts(Vec2::new(3.0, -1.0), 0.4, Vec2::splat(2.0));
-    let pose = WorldTransform2D::from_parts(Vec2::new(-2.0, 4.0), 1.1, Vec2::new(6.0, 1.5));
+    let parent = WorldTransform2D::from_parts(Vector2::new(3.0, -1.0), 0.4, Vector2::splat(2.0));
+    let pose = WorldTransform2D::from_parts(Vector2::new(-2.0, 4.0), 1.1, Vector2::new(6.0, 1.5));
     let mut child = Transform2D::identity();
     child.set_world_pose(&parent, &pose);
     let world = combine_2d(&parent, &child);
-    assert!(vec2_approx_eq(world.position, pose.position));
+    assert!(vec2_approx_eq(world.position.to_glam(), pose.position.to_glam()));
     assert!(approx_eq(world.rotation, pose.rotation));
-    assert!(vec2_approx_eq(world.scale, pose.scale));
+    assert!(vec2_approx_eq(world.scale.to_glam(), pose.scale.to_glam()));
 }
 
 #[test]
 fn set_world_pose_keeps_a_y_flip_on_y() {
-    let parent = WorldTransform2D::from_parts(Vec2::ZERO, 0.0, Vec2::new(2.0, -2.0));
-    let pose = WorldTransform2D::from_parts(Vec2::new(1.0, 1.0), 0.3, Vec2::new(1.0, 2.0));
+    let parent = WorldTransform2D::from_parts(Vector2::ZERO, 0.0, Vector2::new(2.0, -2.0));
+    let pose = WorldTransform2D::from_parts(Vector2::new(1.0, 1.0), 0.3, Vector2::new(1.0, 2.0));
     let mut child = Transform2D::identity();
     child.set_world_pose(&parent, &pose);
     assert!(child.local_scale().y < 0.0, "the parent's y flip is undone on y");
     let world = combine_2d(&parent, &child);
-    assert!(vec2_approx_eq(world.position, pose.position));
+    assert!(vec2_approx_eq(world.position.to_glam(), pose.position.to_glam()));
     assert!(approx_eq(world.rotation, pose.rotation));
-    assert!(vec2_approx_eq(world.scale, pose.scale));
+    assert!(vec2_approx_eq(world.scale.to_glam(), pose.scale.to_glam()));
 }
 
 #[test]
 fn set_world_pose_under_a_singular_parent_leaves_the_local_pose() {
-    let parent = WorldTransform2D::from_parts(Vec2::ZERO, 0.0, Vec2::new(0.0, 1.0));
-    let pose = WorldTransform2D::from_parts(Vec2::new(5.0, 5.0), 0.0, Vec2::ONE);
-    let local = Transform2D::identity().with_local_position(Vec2::new(1.0, 2.0));
+    let parent = WorldTransform2D::from_parts(Vector2::ZERO, 0.0, Vector2::new(0.0, 1.0));
+    let pose = WorldTransform2D::from_parts(Vector2::new(5.0, 5.0), 0.0, Vector2::ONE);
+    let local = Transform2D::identity().with_local_position(Vector2::new(1.0, 2.0));
     let mut child = local;
     child.set_world_pose(&parent, &pose);
     assert_eq!(child, local);
 }
 
 fn rotated_scaled_parent() -> WorldTransform2D {
-    WorldTransform2D::from_parts(Vec2::new(1.0, 2.0), FRAC_PI_2, Vec2::splat(2.0))
+    WorldTransform2D::from_parts(Vector2::new(1.0, 2.0), FRAC_PI_2, Vector2::splat(2.0))
 }
 
 #[test]
 fn world_axes_follow_the_2d_world_rotation() {
     let pose = rotated_scaled_parent();
-    assert!(vec2_approx_eq(pose.right(), Vec2::Y));
-    assert!(vec2_approx_eq(pose.up(), Vec2::NEG_X));
+    assert!(vec2_approx_eq(pose.right().to_glam(), Vec2::Y));
+    assert!(vec2_approx_eq(pose.up().to_glam(), Vec2::NEG_X));
 }
 
 #[test]
 fn points_round_trip_through_2d_scale_rotation_and_translation() {
     let pose = rotated_scaled_parent();
     let local = Vec2::new(0.5, -1.0);
-    let world = pose.transform_point(local);
-    assert!(vec2_approx_eq(world, Vec2::new(1.0 + 2.0, 2.0 + 1.0)));
-    assert!(vec2_approx_eq(pose.inverse_transform_point(world), local));
+    let world = pose.transform_point(local.to_script());
+    assert!(vec2_approx_eq(world.to_glam(), Vec2::new(1.0 + 2.0, 2.0 + 1.0)));
+    assert!(vec2_approx_eq(pose.inverse_transform_point(world).to_glam(), local));
 }
 
 #[test]
 fn a_2d_axis_scaled_to_zero_maps_back_to_zero() {
-    let pose = WorldTransform2D::from_parts(Vec2::ZERO, 0.0, Vec2::new(0.0, 2.0));
+    let pose = WorldTransform2D::from_parts(Vector2::ZERO, 0.0, Vector2::new(0.0, 2.0));
     assert!(vec2_approx_eq(
-        pose.inverse_transform_point(Vec2::new(5.0, 4.0)),
+        pose.inverse_transform_point(Vector2::new(5.0, 4.0)).to_glam(),
         Vec2::new(0.0, 2.0)
     ));
 }
@@ -469,25 +499,31 @@ fn a_2d_axis_scaled_to_zero_maps_back_to_zero() {
 #[test]
 fn directions_ignore_2d_position_and_scale() {
     let pose = rotated_scaled_parent();
-    assert!(vec2_approx_eq(pose.transform_direction(Vec2::X), Vec2::Y));
-    assert!(vec2_approx_eq(pose.inverse_transform_direction(Vec2::Y), Vec2::X));
+    assert!(vec2_approx_eq(
+        pose.transform_direction(Vector2::UNIT_X).to_glam(),
+        Vec2::Y
+    ));
+    assert!(vec2_approx_eq(
+        pose.inverse_transform_direction(Vector2::UNIT_Y).to_glam(),
+        Vec2::X
+    ));
 }
 
 #[test]
 fn move_and_rotate_helpers_operate_in_local_and_world_space() {
     let parent = rotated_scaled_parent();
     let mut child = Transform2D::identity()
-        .with_local_position(Vec2::new(1.0, -1.0))
+        .with_local_position(Vector2::new(1.0, -1.0))
         .with_local_rotation(0.25);
 
-    child.move_local(Vec2::new(0.5, 1.5));
-    assert!(vec2_approx_eq(child.local_position(), Vec2::new(1.5, 0.5)));
+    child.move_local(Vector2::new(0.5, 1.5));
+    assert!(vec2_approx_eq(child.local_position().to_glam(), Vec2::new(1.5, 0.5)));
 
     let before_pos = combine_2d(&parent, &child).position();
-    child.move_world(&parent, Vec2::new(3.0, -2.0));
+    child.move_world(&parent, Vector2::new(3.0, -2.0));
     assert!(vec2_approx_eq(
-        combine_2d(&parent, &child).position(),
-        before_pos + Vec2::new(3.0, -2.0)
+        combine_2d(&parent, &child).position().to_glam(),
+        before_pos.to_glam() + Vec2::new(3.0, -2.0)
     ));
 
     child.rotate_local(0.5);
@@ -500,18 +536,21 @@ fn move_and_rotate_helpers_operate_in_local_and_world_space() {
 
 #[test]
 fn look_at_points_local_plus_x_at_target_and_ignores_coincident_target() {
-    let parent = WorldTransform2D::from_parts(Vec2::new(1.0, 0.0), 0.5, Vec2::ONE);
-    let mut child = Transform2D::identity().with_local_position(Vec2::new(0.0, 1.0));
+    let parent = WorldTransform2D::from_parts(Vector2::new(1.0, 0.0), 0.5, Vector2::ONE);
+    let mut child = Transform2D::identity().with_local_position(Vector2::new(0.0, 1.0));
     let target = Vec2::new(4.0, 5.0);
-    child.look_at(&parent, target);
+    child.look_at(&parent, target.to_script());
     let world = combine_2d(&parent, &child);
-    assert!(vec2_approx_eq(world.right(), (target - world.position()).normalize()));
+    assert!(vec2_approx_eq(
+        world.right().to_glam(),
+        (target - world.position().to_glam()).normalize()
+    ));
 
     let start = 1.25;
     let mut coincident = Transform2D::identity()
-        .with_local_position(Vec2::new(2.0, 3.0))
+        .with_local_position(Vector2::new(2.0, 3.0))
         .with_local_rotation(start);
-    coincident.look_at(&WorldTransform2D::identity(), Vec2::new(2.0, 3.0 + 5e-5));
+    coincident.look_at(&WorldTransform2D::identity(), Vector2::new(2.0, 3.0 + 5e-5));
     assert_eq!(coincident.local_rotation(), start);
 }
 
@@ -519,17 +558,17 @@ fn look_at_points_local_plus_x_at_target_and_ignores_coincident_target() {
 fn set_world_position_rotation_and_scale_helpers() {
     let parent = rotated_scaled_parent();
     let mut child = Transform2D::identity();
-    child.set_world_position(&parent, Vec2::new(5.0, 6.0));
+    child.set_world_position(&parent, Vector2::new(5.0, 6.0));
     child.set_world_rotation(&parent, 2.0);
-    child.set_world_scale(&parent, Vec2::new(4.0, 6.0));
+    child.set_world_scale(&parent, Vector2::new(4.0, 6.0));
     let world = combine_2d(&parent, &child);
-    assert!(vec2_approx_eq(world.position(), Vec2::new(5.0, 6.0)));
+    assert!(vec2_approx_eq(world.position().to_glam(), Vec2::new(5.0, 6.0)));
     assert!(approx_eq(world.rotation(), 2.0));
-    assert!(vec2_approx_eq(child.local_scale(), Vec2::new(2.0, 3.0)));
+    assert!(vec2_approx_eq(child.local_scale().to_glam(), Vec2::new(2.0, 3.0)));
 
-    let zero_x_parent = WorldTransform2D::from_parts(Vec2::ZERO, 0.0, Vec2::new(0.0, 2.0));
-    child.set_world_scale(&zero_x_parent, Vec2::new(3.0, 4.0));
-    assert!(vec2_approx_eq(child.local_scale(), Vec2::new(0.0, 2.0)));
+    let zero_x_parent = WorldTransform2D::from_parts(Vector2::ZERO, 0.0, Vector2::new(0.0, 2.0));
+    child.set_world_scale(&zero_x_parent, Vector2::new(3.0, 4.0));
+    assert!(vec2_approx_eq(child.local_scale().to_glam(), Vec2::new(0.0, 2.0)));
 }
 
 #[test]
@@ -549,17 +588,20 @@ fn teleport_transform_2d_updates_descendants_resets_motion_and_runs_hooks() {
     let parent = world.spawn();
     world.add_component(parent, Transform2D::identity());
     let child = world.spawn();
-    world.add_component(child, Transform2D::identity().with_local_position(Vec2::new(2.0, 0.0)));
+    world.add_component(
+        child,
+        Transform2D::identity().with_local_position(Vector2::new(2.0, 0.0)),
+    );
     world.add_component(child, Parent(parent));
     world.add_component(parent, Children(SmallVec::from_slice(&[child])));
 
     let dest = Transform2D::identity()
-        .with_local_position(Vec2::new(10.0, 20.0))
+        .with_local_position(Vector2::new(10.0, 20.0))
         .with_local_rotation(FRAC_PI_2);
     world.teleport_transform_2d(parent, dest).unwrap();
 
     let child_world = *world.get_component::<WorldTransform2D>(child).unwrap();
-    assert!(vec2_approx_eq(child_world.position(), Vec2::new(10.0, 22.0)));
+    assert!(vec2_approx_eq(child_world.position().to_glam(), Vec2::new(10.0, 22.0)));
     assert_eq!(world.resource::<Recorded>().0.len(), 2);
 
     world.begin_transform_motion_frame();

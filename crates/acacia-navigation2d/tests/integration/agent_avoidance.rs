@@ -1,7 +1,8 @@
 //! 2D agents on the 2D world's navmeshes and in its RVO simulation.
 
 use acacia_app::{App, Time};
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::{FixedTimestep, Transform2D};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation2d::{Avoidance2D, NavMesh2D, NavMeshAgent2D, NavigationPlugin2D, NavigationWorld2D};
@@ -112,7 +113,7 @@ fn default_agent_turns_at_120_degrees_per_second() {
     app.world.insert(
         entity,
         Transform2D::identity()
-            .with_local_position(start)
+            .with_local_position(start.to_script())
             .with_local_rotation(facing),
     );
     app.world
@@ -174,8 +175,10 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
 fn move_by_offsets_transform_without_clearing_destination() {
     let mut app = make_app();
     let entity = app.world.spawn();
-    app.world
-        .insert(entity, Transform2D::identity().with_local_position(Vec2::new(2.0, 3.0)));
+    app.world.insert(
+        entity,
+        Transform2D::identity().with_local_position(Vector2::new(2.0, 3.0)),
+    );
     app.world.insert(
         entity,
         acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 3.0), 0.0, glam::Vec2::ONE),
@@ -190,7 +193,7 @@ fn move_by_offsets_transform_without_clearing_destination() {
 
     assert_eq!(
         app.world.get_component::<Transform2D>(entity).unwrap().local_position(),
-        Vec2::new(4.0, 2.0)
+        Vector2::new(4.0, 2.0)
     );
     assert_eq!(
         app.world.get_component::<NavMeshAgent2D>(entity).unwrap().destination(),
@@ -201,6 +204,6 @@ fn move_by_offsets_transform_without_clearing_destination() {
     tick(&mut app);
     assert_eq!(
         app.world.get_component::<Transform2D>(entity).unwrap().local_position(),
-        Vec2::new(4.0, 2.0)
+        Vector2::new(4.0, 2.0)
     );
 }

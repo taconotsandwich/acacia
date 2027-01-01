@@ -52,7 +52,7 @@ pub(crate) fn build_cull_params(
             let capture = output_is_capture(world);
             let rect = render_viewport_rect_for_output(
                 &camera.camera,
-                camera.transform.position(),
+                camera.transform.position().to_glam(),
                 &screen,
                 &settings,
                 capture,

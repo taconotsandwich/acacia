@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_asset::{ImportTarget, ProjectImportStore, encode_asset_group};
-use acacia_core::{Asset, AssetId, AssetState, Entity, PackCompression};
+use acacia_core::{Asset, AssetId, AssetState, Entity, PackCompression, Vector3};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_ecs::{Transform3D, WorldTransform3D};
@@ -31,7 +31,7 @@ use acacia_terrain::{
     StreamingConfig, Terrain3D, TerrainData, TerrainPlugin3D, TerrainStreamingSource, TerrainTile, TileState,
 };
 use acacia_terrain3d_editor::create::{build_flat_tile_bytes, exact_default_flat_height, exact_stored_height};
-use glam::{UVec2, Vec3};
+use glam::UVec2;
 
 pub(crate) const FOUND: i32 = 1;
 pub(crate) const SAME_AS_OF: i32 = 2;
@@ -160,7 +160,7 @@ pub(crate) fn spawn_terrain_with_source(app: &mut App, terrain_handle: Handle<Te
     app.world.add_component(
         source,
         Transform3D::identity()
-            .with_local_position(Vec3::new(2.0, 0.0, 1.0))
+            .with_local_position(Vector3::new(2.0, 0.0, 1.0))
             .to_world(),
     );
     terrain

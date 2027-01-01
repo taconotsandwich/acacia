@@ -1,9 +1,10 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::{Asset, AssetId, AssetRef, BoundsInt, ComponentTypeId, Entity, PackCompression, Vector3Int};
+use acacia_core::{Asset, AssetId, AssetRef, BoundsInt, ComponentTypeId, Entity, PackCompression, Vector3, Vector3Int};
 use acacia_ecs::ChangeReader;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
@@ -174,14 +175,14 @@ fn a_scene_tile_spawns_one_instance_placed_as_its_parts_and_a_second_sync_adds_n
         Some(scene)
     );
     let placed = local(&app.world, root);
-    assert_eq!(placed.local_position(), Vec3::new(5.0, 1.0, -7.5));
-    assert!(placed.local_rotation().abs_diff_eq(Quat::IDENTITY, 1e-6));
-    assert_eq!(placed.local_scale(), Vec3::ONE);
+    assert_eq!(placed.local_position(), Vector3::new(5.0, 1.0, -7.5));
+    assert!(placed.local_rotation().to_glam().abs_diff_eq(Quat::IDENTITY, 1e-6));
+    assert_eq!(placed.local_scale(), Vector3::ONE);
     let placed = local(&app.world, turned_root);
-    assert_eq!(placed.local_position(), Vec3::new(-1.0, 0.0, 13.5));
+    assert_eq!(placed.local_position(), Vector3::new(-1.0, 0.0, 13.5));
     let expected_turn = turned.to_quat();
     assert!(
-        placed.local_rotation().dot(expected_turn).abs() > 1.0 - 1e-6,
+        placed.local_rotation().dot(expected_turn.to_script()).abs() > 1.0 - 1e-6,
         "{:?} is not {expected_turn:?}",
         placed.local_rotation()
     );
@@ -479,7 +480,7 @@ fn each_setting_that_moves_cells_spawns_every_instance_again_at_its_new_place() 
     let mut current = instance_at(&app.world, tilemap, cell).unwrap();
     assert_eq!(
         local(&app.world, current).local_position(),
-        Vec3::splat(1.5).with_y(0.5)
+        Vec3::splat(1.5).with_y(0.5).to_script()
     );
 
     type LayoutChange = (&'static str, fn(&mut Tilemap3D));
@@ -508,7 +509,11 @@ fn each_setting_that_moves_cells_spawns_every_instance_again_at_its_new_place() 
             .unwrap()
             .tile_placement(cell, CellOrientation::IDENTITY)
             .translation;
-        assert_eq!(local(&app.world, next).local_position(), Vec3::from(expected), "{name}");
+        assert_eq!(
+            local(&app.world, next).local_position(),
+            Vec3::from(expected).to_script(),
+            "{name}"
+        );
         assert_eq!(instance_roots(&app.world, tilemap), vec![next], "{name}");
         current = next;
     }
@@ -640,7 +645,7 @@ fn the_plugin_gives_a_new_instance_its_world_transform_in_the_frame_it_spawns() 
     let tilemap = spawn_tilemap(&mut app.world, tileset, &[(cell, cell_of(0))]);
     app.world.add_component(
         tilemap,
-        Transform3D::identity().with_local_position(Vec3::new(10.0, 20.0, 30.0)),
+        Transform3D::identity().with_local_position(Vector3::new(10.0, 20.0, 30.0)),
     );
 
     app.run_frame(FrameExecution::UpdateAndRender);
@@ -650,7 +655,7 @@ fn the_plugin_gives_a_new_instance_its_world_transform_in_the_frame_it_spawns() 
         .world
         .get_component::<WorldTransform3D>(root)
         .expect("WorldTransform3D");
-    assert_eq!(world_transform.position(), Vec3::new(11.5, 20.5, 30.5));
+    assert_eq!(world_transform.position(), Vector3::new(11.5, 20.5, 30.5));
 }
 
 struct SingleCatalog {

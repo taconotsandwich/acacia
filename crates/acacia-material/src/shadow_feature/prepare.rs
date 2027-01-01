@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_light3d::LightBakeMode;
 
 type ProjectedLightQueries<'w> = (
@@ -75,7 +76,7 @@ pub(crate) fn prepare_shadows(
     let spot_resolution = spot_array_resolution(&config);
 
     if let Some((_, (_, light, transform))) = csm_light {
-        state.light_direction = (transform.rotation() * Vec3::Z).normalize();
+        state.light_direction = (transform.rotation().to_glam() * Vec3::Z).normalize();
         state.directional_bias = light.shadow_bias();
     }
     if cascade_count > 0
@@ -116,8 +117,8 @@ pub(crate) fn prepare_shadows(
         }
         for face_index in 0..POINT_SHADOW_FACE_COUNT {
             state.local_shadows.push(LocalShadowData {
-                view_proj: compute_point_cube_face_view_proj(transform.position(), face_index, light.range()),
-                world_position: transform.position(),
+                view_proj: compute_point_cube_face_view_proj(transform.position().to_glam(), face_index, light.range()),
+                world_position: transform.position().to_glam(),
                 viewport: [0, 0, point_resolution, point_resolution],
                 uv_rect: [next_cube as f32, 0.0, 0.0, 0.0],
                 light_index,
@@ -138,7 +139,7 @@ pub(crate) fn prepare_shadows(
             &mut uploads,
             &buffers,
             next_cube,
-            transform.position(),
+            transform.position().to_glam(),
             light.range(),
             [true; POINT_SHADOW_FACE_COUNT as usize],
         );
@@ -161,14 +162,14 @@ pub(crate) fn prepare_shadows(
             continue;
         }
         let view_proj = compute_spot_light_view_proj(
-            transform.position(),
-            transform.rotation() * Vec3::Z,
+            transform.position().to_glam(),
+            transform.rotation().to_glam() * Vec3::Z,
             light.outer_angle(),
             light.range(),
         );
         state.local_shadows.push(LocalShadowData {
             view_proj,
-            world_position: transform.position(),
+            world_position: transform.position().to_glam(),
             viewport: [0, 0, spot_resolution, spot_resolution],
             uv_rect: [next_spot as f32, 0.0, 0.0, 0.0],
             light_index,
@@ -224,7 +225,7 @@ pub(crate) fn prepare_shadows(
         if !casts_shadows || next_cube >= MAX_POINT_SHADOWS {
             continue;
         }
-        let active_faces = area_light_active_cube_faces(transform.rotation() * Vec3::Z);
+        let active_faces = area_light_active_cube_faces(transform.rotation().to_glam() * Vec3::Z);
         let active_count = active_faces.iter().filter(|&&active| active).count() as u32;
         if active_count == 0 || next_slot + active_count > MAX_LOCAL_SHADOW_SLOTS as u32 {
             continue;
@@ -235,8 +236,8 @@ pub(crate) fn prepare_shadows(
             }
             let face_index = face as u32;
             state.local_shadows.push(LocalShadowData {
-                view_proj: compute_point_cube_face_view_proj(transform.position(), face_index, range),
-                world_position: transform.position(),
+                view_proj: compute_point_cube_face_view_proj(transform.position().to_glam(), face_index, range),
+                world_position: transform.position().to_glam(),
                 viewport: [0, 0, point_resolution, point_resolution],
                 uv_rect: [next_cube as f32, 0.0, 0.0, 0.0],
                 light_index,
@@ -257,7 +258,7 @@ pub(crate) fn prepare_shadows(
             &mut uploads,
             &buffers,
             next_cube,
-            transform.position(),
+            transform.position().to_glam(),
             range,
             active_faces,
         );

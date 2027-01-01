@@ -1,7 +1,7 @@
 #[cfg(feature = "dimension-3d")]
 use super::outcomes::reported_outcome;
+use acacia_core::Vector3;
 use acacia_tween::{TweenClip, TweenError, TweenSettings, TweenTarget};
-use glam::Vec3;
 
 const FIXTURE: &[u8] = include_bytes!("../fixtures/clip.json");
 
@@ -22,7 +22,7 @@ fn serialized_composition_preserves_join_anchor_and_is_reusable() {
 #[test]
 fn live_destinations_and_delegates_are_not_serialized() {
     let target = TweenTarget::local_position_3d(acacia_core::Entity::new(1, 1)).unwrap();
-    let clip = TweenClip::to(target, Vec3::ONE, 1., TweenSettings::default()).unwrap();
+    let clip = TweenClip::to(target, Vector3::ONE, 1., TweenSettings::default()).unwrap();
     assert_eq!(
         acacia_tween::engine::clip_serialize(&clip),
         Err(TweenError::InvalidComposition)
@@ -121,7 +121,7 @@ fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
 #[test]
 fn channel_target_clip_roundtrips_and_wire_decodes_world_scale_3d() {
     use acacia_tween::{TweenAxis, wire};
-    let source = TweenTarget::<Vec3>::named("position").unwrap();
+    let source = TweenTarget::<Vector3>::named("position").unwrap();
     let clip = TweenClip::to(
         TweenTarget::axis(source, TweenAxis::X).unwrap(),
         5.,
@@ -141,7 +141,7 @@ fn channel_target_clip_roundtrips_and_wire_decodes_world_scale_3d() {
 #[test]
 fn vec2_channel_target_roundtrips_through_wire_codec() {
     use acacia_tween::TweenAxis;
-    let source = TweenTarget::<glam::Vec2>::named("position2d").unwrap();
+    let source = TweenTarget::<acacia_core::Vector2>::named("position2d").unwrap();
     let clip = TweenClip::to(
         TweenTarget::axis(source, TweenAxis::Y).unwrap(),
         5.,

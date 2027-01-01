@@ -548,7 +548,7 @@ fn world_coordinates_follow_a_parent_moved_since_propagation() {
     world.register_component::<Transform2D>("Transform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    let at = |x, y| Transform2D::identity().with_local_position(Vec2::new(x, y));
+    let at = |x, y| Transform2D::identity().with_local_position(Vector2::new(x, y));
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(100, 100), vec![open_def()]);
         let entity = spawn_tilemap(tileset, UVec2::new(4, 4), vec![TileCell2D::EMPTY; 16]);

@@ -3,6 +3,7 @@
 //! `NavMeshObstacle3D` entities affects the carved variant.
 
 use acacia_app::{App, Time};
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
@@ -78,7 +79,7 @@ fn make_test_app() -> App {
 
 fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = Transform3D::identity().with_local_position(pos);
+    let local = Transform3D::identity().with_local_position(pos.to_script());
     let global = acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
@@ -88,10 +89,11 @@ fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle3D) -> acac
 
 fn move_obstacle(app: &mut App, entity: acacia_core::Entity, new_pos: Vec3) {
     if let Some(mut local) = app.world.get_component_mut::<Transform3D>(entity) {
-        local.set_local_position(new_pos);
+        local.set_local_position(new_pos.to_script());
     }
     if let Some(mut global) = app.world.get_component_mut::<WorldTransform3D>(entity) {
-        *global = acacia_ecs::engine::world_transform_3d(new_pos, global.rotation(), global.scale());
+        *global =
+            acacia_ecs::engine::world_transform_3d(new_pos, global.rotation().to_glam(), global.scale().to_glam());
     }
 }
 

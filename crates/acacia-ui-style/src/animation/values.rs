@@ -1,9 +1,8 @@
 //! Animatable value encodings and scalar/vector CSS interpolation rules.
 
-use acacia_core::Color;
+use acacia_core::{Color, Vector2, Vector4};
 use acacia_text::TextDecorationThickness;
 use acacia_value::{Length, LengthUnit, Value};
-use glam::{Vec2, Vec4};
 
 use crate::dimension::Angle;
 use crate::property::registry::{self, UIInterpolation};
@@ -51,7 +50,7 @@ impl Animatable for [f32; 2] {
     fn to_animatable(&self) -> Option<Value> {
         self.iter()
             .all(|length| length.is_finite())
-            .then(|| Value::Vec2(Vec2::new(self[0], self[1])))
+            .then(|| Value::Vec2(Vector2::new(self[0], self[1])))
     }
 
     fn with_animatable(&self, value: &Value) -> Self {
@@ -154,7 +153,7 @@ impl Animatable for Angle {
 
 impl Animatable for Scale {
     fn to_animatable(&self) -> Option<Value> {
-        Some(Value::Vec2(Vec2::new(self.x, self.y)))
+        Some(Value::Vec2(Vector2::new(self.x, self.y)))
     }
 
     fn with_animatable(&self, value: &Value) -> Self {
@@ -343,7 +342,7 @@ pub fn interpolate(target: &AnimationTarget, a: &Value, b: &Value, t: f32) -> Va
 }
 
 pub(super) fn color_to_vec4(c: Color) -> Value {
-    Value::Vec4(Vec4::new(c.r(), c.g(), c.b(), c.a()))
+    Value::Vec4(Vector4::new(c.r(), c.g(), c.b(), c.a()))
 }
 
 pub(super) fn vec4_to_color(value: &Value) -> Option<Color> {
@@ -479,7 +478,7 @@ fn interpolate_scalar_or_length(a: &Value, b: &Value, t: f32) -> Value {
 
 fn pair_to_animatable(x: LengthPercentage, y: LengthPercentage) -> Option<Value> {
     if let (LengthPercentage::Px(px), LengthPercentage::Px(py)) = (x, y) {
-        return Some(Value::Vec2(Vec2::new(px, py)));
+        return Some(Value::Vec2(Vector2::new(px, py)));
     }
     Some(Value::List(vec![x.to_animatable()?, y.to_animatable()?]))
 }
@@ -506,7 +505,7 @@ fn unpack_pair(value: &Value) -> Option<[Value; 2]> {
 
 fn pack_pair(x: Value, y: Value) -> Value {
     if let (Value::Float(vx), Value::Float(vy)) = (&x, &y) {
-        Value::Vec2(Vec2::new(*vx as f32, *vy as f32))
+        Value::Vec2(Vector2::new(*vx as f32, *vy as f32))
     } else {
         Value::List(vec![x, y])
     }

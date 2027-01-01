@@ -4,6 +4,7 @@
 
 use acacia_app::Time;
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, FixedTimestep, Transform3D};
 use acacia_navigation::agent::navigation_delta_secs;
@@ -32,8 +33,8 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
     for (entity, mut agent, mut transform) in agents.iter_mut() {
         let pending_move = agent.state.take_pending_move();
         if pending_move != Vec3::ZERO {
-            let moved = transform.local_position() + pending_move;
-            transform.set_local_position(moved);
+            let moved = transform.local_position().to_glam() + pending_move;
+            transform.set_local_position(moved.to_script());
         }
 
         if agent.on_off_mesh_link || agent.state.has_reached {
@@ -47,8 +48,8 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
             agent.state.velocity = Vec3::new(v.x, agent.state.velocity.y, v.y);
         }
 
-        let advanced = transform.local_position() + agent.state.velocity * dt;
-        transform.set_local_position(advanced);
+        let advanced = transform.local_position().to_glam() + agent.state.velocity * dt;
+        transform.set_local_position(advanced.to_script());
 
         let horizontal = Vec3::new(agent.state.velocity.x, 0.0, agent.state.velocity.z);
         if horizontal.length_squared() > 1e-6 {
@@ -60,15 +61,15 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
                 target_rot
             } else {
                 let current = transform.local_rotation();
-                let angle = angle_between(current, target_rot);
+                let angle = angle_between(current.to_glam(), target_rot);
                 if angle <= max_step {
                     target_rot
                 } else {
                     let t = (max_step / angle).clamp(0.0, 1.0);
-                    current.slerp(target_rot, t)
+                    current.slerp(target_rot.to_script(), t).to_glam()
                 }
             };
-            transform.set_local_rotation(new_rot);
+            transform.set_local_rotation(new_rot.to_script());
         }
     }
 }

@@ -5,7 +5,7 @@
 //! backend is a dev-dependency of this crate only, so acacia-physics2d itself
 //! still never depends on its backend.
 
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics2d::components::WorldId2D;
@@ -56,7 +56,7 @@ fn shape(kind: FfiColliderShapeKind2D) -> FfiColliderShape2D {
         pad2: 0,
         radius: 0.0,
         half_height: 0.0,
-        half_extents: Vec2::ZERO,
+        half_extents: Vector2::ZERO,
     }
 }
 
@@ -176,8 +176,8 @@ fn query_2d_trigger_mode_only_hits_trigger_and_skips_solid() {
             ignore_entity: 0,
         };
         let mut hit = FfiRaycastHit2D {
-            point: Vec2::ZERO,
-            normal: Vec2::ZERO,
+            point: Vector2::ZERO,
+            normal: Vector2::ZERO,
             distance: 0.0,
             _padding: 0,
             entity: 0,
@@ -255,7 +255,7 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
             ),
             (
                 FfiColliderShape2D {
-                    half_extents: Vec2::splat(0.5),
+                    half_extents: Vector2::splat(0.5),
                     ..shape(FfiColliderShapeKind2D::BOX)
                 },
                 &[],
@@ -277,8 +277,8 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
         for (data, points, push_from) in cases {
             let count = i32::try_from(points.len()).expect("the points fit an i32 count");
             let mut hit = FfiRaycastHit2D {
-                point: Vec2::ZERO,
-                normal: Vec2::ZERO,
+                point: Vector2::ZERO,
+                normal: Vector2::ZERO,
                 distance: 0.0,
                 _padding: 0,
                 entity: 0,
@@ -324,12 +324,12 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
         }
 
         let bad_shape = FfiColliderShape2D {
-            half_extents: Vec2::splat(0.5),
+            half_extents: Vector2::splat(0.5),
             ..shape(FfiColliderShapeKind2D(9))
         };
         let mut hit = FfiRaycastHit2D {
-            point: Vec2::ZERO,
-            normal: Vec2::ZERO,
+            point: Vector2::ZERO,
+            normal: Vector2::ZERO,
             distance: 0.0,
             _padding: 0,
             entity: 0,
@@ -415,8 +415,8 @@ fn query_2d_boxcast_orders_half_extents_before_angle() {
             ignore_entity: 0,
         };
         let mut unrotated_hit = FfiRaycastHit2D {
-            point: Vec2::ZERO,
-            normal: Vec2::ZERO,
+            point: Vector2::ZERO,
+            normal: Vector2::ZERO,
             distance: 0.0,
             _padding: 0,
             entity: 0,
@@ -435,8 +435,8 @@ fn query_2d_boxcast_orders_half_extents_before_angle() {
         assert_eq!(Entity::from(FfiEntity(unrotated_hit.entity)), wall);
 
         let mut rotated_hit = FfiRaycastHit2D {
-            point: Vec2::ZERO,
-            normal: Vec2::ZERO,
+            point: Vector2::ZERO,
+            normal: Vector2::ZERO,
             distance: 0.0,
             _padding: 0,
             entity: 0,

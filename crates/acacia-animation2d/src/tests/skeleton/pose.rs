@@ -297,8 +297,8 @@ fn pose_composes_bone_transforms_with_ecs_transform2d_and_preserves_y_flip() {
     pose.evaluate_world_transforms(&skeleton);
 
     let local_entity = Transform2D::identity()
-        .with_local_position(Vec2::new(100.0, 200.0))
-        .with_local_scale(Vec2::new(2.0, -2.0));
+        .with_local_position(Vector2::new(100.0, 200.0))
+        .with_local_scale(Vector2::new(2.0, -2.0));
     let world_entity: WorldTransform2D = local_entity.to_world();
 
     let from_local = pose.bone_world_affine_from_local(1, &local_entity).unwrap();

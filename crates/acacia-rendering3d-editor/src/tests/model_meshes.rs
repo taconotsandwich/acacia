@@ -1,9 +1,10 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Vector3};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_render3d::components::MaterialId;
-use glam::{Quat, Vec3};
+use glam::Quat;
 
 fn mesh_world() -> World {
     let mut world = World::new();
@@ -33,9 +34,9 @@ fn a_mesh_node_reads_its_mesh_material_transform_and_shadows() {
     assert_eq!(read(&world, entity), Err("has no 3D transform"));
 
     let transform = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(1.0, 2.0, 3.0))
-        .with_local_rotation(Quat::from_rotation_y(0.5))
-        .with_local_scale(Vec3::splat(2.0))
+        .with_local_position(Vector3::new(1.0, 2.0, 3.0))
+        .with_local_rotation(Quat::from_rotation_y(0.5).to_script())
+        .with_local_scale(Vector3::splat(2.0))
         .to_world();
     world.add_component(entity, transform);
     assert_eq!(

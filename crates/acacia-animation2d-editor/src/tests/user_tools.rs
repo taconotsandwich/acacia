@@ -10,6 +10,7 @@
 //!    commits key edits and Bezier handles, and scrubbing updates
 //!    `SkeletalClipPreview2D`.
 
+use acacia_core::{Entity, Vector2};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f32::consts::FRAC_PI_2;
@@ -19,7 +20,6 @@ use std::time::{Duration, Instant};
 
 use acacia_animation2d::skeleton::{ResolvedAttachment2D, SkeletonPose2D, VertexVertices2D};
 use acacia_animation2d::tracks::evaluate_bezier_2d;
-use acacia_core::Entity;
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_editor::host::EditorHost;
 use acacia_editor::project::{EditorProjectError, create_unimported_project_asset, import_project_asset};
@@ -551,8 +551,8 @@ fn user_selects_bone_attachment_brush_and_modes_in_window_to_drive_viewport_over
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     let entity = world.spawn();
     let node_tf = Transform2D::identity()
-        .with_local_position(Vec2::new(100.0, 50.0))
-        .with_local_scale(Vec2::splat(2.0));
+        .with_local_position(Vector2::new(100.0, 50.0))
+        .with_local_scale(Vector2::splat(2.0));
     world.add_component(entity, node_tf);
     world.propagate_transforms_2d();
     let mut entity_to_node = std::collections::HashMap::new();

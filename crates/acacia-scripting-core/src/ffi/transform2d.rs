@@ -2,6 +2,7 @@
 //!
 //! All rotation values are in **radians** in both Rust and C#.
 
+use acacia_core::engine::{ToGlam, ToScript};
 pub mod local;
 pub mod world;
 
@@ -49,13 +50,13 @@ impl TransformOverlayOps for Transform2dOps {
 
     fn apply_pending(local: &mut Transform2D, pending: &PendingTransform2D) {
         if let Some(p) = pending.position {
-            local.set_local_position(p);
+            local.set_local_position(p.to_script());
         }
         if let Some(r) = pending.rotation {
             local.set_local_rotation(r);
         }
         if let Some(s) = pending.scale {
-            local.set_local_scale(s);
+            local.set_local_scale(s.to_script());
         }
     }
 
@@ -73,25 +74,25 @@ impl TransformOverlayOps for Transform2dOps {
 
     fn local_to_ffi(local: Transform2D) -> FfiTransform2D {
         FfiTransform2D {
-            position: ffi_vec2(local.local_position()),
+            position: ffi_vec2(local.local_position().to_glam()),
             rotation: local.local_rotation(),
-            scale: ffi_vec2(local.local_scale()),
+            scale: ffi_vec2(local.local_scale().to_glam()),
         }
     }
 
     fn global_to_ffi(global: WorldTransform2D) -> FfiTransform2D {
         FfiTransform2D {
-            position: ffi_vec2(global.position()),
+            position: ffi_vec2(global.position().to_glam()),
             rotation: global.rotation(),
-            scale: ffi_vec2(global.scale()),
+            scale: ffi_vec2(global.scale().to_glam()),
         }
     }
 
     fn local_from_ffi(ffi: FfiTransform2D) -> Transform2D {
         Transform2D::identity()
-            .with_local_position(vec2_from_ffi(ffi.position))
+            .with_local_position(vec2_from_ffi(ffi.position).to_script())
             .with_local_rotation(ffi.rotation)
-            .with_local_scale(vec2_from_ffi(ffi.scale))
+            .with_local_scale(vec2_from_ffi(ffi.scale).to_script())
     }
 
     fn overlay_record_transform(entity: Entity, ffi: FfiTransform2D) {

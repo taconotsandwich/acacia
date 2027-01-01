@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics3d::engine::resolve_query_filter_3d;
@@ -46,8 +47,8 @@ fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<Phys
 impl From<PhysicsHit3D> for FfiRaycastHitFfi {
     fn from(hit: PhysicsHit3D) -> Self {
         Self {
-            point: hit.point,
-            normal: hit.normal,
+            point: hit.point.to_script(),
+            normal: hit.normal.to_script(),
             distance: hit.distance,
             entity: FfiEntity::from(hit.entity).0,
         }

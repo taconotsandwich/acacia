@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use acacia_physics3d::{Collider3D, ColliderShape3D};
 use glam::Vec3;
 
@@ -20,7 +21,7 @@ fn at(app: &mut App, entity: acacia_core::Entity, height: f32) {
     app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, height, 0.0))
+            .with_local_position(Vector3::new(0.0, height, 0.0))
             .to_world(),
     );
 }

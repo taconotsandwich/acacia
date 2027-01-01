@@ -4,6 +4,7 @@
 //! captured from.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, World, WorldTransform3D};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_render::CurrentRenderCamera;
@@ -160,7 +161,7 @@ pub(crate) fn atmosphere_light_slots(world: &World, pre_exposure: f32) -> [Optio
             AtmosphereLight::Secondary => &mut slots[1],
         };
         // The light travels along its +Z.
-        let direction = -(transform.rotation() * Vec3::Z).normalize();
+        let direction = -(transform.rotation().to_glam() * Vec3::Z).normalize();
         let color = acacia_light3d::engine::linear_light_color(
             light.color(),
             light.use_color_temperature(),

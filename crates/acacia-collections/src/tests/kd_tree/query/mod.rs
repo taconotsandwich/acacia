@@ -1,27 +1,27 @@
 use super::*;
 use crate::kd_tree::{KdTree3D, NearestResult3D};
-use glam::Vec3;
+use acacia_core::Vector3;
 
 fn small_tree() -> KdTree3D<u32> {
     KdTree3D::build([
-        (Vec3::new(0.0, 0.0, 0.0), 0u32),
-        (Vec3::new(1.0, 0.0, 0.0), 1),
-        (Vec3::new(0.0, 1.0, 0.0), 2),
-        (Vec3::new(0.0, 0.0, 1.0), 3),
-        (Vec3::new(5.0, 5.0, 5.0), 4),
+        (Vector3::new(0.0, 0.0, 0.0), 0u32),
+        (Vector3::new(1.0, 0.0, 0.0), 1),
+        (Vector3::new(0.0, 1.0, 0.0), 2),
+        (Vector3::new(0.0, 0.0, 1.0), 3),
+        (Vector3::new(5.0, 5.0, 5.0), 4),
     ])
 }
 
 #[test]
 fn k_zero_returns_empty() {
     let tree = small_tree();
-    assert!(tree.k_nearest(Vec3::ZERO, 0).next().is_none());
+    assert!(tree.k_nearest(Vector3::ZERO, 0).next().is_none());
 }
 
 #[test]
 fn k_nearest_orders_ascending() {
     let tree = small_tree();
-    let r: Vec<_> = tree.k_nearest(Vec3::ZERO, 3).collect();
+    let r: Vec<_> = tree.k_nearest(Vector3::ZERO, 3).collect();
     assert_eq!(r.len(), 3);
     let d: Vec<f32> = r.iter().map(|x| x.distance_sq).collect();
     assert!(d[0] <= d[1] && d[1] <= d[2]);
@@ -30,11 +30,11 @@ fn k_nearest_orders_ascending() {
 
 #[test]
 fn within_radius_zero_returns_only_query_position() {
-    let p = Vec3::new(2.0, 3.0, 4.0);
+    let p = Vector3::new(2.0, 3.0, 4.0);
     let tree = KdTree3D::build([
         (p, 1u32),
-        (Vec3::new(2.0, 3.0, 4.001), 2),
-        (Vec3::new(0.0, 0.0, 0.0), 3),
+        (Vector3::new(2.0, 3.0, 4.001), 2),
+        (Vector3::new(0.0, 0.0, 0.0), 3),
     ]);
     let mut out = Vec::new();
     let n = tree.within_radius_into(p, 0.0, &mut out);
@@ -47,11 +47,11 @@ fn within_radius_into_is_append_mode() {
     let tree = small_tree();
     let stash = NearestResult3D {
         value: &99u32,
-        position: Vec3::ZERO,
+        position: Vector3::ZERO,
         distance_sq: 0.0,
     };
     let mut out = vec![stash.clone()];
-    let n = tree.within_radius_into(Vec3::ZERO, 0.5, &mut out);
+    let n = tree.within_radius_into(Vector3::ZERO, 0.5, &mut out);
     assert_eq!(n, 1);
     assert_eq!(out.len(), 2);
     assert_eq!(*out[0].value, 99);
@@ -61,7 +61,7 @@ fn within_radius_into_is_append_mode() {
 #[test]
 fn within_radius_iter_collects_all_within() {
     let tree = small_tree();
-    let mut vals: Vec<u32> = tree.within_radius(Vec3::ZERO, 1.01).map(|r| *r.value).collect();
+    let mut vals: Vec<u32> = tree.within_radius(Vector3::ZERO, 1.01).map(|r| *r.value).collect();
     vals.sort();
     assert_eq!(vals, vec![0, 1, 2, 3]);
 }
@@ -69,10 +69,10 @@ fn within_radius_iter_collects_all_within() {
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
-fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vec3> {
+fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vector3> {
     (0..n)
         .map(|_| {
-            Vec3::new(
+            Vector3::new(
                 rng.random_range(-range..range),
                 rng.random_range(-range..range),
                 rng.random_range(-range..range),
@@ -81,7 +81,7 @@ fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vec3> {
         .collect()
 }
 
-fn brute_force_nearest(points: &[Vec3], query: Vec3) -> (usize, f32) {
+fn brute_force_nearest(points: &[Vector3], query: Vector3) -> (usize, f32) {
     let mut best = (0usize, f32::INFINITY);
     for (i, p) in points.iter().enumerate() {
         let d = (*p - query).length_squared();

@@ -1,4 +1,4 @@
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::sync::Arc;
@@ -245,7 +245,7 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
         Quat::from_rotation_y(std::f32::consts::PI),
         Vec3::ONE,
     );
-    let view_pos_z = view_params_from_frustum(&cam.frustum(&tf_pos_z), tf_pos_z.position(), 1);
+    let view_pos_z = view_params_from_frustum(&cam.frustum(&tf_pos_z), tf_pos_z.position().to_glam(), 1);
     assert!(sphere_outside_frustum(
         [0.0, 50.0, 0.0],
         1.0,
@@ -258,7 +258,7 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
     assert_eq!(order_pos_z, vec![30, 10, 40, 20, 50]);
 
     let tf_neg_z = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -10.0), Quat::IDENTITY, Vec3::ONE);
-    let view_neg_z = view_params_from_frustum(&cam.frustum(&tf_neg_z), tf_neg_z.position(), 1);
+    let view_neg_z = view_params_from_frustum(&cam.frustum(&tf_neg_z), tf_neg_z.position().to_glam(), 1);
     let order_neg_z: Vec<u32> = cpu_cull_and_sort_candidates(&plan.candidates, &instances, &view_neg_z)
         .into_iter()
         .map(|idx| plan.candidates[idx].entity_index)
@@ -270,7 +270,7 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
         Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
         Vec3::ONE,
     );
-    let view_pos_x = view_params_from_frustum(&cam.frustum(&tf_pos_x), tf_pos_x.position(), 1);
+    let view_pos_x = view_params_from_frustum(&cam.frustum(&tf_pos_x), tf_pos_x.position().to_glam(), 1);
     let order_pos_x: Vec<u32> = cpu_cull_and_sort_candidates(&plan.candidates, &instances, &view_pos_x)
         .into_iter()
         .map(|idx| plan.candidates[idx].entity_index)

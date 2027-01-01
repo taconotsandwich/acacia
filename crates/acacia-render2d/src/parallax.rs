@@ -400,8 +400,8 @@ fn prepare_parallax_for_camera_2d_inner(world: &mut World, camera: &RenderCamera
     let settings = Render2DSettings::from_world(world);
     let cam_center = camera.transform.position();
     let capture = output_is_capture(world);
-    let viewport = render_viewport_rect_for_output(&camera.camera, cam_center, &screen, &settings, capture);
-    prepare_parallax_at_viewport(world, cam_center, viewport);
+    let viewport = render_viewport_rect_for_output(&camera.camera, cam_center.to_glam(), &screen, &settings, capture);
+    prepare_parallax_at_viewport(world, cam_center.to_glam(), viewport);
 }
 
 pub(crate) fn prepare_parallax_at_viewport(world: &mut World, cam_center: Vec2, viewport: Rect) {
@@ -504,7 +504,7 @@ fn compute_repeating_parallax_offset(
         && let Some(row) = world.query_one::<(&WorldTransform2D, &SpriteRenderer), Active, ()>(entity)
     {
         let (transform, renderer) = row.get();
-        tx_pos = transform.position();
+        tx_pos = transform.position().to_glam();
         let sprite_handle =
             resolve_effective_sprite(sprite_overrides, world, entity).unwrap_or_else(|| renderer.sprite.clone());
         if let Some(sprite) = resolve_sprite_asset(&sprite_handle, asset_server)
@@ -514,7 +514,7 @@ fn compute_repeating_parallax_offset(
                 compose_affine(
                     Vec2::ZERO,
                     transform.rotation(),
-                    transform.scale(),
+                    transform.scale().to_glam(),
                     effective_sprite_size_world(renderer, &sprite),
                 ),
                 effective_pivot(renderer, &sprite),
@@ -524,7 +524,7 @@ fn compute_repeating_parallax_offset(
             sprite_ready = true;
         }
     } else if transform_registered && let Some(row) = world.query_one::<&WorldTransform2D, Active, ()>(entity) {
-        tx_pos = row.get().position();
+        tx_pos = row.get().position().to_glam();
     }
 
     let mut m = [0.0_f64; 2];

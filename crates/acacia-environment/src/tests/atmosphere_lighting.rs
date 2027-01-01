@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::WorldTransform3D;
 use acacia_light3d::{AtmosphereLight, AtmosphereTransmittance, DirectionalLight3D};
 use acacia_render::CurrentRenderCamera;
@@ -29,10 +30,7 @@ fn scene() -> (World, Entity, Entity) {
     world.add_component(
         light,
         acacia_ecs::Transform3D::identity()
-            .with_local_rotation(Quat::from_rotation_arc(
-                Vec3::Z,
-                -Vec3::new(0.0, 0.05, -1.0).normalize(),
-            ))
+            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -Vec3::new(0.0, 0.05, -1.0).normalize()).to_script())
             .to_world(),
     );
     (world, camera, light)
@@ -52,23 +50,23 @@ fn each_output_receives_its_altitude_and_current_sunlight() {
     let mut camera_wt = world.get_component_mut::<WorldTransform3D>(camera).unwrap();
     *camera_wt = acacia_ecs::engine::world_transform_3d(
         Vec3::new(camera_wt.position().x, 20_000.0, camera_wt.position().z),
-        camera_wt.rotation(),
-        camera_wt.scale(),
+        camera_wt.rotation().to_glam(),
+        camera_wt.scale().to_glam(),
     );
     let high = primary(&mut world);
     assert!(high.cmpgt(ground).all());
     let mut camera_wt = world.get_component_mut::<WorldTransform3D>(camera).unwrap();
     *camera_wt = acacia_ecs::engine::world_transform_3d(
         Vec3::new(camera_wt.position().x, 0.0, camera_wt.position().z),
-        camera_wt.rotation(),
-        camera_wt.scale(),
+        camera_wt.rotation().to_glam(),
+        camera_wt.scale().to_glam(),
     );
     assert_eq!(primary(&mut world), ground);
     let mut light_wt = world.get_component_mut::<WorldTransform3D>(light).unwrap();
     *light_wt = acacia_ecs::engine::world_transform_3d(
-        light_wt.position(),
+        light_wt.position().to_glam(),
         Quat::from_rotation_arc(Vec3::Z, Vec3::Y),
-        light_wt.scale(),
+        light_wt.scale().to_glam(),
     );
     assert_eq!(primary(&mut world), Vec3::ZERO);
 }
@@ -88,8 +86,7 @@ fn missing_atmosphere_or_camera_clears_the_previous_outputs_tint() {
 #[test]
 fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     use crate::atmosphere_zone::AtmosphereOverride;
-    use acacia_core::AssetId;
-    use acacia_core::SettingOverride;
+    use acacia_core::{AssetId, SettingOverride};
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
     use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_3d};

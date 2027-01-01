@@ -690,14 +690,14 @@ impl SkeletonPose2D {
     /// [`WorldTransform2D`].
     #[cfg(feature = "render")]
     pub fn bone_world_affine_in_entity(&self, bone_index: u16, entity_world: &WorldTransform2D) -> Option<Affine2> {
-        Some(entity_world.affine() * self.bone_world_affine(bone_index)?)
+        Some(entity_world.to_matrix().to_glam() * self.bone_world_affine(bone_index)?)
     }
 
     /// Composes `bone_index`'s skeleton-space [`Affine2`] with an entity's
     /// local [`Transform2D`].
     #[cfg(feature = "render")]
     pub fn bone_world_affine_from_local(&self, bone_index: u16, entity_local: &Transform2D) -> Option<Affine2> {
-        Some(entity_local.affine() * self.bone_world_affine(bone_index)?)
+        Some(entity_local.to_matrix().to_glam() * self.bone_world_affine(bone_index)?)
     }
 
     /// Decomposes `bone_index`'s world transform under `entity_world` into a

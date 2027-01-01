@@ -2,6 +2,7 @@
 //! they draw on.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, IncludeInactive, World, WorldTransform2D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder, keep_world_view_hit,
@@ -40,7 +41,7 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
         // renders beneath them.
         if tilemap_world_hit(
             world_pt,
-            transform.position(),
+            transform.position().to_glam(),
             tilemap,
             &tileset,
             ppu.0.abs().max(f32::EPSILON),

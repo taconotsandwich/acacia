@@ -298,7 +298,7 @@ fn world_view_guides_2d_picking_bounds_and_trait_delegates() {
     let node_entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
         node_entity,
-        Transform2D::identity().with_local_position(Vec2::new(4.0, 6.0)),
+        Transform2D::identity().with_local_position(Vector2::new(4.0, 6.0)),
     );
     renderer.entity_to_node.insert(node_entity, "node-2d".into());
     assert!(renderer.frame_node_bounds("node-2d", Vec3::new(2.0, 0.0, 0.0), Vec3::ONE));

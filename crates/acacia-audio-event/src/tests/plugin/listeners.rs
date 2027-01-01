@@ -7,6 +7,7 @@ use acacia_audio_spatial::AudioListener2D;
 use acacia_audio_spatial::AudioListener3D;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
+use acacia_core::engine::ToScript;
 
 fn state(capacity: usize) -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(capacity);
@@ -153,7 +154,7 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
         app.world.add_component(
             entity,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(glam::Vec3::X * x)
+                .with_local_position((glam::Vec3::X * x).to_script())
                 .to_world(),
         );
     }
@@ -168,7 +169,7 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     app.world.add_component(
         c,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(glam::Vec2::X * 3.0)
+            .with_local_position((glam::Vec2::X * 3.0).to_script())
             .to_world(),
     );
     app.run_once();

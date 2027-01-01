@@ -1,5 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_core::Color;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Entity, Phase, WorldTransform3D};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
@@ -94,8 +95,8 @@ fn area_light(
     extra: [u32; 4],
 ) -> GpuLight3D {
     let pos = transform.position();
-    let normal = transform.rotation() * Vec3::Z;
-    let axis_x = transform.rotation() * Vec3::X * half_extents.x;
+    let normal = transform.rotation().to_glam() * Vec3::Z;
+    let axis_x = transform.rotation().to_glam() * Vec3::X * half_extents.x;
     GpuLight3D {
         position_range: [pos.x, pos.y, pos.z, range],
         direction_type: [normal.x, normal.y, normal.z, light_type],
@@ -160,7 +161,7 @@ pub fn prepare_lights(
             break;
         }
         // Forward direction is +Z in local space, rotated by the entity's rotation
-        let direction = transform.rotation() * Vec3::Z;
+        let direction = transform.rotation().to_glam() * Vec3::Z;
         lights.push(with_shadow(
             entity,
             lights.len() as u32,
@@ -234,7 +235,7 @@ pub fn prepare_lights(
             break;
         }
         let pos = transform.position();
-        let direction = transform.rotation() * Vec3::Z;
+        let direction = transform.rotation().to_glam() * Vec3::Z;
         lights.push(with_shadow(
             entity,
             lights.len() as u32,

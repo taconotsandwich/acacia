@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::mem::size_of;
 use std::sync::Arc;
 
@@ -314,7 +315,7 @@ pub(super) fn cpu_reference_order(
             {
                 return None;
             }
-            let delta = item.pos - transform.position();
+            let delta = item.pos - transform.position().to_glam();
             let dist_sq = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
             Some((item, dist_sq))
         })

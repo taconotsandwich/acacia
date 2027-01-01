@@ -1,7 +1,7 @@
 use super::*;
 use crate::atmosphere_luts::GpuSkyLight;
 use acacia_core::Color;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_render::{CameraSourceKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
 
 fn frame(index: u64) -> CloudFrame {
@@ -570,7 +570,7 @@ fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
     world.add_component(
         light_entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun_dir))
+            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun_dir).to_script())
             .to_world(),
     );
 

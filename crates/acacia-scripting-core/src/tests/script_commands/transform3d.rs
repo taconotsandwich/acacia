@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 
 #[test]
 fn flush_set_transform() {
@@ -22,7 +24,7 @@ fn flush_set_transform() {
     let lt = world.get_component::<Transform3D>(entity);
     assert!(lt.is_some(), "Transform3D must exist after flush");
     let lt = lt.unwrap();
-    assert_eq!(lt.local_position(), glam::Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(lt.local_position(), Vector3::new(1.0, 2.0, 3.0));
 }
 
 // A test-local marker mirroring NodeDimension's wire codes, read back by an
@@ -151,9 +153,9 @@ fn flush_set_position() {
     let entity = world.spawn();
 
     let original = Transform3D::identity()
-        .with_local_position(glam::Vec3::ZERO)
-        .with_local_rotation(glam::Quat::from_rotation_y(1.0))
-        .with_local_scale(glam::Vec3::new(2.0, 2.0, 2.0));
+        .with_local_position(Vector3::ZERO)
+        .with_local_rotation(glam::Quat::from_rotation_y(1.0).to_script())
+        .with_local_scale(Vector3::new(2.0, 2.0, 2.0));
     world.add_component(entity, original);
 
     push_command(CoreCommand::SetPosition {
@@ -163,12 +165,8 @@ fn flush_set_position() {
     flush_core_commands(&mut world);
 
     let lt = world.get_component::<Transform3D>(entity).unwrap();
-    assert_eq!(lt.local_position(), glam::Vec3::new(5.0, 6.0, 7.0));
-    assert_eq!(
-        lt.local_scale(),
-        glam::Vec3::new(2.0, 2.0, 2.0),
-        "scale must be unchanged"
-    );
+    assert_eq!(lt.local_position(), Vector3::new(5.0, 6.0, 7.0));
+    assert_eq!(lt.local_scale(), Vector3::new(2.0, 2.0, 2.0), "scale must be unchanged");
 }
 
 fn posed_world() -> World {
@@ -190,6 +188,7 @@ fn world_position(world: &World, entity: Entity) -> Vec3 {
         .get_component::<acacia_ecs::transform3d::WorldTransform3D>(entity)
         .expect("a propagated world pose")
         .position()
+        .to_glam()
 }
 
 #[test]
@@ -200,14 +199,14 @@ fn flush_reparent_keeping_world_pose_keeps_the_world_position() {
         &mut world,
         parent,
         Transform3D::identity()
-            .with_local_position(Vec3::new(10.0, 0.0, 0.0))
-            .with_local_scale(Vec3::splat(2.0)),
+            .with_local_position(Vector3::new(10.0, 0.0, 0.0))
+            .with_local_scale(Vector3::splat(2.0)),
     );
     let child = world.spawn();
     add_pose(
         &mut world,
         child,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 2.0, 3.0)),
     );
     world.propagate_transforms_3d();
 
@@ -222,7 +221,7 @@ fn flush_reparent_keeping_world_pose_keeps_the_world_position() {
         Some(parent)
     );
     let local = world.get_component::<Transform3D>(child).expect("local pose");
-    assert!((local.local_position() - Vec3::new(-4.5, 1.0, 1.5)).length() < 1e-5);
+    assert!((local.local_position().to_glam() - Vec3::new(-4.5, 1.0, 1.5)).length() < 1e-5);
     assert!((world_position(&world, child) - Vec3::new(1.0, 2.0, 3.0)).length() < 1e-5);
 }
 
@@ -233,13 +232,13 @@ fn flush_reparent_keeping_world_pose_to_no_parent_makes_the_world_pose_local() {
     add_pose(
         &mut world,
         parent,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 5.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 5.0, 0.0)),
     );
     let child = world.spawn();
     add_pose(
         &mut world,
         child,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 0.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 0.0, 0.0)),
     );
     world.set_parent(child, parent);
     world.propagate_transforms_3d();
@@ -249,7 +248,7 @@ fn flush_reparent_keeping_world_pose_to_no_parent_makes_the_world_pose_local() {
 
     assert!(world.get_component::<acacia_ecs::hierarchy::Parent>(child).is_none());
     let local = world.get_component::<Transform3D>(child).expect("local pose");
-    assert!((local.local_position() - Vec3::new(1.0, 5.0, 0.0)).length() < 1e-5);
+    assert!((local.local_position().to_glam() - Vec3::new(1.0, 5.0, 0.0)).length() < 1e-5);
 }
 
 #[test]
@@ -276,8 +275,8 @@ fn flush_teleport_transform_sets_the_local_pose() {
     let entity = world.spawn();
     add_pose(&mut world, entity, Transform3D::identity());
     let pose = Transform3D::identity()
-        .with_local_position(Vec3::new(4.0, 5.0, 6.0))
-        .with_local_rotation(Quat::from_rotation_y(0.5));
+        .with_local_position(Vector3::new(4.0, 5.0, 6.0))
+        .with_local_rotation(Quat::from_rotation_y(0.5).to_script());
 
     push_command(CoreCommand::TeleportTransform {
         entity,

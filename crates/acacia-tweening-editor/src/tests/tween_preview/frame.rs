@@ -1,13 +1,12 @@
 use super::*;
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Phase, Resource, Transform3D, WorldTransform3D};
 use acacia_tween::{TweenPlugin, TweenTarget};
-use glam::Vec3;
 
 #[derive(Default)]
 struct Observations {
-    updates: Vec<Vec3>,
-    renders: Vec<Vec3>,
+    updates: Vec<Vector3>,
+    renders: Vec<Vector3>,
     ends: usize,
 }
 impl Resource for Observations {}
@@ -39,8 +38,8 @@ fn fixture() -> (App, Entity, TweenFramePreview) {
         world.resource_mut::<Observations>().ends += 1;
     });
     let clip = TweenClip::to(
-        TweenTarget::<Vec3>::named("position").unwrap(),
-        Vec3::new(10., 0., 0.),
+        TweenTarget::<Vector3>::named("position").unwrap(),
+        Vector3::new(10., 0., 0.),
         1.,
         Default::default(),
     )
@@ -49,8 +48,8 @@ fn fixture() -> (App, Entity, TweenFramePreview) {
     .unwrap()
     .append(
         TweenClip::to(
-            TweenTarget::<Vec3>::named("position").unwrap(),
-            Vec3::ZERO,
+            TweenTarget::<Vector3>::named("position").unwrap(),
+            Vector3::ZERO,
             1.,
             Default::default(),
         )
@@ -72,22 +71,25 @@ fn native_sample_is_visible_during_render_and_restored_before_next_update() {
         preview.render(&mut app).unwrap();
         assert_eq!(
             app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
-            Vec3::ZERO
+            Vector3::ZERO
         );
         assert_eq!(
             app.world.get_component::<WorldTransform3D>(entity).unwrap().position(),
-            Vec3::ZERO
+            Vector3::ZERO
         );
     }
-    assert_eq!(app.world.resource::<Observations>().updates, [Vec3::ZERO; 3]);
-    assert_eq!(app.world.resource::<Observations>().renders, [Vec3::new(5., 0., 0.); 3]);
+    assert_eq!(app.world.resource::<Observations>().updates, [Vector3::ZERO; 3]);
+    assert_eq!(
+        app.world.resource::<Observations>().renders,
+        [Vector3::new(5., 0., 0.); 3]
+    );
     assert_eq!(app.world.resource::<Observations>().ends, 3);
     let report = TweenPlugin::drain_callbacks(&mut app.world);
     assert_eq!(report.invoked, 0);
     app.update();
     assert_eq!(
         *app.world.resource::<Observations>().renders.last().unwrap(),
-        Vec3::ZERO
+        Vector3::ZERO
     );
 }
 
@@ -99,7 +101,7 @@ fn render_panic_restores_original_values_before_reporting_failure() {
     assert!(matches!(error, TweenFrameError::Engine(TickPanic { message }) if message == "render failed"));
     assert_eq!(
         app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
-        Vec3::ZERO
+        Vector3::ZERO
     );
 }
 
@@ -117,6 +119,6 @@ fn invalid_new_sample_does_not_change_world() {
     assert!(TweenFramePreview::new(&mut app.world, preview.clip, preview.bindings, f64::NAN).is_err());
     assert_eq!(
         app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
-        Vec3::ZERO
+        Vector3::ZERO
     );
 }

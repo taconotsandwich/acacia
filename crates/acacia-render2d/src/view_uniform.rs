@@ -7,6 +7,7 @@
 //! camera's world position + zoom + screen size.
 
 use acacia_core::Resource;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
@@ -120,8 +121,13 @@ pub(crate) fn sprite_view_data_for_output(
     target_texture: Option<u64>,
     capture: bool,
 ) -> (CurrentRenderView, ViewUniform) {
-    let proj_data =
-        resolve_camera_2d_projection_for_output(&camera.camera, camera.transform.position(), screen, settings, capture);
+    let proj_data = resolve_camera_2d_projection_for_output(
+        &camera.camera,
+        camera.transform.position().to_glam(),
+        screen,
+        settings,
+        capture,
+    );
     let view_projection = view_projection_from_resolved(&proj_data);
     (
         CurrentRenderView::new(

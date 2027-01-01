@@ -185,9 +185,9 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     world.add_component(
         target_disabled,
         Transform3D::identity()
-            .with_local_position(Vec3::new(6.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(6.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(
         target_disabled,
@@ -216,9 +216,9 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     world.add_component(
         target_unready,
         Transform3D::identity()
-            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(5.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(
         target_unready,
@@ -296,15 +296,15 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
 
     assert_eq!(
         world.get_component::<Transform3D>(target_a).unwrap().local_position(),
-        Vec3::new(15.0, 0.0, 0.0)
+        Vector3::new(15.0, 0.0, 0.0)
     );
     assert_eq!(
         world.get_component::<Transform3D>(target_a).unwrap().local_scale(),
-        Vec3::splat(3.0)
+        Vector3::splat(3.0)
     );
     assert_eq!(
         world.get_component::<Transform3D>(target_b).unwrap().local_position(),
-        Vec3::new(20.0, 0.0, 0.0)
+        Vector3::new(20.0, 0.0, 0.0)
     );
     assert_eq!(
         world
@@ -331,11 +331,11 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     assert_mat4_approx_eq(target_b_model * target_b_skin, Mat4::from_translation(Vec3::Y));
     assert_eq!(
         world.get_component::<Transform3D>(target_unready).unwrap().local_position(),
-        Vec3::new(5.0, 0.0, 0.0)
+        Vector3::new(5.0, 0.0, 0.0)
     );
     assert_eq!(
         world.get_component::<Transform3D>(target_disabled).unwrap().local_position(),
-        Vec3::new(6.0, 0.0, 0.0)
+        Vector3::new(6.0, 0.0, 0.0)
     );
     assert!(
         world

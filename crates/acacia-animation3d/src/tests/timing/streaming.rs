@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use super::*;
@@ -40,7 +41,7 @@ pub(super) fn simulation(app: &App, entity: Entity) -> (Vec3, Quat, Vec<u8>) {
     runtime.previous_previous_output_pose = None;
     runtime.channel_fade_poses.clear();
     let state = animator.capture_state().unwrap().to_bytes().unwrap();
-    (root.local_position(), root.local_rotation(), state)
+    (root.local_position().to_glam(), root.local_rotation().to_glam(), state)
 }
 
 pub(super) fn visible(app: &App, entity: Entity) -> (Vec<BoneTransform>, Vec<(String, f32)>) {

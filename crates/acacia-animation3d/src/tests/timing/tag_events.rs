@@ -1,10 +1,10 @@
+use acacia_core::{Vector2, Vector3};
 use std::collections::HashMap;
 
 use acacia_events::{
     ArenaReader, EventDraft, EventDrainQuery, EventId, EventPhase, FfiEngineEvent, MAX_FRAME_ARENA_BYTES,
 };
 use acacia_value::Value;
-use glam::Vec2;
 
 use super::*;
 
@@ -32,7 +32,7 @@ fn tag_events_encode_supported_payloads_and_reject_unsupported_ones() {
                 ("b_int".into(), Value::Int(-7)),
                 ("c_bool".into(), Value::Bool(true)),
                 ("d_str".into(), Value::String("hi".into())),
-                ("e_vec3".into(), Value::Vec3(Vec3::new(1.0, 2.0, 3.0))),
+                ("e_vec3".into(), Value::Vec3(Vector3::new(1.0, 2.0, 3.0))),
                 ("f_asset".into(), Value::Asset(asset_id)),
             ])),
         ),
@@ -40,7 +40,7 @@ fn tag_events_encode_supported_payloads_and_reject_unsupported_ones() {
             "unsupported".into(),
             0.1,
             0.1,
-            TagPayload::Map(HashMap::from([("v2".into(), Value::Vec2(Vec2::new(1.0, 2.0)))])),
+            TagPayload::Map(HashMap::from([("v2".into(), Value::Vec2(Vector2::new(1.0, 2.0)))])),
         ),
     ];
     assert!(acacia_loader::engine::handle_reload_with(&clip_handle, clip));

@@ -3,6 +3,7 @@
 
 use super::*;
 use acacia_core::Vector2Int;
+use acacia_core::engine::ToGlam;
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 fn hex_tilemap(bounds: RectInt, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {
@@ -36,7 +37,13 @@ fn solid_hexagons_stay_one_polygon_each_at_their_cell_centres() {
     assert_eq!(kids.len(), 4, "hexagons never merge");
     let mut positions: Vec<Vec2> = kids
         .iter()
-        .map(|&kid| world.get_component::<Transform2D>(kid).unwrap().local_position())
+        .map(|&kid| {
+            world
+                .get_component::<Transform2D>(kid)
+                .unwrap()
+                .local_position()
+                .to_glam()
+        })
         .collect();
     positions.sort_by(|a, b| (b.y, a.x).partial_cmp(&(a.y, b.x)).unwrap());
     let expected = [
@@ -92,14 +99,20 @@ fn hexagon_shape_tiles_start_at_their_cell_box_corner() {
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
     // Cell (0, 1) centres at (0.08, -0.12); its box starts half a tile
     // below and left of it.
-    assert_vec2_eq(pos, Vec2::new(0.0, -0.2), "box min corner of cell (0, 1)");
+    assert_vec2_eq(pos.to_glam(), Vec2::new(0.0, -0.2), "box min corner of cell (0, 1)");
 }
 
 /// The local positions of `e`'s collider children, left to right.
 fn collider_positions(world: &World, e: Entity) -> Vec<Vec2> {
     let mut positions: Vec<Vec2> = collider_children(world, e)
         .into_iter()
-        .map(|kid| world.get_component::<Transform2D>(kid).unwrap().local_position())
+        .map(|kid| {
+            world
+                .get_component::<Transform2D>(kid)
+                .unwrap()
+                .local_position()
+                .to_glam()
+        })
         .collect();
     positions.sort_by(|a, b| a.x.total_cmp(&b.x));
     positions

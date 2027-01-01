@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_app::{FrameDemand, Time};
-use acacia_core::{AssetId, AssetState, Entity};
+use acacia_core::{Asset, AssetId, AssetState, Entity, Resource};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_ecs::FixedTimestep;
 #[cfg(feature = "runtime-render")]
@@ -14,12 +14,11 @@ use acacia_loader::{AssetEvent, AssetServer};
 use acacia_render3d::{MeshFilter, SkinnedMeshRenderer};
 use glam::{Mat4, Vec3};
 
-use crate::clip::AnimationClip3D;
 #[cfg(feature = "runtime-render")]
 use crate::components::SkinRef;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::eval::SampledClipRange;
-use crate::graph::node::AnimationGraph3D;
+use crate::graph::node::{AnimationGraph3D, GraphNode};
 use crate::morph::MorphWeights;
 #[cfg(feature = "runtime-render")]
 use crate::morph::{MorphTargetData, MorphTargetRef};
@@ -68,14 +67,12 @@ use super::presentation::AnimationPoseHistory;
 use super::presentation::blend_bone;
 use super::socket_attachments::global_transform_to_mat4;
 use crate::clip::streaming::{BakedClipSegment, ClipSegment};
-use crate::clip::{BoneTrack, RootMotionTrack};
-use crate::graph::node::GraphNode;
+use crate::clip::{AnimationClip3D, BoneTrack, RootMotionTrack};
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use acacia_animation_core::ParameterLayout;
 use acacia_animation_core::{AnimationRestart, FollowOnOptions, PlayStateOptions, StateTarget};
 use acacia_animation_core::{AnimationTag, TagPayload};
 use acacia_app::{App, DefaultPlugins, MinimalPlugins};
-use acacia_core::{Asset, Resource};
 use acacia_ecs::{FrameExecution, IntoSystem, System};
 use acacia_loader::{Handle, TomlCatalog};
 use acacia_node::DescriptorField;
@@ -208,10 +205,16 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
         ),
     );
     let translations = Curve::new(
-        vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X)],
+        vec![
+            CurveKey::new(0.0, acacia_core::Vector3::ZERO),
+            CurveKey::new(1.0, acacia_core::Vector3::UNIT_X),
+        ],
         CurveInterpolation::Linear,
     );
-    let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear);
+    let rotations = Curve::new(
+        vec![CurveKey::new(0.0, acacia_core::Quaternion::IDENTITY)],
+        CurveInterpolation::Linear,
+    );
     let mut clip = AnimationClip3D::new(skeleton.id(), 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {

@@ -1,6 +1,7 @@
 //! 3D ECS collection helpers for the shared navmesh baker.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, Parent, With, World, WorldTransform3D};
 use acacia_navigation::area::NavAreaId;
 use glam::{Affine3A, Quat, Vec3};
@@ -51,7 +52,11 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
     for entity in entities {
         let world_transform = world.get_component::<WorldTransform3D>(entity).map(|wt| *wt);
         let affine = world_transform.map_or(Affine3A::IDENTITY, |wt| {
-            Affine3A::from_scale_rotation_translation(wt.scale(), wt.rotation(), wt.position())
+            Affine3A::from_scale_rotation_translation(
+                wt.scale().to_glam(),
+                wt.rotation().to_glam(),
+                wt.position().to_glam(),
+            )
         });
         if let Some(source) = world.query_one::<&NavMeshSource3D, Active, ()>(entity) {
             let source = source.get();
@@ -75,7 +80,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
             let obstacle = obstacle.get();
             if !obstacle.carve {
                 let (pos, rot, scale) = world_transform.map_or((Vec3::ZERO, Quat::IDENTITY, Vec3::ONE), |wt| {
-                    (wt.position(), wt.rotation(), wt.scale())
+                    (wt.position().to_glam(), wt.rotation().to_glam(), wt.scale().to_glam())
                 });
                 builder.add_obstacle(BakeObstacle {
                     shape: scale_obstacle_shape(&obstacle.shape, scale),
@@ -95,7 +100,9 @@ fn add_entity_area_modifier(world: &World, entity: Entity, builder: &mut NavMesh
         let modifier = modifier.get();
         let (position, rotation) = world
             .get_component::<WorldTransform3D>(entity)
-            .map_or((Vec3::ZERO, Quat::IDENTITY), |wt| (wt.position(), wt.rotation()));
+            .map_or((Vec3::ZERO, Quat::IDENTITY), |wt| {
+                (wt.position().to_glam(), wt.rotation().to_glam())
+            });
         builder.add_area_modifier(BakeAreaModifier {
             area: NavAreaId(modifier.area),
             shape: modifier.shape.clone(),

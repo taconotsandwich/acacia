@@ -10,8 +10,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
-use acacia_core::{AssetId, Resource};
-use glam::Vec4;
+use acacia_core::{AssetId, Resource, Vector4};
 
 use crate::budget::CullingConfig;
 use crate::buffer::TRAIL_SAMPLES;
@@ -83,7 +82,7 @@ pub(crate) struct CompiledEffect {
     /// The parameters the effect declares, in declaration order.
     pub parameters: Arc<[ParameterDecl]>,
     /// Each parameter's default, packed, in declaration order.
-    pub default_parameters: Vec<Vec4>,
+    pub default_parameters: Vec<Vector4>,
     pub lifecycle: CompiledLifecycle,
     pub rate_over_time: CompiledValue<f32>,
     pub rate_over_distance: CompiledValue<f32>,
@@ -150,14 +149,14 @@ impl CompiledEffect {
             size: CompiledValue::compile(&init.size, &mut luts, params, 1.0),
             rotation: CompiledValue::compile(&init.rotation, &mut luts, params, 0.0),
             angular_velocity: CompiledValue::compile(&init.angular_velocity, &mut luts, params, 0.0),
-            color: CompiledColor::compile(&init.color, &mut luts, params, Vec4::ONE),
+            color: CompiledColor::compile(&init.color, &mut luts, params, Vector4::ONE),
         };
         let ops = CompiledOps::compile(&effect.modifiers, &mut luts, params);
         let trail = &effect.render.trail;
         let trail_width = CompiledValue::compile(&trail.width, &mut luts, params, 1.0);
         let trail_interval = sanitized(trail.lifetime, 0.0).max(0.0) / (TRAIL_SAMPLES - 1) as f32;
         let layout = BufferLayout {
-            color: initial.color.as_constant() != Some(Vec4::ONE) || ops.any(|op| matches!(op, Op::Color { .. })),
+            color: initial.color.as_constant() != Some(Vector4::ONE) || ops.any(|op| matches!(op, Op::Color { .. })),
             size: initial.size.as_constant() != Some(1.0) || ops.any(|op| matches!(op, Op::Size { .. })),
             rotation: initial.rotation.as_constant() != Some(0.0)
                 || initial.angular_velocity.as_constant() != Some(0.0)

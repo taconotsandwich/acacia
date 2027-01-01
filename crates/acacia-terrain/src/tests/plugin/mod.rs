@@ -1,5 +1,6 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Quaternion, Vector3};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::{AssetLoaderPlugin, Handle};
 use glam::UVec2;
@@ -73,9 +74,9 @@ fn spawn_source(app: &mut App, position: Vec3, enabled: bool) {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(glam::Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
 }

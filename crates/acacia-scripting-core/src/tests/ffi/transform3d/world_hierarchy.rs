@@ -1,6 +1,6 @@
 // ---- Ancestor-chain helpers (cross-entity same-frame visibility) ----
 
-fn set_transform_full(entity: FfiEntity, position: Vec3, rotation: Quat, scale: Vec3) {
+fn set_transform_full(entity: FfiEntity, position: Vector3, rotation: Quaternion, scale: Vector3) {
     set_transform(
         entity,
         FfiTransform3D {
@@ -46,23 +46,23 @@ fn grandparent_chain_multi_level_writes_compose() {
         &mut world,
         gp,
         Transform3D::identity()
-            .with_local_position(Vec3::new(2.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(2.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     let child = spawn_under(
         &mut world,
         parent,
         Transform3D::identity()
-            .with_local_position(Vec3::new(3.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(3.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.propagate_transforms_3d();
     // Sanity: start-of-phase child world = 0 + 2 + 3 = 5.
     assert_vec3_eq(
         world.get_component::<WorldTransform3D>(child).unwrap().position(),
-        Vec3::new(5.0, 0.0, 0.0),
+        Vector3::new(5.0, 0.0, 0.0),
         "start-of-phase child world",
     );
 
@@ -79,7 +79,7 @@ fn grandparent_chain_multi_level_writes_compose() {
         set_position(gp_ffi, 10.0, 0.0, 0.0);
         assert_vec3_eq(
             get_global_position(child_ffi),
-            Vec3::new(15.0, 0.0, 0.0),
+            Vector3::new(15.0, 0.0, 0.0),
             "grandparent move alone must reach the grandchild",
         );
 
@@ -89,7 +89,7 @@ fn grandparent_chain_multi_level_writes_compose() {
         set_position(child_ffi, 1.0, 0.0, 0.0);
         assert_vec3_eq(
             get_global_position(child_ffi),
-            Vec3::new(16.0, 0.0, 0.0),
+            Vector3::new(16.0, 0.0, 0.0),
             "multi-level writes must compose down the chain",
         );
 
@@ -116,34 +116,34 @@ fn flush_equivalence_golden_matches_propagation() {
     world.add_component(
         root,
         Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, -2.0, 0.5))
-            .with_local_rotation(Quat::from_rotation_z(0.3))
-            .with_local_scale(Vec3::new(1.5, 1.5, 1.5)),
+            .with_local_position(Vector3::new(1.0, -2.0, 0.5))
+            .with_local_rotation(Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.3))
+            .with_local_scale(Vector3::new(1.5, 1.5, 1.5)),
     );
     world.add_component(root, WorldTransform3D::identity());
     let a = spawn_under(
         &mut world,
         root,
         Transform3D::identity()
-            .with_local_position(Vec3::new(2.0, 0.0, 1.0))
-            .with_local_rotation(Quat::from_rotation_y(0.7))
-            .with_local_scale(Vec3::new(2.0, 1.0, 1.0)),
+            .with_local_position(Vector3::new(2.0, 0.0, 1.0))
+            .with_local_rotation(Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 0.7))
+            .with_local_scale(Vector3::new(2.0, 1.0, 1.0)),
     );
     let b = spawn_under(
         &mut world,
         a,
         Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 3.0, -1.0))
-            .with_local_rotation(Quat::from_rotation_x(0.4))
-            .with_local_scale(Vec3::new(1.0, 1.0, 2.0)),
+            .with_local_position(Vector3::new(0.0, 3.0, -1.0))
+            .with_local_rotation(Quaternion::create_from_axis_angle(Vector3::UNIT_X, 0.4))
+            .with_local_scale(Vector3::new(1.0, 1.0, 2.0)),
     );
     let c = spawn_under(
         &mut world,
         root,
         Transform3D::identity()
-            .with_local_position(Vec3::new(-1.0, 1.0, 1.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(-1.0, 1.0, 1.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.propagate_transforms_3d();
     // NB: we deliberately do NOT clear change bits here. The flush path
@@ -165,25 +165,27 @@ fn flush_equivalence_golden_matches_propagation() {
         // root: full transform write (translate + rotate + scale).
         set_transform_full(
             root_ffi,
-            Vec3::new(5.0, 6.0, -3.0),
-            Quat::from_rotation_y(1.1),
-            Vec3::new(2.0, 2.0, 2.0),
+            Vector3::new(5.0, 6.0, -3.0),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 1.1),
+            Vector3::new(2.0, 2.0, 2.0),
         );
         // a: position only (local).
         set_position(a_ffi, -4.0, 2.0, 3.0);
         // b: full transform (rotation + scale + translation).
         set_transform_full(
             b_ffi,
-            Vec3::new(1.0, -1.0, 0.5),
-            Quat::from_rotation_z(0.9) * Quat::from_rotation_x(0.2),
-            Vec3::new(0.5, 1.5, 1.0),
+            Vector3::new(1.0, -1.0, 0.5),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.9)
+                * Quaternion::create_from_axis_angle(Vector3::UNIT_X, 0.2),
+            Vector3::new(0.5, 1.5, 1.0),
         );
         // c untouched (sibling): its world still changes because root moved.
 
         // Capture same-frame overlaid reads for every node.
         let same_frame: Vec<(acacia_core::Entity, FfiEntity)> =
             vec![(root, root_ffi), (a, a_ffi), (b, b_ffi), (c, c_ffi)];
-        let reads: Vec<(Vec3, Quat, Vec3)> = same_frame.iter().map(|&(_, ffi)| get_global_transform(ffi)).collect();
+        let reads: Vec<(Vector3, Quaternion, Vector3)> =
+            same_frame.iter().map(|&(_, ffi)| get_global_transform(ffi)).collect();
 
         // Tear down the deferred scope and apply the writes, then propagate.
         end_script_overlay();
@@ -214,9 +216,9 @@ fn pending_reparent_reads_under_new_parent() {
     world.add_component(
         a,
         Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(1.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(a, WorldTransform3D::identity());
     let b = world.spawn();
@@ -237,7 +239,7 @@ fn pending_reparent_reads_under_new_parent() {
         set_position(b_ffi, 50.0, 0.0, 0.0);
         assert_vec3_eq(
             get_global_position(a_ffi),
-            Vec3::new(51.0, 0.0, 0.0),
+            Vector3::new(51.0, 0.0, 0.0),
             "A must compose under its NEW (pending) parent B's same-frame move",
         );
 
@@ -257,24 +259,24 @@ fn pending_reparent_to_root_drops_parent_contribution() {
     world.add_component(
         parent,
         Transform3D::identity()
-            .with_local_position(Vec3::new(100.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(100.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(parent, WorldTransform3D::identity());
     let child = spawn_under(
         &mut world,
         parent,
         Transform3D::identity()
-            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(5.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.propagate_transforms_3d();
     // Sanity: child world = 105 under the parent.
     assert_vec3_eq(
         world.get_component::<WorldTransform3D>(child).unwrap().position(),
-        Vec3::new(105.0, 0.0, 0.0),
+        Vector3::new(105.0, 0.0, 0.0),
         "start-of-phase child world under parent",
     );
 
@@ -288,7 +290,7 @@ fn pending_reparent_to_root_drops_parent_contribution() {
         remove_parent(child_ffi);
         assert_vec3_eq(
             get_global_position(child_ffi),
-            Vec3::new(5.0, 0.0, 0.0),
+            Vector3::new(5.0, 0.0, 0.0),
             "detached child must read its local as world (parent dropped same-frame)",
         );
 
@@ -312,9 +314,9 @@ fn rotation_and_scale_compose_through_ancestor() {
         &mut world,
         parent,
         Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(1.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.propagate_transforms_3d();
 
@@ -328,27 +330,27 @@ fn rotation_and_scale_compose_through_ancestor() {
         // Rotate the parent +90deg about Y this frame. Child local +X -> world -Z.
         set_transform_full(
             parent_ffi,
-            Vec3::ZERO,
-            Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-            Vec3::ONE,
+            Vector3::ZERO,
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_2),
+            Vector3::ONE,
         );
         assert_vec3_eq(
             get_global_position(child_ffi),
-            Vec3::new(0.0, 0.0, -1.0),
+            Vector3::new(0.0, 0.0, -1.0),
             "child world must rotate with the same-frame parent rotation",
         );
         // Child world rotation equals the parent rotation (child local identity).
         assert_quat_eq(
             get_global_rotation(child_ffi),
-            Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_2),
             "child world rotation must inherit the parent's same-frame rotation",
         );
 
         // Now also scale the parent by 3 uniform: child world offset scales to 3.
-        set_transform_full(parent_ffi, Vec3::ZERO, Quat::IDENTITY, Vec3::new(3.0, 3.0, 3.0));
+        set_transform_full(parent_ffi, Vector3::ZERO, Quaternion::IDENTITY, Vector3::new(3.0, 3.0, 3.0));
         assert_vec3_eq(
             get_global_position(child_ffi),
-            Vec3::new(3.0, 0.0, 0.0),
+            Vector3::new(3.0, 0.0, 0.0),
             "parent scale must multiply the child's world offset",
         );
 
@@ -368,9 +370,9 @@ fn unrelated_entity_writes_do_not_dirty_clean_chain() {
     let clean = spawn_root(
         &mut world,
         Transform3D::identity()
-            .with_local_position(Vec3::new(7.0, 8.0, 9.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(7.0, 8.0, 9.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     let unrelated = spawn_root(&mut world, Transform3D::identity());
     world.propagate_transforms_3d();
@@ -385,7 +387,7 @@ fn unrelated_entity_writes_do_not_dirty_clean_chain() {
         // The clean, unrelated entity must still read its live global.
         assert_vec3_eq(
             get_global_position(clean),
-            Vec3::new(7.0, 8.0, 9.0),
+            Vector3::new(7.0, 8.0, 9.0),
             "clean entity must read live global despite an unrelated pending write",
         );
 
@@ -404,16 +406,16 @@ fn overlay_parent_cycle_falls_back_to_live() {
     let a = spawn_root(
         &mut world,
         Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(1.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     let b = spawn_root(
         &mut world,
         Transform3D::identity()
-            .with_local_position(Vec3::new(2.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(2.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.propagate_transforms_3d();
     let a_entity = acacia_core::Entity::from(a);
@@ -430,12 +432,12 @@ fn overlay_parent_cycle_falls_back_to_live() {
         // Must terminate (visited guard) and fall back to the live global.
         assert_vec3_eq(
             get_global_position(a),
-            Vec3::new(1.0, 0.0, 0.0),
+            Vector3::new(1.0, 0.0, 0.0),
             "cycle must fall back to A's live global, not hang",
         );
         assert_vec3_eq(
             get_global_position(b),
-            Vec3::new(2.0, 0.0, 0.0),
+            Vector3::new(2.0, 0.0, 0.0),
             "cycle must fall back to B's live global, not hang",
         );
 
@@ -455,9 +457,9 @@ fn world_read_stops_at_a_transformless_parent() {
     let top = acacia_core::Entity::from(spawn_root(
         &mut world,
         Transform3D::identity()
-            .with_local_position(Vec3::new(10.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(10.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     ));
     let general = world.spawn();
     world.set_parent(general, top);
@@ -465,9 +467,9 @@ fn world_read_stops_at_a_transformless_parent() {
         &mut world,
         general,
         Transform3D::identity()
-            .with_local_position(Vec3::new(3.0, 4.0, 5.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(3.0, 4.0, 5.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.propagate_transforms_3d();
     let top_ffi = FfiEntity::from(top);
@@ -480,7 +482,7 @@ fn world_read_stops_at_a_transformless_parent() {
         set_position(top_ffi, 50.0, 0.0, 0.0);
         assert_vec3_eq(
             get_global_position(child_ffi),
-            Vec3::new(3.0, 4.0, 5.0),
+            Vector3::new(3.0, 4.0, 5.0),
             "the child of a transformless parent reads its own local as world",
         );
 

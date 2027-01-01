@@ -9,9 +9,11 @@
 //! seeds come from a device-side spawn counter, so the GPU backend releases
 //! the same particles with the same values as the CPU backend.
 
+use acacia_core::Vector4;
+use acacia_core::engine::ToGlam;
 use std::sync::Arc;
 
-use glam::{Quat, Vec3, Vec4};
+use glam::{Quat, Vec3};
 
 use crate::budget::VfxBudget;
 use crate::buffer::TrailTick;
@@ -81,7 +83,7 @@ pub(crate) struct GpuFramePlan {
     /// The frame number the plan belongs to ([`GpuTracking::planned`]).
     pub frame: u64,
     /// The emitter's resolved parameters for the frame.
-    pub parameters: Vec<Vec4>,
+    pub parameters: Vec<Vector4>,
 }
 
 impl GpuFramePlan {
@@ -239,11 +241,11 @@ fn emit_record<V: SimVec>(first: u32, count: u32, x: f32, params: Option<&EmitPa
         if params.apply_shape_to_position {
             flags |= SPAWN_SHAPE_OFFSET;
         }
-        record.position = position.to_vec3().extend(0.0).to_array();
+        record.position = position.to_vec3().to_glam().extend(0.0).to_array();
     }
     if let Some(velocity) = params.velocity {
         flags |= SPAWN_HAS_VELOCITY;
-        record.velocity = velocity.to_vec3().extend(0.0).to_array();
+        record.velocity = velocity.to_vec3().to_glam().extend(0.0).to_array();
     }
     if let Some(lifetime) = params.lifetime {
         flags |= SPAWN_HAS_LIFETIME;
@@ -353,7 +355,7 @@ impl<V: SimVec, E: ParticleEvents> StepRunner<V, E> for GpuRunner<'_> {
             spawn,
             trail,
             capture: ctx.capture,
-            emitter_velocity: ctx.emitter_velocity.to_vec3(),
+            emitter_velocity: ctx.emitter_velocity.to_vec3().to_glam(),
         });
     }
 }

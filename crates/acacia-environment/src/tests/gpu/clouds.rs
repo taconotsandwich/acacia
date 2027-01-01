@@ -1,4 +1,5 @@
 use acacia_app::{App, Time};
+use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Entity};
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_image::{ImageFormat, Texture};
@@ -48,7 +49,7 @@ pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3
     app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
     let up = if direction.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };

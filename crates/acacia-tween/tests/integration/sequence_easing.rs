@@ -1,10 +1,9 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     Curve, CurveInterpolation, CurveKey, Ease, TweenClip, TweenClock, TweenRepeat, TweenSettings, TweenTarget,
     TweenUpdatePhase, runtime,
 };
-use glam::Vec3;
 use std::sync::{Arc, Mutex};
 
 fn setup() -> (World, Entity) {
@@ -17,7 +16,7 @@ fn setup() -> (World, Entity) {
 fn move_to(entity: Entity, to: f32) -> TweenClip {
     TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X * to,
+        Vector3::UNIT_X * to,
         1.,
         Default::default(),
     )

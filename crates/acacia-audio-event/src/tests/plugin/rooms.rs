@@ -8,7 +8,8 @@ use acacia_audio_spatial::{
     ZoneLayerMask,
     schema::{AudioPortal, AudioRoom},
 };
-use acacia_core::SettingOverride;
+use acacia_core::engine::ToScript;
+use acacia_core::{SettingOverride, Vector2};
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_zone::engine::insert_zone_override;
@@ -101,7 +102,7 @@ fn spawn_room_at(
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(center)
+            .with_local_position(center.to_script())
             .to_world(),
     );
     app.world.add_component(
@@ -131,7 +132,7 @@ fn spawn_room_2d(
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(center)
+            .with_local_position(center.to_script())
             .to_world(),
     );
     app.world.add_component(
@@ -150,7 +151,7 @@ fn spawn_portal_at(app: &mut App, component: AudioPortal, center: Vec3, shape: Z
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(center)
+            .with_local_position(center.to_script())
             .to_world(),
     );
     app.world.add_component(entity, Zone3D::default().with_shape(shape));
@@ -459,7 +460,7 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
     let moved = Vec3::new(3.0, 0.0, 0.0);
     let updated_profile = reverb_profile(&app.world, "Verb", 0.25, 0xFF, 0.0);
     let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation().to_glam(), wt.scale().to_glam());
     app.world
         .get_component_mut::<Zone3D>(entity)
         .unwrap()
@@ -901,7 +902,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     app.world.add_component(
         listener,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::ZERO)
+            .with_local_position(Vector2::ZERO)
             .to_world(),
     );
     app.world.add_component(
@@ -939,7 +940,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     }
 
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(listener).unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 0.0), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 0.0), wt.rotation(), wt.scale().to_glam());
     app.run_once();
     assert_eq!(app.world.resource::<RoomTones>().playing[&shared_tone].event, event);
 

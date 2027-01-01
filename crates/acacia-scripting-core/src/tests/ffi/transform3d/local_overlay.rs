@@ -17,7 +17,7 @@ fn deferred_read_your_writes_position() {
             let live = world
                 .get_component::<Transform3D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(live.local_position(), Vec3::ZERO, "live world must not be mutated");
+            assert_eq!(live.local_position(), Vector3::ZERO, "live world must not be mutated");
         });
 
         end_script_overlay();
@@ -78,13 +78,13 @@ fn deferred_position_write_merges_over_live_transform() {
             "pending position must read through"
         );
         assert_eq!(
-            Quat::from(t.rotation),
-            Quat::from_rotation_z(1.0),
+            Quaternion::from(t.rotation),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 1.0),
             "rotation must come from live component"
         );
         assert_eq!(
-            Vec3::from(t.scale),
-            Vec3::new(2.0, 3.0, 4.0),
+            Vector3::from(t.scale),
+            Vector3::new(2.0, 3.0, 4.0),
             "scale must come from live component"
         );
 
@@ -150,7 +150,7 @@ fn deferred_write_becomes_live_after_flush() {
             let before = world.get_component::<Transform3D>(e).unwrap();
             assert_eq!(
                 before.local_position(),
-                Vec3::ZERO,
+                Vector3::ZERO,
                 "live world must not be mutated before flush"
             );
             drop(before);
@@ -167,13 +167,13 @@ fn deferred_write_becomes_live_after_flush() {
     let after = world.get_component::<Transform3D>(e).unwrap();
     assert_eq!(
         after.local_position(),
-        Vec3::new(5.0, 6.0, 7.0),
+        Vector3::new(5.0, 6.0, 7.0),
         "next phase must observe the flushed write"
     );
     // Other fields are preserved by the SetPosition flush.
     assert_eq!(
         after.local_scale(),
-        Vec3::new(2.0, 3.0, 4.0),
+        Vector3::new(2.0, 3.0, 4.0),
         "scale must be unchanged by a position-only write"
     );
 }
@@ -198,17 +198,17 @@ fn deferred_two_scripts_order_independent() {
         world.add_component(
             a,
             Transform3D::identity()
-                .with_local_position(Vec3::new(1.0, 0.0, 0.0))
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::ONE),
+                .with_local_position(Vector3::new(1.0, 0.0, 0.0))
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::ONE),
         );
         let b = world.spawn();
         world.add_component(
             b,
             Transform3D::identity()
-                .with_local_position(Vec3::new(2.0, 0.0, 0.0))
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::ONE),
+                .with_local_position(Vector3::new(2.0, 0.0, 0.0))
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::ONE),
         );
         (world, FfiEntity::from(a), FfiEntity::from(b))
     }
@@ -308,7 +308,7 @@ fn non_deferred_writes_are_immediate() {
             let live = world
                 .get_component::<Transform3D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(live.local_position(), Vec3::new(3.0, 4.0, 5.0));
+            assert_eq!(live.local_position(), Vector3::new(3.0, 4.0, 5.0));
         });
         // No command was buffered in the immediate path.
         assert!(take_commands().is_empty(), "immediate path must not defer");

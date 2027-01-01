@@ -1,5 +1,6 @@
 use acacia_app::App;
 use acacia_core::Entity;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_physics2d::{Collider2D, ColliderShape2D, PhysicsQueryFilter2D, PhysicsWorlds2D, WorldId2D};
 use glam::Vec2;
@@ -23,7 +24,7 @@ fn thin_box() -> Collider2D {
 }
 
 fn local_transform(position: Vec2) -> Transform2D {
-    Transform2D::identity().with_local_position(position)
+    Transform2D::identity().with_local_position(position.to_script())
 }
 
 fn global_transform(position: Vec2) -> WorldTransform2D {

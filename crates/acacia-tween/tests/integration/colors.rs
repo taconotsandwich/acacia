@@ -1,7 +1,6 @@
 use acacia_core::{Color, Vector4};
 use acacia_ecs::World;
 use acacia_tween::*;
-use glam::Vec4;
 use std::sync::{Arc, Mutex};
 
 fn tick(world: &mut World, delta: f64) {
@@ -144,7 +143,7 @@ fn color_wire_values_and_bindings_remain_distinct_from_unrestricted_vectors() {
     bindings
         .bind_target(
             "rgba",
-            acacia_tween::engine::target_output(Vec4::ZERO, |_, _| {}).unwrap(),
+            acacia_tween::engine::target_output(Vector4::ZERO, |_, _| {}).unwrap(),
         )
         .unwrap();
     assert_eq!(
@@ -186,8 +185,8 @@ fn hdr_material_vectors_preserve_values_above_one() {
     world.insert(renderer, MeshRenderer::default().with_material(material));
     acacia_tween::engine::clip_play(
         &TweenClip::to(
-            TweenTarget::<Vec4>::material_color(renderer, pbr_material_keys::EMISSIVE_COLOR).unwrap(),
-            Vec4::new(4., 6., 8., 1.),
+            TweenTarget::<Vector4>::material_color(renderer, pbr_material_keys::EMISSIVE_COLOR).unwrap(),
+            Vector4::new(4., 6., 8., 1.),
             1.,
             manual(),
         )

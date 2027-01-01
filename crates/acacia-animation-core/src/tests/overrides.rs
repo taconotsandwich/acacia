@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use acacia_core::playback::PlaybackOwner;
 use acacia_value::Value;
 use glam::Vec3;
@@ -137,7 +138,7 @@ fn every_kind_returns_to_its_old_value() {
     let mut rig = Rig::new();
     assert!(rig.set_owned(A, "armed", Value::Bool(true)));
     assert!(rig.set_owned(A, "combo", Value::Int(4)));
-    assert!(rig.set_owned(A, "aim", Value::Vec3(Vec3::X)));
+    assert!(rig.set_owned(A, "aim", Value::Vec3(Vector3::UNIT_X)));
     assert!(rig.parameters.bool_val(0));
     assert_eq!(rig.parameters.int(0), 4);
     assert_eq!(rig.parameters.vec3(0), Vec3::X);

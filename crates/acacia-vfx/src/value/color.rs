@@ -1,5 +1,5 @@
+use acacia_core::Vector4;
 use acacia_curve::Curve;
-use glam::Vec4;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::{BareOrTagged, RandomMode, is_one, is_uniform, one};
@@ -14,13 +14,13 @@ use super::{BareOrTagged, RandomMode, is_one, is_uniform, one};
 #[non_exhaustive]
 pub enum ParticleColor {
     /// The same color everywhere.
-    Constant(Vec4),
+    Constant(Vector4),
     /// A random color between two colors.
     Range {
         /// One end of the range.
-        min: Vec4,
+        min: Vector4,
         /// The other end of the range.
-        max: Vec4,
+        max: Vector4,
         /// One blend for all channels (a hue between the two) or one per
         /// channel.
         random: RandomMode,
@@ -28,19 +28,19 @@ pub enum ParticleColor {
     /// A gradient sampled at `x`.
     Gradient {
         /// The gradient.
-        gradient: Curve<Vec4>,
+        gradient: Curve<Vector4>,
     },
     /// A random blend between two gradients sampled at `x`.
     TwoGradients {
         /// One bounding gradient.
-        min: Curve<Vec4>,
+        min: Curve<Vector4>,
         /// The other bounding gradient.
-        max: Curve<Vec4>,
+        max: Curve<Vector4>,
     },
     /// A color picked at a random point along a gradient (ignores `x`).
     RandomColor {
         /// The gradient to pick from.
-        gradient: Curve<Vec4>,
+        gradient: Curve<Vector4>,
     },
     /// The current value of a declared `Color` parameter, scaled by
     /// `intensity` (RGB only; alpha is kept).
@@ -59,29 +59,29 @@ pub enum ParticleColor {
 
 impl Default for ParticleColor {
     fn default() -> Self {
-        Self::Constant(Vec4::ONE)
+        Self::Constant(Vector4::ONE)
     }
 }
 
-impl From<Vec4> for ParticleColor {
-    fn from(color: Vec4) -> Self {
+impl From<Vector4> for ParticleColor {
+    fn from(color: Vector4) -> Self {
         Self::Constant(color)
     }
 }
 
 impl ParticleColor {
     /// A constant color.
-    pub fn constant(color: Vec4) -> Self {
+    pub fn constant(color: Vector4) -> Self {
         Self::Constant(color)
     }
 
     /// A gradient.
-    pub fn gradient(gradient: Curve<Vec4>) -> Self {
+    pub fn gradient(gradient: Curve<Vector4>) -> Self {
         Self::Gradient { gradient }
     }
 
     /// The color when it is a constant.
-    pub fn as_constant(&self) -> Option<Vec4> {
+    pub fn as_constant(&self) -> Option<Vector4> {
         match self {
             Self::Constant(color) => Some(*color),
             _ => None,
@@ -98,7 +98,8 @@ impl ParticleColor {
 
     /// Every number this color is authored with, for finiteness checks.
     pub(crate) fn authored_numbers(&self) -> Vec<f32> {
-        let gradient = |g: &Curve<Vec4>| -> Vec<f32> { g.keyframes().flat_map(|key| key.value.to_array()).collect() };
+        let gradient =
+            |g: &Curve<Vector4>| -> Vec<f32> { g.keyframes().flat_map(|key| key.value.to_array()).collect() };
         match self {
             Self::Constant(color) => color.to_array().to_vec(),
             Self::Range { min, max, .. } => [min.to_array(), max.to_array()].concat(),
@@ -114,23 +115,23 @@ impl ParticleColor {
 #[serde(tag = "mode", deny_unknown_fields)]
 enum TaggedColor {
     Constant {
-        value: Vec4,
+        value: Vector4,
     },
     Range {
-        min: Vec4,
-        max: Vec4,
+        min: Vector4,
+        max: Vector4,
         #[serde(default)]
         random: RandomMode,
     },
     Gradient {
-        gradient: Curve<Vec4>,
+        gradient: Curve<Vector4>,
     },
     TwoGradients {
-        min: Curve<Vec4>,
-        max: Curve<Vec4>,
+        min: Curve<Vector4>,
+        max: Curve<Vector4>,
     },
     RandomColor {
-        gradient: Curve<Vec4>,
+        gradient: Curve<Vector4>,
     },
     Binding {
         parameter: String,
@@ -160,20 +161,20 @@ impl From<TaggedColor> for ParticleColor {
 #[serde(tag = "mode")]
 enum TaggedColorRef<'a> {
     Range {
-        min: &'a Vec4,
-        max: &'a Vec4,
+        min: &'a Vector4,
+        max: &'a Vector4,
         #[serde(skip_serializing_if = "is_uniform")]
         random: &'a RandomMode,
     },
     Gradient {
-        gradient: &'a Curve<Vec4>,
+        gradient: &'a Curve<Vector4>,
     },
     TwoGradients {
-        min: &'a Curve<Vec4>,
-        max: &'a Curve<Vec4>,
+        min: &'a Curve<Vector4>,
+        max: &'a Curve<Vector4>,
     },
     RandomColor {
-        gradient: &'a Curve<Vec4>,
+        gradient: &'a Curve<Vector4>,
     },
     Binding {
         parameter: &'a str,
@@ -202,7 +203,7 @@ impl Serialize for ParticleColor {
 
 impl<'de> Deserialize<'de> for ParticleColor {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(BareOrTagged::<Vec4, TaggedColor, Self>::new(
+        deserializer.deserialize_any(BareOrTagged::<Vector4, TaggedColor, Self>::new(
             "a constant RGBA array or a table with a `mode` key",
         ))
     }

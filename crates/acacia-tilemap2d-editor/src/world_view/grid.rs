@@ -2,6 +2,7 @@
 //! view, rectangles, diamonds or hexagons by its projection, in the guide
 //! color.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, WorldTransform2D};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::extensions::{
@@ -43,7 +44,7 @@ impl WorldViewExtension for TileGrid {
                 return;
             };
             let ppu = ppu.0.abs().max(f32::EPSILON);
-            for (from, to) in grid_edges(transform.position(), tilemap, &tileset, ppu, view) {
+            for (from, to) in grid_edges(transform.position().to_glam(), tilemap, &tileset, ppu, view) {
                 let projection = context.projection;
                 if let (Some(from), Some(to)) = (
                     projection.screen_point(from.extend(0.0)),

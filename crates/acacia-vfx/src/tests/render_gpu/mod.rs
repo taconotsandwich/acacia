@@ -1,23 +1,23 @@
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, AssetRef, Entity, Quaternion, Vector3};
 use acacia_ecs::world::World;
 use acacia_loader::AssetServer;
 use acacia_render::engine::RhiRenderGraph;
-use glam::{Quat, Vec3};
 
 use crate::buffer::TRAIL_SAMPLES;
 use crate::compiled::{CompiledEffect, CompiledEffectCache};
-use crate::effect::{RenderMode, SubEmitterEventDesc};
+use crate::effect::{ParticleEffect, RenderMode, SubEmitterDesc, SubEmitterEventDesc};
 use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
 use crate::emitter::{ParticleBackend, ParticleSystemState};
 use crate::events::ParticleDimension;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
 use crate::gpu::program::{EVENT_BASE, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE};
-use crate::gpu::{GpuFramePlan, GpuParticle};
+use crate::gpu::{GpuChildStep, GpuFramePlan, GpuParticle, GpuStepPlan};
 use crate::mesh_source::VfxMeshSource;
 use crate::space::SimVec;
 
@@ -31,10 +31,6 @@ use super::schedule::{child_step, main_step};
 use super::slot::{child_layout, events_bytes, events_capacity, pool_layout, storage_cost};
 use super::state::{GpuDrawItem, GpuDrawList, GpuDrawShape, GpuParticleState, TRAIL_INDEX_COUNT, trail_indices};
 use super::*;
-
-use crate::effect::{ParticleEffect, SubEmitterDesc};
-use crate::gpu::{GpuChildStep, GpuStepPlan};
-use acacia_core::AssetRef;
 
 mod collision;
 #[path = "cpu.rs"]
@@ -72,7 +68,7 @@ fn the_test_runner_replays_the_executor_and_drops_stale_draws() {
             sub: None,
             effect: compiled(&ParticleEffect::default()),
             shape: GpuDrawShape::Billboard,
-            position: Vec3::ZERO,
+            position: Vector3::ZERO.to_glam(),
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
         }],
@@ -102,7 +98,7 @@ fn trail_indices_join_neighboring_samples() {
 #[test]
 fn a_main_step_carries_the_plan() {
     let plan = GpuFramePlan {
-        position: Vec3::new(1.0, 2.0, 3.0),
+        position: Vector3::new(1.0, 2.0, 3.0).to_glam(),
         seed: 77,
         ..GpuFramePlan::default()
     };
@@ -114,7 +110,7 @@ fn a_main_step_carries_the_plan() {
         spawn: 9,
         trail: None,
         capture: true,
-        emitter_velocity: Vec3::X,
+        emitter_velocity: Vector3::UNIT_X.to_glam(),
     };
     let effect = compiled(&ParticleEffect::default());
     let gpu = main_step(&plan, &step, &effect, (100, 40), 6);
@@ -215,16 +211,16 @@ fn readback_counts_split_into_emitter_samples() {
 #[test]
 fn pack_particles_carries_optional_lanes_and_defaults() {
     use crate::buffer::{ParticleBuffer, ParticleInit};
-    let mut buf = ParticleBuffer::<Vec3>::with_capacity(4);
-    let mut first = ParticleInit::new(Vec3::new(1.0, 2.0, 3.0), Vec3::X, 2.0);
+    let mut buf = ParticleBuffer::<Vector3>::with_capacity(4);
+    let mut first = ParticleInit::new(Vector3::new(1.0, 2.0, 3.0), Vector3::UNIT_X, 2.0);
     first.seed = 42;
-    first.color = glam::Vec4::new(0.2, 0.4, 0.6, 0.8);
+    first.color = acacia_core::Vector4::new(0.2, 0.4, 0.6, 0.8);
     first.size = 3.0;
-    first.rotation = glam::Quat::from_rotation_x(0.5);
-    first.angular_velocity = Vec3::new(0.25, 1.25, -0.5);
-    first.custom_data = glam::Vec4::new(1.0, 2.0, 3.0, 4.0);
+    first.rotation = acacia_core::Quaternion::create_from_axis_angle(Vector3::UNIT_X, 0.5);
+    first.angular_velocity = Vector3::new(0.25, 1.25, -0.5);
+    first.custom_data = acacia_core::Vector4::new(1.0, 2.0, 3.0, 4.0);
     buf.push_particle(first);
-    buf.push_particle(ParticleInit::new(Vec3::ZERO, Vec3::ZERO, 1.0));
+    buf.push_particle(ParticleInit::new(Vector3::ZERO, Vector3::ZERO, 1.0));
     buf.enable_frame();
     buf.frames_mut().unwrap()[0] = 5.0;
 
@@ -237,8 +233,14 @@ fn pack_particles_carries_optional_lanes_and_defaults() {
     assert_eq!(p.lifetime, 2.0);
     assert_eq!(p.color, [0.2, 0.4, 0.6, 0.8]);
     assert_eq!(p.size, 3.0);
-    assert_eq!(p.rotation, glam::Quat::from_rotation_x(0.5).to_array());
-    assert_eq!(p.start_rotation, glam::Quat::from_rotation_x(0.5).to_array());
+    assert_eq!(
+        p.rotation,
+        acacia_core::Quaternion::create_from_axis_angle(Vector3::UNIT_X, 0.5).to_array()
+    );
+    assert_eq!(
+        p.start_rotation,
+        acacia_core::Quaternion::create_from_axis_angle(Vector3::UNIT_X, 0.5).to_array()
+    );
     assert_eq!(p.angular_velocity, [0.25, 1.25, -0.5]);
     assert_eq!(p.custom_data, [1.0, 2.0, 3.0, 4.0]);
     assert_eq!(p.frame, 5.0);
@@ -255,8 +257,8 @@ fn pack_particles_carries_optional_lanes_and_defaults() {
 #[test]
 fn pack_particles_puts_a_2d_angle_in_the_first_rotation_lane() {
     use crate::buffer::{ParticleBuffer, ParticleInit};
-    let mut buf = ParticleBuffer::<glam::Vec2>::with_capacity(1);
-    let mut init = ParticleInit::new(glam::Vec2::ZERO, glam::Vec2::ZERO, 1.0);
+    let mut buf = ParticleBuffer::<acacia_core::Vector2>::with_capacity(1);
+    let mut init = ParticleInit::new(acacia_core::Vector2::ZERO, acacia_core::Vector2::ZERO, 1.0);
     init.rotation = 0.75;
     init.angular_velocity = -2.0;
     buf.push_particle(init);
@@ -271,7 +273,7 @@ fn pack_particles_puts_a_2d_angle_in_the_first_rotation_lane() {
 #[test]
 fn pack_trails_returns_false_without_trail_lane() {
     use crate::buffer::ParticleBuffer;
-    let buf = ParticleBuffer::<Vec3>::with_capacity(2);
+    let buf = ParticleBuffer::<Vector3>::with_capacity(2);
     let mut out = vec![[1.0; 4]];
     assert!(!cpu::pack_trails(&buf, &mut out));
     assert!(out.is_empty());
@@ -468,14 +470,14 @@ fn read_gpu_pool_returns_none_without_device() {
 fn compiled_sheet_grid_reads_first_sheet_and_clamps_dimensions() {
     use super::compute::compiled_sheet_grid;
     use crate::effect::{ModifierDesc, TextureSheetModifier};
-    use glam::UVec2;
+    use acacia_core::Vector2Int;
 
     assert_eq!(compiled_sheet_grid(&compiled(&ParticleEffect::default())), None);
 
     let with_grid = ParticleEffect {
         modifiers: vec![
-            ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(3, 5))),
-            ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(2, 2))),
+            ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(Vector2Int::new(3, 5))),
+            ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(Vector2Int::new(2, 2))),
         ],
         ..ParticleEffect::default()
     };
@@ -483,7 +485,7 @@ fn compiled_sheet_grid_reads_first_sheet_and_clamps_dimensions() {
 
     let clamped = ParticleEffect {
         modifiers: vec![ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(
-            UVec2::new(0, 4),
+            Vector2Int::new(0, 4),
         ))],
         ..ParticleEffect::default()
     };

@@ -12,7 +12,8 @@
 
 use alloc::vec::Vec;
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{ComponentTypeId, Entity, Matrix3x2, Vector2};
 use acacia_derive::Component;
 use glam::{Affine2, Mat4, Quat, Vec2, Vec3};
 use hashbrown::HashSet;
@@ -27,30 +28,30 @@ use crate::{TransformMotionResets, TransformTeleportError};
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[serde(default)]
 pub struct Transform2D {
-    pub(crate) position: Vec2,
+    pub(crate) position: Vector2,
     /// Rotation in radians, where `0` points along local `+X`.
     pub(crate) rotation: f32,
-    pub(crate) scale: Vec2,
+    pub(crate) scale: Vector2,
 }
 
 impl Transform2D {
     pub const fn identity() -> Self {
         Self {
-            position: Vec2::ZERO,
+            position: Vector2::ZERO,
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         }
     }
 
-    pub const fn local_position(&self) -> Vec2 {
+    pub const fn local_position(&self) -> Vector2 {
         self.position
     }
 
-    pub fn set_local_position(&mut self, position: Vec2) {
+    pub fn set_local_position(&mut self, position: Vector2) {
         self.position = position;
     }
 
-    pub const fn with_local_position(mut self, position: Vec2) -> Self {
+    pub const fn with_local_position(mut self, position: Vector2) -> Self {
         self.position = position;
         self
     }
@@ -68,22 +69,27 @@ impl Transform2D {
         self
     }
 
-    pub const fn local_scale(&self) -> Vec2 {
+    pub const fn local_scale(&self) -> Vector2 {
         self.scale
     }
 
-    pub fn set_local_scale(&mut self, scale: Vec2) {
+    pub fn set_local_scale(&mut self, scale: Vector2) {
         self.scale = scale;
     }
 
-    pub const fn with_local_scale(mut self, scale: Vec2) -> Self {
+    pub const fn with_local_scale(mut self, scale: Vector2) -> Self {
         self.scale = scale;
         self
     }
 
-    /// Build the 2x3 affine matrix for this local transform.
-    pub fn affine(&self) -> Affine2 {
-        Affine2::from_scale_angle_translation(self.scale, self.rotation, self.position)
+    /// The matrix of this local transform: it scales first, then rotates, then
+    /// moves.
+    pub fn to_matrix(&self) -> Matrix3x2 {
+        self.affine().to_script()
+    }
+
+    pub(crate) fn affine(&self) -> Affine2 {
+        Affine2::from_scale_angle_translation(self.scale.to_glam(), self.rotation, self.position.to_glam())
     }
 
     /// Promote a local transform to a global transform verbatim (no parent).
@@ -97,13 +103,13 @@ impl Transform2D {
 
     /// Move by `offset` in the parent's space, the frame the local position
     /// is in.
-    pub fn move_local(&mut self, offset: Vec2) {
+    pub fn move_local(&mut self, offset: Vector2) {
         self.position += offset;
     }
 
     /// Move by `offset` in world space, under a parent whose world transform
     /// is `parent` ([`WorldTransform2D::identity`] for a root).
-    pub fn move_world(&mut self, parent: &WorldTransform2D, offset: Vec2) {
+    pub fn move_world(&mut self, parent: &WorldTransform2D, offset: Vector2) {
         let world = parent.transform_point(self.position) + offset;
         self.position = parent.inverse_transform_point(world);
     }
@@ -124,17 +130,17 @@ impl Transform2D {
     /// `target` in world space, under a parent whose world transform is
     /// `parent` ([`WorldTransform2D::identity`] for a root). A target closer
     /// than `1e-4` leaves the rotation as it is.
-    pub fn look_at(&mut self, parent: &WorldTransform2D, target: Vec2) {
+    pub fn look_at(&mut self, parent: &WorldTransform2D, target: Vector2) {
         let direction = target - parent.transform_point(self.position);
         if direction.length_squared() < LOOK_AT_MIN_DISTANCE_SQUARED {
             return;
         }
-        self.rotation = direction.to_angle() - parent.rotation;
+        self.rotation = direction.to_glam().to_angle() - parent.rotation;
     }
 
     /// Place this node at the world position `position`, under a parent whose
     /// world transform is `parent`.
-    pub fn set_world_position(&mut self, parent: &WorldTransform2D, position: Vec2) {
+    pub fn set_world_position(&mut self, parent: &WorldTransform2D, position: Vector2) {
         self.position = parent.inverse_transform_point(position);
     }
 
@@ -146,7 +152,7 @@ impl Transform2D {
 
     /// Give this node the world scale `scale`, under a parent whose world
     /// transform is `parent`. An axis the parent scales to zero gets zero.
-    pub fn set_world_scale(&mut self, parent: &WorldTransform2D, scale: Vec2) {
+    pub fn set_world_scale(&mut self, parent: &WorldTransform2D, scale: Vector2) {
         self.scale = divide_or_zero(scale, parent.scale);
     }
 
@@ -166,9 +172,9 @@ impl Transform2D {
         }
         let flip_y = (parent.scale.y < 0.0) != (pose.scale.y < 0.0);
         let (scale, rotation, position) = decompose_affine_2d(parent_affine.inverse() * pose.affine(), flip_y);
-        self.position = position;
+        self.position = position.to_script();
         self.rotation = rotation;
-        self.scale = scale;
+        self.scale = scale.to_script();
     }
 }
 
@@ -182,21 +188,21 @@ impl Default for Transform2D {
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[serde(default)]
 pub struct WorldTransform2D {
-    pub(crate) position: Vec2,
+    pub(crate) position: Vector2,
     pub(crate) rotation: f32,
-    pub(crate) scale: Vec2,
+    pub(crate) scale: Vector2,
 }
 
 impl WorldTransform2D {
     pub const fn identity() -> Self {
         Self {
-            position: Vec2::ZERO,
+            position: Vector2::ZERO,
             rotation: 0.0,
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
         }
     }
 
-    pub(crate) const fn from_parts(position: Vec2, rotation: f32, scale: Vec2) -> Self {
+    pub(crate) const fn from_parts(position: Vector2, rotation: f32, scale: Vector2) -> Self {
         Self {
             position,
             rotation,
@@ -204,7 +210,7 @@ impl WorldTransform2D {
         }
     }
 
-    pub const fn position(&self) -> Vec2 {
+    pub const fn position(&self) -> Vector2 {
         self.position
     }
 
@@ -212,13 +218,18 @@ impl WorldTransform2D {
         self.rotation
     }
 
-    pub const fn scale(&self) -> Vec2 {
+    pub const fn scale(&self) -> Vector2 {
         self.scale
     }
 
-    /// Build the 2x3 affine matrix for this global transform.
-    pub fn affine(&self) -> Affine2 {
-        Affine2::from_scale_angle_translation(self.scale, self.rotation, self.position)
+    /// The matrix of this world transform: it scales first, then rotates, then
+    /// moves.
+    pub fn to_matrix(&self) -> Matrix3x2 {
+        self.affine().to_script()
+    }
+
+    pub(crate) fn affine(&self) -> Affine2 {
+        Affine2::from_scale_angle_translation(self.scale.to_glam(), self.rotation, self.position.to_glam())
     }
 
     /// Combine this world-space transform (treated as a parent) with a child's
@@ -233,39 +244,36 @@ impl WorldTransform2D {
     }
 
     /// The world-space direction of the local +X axis (direction of rotation 0).
-    pub fn right(&self) -> Vec2 {
-        Vec2::from_angle(self.rotation)
+    pub fn right(&self) -> Vector2 {
+        Vec2::from_angle(self.rotation).to_script()
     }
 
     /// The world-space direction of the local +Y axis.
-    pub fn up(&self) -> Vec2 {
-        Vec2::from_angle(self.rotation).perp()
+    pub fn up(&self) -> Vector2 {
+        Vec2::from_angle(self.rotation).perp().to_script()
     }
 
     /// Carry `point` from this transform's local space into world space.
-    pub fn transform_point(&self, point: Vec2) -> Vec2 {
-        Vec2::from_angle(self.rotation).rotate(point * self.scale) + self.position
+    pub fn transform_point(&self, point: Vector2) -> Vector2 {
+        rotate(self.rotation, point * self.scale) + self.position
     }
 
     /// Carry `point` from world space into this transform's local space. An
     /// axis this transform scales to zero maps to zero.
-    pub fn inverse_transform_point(&self, point: Vec2) -> Vec2 {
-        divide_or_zero(
-            Vec2::from_angle(-self.rotation).rotate(point - self.position),
-            self.scale,
-        )
+    pub fn inverse_transform_point(&self, point: Vector2) -> Vector2 {
+        divide_or_zero(rotate(-self.rotation, point - self.position), self.scale)
     }
 
     /// Rotate `direction` from this transform's local space into world space,
     /// ignoring position and scale.
-    pub fn transform_direction(&self, direction: Vec2) -> Vec2 {
-        Vec2::from_angle(self.rotation).rotate(direction)
+    pub fn transform_direction(&self, direction: Vector2) -> Vector2 {
+        rotate(self.rotation, direction)
     }
 
     /// Rotate `direction` from world space into this transform's local space,
     /// ignoring position and scale.
-    pub fn inverse_transform_direction(&self, direction: Vec2) -> Vec2 {
-        Vec2::from_angle(-self.rotation).rotate(direction)
+    pub fn inverse_transform_direction(&self, direction: Vector2) -> Vector2 {
+        rotate(-self.rotation, direction)
     }
 }
 
@@ -274,9 +282,14 @@ impl WorldTransform2D {
 const LOOK_AT_MIN_DISTANCE_SQUARED: f32 = 1e-8;
 
 /// `value / divisor` per axis, with zero wherever the divisor is zero.
-fn divide_or_zero(value: Vec2, divisor: Vec2) -> Vec2 {
+fn divide_or_zero(value: Vector2, divisor: Vector2) -> Vector2 {
     let axis = |value: f32, divisor: f32| if divisor == 0.0 { 0.0 } else { value / divisor };
-    Vec2::new(axis(value.x, divisor.x), axis(value.y, divisor.y))
+    Vector2::new(axis(value.x, divisor.x), axis(value.y, divisor.y))
+}
+
+/// `vector` turned by `angle` radians.
+fn rotate(angle: f32, vector: Vector2) -> Vector2 {
+    Vec2::from_angle(angle).rotate(vector.to_glam()).to_script()
 }
 
 impl Default for WorldTransform2D {
@@ -342,9 +355,9 @@ pub(crate) fn combine_2d(parent: &WorldTransform2D, child: &Transform2D) -> Worl
     let flip_y = (parent.scale.y < 0.0) != (child.scale.y < 0.0);
     let (scale, rotation, position) = decompose_affine_2d(parent.affine() * child.affine(), flip_y);
     WorldTransform2D {
-        position,
+        position: position.to_script(),
         rotation,
-        scale,
+        scale: scale.to_script(),
     }
 }
 

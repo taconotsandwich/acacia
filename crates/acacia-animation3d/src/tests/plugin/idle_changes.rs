@@ -1,8 +1,9 @@
 //! What a frame of the whole plugin marks changed while nothing moves.
 
+use acacia_core::engine::ToScript;
 use std::collections::BTreeMap;
 
-use acacia_core::{SkinInfluence, SkinInfluences};
+use acacia_core::{SkinInfluence, SkinInfluences, Vector3};
 use acacia_ecs::{ChangeReader, Entity, Parent, Transform3D};
 use acacia_loader::Handle;
 use acacia_render3d::{LodIndex, MeshFilter, SkinnedMeshRenderer};
@@ -35,9 +36,9 @@ fn spawn_placed(app: &mut App, local: Transform3D, parent: Option<Entity>) -> En
 /// apart into the numbers it was made of.
 fn turned() -> Transform3D {
     Transform3D::identity()
-        .with_local_position(Vec3::new(3.1, -0.7, 2.3))
-        .with_local_rotation(Quat::from_euler(glam::EulerRot::XYZ, 0.3, 1.1, -0.4))
-        .with_local_scale(Vec3::new(1.3, 0.7, 2.1))
+        .with_local_position(Vector3::new(3.1, -0.7, 2.3))
+        .with_local_rotation(Quat::from_euler(glam::EulerRot::XYZ, 0.3, 1.1, -0.4).to_script())
+        .with_local_scale(Vector3::new(1.3, 0.7, 2.1))
 }
 
 fn spawn_animator(app: &mut App, animator: Animator3D) -> Entity {

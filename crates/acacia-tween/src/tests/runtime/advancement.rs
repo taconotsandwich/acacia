@@ -2,8 +2,8 @@ use crate::{
     handle::{PlaybackLease, tests::settled},
     *,
 };
+use acacia_core::Vector3;
 use acacia_ecs::{World, transform3d::Transform3D};
-use glam::Vec3;
 use std::{
     future::Future,
     pin::Pin,
@@ -70,7 +70,7 @@ fn a_domain_schedule_lasts_only_until_a_root_changes() {
     world.add_component(entity, Transform3D::identity());
     let clip = TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X,
+        Vector3::UNIT_X,
         10.,
         TweenSettings {
             conflict: TweenConflictPolicy::Coexist,
@@ -104,7 +104,7 @@ fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
         let target = TweenTarget::local_position_3d(entity).unwrap();
         let clip = TweenClip::to(
             target.clone(),
-            Vec3::X,
+            Vector3::UNIT_X,
             10.,
             TweenSettings {
                 conflict: TweenConflictPolicy::Coexist,
@@ -118,7 +118,7 @@ fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
         let incoming = crate::engine::clip_play(
             &TweenClip::to(
                 target,
-                Vec3::Y,
+                Vector3::UNIT_Y,
                 1.,
                 TweenSettings {
                     clock: TweenClock::Manual,
@@ -167,7 +167,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             world.add_component(entity, Transform3D::identity());
             let target = TweenTarget::local_position_3d(entity).unwrap();
             let owner = crate::engine::clip_play(
-                &TweenClip::to(target.clone(), Vec3::X * 10., 10., Default::default()).unwrap(),
+                &TweenClip::to(target.clone(), Vector3::UNIT_X * 10., 10., Default::default()).unwrap(),
                 &mut world,
             )
             .unwrap();
@@ -176,7 +176,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             let incoming = crate::engine::clip_play(
                 &TweenClip::to(
                     target,
-                    Vec3::X * 20.,
+                    Vector3::UNIT_X * 20.,
                     1.,
                     TweenSettings {
                         clock: TweenClock::Manual,
@@ -221,7 +221,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             assert_eq!(owner.get_snapshot(&world).unwrap(), owner_before);
             assert_eq!(
                 world.get_component::<Transform3D>(entity).unwrap().local_position(),
-                Vec3::X
+                Vector3::UNIT_X
             );
             world.swap_events();
             let events = world.read_events::<TweenTerminated>().unwrap();
@@ -240,7 +240,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             assert_eq!(
                 world.get_component::<Transform3D>(entity).unwrap().local_position(),
-                Vec3::X * 2.
+                Vector3::UNIT_X * 2.
             );
         }
     }

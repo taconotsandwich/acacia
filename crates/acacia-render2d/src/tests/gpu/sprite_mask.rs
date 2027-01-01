@@ -66,7 +66,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 inside,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(-4.0, 0.0))
+                    .with_local_position(Vector2::new(-4.0, 0.0))
                     .to_world(),
             );
 
@@ -78,7 +78,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 outside,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(4.0, 0.0))
+                    .with_local_position(Vector2::new(4.0, 0.0))
                     .to_world(),
             );
 
@@ -87,7 +87,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 unmasked,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(0.0, -6.0))
+                    .with_local_position(Vector2::new(0.0, -6.0))
                     .to_world(),
             );
 
@@ -123,7 +123,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 mask,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_scale(Vec2::new(1.0, 2.0))
+                    .with_local_scale(Vector2::new(1.0, 2.0))
                     .to_world(),
             );
 
@@ -136,8 +136,8 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 inside,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(0.0, 4.0))
-                    .with_local_scale(Vec2::new(1.0, 0.5))
+                    .with_local_position(Vector2::new(0.0, 4.0))
+                    .with_local_scale(Vector2::new(1.0, 0.5))
                     .to_world(),
             );
 
@@ -150,8 +150,8 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 outside,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(0.0, -4.0))
-                    .with_local_scale(Vec2::new(1.0, 0.5))
+                    .with_local_position(Vector2::new(0.0, -4.0))
+                    .with_local_scale(Vector2::new(1.0, 0.5))
                     .to_world(),
             );
 
@@ -290,7 +290,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
             world.add_component(
                 e,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(x, 0.0))
+                    .with_local_position(Vector2::new(x, 0.0))
                     .to_world(),
             );
         }
@@ -325,7 +325,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
         world.add_component(
             mask_a,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-4.0, 0.0))
+                .with_local_position(Vector2::new(-4.0, 0.0))
                 .to_world(),
         );
 
@@ -340,7 +340,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
         world.add_component(
             mask_b,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(4.0, 0.0))
+                .with_local_position(Vector2::new(4.0, 0.0))
                 .to_world(),
         );
 
@@ -767,7 +767,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         world.add_component(
             tiled,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(4.0, 4.0))
+                .with_local_position(Vector2::new(4.0, 4.0))
                 .to_world(),
         );
 
@@ -782,8 +782,8 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         world.add_component(
             poly,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-4.0, -4.0))
-                .with_local_scale(Vec2::splat(0.5))
+                .with_local_position(Vector2::new(-4.0, -4.0))
+                .with_local_scale(Vector2::splat(0.5))
                 .to_world(),
         );
 

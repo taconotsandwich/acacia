@@ -3,7 +3,8 @@
 //! when the dispatch ends. Only the physics step breaks a joint, so a write
 //! keeps the joint's `broken` state.
 
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector3};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics3d::{Joint3D, JointKind3D, JointMotor};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -115,13 +116,13 @@ fn kind_from_ffi(ffi: &FfiJoint3D) -> Result<JointKind3D, StatusCode> {
         Ok(JointKind3D::Fixed)
     } else if kind == FfiJointKind3D::REVOLUTE {
         Ok(JointKind3D::Revolute {
-            axis: require_non_zero_vec3(ffi.axis, "revolute joint axis")?,
+            axis: require_non_zero_vec3(ffi.axis.to_glam(), "revolute joint axis")?,
             limits: limits(ffi.has_limits, ffi.min_limit, ffi.max_limit, "revolute joint limits")?,
             motor: motor(ffi)?,
         })
     } else if kind == FfiJointKind3D::PRISMATIC {
         Ok(JointKind3D::Prismatic {
-            axis: require_non_zero_vec3(ffi.axis, "prismatic joint axis")?,
+            axis: require_non_zero_vec3(ffi.axis.to_glam(), "prismatic joint axis")?,
             limits: limits(ffi.has_limits, ffi.min_limit, ffi.max_limit, "prismatic joint limits")?,
             motor: motor(ffi)?,
         })
@@ -166,8 +167,8 @@ fn joint_from_ffi(ffi: &FfiJoint3D) -> Result<JointWrite, StatusCode> {
         body_a: Entity::from(FfiEntity(ffi.body_a)),
         body_b: Entity::from(FfiEntity(ffi.body_b)),
         kind: kind_from_ffi(ffi)?,
-        anchor_a: require_finite_vec3(ffi.anchor_a, "joint anchor a")?,
-        anchor_b: require_finite_vec3(ffi.anchor_b, "joint anchor b")?,
+        anchor_a: require_finite_vec3(ffi.anchor_a.to_glam(), "joint anchor a")?,
+        anchor_b: require_finite_vec3(ffi.anchor_b.to_glam(), "joint anchor b")?,
         break_force: break_limit(ffi.has_break_force, ffi.break_force, "joint break force")?,
         break_torque: break_limit(ffi.has_break_torque, ffi.break_torque, "joint break torque")?,
         enable_collision: bool_from_u8(ffi.enable_collision, "joint enable_collision")?,
@@ -198,9 +199,9 @@ fn joint_to_ffi(joint: &Joint3D) -> Result<FfiJoint3D, StatusCode> {
     let mut ffi = FfiJoint3D {
         body_a: FfiEntity::from(joint.body_a()).0,
         body_b: FfiEntity::from(joint.body_b()).0,
-        anchor_a: joint.anchor_a(),
-        anchor_b: joint.anchor_b(),
-        axis: Vec3::Y,
+        anchor_a: joint.anchor_a().to_script(),
+        anchor_b: joint.anchor_b().to_script(),
+        axis: Vector3::UNIT_Y,
         min_limit: 0.0,
         max_limit: 0.0,
         twist_min: 0.0,
@@ -228,13 +229,13 @@ fn joint_to_ffi(joint: &Joint3D) -> Result<FfiJoint3D, StatusCode> {
         JointKind3D::Fixed => {}
         JointKind3D::Revolute { axis, limits, motor } => {
             ffi.kind = FfiJointKind3D::REVOLUTE;
-            ffi.axis = *axis;
+            ffi.axis = axis.to_script();
             write_limits(&mut ffi, *limits);
             write_motor(&mut ffi, *motor);
         }
         JointKind3D::Prismatic { axis, limits, motor } => {
             ffi.kind = FfiJointKind3D::PRISMATIC;
-            ffi.axis = *axis;
+            ffi.axis = axis.to_script();
             write_limits(&mut ffi, *limits);
             write_motor(&mut ffi, *motor);
         }
