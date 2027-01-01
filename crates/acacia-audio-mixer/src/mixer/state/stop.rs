@@ -124,8 +124,8 @@ impl MixerEngine {
                     _ => None,
                 });
         let fixed_cancel = matches!(&at, acacia_audio_clock::AudioScheduledTime::DspSample(_))
-            && fixed_start.is_some_and(|start| at.dsp_sample() <= start);
-        if at.dsp_sample() <= now || fixed_cancel {
+            && fixed_start.is_some_and(|start| at.deadline_sample() <= start);
+        if at.deadline_sample() <= now || fixed_cancel {
             if self.voice_mut(&voice_id).is_some() {
                 at.trigger();
             }
@@ -174,7 +174,7 @@ impl MixerEngine {
                     .pending_stop
                     .as_ref()
                     .filter(|pending| !pending.started)
-                    .map(|pending| pending.at.dsp_sample())
+                    .map(|pending| pending.at.deadline_sample())
             })
             .filter(|sample| *sample > now)
             .min()
@@ -195,7 +195,7 @@ impl MixerEngine {
             let Some(pending) = slot
                 .as_ref()
                 .and_then(|voice| voice.pending_stop.as_ref())
-                .filter(|pending| !pending.started && pending.at.dsp_sample() <= sample)
+                .filter(|pending| !pending.started && pending.at.deadline_sample() <= sample)
             else {
                 continue;
             };

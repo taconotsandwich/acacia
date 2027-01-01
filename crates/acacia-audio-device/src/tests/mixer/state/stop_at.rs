@@ -14,7 +14,7 @@ fn pending_stop(mixer: &MixerEngine) -> Option<u64> {
             .pending_stop
             .as_ref()
             .filter(|pending| !pending.started)
-            .map(|pending| pending.at.dsp_sample())
+            .map(|pending| pending.at.deadline_sample())
     })
 }
 

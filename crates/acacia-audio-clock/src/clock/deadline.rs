@@ -31,7 +31,7 @@ pub enum AudioScheduledTime {
 impl AudioScheduledTime {
     /// Last deadline accepted by the renderer. A queued tempo edit becomes
     /// visible when the renderer consumes its command, before the next block.
-    pub fn dsp_sample(&self) -> u64 {
+    pub fn deadline_sample(&self) -> u64 {
         match self {
             Self::DspSample(sample) => *sample,
             Self::Musical(time) => time

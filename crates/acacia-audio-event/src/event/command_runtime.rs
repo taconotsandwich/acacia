@@ -52,7 +52,7 @@ impl AudioEvents {
         if !matches!(command, EventCommand::StartEvent { .. }) {
             let start = instance.scheduled_start(tick.audio, tick.beat)?;
             instance.start_at = Some(start.clone());
-            if start.dsp_sample() > tick.beat.clock_sample() {
+            if start.deadline_sample() > tick.beat.clock_sample() {
                 return Ok(());
             }
         }

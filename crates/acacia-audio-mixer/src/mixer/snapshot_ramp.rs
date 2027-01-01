@@ -28,7 +28,7 @@ impl Default for SnapshotRamp {
 
 impl SnapshotRamp {
     pub(crate) fn weight_at(&self, sample: u64) -> f32 {
-        let start = self.start_at.dsp_sample();
+        let start = self.start_at.deadline_sample();
         if sample < start {
             self.from_weight
         } else {
@@ -135,7 +135,7 @@ impl SnapshotMix {
         // Covered layers still advance. A delayed tempo command must not
         // retime their fades after the renderer has crossed the boundary.
         for ramp in self.layers().iter().flat_map(|layer| &layer.ramps) {
-            if ramp.start_at.dsp_sample() <= sample {
+            if ramp.start_at.deadline_sample() <= sample {
                 ramp.start_at.trigger();
             }
         }

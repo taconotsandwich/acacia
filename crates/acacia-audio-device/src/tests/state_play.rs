@@ -207,7 +207,7 @@ fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
             fade,
         } => {
             assert_eq!(voice_id, voice);
-            assert_eq!(dsp_sample.dsp_sample(), 96_000);
+            assert_eq!(dsp_sample.deadline_sample(), 96_000);
             assert_eq!(fade, AudioFade::linear(0.5));
         }
         _ => panic!("expected a scheduled stop"),

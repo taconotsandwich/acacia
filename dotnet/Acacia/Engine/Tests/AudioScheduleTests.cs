@@ -9,7 +9,7 @@ public class AudioScheduleTests
     public void ScheduledTimeMarshalsAbsoluteAndRetainedBoundaries()
     {
         var absolute = new AudioScheduledTime.DspSample(ulong.MaxValue);
-        Assert.Equal(ulong.MaxValue, absolute.GetDspSample());
+        Assert.Equal(ulong.MaxValue, absolute.DeadlineSample);
         var options = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = absolute });
         Assert.Equal(ulong.MaxValue, options.StartSample);
         Assert.Equal(1u << 11, options.Flags);
@@ -17,7 +17,7 @@ public class AudioScheduleTests
         options = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = musical });
         Assert.Equal(123ul, options.StartSample);
         Assert.Equal((1u << 11) | (1u << 16), options.Flags);
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = musical.GetDspSample());
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = musical.DeadlineSample);
         musical.Time.Dispose();
         Assert.Null(AudioError.TakeNative());
         Assert.Throws<ObjectDisposedException>(() =>

@@ -118,7 +118,7 @@ impl SnapshotActivation {
         fade: AudioFade,
         memory: &AudioMemory,
     ) -> Result<(), AudioError> {
-        let sample = start_at.dsp_sample();
+        let sample = start_at.deadline_sample();
         if let Some(owner) = owner {
             match self.owners.binary_search_by_key(&owner, |(id, _)| *id) {
                 Ok(index) => {

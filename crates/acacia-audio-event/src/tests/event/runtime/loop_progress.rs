@@ -151,7 +151,7 @@ fn delayed_layered_updates_deliver_every_loop_action_in_sample_order() {
         .instances
         .values()
         .filter(|instance| instance.asset_reference() == "child")
-        .map(|instance| instance.start_at.as_ref().unwrap().dsp_sample())
+        .map(|instance| instance.start_at.as_ref().unwrap().deadline_sample())
         .collect();
     assert_eq!(times, [96, 192, 288, 384]);
     h.tick();

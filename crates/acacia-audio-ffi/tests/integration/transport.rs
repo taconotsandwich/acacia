@@ -135,7 +135,10 @@ fn stop_at_sends_the_sample_and_the_resolved_fade() {
         else {
             panic!("expected a scheduled stop");
         };
-        assert_eq!((voice_id, dsp_sample.dsp_sample()), (AudioVoiceId::from_raw(voice), at));
+        assert_eq!(
+            (voice_id, dsp_sample.deadline_sample()),
+            (AudioVoiceId::from_raw(voice), at)
+        );
         assert_eq!(fade, AudioFade::ease_out(0.1));
 
         assert_eq!(

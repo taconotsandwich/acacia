@@ -196,7 +196,7 @@ impl MidiSchedulerInternal for MidiScheduler {
             .pending
             .iter()
             .enumerate()
-            .map(|(index, event)| (index, event.at.dsp_sample(), event.id.0))
+            .map(|(index, event)| (index, event.at.deadline_sample(), event.id.0))
             .filter(|(_, sample, _)| *sample <= now)
             .min_by_key(|(_, sample, id)| (*sample, *id))
         else {

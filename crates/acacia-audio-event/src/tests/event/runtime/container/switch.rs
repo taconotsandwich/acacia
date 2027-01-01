@@ -202,7 +202,7 @@ fn a_reselect_starts_now_and_takes_the_parents_controls_at_once() {
     h.tick();
     let new = h.events.child(root).unwrap().unwrap();
     let start = h.events.instance(new).unwrap().start_at.clone().unwrap();
-    assert_eq!(start.dsp_sample(), 64 + 4_800);
+    assert_eq!(start.deadline_sample(), 64 + 4_800);
     h.render(FADE_FRAMES);
     h.tick();
     h.render(1);
@@ -220,7 +220,7 @@ fn a_quantized_start_does_not_quantize_later_reselects() {
     h.tick();
     let first = h.events.child(id).unwrap().unwrap();
     let quantized = h.events.instance(first).unwrap().start_at.clone().unwrap();
-    assert!(quantized.dsp_sample() > 128, "{}", quantized.dsp_sample());
+    assert!(quantized.deadline_sample() > 128, "{}", quantized.deadline_sample());
     h.render(64);
     h.tick();
     select(&mut h, id, "stone");
@@ -228,7 +228,7 @@ fn a_quantized_start_does_not_quantize_later_reselects() {
     let second = h.events.child(id).unwrap().unwrap();
     assert_ne!(second, first);
     let start = h.events.instance(second).unwrap().start_at.clone().unwrap();
-    assert_eq!(start.dsp_sample(), 128);
+    assert_eq!(start.deadline_sample(), 128);
 }
 
 #[test]

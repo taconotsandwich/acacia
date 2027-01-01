@@ -84,14 +84,14 @@ fn a_scheduled_beat_follows_the_tempo() {
         let grid = AudioClock::schedule_quantized(ctx, Quantization::NextBar).unwrap();
         assert!(AudioClock::schedule_quantized(ctx, Quantization::Immediate).is_err());
         assert!(AudioClock::schedule_beat(ctx, -1.0).is_err());
-        assert_eq!(beat.dsp_sample(), 96_000);
+        assert_eq!(beat.deadline_sample(), 96_000);
         AudioClock::set_bpm(ctx, 60.0).unwrap();
         (beat, grid)
     });
     assert!(!matches!(beat, AudioScheduledTime::DspSample(_)));
     rig.update_audio(16);
-    assert_eq!(beat.dsp_sample(), 192_000);
-    assert_eq!(grid.dsp_sample(), 0);
+    assert_eq!(beat.deadline_sample(), 192_000);
+    assert_eq!(grid.deadline_sample(), 0);
 }
 
 #[test]

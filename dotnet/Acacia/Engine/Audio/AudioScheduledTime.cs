@@ -15,16 +15,19 @@ public abstract record AudioScheduledTime
     /// Last deadline the renderer accepted. A queued tempo change shows once the
     /// renderer takes it, before its next block.
     /// </summary>
-    public unsafe ulong GetDspSample()
+    public unsafe ulong DeadlineSample
     {
-        if (this is DspSample at)
-            return at.Sample;
-        MusicalTime time = ((Musical)this).Time;
-        ulong sample;
-        StatusCode status = NativeMethods.acacia_audio_schedule_read(time.Handle, (IntPtr)(&sample));
-        GC.KeepAlive(time);
-        AudioInterop.Check(status, "Audio schedule read failed");
-        return sample;
+        get
+        {
+            if (this is DspSample at)
+                return at.Sample;
+            MusicalTime time = ((Musical)this).Time;
+            ulong sample;
+            StatusCode status = NativeMethods.acacia_audio_schedule_read(time.Handle, (IntPtr)(&sample));
+            GC.KeepAlive(time);
+            AudioInterop.Check(status, "Audio schedule read failed");
+            return sample;
+        }
     }
 
     internal (byte Kind, ulong Value) Native =>

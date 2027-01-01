@@ -51,10 +51,10 @@ fn command_capture_checkpoint_retimes_and_freezes_shared_transition_deadlines() 
     clock.set_bpm(60.0).unwrap();
     run.render(500);
     // The edit preserves the first 31 samples of musical progress.
-    assert_eq!(start.dsp_sample(), 449);
+    assert_eq!(start.deadline_sample(), 449);
     clock.set_bpm(240.0).unwrap();
     run.render(601);
-    assert_eq!(start.dsp_sample(), 449);
+    assert_eq!(start.deadline_sample(), 449);
     checkpoint::finish(run, capture);
 }
 

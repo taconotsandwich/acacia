@@ -153,7 +153,7 @@ fn boundary_of(h: &mut Harness, root: AudioEventId, sync: &MusicSync) -> u64 {
     music_boundary(segment, sync, Quantization::Immediate, &h.audio, &mut h.beat)
         .unwrap()
         .expect("a sync point")
-        .dsp_sample()
+        .deadline_sample()
 }
 
 /// One frame of a one second ramp is about 1.5e-5, so this tells neighbouring

@@ -176,7 +176,7 @@ impl AudioEvents {
                 .transition
                 .as_ref()
                 .and_then(|request| request.at.as_ref())
-                .map(acacia_audio_clock::AudioScheduledTime::dsp_sample);
+                .map(acacia_audio_clock::AudioScheduledTime::deadline_sample);
             if observation.status.phase == acacia_audio_mixer::event::transition_status::AudioTransitionPhase::Preparing
             {
                 observation.status.phase =
@@ -214,7 +214,7 @@ impl AudioEvents {
             || instance
                 .start_at
                 .as_ref()
-                .is_none_or(|start| start.dsp_sample() > sample)
+                .is_none_or(|start| start.deadline_sample() > sample)
         {
             return;
         }

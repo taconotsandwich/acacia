@@ -112,7 +112,7 @@ pub extern "C" fn acacia_audio_schedule_read(handle: u64, out: Out<'_, u64>) -> 
         value::write(
             out,
             resolve(1, handle)
-                .map(|time| time.dsp_sample())
+                .map(|time| time.deadline_sample())
                 .map_err(status_from_audio_error),
         )
     })

@@ -143,7 +143,7 @@ fn loops_retrigger_every_crossing_even_when_updates_are_delayed() {
     assert_eq!(
         children
             .iter()
-            .map(|child| child.start_at.as_ref().unwrap().dsp_sample())
+            .map(|child| child.start_at.as_ref().unwrap().deadline_sample())
             .collect::<Vec<_>>(),
         [3_000, 15_000, 27_000]
     );

@@ -99,7 +99,7 @@ impl Queue {
             .map(|(index, slot)| {
                 (
                     index,
-                    slot.packet.as_ref().expect("pending packet").at.dsp_sample(),
+                    slot.packet.as_ref().expect("pending packet").at.deadline_sample(),
                     self.next_serial.wrapping_sub(slot.serial),
                 )
             })

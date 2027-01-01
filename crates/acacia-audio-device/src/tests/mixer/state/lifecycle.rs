@@ -78,7 +78,7 @@ fn play_scheduled_dispatches_by_dsp_sample() {
     let mut scheduled_samples: Vec<_> = mixer
         .scheduled_voices
         .iter()
-        .map(|scheduled| scheduled.dsp_sample())
+        .map(|scheduled| scheduled.deadline_sample())
         .collect();
     scheduled_samples.sort_unstable();
     assert_eq!(scheduled_samples, [1000, 2000, 3000]);

@@ -137,7 +137,7 @@ impl MixerEngine {
         if voice
             .start_at
             .as_ref()
-            .is_some_and(|at| at.dsp_sample() > self.clock.current_samples())
+            .is_some_and(|at| at.deadline_sample() > self.clock.current_samples())
         {
             self.insert_scheduled(ScheduledVoice { voice });
         } else {

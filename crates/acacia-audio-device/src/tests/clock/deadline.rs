@@ -83,7 +83,7 @@ fn tempo_edits_move_musical_starts_while_absolute_starts_stay_fixed() {
     assert_eq!(h.render::<5>(), [0.0; 5]);
     h.clock.set_bpm(60.0).unwrap();
     assert_eq!(
-        at.dsp_sample(),
+        at.deadline_sample(),
         10,
         "queued edit is not visible before render admission"
     );
@@ -91,10 +91,10 @@ fn tempo_edits_move_musical_starts_while_absolute_starts_stay_fixed() {
         h.render::<11>(),
         [0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 2.0, 2.0, 2.0, 2.0, 3.0]
     );
-    assert_eq!(at.dsp_sample(), 15);
+    assert_eq!(at.deadline_sample(), 15);
     h.clock.set_bpm(240.0).unwrap();
     h.drain();
-    assert_eq!(at.dsp_sample(), 15, "a started boundary is frozen");
+    assert_eq!(at.deadline_sample(), 15, "a started boundary is frozen");
 }
 
 #[test]
@@ -128,11 +128,11 @@ fn queue_failure_preserves_tempo_and_retry_publishes_all_deadlines_together() {
     h.play(first.clone(), 1.0);
     assert!(matches!(h.clock.set_bpm(60.0), Err(AudioError::CommandQueueFull)));
     assert_eq!(h.clock.bpm(), 120.0);
-    assert_eq!((first.dsp_sample(), second.dsp_sample()), (10, 20));
+    assert_eq!((first.deadline_sample(), second.deadline_sample()), (10, 20));
     h.drain();
     h.clock.set_bpm(60.0).unwrap();
     h.drain();
-    assert_eq!((first.dsp_sample(), second.dsp_sample()), (20, 40));
+    assert_eq!((first.deadline_sample(), second.deadline_sample()), (20, 40));
 }
 
 #[test]
@@ -144,10 +144,10 @@ fn cloned_clocks_meter_and_ticks_do_not_retarget_existing_positions() {
     h.clock.set_signature(7, 8);
     h.clock.set_ticks_per_quarter_note(960).unwrap();
     assert!(h.receiver.is_empty());
-    assert_eq!(time.dsp_sample(), 10);
+    assert_eq!(time.deadline_sample(), 10);
     h.clock.set_bpm(60.0).unwrap();
     h.drain();
-    assert_eq!(time.dsp_sample(), 20);
+    assert_eq!(time.deadline_sample(), 20);
     let foreign = Harness::new(16);
     assert!(h.clock.schedule_beat(&foreign.audio, 1.0).is_err());
     assert!(time.validate(&foreign.audio).is_err());
@@ -206,7 +206,7 @@ fn tempo_update_queued_before_a_start_is_ignored_after_the_boundary_fires() {
     let delayed_update = h.receiver.try_recv().unwrap();
     assert_eq!(h.render::<6>(), [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
     h.engine.apply_command(delayed_update).unwrap();
-    assert_eq!(time.dsp_sample(), 5);
+    assert_eq!(time.deadline_sample(), 5);
 }
 
 #[test]
@@ -278,13 +278,13 @@ fn quantized_deadlines_retain_the_grid_beat_before_sample_rounding() {
     let grid = Quantization::NextQuarterNoteTriplet;
     let time = h.clock.schedule_quantized(&h.audio, grid).unwrap();
     let fixed = h.clock.quantize(grid);
-    assert_eq!(time.dsp_sample(), fixed);
+    assert_eq!(time.deadline_sample(), fixed);
     assert_eq!(fixed, h.clock.sample_for_beat(2.0 / 3.0));
     h.clock.set_bpm(60.0).unwrap();
     h.drain();
-    assert_eq!(time.dsp_sample(), h.clock.sample_for_beat(2.0 / 3.0));
-    assert_eq!(time.dsp_sample(), 665);
-    assert_ne!(time.dsp_sample(), fixed);
+    assert_eq!(time.deadline_sample(), h.clock.sample_for_beat(2.0 / 3.0));
+    assert_eq!(time.deadline_sample(), 665);
+    assert_ne!(time.deadline_sample(), fixed);
 }
 
 #[test]
@@ -293,13 +293,13 @@ fn quantized_playback_follows_tempo_but_keeps_its_selected_tick() {
     h.clock.set_ticks_per_quarter_note(10).unwrap();
     h.render::<5>();
     let time = h.clock.schedule_quantized(&h.audio, Quantization::NextTick).unwrap();
-    assert_eq!(time.dsp_sample(), 50);
+    assert_eq!(time.deadline_sample(), 50);
     let voice = h.play(time.clone(), 1.0);
     h.clock.set_ticks_per_quarter_note(20).unwrap();
     h.clock.set_signature(7, 8);
     h.clock.set_bpm(60.0).unwrap();
     let output = h.render::<100>();
-    assert_eq!(time.dsp_sample(), 95);
+    assert_eq!(time.deadline_sample(), 95);
     assert_eq!(&output[..90], &[0.0; 90]);
     assert_eq!(&output[90..], &[1.0; 10]);
     assert_eq!(
@@ -308,7 +308,7 @@ fn quantized_playback_follows_tempo_but_keeps_its_selected_tick() {
     );
     h.clock.set_bpm(240.0).unwrap();
     h.drain();
-    assert_eq!(time.dsp_sample(), 95);
+    assert_eq!(time.deadline_sample(), 95);
 }
 
 #[test]
@@ -342,7 +342,10 @@ fn retained_quantization_matches_every_grid_and_rejects_non_grids() {
         Quantization::NextNoteDivision(7),
     ] {
         let sample = h.clock.quantize(grid);
-        assert_eq!(h.clock.schedule_quantized(&h.audio, grid).unwrap().dsp_sample(), sample);
+        assert_eq!(
+            h.clock.schedule_quantized(&h.audio, grid).unwrap().deadline_sample(),
+            sample
+        );
     }
     for grid in [
         Quantization::Immediate,
@@ -379,7 +382,7 @@ fn musical_deadline_budget_follows_the_last_retained_owner() {
         memory.usage(None).reserved_bytes - baseline,
         acacia_audio_core::memory::arc_storage_bytes::<acacia_audio_clock::clock::deadline::Deadline>() as u64
     );
-    assert_eq!(held.dsp_sample(), 500);
+    assert_eq!(held.deadline_sample(), 500);
     drop(held);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
 }
@@ -399,7 +402,7 @@ fn rejected_tempo_budget_preserves_map_and_deadlines_until_retry() {
         .unwrap();
     assert!(matches!(h.clock.set_bpm(60.0), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(h.clock.bpm(), 120.0);
-    assert_eq!((first.dsp_sample(), second.dsp_sample()), (500, 1_000));
+    assert_eq!((first.deadline_sample(), second.deadline_sample()), (500, 1_000));
     assert!(h.receiver.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
@@ -410,7 +413,7 @@ fn rejected_tempo_budget_preserves_map_and_deadlines_until_retry() {
     };
     let operations = measure_memory_operations(|| update.apply());
     assert_eq!(operations, MemoryOperations::default());
-    assert_eq!((first.dsp_sample(), second.dsp_sample()), (1_000, 2_000));
+    assert_eq!((first.deadline_sample(), second.deadline_sample()), (1_000, 2_000));
     assert!(memory.usage(None).reserved_bytes > baseline);
     drop(update);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);

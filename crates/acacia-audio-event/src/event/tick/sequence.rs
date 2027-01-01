@@ -22,7 +22,7 @@ impl EventInstance {
     /// entry is placed from where the timeline is now.
     fn entry_time(&self, start: &AudioScheduledTime, now: u64, rate: f64) -> AudioScheduledTime {
         let ahead = ((self.next_spawn - self.timeline) * rate).round().max(0.0) as u64;
-        if start.dsp_sample() >= now {
+        if start.deadline_sample() >= now {
             start.offset_frames(ahead)
         } else {
             AudioScheduledTime::from(now).offset_frames(ahead)

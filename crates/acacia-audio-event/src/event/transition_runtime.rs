@@ -103,9 +103,10 @@ impl PendingTransition {
     }
 
     pub fn planned_destination(&self, rate: u32) -> Option<u64> {
-        self.at
-            .as_ref()
-            .map(|at| at.dsp_sample().saturating_add(self.bridge_frames(rate).unwrap_or(0)))
+        self.at.as_ref().map(|at| {
+            at.deadline_sample()
+                .saturating_add(self.bridge_frames(rate).unwrap_or(0))
+        })
     }
 }
 

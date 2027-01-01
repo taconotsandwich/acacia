@@ -1825,7 +1825,7 @@ acacia-audio	Acacia.Engine	method	AudioRoom	with_room_tone	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	with_room_tone_volume	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	with_wall_material	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioSampleMemory	resident_bytes	self	script
-acacia-audio	Acacia.Engine	method	AudioScheduledTime	dsp_sample	self	script
+acacia-audio	Acacia.Engine	method	AudioScheduledTime	deadline_sample	self	script
 acacia-audio	Acacia.Engine	method	AudioSource2D	attenuation	self	script
 acacia-audio	Acacia.Engine	method	AudioSource2D	bus	self	script
 acacia-audio	Acacia.Engine	method	AudioSource2D	cone	self|fallible	script

@@ -71,16 +71,16 @@ fn a_tempo_edit_moves_only_held_deadlines_that_have_not_played() {
     drop(clock.schedule_beat(&host, 8.0).unwrap());
     let played = clock.schedule_beat(&host, 12.0).unwrap();
     played.trigger();
-    assert_eq!((held.dsp_sample(), played.dsp_sample()), (96_000, 288_000));
+    assert_eq!((held.deadline_sample(), played.deadline_sample()), (96_000, 288_000));
 
     clock.set_bpm(240.0).unwrap();
     assert_eq!(*host.sink.published.lock().unwrap(), [1]);
-    assert_eq!((held.dsp_sample(), played.dsp_sample()), (48_000, 288_000));
+    assert_eq!((held.deadline_sample(), played.deadline_sample()), (48_000, 288_000));
 
     held.trigger();
     clock.set_bpm(60.0).unwrap();
     assert_eq!(*host.sink.published.lock().unwrap(), [1]);
-    assert_eq!(held.dsp_sample(), 48_000);
+    assert_eq!(held.deadline_sample(), 48_000);
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn each_scheduled_deadline_has_its_own_identity_in_a_replay() {
     let mut replay = ReplaySchedule::new(Arc::new(DspClock::new(48_000)), &memory);
     let first = replay.time(musical(one)).unwrap();
     let second = replay.time(musical(two)).unwrap();
-    assert_eq!((first.dsp_sample(), second.dsp_sample()), (24_000, 48_000));
+    assert_eq!((first.deadline_sample(), second.deadline_sample()), (24_000, 48_000));
 }
 
 #[test]

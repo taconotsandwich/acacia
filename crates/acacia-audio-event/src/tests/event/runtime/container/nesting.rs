@@ -327,7 +327,7 @@ fn clip_and_event_layers_start_on_the_same_sample() {
     h.tick();
     let child = layer_child(&h, root, 0);
     let start = h.events.instance(child).unwrap().start_at.clone().unwrap();
-    assert_eq!(start.dsp_sample(), 24_000);
+    assert_eq!(start.deadline_sample(), 24_000);
     let mut output = Vec::new();
     while output.len() < 2 * 25_000 {
         output.extend(h.render(256));
