@@ -48,7 +48,7 @@ fn decode(data: &FfiReflectionProbe) -> Result<ReflectionProbe, RecordError> {
         .with_radius(data.radius)?
         .with_blend_distance(data.blend_distance)?
         .with_box_projection(data.box_projection != 0)
-        .with_importance(data.importance)
+        .with_priority(data.priority)
         .with_culling_mask(RenderLayerMask::new(data.culling_mask)))
 }
 
@@ -61,13 +61,13 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
             _ => FfiReflectionProbeMode::BAKED,
         },
         update: match probe.update() {
-            ReflectionProbeUpdate::OnLoad => FfiReflectionProbeUpdate::ON_LOAD,
             ReflectionProbeUpdate::EveryFrame => FfiReflectionProbeUpdate::EVERY_FRAME,
             ReflectionProbeUpdate::OnDemand => FfiReflectionProbeUpdate::ON_DEMAND,
+            _ => FfiReflectionProbeUpdate::ON_LOAD,
         },
         influence: match probe.influence() {
-            ReflectionProbeInfluence::Box => FfiReflectionProbeInfluence::BOX,
             ReflectionProbeInfluence::Sphere => FfiReflectionProbeInfluence::SPHERE,
+            _ => FfiReflectionProbeInfluence::BOX,
         },
         time_sliced: u8::from(probe.time_sliced()),
         box_projection: u8::from(probe.box_projection()),
@@ -79,7 +79,7 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
         size_z: size.z,
         radius: probe.radius(),
         blend_distance: probe.blend_distance(),
-        importance: probe.importance(),
+        priority: probe.priority(),
         culling_mask: probe.culling_mask().value(),
     }
 }

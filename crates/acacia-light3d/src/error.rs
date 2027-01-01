@@ -17,7 +17,7 @@ pub enum Light3DError {
     ShadowResolutionOutOfRange,
     #[error("light angular diameter must be finite and in 0..=PI radians")]
     AngularDiameterOutOfRange,
-    #[error("spot light angles must be finite and in 0..=PI radians")]
+    #[error("spot light angles must be finite and in 0..=PI/2 radians")]
     SpotAngleOutOfRange,
     #[error("spot light inner angle must not exceed its outer angle")]
     InnerAngleExceedsOuter,

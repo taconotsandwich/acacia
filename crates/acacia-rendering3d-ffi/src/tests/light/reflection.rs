@@ -20,7 +20,7 @@ fn get_probe(entity: FfiEntity) -> FfiReflectionProbe {
         radius: 0.0,
         blend_distance: 0.0,
         box_projection: 0,
-        importance: 0,
+        priority: 0,
         culling_mask: 0,
     };
     assert_eq!(
@@ -51,7 +51,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         .with_blend_distance(0.5)
         .unwrap()
         .with_box_projection(false)
-        .with_importance(5)
+        .with_priority(5)
         .with_culling_mask(RenderLayerMask::new(0x1234));
     let mut data = encode(&authored);
     enter_world(&mut world, |scope| {
@@ -94,15 +94,15 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         }
         script_commands::enter_deferred();
         script_commands::begin_script_overlay();
-        data.importance = 9;
+        data.priority = 9;
         assert_eq!(
             read_world(|_| acacia_reflection_probe_set(entity.into(), Some(&data))).unwrap(),
             StatusCode::Ok
         );
         let read = get_probe(entity.into());
-        assert_eq!(read.importance, 9);
+        assert_eq!(read.priority, 9);
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().importance(), 5);
+            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().priority(), 5);
         });
         script_commands::end_script_overlay();
         script_commands::exit_deferred();
@@ -110,7 +110,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
             assert_eq!(script_commands::flush_core_commands(world), StatusCode::Ok);
         });
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().importance(), 9);
+            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().priority(), 9);
         });
     })
     .expect("no world is bound");

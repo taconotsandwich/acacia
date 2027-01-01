@@ -141,13 +141,13 @@ public sealed partial class RectLight : Component3D
         }
     }
 
-    public uint ShadowResolution
+    public int ShadowResolution
     {
         get
         {
             unsafe
             {
-                return ReadData().ShadowResolution;
+                return checked((int)ReadData().ShadowResolution);
             }
         }
         set
@@ -155,7 +155,7 @@ public sealed partial class RectLight : Component3D
             unsafe
             {
                 FfiRectLight data = ReadData();
-                data.ShadowResolution = value;
+                data.ShadowResolution = (uint)Math.Max(value, 0);
                 WriteData(data);
             }
         }
@@ -189,7 +189,12 @@ public sealed partial class RectLight : Component3D
         {
             var data = ReadData();
             return data.HasShadowBias != 0
-                ? new ShadowBias(data.ShadowBiasDepth, data.ShadowBiasSlope, data.ShadowBiasNormal)
+                ? new ShadowBias
+                {
+                    Depth = data.ShadowBiasDepth,
+                    Slope = data.ShadowBiasSlope,
+                    Normal = data.ShadowBiasNormal,
+                }
                 : null;
         }
         set

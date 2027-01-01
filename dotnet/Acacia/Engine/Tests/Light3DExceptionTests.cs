@@ -22,13 +22,21 @@ public sealed class Light3DExceptionTests
             Refuses(Light3DError.IntensityOutOfRange, () => light.Intensity = float.NaN);
             Refuses(Light3DError.AngularDiameterOutOfRange, () => light.AngularDiameter = MathF.PI + 0.1f);
             Refuses(Light3DError.ShadowResolutionOutOfRange, () => light.ShadowResolution = 0);
+            Refuses(Light3DError.ShadowResolutionOutOfRange, () => light.ShadowResolution = -1);
             Refuses(Light3DError.ColorTemperatureOutOfRange, () => light.ColorTemperature = 999f);
             Refuses(Light3DError.ColorTemperatureOutOfRange, () => light.ColorTemperature = 20001f);
             Refuses(Light3DError.VolumetricIntensityOutOfRange, () => light.VolumetricIntensity = -0.1f);
-            Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(-0.01f, 1.5f, 0.02f));
+            Refuses(Light3DError.ShadowBiasOutOfRange, () =>
+                light.ShadowBias = new ShadowBias
+                {
+                    Depth = -0.01f,
+                    Slope = 1.5f,
+                    Normal = 0.02f,
+                }
+            );
             Refuses(Light3DError.CookieSizeOutOfRange, () => light.CookieSize = Vector2.Zero);
             Refuses(Light3DError.CookieSizeOutOfRange, () => light.CookieSize = new Vector2(1f, float.NaN));
-            Assert.Equal(1024u, light.ShadowResolution);
+            Assert.Equal(1024, light.ShadowResolution);
             Assert.Equal(6500f, light.ColorTemperature);
             Assert.Equal(1f, light.VolumetricIntensity);
             Assert.Equal(new Vector2(10f, 10f), light.CookieSize);
@@ -47,6 +55,7 @@ public sealed class Light3DExceptionTests
             light.OuterAngle = 0.5f;
             Refuses(Light3DError.SpotAngleOutOfRange, () => light.InnerAngle = float.PositiveInfinity);
             Refuses(Light3DError.SpotAngleOutOfRange, () => light.OuterAngle = -0.01f);
+            Refuses(Light3DError.SpotAngleOutOfRange, () => light.OuterAngle = MathF.PI / 2f + 0.01f);
             Refuses(Light3DError.InnerAngleExceedsOuter, () => light.InnerAngle = 0.6f);
             Refuses(Light3DError.InnerAngleExceedsOuter, () => light.OuterAngle = 0.2f);
             Assert.Equal((0.25f, 0.5f), (light.InnerAngle, light.OuterAngle));
@@ -85,7 +94,7 @@ public sealed class Light3DExceptionTests
             volume.Priority = 7;
             Refuses(Light3DError.BlendDistanceOutOfRange, () => volume.BlendDistance = -1);
             Assert.Equal((2f, 7), (volume.BlendDistance, volume.Priority));
-            Assert.Equal((11u, 11u, 11u), volume.ProbeCounts);
+            Assert.Equal(new Vector3Int(11, 11, 11), volume.ProbeCounts);
         });
     }
 
@@ -112,7 +121,7 @@ public sealed class Light3DExceptionTests
         {
             light.InnerAngle = 0.25f;
             light.OuterAngle = 0.5f;
-            SaysRule("spot light angles must be finite and in 0..=PI radians", () => light.OuterAngle = -0.01f);
+            SaysRule("spot light angles must be finite and in 0..=PI/2 radians", () => light.OuterAngle = -0.01f);
             SaysRule("spot light inner angle must not exceed its outer angle", () => light.InnerAngle = 0.6f);
         });
         WithComponent<RectLight>(light =>
@@ -192,8 +201,14 @@ public sealed class Light3DExceptionTests
     public void LightsRoundTripTemperatureVolumetricAndShadowBias()
     {
         var defaultBias = new ShadowBias();
+        Assert.Equal(default, defaultBias);
         Assert.Equal((0.005f, 1.5f, 0.02f), (defaultBias.Depth, defaultBias.Slope, defaultBias.Normal));
-        var customBias = new ShadowBias(0.01f, 2.5f, 0.04f);
+        var customBias = new ShadowBias
+        {
+            Depth = 0.01f,
+            Slope = 2.5f,
+            Normal = 0.04f,
+        };
 
         WithComponent<DirectionalLight3D>(light =>
         {
@@ -226,7 +241,14 @@ public sealed class Light3DExceptionTests
             Refuses(Light3DError.VolumetricIntensityOutOfRange, () =>
                 light.VolumetricIntensity = float.PositiveInfinity
             );
-            Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(0f, -1f, 0f));
+            Refuses(Light3DError.ShadowBiasOutOfRange, () =>
+                light.ShadowBias = new ShadowBias
+                {
+                    Depth = 0f,
+                    Slope = -1f,
+                    Normal = 0f,
+                }
+            );
         });
         WithComponent<SpotLight3D>(light =>
         {
@@ -238,7 +260,14 @@ public sealed class Light3DExceptionTests
             Assert.Equal(12000f, light.ColorTemperature);
             Assert.Equal(0.5f, light.VolumetricIntensity);
             Assert.Equal(customBias, light.ShadowBias);
-            Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(0f, 0f, float.NaN));
+            Refuses(Light3DError.ShadowBiasOutOfRange, () =>
+                light.ShadowBias = new ShadowBias
+                {
+                    Depth = 0f,
+                    Slope = 0f,
+                    Normal = float.NaN,
+                }
+            );
         });
         WithComponent<RectLight>(light =>
         {
@@ -248,7 +277,14 @@ public sealed class Light3DExceptionTests
             Assert.True(light.UseColorTemperature);
             Assert.Equal(4000f, light.ColorTemperature);
             Assert.Equal(customBias, light.ShadowBias);
-            Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(-0.01f, 1.5f, 0.02f));
+            Refuses(Light3DError.ShadowBiasOutOfRange, () =>
+                light.ShadowBias = new ShadowBias
+                {
+                    Depth = -0.01f,
+                    Slope = 1.5f,
+                    Normal = 0.02f,
+                }
+            );
         });
         WithComponent<DiscLight>(light =>
         {
@@ -336,11 +372,11 @@ public sealed class Light3DExceptionTests
     public void LightBakeModeValuesAndReadOnlyPropertiesMatchContract()
     {
         Assert.Equal(
-            new[] { LightBakeMode.Realtime, LightBakeMode.Mixed, LightBakeMode.Baked },
+            new[] { LightBakeMode.Mixed, LightBakeMode.Realtime, LightBakeMode.Baked },
             Enum.GetValues<LightBakeMode>()
         );
-        Assert.Equal((byte)0, (byte)LightBakeMode.Realtime);
-        Assert.Equal((byte)1, (byte)LightBakeMode.Mixed);
+        Assert.Equal((byte)0, (byte)LightBakeMode.Mixed);
+        Assert.Equal((byte)1, (byte)LightBakeMode.Realtime);
         Assert.Equal((byte)2, (byte)LightBakeMode.Baked);
 
         foreach (

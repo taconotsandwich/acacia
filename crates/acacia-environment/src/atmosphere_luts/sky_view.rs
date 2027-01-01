@@ -156,9 +156,9 @@ pub(crate) fn atmosphere_light_slots(world: &World, pre_exposure: f32) -> [Optio
     let mut slots: [Option<(Entity, GpuSkyLight)>; 2] = [None, None];
     world.query_each::<(Entity, &DirectionalLight3D, &WorldTransform3D), Active, ()>(|(entity, light, transform)| {
         let slot = match light.atmosphere_light() {
-            AtmosphereLight::None => return,
             AtmosphereLight::Primary => &mut slots[0],
             AtmosphereLight::Secondary => &mut slots[1],
+            _ => return,
         };
         // The light travels along its +Z.
         let direction = -(transform.rotation().to_glam() * Vec3::Z).normalize();

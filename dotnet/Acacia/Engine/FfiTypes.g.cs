@@ -2560,7 +2560,7 @@ internal struct FfiReflectionProbe
     public float Radius;
     public float BlendDistance;
     public byte BoxProjection;
-    public int Importance;
+    public int Priority;
     public uint CullingMask;
 }
 

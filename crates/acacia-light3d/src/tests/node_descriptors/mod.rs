@@ -169,7 +169,7 @@ fn all_five_3d_lights_declare_bake_mode_descriptor_field_with_mixed_default() {
             .unwrap_or_else(|| panic!("{name} descriptor missing bake_mode field"));
         assert_eq!(
             field.ty,
-            desc::enum_field_type!(vec!["Realtime".into(), "Mixed".into(), "Baked".into()]),
+            desc::enum_field_type!(vec!["Mixed".into(), "Realtime".into(), "Baked".into()]),
             "{name}.bake_mode type"
         );
         let default_value = entry.default_fn.as_ref().unwrap()().unwrap();

@@ -98,7 +98,7 @@ fn prepare_images(
         },
     );
     drop(server);
-    candidates.sort_by_key(|(probe, _, loaded)| (std::cmp::Reverse(probe.importance()), loaded.entity));
+    candidates.sort_by_key(|(probe, _, loaded)| (std::cmp::Reverse(probe.priority()), loaded.entity));
     candidates.truncate(MAX_REFLECTION_PROBES);
     if candidates.is_empty() {
         world.remove_resource::<ReflectionLighting>();

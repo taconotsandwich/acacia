@@ -48,7 +48,7 @@ fields = [
     { name = "radius", type = "f32" },
     { name = "blend_distance", type = "f32" },
     { name = "box_projection", type = "u8" },
-    { name = "importance", type = "i32" },
+    { name = "priority", type = "i32" },
     { name = "culling_mask", type = "u32" },
 ]
 

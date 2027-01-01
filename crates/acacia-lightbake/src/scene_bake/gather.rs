@@ -132,9 +132,9 @@ pub(crate) fn gather_volumes(
 
 fn push_by_mode(lights: &mut GatheredLights, mode: LightBakeMode, light: BakeLight) {
     match mode {
-        LightBakeMode::Realtime => {}
         LightBakeMode::Mixed => lights.mixed.push(light),
         LightBakeMode::Baked => lights.baked.push(light),
+        _ => {}
     }
 }
 

@@ -90,7 +90,7 @@ fn an_output_draws_with_its_cameras_shadow_overrides() {
             ("max_distance", SettingValue::F32(25.0)),
             ("depth_bias", SettingValue::F32(0.25)),
             ("normal_bias", SettingValue::F32(0.5)),
-            ("filter", SettingValue::Enum(0)),
+            ("filter", SettingValue::Enum(1)),
             ("cascade_split_lambda", SettingValue::F32(0.75)),
             ("atlas_size", SettingValue::U32(4096)),
             ("cascade_count", SettingValue::U32(2)),
@@ -295,7 +295,7 @@ fn a_renderer_applied_after_the_options_keeps_them() {
 fn a_cameras_shadow_overrides_lie_over_the_options() {
     let mut world = World::new();
     world.insert_resource(shadow_options(|shadows| shadows.set_filter(Some(ShadowFilter::Pcss))));
-    apply_shadow_settings(&mut world, &shadow_renderer(&[("filter", Value::Integer(1))]));
+    apply_shadow_settings(&mut world, &shadow_renderer(&[("filter", Value::Integer(0))]));
     draw_with_camera_shadow_overrides(&mut world, &[("max_distance", SettingValue::F32(25.0))]);
     let output = output_shadow_config(&mut world).expect("the world draws shadows");
     assert_eq!(output.filter, ShadowFilter::Pcss);

@@ -107,7 +107,7 @@ fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>, angul
     let normal_bias = slot_bias.z;
     let vp = shadow_uniforms.light_vp[layer];
     let unit_normal = normalize(normal);
-    let is_pcf = shadow_uniforms.filter_mode == 1u;
+    let is_pcf = shadow_uniforms.filter_mode == 0u;
     let is_pcss = shadow_uniforms.filter_mode == 2u && angular_radius > 0.0;
     let texel_uv = cascade_texel(layer);
     let extra_normal = select(0.0, cascade_filter_normal_offset(vp, texel_uv, unit_normal, 2.25, slope_bias), is_pcf);
@@ -293,7 +293,7 @@ fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3
     let bitangent = cross(n, tangent);
     let pcf_radius = 4.0 / f32(textureDimensions(shadow_point_cubes).x);
     var filter_axes = mat2x3<f32>(tangent * pcf_radius, bitangent * pcf_radius);
-    if shadow_uniforms.filter_mode == 0u {
+    if shadow_uniforms.filter_mode == 1u {
         let depth = textureSampleLevel(shadow_point_cubes, shadow_depth_sampler, dir, i32(layer), 0);
         return select(0.0, 1.0, center_depth <= depth);
     }
@@ -420,7 +420,7 @@ fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D
     let x = vec3<f32>(vp[0].x, vp[1].x, vp[2].x);
     let y = vec3<f32>(vp[0].y, vp[1].y, vp[2].y);
     let source = 0.5 * max(light.shape.w, 0.0) * vec2<f32>(length(x), length(y));
-    if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && max(source.x, source.y) == 0.0) {
+    if shadow_uniforms.filter_mode == 1u || (shadow_uniforms.filter_mode == 2u && max(source.x, source.y) == 0.0) {
         let depth = textureSampleLevel(shadow_spot_array, shadow_depth_sampler, spot_uv(uv), i32(layer), 0);
         return select(0.0, 1.0, local_project_biased_depth(clip.w, range, depth_bias) <= depth);
     }

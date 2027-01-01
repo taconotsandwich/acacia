@@ -31,13 +31,13 @@ fn check_editor_bake(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<ReflectionProbe>(entity)
                 .unwrap()
-                .set_importance(10);
+                .set_priority(10);
         }
         let entity = scene.spawn(
             ReflectionProbe::default()
                 .with_mode(ReflectionProbeMode::Baked)
                 .with_update(ReflectionProbeUpdate::OnDemand)
-                .with_importance(-10)
+                .with_priority(-10)
                 .with_culling_mask(acacia_app::RenderLayerMask::new(2)),
             WorldTransform3D::default(),
         );

@@ -884,14 +884,14 @@ fn cluster_narrow_spot_lights_every_reached_cluster_and_culls_backward_spots() {
             100.0,
             10.0,
         ),
-        // Obtuse spot (`cos_outer < 0`) pointing sideways so the wall lies past 90 degrees.
+        // The widest spot (`cos_outer` = 0) pointing sideways, so the wall fills half its cone.
         (
-            "obtuse_spot",
+            "widest_spot",
             0.0,
             Vec3::new(0.0, 0.0, 2.0),
             sideways,
-            1.6,
-            2.0,
+            1.2,
+            std::f32::consts::FRAC_PI_2,
             400.0,
             15.0,
         ),

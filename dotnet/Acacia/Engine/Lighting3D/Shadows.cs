@@ -34,7 +34,7 @@ public static class Shadows
     /// The width and height in texels of the shadow atlas, or <c>null</c> for the renderer's. A size past the widest
     /// texture the device draws is drawn at that width, and this property keeps the size set.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The size is below 1.</exception>
+    /// <exception cref="ShadowsException">The size is below 1.</exception>
     public static int? AtlasSize
     {
         get
@@ -45,7 +45,10 @@ public static class Shadows
         set
         {
             if (value is < 1)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "The atlas size must be at least 1.");
+                throw new ShadowsException(
+                    ShadowsError.InvalidAtlasSize,
+                    $"The atlas size must be at least 1, found {value}."
+                );
             ThrowIfFailed(
                 NativeMethods.acacia_shadows_set_atlas_size(value is { } size ? (uint)size : 0),
                 "Failed to set the shadow atlas size"
@@ -56,7 +59,7 @@ public static class Shadows
     /// <summary>
     /// How many cascades the directional shadows split the view into, or <c>null</c> for the renderer's.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The count is outside 1 to 4.</exception>
+    /// <exception cref="ShadowsException">The count is outside 1 to 4.</exception>
     public static int? CascadeCount
     {
         get
@@ -70,7 +73,10 @@ public static class Shadows
         set
         {
             if (value is < 1 or > 4)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "The cascade count must be 1 to 4.");
+                throw new ShadowsException(
+                    ShadowsError.InvalidCascadeCount,
+                    $"The cascade count must be from 1 to 4, found {value}."
+                );
             ThrowIfFailed(
                 NativeMethods.acacia_shadows_set_cascade_count(value is { } count ? (uint)count : 0),
                 "Failed to set the shadow cascade count"

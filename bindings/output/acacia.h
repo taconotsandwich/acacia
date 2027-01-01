@@ -446,8 +446,8 @@ typedef uint8_t acacia_atmosphere_light;
 #define ACACIA_ATMOSPHERE_LIGHT_SECONDARY 2
 
 typedef uint8_t acacia_light_bake_mode;
-#define ACACIA_LIGHT_BAKE_MODE_REALTIME 0
-#define ACACIA_LIGHT_BAKE_MODE_MIXED 1
+#define ACACIA_LIGHT_BAKE_MODE_MIXED 0
+#define ACACIA_LIGHT_BAKE_MODE_REALTIME 1
 #define ACACIA_LIGHT_BAKE_MODE_BAKED 2
 
 typedef uint8_t acacia_light3_d_error;
@@ -2545,7 +2545,7 @@ struct acacia_reflection_probe {
     float radius;
     float blend_distance;
     uint8_t box_projection;
-    int32_t importance;
+    int32_t priority;
     uint32_t culling_mask;
 };
 

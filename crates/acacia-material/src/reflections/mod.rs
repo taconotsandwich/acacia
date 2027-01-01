@@ -82,8 +82,8 @@ fn valid(probe: &ReflectionProbe, transform: &WorldTransform3D) -> bool {
         && probe.radius().is_finite()
         && probe.blend_distance().is_finite()
         && match probe.influence() {
-            ReflectionProbeInfluence::Box => probe.size().to_glam().min_element() > 0.0,
             ReflectionProbeInfluence::Sphere => probe.radius() > 0.0,
+            _ => probe.size().to_glam().min_element() > 0.0,
         }
 }
 
@@ -92,8 +92,8 @@ fn record(probe: &ReflectionProbe, transform: &WorldTransform3D, layer: i32) -> 
     let inverse = Mat4::from_rotation_translation(rotation.to_glam(), transform.position().to_glam()).inverse();
     let half = probe.size() * 0.5;
     let radius = match probe.influence() {
-        ReflectionProbeInfluence::Box => half.length(),
         ReflectionProbeInfluence::Sphere => probe.radius(),
+        _ => half.length(),
     };
     let center = transform.position().to_glam() + rotation.to_glam() * probe.center().to_glam();
     GpuReflectionProbe {
@@ -109,7 +109,7 @@ fn record(probe: &ReflectionProbe, transform: &WorldTransform3D, layer: i32) -> 
             layer,
             i32::from(probe.influence() == ReflectionProbeInfluence::Sphere),
             i32::from(probe.box_projection()),
-            probe.importance(),
+            probe.priority(),
         ],
     }
 }

@@ -156,8 +156,8 @@ impl FfiAtmosphereLight {
 pub struct FfiLightBakeMode(pub u8);
 
 impl FfiLightBakeMode {
-    pub const REALTIME: Self = Self(0);
-    pub const MIXED: Self = Self(1);
+    pub const MIXED: Self = Self(0);
+    pub const REALTIME: Self = Self(1);
     pub const BAKED: Self = Self(2);
 }
 

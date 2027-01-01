@@ -99,17 +99,17 @@ fn check_blending(gpu: &GpuDevice) {
         near(
             center(&mut scene),
             (blue + red) * 0.5,
-            "equal-importance overlaps normalize their radiance",
+            "equal-priority overlaps normalize their radiance",
         );
         scene
             .world_mut()
             .get_component_mut::<ReflectionProbe>(red_entity)
             .unwrap()
-            .set_importance(1);
+            .set_priority(1);
         near(
             center(&mut scene),
             red,
-            "higher-importance probes consume the overlap first",
+            "higher-priority probes consume the overlap first",
         );
         scene.despawn(red_entity);
         let size = (64.0 * config.scale) as u32;
@@ -255,7 +255,7 @@ fn baked_reflection_probes_light_both_paths_from_catalog_assets() {
     each_device(check_reflections);
 }
 #[test]
-fn reflection_influence_importance_and_sky_blend_at_each_pixel() {
+fn reflection_influence_priority_and_sky_blend_at_each_pixel() {
     each_device(check_blending);
 }
 #[test]

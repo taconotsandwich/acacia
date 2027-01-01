@@ -270,10 +270,19 @@ public class RenderingApiValidationTests
     [Fact]
     public void Shadows_RefusesOptionsTheShadowMapsCannotHave()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.AtlasSize = 0);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.AtlasSize = -1);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.CascadeCount = 0);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.CascadeCount = 5);
+        Assert.Equal(ShadowsError.InvalidAtlasSize, Assert.Throws<ShadowsException>(() => Shadows.AtlasSize = 0).Error);
+        Assert.Equal(
+            ShadowsError.InvalidAtlasSize,
+            Assert.Throws<ShadowsException>(() => Shadows.AtlasSize = -1).Error
+        );
+        Assert.Equal(
+            ShadowsError.InvalidCascadeCount,
+            Assert.Throws<ShadowsException>(() => Shadows.CascadeCount = 0).Error
+        );
+        Assert.Equal(
+            ShadowsError.InvalidCascadeCount,
+            Assert.Throws<ShadowsException>(() => Shadows.CascadeCount = 5).Error
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.Quality = (ShadowQuality)9);
         Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.Filter = (ShadowFilter)9);
     }

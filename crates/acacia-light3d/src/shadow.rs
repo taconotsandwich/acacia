@@ -67,6 +67,7 @@ const _: () = assert!(
 /// per window that holds at least one shadowed spot this frame.
 pub const SPOT_MULTIVIEW_WINDOWS: u32 = MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS;
 
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShadowQuality {
     Low,
@@ -80,9 +81,9 @@ pub enum ShadowQuality {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum ShadowFilter {
-    Hard = 0,
     #[default]
-    Pcf = 1,
+    Pcf = 0,
+    Hard = 1,
     Pcss = 2,
 }
 
@@ -107,6 +108,29 @@ pub struct ShadowBias {
     /// Receiver surface-normal offset in world metres applied when sampling
     /// shadows.
     pub normal: f32,
+}
+
+impl ShadowBias {
+    /// This bias with the given constant depth bias.
+    #[must_use]
+    pub const fn with_depth(mut self, depth: f32) -> Self {
+        self.depth = depth;
+        self
+    }
+
+    /// This bias with the given slope-scaled depth bias.
+    #[must_use]
+    pub const fn with_slope(mut self, slope: f32) -> Self {
+        self.slope = slope;
+        self
+    }
+
+    /// This bias with the given surface-normal offset.
+    #[must_use]
+    pub const fn with_normal(mut self, normal: f32) -> Self {
+        self.normal = normal;
+        self
+    }
 }
 
 impl Default for ShadowBias {

@@ -213,7 +213,7 @@ fn bake_mode_field() -> desc::FieldDescriptor {
     field(
         "bake_mode",
         "Bake Mode",
-        desc::enum_field_type!(vec!["Realtime".into(), "Mixed".into(), "Baked".into()]),
+        desc::enum_field_type!(vec!["Mixed".into(), "Realtime".into(), "Baked".into()]),
     )
 }
 

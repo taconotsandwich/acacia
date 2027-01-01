@@ -21,26 +21,26 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
         let center = transform.position().to_glam() + transform.rotation().to_glam() * probe.center().to_glam();
         let mut segment = |from, to| painter.segment_3d(from, to, color);
         match probe.influence() {
-            ReflectionProbeInfluence::Box => geometry::wire_box(
+            ReflectionProbeInfluence::Sphere => geometry::wire_sphere(center, probe.radius(), &mut segment),
+            _ => geometry::wire_box(
                 center,
                 transform.rotation().to_glam(),
                 probe.size().to_glam(),
                 &mut segment,
             ),
-            ReflectionProbeInfluence::Sphere => geometry::wire_sphere(center, probe.radius(), &mut segment),
         }
         if guide.selected(entity) {
             let blend = probe.blend_distance().max(0.0);
             match probe.influence() {
-                ReflectionProbeInfluence::Box => geometry::wire_box(
+                ReflectionProbeInfluence::Sphere => {
+                    geometry::wire_sphere(center, (probe.radius() - blend).max(0.0), &mut segment)
+                }
+                _ => geometry::wire_box(
                     center,
                     transform.rotation().to_glam(),
                     (probe.size().to_glam() - Vec3::splat(blend * 2.0)).max(Vector3::ZERO.to_glam()),
                     &mut segment,
                 ),
-                ReflectionProbeInfluence::Sphere => {
-                    geometry::wire_sphere(center, (probe.radius() - blend).max(0.0), &mut segment)
-                }
             }
         }
     });

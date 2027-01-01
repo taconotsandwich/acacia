@@ -2038,6 +2038,8 @@ files = [
   "Lighting3D/DiscLight.cs",
   "Lighting3D/ShadowBias.cs",
   "Lighting3D/Shadows.cs",
+  "Lighting3D/ShadowsError.cs",
+  "Lighting3D/ShadowsException.cs",
   "Enablement/DiscLight.g.cs",
   "Rendering3D/DiffusionProfileAsset.cs",
   "Rendering3D/MaterialAsset.cs",

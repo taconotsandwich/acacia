@@ -189,7 +189,6 @@ fn sun_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_per_cascade()
                 // Scale the top-down view with `box_size` (5 cm/px for 1 m box, 20 cm/px for 4 m box).
                 top_down_ortho_camera(&mut app, camera, box_size * 0.5, height);
                 if box_size > 1.0 {
-                    let half = 1.6 * box_size;
                     app.world
                         .get_component_mut::<Camera3D>(camera)
                         .unwrap()

@@ -1907,6 +1907,8 @@
     <Compile Include="Lighting3D/DiscLight.cs" />
     <Compile Include="Lighting3D/ShadowBias.cs" />
     <Compile Include="Lighting3D/Shadows.cs" />
+    <Compile Include="Lighting3D/ShadowsError.cs" />
+    <Compile Include="Lighting3D/ShadowsException.cs" />
     <Compile Include="Enablement/DiscLight.g.cs" />
     <Compile Include="Rendering3D/DiffusionProfileAsset.cs" />
     <Compile Include="Rendering3D/MaterialAsset.cs" />
