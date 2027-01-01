@@ -1,17 +1,21 @@
 namespace Acacia.Engine.Zones;
 
-public sealed class ZoneError : Exception
+/// <summary>A zone operation failed for the reason <see cref="Code"/> gives.</summary>
+public sealed class ZoneException : InvalidOperationException
 {
     public ZoneErrorCode Code { get; }
-    public new Entity? Source { get; }
+
+    /// <summary>The zone at fault, when one zone is.</summary>
+    public Entity? Entity { get; }
+
     public AssetId? Profile { get; }
     public string? TypeName { get; }
     public string? Field { get; }
 
-    public ZoneError(
+    public ZoneException(
         ZoneErrorCode code,
         string message,
-        Entity? source = null,
+        Entity? entity = null,
         AssetId? profile = null,
         string? typeName = null,
         string? field = null
@@ -19,13 +23,13 @@ public sealed class ZoneError : Exception
         : base(message)
     {
         Code = code;
-        Source = source;
+        Entity = entity;
         Profile = profile;
         TypeName = typeName;
         Field = field;
     }
 
-    internal static ZoneError From(SettingError error) =>
+    internal static ZoneException From(SettingError error) =>
         new(
             error.Code switch
             {

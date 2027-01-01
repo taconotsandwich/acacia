@@ -108,10 +108,13 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
         global_ent,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
+            .unwrap()
             .with_priority(0)
             .with_blend_distance(0.0)
+            .unwrap()
             .with_weight(1.0)
-            .with_layers(ZoneLayerMask::ALL.value())
+            .unwrap()
+            .with_layers(ZoneLayerMask::ALL)
             .with_profile(global_handle),
     );
 
@@ -129,13 +132,14 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     world.add_component(
         local_ent,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box {
-                size: Vector3::splat(4.0),
-            })
+            .with_shape(ZoneShape3D::cuboid(Vector3::splat(4.0)))
+            .unwrap()
             .with_priority(10)
             .with_blend_distance(2.0)
+            .unwrap()
             .with_weight(1.0)
-            .with_layers(1 << 1)
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(1 << 1))
             .with_profile(local_handle.clone()),
     );
 
@@ -224,11 +228,14 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     world.add_component(
         z2,
         Zone2D::default()
-            .with_shape(ZoneShape2D::Circle { radius: 5.0 })
+            .with_shape(ZoneShape2D::circle(5.0))
+            .unwrap()
             .with_priority(1)
             .with_blend_distance(1.0)
+            .unwrap()
             .with_weight(1.0)
-            .with_layers(1)
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(1))
             .with_profile(local_handle),
     );
     prepare_zones(&mut world);
@@ -348,7 +355,7 @@ fields = [{ name = "intensity", overrides = true, value = 2.5 }]
 }
 
 #[test]
-fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() {
+fn discover_world_anchors_and_session_fallback_refuse_a_three_element_rect_size() {
     use acacia_api_desc::{FieldAttribute, FieldType};
     use acacia_node::NodeComponentRegistry;
     use acacia_zone_editor::debugger::report::discover_world_anchors;
@@ -476,11 +483,7 @@ fields = [{ name = "density", overrides = true, value = 4.0 }]
             ("Shape".to_string(), acacia_binary::Value::String("Rect".into())),
             (
                 "Size".to_string(),
-                acacia_binary::Value::Array(vec![
-                    acacia_binary::Value::Float(6.0),
-                    acacia_binary::Value::Float(4.0),
-                    acacia_binary::Value::Float(9.0),
-                ]),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Float(6.0), acacia_binary::Value::Float(4.0)]),
             ),
             ("BlendDistance".to_string(), acacia_binary::Value::Float(0.0)),
             ("Weight".to_string(), acacia_binary::Value::Float(1.0)),
@@ -489,7 +492,7 @@ fields = [{ name = "density", overrides = true, value = 4.0 }]
             ("Profile".to_string(), acacia_binary::Value::String(profile_id)),
         ])),
     );
-    state.set_nodes(vec![zone_node]);
+    state.set_nodes(vec![zone_node.clone()]);
 
     let inside = evaluate_session_state(
         &state,
@@ -514,6 +517,29 @@ fields = [{ name = "density", overrides = true, value = 4.0 }]
         },
     );
     assert_eq!(outside.types[0].contributions[0].factor, 0.0);
+
+    let zone = zone_node.components.get_mut("Zone2D").unwrap();
+    zone.as_table_mut().unwrap().insert(
+        "Size".to_string(),
+        acacia_binary::Value::Array(vec![acacia_binary::Value::Float(6.0); 3]),
+    );
+    state.set_nodes(vec![zone_node]);
+    let refused = evaluate_session_state(
+        &state,
+        &ZoneDebugQueryRequest {
+            dimension: Some(ZoneDebugDimension::TwoD),
+            point: Some([0.0, 0.0, 0.0]),
+            layers: Some(1),
+            anchor_index: None,
+            type_filter: Some("Test.RectDensity".to_string()),
+        },
+    );
+    assert!(refused.types.iter().all(|report| report.contributions.is_empty()));
+    assert!(
+        refused.diagnostics.iter().any(|text| text.contains("Rect Zone")),
+        "{:?}",
+        refused.diagnostics
+    );
 
     service.shutdown().unwrap();
 }

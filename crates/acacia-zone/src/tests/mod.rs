@@ -13,6 +13,7 @@ use crate::{
 };
 
 mod asset;
+mod bad_values;
 mod budget;
 mod descriptor;
 mod evaluate;

@@ -101,12 +101,14 @@ public sealed partial class ZoneOverrideRuntimeTests
     }
 
     /// <summary>
-    /// Assert that <paramref name="document"/> does not load, for an invalid value of <paramref name="field"/>.
+    /// Assert that <paramref name="document"/> loads without the invalid value it holds for
+    /// <paramref name="field"/>.
     /// </summary>
-    internal static void AssertProfileRejects(byte[] document, string field)
+    internal static void AssertProfileDrops<T>(byte[] document, ZoneType<T> type, string field)
+        where T : struct, IZoneOverride
     {
-        var error = Assert.Throws<InvalidOperationException>(() => LoadProfile(document));
-        Assert.Contains("InvalidValue", error.Message);
-        Assert.Contains(field, error.Message);
+        using AssetHandle<ZoneProfileAsset> handle = LoadProfile(document);
+        T value = Assert.IsType<T>(handle.Asset.Get(type));
+        Assert.False(type.Encode(value).Get(field).Overrides);
     }
 }

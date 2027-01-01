@@ -137,7 +137,7 @@ fn room(name: &str, center: Vec3) -> (AudioRoom, i32, acacia_zone::ZoneGeometry3
         },
         0,
         acacia_zone::ZoneGeometry3D::prepare(
-            &acacia_zone::ZoneShape3D::Sphere { radius: 4.0 },
+            &acacia_zone::ZoneShape3D::sphere(4.0),
             center,
             glam::Quat::IDENTITY,
             Vec3::ONE,
@@ -151,7 +151,7 @@ fn a_position_in_another_room_is_heard_along_that_rooms_route() {
     let hall = room("Hall", Vec3::ZERO);
     let kitchen = room("Kitchen", Vec3::new(10.0, 0.0, 0.0));
     let door_geom = acacia_zone::ZoneGeometry3D::prepare(
-        &acacia_zone::ZoneShape3D::Sphere { radius: 0.0001 },
+        &acacia_zone::ZoneShape3D::sphere(0.0001),
         Vec3::new(5.0, 0.0, 0.0),
         glam::Quat::IDENTITY,
         Vec3::ONE,

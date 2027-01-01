@@ -158,14 +158,13 @@ fn authored_fields_and_hull_points_round_trip_with_revision_check() {
         write_world(|w| {
             w.get_component_mut::<Zone3D>(Entity::from(entity))
                 .unwrap()
-                .set_shape(ZoneShape3D::ConvexHull {
-                    points: vec![
-                        Vector3::ZERO,
-                        Vector3::new(3.0, 0.0, 0.0),
-                        Vector3::new(0.0, 3.0, 0.0),
-                        Vector3::new(0.0, 0.0, 3.0),
-                    ],
-                });
+                .set_shape(ZoneShape3D::convex_hull(vec![
+                    Vector3::ZERO,
+                    Vector3::new(3.0, 0.0, 0.0),
+                    Vector3::new(0.0, 3.0, 0.0),
+                    Vector3::new(0.0, 0.0, 3.0),
+                ]))
+                .unwrap();
         });
         assert_eq!(
             get_points(entity, header_a.revision, 4),

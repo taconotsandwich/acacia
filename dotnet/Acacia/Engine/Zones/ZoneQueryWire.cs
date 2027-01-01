@@ -110,7 +110,7 @@ internal static unsafe class ZoneQueryWire
             throw new ArgumentNullException(nameof(@base));
 
         SettingSchema schema = type.Schema;
-        byte[] baseBytes = ZoneError.Translate(() => type.Encode(@base).Encode());
+        byte[] baseBytes = ZoneException.Translate(() => type.Encode(@base).Encode());
         byte[]? mask = null;
         if (eligibility is not null)
         {
@@ -139,7 +139,7 @@ internal static unsafe class ZoneQueryWire
                 }
             }
         );
-        SettingBlock block = ZoneError.Translate(() => SettingBlock.Decode(schema, resolvedBytes));
+        SettingBlock block = ZoneException.Translate(() => SettingBlock.Decode(schema, resolvedBytes));
         return type.Decode(block);
     }
 
@@ -184,13 +184,13 @@ internal static unsafe class ZoneQueryWire
         if (packed.Length == 0)
             return Array.Empty<ZoneContribution<T>>();
         if (packed.Length < 8)
-            throw new ZoneError(ZoneErrorCode.InvalidValue, "Packed zone contributions header is truncated.");
+            throw new ZoneException(ZoneErrorCode.InvalidValue, "Packed zone contributions header is truncated.");
 
         int headerSize = Marshal.SizeOf<FfiZoneContributionHeader>();
         int count = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(packed.AsSpan(0, 4)));
         int payloadStart = checked(8 + count * headerSize);
         if (packed.Length < payloadStart)
-            throw new ZoneError(ZoneErrorCode.InvalidValue, "Packed zone contribution table is truncated.");
+            throw new ZoneException(ZoneErrorCode.InvalidValue, "Packed zone contribution table is truncated.");
 
         var result = new ZoneContribution<T>[count];
         for (int i = 0; i < count; i++)
@@ -200,10 +200,10 @@ internal static unsafe class ZoneQueryWire
             int blockStart = checked(payloadStart + (int)header.BlockOffset);
             int blockLen = checked((int)header.BlockLen);
             if (blockStart + blockLen > packed.Length)
-                throw new ZoneError(ZoneErrorCode.InvalidValue, "Packed zone contribution block is out of bounds.");
+                throw new ZoneException(ZoneErrorCode.InvalidValue, "Packed zone contribution block is out of bounds.");
 
             byte[] blockBytes = packed.AsSpan(blockStart, blockLen).ToArray();
-            SettingBlock block = ZoneError.Translate(() => SettingBlock.Decode(schema, blockBytes));
+            SettingBlock block = ZoneException.Translate(() => SettingBlock.Decode(schema, blockBytes));
             T value = type.Decode(block);
             Guid profileGuid = header.ProfileId.ToGuid();
             AssetRef<ZoneProfileAsset> profile =
@@ -212,7 +212,7 @@ internal static unsafe class ZoneQueryWire
                     : AssetRef<ZoneProfileAsset>.From(profileGuid);
 
             result[i] = new ZoneContribution<T>(
-                header.Source,
+                header.Entity,
                 profile,
                 header.Priority,
                 header.IsGlobal != 0,

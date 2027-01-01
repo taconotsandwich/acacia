@@ -27,6 +27,13 @@ pub fn cache_zone_schema(schema: SettingSchema) -> CachedZoneSchema {
     }
 }
 
+/// The refusal of a block whose value for `field` is none the derived type
+/// `type_name` can hold.
+#[doc(hidden)]
+pub fn derived_value_error(type_name: &str, field: &str, message: &str) -> ZoneError {
+    ZoneError::new(ZoneErrorCode::InvalidValue, message).context(type_name, Some(field))
+}
+
 #[doc(hidden)]
 pub fn encode_derived_block(
     cached: &CachedZoneSchema,

@@ -271,7 +271,7 @@ public sealed partial class Camera3D
     public ExposureSettings ExposureSettings(ZoneQuery? query = null)
     {
         if (query is not null)
-            query.EnsureLive();
+            query.RequireLive();
 
         ExposureSettings settings;
         unsafe
@@ -312,7 +312,7 @@ public sealed partial class Camera3D
                 MaxEv100 = resolved.MaxEv100.Value,
             };
         }
-        catch (ZoneError err) when (err.Code == ZoneErrorCode.UnknownType)
+        catch (ZoneException err) when (err.Code == ZoneErrorCode.UnknownType)
         {
             return settings;
         }

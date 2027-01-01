@@ -20,7 +20,7 @@ public static class ZoneDeclarations
     public static void Declare(string owner, IReadOnlyList<(SettingSchema Schema, ZoneResolveMode ResolveMode)> schemas)
     {
         foreach (var declared in schemas)
-            ZoneError.Translate(() =>
+            ZoneException.Translate(() =>
             {
                 declared.Schema.Validate();
                 return 0;
@@ -57,7 +57,7 @@ public static class ZoneDeclarations
     private static void Stage(string owner, (SettingSchema Schema, ZoneResolveMode ResolveMode)[] schemas)
     {
         if (!Staged.Add(owner))
-            throw new ZoneError(
+            throw new ZoneException(
                 ZoneErrorCode.SchemaConflict,
                 "An assembly declared zone schemas twice during registration."
             );
@@ -90,7 +90,7 @@ public static class ZoneDeclarations
         {
             pending.Abort();
         }
-        catch (ZoneError error) when (error.Code == ZoneErrorCode.StaleHandle) { }
+        catch (ZoneException error) when (error.Code == ZoneErrorCode.StaleHandle) { }
     }
 
     internal static void ClearDeclarations()

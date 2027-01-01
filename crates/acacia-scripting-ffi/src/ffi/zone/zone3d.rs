@@ -7,7 +7,7 @@ use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, slice};
 use acacia_loader::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiZone3D, FfiZoneShape3D, StatusCode, report};
-use acacia_zone::{Zone3D, ZoneShape3D};
+use acacia_zone::{Zone3D, ZoneError, ZoneLayerMask, ZoneShape3D};
 
 use super::{
     FNV_OFFSET, FfiCurveKey, ZoneFfiComponent, ZoneRevisions, combine_revision, fnv_write, invalid_shape,
@@ -23,27 +23,31 @@ fn revision_of(world: &World, entity: Entity, zone: &Zone3D) -> u64 {
     let mut hash = FNV_OFFSET;
     match zone.shape() {
         ZoneShape3D::Global => fnv_write(&mut hash, &[0]),
-        ZoneShape3D::Box { size } => {
+        ZoneShape3D::Box { size, .. } => {
             fnv_write(&mut hash, &[1]);
             fnv_write(&mut hash, &size.x.to_bits().to_le_bytes());
             fnv_write(&mut hash, &size.y.to_bits().to_le_bytes());
             fnv_write(&mut hash, &size.z.to_bits().to_le_bytes());
         }
-        ZoneShape3D::Sphere { radius } => {
+        ZoneShape3D::Sphere { radius, .. } => {
             fnv_write(&mut hash, &[2]);
             fnv_write(&mut hash, &radius.to_bits().to_le_bytes());
         }
-        ZoneShape3D::Capsule { radius, half_height } => {
+        ZoneShape3D::Capsule {
+            radius, half_height, ..
+        } => {
             fnv_write(&mut hash, &[3]);
             fnv_write(&mut hash, &radius.to_bits().to_le_bytes());
             fnv_write(&mut hash, &half_height.to_bits().to_le_bytes());
         }
-        ZoneShape3D::Cylinder { radius, half_height } => {
+        ZoneShape3D::Cylinder {
+            radius, half_height, ..
+        } => {
             fnv_write(&mut hash, &[4]);
             fnv_write(&mut hash, &radius.to_bits().to_le_bytes());
             fnv_write(&mut hash, &half_height.to_bits().to_le_bytes());
         }
-        ZoneShape3D::ConvexHull { points } => {
+        ZoneShape3D::ConvexHull { points, .. } => {
             fnv_write(&mut hash, &[5]);
             fnv_write(&mut hash, &(points.len() as u64).to_le_bytes());
             for p in points {
@@ -52,11 +56,12 @@ fn revision_of(world: &World, entity: Entity, zone: &Zone3D) -> u64 {
                 fnv_write(&mut hash, &p.z.to_bits().to_le_bytes());
             }
         }
+        shape => fnv_write(&mut hash, format!("{shape:?}").as_bytes()),
     }
     fnv_write(&mut hash, &zone.priority().to_le_bytes());
     fnv_write(&mut hash, &zone.blend_distance().to_bits().to_le_bytes());
     fnv_write(&mut hash, &zone.weight().to_bits().to_le_bytes());
-    fnv_write(&mut hash, &zone.layers().to_le_bytes());
+    fnv_write(&mut hash, &zone.layers().value().to_le_bytes());
     fnv_write(&mut hash, zone.profile().id().value().as_bytes());
     combine_revision(seq, hash)
 }
@@ -73,13 +78,11 @@ pub(super) fn decode_shape_3d(
     }
     let decoded = match shape {
         FfiZoneShape3D::GLOBAL => ZoneShape3D::Global,
-        FfiZoneShape3D::BOX => ZoneShape3D::Box { size },
-        FfiZoneShape3D::SPHERE => ZoneShape3D::Sphere { radius },
-        FfiZoneShape3D::CAPSULE => ZoneShape3D::Capsule { radius, half_height },
-        FfiZoneShape3D::CYLINDER => ZoneShape3D::Cylinder { radius, half_height },
-        FfiZoneShape3D::CONVEX_HULL => ZoneShape3D::ConvexHull {
-            points: points.to_vec(),
-        },
+        FfiZoneShape3D::BOX => ZoneShape3D::cuboid(size),
+        FfiZoneShape3D::SPHERE => ZoneShape3D::sphere(radius),
+        FfiZoneShape3D::CAPSULE => ZoneShape3D::capsule(radius, half_height),
+        FfiZoneShape3D::CYLINDER => ZoneShape3D::cylinder(radius, half_height),
+        FfiZoneShape3D::CONVEX_HULL => ZoneShape3D::convex_hull(points.to_vec()),
         _ => return invalid_shape("shape must be 0..=5 (Global, Box, Sphere, Capsule, Cylinder, ConvexHull)"),
     };
     decoded.validate().map_err(zone_error)?;
@@ -88,35 +91,33 @@ pub(super) fn decode_shape_3d(
 
 fn decode(data: &FfiZone3D, points: &[Vector3]) -> Result<ZoneShape3D, StatusCode> {
     let shape = decode_shape_3d(data.shape, data.size, data.radius, data.half_height, points)?;
-    let probe = Zone3D::default()
+    Zone3D::default()
         .with_shape(shape.clone())
-        .with_priority(data.priority)
-        .with_blend_distance(data.blend_distance)
-        .with_weight(data.weight)
-        .with_layers(data.layers)
-        .with_profile(Handle::new(AssetId::NIL));
-    probe.validate().map_err(zone_error)?;
+        .and_then(|zone| zone.with_blend_distance(data.blend_distance))
+        .and_then(|zone| zone.with_weight(data.weight))
+        .map_err(zone_error)?;
     Ok(shape)
 }
 
 fn encode(world: &World, entity: Entity, zone: &Zone3D) -> FfiZone3D {
     let (shape, size, radius, half_height, point_count) = match zone.shape() {
         ZoneShape3D::Global => (FfiZoneShape3D::GLOBAL, Vector3::ZERO, 0.0, 0.0, 0),
-        ZoneShape3D::Box { size } => (FfiZoneShape3D::BOX, *size, 0.0, 0.0, 0),
-        ZoneShape3D::Sphere { radius } => (FfiZoneShape3D::SPHERE, Vector3::ZERO, *radius, 0.0, 0),
-        ZoneShape3D::Capsule { radius, half_height } => {
-            (FfiZoneShape3D::CAPSULE, Vector3::ZERO, *radius, *half_height, 0)
-        }
-        ZoneShape3D::Cylinder { radius, half_height } => {
-            (FfiZoneShape3D::CYLINDER, Vector3::ZERO, *radius, *half_height, 0)
-        }
-        ZoneShape3D::ConvexHull { points } => (
+        ZoneShape3D::Box { size, .. } => (FfiZoneShape3D::BOX, *size, 0.0, 0.0, 0),
+        ZoneShape3D::Sphere { radius, .. } => (FfiZoneShape3D::SPHERE, Vector3::ZERO, *radius, 0.0, 0),
+        ZoneShape3D::Capsule {
+            radius, half_height, ..
+        } => (FfiZoneShape3D::CAPSULE, Vector3::ZERO, *radius, *half_height, 0),
+        ZoneShape3D::Cylinder {
+            radius, half_height, ..
+        } => (FfiZoneShape3D::CYLINDER, Vector3::ZERO, *radius, *half_height, 0),
+        ZoneShape3D::ConvexHull { points, .. } => (
             FfiZoneShape3D::CONVEX_HULL,
             Vector3::ZERO,
             0.0,
             0.0,
             u32::try_from(points.len()).unwrap_or(u32::MAX),
         ),
+        shape => unreachable!("{shape:?} has no C ABI form"),
     };
     FfiZone3D {
         profile: profile_bytes(zone.profile()),
@@ -128,7 +129,7 @@ fn encode(world: &World, entity: Entity, zone: &Zone3D) -> FfiZone3D {
         priority: zone.priority(),
         blend_distance: zone.blend_distance(),
         weight: zone.weight(),
-        layers: zone.layers(),
+        layers: zone.layers().value(),
         shape,
         _pad0: 0,
         _pad1: 0,
@@ -172,7 +173,7 @@ pub unsafe extern "C" fn acacia_zone3d_get_points(
                 return StatusCode::InvalidArgument;
             }
             let points = match zone.shape() {
-                ZoneShape3D::ConvexHull { points } => points.as_slice(),
+                ZoneShape3D::ConvexHull { points, .. } => points.as_slice(),
                 _ => &[],
             };
             let Ok(required) = u32::try_from(points.len()) else {
@@ -210,15 +211,21 @@ impl ZoneFfiComponent for Zone3D {
         raw.profile
     }
 
-    fn apply(zone: &mut Self, shape: ZoneShape3D, d: &FfiZone3D, profile: Option<Handle<acacia_zone::ZoneProfile>>) {
-        zone.set_shape(shape);
+    fn apply(
+        zone: &mut Self,
+        shape: ZoneShape3D,
+        d: &FfiZone3D,
+        profile: Option<Handle<acacia_zone::ZoneProfile>>,
+    ) -> Result<(), ZoneError> {
+        zone.set_shape(shape)?;
         zone.set_priority(d.priority);
-        zone.set_blend_distance(d.blend_distance);
-        zone.set_weight(d.weight);
-        zone.set_layers(d.layers);
+        zone.set_blend_distance(d.blend_distance)?;
+        zone.set_weight(d.weight)?;
+        zone.set_layers(ZoneLayerMask::new(d.layers));
         if let Some(profile) = profile {
             zone.set_profile(profile);
         }
+        Ok(())
     }
 
     fn bump_rev(revisions: &mut ZoneRevisions, entity: Entity) {
@@ -229,8 +236,8 @@ impl ZoneFfiComponent for Zone3D {
         zone.falloff()
     }
 
-    fn set_falloff(zone: &mut Self, falloff: Option<Curve<f32>>) {
-        zone.set_falloff(falloff);
+    fn set_falloff(zone: &mut Self, falloff: Option<Curve<f32>>) -> Result<(), ZoneError> {
+        zone.set_falloff(falloff)
     }
 }
 

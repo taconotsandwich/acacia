@@ -194,13 +194,7 @@ fn a_listener_with_a_room_route_casts_no_ray() {
         room_tone_volume: 1.0,
         wall_material: None,
     };
-    let geometry = ZoneGeometry3D::prepare(
-        &ZoneShape3D::Sphere { radius: 0.5 },
-        -Vec3::X,
-        Quat::IDENTITY,
-        Vec3::ONE,
-    )
-    .unwrap();
+    let geometry = ZoneGeometry3D::prepare(&ZoneShape3D::sphere(0.5), -Vec3::X, Quat::IDENTITY, Vec3::ONE).unwrap();
     let graph = RoomGraph3D::new(&[(&room, 0, &geometry)], &[]);
     h.audio.update_room_paths(
         #[cfg(feature = "dimension-2d")]

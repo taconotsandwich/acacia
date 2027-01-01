@@ -206,7 +206,7 @@ pub fn build_handles_2d(
             ));
         }
         acacia_zone::PlacedZone2D::Polygon { .. } => {
-            if let ZoneShape2D::Polygon { points } = shape {
+            if let ZoneShape2D::Polygon { points, .. } = shape {
                 for (index, &pt) in points.iter().enumerate() {
                     let world = translation + mat * Vec2::new(pt.x * scale.x, pt.y * scale.y);
                     handles.push(make(
@@ -325,7 +325,7 @@ pub fn build_handles_3d(
             ));
         }
         acacia_zone::PlacedZone3D::ConvexHull { .. } => {
-            if let ZoneShape3D::ConvexHull { points } = shape {
+            if let ZoneShape3D::ConvexHull { points, .. } = shape {
                 for (index, &pt) in points.iter().enumerate() {
                     let world = translation + rotation * (pt.to_glam() * scale);
                     handles.push(make(
@@ -366,7 +366,7 @@ pub fn drag_handle_2d(handle: &ZoneHandle2D, world_point: Vec2) -> Option<ZoneDr
 
     let value = match handle.kind {
         ZoneHandleKind::RectSizeAxis { axis, sign } => {
-            let ZoneShape2D::Rect { ref mut size } = next_shape else {
+            let ZoneShape2D::Rect { ref mut size, .. } = next_shape else {
                 return None;
             };
             let s = if axis == 0 {
@@ -382,7 +382,7 @@ pub fn drag_handle_2d(handle: &ZoneHandle2D, world_point: Vec2) -> Option<ZoneDr
             EditedZoneProperty::Vec2(sides)
         }
         ZoneHandleKind::Radius => match next_shape {
-            ZoneShape2D::Circle { ref mut radius } => {
+            ZoneShape2D::Circle { ref mut radius, .. } => {
                 let s = safe_abs(handle.scale.x).max(safe_abs(handle.scale.y));
                 let world_r = local_world.length().max(MIN_EXTENT);
                 *radius = (world_r / s).max(MIN_EXTENT);
@@ -409,7 +409,7 @@ pub fn drag_handle_2d(handle: &ZoneHandle2D, world_point: Vec2) -> Option<ZoneDr
             EditedZoneProperty::Float(*half_height)
         }
         ZoneHandleKind::PolygonPoint(index) => {
-            let ZoneShape2D::Polygon { ref mut points } = next_shape else {
+            let ZoneShape2D::Polygon { ref mut points, .. } = next_shape else {
                 return None;
             };
             let pt = points.get_mut(index)?;
@@ -451,7 +451,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, world_point: Vec3) -> Option<ZoneDr
 
     let value = match handle.kind {
         ZoneHandleKind::BoxSizeAxis { axis, sign } => {
-            let ZoneShape3D::Box { ref mut size } = next_shape else {
+            let ZoneShape3D::Box { ref mut size, .. } = next_shape else {
                 return None;
             };
             let local = inv_rot * delta;
@@ -474,7 +474,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, world_point: Vec3) -> Option<ZoneDr
             let world_r = t.max(MIN_EXTENT);
             let local_r = (world_r / max_scale).max(MIN_EXTENT);
             match next_shape {
-                ZoneShape3D::Sphere { ref mut radius }
+                ZoneShape3D::Sphere { ref mut radius, .. }
                 | ZoneShape3D::Capsule { ref mut radius, .. }
                 | ZoneShape3D::Cylinder { ref mut radius, .. } => {
                     *radius = local_r;
@@ -502,7 +502,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, world_point: Vec3) -> Option<ZoneDr
             EditedZoneProperty::Float(local_hh)
         }
         ZoneHandleKind::HullPoint(index) => {
-            let ZoneShape3D::ConvexHull { ref mut points } = next_shape else {
+            let ZoneShape3D::ConvexHull { ref mut points, .. } = next_shape else {
                 return None;
             };
             let local = inv_rot * delta;

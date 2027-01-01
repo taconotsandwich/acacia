@@ -56,9 +56,7 @@ fn config() -> AudioMixerSettings {
 impl Scene {
     fn with_config(config: AudioMixerSettings, settings: AudioReflectSettings, absorption: f32) -> Self {
         let geometry = ZoneGeometry3D::prepare(
-            &ZoneShape3D::Box {
-                size: (HALF * 2.0).to_script(),
-            },
+            &ZoneShape3D::cuboid((HALF * 2.0).to_script()),
             Vec3::ZERO,
             Quat::IDENTITY,
             Vec3::ONE,

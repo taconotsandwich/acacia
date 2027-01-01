@@ -12,8 +12,32 @@ use crate::{ZoneError, ZoneErrorCode, ZoneResolveMode};
 pub trait ZoneOverride: Clone + Default + Send + Sync + 'static {
     fn schema() -> SettingSchema;
     fn resolve_mode() -> ZoneResolveMode;
+    /// The check that names the fields of a value that do not work together,
+    /// such as a minimum above its maximum, or none when every mix of valid
+    /// fields works. Profiles and resolution drop the fields it names.
+    fn conflicts() -> Option<fn(&Self) -> &'static [&'static str]> {
+        None
+    }
     fn encode_fields(&self) -> Result<SettingBlock, ZoneError>;
     fn decode_fields(block: &SettingBlock) -> Result<Self, ZoneError>;
+}
+
+/// The conflicting fields of a block of one type, see
+/// [`ZoneOverride::conflicts`].
+pub(crate) type BlockConflicts = fn(&SettingBlock) -> &'static [&'static str];
+
+fn block_conflicts<T: ZoneOverride>(block: &SettingBlock) -> &'static [&'static str] {
+    let Some(conflicts) = T::conflicts() else {
+        return &[];
+    };
+    T::decode_fields(block).map_or(&[], |value| conflicts(&value))
+}
+
+#[derive(Clone)]
+struct Entry {
+    schema: Arc<SettingSchema>,
+    mode: ZoneResolveMode,
+    conflicts: Option<BlockConflicts>,
 }
 
 #[derive(Clone, Default)]
@@ -21,6 +45,7 @@ pub(crate) struct Inventory {
     pub epoch: u64,
     pub schemas: Vec<Arc<SettingSchema>>,
     pub modes: Vec<ZoneResolveMode>,
+    pub conflicts: Vec<Option<BlockConflicts>>,
     pub owners: BTreeMap<String, String>,
 }
 
@@ -61,7 +86,7 @@ impl Default for RegistryState {
 struct Pending {
     id: u64,
     owner: String,
-    schemas: BTreeMap<String, (Arc<SettingSchema>, ZoneResolveMode)>,
+    schemas: BTreeMap<String, Entry>,
     bindings: Vec<(String, Arc<BindingState>)>,
 }
 
@@ -238,7 +263,7 @@ impl ZoneOverrideRegistry {
             .as_ref()
             .map(|p| p.id);
         match id {
-            Some(id) => self.stage(id, T::schema(), T::resolve_mode()).map(ZoneType::typed),
+            Some(id) => self.stage_typed::<T>(id),
             None => self.bind_typed::<T>(),
         }
     }
@@ -293,11 +318,18 @@ impl ZoneOverrideRegistry {
         Ok(binding.typed())
     }
 
+    fn stage_typed<T: ZoneOverride>(&self, id: u64) -> Result<ZoneType<T>, ZoneError> {
+        let conflicts = T::conflicts().map(|_| block_conflicts::<T> as BlockConflicts);
+        self.stage(id, T::schema(), T::resolve_mode(), conflicts)
+            .map(ZoneType::typed)
+    }
+
     fn stage(
         &self,
         id: u64,
         schema: SettingSchema,
         resolve_mode: ZoneResolveMode,
+        conflicts: Option<BlockConflicts>,
     ) -> Result<ZoneType<SettingBlock>, ZoneError> {
         schema.validate()?;
         let mut state = self.state.write().expect("zone registry poisoned");
@@ -315,9 +347,14 @@ impl ZoneOverrideRegistry {
         let schema = Arc::new(schema);
         let binding = Arc::new(BindingState::default());
         pending.bindings.push((schema.type_name.clone(), binding.clone()));
-        pending
-            .schemas
-            .insert(schema.type_name.clone(), (schema.clone(), resolve_mode));
+        pending.schemas.insert(
+            schema.type_name.clone(),
+            Entry {
+                schema: schema.clone(),
+                mode: resolve_mode,
+                conflicts,
+            },
+        );
         Ok(ZoneType {
             registry: self.state.clone(),
             published_epoch: state.published_epoch.clone(),
@@ -344,9 +381,7 @@ impl ZoneRegistration {
     /// `T`'s name, which fails with `UnknownType` when nobody registered it and
     /// with `SchemaConflict` when its schema differs from `T`'s.
     pub fn register<T: ZoneOverride>(&self) -> Result<ZoneType<T>, ZoneError> {
-        self.registry
-            .stage(self.id, T::schema(), T::resolve_mode())
-            .map(ZoneType::typed)
+        self.registry.stage_typed::<T>(self.id)
     }
 
     pub fn register_schema(
@@ -354,7 +389,7 @@ impl ZoneRegistration {
         schema: SettingSchema,
         resolve_mode: ZoneResolveMode,
     ) -> Result<ZoneType<SettingBlock>, ZoneError> {
-        self.registry.stage(self.id, schema, resolve_mode)
+        self.registry.stage(self.id, schema, resolve_mode, None)
     }
 
     pub fn commit(mut self) -> Result<(), ZoneError> {
@@ -369,8 +404,16 @@ impl ZoneRegistration {
             .schemas
             .iter()
             .zip(&state.inventory.modes)
-            .filter(|(schema, _)| state.inventory.owners[&schema.type_name] != pending.owner)
-            .map(|(schema, mode)| (schema.type_name.clone(), (schema.clone(), *mode)))
+            .zip(&state.inventory.conflicts)
+            .filter(|((schema, _), _)| state.inventory.owners[&schema.type_name] != pending.owner)
+            .map(|((schema, mode), conflicts)| {
+                let entry = Entry {
+                    schema: schema.clone(),
+                    mode: *mode,
+                    conflicts: *conflicts,
+                };
+                (schema.type_name.clone(), entry)
+            })
             .collect();
         let mut owners = state.inventory.owners.clone();
         owners.retain(|_, owner| owner != &pending.owner);
@@ -385,7 +428,8 @@ impl ZoneRegistration {
             schemas.insert(name.clone(), entry.clone());
             owners.insert(name.clone(), pending.owner.clone());
         }
-        let (schemas, modes): (Vec<_>, Vec<_>) = schemas.into_values().unzip();
+        let conflicts = schemas.values().map(|entry| entry.conflicts).collect();
+        let (schemas, modes): (Vec<_>, Vec<_>) = schemas.into_values().map(|entry| (entry.schema, entry.mode)).unzip();
         let changed = schemas != state.inventory.schemas
             || modes != state.inventory.modes
             || owners != state.inventory.owners
@@ -399,16 +443,19 @@ impl ZoneRegistration {
             epoch,
             schemas,
             modes,
+            conflicts,
             owners,
         });
         state.profiles.retain(|profile| profile.strong_count() > 0);
         let allow_unknown_types = state.allow_unknown_types;
         let mut replacements = Vec::new();
         for profile in state.profiles.iter().filter_map(Weak::upgrade) {
-            let replacement = profile
-                .read()
-                .expect("zone profile poisoned")
-                .recompile(inventory.clone(), allow_unknown_types)?;
+            let current = profile.read().expect("zone profile poisoned");
+            let replacement = current.recompile(inventory.clone(), allow_unknown_types)?;
+            if let Some(error) = current.newly_dropped(&replacement) {
+                return Err(error);
+            }
+            drop(current);
             replacements.push((profile, replacement));
         }
         for (profile, replacement) in replacements {

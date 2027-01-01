@@ -236,7 +236,8 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
             world.add_component(
                 e,
                 Zone2D::default()
-                    .with_shape(ZoneShape2D::Circle { radius: 3.0 })
+                    .with_shape(ZoneShape2D::circle(3.0))
+                    .unwrap()
                     .with_profile(profile.clone()),
             );
             world.add_component(e, WorldTransform2D::identity());
@@ -310,7 +311,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
 
         let mut total = 0_u32;
         let mut hits = [FfiZoneHit {
-            source: acacia_scripting_core::ffi::access::ffi_entity(acacia_core::Entity::PLACEHOLDER),
+            entity: acacia_scripting_core::ffi::access::ffi_entity(acacia_core::Entity::PLACEHOLDER),
             profile_id: [0; 16],
             factor: 0.0,
             priority: -1,
@@ -325,7 +326,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(total, 1);
         assert_eq!(
-            hits[0].source,
+            hits[0].entity,
             acacia_scripting_core::ffi::access::ffi_entity(zone_entity)
         );
         assert_eq!(hits[0].profile_id, *zone_profile.value().as_bytes());
@@ -431,11 +432,11 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
                 world.add_component(
                     e,
                     Zone3D::default()
-                        .with_shape(ZoneShape3D::Box {
-                            size: Vector3::splat(4.0),
-                        })
+                        .with_shape(ZoneShape3D::cuboid(Vector3::splat(4.0)))
+                        .unwrap()
                         .with_priority(priority)
                         .with_weight(weight)
+                        .unwrap()
                         .with_profile(profile),
                 );
                 world.add_component(e, WorldTransform3D::identity());
@@ -518,7 +519,7 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(total, 2);
         let empty = FfiZoneHit {
-            source: acacia_scripting_core::ffi::access::ffi_entity(acacia_core::Entity::PLACEHOLDER),
+            entity: acacia_scripting_core::ffi::access::ffi_entity(acacia_core::Entity::PLACEHOLDER),
             profile_id: [0; 16],
             factor: 0.0,
             priority: -1,

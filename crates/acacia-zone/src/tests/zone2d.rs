@@ -431,7 +431,7 @@ fn a_2d_query_lists_the_zones_it_hits_in_resolution_order() {
     assert_eq!(query.hits().len(), 2);
     assert_eq!(
         hits.iter()
-            .map(|hit| (hit.source, hit.priority, hit.is_global, hit.factor))
+            .map(|hit| (hit.entity, hit.priority, hit.is_global, hit.factor))
             .collect::<Vec<_>>(),
         [(low, -4, true, 0.25), (near, 3, false, 0.5)]
     );
@@ -439,7 +439,7 @@ fn a_2d_query_lists_the_zones_it_hits_in_resolution_order() {
 
     let mut out = vec![hits[0]];
     assert_eq!(query.hits_into(&mut out), 2);
-    assert_eq!(&out[1..], &hits[..]);
+    assert_eq!(out, hits);
 
     let shared = crate::ZoneQuery::Query2D(query.clone());
     assert_eq!(shared.hits().collect::<Vec<_>>(), hits);

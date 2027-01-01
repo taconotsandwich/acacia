@@ -13,7 +13,7 @@ use super::{invalid, require_handle, stale, with_query_host};
 
 fn ffi_hit(hit: ZoneHit) -> FfiZoneHit {
     FfiZoneHit {
-        source: ffi_entity(hit.source),
+        entity: ffi_entity(hit.entity),
         profile_id: *hit.profile.id().value().as_bytes(),
         factor: hit.factor,
         priority: hit.priority,

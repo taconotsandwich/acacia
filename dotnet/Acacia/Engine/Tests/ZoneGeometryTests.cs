@@ -73,20 +73,23 @@ public sealed class ZoneGeometryTests
             Assert.Equal(
                 ZoneErrorCode.InvalidTransform,
                 Assert
-                    .Throws<ZoneError>(() =>
+                    .Throws<ZoneException>(() =>
                         ZoneGeometry2D.Prepare(new ZoneShape2D.Rect(Vector2.One), Vector2.Zero, 0f, new Vector2(1f, 0f))
                     )
                     .Code
             );
             Assert.Equal(
                 ZoneErrorCode.InvalidValue,
-                Assert.Throws<ZoneError>(() => poly.Project(new Vector2(float.NaN, 0f))).Code
+                Assert.Throws<ZoneException>(() => poly.Project(new Vector2(float.NaN, 0f))).Code
             );
 
             poly.Dispose();
             poly.Dispose(); // Idempotent dispose.
-            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneError>(() => poly.Project(Vector2.Zero)).Code);
-            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneError>(() => _ = poly.Bounds).Code);
+            Assert.Equal(
+                ZoneErrorCode.StaleHandle,
+                Assert.Throws<ZoneException>(() => poly.Project(Vector2.Zero)).Code
+            );
+            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneException>(() => _ = poly.Bounds).Code);
         });
     }
 
@@ -137,7 +140,7 @@ public sealed class ZoneGeometryTests
             Assert.Equal(
                 ZoneErrorCode.InvalidTransform,
                 Assert
-                    .Throws<ZoneError>(() =>
+                    .Throws<ZoneException>(() =>
                         ZoneGeometry3D.Prepare(
                             new ZoneShape3D.Sphere(1f),
                             Vector3.Zero,
@@ -149,7 +152,10 @@ public sealed class ZoneGeometryTests
             );
 
             hull.Dispose();
-            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneError>(() => hull.Project(Vector3.Zero)).Code);
+            Assert.Equal(
+                ZoneErrorCode.StaleHandle,
+                Assert.Throws<ZoneException>(() => hull.Project(Vector3.Zero)).Code
+            );
         });
     }
 }

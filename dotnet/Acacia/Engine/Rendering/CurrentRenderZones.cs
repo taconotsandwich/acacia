@@ -47,8 +47,8 @@ internal sealed class CurrentRenderZones : IDisposable
 
             ZoneQuery query = dimension switch
             {
-                1 => new ZoneQuery(ZoneQuery2D.FromNativeHandle(queryHandle)),
-                2 => new ZoneQuery(ZoneQuery3D.FromNativeHandle(queryHandle)),
+                1 => ZoneQuery2D.FromNativeHandle(queryHandle),
+                2 => ZoneQuery3D.FromNativeHandle(queryHandle),
                 _ => throw new InvalidOperationException($"Unknown native zone dimension {dimension}."),
             };
             Entity? anchorRef = hasAnchor != 0 && anchor.Bits != 0 ? anchor : null;

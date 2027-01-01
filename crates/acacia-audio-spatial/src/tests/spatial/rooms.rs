@@ -10,7 +10,7 @@ const CELLAR: Vec3 = Vec3::new(40.0, 0.0, 0.0);
 const OUTSIDE: Vec3 = Vec3::new(0.0, 100.0, 0.0);
 
 fn sphere(center: Vec3) -> ZoneGeometry3D {
-    ZoneGeometry3D::prepare(&ZoneShape3D::Sphere { radius: 5.0 }, center, Quat::IDENTITY, Vec3::ONE).unwrap()
+    ZoneGeometry3D::prepare(&ZoneShape3D::sphere(5.0), center, Quat::IDENTITY, Vec3::ONE).unwrap()
 }
 
 fn room(name: &str, priority: i32, center: Vec3) -> (AudioRoom, i32, ZoneGeometry3D) {
@@ -141,16 +141,7 @@ fn invalid_components_are_left_out_and_reported() {
             back_room: None,
             openness: 1.0,
         },
-        ZoneGeometry3D::prepare(
-            &ZoneShape3D::Capsule {
-                radius: 1.0,
-                half_height: 1.0,
-            },
-            Vec3::ZERO,
-            Quat::IDENTITY,
-            Vec3::ONE,
-        )
-        .unwrap(),
+        ZoneGeometry3D::prepare(&ZoneShape3D::capsule(1.0, 1.0), Vec3::ZERO, Quat::IDENTITY, Vec3::ONE).unwrap(),
     );
     let graph = graph(
         &[room("Hall", 0, HALL), bad, global],
@@ -197,7 +188,7 @@ fn paths_cover_only_the_selected_listeners() {
 #[test]
 fn rooms_2d_graph_routes_using_2d_geometry_without_z_extrusion() {
     use acacia_zone::{ZoneGeometry2D, ZoneShape2D};
-    let circle = |at: Vec2| ZoneGeometry2D::prepare(&ZoneShape2D::Circle { radius: 4.0 }, at, 0.0, Vec2::ONE).unwrap();
+    let circle = |at: Vec2| ZoneGeometry2D::prepare(&ZoneShape2D::circle(4.0), at, 0.0, Vec2::ONE).unwrap();
     let hall = (
         AudioRoom {
             name: "Hall".into(),
@@ -221,13 +212,7 @@ fn rooms_2d_graph_routes_using_2d_geometry_without_z_extrusion() {
             back_room: Some("Yard".into()),
             openness: 0.5,
         },
-        ZoneGeometry2D::prepare(
-            &ZoneShape2D::Circle { radius: 1.0 },
-            Vec2::new(10.0, 0.0),
-            0.0,
-            Vec2::ONE,
-        )
-        .unwrap(),
+        ZoneGeometry2D::prepare(&ZoneShape2D::circle(1.0), Vec2::new(10.0, 0.0), 0.0, Vec2::ONE).unwrap(),
     );
     let graph = RoomGraph2D::new(
         &[(&hall.0, hall.1, &hall.2), (&yard.0, yard.1, &yard.2)],

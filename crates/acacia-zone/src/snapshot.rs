@@ -31,7 +31,7 @@ use crate::query::{BoundedZoneRow, GlobalZoneRow, SnapshotData};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::registry::Inventory;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::resolve::CompiledProfile;
+use crate::resolve::{CompiledProfile, WarnedConflicts, warn_dropped};
 #[cfg(feature = "dimension-2d")]
 use crate::{Zone2D, ZoneBounds2D, ZoneGeometry2D, ZoneShape2D, ZoneSnapshot2D};
 #[cfg(feature = "dimension-3d")]
@@ -127,7 +127,7 @@ impl PreparedDimension for Dim2D {
         ) {
             Ok(geom) => Arc::new(geom),
             Err(err) => {
-                tracing::warn!(target: "acacia_zone", source = ?entity, %err, "omitting invalid 2D zone geometry");
+                tracing::warn!(target: "acacia_zone", zone = ?entity, %err, "omitting invalid 2D zone geometry");
                 return None;
             }
         };
@@ -135,7 +135,7 @@ impl PreparedDimension for Dim2D {
         let expand = Vec2::splat(blend_distance);
         let expanded = ZoneBounds2D::new(bounds.min - expand, bounds.max + expand);
         if !expanded.min.is_finite() || !expanded.max.is_finite() {
-            tracing::warn!(target: "acacia_zone", source = ?entity, "omitting 2D zone with nonfinite expanded bounds");
+            tracing::warn!(target: "acacia_zone", zone = ?entity, "omitting 2D zone with nonfinite expanded bounds");
             return None;
         }
         Some((geometry, expanded))
@@ -187,7 +187,7 @@ impl PreparedDimension for Dim3D {
         ) {
             Ok(geom) => Arc::new(geom),
             Err(err) => {
-                tracing::warn!(target: "acacia_zone", source = ?entity, %err, "omitting invalid 3D zone geometry");
+                tracing::warn!(target: "acacia_zone", zone = ?entity, %err, "omitting invalid 3D zone geometry");
                 return None;
             }
         };
@@ -195,7 +195,7 @@ impl PreparedDimension for Dim3D {
         let expand = Vec3::splat(blend_distance);
         let expanded = ZoneBounds3D::new(bounds.min - expand, bounds.max + expand);
         if !expanded.min.is_finite() || !expanded.max.is_finite() {
-            tracing::warn!(target: "acacia_zone", source = ?entity, "omitting 3D zone with nonfinite expanded bounds");
+            tracing::warn!(target: "acacia_zone", zone = ?entity, "omitting 3D zone with nonfinite expanded bounds");
             return None;
         }
         Some((geometry, expanded))
@@ -214,6 +214,9 @@ struct DimensionTracker<D: PreparedDimension> {
     last_structural_epoch: u64,
     last_registry_epoch: u64,
     rows: BTreeMap<Entity, CachedZoneRow<D::Geom, D::Bounds>>,
+    /// The profile revision and registry epoch whose dropped values were last
+    /// reported for each zone.
+    warned_profiles: HashMap<Entity, (u64, u64)>,
     snapshot: Arc<SnapshotData<D::Geom, D::Bounds>>,
     revision: u64,
     _marker: PhantomData<fn() -> D>,
@@ -256,6 +259,7 @@ impl<D: PreparedDimension> DimensionTracker<D> {
             profiles: Vec::new(),
             globals: Vec::new(),
             bounded: Vec::new(),
+            warned: WarnedConflicts::default(),
         });
 
         Self {
@@ -269,6 +273,7 @@ impl<D: PreparedDimension> DimensionTracker<D> {
             last_structural_epoch: world.structural_epoch(),
             last_registry_epoch: 0,
             rows: BTreeMap::new(),
+            warned_profiles: HashMap::new(),
             snapshot,
             revision: 0,
             _marker: PhantomData,
@@ -382,7 +387,7 @@ impl<D: PreparedDimension> DimensionTracker<D> {
             if state == AssetState::Missing && state != row.last_profile_state {
                 tracing::warn!(
                     target: "acacia_zone",
-                    source = ?row.entity,
+                    zone = ?row.entity,
                     profile = ?row.profile_id,
                     "zone profile is missing; keeping geometry with empty overrides"
                 );
@@ -399,6 +404,15 @@ impl<D: PreparedDimension> DimensionTracker<D> {
                 &mut profile_slots,
                 &mut compiled_profiles,
             );
+
+            let compiled = &compiled_profiles[profile_slot];
+            let seen = (compiled.revision, inventory.epoch);
+            if !compiled.dropped.is_empty() && self.warned_profiles.insert(row.entity, seen) != Some(seen) {
+                for dropped in compiled.dropped.iter() {
+                    let field = dropped.error.field.as_deref().unwrap_or_default();
+                    warn_dropped(row.entity, row.profile_id, field, &dropped.value, &dropped.error);
+                }
+            }
 
             match &row.shape {
                 PreparedShape::Global => globals.push(GlobalZoneRow {
@@ -425,6 +439,7 @@ impl<D: PreparedDimension> DimensionTracker<D> {
             }
         }
 
+        self.warned_profiles.retain(|entity, _| self.rows.contains_key(entity));
         self.last_registry_epoch = inventory.epoch;
         self.revision = self.revision.checked_add(1).expect("zone snapshot revision overflow");
         self.snapshot = Arc::new(SnapshotData {
@@ -434,6 +449,7 @@ impl<D: PreparedDimension> DimensionTracker<D> {
             profiles: compiled_profiles,
             globals,
             bounded,
+            warned: self.snapshot.warned.clone(),
         });
     }
 }
@@ -449,7 +465,7 @@ fn prepare_row<D: PreparedDimension>(
     if !raw_weight.is_finite() || !raw_blend.is_finite() {
         tracing::warn!(
             target: "acacia_zone",
-            source = ?entity,
+            zone = ?entity,
             weight = raw_weight,
             blend_distance = raw_blend,
             "omitting zone with nonfinite weight or blend distance"
@@ -460,7 +476,7 @@ fn prepare_row<D: PreparedDimension>(
     let weight = if !(0.0..=1.0).contains(&raw_weight) {
         tracing::warn!(
             target: "acacia_zone",
-            source = ?entity,
+            zone = ?entity,
             weight = raw_weight,
             "clamping finite zone weight to [0, 1]"
         );
@@ -472,7 +488,7 @@ fn prepare_row<D: PreparedDimension>(
     let blend_distance = if raw_blend < 0.0 {
         tracing::warn!(
             target: "acacia_zone",
-            source = ?entity,
+            zone = ?entity,
             blend_distance = raw_blend,
             "treating negative finite zone blend distance as hard edge 0"
         );
@@ -486,7 +502,7 @@ fn prepare_row<D: PreparedDimension>(
         Err(error) => {
             tracing::warn!(
                 target: "acacia_zone",
-                source = ?entity,
+                zone = ?entity,
                 %error,
                 "fading zone linearly: its falloff is not a curve normalized over [0, 1]"
             );
@@ -500,7 +516,7 @@ fn prepare_row<D: PreparedDimension>(
         let Some(transform) = transform else {
             tracing::warn!(
                 target: "acacia_zone",
-                source = ?entity,
+                zone = ?entity,
                 "omitting finite zone without an active dimensional global transform"
             );
             return None;
@@ -552,6 +568,8 @@ fn resolve_profile_slot(
             profile_id,
             inventory_epoch: inventory.epoch,
             blocks: Arc::default(),
+            revision: 0,
+            dropped: Arc::default(),
         });
         profile_slots.insert(key, slot);
         return slot;
@@ -563,17 +581,17 @@ fn resolve_profile_slot(
         return slot;
     }
 
-    let blocks = match profile.snapshot_blocks(inventory, allow_unknown_types) {
-        Ok((_, blocks)) => blocks,
+    let (blocks, dropped) = match profile.snapshot_blocks(inventory, allow_unknown_types) {
+        Ok(compiled) => compiled,
         Err(err) => {
             tracing::warn!(
                 target: "acacia_zone",
-                source = ?entity,
+                zone = ?entity,
                 profile = ?profile_id,
                 %err,
                 "zone profile failed preparation; keeping geometry with empty overrides"
             );
-            Arc::default()
+            Default::default()
         }
     };
 
@@ -582,6 +600,8 @@ fn resolve_profile_slot(
         profile_id,
         inventory_epoch: inventory.epoch,
         blocks,
+        revision: rev,
+        dropped,
     });
     profile_slots.insert(key, slot);
     slot

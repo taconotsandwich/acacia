@@ -1,6 +1,6 @@
 //! Session fallback zone query evaluator from authored `EditorState` and `.acaciadata` profiles.
 
-use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::engine::ToGlam;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -11,9 +11,9 @@ use acacia_core::AssetId;
 use acacia_ecs::{Entity, Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::state::{EditorPanelSnapshot, EditorState, Node, NodeDimension};
 use acacia_loader::Handle;
-use acacia_node::node_component::{DescriptorFieldGroup, OptionalCurveField};
+use acacia_node::NodeComponent;
 use acacia_zone::engine::{install_zones, prepare_zones};
-use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D};
+use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::profile::document::ZoneProfileDocument;
@@ -88,7 +88,9 @@ fn evaluate_nodes_and_project(
                 &mut loaded_profiles,
                 &mut diagnostics,
             );
-            world.add_component(entity, build_zone_2d(table, profile));
+            if let Some(zone) = decode_zone::<Zone2D>(&node.name, table, &mut diagnostics) {
+                world.add_component(entity, zone.with_profile(profile));
+            }
         }
 
         if let Some(zone_val) = node.components.get("Zone3D")
@@ -103,7 +105,9 @@ fn evaluate_nodes_and_project(
                 &mut loaded_profiles,
                 &mut diagnostics,
             );
-            world.add_component(entity, build_zone_3d(table, profile));
+            if let Some(zone) = decode_zone::<Zone3D>(&node.name, table, &mut diagnostics) {
+                world.add_component(entity, zone.with_profile(profile));
+            }
         }
 
         for (comp_name, layers_field, has_anchor_field) in &anchor_descs {
@@ -264,142 +268,15 @@ fn publish_authored_profile(
     }
 }
 
-fn build_zone_2d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> Zone2D {
-    let shape = match table
-        .get("Shape")
-        .and_then(acacia_binary::Value::as_str)
-        .unwrap_or("Global")
-    {
-        "Rect" => ZoneShape2D::Rect {
-            size: parse_vec2(table.get("Size")).unwrap_or(Vec2::ONE).to_script(),
-        },
-        "Circle" => ZoneShape2D::Circle {
-            radius: table
-                .get("Radius")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.5) as f32,
-        },
-        "Capsule" => ZoneShape2D::Capsule {
-            radius: table
-                .get("Radius")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.5) as f32,
-            half_height: table
-                .get("HalfHeight")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.5) as f32,
-        },
-        "Polygon" => ZoneShape2D::Polygon {
-            points: table
-                .get("Points")
-                .and_then(acacia_binary::Value::as_array)
-                .map(|arr| arr.iter().filter_map(|v| parse_vec2(Some(v)).to_script()).collect())
-                .unwrap_or_default(),
-        },
-        _ => ZoneShape2D::Global,
-    };
-    Zone2D::default()
-        .with_shape(shape)
-        .with_priority(
-            table
-                .get("Priority")
-                .and_then(acacia_binary::Value::as_integer)
-                .unwrap_or(0) as i32,
-        )
-        .with_blend_distance(
-            table
-                .get("BlendDistance")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.0) as f32,
-        )
-        .with_weight(
-            table
-                .get("Weight")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(1.0) as f32,
-        )
-        .with_layers(
-            table
-                .get("Layers")
-                .and_then(acacia_binary::Value::as_integer)
-                .unwrap_or(1) as u32,
-        )
-        .with_falloff(OptionalCurveField::decode_group("Zone2D", "Falloff", table).unwrap_or_default())
-        .with_profile(profile)
-}
-
-fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> Zone3D {
-    let shape = match table
-        .get("Shape")
-        .and_then(acacia_binary::Value::as_str)
-        .unwrap_or("Global")
-    {
-        "Box" => ZoneShape3D::Box {
-            size: parse_vec3(table.get("Size")).unwrap_or(Vec3::ONE).to_script(),
-        },
-        "Sphere" => ZoneShape3D::Sphere {
-            radius: table
-                .get("Radius")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.5) as f32,
-        },
-        "Capsule" => ZoneShape3D::Capsule {
-            radius: table
-                .get("Radius")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.5) as f32,
-            half_height: table
-                .get("HalfHeight")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.5) as f32,
-        },
-        "Cylinder" => ZoneShape3D::Cylinder {
-            radius: table
-                .get("Radius")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.5) as f32,
-            half_height: table
-                .get("HalfHeight")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.5) as f32,
-        },
-        "ConvexHull" => ZoneShape3D::ConvexHull {
-            points: table
-                .get("Points")
-                .and_then(acacia_binary::Value::as_array)
-                .map(|arr| arr.iter().filter_map(|v| parse_vec3(Some(v)).to_script()).collect())
-                .unwrap_or_default(),
-        },
-        _ => ZoneShape3D::Global,
-    };
-    Zone3D::default()
-        .with_shape(shape)
-        .with_priority(
-            table
-                .get("Priority")
-                .and_then(acacia_binary::Value::as_integer)
-                .unwrap_or(0) as i32,
-        )
-        .with_blend_distance(
-            table
-                .get("BlendDistance")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(0.0) as f32,
-        )
-        .with_weight(
-            table
-                .get("Weight")
-                .and_then(acacia_binary::Value::as_float)
-                .unwrap_or(1.0) as f32,
-        )
-        .with_layers(
-            table
-                .get("Layers")
-                .and_then(acacia_binary::Value::as_integer)
-                .unwrap_or(1) as u32,
-        )
-        .with_falloff(OptionalCurveField::decode_group("Zone3D", "Falloff", table).unwrap_or_default())
-        .with_profile(profile)
+/// The zone component `table` authors, decoded as the runtime decodes it,
+/// without its profile. A table it cannot decode gives the default zone and a
+/// diagnostic.
+fn decode_zone<Z: NodeComponent>(node: &str, table: &acacia_binary::Table, diagnostics: &mut Vec<String>) -> Option<Z> {
+    let mut table = table.clone();
+    table.remove("Profile");
+    Z::decode_component(&acacia_binary::Value::Table(table))
+        .map_err(|err| diagnostics.push(format!("Failed to read the zone of node {node}: {err}")))
+        .ok()
 }
 
 fn world_pose_2d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<String>) -> WorldTransform2D {
@@ -446,24 +323,4 @@ fn world_pose_3d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<S
         (parent.rotation().to_glam() * rot).normalize(),
         parent.scale().to_glam() * scale,
     )
-}
-
-fn parse_vec2(val: Option<&acacia_binary::Value>) -> Option<Vec2> {
-    let arr = val?.as_array()?;
-    if arr.len() < 2 {
-        return None;
-    }
-    Some(Vec2::new(arr[0].as_float()? as f32, arr[1].as_float()? as f32))
-}
-
-fn parse_vec3(val: Option<&acacia_binary::Value>) -> Option<Vec3> {
-    let arr = val?.as_array()?;
-    if arr.len() < 3 {
-        return None;
-    }
-    Some(Vec3::new(
-        arr[0].as_float()? as f32,
-        arr[1].as_float()? as f32,
-        arr[2].as_float()? as f32,
-    ))
 }

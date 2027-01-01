@@ -1,5 +1,6 @@
 use acacia_core::engine::{ToGlam, ToScript};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use acacia_core::{
     AssetId, AssetRef, Color, Entity, SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema,
@@ -7,7 +8,8 @@ use acacia_core::{
 };
 use glam::DVec4;
 
-use crate::registry::Inventory;
+use crate::profile_document::{DroppedValue, conflict_error};
+use crate::registry::{BlockConflicts, Inventory};
 use crate::{ZoneContribution, ZoneError, ZoneErrorCode, ZoneResolveMode, ZoneType};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,6 +27,94 @@ pub(crate) struct CompiledProfile {
     pub profile_id: AssetId,
     pub inventory_epoch: u64,
     pub blocks: Arc<Vec<Option<SettingBlock>>>,
+    /// The profile's revision the blocks come from; 0 while it is not loaded.
+    pub revision: u64,
+    /// The values the blocks go without because their types cannot take them.
+    pub dropped: Arc<Vec<DroppedValue>>,
+}
+
+/// The profile revision whose conflict was last reported for each zone and
+/// override type, so that a zone that stays in reach warns once.
+pub(crate) type WarnedConflicts = Arc<Mutex<HashMap<(Entity, String), u64>>>;
+
+/// The snapshot data that resolving an override type reads.
+#[derive(Clone, Copy)]
+pub(crate) struct ResolveSource<'s> {
+    pub registry: Option<&'s Arc<std::sync::RwLock<crate::registry::RegistryState>>>,
+    pub inventory: &'s Inventory,
+    pub profiles: &'s [CompiledProfile],
+    pub warned: &'s WarnedConflicts,
+}
+
+impl ResolveSource<'_> {
+    /// Takes back what `block` of the zone `hit` names did to `values` where
+    /// that left fields that do not work together: each such field the block
+    /// overrides returns to its value in `before`.
+    fn settle(
+        &self,
+        conflicts: BlockConflicts,
+        hit: &RawZoneHit,
+        block: &SettingBlock,
+        before: &SettingBlock,
+        values: &mut SettingBlock,
+    ) {
+        loop {
+            let names = conflicts(values);
+            let mut taken_back = false;
+            for name in names {
+                let index = values.schema().field_index(name).expect("conflicts name schema fields");
+                let old = &before.values()[index].value;
+                if block.values()[index].overrides && values.values()[index].value != *old {
+                    values.values_mut()[index].value.clone_from(old);
+                    taken_back = true;
+                }
+            }
+            if !taken_back {
+                return;
+            }
+            self.warn(hit, block, names);
+        }
+    }
+
+    fn warn(&self, hit: &RawZoneHit, block: &SettingBlock, names: &[&str]) {
+        let revision = self.profiles[hit.profile_slot].revision;
+        let type_name = &block.schema().type_name;
+        let last = self
+            .warned
+            .lock()
+            .expect("zone warnings poisoned")
+            .insert((hit.entity, type_name.clone()), revision);
+        if last == Some(revision) {
+            return;
+        }
+        let error = conflict_error(names).context(type_name, None);
+        for name in names {
+            let index = block.schema().field_index(name).expect("conflicts name schema fields");
+            if block.values()[index].overrides {
+                warn_dropped(hit.entity, hit.profile_id, name, &block.values()[index].value, &error);
+            }
+        }
+    }
+}
+
+/// Reports that the zone `zone` applies without the value `value` its profile
+/// holds for `field`.
+pub(crate) fn warn_dropped(
+    zone: Entity,
+    profile: AssetId,
+    field: &str,
+    value: &dyn std::fmt::Debug,
+    error: &ZoneError,
+) {
+    tracing::warn!(
+        target: "acacia_zone",
+        ?zone,
+        ?profile,
+        field,
+        ?value,
+        %error,
+        "zone applies without an override value its type cannot take"
+    );
 }
 
 struct MatchedBlock<'p> {
@@ -111,17 +201,15 @@ fn lookup_block<'p, T>(
 }
 
 pub(crate) fn resolve_profile_override<T>(
-    snap_registry: Option<&Arc<std::sync::RwLock<crate::registry::RegistryState>>>,
-    snap_inventory: &Inventory,
-    profiles: &[CompiledProfile],
+    source: ResolveSource<'_>,
     profile_slot: usize,
     binding: &ZoneType<T>,
 ) -> Result<Option<T>, ZoneError> {
     let schema = binding.schema_unchecked();
-    let (current_epoch, current_slot) = check_binding_epoch(snap_registry, binding, schema)?;
+    let (current_epoch, current_slot) = check_binding_epoch(source.registry, binding, schema)?;
     let Some(block) = lookup_block(
-        snap_inventory,
-        profiles,
+        source.inventory,
+        source.profiles,
         profile_slot,
         binding,
         current_epoch,
@@ -134,20 +222,18 @@ pub(crate) fn resolve_profile_override<T>(
 }
 
 pub(crate) fn collect_contributions<T>(
-    snap_registry: Option<&Arc<std::sync::RwLock<crate::registry::RegistryState>>>,
-    snap_inventory: &Inventory,
-    profiles: &[CompiledProfile],
+    source: ResolveSource<'_>,
     hits: &[RawZoneHit],
     binding: &ZoneType<T>,
     eligibility: Option<&dyn Fn(&T) -> bool>,
 ) -> Result<Vec<ZoneContribution<T>>, ZoneError> {
     let schema = binding.schema_unchecked();
-    let (current_epoch, current_slot) = check_binding_epoch(snap_registry, binding, schema)?;
+    let (current_epoch, current_slot) = check_binding_epoch(source.registry, binding, schema)?;
     let mut contributions = Vec::with_capacity(hits.len());
     for hit in hits {
         let Some(block) = lookup_block(
-            snap_inventory,
-            profiles,
+            source.inventory,
+            source.profiles,
             hit.profile_slot,
             binding,
             current_epoch,
@@ -163,7 +249,7 @@ pub(crate) fn collect_contributions<T>(
             continue;
         }
         contributions.push(ZoneContribution {
-            source: hit.entity,
+            entity: hit.entity,
             profile: AssetRef::new(hit.profile_id),
             priority: hit.priority,
             is_global: hit.is_global,
@@ -223,16 +309,14 @@ fn apply_ordered_block(
 }
 
 pub(crate) fn resolve_contributions<T>(
-    snap_registry: Option<&Arc<std::sync::RwLock<crate::registry::RegistryState>>>,
-    snap_inventory: &Inventory,
-    profiles: &[CompiledProfile],
+    source: ResolveSource<'_>,
     hits: &[RawZoneHit],
     binding: &ZoneType<T>,
     base: T,
     eligibility: Option<&dyn Fn(&T) -> bool>,
 ) -> Result<T, ZoneError> {
     let schema = binding.schema_unchecked();
-    let (current_epoch, current_slot) = check_binding_epoch(snap_registry, binding, schema)?;
+    let (current_epoch, current_slot) = check_binding_epoch(source.registry, binding, schema)?;
     let mut base_block = binding.encode_value(&base)?;
     if !Arc::ptr_eq(base_block.schema_arc(), binding.schema_arc()) && base_block.schema() != schema {
         return Err(ZoneError::new(
@@ -245,12 +329,18 @@ pub(crate) fn resolve_contributions<T>(
         return Ok(base);
     }
 
+    let conflicts = source
+        .inventory
+        .slot(&schema.type_name)
+        .and_then(|slot| source.inventory.conflicts[slot]);
+    let mut before = conflicts.map(|conflicts| (conflicts, base_block.clone()));
+
     if binding.resolve_mode() == ZoneResolveMode::Ordered && eligibility.is_none() {
         let mut any_hit = false;
         for hit in hits {
             let Some(block) = lookup_block(
-                snap_inventory,
-                profiles,
+                source.inventory,
+                source.profiles,
                 hit.profile_slot,
                 binding,
                 current_epoch,
@@ -261,6 +351,10 @@ pub(crate) fn resolve_contributions<T>(
             };
             any_hit = true;
             apply_ordered_block(schema, base_block.values_mut(), block.values(), hit.factor);
+            if let Some((conflicts, before)) = &mut before {
+                source.settle(*conflicts, hit, block, before, &mut base_block);
+                before.clone_from(&base_block);
+            }
         }
         if !any_hit {
             return Ok(base);
@@ -271,8 +365,8 @@ pub(crate) fn resolve_contributions<T>(
     let mut matched = Vec::with_capacity(hits.len());
     for hit in hits {
         let Some(block) = lookup_block(
-            snap_inventory,
-            profiles,
+            source.inventory,
+            source.profiles,
             hit.profile_slot,
             binding,
             current_epoch,
@@ -301,6 +395,10 @@ pub(crate) fn resolve_contributions<T>(
         ZoneResolveMode::Ordered => {
             for item in &matched {
                 apply_ordered_block(schema, base_block.values_mut(), item.block.values(), item.hit.factor);
+                if let Some((conflicts, before)) = &mut before {
+                    source.settle(*conflicts, item.hit, item.block, before, &mut base_block);
+                    before.clone_from(&base_block);
+                }
             }
         }
         ZoneResolveMode::Normalized => {
@@ -317,6 +415,11 @@ pub(crate) fn resolve_contributions<T>(
                     SettingBlend::Step => {
                         normalized_step(&mut base_block.values_mut()[field_idx].value, &matched, field_idx);
                     }
+                }
+            }
+            if let Some((conflicts, before)) = &before {
+                for item in matched.iter().rev() {
+                    source.settle(*conflicts, item.hit, item.block, before, &mut base_block);
                 }
             }
         }

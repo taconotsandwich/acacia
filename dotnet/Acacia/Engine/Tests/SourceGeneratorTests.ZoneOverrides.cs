@@ -158,4 +158,66 @@ public partial class SourceGeneratorTests
             d.Id == "ACACIA_ZONE001" && d.GetMessage().Contains("Unsupported zone field kind", StringComparison.Ordinal)
         );
     }
+
+    [Fact]
+    public void ZoneOverride_NamesEveryAttributeValueItNeeds()
+    {
+        const string source = """
+            using Acacia.Engine;
+            using Acacia.Engine.Zones;
+
+            namespace Game.Unset
+            {
+                [ZoneOverride(TypeName = "game.unset.Look")]
+                public partial struct Look
+                {
+                    [ZoneField]
+                    public SettingOverride<float> Amount;
+                }
+            }
+            """;
+        var (_, output, _) = RunZoneOverrideGenerator(source);
+        string[] missing = output
+            .GetDiagnostics(TestContext.Current.CancellationToken)
+            .Where(d => d.Id == "CS9035")
+            .Select(d => d.GetMessage(System.Globalization.CultureInfo.InvariantCulture))
+            .ToArray();
+        Assert.Contains(missing, message => message.Contains("ResolveMode", StringComparison.Ordinal));
+        Assert.Contains(missing, message => message.Contains("Blend", StringComparison.Ordinal));
+        Assert.DoesNotContain(missing, message => message.Contains("TypeName", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ZoneOverride_LeavesAPrivateBackingFieldOutOfTheSchema()
+    {
+        const string source = """
+            using Acacia.Engine;
+            using Acacia.Engine.Zones;
+
+            namespace Game.Backed
+            {
+                [ZoneOverride(TypeName = "game.backed.Look", ResolveMode = ZoneResolveMode.Ordered)]
+                public partial struct Look
+                {
+                    private SettingOverride<float>? _amount;
+
+                    [ZoneField(Blend = SettingBlend.Lerp)]
+                    public SettingOverride<float> Amount
+                    {
+                        readonly get => _amount ?? SettingOverride<float>.Inherit(0.5f);
+                        set => _amount = value;
+                    }
+                }
+            }
+            """;
+        var (result, output, diagnostics) = RunZoneOverrideGenerator(source);
+        AssertNoErrors(diagnostics, output);
+        var manifest = Assert.Single(result.GeneratedSources, s => s.HintName == "ZoneSchemaManifest.g.cs");
+        using JsonDocument doc = JsonDocument.Parse(
+            ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json")
+        );
+        var schema = Assert.Single(doc.RootElement.GetProperty("schemas").EnumerateArray().ToArray());
+        Assert.Equal("game.backed.Look", schema.GetProperty("typeName").GetString());
+        Assert.Equal(1, schema.GetProperty("fields").GetArrayLength());
+    }
 }

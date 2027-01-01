@@ -80,7 +80,7 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 
 ## Invariants and decisions
 
-1. Bad zone data never fails a frame. A non-finite weight or blend
+1. Bad zone data never fails a frame, and setters refuse it. A non-finite weight or blend
    distance, invalid geometry, or a shape without an active global
    transform leaves the zone out with a `tracing` warning; a weight
    outside 0 to 1 is clamped, a negative blend distance is a hard edge,
@@ -90,14 +90,14 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
    commit replaces only its owner's schemas, recompiles every live
    profile and advances the epoch when anything changed. Dropping a
    `ZoneRegistration` aborts it; `unregister` commits an empty batch.
-3. A binding from an earlier epoch or from another world's registry
-   fails with `StaleBinding`, so consumers bind again after a commit.
+3. A binding from an earlier epoch or another world fails `StaleBinding`.
 4. An authoring registry keeps a profile's blocks for types nobody has
-   registered and resolves them once one does. A runtime registry fails
-   such a profile with `UnavailableContent`, and a commit that would
-   leave a live profile so fails and keeps the inventory unchanged.
-5. Schema and value rules belong to `acacia-core`'s `SettingSchema`.
-   Colours blend in linear light; normalized results clamp to range.
+   registered. A runtime registry fails such a profile with
+   `UnavailableContent`, and a commit that would do so to a live one fails.
+5. Value rules belong to `acacia-core`'s `SettingSchema`. A value out of
+   its rules, or the values `ZoneOverride::conflicts` names, drop on
+   load with a warning naming zone and field; encoding refuses them.
+   Colours blend in linear light; normalized results clamp.
 6. The profile document refuses unknown keys, a duplicate type block or
    field, and an unknown field of a registered type; a former field name
    resolves to its field.
@@ -106,7 +106,7 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
    distinct, non-collinear vertices, hulls four points with volume.
 8. `ZoneSnapshot2D::query_into` fails with `InsufficientCapacity` instead of growing its
    `ZoneQueryBuffer`, whose script-chosen capacity `new` and `reserve` reserve fallibly: a
-   refused size fails with `InvalidValue`, the buffer unchanged. No `unsafe`; needs `std`.
+   refused size fails with `InvalidValue`, the buffer unchanged. No `unsafe`.
 
 ## Dependencies
 

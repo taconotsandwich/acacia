@@ -11945,74 +11945,75 @@ acacia-zone	Acacia.Engine	data_enum	ZoneShape3D			script
 acacia-zone	Acacia.Engine	enum	ZoneDimension			script
 acacia-zone	Acacia.Engine	enum	ZoneErrorCode			script
 acacia-zone	Acacia.Engine	enum	ZoneResolveMode			script
+acacia-zone	Acacia.Engine	field	ZoneContribution	entity		script
 acacia-zone	Acacia.Engine	field	ZoneContribution	factor		script
 acacia-zone	Acacia.Engine	field	ZoneContribution	is_global		script
 acacia-zone	Acacia.Engine	field	ZoneContribution	priority		script
 acacia-zone	Acacia.Engine	field	ZoneContribution	profile		script
 acacia-zone	Acacia.Engine	field	ZoneContribution	resolved_weight		script
-acacia-zone	Acacia.Engine	field	ZoneContribution	source		script
 acacia-zone	Acacia.Engine	field	ZoneContribution	value		script
 acacia-zone	Acacia.Engine	field	ZoneError	code		script
+acacia-zone	Acacia.Engine	field	ZoneError	entity		script
 acacia-zone	Acacia.Engine	field	ZoneError	field		script
 acacia-zone	Acacia.Engine	field	ZoneError	message		script
 acacia-zone	Acacia.Engine	field	ZoneError	profile		script
-acacia-zone	Acacia.Engine	field	ZoneError	source		script
 acacia-zone	Acacia.Engine	field	ZoneError	type_name		script
+acacia-zone	Acacia.Engine	field	ZoneHit	entity		script
 acacia-zone	Acacia.Engine	field	ZoneHit	factor		script
 acacia-zone	Acacia.Engine	field	ZoneHit	is_global		script
 acacia-zone	Acacia.Engine	field	ZoneHit	priority		script
 acacia-zone	Acacia.Engine	field	ZoneHit	profile		script
-acacia-zone	Acacia.Engine	field	ZoneHit	source		script
 acacia-zone	Acacia.Engine	method	Zone2D	blend_distance	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	falloff	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone2D	layers	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	priority	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	profile	self	script
-acacia-zone	Acacia.Engine	method	Zone2D	set_blend_distance	self	script
-acacia-zone	Acacia.Engine	method	Zone2D	set_falloff	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_blend_distance	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_falloff	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone2D	set_layers	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	set_priority	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	set_profile	self	script
-acacia-zone	Acacia.Engine	method	Zone2D	set_shape	self	script
-acacia-zone	Acacia.Engine	method	Zone2D	set_weight	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_shape	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_weight	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone2D	shape	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone2D	weight	self	script
-acacia-zone	Acacia.Engine	method	Zone2D	with_blend_distance	self	script
-acacia-zone	Acacia.Engine	method	Zone2D	with_falloff	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_blend_distance	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_falloff	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone2D	with_layers	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	with_priority	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	with_profile	self	script
-acacia-zone	Acacia.Engine	method	Zone2D	with_shape	self	script
-acacia-zone	Acacia.Engine	method	Zone2D	with_weight	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_shape	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_weight	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone3D	blend_distance	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	falloff	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone3D	layers	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	priority	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	profile	self	script
-acacia-zone	Acacia.Engine	method	Zone3D	set_blend_distance	self	script
-acacia-zone	Acacia.Engine	method	Zone3D	set_falloff	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_blend_distance	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_falloff	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone3D	set_layers	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	set_priority	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	set_profile	self	script
-acacia-zone	Acacia.Engine	method	Zone3D	set_shape	self	script
-acacia-zone	Acacia.Engine	method	Zone3D	set_weight	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_shape	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_weight	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone3D	shape	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone3D	weight	self	script
-acacia-zone	Acacia.Engine	method	Zone3D	with_blend_distance	self	script
-acacia-zone	Acacia.Engine	method	Zone3D	with_falloff	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_blend_distance	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_falloff	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone3D	with_layers	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	with_priority	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	with_profile	self	script
-acacia-zone	Acacia.Engine	method	Zone3D	with_shape	self	script
-acacia-zone	Acacia.Engine	method	Zone3D	with_weight	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_shape	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_weight	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	get_mask	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	layer_to_name	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	name_to_layer	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	names_to_mask	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	new	assoc	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	value	self	script
+acacia-zone	Acacia.Engine	method	ZoneOverride	conflicts	trait|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	decode_fields	trait|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	encode_fields	trait|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	resolve_mode	trait	script
@@ -12040,7 +12041,16 @@ acacia-zone	Acacia.Engine	method	ZoneQuery3D	layers	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery3D	point	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery3D	resolve	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery3D	snapshot_revision	self	script
+acacia-zone	Acacia.Engine	method	ZoneShape2D	capsule	assoc	script
+acacia-zone	Acacia.Engine	method	ZoneShape2D	circle	assoc	script
+acacia-zone	Acacia.Engine	method	ZoneShape2D	polygon	assoc	script
+acacia-zone	Acacia.Engine	method	ZoneShape2D	rect	assoc	script
 acacia-zone	Acacia.Engine	method	ZoneShape2D	validate	self|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneShape3D	capsule	assoc	script
+acacia-zone	Acacia.Engine	method	ZoneShape3D	convex_hull	assoc	script
+acacia-zone	Acacia.Engine	method	ZoneShape3D	cuboid	assoc	script
+acacia-zone	Acacia.Engine	method	ZoneShape3D	cylinder	assoc	script
+acacia-zone	Acacia.Engine	method	ZoneShape3D	sphere	assoc	script
 acacia-zone	Acacia.Engine	method	ZoneShape3D	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneType	decode_block	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneType	encode_block	self|fallible	script
@@ -12052,9 +12062,9 @@ acacia-zone	Acacia.Engine	method	Zones	query_2d	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zones	query_3d	self|fallible	script
 acacia-zone	Acacia.Engine	struct	Zone2D			script
 acacia-zone	Acacia.Engine	struct	Zone3D			script
-acacia-zone	Acacia.Engine	struct	ZoneContribution		pub_fields=source,profile,priority,is_global,factor,resolved_weight,value	script
-acacia-zone	Acacia.Engine	struct	ZoneError		pub_fields=code,message,source,profile,type_name,field	script
-acacia-zone	Acacia.Engine	struct	ZoneHit		pub_fields=source,profile,priority,is_global,factor	script
+acacia-zone	Acacia.Engine	struct	ZoneContribution		pub_fields=entity,profile,priority,is_global,factor,resolved_weight,value	script
+acacia-zone	Acacia.Engine	struct	ZoneError		pub_fields=code,message,entity,profile,type_name,field	script
+acacia-zone	Acacia.Engine	struct	ZoneHit		pub_fields=entity,profile,priority,is_global,factor	script
 acacia-zone	Acacia.Engine	struct	ZoneLayerMask			script
 acacia-zone	Acacia.Engine	struct	ZoneOverrideRegistry			script
 acacia-zone	Acacia.Engine	struct	ZoneProfile			script

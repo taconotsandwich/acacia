@@ -12,29 +12,50 @@ use crate::validation::{check_non_negative_scalar, check_positive_scalar, invali
 
 /// The geometric region a 3D zone covers.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub enum ZoneShape3D {
     #[default]
     Global,
-    Box {
-        size: Vector3,
-    },
-    Sphere {
-        radius: f32,
-    },
-    Capsule {
-        radius: f32,
-        half_height: f32,
-    },
-    Cylinder {
-        radius: f32,
-        half_height: f32,
-    },
-    ConvexHull {
-        points: Vec<Vector3>,
-    },
+    #[non_exhaustive]
+    Box { size: Vector3 },
+    #[non_exhaustive]
+    Sphere { radius: f32 },
+    #[non_exhaustive]
+    Capsule { radius: f32, half_height: f32 },
+    #[non_exhaustive]
+    Cylinder { radius: f32, half_height: f32 },
+    #[non_exhaustive]
+    ConvexHull { points: Vec<Vector3> },
 }
 
 impl ZoneShape3D {
+    /// A box centred on the zone, `size` from edge to edge.
+    pub const fn cuboid(size: Vector3) -> Self {
+        Self::Box { size }
+    }
+
+    /// A sphere centred on the zone.
+    pub const fn sphere(radius: f32) -> Self {
+        Self::Sphere { radius }
+    }
+
+    /// A capsule along the zone's Y axis, its caps `half_height` from the
+    /// centre.
+    pub const fn capsule(radius: f32, half_height: f32) -> Self {
+        Self::Capsule { radius, half_height }
+    }
+
+    /// A flat-capped cylinder along the zone's Y axis, twice `half_height`
+    /// tall.
+    pub const fn cylinder(radius: f32, half_height: f32) -> Self {
+        Self::Cylinder { radius, half_height }
+    }
+
+    /// The convex hull of at least four points that are not all in one plane.
+    pub fn convex_hull(points: impl Into<Vec<Vector3>>) -> Self {
+        Self::ConvexHull { points: points.into() }
+    }
+
     /// Validate intrinsic authored dimensions and hull point clouds.
     pub fn validate(&self) -> Result<(), ZoneError> {
         match self {

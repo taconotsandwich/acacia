@@ -14,7 +14,7 @@ internal sealed class ZoneGeometry2D : IDisposable
 
     private ulong Handle =>
         _disposed || _handle == 0
-            ? throw new ZoneError(ZoneErrorCode.StaleHandle, "Zone geometry handle was disposed.")
+            ? throw new ZoneException(ZoneErrorCode.StaleHandle, "Zone geometry handle was disposed.")
             : _handle;
 
     public static unsafe ZoneGeometry2D Prepare(ZoneShape2D shape, Vector2 translation, float rotation, Vector2 scale)
@@ -51,7 +51,7 @@ internal sealed class ZoneGeometry2D : IDisposable
                 points = polygon.PointSpan;
                 break;
             default:
-                throw new ZoneError(ZoneErrorCode.InvalidShape, "Unsupported 2D zone shape.");
+                throw new ZoneException(ZoneErrorCode.InvalidShape, "Unsupported 2D zone shape.");
         }
 
         ulong handle = 0;
@@ -78,7 +78,7 @@ internal sealed class ZoneGeometry2D : IDisposable
     public unsafe ZoneProjection2D Project(Vector2 point)
     {
         if (!float.IsFinite(point.X) || !float.IsFinite(point.Y))
-            throw new ZoneError(ZoneErrorCode.InvalidValue, "Projection point must be finite.", field: "point");
+            throw new ZoneException(ZoneErrorCode.InvalidValue, "Projection point must be finite.", field: "point");
         FfiZoneProjection2D proj = default;
         ZoneNative.Check(
             NativeMethods.acacia_zone_geometry2d_project(Handle, new Vec2 { X = point.X, Y = point.Y }, (IntPtr)(&proj))

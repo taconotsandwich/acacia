@@ -55,9 +55,9 @@ public class Zone3DTests
         ];
         foreach (ZoneShape3D bad in invalidShapes)
         {
-            var err = Assert.Throws<ZoneError>(() => bad.Validate());
+            var err = Assert.Throws<ZoneException>(() => bad.Validate());
             Assert.Equal(ZoneErrorCode.InvalidShape, err.Code);
-            var setErr = Assert.Throws<ZoneError>(() => zone.Shape = bad);
+            var setErr = Assert.Throws<ZoneException>(() => zone.Shape = bad);
             Assert.Equal(ZoneErrorCode.InvalidShape, setErr.Code);
         }
     }
@@ -81,10 +81,10 @@ public class Zone3DTests
         Assert.Equal(0u, ZoneLayerMask.None.Value);
         Assert.Equal(uint.MaxValue, ZoneLayerMask.All.Value);
         Assert.Equal(1u, ZoneLayerMask.Default.Value);
-        Assert.Equal(8u, ZoneLayerMask.GetMask(3));
-        Assert.Equal(0x80000000u, ZoneLayerMask.GetMask(31));
+        Assert.Equal(new ZoneLayerMask(8), ZoneLayerMask.GetMask(3));
+        Assert.Equal(new ZoneLayerMask(0x80000000u), ZoneLayerMask.GetMask(31));
         Assert.Throws<ArgumentOutOfRangeException>(() => ZoneLayerMask.GetMask(32));
-        Assert.Equal(0u, ZoneLayerMask.NamesToMask());
+        Assert.Equal(ZoneLayerMask.None, ZoneLayerMask.NamesToMask());
         Assert.Throws<ArgumentNullException>(() => ZoneLayerMask.NamesToMask(null!));
         Assert.Throws<ArgumentException>(() => ZoneLayerMask.NamesToMask(" "));
         Assert.Throws<ArgumentException>(() => ZoneLayerMask.NameToLayer(" "));
@@ -204,7 +204,7 @@ public class Zone3DTests
         ];
         foreach (Curve<float> falloff in invalid)
         {
-            var err = Assert.Throws<ZoneError>(() => zone.Falloff = falloff);
+            var err = Assert.Throws<ZoneException>(() => zone.Falloff = falloff);
             Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
             Assert.Equal(nameof(Zone3D), err.TypeName);
             Assert.Equal("falloff", err.Field);

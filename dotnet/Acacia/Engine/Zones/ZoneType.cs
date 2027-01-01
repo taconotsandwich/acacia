@@ -30,7 +30,7 @@ public sealed class ZoneType<T> : IDisposable
     private (SettingSchema Schema, ZoneResolveMode ResolveMode) Describe()
     {
         RequireLive();
-        var described = ZoneError.Translate(() =>
+        var described = ZoneException.Translate(() =>
             ZoneWire.DecodeSchema(
                 ZoneNative.Read(
                     (buffer, size, needed) => NativeMethods.acacia_zone_type_schema(Handle, buffer, size, needed)
@@ -45,7 +45,7 @@ public sealed class ZoneType<T> : IDisposable
                 .SequenceEqual(ZoneWire.EncodeSchema(_expected, _expectedMode))
         )
         {
-            throw new ZoneError(
+            throw new ZoneException(
                 ZoneErrorCode.SchemaConflict,
                 "Managed codec differs from the registered schema.",
                 typeName: described.Schema.TypeName
@@ -57,27 +57,27 @@ public sealed class ZoneType<T> : IDisposable
     internal SettingBlock Encode(T value)
     {
         var (schema, resolveMode) = Describe();
-        var block = ZoneError.Translate(() => _encode!(value));
+        var block = ZoneException.Translate(() => _encode!(value));
         if (
             !ZoneWire
                 .EncodeSchema(schema, resolveMode)
                 .AsSpan()
                 .SequenceEqual(ZoneWire.EncodeSchema(block.Schema, resolveMode))
         )
-            throw new ZoneError(ZoneErrorCode.SchemaConflict, "Field block differs from its binding.");
+            throw new ZoneException(ZoneErrorCode.SchemaConflict, "Field block differs from its binding.");
         return block;
     }
 
     internal T Decode(SettingBlock block)
     {
         _ = Schema;
-        return ZoneError.Translate(() => _decode!(block));
+        return ZoneException.Translate(() => _decode!(block));
     }
 
     private void RequireLive()
     {
         if (Handle == 0)
-            throw new ZoneError(ZoneErrorCode.StaleHandle, "Zone type binding was disposed.");
+            throw new ZoneException(ZoneErrorCode.StaleHandle, "Zone type binding was disposed.");
     }
 
     public void Dispose()

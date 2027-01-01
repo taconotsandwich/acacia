@@ -62,51 +62,42 @@ fn zone_layer_mask_names_and_masks_follow_domain_2() {
     assert_eq!(ZoneLayerMask::NONE.value(), 0);
     assert_eq!(ZoneLayerMask::ALL.value(), u32::MAX);
     assert_eq!(ZoneLayerMask::DEFAULT.value(), 1);
-    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Default").unwrap(), 0);
-    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Environment").unwrap(), 1);
-    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Missing").unwrap(), -1);
-    assert!(ZoneLayerMask::name_to_layer(&zones, " ").is_err());
+    assert_eq!(ZoneLayerMask::default(), ZoneLayerMask::NONE);
 
-    assert_eq!(
-        ZoneLayerMask::layer_to_name(&zones, 4).unwrap().as_deref(),
-        Some("Audio")
-    );
-    assert_eq!(ZoneLayerMask::layer_to_name(&zones, 9).unwrap(), None);
-    assert!(ZoneLayerMask::layer_to_name(&zones, -1).is_err());
-    assert!(ZoneLayerMask::layer_to_name(&zones, 32).is_err());
+    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Default"), Some(0));
+    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Environment"), Some(1));
+    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Missing"), None);
+    assert_eq!(ZoneLayerMask::name_to_layer(&zones, " "), None);
 
-    assert_eq!(ZoneLayerMask::get_mask(3).unwrap().value(), 8);
-    assert!(ZoneLayerMask::get_mask(-1).is_err());
-    assert!(ZoneLayerMask::get_mask(32).is_err());
+    assert_eq!(ZoneLayerMask::layer_to_name(&zones, 4).as_deref(), Some("Audio"));
+    for unnamed in [9, -1, 32, 256] {
+        assert_eq!(ZoneLayerMask::layer_to_name(&zones, unnamed), None);
+    }
+
+    assert_eq!(ZoneLayerMask::get_mask(3), Some(ZoneLayerMask::new(8)));
+    assert_eq!(ZoneLayerMask::get_mask(31), Some(ZoneLayerMask::new(1 << 31)));
+    assert_eq!(ZoneLayerMask::get_mask(-1), None);
+    assert_eq!(ZoneLayerMask::get_mask(32), None);
 
     let mask = ZoneLayerMask::names_to_mask(&zones, ["Default", "Audio"]).unwrap();
     assert_eq!(u32::from(mask), 0b10001);
-    assert!(ZoneLayerMask::names_to_mask(&zones, ["Unknown"]).is_err());
+    assert_eq!(ZoneLayerMask::names_to_mask(&zones, ["Default", "Unknown"]), None);
 }
 
 #[test]
 fn zone_layer_names_follow_the_settings_from_the_next_prepare() {
     let mut world = World::new();
     install_zones(&mut world);
-    assert_eq!(
-        ZoneLayerMask::name_to_layer(&world.resource::<Zones>(), "Water").unwrap(),
-        -1
-    );
+    assert_eq!(ZoneLayerMask::name_to_layer(&world.resource::<Zones>(), "Water"), None);
 
     let mut names = acacia_ecs::layers::ZoneLayerNames::default();
     names.set(7, "Water");
     world.insert_resource(names);
-    assert_eq!(
-        ZoneLayerMask::name_to_layer(&world.resource::<Zones>(), "Water").unwrap(),
-        -1
-    );
+    assert_eq!(ZoneLayerMask::name_to_layer(&world.resource::<Zones>(), "Water"), None);
     prepare_zones(&mut world);
     let zones = world.resource::<Zones>();
-    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Water").unwrap(), 7);
-    assert_eq!(
-        ZoneLayerMask::layer_to_name(&zones, 7).unwrap().as_deref(),
-        Some("Water")
-    );
+    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Water"), Some(7));
+    assert_eq!(ZoneLayerMask::layer_to_name(&zones, 7).as_deref(), Some("Water"));
 }
 
 #[test]
@@ -442,9 +433,9 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
     let pred = |v: &AudioMix| v.bus.value != 99;
     let contributions = query.contributions(&mix, Some(&pred)).unwrap();
     assert_eq!(contributions.len(), 3);
-    assert_eq!(contributions[0].source, low1);
+    assert_eq!(contributions[0].entity, low1);
     assert!((contributions[0].resolved_weight - 0.375).abs() < 1e-12);
-    assert_eq!(contributions[1].source, low2);
+    assert_eq!(contributions[1].entity, low2);
     assert!((contributions[1].resolved_weight - 0.375).abs() < 1e-12);
     assert!((contributions[2].resolved_weight - 0.25).abs() < 1e-12);
 

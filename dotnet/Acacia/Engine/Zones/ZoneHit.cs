@@ -8,7 +8,7 @@ namespace Acacia.Engine.Zones;
 /// and the factor it applies with there, its weight times its falloff.
 /// </summary>
 public readonly record struct ZoneHit(
-    Entity Source,
+    Entity Entity,
     AssetRef<ZoneProfileAsset> Profile,
     int Priority,
     bool IsGlobal,
@@ -19,7 +19,7 @@ public readonly record struct ZoneHit(
     {
         Guid profile = hit.ProfileId.ToGuid();
         return new ZoneHit(
-            hit.Source,
+            hit.Entity,
             profile == Guid.Empty ? AssetRef<ZoneProfileAsset>.Empty : AssetRef<ZoneProfileAsset>.From(profile),
             hit.Priority,
             hit.IsGlobal != 0,

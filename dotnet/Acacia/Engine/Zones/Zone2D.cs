@@ -123,7 +123,7 @@ public sealed partial class Zone2D : Component2D
         DecodeShape(points, data).Validate();
         if (!float.IsFinite(data.BlendDistance) || data.BlendDistance < 0f)
         {
-            throw new ZoneError(
+            throw new ZoneException(
                 ZoneErrorCode.InvalidValue,
                 "BlendDistance must be finite and not negative.",
                 typeName: nameof(Zone2D),
@@ -132,7 +132,7 @@ public sealed partial class Zone2D : Component2D
         }
         if (!float.IsFinite(data.Weight) || data.Weight < 0f || data.Weight > 1f)
         {
-            throw new ZoneError(
+            throw new ZoneException(
                 ZoneErrorCode.InvalidValue,
                 "Weight must be finite and in [0, 1].",
                 typeName: nameof(Zone2D),
@@ -169,7 +169,7 @@ public sealed partial class Zone2D : Component2D
             FfiZoneShape2D.Circle => new ZoneShape2D.Circle(data.Radius),
             FfiZoneShape2D.Capsule => new ZoneShape2D.Capsule(data.Radius, data.HalfHeight),
             FfiZoneShape2D.Polygon => new ZoneShape2D.Polygon(points),
-            _ => throw new ZoneError(
+            _ => throw new ZoneException(
                 ZoneErrorCode.InvalidShape,
                 "Unsupported 2D zone shape tag.",
                 typeName: nameof(Zone2D),
@@ -208,7 +208,7 @@ public sealed partial class Zone2D : Component2D
                 data.PointCount = (uint)points.Length;
                 break;
             default:
-                throw new ZoneError(
+                throw new ZoneException(
                     ZoneErrorCode.InvalidShape,
                     "Unsupported 2D zone shape.",
                     typeName: nameof(Zone2D),

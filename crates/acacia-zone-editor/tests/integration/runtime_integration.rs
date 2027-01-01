@@ -72,10 +72,13 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
         ent,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
+            .unwrap()
             .with_priority(1)
             .with_blend_distance(0.0)
+            .unwrap()
             .with_weight(1.0)
-            .with_layers(ZoneLayerMask::ALL.value())
+            .unwrap()
+            .with_layers(ZoneLayerMask::ALL)
             .with_profile(handle),
     );
     prepare_zones(&mut world);

@@ -14,14 +14,12 @@ const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);
 const CELLAR: Vec3 = Vec3::new(0.0, 10.0, 0.0);
 
 fn sphere(center: Vec3, radius: f32) -> ZoneGeometry3D {
-    ZoneGeometry3D::prepare(&ZoneShape3D::Sphere { radius }, center, Quat::IDENTITY, Vec3::ONE).unwrap()
+    ZoneGeometry3D::prepare(&ZoneShape3D::sphere(radius), center, Quat::IDENTITY, Vec3::ONE).unwrap()
 }
 
 fn box_geom(center: Vec3, half_extents: Vec3) -> ZoneGeometry3D {
     ZoneGeometry3D::prepare(
-        &ZoneShape3D::Box {
-            size: (half_extents * 2.0).to_script(),
-        },
+        &ZoneShape3D::cuboid((half_extents * 2.0).to_script()),
         center,
         Quat::IDENTITY,
         Vec3::ONE,

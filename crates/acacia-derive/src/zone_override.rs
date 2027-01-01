@@ -2,7 +2,7 @@ use crate::paths::ZONE;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::spanned::Spanned;
-use syn::{Data, DeriveInput, Expr, Fields, GenericArgument, Ident, LitStr, PathArguments, Type};
+use syn::{Data, DeriveInput, Expr, Fields, GenericArgument, Ident, LitStr, Path, PathArguments, Type};
 
 pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     if !input.generics.params.is_empty() {
@@ -13,14 +13,17 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     }
     let mut type_name = None;
     let mut mode = None;
+    let mut conflicts = None::<Path>;
     for attr in input.attrs.iter().filter(|a| a.path().is_ident("zone_override")) {
         attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("type_name") {
                 type_name = Some(meta.value()?.parse::<LitStr>()?);
             } else if meta.path.is_ident("resolve_mode") {
                 mode = Some(meta.value()?.parse::<Ident>()?);
+            } else if meta.path.is_ident("conflicts") {
+                conflicts = Some(meta.value()?.parse()?);
             } else {
-                return Err(meta.error("expected type_name or resolve_mode"));
+                return Err(meta.error("expected type_name, resolve_mode or conflicts"));
             }
             Ok(())
         })?;
@@ -193,23 +196,11 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             quote! {
                 match &field.value {
                     #ZONE::SettingValue::Enum(value) => <#value_path>::try_from(*value).map_err(|_| {
-                        #ZONE::ZoneError {
-                            code: #ZONE::ZoneErrorCode::InvalidValue,
-                            message: "enum value differs from codec".into(),
-                            source: None,
-                            profile: None,
-                            type_name: Some(#type_name.into()),
-                            field: Some(#name.into()),
-                        }
+                        #ZONE::derived_value_error(#type_name, #name, "enum value differs from codec")
                     })?,
-                    _ => return Err(#ZONE::ZoneError {
-                        code: #ZONE::ZoneErrorCode::InvalidValue,
-                        message: "field value kind differs from codec".into(),
-                        source: None,
-                        profile: None,
-                        type_name: Some(#type_name.into()),
-                        field: Some(#name.into()),
-                    }),
+                    _ => return Err(
+                        #ZONE::derived_value_error(#type_name, #name, "field value kind differs from codec")
+                    ),
                 }
             }
         } else {
@@ -221,14 +212,9 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             quote! {
                 match &field.value {
                     #ZONE::SettingValue::#kind(value) => #extract,
-                    _ => return Err(#ZONE::ZoneError {
-                        code: #ZONE::ZoneErrorCode::InvalidValue,
-                        message: "field value kind differs from codec".into(),
-                        source: None,
-                        profile: None,
-                        type_name: Some(#type_name.into()),
-                        field: Some(#name.into()),
-                    }),
+                    _ => return Err(
+                        #ZONE::derived_value_error(#type_name, #name, "field value kind differs from codec")
+                    ),
                 }
             }
         };
@@ -241,6 +227,13 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     }
     let ident = &input.ident;
     let default_init = needs_default.then(|| quote!(let default = <#ident as ::core::default::Default>::default();));
+    let conflicts = conflicts.map(|path| {
+        quote! {
+            fn conflicts() -> Option<fn(&Self) -> &'static [&'static str]> {
+                Some(#path)
+            }
+        }
+    });
     Ok(quote! {
         const _: () = {
             static SCHEMA: #ZONE::OnceLock<#ZONE::CachedZoneSchema> =
@@ -264,6 +257,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
                 fn resolve_mode() -> #ZONE::ZoneResolveMode {
                     #ZONE::ZoneResolveMode::#mode
                 }
+                #conflicts
                 fn encode_fields(&self) -> Result<#ZONE::SettingBlock, #ZONE::ZoneError> {
                     #ZONE::encode_derived_block(cached_schema(), vec![#(#encoders),*])
                 }

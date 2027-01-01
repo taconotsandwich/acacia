@@ -7,7 +7,7 @@ use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, slice};
 use acacia_loader::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode, report};
-use acacia_zone::{Zone2D, ZoneShape2D};
+use acacia_zone::{Zone2D, ZoneError, ZoneLayerMask, ZoneShape2D};
 
 use super::{
     FNV_OFFSET, FfiCurveKey, ZoneFfiComponent, ZoneRevisions, combine_revision, fnv_write, invalid_shape,
@@ -23,21 +23,23 @@ fn revision_of(world: &World, entity: Entity, zone: &Zone2D) -> u64 {
     let mut hash = FNV_OFFSET;
     match zone.shape() {
         ZoneShape2D::Global => fnv_write(&mut hash, &[0]),
-        ZoneShape2D::Rect { size } => {
+        ZoneShape2D::Rect { size, .. } => {
             fnv_write(&mut hash, &[1]);
             fnv_write(&mut hash, &size.x.to_bits().to_le_bytes());
             fnv_write(&mut hash, &size.y.to_bits().to_le_bytes());
         }
-        ZoneShape2D::Circle { radius } => {
+        ZoneShape2D::Circle { radius, .. } => {
             fnv_write(&mut hash, &[2]);
             fnv_write(&mut hash, &radius.to_bits().to_le_bytes());
         }
-        ZoneShape2D::Capsule { radius, half_height } => {
+        ZoneShape2D::Capsule {
+            radius, half_height, ..
+        } => {
             fnv_write(&mut hash, &[3]);
             fnv_write(&mut hash, &radius.to_bits().to_le_bytes());
             fnv_write(&mut hash, &half_height.to_bits().to_le_bytes());
         }
-        ZoneShape2D::Polygon { points } => {
+        ZoneShape2D::Polygon { points, .. } => {
             fnv_write(&mut hash, &[4]);
             fnv_write(&mut hash, &(points.len() as u64).to_le_bytes());
             for p in points {
@@ -45,11 +47,12 @@ fn revision_of(world: &World, entity: Entity, zone: &Zone2D) -> u64 {
                 fnv_write(&mut hash, &p.y.to_bits().to_le_bytes());
             }
         }
+        shape => fnv_write(&mut hash, format!("{shape:?}").as_bytes()),
     }
     fnv_write(&mut hash, &zone.priority().to_le_bytes());
     fnv_write(&mut hash, &zone.blend_distance().to_bits().to_le_bytes());
     fnv_write(&mut hash, &zone.weight().to_bits().to_le_bytes());
-    fnv_write(&mut hash, &zone.layers().to_le_bytes());
+    fnv_write(&mut hash, &zone.layers().value().to_le_bytes());
     fnv_write(&mut hash, zone.profile().id().value().as_bytes());
     combine_revision(seq, hash)
 }
@@ -66,12 +69,10 @@ pub(super) fn decode_shape_2d(
     }
     let decoded = match shape {
         FfiZoneShape2D::GLOBAL => ZoneShape2D::Global,
-        FfiZoneShape2D::RECT => ZoneShape2D::Rect { size },
-        FfiZoneShape2D::CIRCLE => ZoneShape2D::Circle { radius },
-        FfiZoneShape2D::CAPSULE => ZoneShape2D::Capsule { radius, half_height },
-        FfiZoneShape2D::POLYGON => ZoneShape2D::Polygon {
-            points: points.to_vec(),
-        },
+        FfiZoneShape2D::RECT => ZoneShape2D::rect(size),
+        FfiZoneShape2D::CIRCLE => ZoneShape2D::circle(radius),
+        FfiZoneShape2D::CAPSULE => ZoneShape2D::capsule(radius, half_height),
+        FfiZoneShape2D::POLYGON => ZoneShape2D::polygon(points.to_vec()),
         _ => return invalid_shape("shape must be 0..=4 (Global, Rect, Circle, Capsule, Polygon)"),
     };
     decoded.validate().map_err(zone_error)?;
@@ -80,32 +81,30 @@ pub(super) fn decode_shape_2d(
 
 fn decode(data: &FfiZone2D, points: &[Vector2]) -> Result<ZoneShape2D, StatusCode> {
     let shape = decode_shape_2d(data.shape, data.size, data.radius, data.half_height, points)?;
-    let probe = Zone2D::default()
+    Zone2D::default()
         .with_shape(shape.clone())
-        .with_priority(data.priority)
-        .with_blend_distance(data.blend_distance)
-        .with_weight(data.weight)
-        .with_layers(data.layers)
-        .with_profile(Handle::new(AssetId::NIL));
-    probe.validate().map_err(zone_error)?;
+        .and_then(|zone| zone.with_blend_distance(data.blend_distance))
+        .and_then(|zone| zone.with_weight(data.weight))
+        .map_err(zone_error)?;
     Ok(shape)
 }
 
 fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
     let (shape, size, radius, half_height, point_count) = match zone.shape() {
         ZoneShape2D::Global => (FfiZoneShape2D::GLOBAL, Vector2::ZERO, 0.0, 0.0, 0),
-        ZoneShape2D::Rect { size } => (FfiZoneShape2D::RECT, *size, 0.0, 0.0, 0),
-        ZoneShape2D::Circle { radius } => (FfiZoneShape2D::CIRCLE, Vector2::ZERO, *radius, 0.0, 0),
-        ZoneShape2D::Capsule { radius, half_height } => {
-            (FfiZoneShape2D::CAPSULE, Vector2::ZERO, *radius, *half_height, 0)
-        }
-        ZoneShape2D::Polygon { points } => (
+        ZoneShape2D::Rect { size, .. } => (FfiZoneShape2D::RECT, *size, 0.0, 0.0, 0),
+        ZoneShape2D::Circle { radius, .. } => (FfiZoneShape2D::CIRCLE, Vector2::ZERO, *radius, 0.0, 0),
+        ZoneShape2D::Capsule {
+            radius, half_height, ..
+        } => (FfiZoneShape2D::CAPSULE, Vector2::ZERO, *radius, *half_height, 0),
+        ZoneShape2D::Polygon { points, .. } => (
             FfiZoneShape2D::POLYGON,
             Vector2::ZERO,
             0.0,
             0.0,
             u32::try_from(points.len()).unwrap_or(u32::MAX),
         ),
+        shape => unreachable!("{shape:?} has no C ABI form"),
     };
     FfiZone2D {
         profile: profile_bytes(zone.profile()),
@@ -117,7 +116,7 @@ fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
         priority: zone.priority(),
         blend_distance: zone.blend_distance(),
         weight: zone.weight(),
-        layers: zone.layers(),
+        layers: zone.layers().value(),
         shape,
         _pad0: 0,
         _pad1: 0,
@@ -160,7 +159,7 @@ pub unsafe extern "C" fn acacia_zone2d_get_points(
                 return StatusCode::InvalidArgument;
             }
             let points = match zone.shape() {
-                ZoneShape2D::Polygon { points } => points.as_slice(),
+                ZoneShape2D::Polygon { points, .. } => points.as_slice(),
                 _ => &[],
             };
             let Ok(required) = u32::try_from(points.len()) else {
@@ -198,15 +197,21 @@ impl ZoneFfiComponent for Zone2D {
         raw.profile
     }
 
-    fn apply(zone: &mut Self, shape: ZoneShape2D, d: &FfiZone2D, profile: Option<Handle<acacia_zone::ZoneProfile>>) {
-        zone.set_shape(shape);
+    fn apply(
+        zone: &mut Self,
+        shape: ZoneShape2D,
+        d: &FfiZone2D,
+        profile: Option<Handle<acacia_zone::ZoneProfile>>,
+    ) -> Result<(), ZoneError> {
+        zone.set_shape(shape)?;
         zone.set_priority(d.priority);
-        zone.set_blend_distance(d.blend_distance);
-        zone.set_weight(d.weight);
-        zone.set_layers(d.layers);
+        zone.set_blend_distance(d.blend_distance)?;
+        zone.set_weight(d.weight)?;
+        zone.set_layers(ZoneLayerMask::new(d.layers));
         if let Some(profile) = profile {
             zone.set_profile(profile);
         }
+        Ok(())
     }
 
     fn bump_rev(revisions: &mut ZoneRevisions, entity: Entity) {
@@ -217,8 +222,8 @@ impl ZoneFfiComponent for Zone2D {
         zone.falloff()
     }
 
-    fn set_falloff(zone: &mut Self, falloff: Option<Curve<f32>>) {
-        zone.set_falloff(falloff);
+    fn set_falloff(zone: &mut Self, falloff: Option<Curve<f32>>) -> Result<(), ZoneError> {
+        zone.set_falloff(falloff)
     }
 }
 

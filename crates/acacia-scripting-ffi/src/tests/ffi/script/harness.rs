@@ -750,5 +750,5 @@ fn add_component_adds_the_component_a_kind_names_at_its_defaults() {
             .map(|zone| (zone.priority(), zone.weight(), zone.layers()))
     })
     .expect("the harness world is bound");
-    assert_eq!(defaults, Some((0, 1.0, 1)));
+    assert_eq!(defaults, Some((0, 1.0, acacia_zone::ZoneLayerMask::DEFAULT)));
 }

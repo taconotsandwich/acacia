@@ -126,3 +126,42 @@ fn invalid_2d_shape_errors_identify_the_component_and_preserve_detail() {
     assert_eq!(error.field, shape_error.field);
     assert_eq!(error.message, shape_error.message);
 }
+
+#[test]
+fn zone_setters_refuse_bad_values_and_keep_the_old_ones() {
+    let mut flat = Zone2D::default().with_weight(0.25).unwrap();
+    for weight in [-0.01, 1.01, f32::NAN] {
+        assert_eq!(
+            flat.set_weight(weight).unwrap_err().code,
+            ZoneErrorCode::InvalidValue,
+            "{weight}"
+        );
+    }
+    assert_eq!(flat.weight(), 0.25);
+    for distance in [-1.0, f32::INFINITY] {
+        assert!(flat.set_blend_distance(distance).is_err(), "{distance}");
+    }
+    assert_eq!(flat.blend_distance(), 0.0);
+    assert!(flat.set_shape(ZoneShape2D::circle(0.0)).is_err());
+    assert!(flat.set_shape(ZoneShape2D::rect(Vector2::new(-1.0, 1.0))).is_err());
+    assert!(
+        flat.set_shape(ZoneShape2D::polygon([Vector2::ZERO, Vector2::ONE]))
+            .is_err()
+    );
+    assert_eq!(*flat.shape(), ZoneShape2D::Global);
+    flat.set_shape(ZoneShape2D::capsule(0.5, 1.0)).unwrap();
+    assert_eq!(*flat.shape(), ZoneShape2D::capsule(0.5, 1.0));
+
+    let mut solid = Zone3D::default();
+    for shape in [
+        ZoneShape3D::cuboid(Vector3::new(1.0, 0.0, 1.0)),
+        ZoneShape3D::sphere(f32::NAN),
+        ZoneShape3D::capsule(-1.0, 1.0),
+        ZoneShape3D::cylinder(1.0, f32::INFINITY),
+        ZoneShape3D::convex_hull([Vector3::ZERO, Vector3::ONE]),
+    ] {
+        assert!(solid.set_shape(shape.clone()).is_err(), "{shape:?}");
+    }
+    assert_eq!(*solid.shape(), ZoneShape3D::Global);
+    assert_eq!(solid.layers(), ZoneLayerMask::DEFAULT);
+}

@@ -99,10 +99,9 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     world.add_component(
         local,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box {
-                size: Vector3::splat(2.0),
-            })
-            .with_layers(1)
+            .with_shape(ZoneShape3D::cuboid(Vector3::splat(2.0)))
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(1))
             .with_profile(profile(&world, 10.0)),
     );
     world.add_component(local, WorldTransform3D::identity());
@@ -110,15 +109,18 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     world.add_component(
         local,
         Zone2D::default()
-            .with_shape(ZoneShape2D::Circle { radius: 1.0 })
-            .with_layers(2)
+            .with_shape(ZoneShape2D::circle(1.0))
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(2))
             .with_profile(profile(&world, 20.0)),
     );
     world.add_component(local, WorldTransform2D::default());
     let global = world.spawn();
     world.add_component(
         global,
-        Zone3D::default().with_layers(4).with_profile(profile(&world, 30.0)),
+        Zone3D::default()
+            .with_layers(acacia_zone::ZoneLayerMask::new(4))
+            .with_profile(profile(&world, 30.0)),
     );
 
     acacia_zone::engine::prepare_zones(&mut world);

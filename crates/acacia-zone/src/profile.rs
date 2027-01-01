@@ -8,7 +8,9 @@ use acacia_core::{Asset, AssetId, Resource, SettingBlock};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, Handle};
 
-use crate::profile_document::{decode_document, encode_document};
+use crate::profile_document::{
+    DroppedValue, conflict_error, conflicting_overrides, decode_document, decode_valid_fields, encode_document,
+};
 use crate::registry::{Inventory, RegistryState};
 use crate::{ZoneError, ZoneErrorCode, ZoneOverrideRegistry, ZoneType};
 
@@ -26,6 +28,8 @@ pub(crate) struct ProfileData {
     pub raw: BTreeMap<String, Vec<Value>>,
     pub inventory: Arc<Inventory>,
     pub blocks: Arc<Vec<Option<SettingBlock>>>,
+    /// The values of `raw` the blocks go without.
+    pub dropped: Arc<Vec<DroppedValue>>,
     pub allow_unknown_types: bool,
     pub revision: u64,
 }
@@ -33,6 +37,7 @@ pub(crate) struct ProfileData {
 impl ProfileData {
     pub fn recompile(&self, inventory: Arc<Inventory>, allow_unknown_types: bool) -> Result<Self, ZoneError> {
         let mut blocks = vec![None; inventory.schemas.len()];
+        let mut dropped = Vec::new();
         for (name, fields) in &self.raw {
             let Some(slot) = inventory.slot(name) else {
                 if allow_unknown_types {
@@ -44,18 +49,60 @@ impl ProfileData {
                 )
                 .context(name, None));
             };
-            blocks[slot] = Some(crate::profile_document::decode_fields(
+            blocks[slot] = Some(decode_valid_fields(
                 inventory.schemas[slot].clone(),
                 fields,
+                inventory.conflicts[slot],
+                &mut dropped,
             )?);
         }
         Ok(Self {
             raw: self.raw.clone(),
             inventory,
             blocks: Arc::new(blocks),
+            dropped: Arc::new(dropped),
             allow_unknown_types,
             revision: next_profile_revision(),
         })
+    }
+
+    /// The first value of a type this data already knew that only
+    /// `replacement` goes without. A schema that would take a good value out
+    /// of a live profile is refused.
+    pub fn newly_dropped(&self, replacement: &Self) -> Option<ZoneError> {
+        let same = |a: &ZoneError, b: &ZoneError| a.type_name == b.type_name && a.field == b.field;
+        let known = |error: &ZoneError| {
+            let type_name = error.type_name.as_deref();
+            type_name.is_some_and(|name| self.inventory.slot(name).is_some())
+        };
+        replacement
+            .dropped
+            .iter()
+            .map(|value| &value.error)
+            .find(|error| known(error) && !self.dropped.iter().any(|value| same(&value.error, error)))
+            .cloned()
+    }
+
+    fn set_block(&mut self, slot: usize, block: SettingBlock, fields: Vec<Value>) {
+        let type_name = &block.schema().type_name;
+        self.forget_dropped(type_name);
+        self.raw.insert(type_name.clone(), fields);
+        Arc::make_mut(&mut self.blocks)[slot] = Some(block);
+        self.revision = next_profile_revision();
+    }
+
+    fn forget_dropped(&mut self, type_name: &str) {
+        let of_type = |value: &DroppedValue| value.error.type_name.as_deref() == Some(type_name);
+        if self.dropped.iter().any(of_type) {
+            Arc::make_mut(&mut self.dropped).retain(|value| !of_type(value));
+        }
+    }
+}
+
+fn check_conflicts(inventory: &Inventory, slot: usize, block: &SettingBlock) -> Result<(), ZoneError> {
+    match inventory.conflicts[slot].and_then(|conflicts| conflicting_overrides(block, conflicts)) {
+        Some(names) => Err(conflict_error(names).context(&block.schema().type_name, names.first().copied())),
+        None => Ok(()),
     }
 }
 
@@ -76,6 +123,7 @@ impl Default for ZoneProfile {
                 raw: BTreeMap::new(),
                 inventory: Arc::default(),
                 blocks: Arc::default(),
+                dropped: Arc::default(),
                 allow_unknown_types: cfg!(feature = "authoring"),
                 revision: next_profile_revision(),
             })),
@@ -117,12 +165,11 @@ impl ZoneProfile {
                 ));
             }
             let block = SettingBlock::with_values(binding.schema_arc().clone(), block.values().to_vec())?;
+            check_conflicts(&state.inventory, slot, &block)?;
             let fields = crate::profile_document::encode_fields(&block)?;
             let mut data = self.data.write().expect("zone profile poisoned");
             let mut compiled = data.recompile(state.inventory.clone(), state.allow_unknown_types)?;
-            compiled.raw.insert(block.schema().type_name.clone(), fields);
-            Arc::make_mut(&mut compiled.blocks)[slot] = Some(block);
-            compiled.revision = next_profile_revision();
+            compiled.set_block(slot, block, fields);
             *data = compiled;
             state.profiles.push(Arc::downgrade(&self.data));
             self.registry = Some(binding.registry.clone());
@@ -137,11 +184,10 @@ impl ZoneProfile {
             ));
         }
         let block = SettingBlock::with_values(binding.schema_arc().clone(), block.values().to_vec())?;
+        check_conflicts(&state.inventory, slot, &block)?;
         let fields = crate::profile_document::encode_fields(&block)?;
         let mut data = self.data.write().expect("zone profile poisoned");
-        data.raw.insert(block.schema().type_name.clone(), fields);
-        Arc::make_mut(&mut data.blocks)[slot] = Some(block);
-        data.revision = next_profile_revision();
+        data.set_block(slot, block, fields);
         Ok(())
     }
 
@@ -168,6 +214,7 @@ impl ZoneProfile {
             Arc::make_mut(&mut data.blocks)[slot] = None;
         }
         if removed {
+            data.forget_dropped(type_name);
             data.revision = next_profile_revision();
         }
         Ok(removed)
@@ -183,16 +230,16 @@ impl ZoneProfile {
         &self,
         inventory: &Arc<Inventory>,
         allow_unknown_types: bool,
-    ) -> Result<(u64, CompiledBlocks), ZoneError> {
+    ) -> Result<(CompiledBlocks, Arc<Vec<DroppedValue>>), ZoneError> {
         let data = self.data.read().expect("zone profile poisoned");
         if data.inventory.epoch == inventory.epoch && Arc::ptr_eq(&data.inventory, inventory) {
-            return Ok((data.revision, data.blocks.clone()));
+            return Ok((data.blocks.clone(), data.dropped.clone()));
         }
         if data.raw.is_empty() {
-            return Ok((data.revision, Arc::default()));
+            return Ok(Default::default());
         }
         let recompiled = data.recompile(inventory.clone(), allow_unknown_types)?;
-        Ok((data.revision, recompiled.blocks))
+        Ok((recompiled.blocks, recompiled.dropped))
     }
 
     pub fn type_names(&self) -> impl Iterator<Item = String> {
@@ -206,10 +253,15 @@ impl ZoneProfile {
             .into_iter()
     }
 
+    /// Fails with the first value its type cannot take. A profile that loads
+    /// with one goes on without it.
     pub fn validate(&self) -> Result<(), ZoneError> {
         let data = self.data.read().expect("zone profile poisoned");
-        data.recompile(data.inventory.clone(), data.allow_unknown_types)?;
-        Ok(())
+        let compiled = data.recompile(data.inventory.clone(), data.allow_unknown_types)?;
+        compiled
+            .dropped
+            .first()
+            .map_or(Ok(()), |value| Err(value.error.clone()))
     }
 
     pub(crate) fn decode_bytes(bytes: &[u8], registry: &ZoneOverrideRegistry) -> Result<Self, ZoneError> {

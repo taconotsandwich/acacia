@@ -139,7 +139,7 @@ public class LayoutTests
         Assert.Equal(56, Marshal.SizeOf<FfiZoneContributionHeader>());
         Assert.Equal(
             0,
-            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.Source)).ToInt32()
+            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.Entity)).ToInt32()
         );
         Assert.Equal(
             8,
