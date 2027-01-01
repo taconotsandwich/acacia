@@ -59,6 +59,7 @@ public sealed partial class EditorApiSurfaceTests
         );
         draw.Triangle(Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Color.Red, GizmoDepthMode.DepthTested);
         draw.WireBox(Vector3.Zero, Vector3.One, Color.Red);
+        draw.Line(Vector3.Zero, Vector3.UnitX, Color.Red, GizmoDepthMode.Occluded(0.5f));
         draw.Mesh(mesh, Matrix4x4.CreateTranslation(1f, 2f, 3f), Color.Red);
         draw.ScreenSquare(Vector3.Zero, 8f, Color.Red);
         draw.ScreenDisc(Vector3.Zero, 6f, Color.Red);
@@ -71,6 +72,7 @@ public sealed partial class EditorApiSurfaceTests
                 + """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":"""
                 + """[1,0,0,1],"depthMode":"depthTested"},"""
                 + """{"kind":"wireBox","center":[0,0,0],"size":[1,1,1],"color":[1,0,0,1],"depthMode":"overlay"},"""
+                + """{"kind":"line","from":[0,0,0],"to":[1,0,0],"color":[1,0,0,1],"depthMode":{"occluded":0.5}},"""
                 + """{"kind":"mesh","mesh":"00000000-0000-0000-0000-00000000000"""
                 + """7","world":[1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1],"tint":[1,0,0,1]},"""
                 + """{"kind":"screenSquare","at":[0,0,0],"pixels":8,"color":[1,0,0,1]},"""

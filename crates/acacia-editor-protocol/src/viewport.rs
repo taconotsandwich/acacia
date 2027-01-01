@@ -118,13 +118,13 @@ pub struct ToolView {
 }
 
 /// How the 3D world hides a tool's shape. The 2D view draws every shape on top.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum GizmoDepthMode {
     /// Hidden behind the world.
     DepthTested,
-    /// Faint behind the world.
-    Occluded,
+    /// Behind the world its alpha is multiplied by this, from 0 to 1.
+    Occluded(f32),
     /// Drawn over the frame.
     Overlay,
 }
@@ -167,8 +167,20 @@ pub enum ShapeValidationError {
     InvalidMeshAsset { shape: &'static str },
     #[error("{shape} min must not exceed max")]
     InvalidBounds { shape: &'static str },
+    #[error("an occluded shape needs an alpha from 0 to 1")]
+    InvalidOccludedAlpha,
     #[error("duplicate tool handle id {id} in one draw")]
     DuplicateHandleId { id: u64 },
+}
+
+impl GizmoDepthMode {
+    /// Rejects an occluded alpha outside 0 to 1.
+    pub fn validate(self) -> Result<(), ShapeValidationError> {
+        match self {
+            Self::Occluded(alpha) if !(0.0..=1.0).contains(&alpha) => Err(ShapeValidationError::InvalidOccludedAlpha),
+            _ => Ok(()),
+        }
+    }
 }
 
 fn check_finite(shape: &'static str, field: &'static str, values: &[f32]) -> Result<(), ShapeValidationError> {
@@ -453,9 +465,11 @@ impl ToolShape {
     }
 
     /// Rejects non-finite coordinates, degenerate vectors, negative radii or
-    /// pixel sizes, and nil or malformed mesh asset identifiers. Box sizes may
-    /// be negative as long as they are finite.
+    /// pixel sizes, nil or malformed mesh asset identifiers and an occluded
+    /// alpha outside 0 to 1. Box sizes may be negative as long as they are
+    /// finite.
     pub fn validate(&self) -> Result<(), ShapeValidationError> {
+        self.depth_mode().map_or(Ok(()), GizmoDepthMode::validate)?;
         match self {
             Self::Line { from, to, color, .. } => {
                 check_finite("line", "from", from)?;

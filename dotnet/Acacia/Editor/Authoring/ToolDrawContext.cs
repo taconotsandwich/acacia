@@ -45,7 +45,7 @@ public sealed partial class ToolDrawContext
     }
 
     /// <summary>A segment from <paramref name="from"/> to <paramref name="to"/>.</summary>
-    public void Line(Vector3 from, Vector3 to, Color color, GizmoDepthMode depthMode = GizmoDepthMode.Overlay)
+    public void Line(Vector3 from, Vector3 to, Color color, GizmoDepthMode? depthMode = null)
     {
         RequireFinite(from);
         RequireFinite(to);
@@ -57,13 +57,7 @@ public sealed partial class ToolDrawContext
     }
 
     /// <summary>The filled triangle <paramref name="a"/>, <paramref name="b"/>, <paramref name="c"/>.</summary>
-    public void Triangle(
-        Vector3 a,
-        Vector3 b,
-        Vector3 c,
-        Color color,
-        GizmoDepthMode depthMode = GizmoDepthMode.Overlay
-    )
+    public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color, GizmoDepthMode? depthMode = null)
     {
         RequireFinite(a);
         RequireFinite(b);
@@ -77,7 +71,7 @@ public sealed partial class ToolDrawContext
     }
 
     /// <summary>The edges of the box <paramref name="size"/> across around <paramref name="center"/>.</summary>
-    public void WireBox(Vector3 center, Vector3 size, Color color, GizmoDepthMode depthMode = GizmoDepthMode.Overlay)
+    public void WireBox(Vector3 center, Vector3 size, Color color, GizmoDepthMode? depthMode = null)
     {
         RequireFinite(center);
         RequireFinite(size);
@@ -187,18 +181,20 @@ public sealed partial class ToolDrawContext
         _writer.WriteString("kind", kind);
     }
 
-    private void End(GizmoDepthMode depthMode)
+    private void End(GizmoDepthMode? depthMode)
     {
-        _writer.WriteString(
-            "depthMode",
-            depthMode switch
-            {
-                GizmoDepthMode.DepthTested => "depthTested",
-                GizmoDepthMode.Occluded => "occluded",
-                GizmoDepthMode.Overlay => "overlay",
-                _ => throw new ArgumentOutOfRangeException(nameof(depthMode), depthMode, "Unknown gizmo depth mode."),
-            }
-        );
+        GizmoDepthMode mode = depthMode ?? GizmoDepthMode.Overlay;
+        if (mode.OccludedAlpha is { } alpha)
+        {
+            _writer.WriteStartObject("depthMode");
+            _writer.WriteNumber("occluded", alpha);
+            _writer.WriteEndObject();
+        }
+        else
+        {
+            _writer.WriteString("depthMode", mode == GizmoDepthMode.DepthTested ? "depthTested" : "overlay");
+        }
+
         _writer.WriteEndObject();
     }
 

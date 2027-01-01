@@ -239,6 +239,7 @@ impl ToolDrawContext {
     }
 
     fn push(&mut self, shape: ToolShape) -> Result<(), ToolDrawError> {
+        shape.depth_mode().map_or(Ok(()), GizmoDepthMode::validate)?;
         self.shapes.push(shape);
         Ok(())
     }

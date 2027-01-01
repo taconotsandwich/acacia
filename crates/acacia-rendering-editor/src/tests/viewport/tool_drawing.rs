@@ -562,7 +562,7 @@ fn a_tool_shape_is_hidden_as_its_depth_mode_says() {
             .collect::<Vec<_>>()
     };
     assert_eq!(drawn(GizmoDepthMode::DepthTested), [0]);
-    assert_eq!(drawn(GizmoDepthMode::Occluded), [1]);
+    assert_eq!(drawn(GizmoDepthMode::Occluded(0.5)), [1]);
     assert_eq!(drawn(GizmoDepthMode::Overlay), [0_u8; 0], "the overlay pass paints it");
 }
 

@@ -35,6 +35,25 @@ fn tool_modifiers_pack_bits_in_interop_order() {
 }
 
 #[test]
+fn an_occluded_shape_carries_its_alpha() {
+    let line = |alpha: f32| ToolShape::Line {
+        from: [0.0; 3],
+        to: [1.0, 0.0, 0.0],
+        color: [1.0; 4],
+        depth_mode: GizmoDepthMode::Occluded(alpha),
+    };
+    let sent = serde_json::to_value(line(0.5)).unwrap();
+    assert_eq!(sent["depthMode"], serde_json::json!({"occluded": 0.5}));
+    assert_eq!(serde_json::from_value::<ToolShape>(sent).unwrap(), line(0.5));
+    for alpha in [0.0, 1.0] {
+        assert_eq!(line(alpha).validate(), Ok(()));
+    }
+    for alpha in [-0.1, 1.1, f32::NAN] {
+        assert_eq!(line(alpha).validate(), Err(ShapeValidationError::InvalidOccludedAlpha));
+    }
+}
+
+#[test]
 fn tool_shape_validation_rejects_degenerate_and_unknown_fields() {
     let valid_mesh = ToolShape::Mesh {
         mesh: "00000000-0000-0000-0000-000000000007".into(),

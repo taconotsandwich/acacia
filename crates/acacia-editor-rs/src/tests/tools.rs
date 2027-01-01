@@ -240,6 +240,10 @@ fn tool_drawing_writes_each_shape_and_measures_pixels() {
     )
     .unwrap();
     draw.wire_box([0.0; 3], [2.0; 3], red, GizmoDepthMode::Overlay).unwrap();
+    assert!(
+        draw.line([0.0; 3], [1.0; 3], red, GizmoDepthMode::Occluded(1.5))
+            .is_err()
+    );
     draw.mesh(mesh, glam::Mat4::from_translation(glam::Vec3::X), red)
         .unwrap();
     draw.screen_square([0.0; 3], 8.0, red).unwrap();

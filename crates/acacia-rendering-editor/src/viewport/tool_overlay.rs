@@ -24,10 +24,6 @@ use super::{ViewportRenderer, WorldViewImportStore};
 /// The segments a screen disc is filled with.
 const DISC_SEGMENTS: usize = 24;
 
-/// How much of an occluded shape shows behind the world, as the engine's gizmo
-/// styles start with.
-const OCCLUDED_ALPHA: f32 = 0.25;
-
 /// The triangles of an imported mesh a tool draws.
 pub(super) struct ToolMesh {
     positions: Vec<Vec3>,
@@ -194,7 +190,7 @@ impl ViewportRenderer {
             let depth_mode = match shape.depth_mode() {
                 Some(GizmoDepthMode::Overlay) => continue,
                 _ if in_2d => DrawnDepthMode::Overlay,
-                Some(GizmoDepthMode::Occluded) => DrawnDepthMode::Occluded(OCCLUDED_ALPHA),
+                Some(GizmoDepthMode::Occluded(alpha)) => DrawnDepthMode::Occluded(alpha),
                 Some(GizmoDepthMode::DepthTested) | None => DrawnDepthMode::DepthTested,
             };
             let mut scoped = scoped.with_depth_mode(depth_mode);
