@@ -6,6 +6,7 @@ use acacia_core::AssetId;
 use crate::{AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ImportTarget, Sha256Digest};
 
 mod baseline;
+mod checked_documents;
 mod fence;
 mod garbage_collection;
 mod layout;

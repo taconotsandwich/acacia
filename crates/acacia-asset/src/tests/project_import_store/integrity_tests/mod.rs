@@ -168,6 +168,27 @@ fn corrupt_generation_member_and_dangling_head_fail_closed() {
 }
 
 #[test]
+fn a_manifest_read_before_is_refused_once_its_file_differs() {
+    let project = tempfile::tempdir().expect("project");
+    let active = target("linux");
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+    add_output(&mut write, &active, "assets/model.bin", AssetId::new(), b"model");
+    let store = write.commit().expect("commit");
+    let manifest = store
+        .root()
+        .join("generations")
+        .join(store.generation_sha256().expect("generation").as_str())
+        .join("manifests")
+        .join(format!("{}.toml", active.cache_key()));
+    ProjectImportStore::open(project.path()).expect("the manifest was read before");
+
+    let source = std::fs::read_to_string(&manifest).expect("manifest");
+    std::fs::write(&manifest, source.replace("assets/model.bin", "assets/other.bin")).expect("changed manifest");
+
+    assert!(ProjectImportStore::open(project.path()).is_err());
+}
+
+#[test]
 fn commit_rejects_missing_object_reference() {
     let project = tempfile::tempdir().expect("project");
     let active = target("linux");

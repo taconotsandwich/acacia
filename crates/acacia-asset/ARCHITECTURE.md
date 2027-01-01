@@ -37,7 +37,7 @@ Package: `acacia-core`. Zone: runtime.
 | `importer_settings` | `ImporterSettings`, `ImporterSettingsSchema`, `ImporterSettingField` (`label`, `tooltip`, `hidden`), `reconcile_managed_settings` (`ReconciledImporterSettings`, `DroppedImporterSetting`), field types and validation |
 | `import_action` | Analyze, execute and settings requests, `ImportActionIdentity`, `invoke_importer`; `src/import_action/identity.rs`, `src/import_action/execute.rs` |
 | `target`, `manifest` | `ImportTarget`, `ImportRole`, `RuntimeRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput`, `CompiledOutput`, `CompiledOutputState`, `CompiledArtifactRef`, `CompiledShaderLibrary` |
-| `project_import_store` | The store: layout, schema, reads (`read_output`, `read_raw_output`, `read_shader_library`), transactions, baseline publishing, the write fence, garbage collection; `FailedLoad`, the published object behind an output that did not decode (`failed_load`) |
+| `project_import_store` | The store: layout, schema, reads (`read_output`, `read_raw_output`, `read_shader_library`), transactions, baseline publishing, the write fence, garbage collection; `CheckedDocuments`, the registries and manifests this process found canonical by the SHA-256 of their text, so a load hashes all text and looks at every object reference but parses only text it has not read, bounded by the text's size; `FailedLoad`, the published object behind an output that did not decode (`failed_load`) |
 | `hash`, `kind`, `acaciadata` | `Sha256Digest`; model-extension classification; the `.acaciadata` type header |
 
 ## Key types
