@@ -3,7 +3,9 @@ using Acacia.Engine.Networking;
 
 namespace Acacia.Engine.CompilerServices;
 
-/// <summary>Runs the codec a type writes by hand with <see cref="INetSerializable"/>. Generated code calls it.</summary>
+/// <summary>
+/// Runs the codec a type writes by hand with <see cref="INetSerializable"/>. Generated code calls it.
+/// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 [NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class NetCodec

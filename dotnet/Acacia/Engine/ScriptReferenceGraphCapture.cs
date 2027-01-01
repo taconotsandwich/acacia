@@ -61,7 +61,8 @@ internal sealed class ScriptReferenceGraphCapture
             ReferenceAttachmentState.Detached => CaptureDetached(reference),
             ReferenceAttachmentState.Attached => EncodeAttached(attachment),
             ReferenceAttachmentState.Collected => throw new InvalidOperationException(
-                $"Collected RID {attachment.ReferenceId.Value} cannot be assigned to another serialized reference field."
+                $"Collected RID {attachment.ReferenceId.Value} cannot be assigned to another serialized "
+                    + "reference field."
             ),
             _ => throw new InvalidOperationException($"Unknown reference attachment state {attachment.State}."),
         };
@@ -120,8 +121,8 @@ internal sealed class ScriptReferenceGraphCapture
         if (attachment.Entity.Bits != _entityBits)
         {
             throw new InvalidOperationException(
-                $"RID {attachment.ReferenceId.Value} belongs to entity 0x{attachment.Entity.Bits:X16}, not destination entity "
-                    + $"0x{_entityBits:X16}."
+                $"RID {attachment.ReferenceId.Value} belongs to entity 0x{attachment.Entity.Bits:X16}, not "
+                    + $"destination entity 0x{_entityBits:X16}."
             );
         }
         if (
@@ -142,8 +143,8 @@ internal sealed class ScriptReferenceGraphCapture
         )
         {
             throw new InvalidOperationException(
-                $"RID {attachment.ReferenceId.Value} belongs to table owner {attachment.TableOwnerId.Value}, not destination owner "
-                    + $"{_externalTableOwnerId}."
+                $"RID {attachment.ReferenceId.Value} belongs to table owner {attachment.TableOwnerId.Value}, not "
+                    + $"destination owner {_externalTableOwnerId}."
             );
         }
         return AttachedReferenceMarker | attachment.ReferenceId.Value;

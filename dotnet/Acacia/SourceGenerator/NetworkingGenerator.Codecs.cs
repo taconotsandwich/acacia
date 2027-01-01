@@ -236,7 +236,8 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.Struct:
                     return $"{lhs} = {CodecClass}.Read_{type.Struct!.Name}(ref {reader});";
                 case NetFieldKind.NetSerializable:
-                    return $"{lhs} = global::Acacia.Engine.CompilerServices.NetCodec.Read<{type.CodeType}>(ref {reader});";
+                    return $"{lhs} = global::Acacia.Engine.CompilerServices.NetCodec"
+                        + $".Read<{type.CodeType}>(ref {reader});";
                 case NetFieldKind.InputFrame:
                     return $"{lhs} = {type.CodeType}.ReadRpc(ref {reader});";
                 default:

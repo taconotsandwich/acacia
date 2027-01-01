@@ -52,7 +52,7 @@ impl Start for NativeServerProbe {
         secret.fill(0);
         let auth = JoinTicketAuthenticator::new(
             key.clone(),
-            JoinTicketValidationOptions::new(AUDIENCE.as_bytes().to_vec()),
+            JoinTicketValidationOptions::new(AUDIENCE),
         )
         .expect("ticket authenticator");
         let identity =

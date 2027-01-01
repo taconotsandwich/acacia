@@ -899,8 +899,8 @@ public sealed partial class AggregateRootWriteBatch
         if (reference.AcaciaReferenceAttachment.IsCollected)
         {
             throw new InvalidOperationException(
-                $"Collected RID {reference.AcaciaReferenceAttachment.ReferenceId.Value} cannot be staged in aggregate-root "
-                    + $"field '{fieldName}'."
+                $"Collected RID {reference.AcaciaReferenceAttachment.ReferenceId.Value} cannot be staged in "
+                    + $"aggregate-root field '{fieldName}'."
             );
         }
     }

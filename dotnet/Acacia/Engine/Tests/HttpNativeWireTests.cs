@@ -352,9 +352,9 @@ public sealed class HttpNativeWireTests
 
             Assert.Equal(HttpServerError.InvalidConfig, error.Error);
             Assert.Equal(
-                $"acacia_http_server_launch_address failed with native status {(uint)StatusCode.InvalidArgument}: invalid HTTP server "
-                    + "configuration: launch key `http.listen` needs one `<ip>:<port>` address, such as `127.0.0.1:0` "
-                    + "or `[::1]:8080`",
+                $"acacia_http_server_launch_address failed with native status {(uint)StatusCode.InvalidArgument}: "
+                    + "invalid HTTP server configuration: launch key `http.listen` needs one `<ip>:<port>` "
+                    + "address, such as `127.0.0.1:0` or `[::1]:8080`",
                 error.Message
             );
         });

@@ -108,8 +108,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            /// <summary>Reads a frame that WriteRpc wrote.</summary>");
             sb.AppendLine("            " + HiddenMember);
             sb.AppendLine(
-                $"            internal static {frame} ReadRpc(ref global::Acacia.Engine.CompilerServices.PostcardReader "
-                    + "__reader) =>"
+                $"            internal static {frame} ReadRpc("
+                    + "ref global::Acacia.Engine.CompilerServices.PostcardReader __reader) =>"
             );
             string reads = string.Join("", ordered.Select(action => ", " + ReadAction(asset, action)));
             sb.AppendLine($"                new {frame}(__reader.ReadU32(){reads});");

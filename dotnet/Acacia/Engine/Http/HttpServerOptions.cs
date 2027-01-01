@@ -41,8 +41,8 @@ public sealed record HttpServerOptions
     /// 0 takes a free port. The key is required.
     /// </remarks>
     /// <exception cref="HttpServerException">
-    /// <c>http.listen</c> is not set or holds any other text, or no world is running. The message names the key and not the
-    /// value, because a launch value can be a secret.
+    /// <c>http.listen</c> is not set or holds any other text, or no world is running. The message names the key and not
+    /// the value, because a launch value can be a secret.
     /// </exception>
     public static HttpServerOptions FromLaunch()
     {

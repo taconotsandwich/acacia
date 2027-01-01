@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use acacia::app::LaunchValues;
-use acacia::core::Uuid;
+use acacia::mathematics::Uuid;
 use acacia::networking::{
     ChannelKind, ConnectionId, JoinTicketAuthenticator, JoinTicketIssuer, JoinTicketSigningKey,
     JoinTicketValidationOptions, NetInbox, NetMessage, NetSession, NetworkClientOptions,

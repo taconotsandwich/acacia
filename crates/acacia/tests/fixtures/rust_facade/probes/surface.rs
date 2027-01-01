@@ -1,7 +1,8 @@
 use acacia::{
     animation::PlaybackHandle, animation2d::SpriteAnimator, animation3d::Animator3D, app::Time, audio::AudioClip,
     behavior::BehaviorGraph, cloth::ClothSkinningCoefficient, collections::SpatialHandle, compute::ComputeBufferType,
-    core::{AssetId, RangeInt}, ecs::Transform3D, environments::Atmosphere, gizmos::RetainedGizmo3D, input::Input, lighting2d::PointLight2D, lighting3d::DirectionalLight3D, loader::Text, mathematics::Aabb3D,
+    core::{AssetId, RangeInt}, ecs::Transform3D, environments::Atmosphere, gizmos::RetainedGizmo3D, input::Input,
+    lighting2d::PointLight2D, lighting3d::DirectionalLight3D, loader::Text, mathematics::Aabb3D,
     navigation::NavAreaCosts, navigation2d::NavMeshAgent2D, navigation3d::BakeObstacle, networking::NetSession,
     node::NodeAsset, particles::ParticleEffect, particles2d::CpuParticleSystem2D, particles3d::CpuParticleSystem3D,
     persistence::SaveSlotInfo, physics::BodyType, physics2d::Rigidbody2D, physics3d::Rigidbody3D,

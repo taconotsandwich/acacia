@@ -48,7 +48,7 @@ unsafe extern "C" fn attach_batch_enter(
             0
         };
         instances.extend_from_slice(&mask.to_le_bytes());
-        instances.extend_from_slice(&[0; 6]);
+        instances.extend_from_slice(&[0; 4]);
     }
     let count = i32::try_from(instances.len() / 32).unwrap();
     let len = i32::try_from(instances.len()).unwrap();

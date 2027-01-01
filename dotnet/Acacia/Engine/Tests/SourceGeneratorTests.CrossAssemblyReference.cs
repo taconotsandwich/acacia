@@ -58,8 +58,18 @@ public partial class SourceGeneratorTests
                 public void CaptureAcaciaReferencePayload(
                     Acacia.Engine.CompilerServices.AcaciaReferencePayloadWriter writer) { }
                 public void ClearAcaciaReferenceScratch() { }
-                public void BindAcaciaReference(Entity entity, Acacia.Engine.CompilerServices.ReferenceTableOwnerId tableOwnerId, Acacia.Engine.CompilerServices.ReferenceId referenceId, Acacia.Engine.CompilerServices.ReferenceTypeId typeId, Acacia.Engine.CompilerServices.ReferenceLayoutId layoutId) { }
-                public void InvalidateAcaciaReference(Entity entity, Acacia.Engine.CompilerServices.ReferenceTableOwnerId tableOwnerId, Acacia.Engine.CompilerServices.ReferenceId referenceId, Acacia.Engine.CompilerServices.ReferenceTypeId typeId, Acacia.Engine.CompilerServices.ReferenceLayoutId layoutId) { }
+                public void BindAcaciaReference(
+                    Entity entity,
+                    Acacia.Engine.CompilerServices.ReferenceTableOwnerId tableOwnerId,
+                    Acacia.Engine.CompilerServices.ReferenceId referenceId,
+                    Acacia.Engine.CompilerServices.ReferenceTypeId typeId,
+                    Acacia.Engine.CompilerServices.ReferenceLayoutId layoutId) { }
+                public void InvalidateAcaciaReference(
+                    Entity entity,
+                    Acacia.Engine.CompilerServices.ReferenceTableOwnerId tableOwnerId,
+                    Acacia.Engine.CompilerServices.ReferenceId referenceId,
+                    Acacia.Engine.CompilerServices.ReferenceTypeId typeId,
+                    Acacia.Engine.CompilerServices.ReferenceLayoutId layoutId) { }
             }
 
             [Serializable]
