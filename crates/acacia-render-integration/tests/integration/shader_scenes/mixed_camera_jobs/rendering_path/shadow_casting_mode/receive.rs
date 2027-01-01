@@ -75,7 +75,7 @@ fn receive_shadows_suppresses_shadow_maps_for_mesh_skinned_and_instanced_in_forw
                 let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
                 let mut exposure = cam.exposure();
                 exposure.ev100 = -4.0;
-                cam.set_exposure(exposure);
+                cam.set_exposure(exposure).unwrap();
             }
             let receiver = receiver_entity(&app);
             let ambient_true = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
@@ -275,7 +275,7 @@ fn billboard_and_no_receive_shadows_flags_do_not_disturb_each_other() {
             let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
             let mut exposure = cam.exposure();
             exposure.ev100 = 0.0;
-            cam.set_exposure(exposure);
+            cam.set_exposure(exposure).unwrap();
         }
         // Camera sits along +X looking down -X: an unoriented XY billboard quad
         // is edge-on and invisible (clear red), whereas INSTANCE_FLAG_BILLBOARD
@@ -387,10 +387,8 @@ fn deferred_lod_crossfade_keeps_receive_shadows_across_both_levels_and_runtime_t
     // entity at LodIndex(0) with LodCrossfade(~0.5) inside the hysteresis band.
     let (fov_y, cam_pos) = {
         let cam = app.world.get_component::<Camera3D>(camera).unwrap();
-        let fov = match cam.projection_type() {
-            ProjectionType::Perspective { .. } => cam.lens().field_of_view,
-            _ => unreachable!(),
-        };
+        assert_eq!(cam.projection_type(), ProjectionType::Perspective);
+        let fov = cam.lens().field_of_view;
         let pos = app.world.get_component::<WorldTransform3D>(camera).unwrap().position();
         (fov, pos)
     };

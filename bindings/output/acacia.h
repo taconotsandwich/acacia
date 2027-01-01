@@ -2634,6 +2634,7 @@ struct acacia_camera3_d {
     float lens_aperture;
     float lens_focus_distance;
     float lens_blade_rotation;
+    float lens_blade_curvature;
     float shutter_time;
     float iso;
     int32_t priority;
@@ -2982,10 +2983,10 @@ struct acacia_transform2_d {
 
 struct acacia_camera2_d {
     float zoom;
-    float background_color_r;
-    float background_color_g;
-    float background_color_b;
-    float background_color_a;
+    float clear_color_r;
+    float clear_color_g;
+    float clear_color_b;
+    float clear_color_a;
     float viewport_x;
     float viewport_y;
     float viewport_width;

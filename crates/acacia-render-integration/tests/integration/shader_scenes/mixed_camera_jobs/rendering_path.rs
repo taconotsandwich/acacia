@@ -271,7 +271,7 @@ fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
         let mut cam = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
-        cam.set_exposure(exposure);
+        cam.set_exposure(exposure).unwrap();
     }
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
         .with_local_position((FACE + distance * Vec3::Z).to_script())

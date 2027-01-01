@@ -4,7 +4,7 @@ use pins::{DEFAULT_VALUE_PIN, DESCRIPTOR_PIN};
 
 mod pins;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AssetId, TextureRef};
+use acacia_core::{AssetId, Color, TextureRef};
 use acacia_ecs::World;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
@@ -36,17 +36,12 @@ fn camera_orthographic_framing_round_trips() {
     world.add_component(
         entity,
         Camera3D {
-            projection_type: ProjectionType::Orthographic {
-                left: -6.0,
-                right: 6.0,
-                bottom: -2.0,
-                top: 2.0,
+            projection: Projection {
+                projection_type: ProjectionType::Orthographic,
+                aspect: 3.0,
+                orthographic_size: 4.0,
             },
-            lens: CameraLens {
-                near_clip: 0.25,
-                far_clip: 250.0,
-                ..CameraLens::default()
-            },
+            lens: CameraLens::default().with_near_clip(0.25).with_far_clip(250.0),
             ..Camera3D::default()
         },
     );
@@ -74,12 +69,11 @@ fn camera_orthographic_framing_round_trips() {
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
     let camera = world.get_component::<Camera3D>(loaded).unwrap();
     assert_eq!(
-        camera.projection_type,
-        ProjectionType::Orthographic {
-            left: -6.0,
-            right: 6.0,
-            bottom: -2.0,
-            top: 2.0,
+        camera.projection,
+        Projection {
+            projection_type: ProjectionType::Orthographic,
+            aspect: 3.0,
+            orthographic_size: 4.0
         }
     );
     assert_eq!([camera.lens.near_clip, camera.lens.far_clip], [0.25, 250.0]);
@@ -188,12 +182,11 @@ fn camera_orthographic_size_falls_back_unless_finite_and_positive() {
         (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap();
 
         assert_eq!(
-            world.get_component::<Camera3D>(entity).unwrap().projection_type,
-            ProjectionType::Orthographic {
-                left: -20.0,
-                right: 20.0,
-                bottom: -10.0,
-                top: 10.0,
+            world.get_component::<Camera3D>(entity).unwrap().projection,
+            Projection {
+                projection_type: ProjectionType::Orthographic,
+                aspect: 2.0,
+                orthographic_size: 20.0
             },
             "orthographic size {size}"
         );
@@ -213,7 +206,7 @@ fn camera_output_metadata_round_trips() {
         Camera3D {
             clear_mode: CameraClearMode::SolidColor,
             environment_effects: acacia_render::EnvironmentEffects::SKY | acacia_render::EnvironmentEffects::FOG,
-            clear_color: [0.2, 0.3, 0.4, 1.0],
+            clear_color: Color::new(0.2, 0.3, 0.4, 1.0),
             render_type: CameraRenderType::Overlay,
             viewport: CameraViewport {
                 x: 0.25,
@@ -242,7 +235,7 @@ fn camera_output_metadata_round_trips() {
         camera.environment_effects,
         acacia_render::EnvironmentEffects::SKY | acacia_render::EnvironmentEffects::FOG
     );
-    assert_eq!(camera.clear_color, [0.2, 0.3, 0.4, 1.0]);
+    assert_eq!(camera.clear_color, Color::new(0.2, 0.3, 0.4, 1.0));
     assert_eq!(camera.render_type, CameraRenderType::Overlay);
     assert_eq!(
         camera.viewport,

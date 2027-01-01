@@ -32,18 +32,17 @@
             });
             assert_eq!(
                 camera.exposure(),
-                acacia_render3d::ExposureSettings {
-                    mode: Some(acacia_render::camera::ExposureMode::Automatic),
-                    ev100: 11.0,
-                    compensation: 0.0,
-                    min_ev100: 1.0,
-                    max_ev100: 14.0,
-                    dark_to_light_speed: 2.0,
-                    light_to_dark_speed: 0.5,
-                    metering: acacia_render3d::ExposureMetering::CenterWeighted,
-                    low_percent: 20.0,
-                    high_percent: 80.0,
-                }
+                acacia_render3d::ExposureSettings::default()
+                    .with_mode(Some(acacia_render::camera::ExposureMode::Automatic))
+                    .with_ev100(11.0)
+                    .with_compensation(0.0)
+                    .with_min_ev100(1.0)
+                    .with_max_ev100(14.0)
+                    .with_dark_to_light_speed(2.0)
+                    .with_light_to_dark_speed(0.5)
+                    .with_metering(acacia_render3d::ExposureMetering::CenterWeighted)
+                    .with_low_percent(20.0)
+                    .with_high_percent(80.0)
             );
             assert_eq!(FfiCamera3D::from(&camera), ffi);
 

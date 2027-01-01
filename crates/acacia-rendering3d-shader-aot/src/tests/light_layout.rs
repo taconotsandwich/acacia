@@ -76,21 +76,21 @@ fn contact_receiver_continuation_preserves_projected_planes_and_rejects_steps() 
     for perspective in [false, true] {
         let camera = Camera3D::default()
             .with_projection_type(if perspective {
-                ProjectionType::Perspective { aspect: 1.0 }
+                ProjectionType::Perspective
             } else {
-                ProjectionType::Orthographic {
-                    left: -0.0165,
-                    right: 0.0165,
-                    bottom: -0.0165,
-                    top: 0.0165,
-                }
+                ProjectionType::Orthographic
             })
-            .with_lens(CameraLens {
-                field_of_view: 2.0 * (0.00025_f32 * 33.0 / 2.0).atan(),
-                near_clip: 0.1,
-                far_clip: 10.0,
-                ..CameraLens::default()
-            });
+            .with_aspect(1.0)
+            .unwrap()
+            .with_orthographic_size(0.033)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(2.0 * (0.00025_f32 * 33.0 / 2.0).atan())
+                    .with_near_clip(0.1)
+                    .with_far_clip(10.0),
+            )
+            .unwrap();
         let matrix = (camera.view_matrix(&WorldTransform3D::default()) * camera.projection_matrix()).to_glam();
         let vp = DMat4::from_cols_array(&matrix.to_cols_array().map(f64::from));
         let inverse = vp.inverse();

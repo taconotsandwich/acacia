@@ -138,7 +138,7 @@ fn camera3d_exposure_settings_and_zone_anchor_follow_prepared_queries() {
         ..Camera3D::default()
     };
     let entity = spawn_camera(&mut world, anchored_camera.clone(), Some(Vec3::new(30.0, 0.0, 0.0)));
-    assert_eq!(anchored_camera.exposure_settings(None).ev100, 12.0);
+    assert_eq!(anchored_camera.resolve_exposure(None).ev100, 12.0);
     assert_eq!(exposure_of(&mut world, entity).ev100, 4.0);
 
     // Disabling the anchor falls back to camera position outside the zone.

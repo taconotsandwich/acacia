@@ -106,13 +106,15 @@ fn unchanged_frame(bencher: &mut Bencher<'_, acacia_benchmark_support::Instructi
     let span = count as f32;
     let camera = world.spawn();
     let mut lens = Camera3D::default();
-    lens.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
-    lens.set_lens(CameraLens {
-        field_of_view: std::f32::consts::FRAC_PI_2,
-        near_clip: 0.1,
-        far_clip: span * 4.0,
-        ..CameraLens::default()
-    });
+    lens.set_projection_type(ProjectionType::Perspective);
+    lens.set_aspect(1.0).unwrap();
+    lens.set_lens(
+        CameraLens::default()
+            .with_field_of_view(std::f32::consts::FRAC_PI_2)
+            .with_near_clip(0.1)
+            .with_far_clip(span * 4.0),
+    )
+    .unwrap();
     world.add_component(camera, lens);
     world.add_component(
         camera,

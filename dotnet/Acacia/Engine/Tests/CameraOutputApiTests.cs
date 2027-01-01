@@ -86,7 +86,6 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FitViewport(new Vector2(-1f, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FitViewport(new Vector2(float.NaN, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FitViewport(new Vector2(1f, float.PositiveInfinity)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.BackgroundColor = new Vector4(0f, 0f, 0f, 2f));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.WorldToScreenPoint(new Vector2(float.NaN, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             camera.ScreenToWorldPoint(new Vector2(0f, float.PositiveInfinity))
@@ -110,7 +109,6 @@ public class CameraOutputApiTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Aspect = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.OrthographicSize = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ClearColor = new Vector4(-0.1f, 0f, 0f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Viewport = new CameraViewport(0f, 0f, 0f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.WorldToScreenPoint(Vector3.Zero, 0f, 100f));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -120,14 +118,26 @@ public class CameraOutputApiTests
             camera.ScreenPointToRay(new Vector2(float.NaN, 0f), 100f, 100f)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ScreenPointToRay(new Vector2(50f, 50f), 100f, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureEv100 = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureCompensation = float.PositiveInfinity);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMinEv100 = float.NegativeInfinity);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMaxEv100 = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureDarkToLightSpeed = -1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureLightToDarkSpeed = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureLowPercent = -0.5f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureHighPercent = 100.5f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Exposure = new ExposureSettings { Ev100 = float.NaN });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { Compensation = float.PositiveInfinity }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { MinEv100 = float.NegativeInfinity }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { MaxEv100 = float.NaN }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { DarkToLightSpeed = -1f }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { LightToDarkSpeed = float.NaN }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Exposure = new ExposureSettings { LowPercent = -0.5f });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { HighPercent = 100.5f }
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ShutterTime = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Iso = -100f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FocalLength = 0f);
@@ -152,6 +162,12 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             camera.Lens = CameraLens.Default with { BladeRotation = float.PositiveInfinity }
         );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Lens = CameraLens.Default with { BladeCurvature = 1.1f }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Lens = CameraLens.Default with { BladeCurvature = float.NaN }
+        );
         Assert.Throws<ArgumentException>(() => camera.TargetTexture = AssetRef<TextureAsset>.From(AssetId.New()));
         Assert.Throws<ArgumentException>(() => camera.TargetTexture = RuntimeTexture.WrapBorrowed(1));
     }
@@ -166,10 +182,81 @@ public class CameraOutputApiTests
         Assert.Throws<InvalidEntityException>(() => camera.ZoneAnchor = default);
     }
 
+    /// <summary>An unset lens or exposure is the default one, whether its values are written out or not.</summary>
+    [Fact]
+    public void UnsetLensAndExposure_AreTheDefaults()
+    {
+        Assert.Equal(CameraLens.Default, default);
+        Assert.Equal(
+            default,
+            new CameraLens
+            {
+                FieldOfView = MathF.PI / 3f,
+                NearClip = 0.1f,
+                FarClip = 1000f,
+                SensorHeight = 24f,
+                Aperture = 2.8f,
+                FocusDistance = 10f,
+                BladeCount = 5,
+            }
+        );
+        Assert.Equal(0.1f, default(CameraLens).NearClip);
+        Assert.Equal(
+            default,
+            new ExposureSettings
+            {
+                Ev100 = 15f,
+                MinEv100 = -4f,
+                MaxEv100 = 18f,
+                DarkToLightSpeed = 3f,
+                LightToDarkSpeed = 1f,
+                LowPercent = 10f,
+                HighPercent = 90f,
+            }
+        );
+        Assert.Equal(15f, default(ExposureSettings).Ev100);
+        Assert.Equal(0f, new ExposureSettings { Ev100 = 0f }.Ev100);
+    }
+
+    [Fact]
+    public void ExposureSettings_RoundTripThroughNativeCameraData()
+    {
+        foreach (ExposureMode? mode in new ExposureMode?[] { null, ExposureMode.Automatic })
+        {
+            var exposure = new ExposureSettings
+            {
+                Mode = mode,
+                Ev100 = 1f,
+                Compensation = 2f,
+                MinEv100 = 3f,
+                MaxEv100 = 4f,
+                DarkToLightSpeed = 5f,
+                LightToDarkSpeed = 6f,
+                Metering = ExposureMetering.Spot,
+                LowPercent = 7f,
+                HighPercent = 8f,
+            };
+            var data = default(FfiCamera3D);
+            exposure.WriteTo(ref data);
+            Assert.Equal(exposure, ExposureSettings.FromNative(data));
+        }
+    }
+
     [Fact]
     public void CameraLens_RoundTripsThroughNativeCameraData()
     {
-        var lens = new CameraLens(0.75f, 0.3f, 750.0f, 18.66f, 1.4f, 3.5f, 9, 15.0f);
+        var lens = new CameraLens
+        {
+            FieldOfView = 0.75f,
+            NearClip = 0.3f,
+            FarClip = 750.0f,
+            SensorHeight = 18.66f,
+            Aperture = 1.4f,
+            FocusDistance = 3.5f,
+            BladeCount = 9,
+            BladeRotation = 0.25f,
+            BladeCurvature = 0.5f,
+        };
         var data = default(FfiCamera3D);
 
         lens.WriteTo(ref data);

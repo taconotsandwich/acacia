@@ -35,7 +35,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
 
     // -- Lens --
 
-    /// <summary>Roll angle ("Dutch tilt"), in degrees.</summary>
+    /// <summary>Roll angle ("Dutch tilt"), in radians.</summary>
     public float Dutch = 0f;
 
     // Script fields cannot hold a CameraLens, so Lens reads and writes its parts. The
@@ -64,6 +64,9 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     [SerializeField]
     private float _lensBladeRotation = 0f;
 
+    [SerializeField]
+    private float _lensBladeCurvature = 0f;
+
     /// <summary>
     /// The lens the live camera takes from this virtual camera: field of view, clip planes,
     /// sensor, aperture, focus and aperture blades.
@@ -71,16 +74,18 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     public CameraLens Lens
     {
         get =>
-            new(
-                _lensFieldOfView,
-                _lensNearClip,
-                _lensFarClip,
-                _lensSensorHeight,
-                _lensAperture,
-                _lensFocusDistance,
-                _lensBladeCount,
-                _lensBladeRotation
-            );
+            new()
+            {
+                FieldOfView = _lensFieldOfView,
+                NearClip = _lensNearClip,
+                FarClip = _lensFarClip,
+                SensorHeight = _lensSensorHeight,
+                Aperture = _lensAperture,
+                FocusDistance = _lensFocusDistance,
+                BladeCount = _lensBladeCount,
+                BladeRotation = _lensBladeRotation,
+                BladeCurvature = _lensBladeCurvature,
+            };
         set
         {
             value.Validate(nameof(value));
@@ -92,6 +97,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
             _lensFocusDistance = value.FocusDistance;
             _lensBladeCount = value.BladeCount;
             _lensBladeRotation = value.BladeRotation;
+            _lensBladeCurvature = value.BladeCurvature;
         }
     }
 

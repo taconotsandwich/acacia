@@ -32,7 +32,7 @@ mod spot_lights;
 mod vfx;
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
+const TEAL: acacia_core::Color = acacia_core::Color::new(0.0, 0.5, 1.0, 1.0);
 
 fn camera_app(gpu: &GpuDevice) -> (App, GpuTextureId) {
     camera_app_with_format(gpu, TextureFormat::Rgba8UnormSrgb)
@@ -93,7 +93,12 @@ fn camera(priority: i32, viewport: [f32; 4], mode: CameraClearMode, background: 
             height: viewport[3],
         })
         .with_clear_mode(mode)
-        .with_background_color(background)
+        .with_clear_color(acacia_core::Color::new(
+            background[0],
+            background[1],
+            background[2],
+            background[3],
+        ))
 }
 
 fn render(app: &mut App, gpu: &GpuDevice, output: GpuTextureId) -> Vec<u8> {

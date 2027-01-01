@@ -90,19 +90,23 @@ pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary>
 /// the wall from -1.5 m to 1.5 m both ways, at a fixed EV100 of 0.
 fn camera() -> (Camera3D, WorldTransform3D) {
     let camera = Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-        .with_lens(CameraLens {
-            field_of_view: 2.0 * 0.5f32.atan(),
-            near_clip: 0.1,
-            far_clip: 50.0,
-            ..CameraLens::default()
-        })
-        .with_exposure(ExposureSettings {
-            mode: Some(ExposureMode::Fixed),
-            ev100: 0.0,
-            compensation: 0.0,
-            ..ExposureSettings::default()
-        });
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_lens(
+            CameraLens::default()
+                .with_field_of_view(2.0 * 0.5f32.atan())
+                .with_near_clip(0.1)
+                .with_far_clip(50.0),
+        )
+        .unwrap()
+        .with_exposure(
+            ExposureSettings::default()
+                .with_mode(Some(ExposureMode::Fixed))
+                .with_ev100(0.0)
+                .with_compensation(0.0),
+        )
+        .unwrap();
     let transform =
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 3.0), Quat::from_rotation_y(PI), Vec3::ONE);
     (camera, transform)
@@ -290,7 +294,7 @@ impl LitScene {
         let mut camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
         let mut exposure = camera.exposure();
         exposure.ev100 = ev100;
-        camera.set_exposure(exposure);
+        camera.set_exposure(exposure).unwrap();
     }
 
     pub(in crate::lighting) fn orient_receiver(&mut self, rotation: Quat, culling_mask: u32) {
@@ -331,7 +335,7 @@ impl LitScene {
         let mut camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
         let mut exposure = camera.exposure();
         exposure.ev100 = ev100;
-        camera.set_exposure(exposure);
+        camera.set_exposure(exposure).unwrap();
     }
 
     pub(in crate::lighting) fn duplicate_camera(&mut self) -> Entity {
@@ -358,7 +362,7 @@ impl LitScene {
         let view_proj = proj * view;
         let inverse = view_proj.inverse();
         assert!(
-            matches!(authored.projection_type(), ProjectionType::Perspective { .. }),
+            authored.projection_type() == ProjectionType::Perspective,
             "the existing direct-light scene uses a perspective camera"
         );
         let (near, far) = (authored.lens().near_clip, authored.lens().far_clip);

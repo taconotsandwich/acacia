@@ -406,21 +406,12 @@ fn deferred_lod_crossfade_keeps_non_uv1_level_out_of_lightmap() {
             camera = Some(e);
         });
     let camera = camera.expect("camera exists");
-    let perspective = scene
-        .world_mut()
-        .get_component::<Camera3D>(camera)
-        .unwrap()
-        .projection_type();
-    scene
-        .world_mut()
-        .get_component_mut::<Camera3D>(camera)
-        .unwrap()
-        .set_projection_type(ProjectionType::Orthographic {
-            left: -1.5,
-            right: 1.5,
-            bottom: -1.5,
-            top: 1.5,
-        });
+    {
+        let mut view = scene.world_mut().get_component_mut::<Camera3D>(camera).unwrap();
+        view.set_projection_type(ProjectionType::Orthographic);
+        view.set_aspect(1.0).unwrap();
+        view.set_orthographic_size(3.0).unwrap();
+    }
 
     let wall = scene.wall_entity();
     let mut lod0 = cube_mesh();
@@ -530,7 +521,7 @@ fn deferred_lod_crossfade_keeps_non_uv1_level_out_of_lightmap() {
         .world_mut()
         .get_component_mut::<Camera3D>(camera)
         .unwrap()
-        .set_projection_type(perspective);
+        .set_projection_type(ProjectionType::Perspective);
     let (retained, _) = scene.render_retained_default();
     check_blend(
         &retained,

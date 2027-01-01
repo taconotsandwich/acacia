@@ -42,7 +42,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
                 ))
                 .unwrap()
                 .with_clear_mode(CameraClearMode::SolidColor)
-                .with_background_color(TEAL),
+                .with_clear_color(TEAL),
         );
         app.world.add_component(camera2d, WorldTransform2D::default());
         if in_world {

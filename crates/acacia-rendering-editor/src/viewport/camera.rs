@@ -36,17 +36,22 @@ $test_visibility const ZOOM_SENSITIVITY: f32 = 0.0015;
 $test_visibility const PAN_SENSITIVITY: f32 = 0.0015;
 /// The viewport's canvas color, which the editor's 2D camera clears to.
 #[doc(hidden)]
-$test_visibility const EDITOR_CAMERA_CLEAR_COLOR: [f32; 4] = {
+$test_visibility const EDITOR_CAMERA_CLEAR_COLOR: acacia_core::Color = {
     let [red, green, blue, alpha] = rgba_u8(CANVAS_BG);
-    [red as f32 / 255.0, green as f32 / 255.0, blue as f32 / 255.0, alpha as f32 / 255.0]
+    acacia_core::Color::new(
+        red as f32 / 255.0,
+        green as f32 / 255.0,
+        blue as f32 / 255.0,
+        alpha as f32 / 255.0,
+    )
 };
 /// The sRGB color the editor's 3D camera clears to: the one whose linear
 /// light is the canvas color's own numbers, which the vertex colors of the
 /// grid fade into.
 #[doc(hidden)]
-$test_visibility fn editor_camera_3d_clear_color() -> [f32; 4] {
-    let color = acacia_core::Color::from_linear(EDITOR_CAMERA_CLEAR_COLOR.into());
-    [color.r(), color.g(), color.b(), color.a()]
+$test_visibility fn editor_camera_3d_clear_color() -> acacia_core::Color {
+    let canvas = EDITOR_CAMERA_CLEAR_COLOR;
+    acacia_core::Color::from_linear(acacia_core::Vector4::new(canvas.r(), canvas.g(), canvas.b(), canvas.a()))
 }
 #[doc(hidden)]
 $test_visibility const DEFAULT_EDITOR_CAMERA_YAW: f32 = -2.356_194_5;

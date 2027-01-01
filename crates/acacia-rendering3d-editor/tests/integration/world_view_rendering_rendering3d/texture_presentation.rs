@@ -28,7 +28,7 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
                 camera,
                 Camera3D::default()
                     .with_clear_mode(CameraClearMode::SolidColor)
-                    .with_clear_color([1.0, 0.0, 0.0, 1.0]),
+                    .with_clear_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
             );
             renderer.app.world.add_component(camera, WorldTransform3D::default());
         }

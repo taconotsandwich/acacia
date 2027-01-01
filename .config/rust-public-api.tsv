@@ -8496,7 +8496,7 @@ acacia-render2d	Acacia.Engine	enum	SpriteFilterMode			script
 acacia-render2d	Acacia.Engine	enum	SpriteMaskError			script
 acacia-render2d	Acacia.Engine	enum	SpriteMaskInteraction			script
 acacia-render2d	Acacia.Engine	enum	SpriteRendererError			script
-acacia-render2d	Acacia.Engine	method	Camera2D	background_color	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	clear_color	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	clear_mode	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	culling_mask	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	framing_mode	self	script
@@ -8505,7 +8505,7 @@ acacia-render2d	Acacia.Engine	method	Camera2D	priority	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	reference_resolution	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	renderer	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Camera2D	scaling_mode	self	script
-acacia-render2d	Acacia.Engine	method	Camera2D	set_background_color	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_clear_color	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_clear_mode	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_culling_mask	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_framing_mode	self	script
@@ -8525,7 +8525,7 @@ acacia-render2d	Acacia.Engine	method	Camera2D	smooth_camera	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	target_texture	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	upscale_filter	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Camera2D	viewport	self	script
-acacia-render2d	Acacia.Engine	method	Camera2D	with_background_color	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_clear_color	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_clear_mode	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_culling_mask	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_framing_mode	self	script
@@ -8748,7 +8748,6 @@ acacia-render3d	Acacia.Engine	const	DecalChannels	ROUGHNESS		script
 acacia-render3d	Acacia.Engine	const	ExposureMetering	ALL		script
 acacia-render3d	Acacia.Engine	data_enum	InstancedMeshError			script
 acacia-render3d	Acacia.Engine	data_enum	MaterialOverrideError			script
-acacia-render3d	Acacia.Engine	data_enum	ProjectionType			script
 acacia-render3d	Acacia.Engine	data_enum	RuntimeMeshError			script
 acacia-render3d	Acacia.Engine	enum	Camera3DError			script
 acacia-render3d	Acacia.Engine	enum	CloudQuality			script
@@ -8756,9 +8755,11 @@ acacia-render3d	Acacia.Engine	enum	ExposureMetering			script
 acacia-render3d	Acacia.Engine	enum	GlobalIllumination			script
 acacia-render3d	Acacia.Engine	enum	InstanceSpace			script
 acacia-render3d	Acacia.Engine	enum	MeshKind			script
+acacia-render3d	Acacia.Engine	enum	ProjectionType			script
 acacia-render3d	Acacia.Engine	enum	SkyEnvironmentUpdate			script
 acacia-render3d	Acacia.Engine	field	CameraLens	aperture		script
 acacia-render3d	Acacia.Engine	field	CameraLens	blade_count		script
+acacia-render3d	Acacia.Engine	field	CameraLens	blade_curvature		script
 acacia-render3d	Acacia.Engine	field	CameraLens	blade_rotation		script
 acacia-render3d	Acacia.Engine	field	CameraLens	far_clip		script
 acacia-render3d	Acacia.Engine	field	CameraLens	field_of_view		script
@@ -8807,8 +8808,7 @@ acacia-render3d	Acacia.Engine	method	Camera3D	current_exposure_ev100	ctx|fallibl
 acacia-render3d	Acacia.Engine	method	Camera3D	cut	ctx|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	environment_effects	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	exposure	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	exposure_settings	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	focal_length	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	focal_length	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	frustum	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	is_converged	ctx|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	iso	self	script
@@ -8822,24 +8822,25 @@ acacia-render3d	Acacia.Engine	method	Camera3D	projection_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	remove_overlay	ctx|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	render_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	renderer	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	resolve_exposure	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	screen_point_to_ray	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	screen_to_world_point	self|fallible	script
-acacia-render3d	Acacia.Engine	method	Camera3D	set_aspect	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_aspect	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_clear_color	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_clear_mode	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_culling_mask	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_environment_effects	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	set_exposure	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	set_focal_length	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	set_iso	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	set_lens	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	set_orthographic_size	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_exposure	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_focal_length	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_iso	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_lens	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_orthographic_size	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_overlay_stack	ctx|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_priority	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_projection_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_render_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_renderer	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	set_shutter_time	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_shutter_time	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_target_texture	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_viewport	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_zone_anchor	self	script
@@ -8848,20 +8849,20 @@ acacia-render3d	Acacia.Engine	method	Camera3D	shutter_time	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	target_texture	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	view_matrix	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	viewport	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	with_aspect	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_aspect	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_clear_color	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_clear_mode	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_culling_mask	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_environment_effects	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	with_exposure	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	with_iso	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	with_lens	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	with_orthographic_size	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_exposure	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_iso	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_lens	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_orthographic_size	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_priority	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_projection_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_render_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_renderer	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	with_shutter_time	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_shutter_time	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_target_texture	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_viewport	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_zone_anchor	self	script
@@ -8871,6 +8872,15 @@ acacia-render3d	Acacia.Engine	method	Camera3D	zone_anchor	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	zone_layers	self	script
 acacia-render3d	Acacia.Engine	method	CameraLens	focal_length_for_fov	self	script
 acacia-render3d	Acacia.Engine	method	CameraLens	fov_for_focal_length	self	script
+acacia-render3d	Acacia.Engine	method	CameraLens	with_aperture	self	script
+acacia-render3d	Acacia.Engine	method	CameraLens	with_blade_count	self	script
+acacia-render3d	Acacia.Engine	method	CameraLens	with_blade_curvature	self	script
+acacia-render3d	Acacia.Engine	method	CameraLens	with_blade_rotation	self	script
+acacia-render3d	Acacia.Engine	method	CameraLens	with_far_clip	self	script
+acacia-render3d	Acacia.Engine	method	CameraLens	with_field_of_view	self	script
+acacia-render3d	Acacia.Engine	method	CameraLens	with_focus_distance	self	script
+acacia-render3d	Acacia.Engine	method	CameraLens	with_near_clip	self	script
+acacia-render3d	Acacia.Engine	method	CameraLens	with_sensor_height	self	script
 acacia-render3d	Acacia.Engine	method	Decal	channels	self	script
 acacia-render3d	Acacia.Engine	method	Decal	layer_mask	self	script
 acacia-render3d	Acacia.Engine	method	Decal	material	self	script
@@ -8894,6 +8904,16 @@ acacia-render3d	Acacia.Engine	method	ExposureSettings	ev100_from_aperture_shutte
 acacia-render3d	Acacia.Engine	method	ExposureSettings	ev100_range	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	exposure_multiplier_at	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	metered_fractions	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_compensation	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_dark_to_light_speed	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_ev100	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_high_percent	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_light_to_dark_speed	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_low_percent	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_max_ev100	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_metering	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_min_ev100	self	script
+acacia-render3d	Acacia.Engine	method	ExposureSettings	with_mode	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	clear	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	get_transform	self|fallible	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	instance_count	self	script
@@ -8983,7 +9003,7 @@ acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	set_skinning	self	scrip
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	skin_matrices	self	script
 acacia-render3d	Acacia.Engine	struct	BillboardRenderer			script
 acacia-render3d	Acacia.Engine	struct	Camera3D			script
-acacia-render3d	Acacia.Engine	struct	CameraLens		pub_fields=field_of_view,near_clip,far_clip,sensor_height,aperture,focus_distance,blade_count,blade_rotation	script
+acacia-render3d	Acacia.Engine	struct	CameraLens		pub_fields=field_of_view,near_clip,far_clip,sensor_height,aperture,focus_distance,blade_count,blade_rotation,blade_curvature	script
 acacia-render3d	Acacia.Engine	struct	Decal			script
 acacia-render3d	Acacia.Engine	struct	DecalChannels			script
 acacia-render3d	Acacia.Engine	struct	ExposureOverride		pub_fields=ev100,compensation,min_ev100,max_ev100	script
@@ -8998,18 +9018,34 @@ acacia-render3d	Acacia.Engine	struct	MeshRef			script
 acacia-render3d	Acacia.Engine	struct	MeshRenderer			script
 acacia-render3d	Acacia.Engine	struct	RuntimeMesh			script
 acacia-render3d	Acacia.Engine	struct	SkinnedMeshRenderer			script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	ApertureOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	AspectOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	BladeCountOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	BladeCurvatureOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	BladeRotationOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	ClipPlanesOutOfRange	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	DegenerateProjection	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	DegenerateRay	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	EntityDead	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	ExposurePercentOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	ExposureSpeedOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	ExposureValueOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	FieldOfViewOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	FocalLengthOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	FocusDistanceOutOfRange	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	InvalidViewport	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	IsoOutOfRange	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	MissingCamera	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	MissingOverlayStack	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	NonFiniteInput	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	NotBaseCamera	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	NotOverlayCamera	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	OrthographicSizeOutOfRange	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	PointAtCameraPlane	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	RayParallelToCameraPlane	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	SelfOverlay	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	SensorHeightOutOfRange	unit	script
+acacia-render3d	Acacia.Engine	variant	Camera3DError	ShutterTimeOutOfRange	unit	script
 acacia-render3d	Acacia.Engine	variant	Camera3DError	SingularViewProjection	unit	script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	High	unit	script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	Low	unit	script
@@ -9039,8 +9075,8 @@ acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	TooManyOverrides	uni
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	UnknownProperty	data	script
 acacia-render3d	Acacia.Engine	variant	MeshKind	Asset	unit	script
 acacia-render3d	Acacia.Engine	variant	MeshKind	Runtime	unit	script
-acacia-render3d	Acacia.Engine	variant	ProjectionType	Orthographic	data	script
-acacia-render3d	Acacia.Engine	variant	ProjectionType	Perspective	data	script
+acacia-render3d	Acacia.Engine	variant	ProjectionType	Orthographic	unit	script
+acacia-render3d	Acacia.Engine	variant	ProjectionType	Perspective	unit	script
 acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	ChannelLengthMismatch	data	script
 acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	EmptyIndices	unit	script
 acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	EmptyPositions	unit	script
@@ -9066,11 +9102,6 @@ acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::NotFinite	key
 acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::PropertyKeyCollision	key		script
 acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::PropertyKindMismatch	key		script
 acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::UnknownProperty	key		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	bottom		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	left		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	right		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	top		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	aspect		script
 acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::ChannelLengthMismatch	channel		script
 acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::ChannelLengthMismatch	expected		script
 acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::ChannelLengthMismatch	found		script

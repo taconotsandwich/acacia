@@ -183,8 +183,6 @@ fn capture_camera_frames(two_dimensional: bool) {
             source
                 .replace("Rendering3D", "Rendering2D")
                 .replace("Camera3D", "Camera2D")
-                .replace(".ClearColor", ".BackgroundColor")
-                .replace("ClearColor", "Background")
                 .replace("dimension = \"3d\"", "dimension = \"2d\"")
                 .replace(
                     "[node.transform_3d]\nposition = [0.0, 0.0, -6.0]\nrotation = [0.0, 0.0, 0.0, 1.0]\nscale = [1.0, 1.0, 1.0]",

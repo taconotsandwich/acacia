@@ -227,17 +227,13 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
     ];
 
     let cam = Camera3D::default()
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -6.0,
-            right: 6.0,
-            bottom: -6.0,
-            top: 6.0,
-        })
-        .with_lens(CameraLens {
-            near_clip: 0.1,
-            far_clip: 40.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(12.0)
+        .unwrap()
+        .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(40.0))
+        .unwrap()
         .with_culling_mask(RenderLayerMask::new(1));
 
     let tf_pos_z = acacia_ecs::engine::world_transform_3d(
@@ -477,13 +473,16 @@ fn extract_and_resolve_view_params_handle_2d_rejection_and_opaque_batches_overri
     world.add_component(
         cam,
         Camera3D::default()
-            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-            .with_lens(CameraLens {
-                field_of_view: std::f32::consts::FRAC_PI_3,
-                near_clip: 0.1,
-                far_clip: 200.0,
-                ..CameraLens::default()
-            })
+            .with_projection_type(ProjectionType::Perspective)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(std::f32::consts::FRAC_PI_3)
+                    .with_near_clip(0.1)
+                    .with_far_clip(200.0),
+            )
+            .unwrap()
             .with_culling_mask(RenderLayerMask::new(0xAA)),
     );
     world.add_component(

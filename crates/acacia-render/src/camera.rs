@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldDescriptor, FieldType};
 use acacia_binary::{Table, Value};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
@@ -259,18 +259,16 @@ camera_renderer_id!(
 );
 
 /// A camera's clear colour authors as four scalars suffixed `R`, `G`, `B` and
-/// `A`, each defaulting to opaque black. Both cameras fan it out that way — the
-/// 3D camera spells the keys `ClearColor*` and the 2D camera `Background*`,
-/// which is the field name the adapter takes as its prefix — so one adapter
-/// serves them, and it lives here because that is the deepest crate both reach.
+/// `A`, each defaulting to opaque black. Both cameras fan it out that way, so
+/// one adapter serves them, and it lives here because that is the deepest crate
+/// both reach. A channel outside 0 to 1 loads as the nearest one inside.
 ///
-/// It stays separate from `[f32; 4]`'s own conversion because the same Rust
-/// type fans out under other names and other defaults elsewhere: a sprite tint
-/// is `Color*` and defaults to opaque white.
+/// It stays separate from `Color`'s own conversion, which keeps the four
+/// channels under one key and defaults to opaque white.
 pub struct ClearColorKeys;
 
 impl DescriptorFieldGroup for ClearColorKeys {
-    type Value = [f32; 4];
+    type Value = Color;
 
     fn group_fields(field: &str, _display: &str) -> Vec<FieldDescriptor> {
         ["R", "G", "B", "A"]
@@ -286,18 +284,19 @@ impl DescriptorFieldGroup for ClearColorKeys {
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        for (channel, component) in ["R", "G", "B", "A"].into_iter().zip(value) {
+        let channels = [value.r(), value.g(), value.b(), value.a()];
+        for (channel, component) in ["R", "G", "B", "A"].into_iter().zip(channels) {
             table.insert(format!("{field}{channel}"), component.encode_field());
         }
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok([
+        Ok(acacia_core::engine::color(
             group_key(component, &format!("{field}R"), table, 0.0)?,
             group_key(component, &format!("{field}G"), table, 0.0)?,
             group_key(component, &format!("{field}B"), table, 0.0)?,
             group_key(component, &format!("{field}A"), table, 1.0)?,
-        ])
+        ))
     }
 }
 

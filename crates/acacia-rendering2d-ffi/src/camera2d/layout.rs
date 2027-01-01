@@ -1,7 +1,7 @@
 use crate::overlays::PendingCamera2D;
 use crate::types::FfiCamera2D;
 use acacia_core::engine::unsigned_size;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_render::AcaciaRenderer2DId;
 use acacia_render2d::Camera2D;
 use acacia_render2d::engine::{
@@ -15,14 +15,19 @@ use acacia_scripting_core::types::FfiEntity;
 pub(super) fn check_camera_2d_ffi(camera: FfiCamera2D) -> Result<ValidatedCamera2D, StatusCode> {
     let target_texture =
         acacia_scripting_core::conversions::texture_ref_value("target_texture", camera.target_texture)?;
+    let clear_color = Color::try_new(
+        camera.clear_color_r,
+        camera.clear_color_g,
+        camera.clear_color_b,
+        camera.clear_color_a,
+    )
+    .ok_or_else(|| {
+        set_last_error("Camera2D clear color channels must be in 0..=1");
+        StatusCode::InvalidArgument
+    })?;
     check_camera_2d(
         camera.zoom,
-        [
-            camera.background_color_r,
-            camera.background_color_g,
-            camera.background_color_b,
-            camera.background_color_a,
-        ],
+        clear_color,
         [
             camera.viewport_x,
             camera.viewport_y,
@@ -58,10 +63,10 @@ impl Default for PendingCamera2D {
 pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
     PendingCamera2D {
         zoom: f.zoom,
-        background_color_r: f.background_color_r,
-        background_color_g: f.background_color_g,
-        background_color_b: f.background_color_b,
-        background_color_a: f.background_color_a,
+        clear_color_r: f.clear_color_r,
+        clear_color_g: f.clear_color_g,
+        clear_color_b: f.clear_color_b,
+        clear_color_a: f.clear_color_a,
         viewport_x: f.viewport_x,
         viewport_y: f.viewport_y,
         viewport_width: f.viewport_width,
@@ -86,10 +91,10 @@ pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
 pub(super) fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
     FfiCamera2D {
         zoom: p.zoom,
-        background_color_r: p.background_color_r,
-        background_color_g: p.background_color_g,
-        background_color_b: p.background_color_b,
-        background_color_a: p.background_color_a,
+        clear_color_r: p.clear_color_r,
+        clear_color_g: p.clear_color_g,
+        clear_color_b: p.clear_color_b,
+        clear_color_a: p.clear_color_a,
         viewport_x: p.viewport_x,
         viewport_y: p.viewport_y,
         viewport_width: p.viewport_width,
@@ -112,15 +117,15 @@ pub(super) fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
 }
 
 pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
-    let background = camera.background_color();
+    let clear_color = camera.clear_color();
     let viewport = camera_2d_viewport_raw(camera);
     let [reference_width, reference_height] = unsigned_size(camera.reference_resolution());
     FfiCamera2D {
         zoom: camera.zoom(),
-        background_color_r: background[0],
-        background_color_g: background[1],
-        background_color_b: background[2],
-        background_color_a: background[3],
+        clear_color_r: clear_color.r(),
+        clear_color_g: clear_color.g(),
+        clear_color_b: clear_color.b(),
+        clear_color_a: clear_color.a(),
         viewport_x: viewport[0],
         viewport_y: viewport[1],
         viewport_width: viewport[2],

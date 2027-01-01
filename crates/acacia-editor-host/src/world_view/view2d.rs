@@ -1,7 +1,7 @@
 //! The 2D view of the World View: the editor camera a 2D renderer package
 //! drives over the z = 0 plane, and what the view asks of that package.
 
-use acacia_core::{Entity, Rect};
+use acacia_core::{Color, Entity, Rect};
 use acacia_ecs::World;
 use glam::{Vec2, Vec3};
 
@@ -28,7 +28,7 @@ pub trait WorldView2d {
     /// Draw only through the editor's 2D camera, or through every camera.
     fn render_alone(&self, world: &mut World, alone: bool);
     /// The clear colour of the runtime camera the view follows.
-    fn runtime_background(&self, world: &World) -> Option<[f32; 4]>;
+    fn runtime_background(&self, world: &World) -> Option<Color>;
     /// Whether the 2D layer draws before the tone map.
     fn tone_mapped(&self, world: &World) -> bool;
     /// The status line of the runtime 2D camera a Game View draws through.
@@ -59,5 +59,5 @@ pub trait WorldView2d {
 /// disabled, clearing to `clear_color`.
 pub struct WorldView2dProvider {
     pub package: &'static str,
-    pub create: fn(&mut acacia_app::App, [f32; 4]) -> Box<dyn WorldView2d>,
+    pub create: fn(&mut acacia_app::App, Color) -> Box<dyn WorldView2d>,
 }

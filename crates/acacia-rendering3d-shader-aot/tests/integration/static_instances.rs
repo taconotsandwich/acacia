@@ -142,7 +142,7 @@ fn lit_static_batch_draws_every_instance() {
     let mut camera = scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap();
     let mut exposure = camera.exposure();
     exposure.ev100 = -4.0;
-    camera.set_exposure(exposure);
+    camera.set_exposure(exposure).unwrap();
     scene.app.world.resource_mut::<MaterialStore>().insert(
         scene.material,
         acacia_material::LitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0)),
@@ -253,7 +253,7 @@ impl Scene {
         let mut camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
         let mut exposure = camera.exposure();
         exposure.ev100 = -4.0;
-        camera.set_exposure(exposure);
+        camera.set_exposure(exposure).unwrap();
         self.app.world.resource_mut::<MaterialStore>().insert(
             self.material,
             acacia_material::PbrMaterial::default()
@@ -351,14 +351,15 @@ fn static_batch_casts_a_shadow() {
     let mut scene = Scene::new(&gpu);
     scene.path(2);
     let mut view = scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap();
-    view.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+    view.set_projection_type(ProjectionType::Perspective);
+    view.set_aspect(1.0).unwrap();
     let lens = view.lens();
-    view.set_lens(CameraLens {
-        field_of_view: 2.0 * 0.5_f32.atan(),
-        near_clip: 0.1,
-        far_clip: 20.0,
-        ..lens
-    });
+    view.set_lens(
+        lens.with_field_of_view(2.0 * 0.5_f32.atan())
+            .with_near_clip(0.1)
+            .with_far_clip(20.0),
+    )
+    .unwrap();
     *scene
         .app
         .world

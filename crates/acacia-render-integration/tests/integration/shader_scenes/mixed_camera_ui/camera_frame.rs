@@ -127,7 +127,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
         camera,
         Camera2D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color([0.0, 0.0, 0.0, 1.0])
+            .with_clear_color(acacia_core::Color::BLACK)
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
             .with_reference_resolution(Vector2Int::new(320, 180))
             .with_framing_mode(PixelFramingMode::Letterbox),

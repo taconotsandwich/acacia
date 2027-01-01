@@ -193,11 +193,9 @@ const LEFT: CameraViewport = CameraViewport {
 const RIGHT: CameraViewport = CameraViewport { x: 0.5, ..LEFT };
 
 fn automatic(metering: ExposureMetering) -> ExposureSettings {
-    ExposureSettings {
-        mode: Some(ExposureMode::Automatic),
-        metering,
-        ..ExposureSettings::default()
-    }
+    ExposureSettings::default()
+        .with_mode(Some(ExposureMode::Automatic))
+        .with_metering(metering)
 }
 
 fn view(output: &RenderOutputDescriptor) -> ViewKey {
@@ -266,7 +264,7 @@ impl MeterApp {
         let entity: Entity = self.app.world.spawn();
         self.app
             .world
-            .add_component(entity, Camera3D::default().with_exposure(exposure));
+            .add_component(entity, Camera3D::default().with_exposure(exposure).unwrap());
         RenderOutputDescriptor::new(Some(entity), None)
             .with_viewport(viewport)
             .with_kind(Some(CameraSourceKind::Camera3D))
@@ -371,10 +369,7 @@ fn each_automatic_camera_view_measures_the_scene_luminance_it_sees() {
 
         // A Fixed camera's view measures nothing, and a spot-metering one
         // counts only the points around the centre of its view.
-        let fixed = ExposureSettings {
-            mode: Some(ExposureMode::Fixed),
-            ..ExposureSettings::default()
-        };
+        let fixed = ExposureSettings::default().with_mode(Some(ExposureMode::Fixed));
         let fixed = meter.camera(LEFT, 1.0, fixed);
         let spot = meter.camera(RIGHT, 1.0, automatic(ExposureMetering::Spot));
         meter.render(&[fixed.clone(), spot.clone()]);

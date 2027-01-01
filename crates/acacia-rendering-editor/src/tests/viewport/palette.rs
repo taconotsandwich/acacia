@@ -116,11 +116,11 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
     }
 
     // The canvas the editor cameras clear to.
-    assert_eq!(EDITOR_CAMERA_CLEAR_COLOR, rgba_f32(palette.bg_canvas));
+    let [red, green, blue, alpha] = rgba_f32(palette.bg_canvas);
+    assert_eq!(EDITOR_CAMERA_CLEAR_COLOR, Color::new(red, green, blue, alpha));
     // The 3D camera decodes its color, and the grid that fades into the canvas
     // draws the palette's numbers as linear light.
-    let [red, green, blue, alpha] = editor_camera_3d_clear_color();
-    let light = Color::new(red, green, blue, alpha).to_linear();
+    let light = editor_camera_3d_clear_color().to_linear();
     assert!(
         light.to_glam().abs_diff_eq(rgba_f32(palette.bg_canvas).into(), 1e-6),
         "{light}"

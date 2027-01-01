@@ -420,6 +420,7 @@
     <Compile Include="TagSettingsAsset.cs" />
     <Compile Include="Node.Tags.cs" />
     <Compile Include="ClockId.cs" />
+    <Compile Include="Unset.cs" />
     <Compile Include="ClockNameCodec.cs" />
     <Compile Include="ClockState.cs" />
     <Compile Include="Time.cs" />
@@ -1149,6 +1150,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))))">
     <Compile Include="Cameras/CameraChannel.cs" />
+    <Compile Include="Cameras/CameraExecutionOrder.cs" />
     <Compile Include="Cameras/CameraBlendCore.cs" />
     <Compile Include="Cameras/CameraBrainCore.cs" />
     <Compile Include="Cameras/CameraBrainResolver.cs" />

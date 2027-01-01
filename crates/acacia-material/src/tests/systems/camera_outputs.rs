@@ -150,7 +150,7 @@ fn active_camera_output_uses_solid_clear_color() {
         camera,
         make_camera()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([1.0, 0.5, 0.25, 0.5]),
+            .with_clear_color(acacia_core::Color::new(1.0, 0.5, 0.25, 0.5)),
     );
     world.add_component(camera, WorldTransform3D::identity());
 

@@ -113,10 +113,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
         let mut preview = TweenPreview::begin(&mut world, &clip, &bindings).unwrap();
         preview.seek(1.).unwrap();
         let camera = preview.world().get_component::<Camera3D>(node).unwrap();
-        assert!(
-            matches!(camera.projection_type(), ProjectionType::Perspective { .. }),
-            "perspective"
-        );
+        assert!(camera.projection_type() == ProjectionType::Perspective, "perspective");
         assert_eq!(camera.lens().field_of_view, 0.5);
         drop(camera);
         assert_eq!(drawn(preview.world(), "base_color"), Some([0., 0., 0., 1.]));

@@ -28,6 +28,7 @@ pub struct PendingCamera3D {
     pub lens_aperture: f32,
     pub lens_focus_distance: f32,
     pub lens_blade_rotation: f32,
+    pub lens_blade_curvature: f32,
     pub shutter_time: f32,
     pub iso: f32,
     pub priority: i32,

@@ -128,7 +128,7 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                     let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
                     let mut exposure = cam.exposure();
                     exposure.ev100 = 0.0;
-                    cam.set_exposure(exposure);
+                    cam.set_exposure(exposure).unwrap();
                 }
                 // Keep ShadowConfig::default() depth_bias, slope_bias, and normal_bias
                 // untouched; vary only the shadow filter.
@@ -312,7 +312,7 @@ fn local_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_fil
                         let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
                         let mut exposure = cam.exposure();
                         exposure.ev100 = 0.0;
-                        cam.set_exposure(exposure);
+                        cam.set_exposure(exposure).unwrap();
                     }
                     app.world.resource_mut::<ShadowConfig>().filter = filter;
 

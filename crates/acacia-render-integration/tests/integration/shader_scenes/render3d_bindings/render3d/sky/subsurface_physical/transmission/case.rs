@@ -133,22 +133,15 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
         .collect();
     assert_eq!(cameras.len(), 1);
     let mut camera = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
-    camera.set_projection_type(ProjectionType::Orthographic {
-        left: -1.0,
-        right: 1.0,
-        bottom: -1.0,
-        top: 1.0,
-    });
+    camera.set_projection_type(ProjectionType::Orthographic);
+    camera.set_aspect(1.0).unwrap();
+    camera.set_orthographic_size(2.0).unwrap();
     let lens = camera.lens();
-    camera.set_lens(CameraLens {
-        near_clip: 0.1,
-        far_clip: 10.0,
-        ..lens
-    });
+    camera.set_lens(lens.with_near_clip(0.1).with_far_clip(10.0)).unwrap();
     let mut exposure = camera.exposure();
     exposure.mode = Some(ExposureMode::Fixed);
     exposure.ev100 = case.ev100;
-    camera.set_exposure(exposure);
+    camera.set_exposure(exposure).unwrap();
     let ids: Vec<_> = app.world.resource::<MaterialStore>().iter().map(|(id, _)| id).collect();
     assert_eq!(ids.len(), 1);
     let mut store = app.world.resource_mut::<MaterialStore>();

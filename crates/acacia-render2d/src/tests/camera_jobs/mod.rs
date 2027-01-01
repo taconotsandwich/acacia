@@ -18,7 +18,7 @@ use crate::camera_selection::{
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::view_uniform::sprite_view_data;
 
-const BACKGROUND: [f32; 4] = [0.25, 0.5, 0.75, 1.0];
+const BACKGROUND: acacia_core::Color = acacia_core::Color::new(0.25, 0.5, 0.75, 1.0);
 
 fn world() -> World {
     let mut world = World::new();
@@ -44,7 +44,7 @@ fn camera(priority: i32, mode: CameraClearMode) -> Camera2D {
     Camera2D {
         priority,
         clear_mode: mode as u8,
-        background_color: BACKGROUND,
+        clear_color: BACKGROUND,
         viewport: [0.5, 0.0, 0.5, 1.0],
         ..Default::default()
     }
@@ -530,7 +530,7 @@ fn pixel_perfect_viewport_camera_sets_render_extent_exact_letterbox_pixels_and_c
         .with_scaling_mode(crate::PixelScalingMode::PixelPerfectViewport)
         .with_reference_resolution(Vector2Int::new(320, 180))
         .with_framing_mode(crate::PixelFramingMode::Letterbox)
-        .with_background_color(BACKGROUND);
+        .with_clear_color(BACKGROUND);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
     acacia_zone::engine::prepare_zones(&mut world);

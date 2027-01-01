@@ -37,7 +37,7 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
         let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
-        cam.set_exposure(exposure);
+        cam.set_exposure(exposure).unwrap();
     }
     match source {
         Source::DiffuseSky => {
@@ -200,7 +200,7 @@ fn assert_terrain_layer_filtering(gpu: &GpuDevice, path: i64, samples: u32) {
                 let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
                 let mut exposure = cam.exposure();
                 exposure.ev100 = 0.0;
-                cam.set_exposure(exposure);
+                cam.set_exposure(exposure).unwrap();
             }
             if let Some(mask) = terrain_layers {
                 app.world.register_component::<RenderLayers>("RenderLayers");

@@ -212,8 +212,8 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>
-    /// The exposure mode of each <see cref="Cameras3D.Camera3D"/> whose own
-    /// <see cref="Cameras3D.Camera3D.ExposureMode"/> is null. Fixed unless the project sets one.
+    /// The exposure mode of each <see cref="Camera3D"/> whose own <see cref="ExposureSettings.Mode"/> is null. Fixed
+    /// unless the project sets one.
     /// </summary>
     public ExposureMode DefaultCamera3DExposureMode
     {

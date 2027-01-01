@@ -47,12 +47,11 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
     // stay the editor view's own.
     assert_eq!(
         editor.lens(),
-        CameraLens {
-            field_of_view: before.lens().field_of_view,
-            near_clip: before.lens().near_clip,
-            far_clip: before.lens().far_clip,
-            ..source.lens()
-        }
+        source
+            .lens()
+            .with_field_of_view(before.lens().field_of_view)
+            .with_near_clip(before.lens().near_clip)
+            .with_far_clip(before.lens().far_clip)
     );
     assert_ne!(source.lens().field_of_view, before.lens().field_of_view);
     assert_eq!(editor_overrides.feature_enabled("acacia::depth_of_field"), Some(true));
@@ -114,12 +113,10 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
     let lens = editor.lens();
     assert_eq!(
         lens,
-        CameraLens {
-            field_of_view: lens.field_of_view,
-            near_clip: lens.near_clip,
-            far_clip: lens.far_clip,
-            ..CameraLens::default()
-        }
+        CameraLens::default()
+            .with_field_of_view(lens.field_of_view)
+            .with_near_clip(lens.near_clip)
+            .with_far_clip(lens.far_clip)
     );
     drop(editor);
     assert!(
@@ -174,7 +171,7 @@ fn an_unchanged_invalid_followed_lens_still_converges() {
         let mut camera = renderer.app.world.get_component_mut::<Camera3D>(game).unwrap();
         let mut lens = camera.lens();
         lens.aperture = f32::NAN;
-        camera.set_lens(lens);
+        camera.set_lens(lens).unwrap();
     }
     renderer.set_follow_game_camera_effects(true);
     capture(&mut renderer);

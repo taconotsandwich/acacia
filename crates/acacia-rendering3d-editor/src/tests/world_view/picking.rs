@@ -31,15 +31,15 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
     // Local +Z is the forward direction (matching `Camera3D::view_matrix`
     // and `Transform3D.Forward`), so an identity-rotation camera at (0,0,-5)
     // looks along +Z toward a cube at the origin.
-    let (eye, projection, lens) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
-    let view_proj = view_projection(&eye, projection, lens);
+    let (eye, camera) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
+    let view_proj = view_projection(&eye, &camera);
     let camera = GizmoCameraView::from_view_proj(
         eye.position().to_glam(),
         Vec3::Z,
         Vec3::Y,
         view_proj,
         Vec2::new(256.0, 256.0),
-        lens.field_of_view,
+        camera.lens().field_of_view,
     );
     let (origin, dir) = camera.screen_ray(Vec2::new(128.0, 128.0));
     assert!(

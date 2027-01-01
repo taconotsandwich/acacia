@@ -332,7 +332,7 @@ fn a_change_of_exposure_rescales_the_history() {
             let mut camera = view.camera();
             let mut exposure = camera.exposure();
             exposure.mode = Some(ExposureMode::Fixed);
-            camera.set_exposure(exposure);
+            camera.set_exposure(exposure).unwrap();
             exposure
         };
         // Both quads glow in the scene's light, which exposure scales,
@@ -349,7 +349,7 @@ fn a_change_of_exposure_rescales_the_history() {
         let mut camera = view.camera();
         let mut exposure = camera.exposure();
         exposure.ev100 -= 2.0;
-        camera.set_exposure(exposure);
+        camera.set_exposure(exposure).unwrap();
         let first = view.frame(&gpu);
         let brighter = (before[RED_COLUMN as usize][0], first[RED_COLUMN as usize][0]);
         assert!(

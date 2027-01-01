@@ -289,8 +289,28 @@ public class CameraBrainResolveTests : IDisposable
 
         float minPositive = BitConverter.UInt32BitsToSingle(0x0080_0000u);
         float maxFov = MathF.BitDecrement(MathF.PI);
-        CameraLens lensA = new(0.15f, 0.1f, 10f, 1f, 0.5f, 0.2f, 5, 0f);
-        CameraLens lensB = new(3.05f, 9.5f, 10f, 70f, 32f, 100f, 7, 45f);
+        CameraLens lensA = new()
+        {
+            FieldOfView = 0.15f,
+            NearClip = 0.1f,
+            FarClip = 10f,
+            SensorHeight = 1f,
+            Aperture = 0.5f,
+            FocusDistance = 0.2f,
+            BladeCount = 5,
+            BladeRotation = 0f,
+        };
+        CameraLens lensB = new()
+        {
+            FieldOfView = 3.05f,
+            NearClip = 9.5f,
+            FarClip = 10f,
+            SensorHeight = 70f,
+            Aperture = 32f,
+            FocusDistance = 100f,
+            BladeCount = 7,
+            BladeRotation = 45f,
+        };
         Ease[] eases = [Ease.InBack, Ease.OutBack, Ease.InElastic, Ease.OutElastic];
         const float dt = 1f / 30f;
 

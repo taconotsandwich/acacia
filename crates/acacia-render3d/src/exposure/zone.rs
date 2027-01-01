@@ -127,7 +127,7 @@ pub fn camera_3d_zone_query(
 impl Camera3D {
     /// Returns this camera's exposure settings with overrides from `query`
     /// blended in, or its authored exposure settings when `query` is absent.
-    pub fn exposure_settings(&self, query: Option<&acacia_zone::ZoneQuery>) -> ExposureSettings {
+    pub fn resolve_exposure(&self, query: Option<&acacia_zone::ZoneQuery>) -> ExposureSettings {
         let Some(query) = query else {
             return self.exposure;
         };

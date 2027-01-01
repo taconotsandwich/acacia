@@ -5,37 +5,41 @@ using Acacia.Engine.Mathematics;
 namespace Acacia.Engine.Cameras2D;
 
 /// <summary>
-/// The 2D camera state flowing through the Cinemachine2D pipeline.
+/// The 2D camera state flowing through the Cinemachine2D pipeline. An unset state is <see cref="Default"/>.
 /// </summary>
 public struct CameraState2D
 {
+    private float? _zoom;
+    private Color? _clearColor;
+
     /// <summary>World-space camera position.</summary>
-    public Vector2 Position;
+    public Vector2 Position { get; set; }
 
     /// <summary>World-space camera rotation, in radians.</summary>
-    public float Rotation;
+    public float Rotation { get; set; }
 
-    /// <summary>Orthographic zoom factor. Larger values zoom in.</summary>
-    public float Zoom;
+    /// <summary>Orthographic zoom factor. Larger values zoom in. 1 unless set.</summary>
+    public float Zoom
+    {
+        readonly get => _zoom ?? 1f;
+        set => _zoom = Unset.Store(value, 1f);
+    }
 
-    /// <summary>Background color used by the 2D camera.</summary>
-    public Color BackgroundColor;
+    /// <summary>The color the 2D camera clears to. Black unless set.</summary>
+    public Color ClearColor
+    {
+        readonly get => _clearColor ?? Color.Black;
+        set => _clearColor = Unset.Store(value, Color.Black);
+    }
 
     /// <summary>A sensible identity state matching Camera2D defaults.</summary>
-    public static CameraState2D Default =>
-        new()
-        {
-            Position = Vector2.Zero,
-            Rotation = 0f,
-            Zoom = 1f,
-            BackgroundColor = Color.Black,
-        };
+    public static CameraState2D Default => default;
 
     /// <summary>
     /// Interpolates between two 2D camera states. Rotation uses shortest-arc
     /// interpolation in radians. Values outside [0, 1] are accepted so easing
     /// curves can overshoot; finite overshoot saturates <see cref="Zoom"/> to the
-    /// positive finite range, and <see cref="BackgroundColor"/>, which cannot leave
+    /// positive finite range, and <see cref="ClearColor"/>, which cannot leave
     /// [0, 1], holds the end color instead.
     /// </summary>
     public static CameraState2D Lerp(in CameraState2D a, in CameraState2D b, float t)
@@ -52,7 +56,7 @@ public struct CameraState2D
             ),
             Rotation = LerpAngle(a.Rotation, b.Rotation, t),
             Zoom = CameraBlendCore.LerpPositive(a.Zoom, b.Zoom, t),
-            BackgroundColor = LerpColor(a.BackgroundColor, b.BackgroundColor, t),
+            ClearColor = LerpColor(a.ClearColor, b.ClearColor, t),
         };
     }
 

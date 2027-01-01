@@ -119,7 +119,7 @@ fn the_2d_view_shows_a_camera2d_background_in_its_color() {
         .iter_mut()
         .find_map(|node| node.components.get_mut("Camera2D"))
         .unwrap() = toml::from_str(
-        "Zoom = 1.0\nBackgroundR = 0.8\nBackgroundG = 0.4\nBackgroundB = 0.2\nBackgroundA = 1.0\nPriority = 0",
+        "Zoom = 1.0\nClearColorR = 0.8\nClearColorG = 0.4\nClearColorB = 0.2\nClearColorA = 1.0\nPriority = 0",
     )
     .unwrap();
     renderer.reload_world(&tinted).unwrap();

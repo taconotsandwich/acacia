@@ -301,7 +301,7 @@ fn a_cameras_shadow_overrides_lie_over_the_options() {
     assert_eq!(output.filter, ShadowFilter::Pcss);
     assert_eq!(output.max_distance, 25.0);
 
-    draw_with_camera_shadow_overrides(&mut world, &[("filter", SettingValue::Enum(0))]);
+    draw_with_camera_shadow_overrides(&mut world, &[("filter", SettingValue::Enum(1))]);
     let output = output_shadow_config(&mut world).expect("the world draws shadows");
     assert_eq!(output.filter, ShadowFilter::Hard);
 }

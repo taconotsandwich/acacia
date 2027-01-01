@@ -148,8 +148,8 @@ fn the_3d_view_outlines_a_selected_sprite() {
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite_064());
     r.set_selection(&["sprite".to_string()]);
 
-    let (transform, projection, lens) = camera_of(perspective_pose(r.editor_camera.world_transform(), 1.0));
-    let view_proj = view_projection(&transform, projection, lens);
+    let (transform, camera_3d) = camera_of(perspective_pose(r.editor_camera.world_transform(), 1.0));
+    let view_proj = view_projection(&transform, &camera_3d);
     let camera = GizmoCameraView::from_view_proj(
         r.editor_camera.eye(),
         (r.editor_camera.target() - r.editor_camera.eye()).normalize(),

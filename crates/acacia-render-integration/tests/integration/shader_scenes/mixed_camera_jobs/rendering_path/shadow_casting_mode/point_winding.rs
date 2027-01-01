@@ -103,7 +103,7 @@ fn point_light_mirrored_winding_across_all_axes_and_paths() {
                 let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
                 let mut exposure = cam.exposure();
                 exposure.ev100 = 0.0;
-                cam.set_exposure(exposure);
+                cam.set_exposure(exposure).unwrap();
             }
             let origin = Vec3::ZERO;
             let cam_pos = origin + normal * 10.0 + side * 8.0;
@@ -212,7 +212,7 @@ fn point_light_closed_box_casts_full_shadow_without_acne_or_contact_leak_at_defa
             let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
             let mut exposure = cam.exposure();
             exposure.ev100 = 0.0;
-            cam.set_exposure(exposure);
+            cam.set_exposure(exposure).unwrap();
         }
         // Keep ShadowConfig::default() biases untouched for Part 1 (default-bias
         // lit-side acne check and full-shadow check).

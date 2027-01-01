@@ -632,7 +632,7 @@ fn render_two_tile_shadow_center(gpu: &GpuDevice, clipmap_levels: u32, light_dir
         let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
-        cam.set_exposure(exposure);
+        cam.set_exposure(exposure).unwrap();
     }
     let sun = app.world.spawn();
     app.world.add_component(

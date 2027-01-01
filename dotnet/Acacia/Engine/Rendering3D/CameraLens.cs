@@ -4,38 +4,96 @@ namespace Acacia.Engine.Rendering3D;
 /// The lens a <see cref="Camera3D"/> carries. Its field of view and clip planes frame the view; its aperture feeds
 /// <see cref="ExposureMode.Physical"/> exposure; the depth-of-field effect reads the rest.
 /// </summary>
-/// <param name="FieldOfView">
-/// Vertical field of view in radians, in (0, PI). A perspective projection draws with it; an orthographic one keeps
-/// it unused.
-/// </param>
-/// <param name="NearClip">Distance to the near clip plane, above zero.</param>
-/// <param name="FarClip">Distance to the far clip plane, beyond <paramref name="NearClip"/>.</param>
-/// <param name="SensorHeight">Sensor height in millimetres; 24 is a full-frame sensor.</param>
-/// <param name="Aperture">Aperture as an f-number.</param>
-/// <param name="FocusDistance">Distance to the plane in focus, in metres.</param>
-/// <param name="BladeCount">
-/// Number of aperture blades, at least 3. Depth of field spreads out-of-focus highlights into a polygon of as many
-/// sides.
-/// </param>
-/// <param name="BladeRotation">
-/// Rotation of the aperture blades, in degrees anticlockwise. At 0 one corner of an out-of-focus highlight points
-/// straight up.
-/// </param>
-public readonly record struct CameraLens(
-    float FieldOfView,
-    float NearClip,
-    float FarClip,
-    float SensorHeight,
-    float Aperture,
-    float FocusDistance,
-    int BladeCount,
-    float BladeRotation
-)
+public readonly record struct CameraLens
 {
+    private const float DefaultFieldOfView = MathF.PI / 3.0f;
+    private const float DefaultNearClip = 0.1f;
+    private const float DefaultFarClip = 1000.0f;
+    private const float DefaultSensorHeight = 24.0f;
+    private const float DefaultAperture = 2.8f;
+    private const float DefaultFocusDistance = 10.0f;
+    private const int DefaultBladeCount = 5;
+
+    private readonly float? _fieldOfView;
+    private readonly float? _nearClip;
+    private readonly float? _farClip;
+    private readonly float? _sensorHeight;
+    private readonly float? _aperture;
+    private readonly float? _focusDistance;
+    private readonly int? _bladeCount;
+
     /// <summary>
-    /// A 60 degree view clipped from 0.1 to 1000, through a full-frame f/2.8 lens focused at 10 m with five blades.
+    /// Vertical field of view in radians, in (0, PI). A perspective projection draws with it; an orthographic one
+    /// keeps it unused.
     /// </summary>
-    public static CameraLens Default => new(MathF.PI / 3.0f, 0.1f, 1000.0f, 24.0f, 2.8f, 10.0f, 5, 0.0f);
+    public float FieldOfView
+    {
+        get => _fieldOfView ?? DefaultFieldOfView;
+        init => _fieldOfView = Unset.Store(value, DefaultFieldOfView);
+    }
+
+    /// <summary>Distance to the near clip plane, above zero.</summary>
+    public float NearClip
+    {
+        get => _nearClip ?? DefaultNearClip;
+        init => _nearClip = Unset.Store(value, DefaultNearClip);
+    }
+
+    /// <summary>Distance to the far clip plane, beyond <see cref="NearClip"/>.</summary>
+    public float FarClip
+    {
+        get => _farClip ?? DefaultFarClip;
+        init => _farClip = Unset.Store(value, DefaultFarClip);
+    }
+
+    /// <summary>Sensor height in millimetres; 24 is a full-frame sensor.</summary>
+    public float SensorHeight
+    {
+        get => _sensorHeight ?? DefaultSensorHeight;
+        init => _sensorHeight = Unset.Store(value, DefaultSensorHeight);
+    }
+
+    /// <summary>Aperture as an f-number.</summary>
+    public float Aperture
+    {
+        get => _aperture ?? DefaultAperture;
+        init => _aperture = Unset.Store(value, DefaultAperture);
+    }
+
+    /// <summary>Distance to the plane in focus, in metres.</summary>
+    public float FocusDistance
+    {
+        get => _focusDistance ?? DefaultFocusDistance;
+        init => _focusDistance = Unset.Store(value, DefaultFocusDistance);
+    }
+
+    /// <summary>
+    /// Number of aperture blades, at least 3. Depth of field spreads out-of-focus highlights into a shape of as many
+    /// sides.
+    /// </summary>
+    public int BladeCount
+    {
+        get => _bladeCount ?? DefaultBladeCount;
+        init => _bladeCount = Unset.Store(value, DefaultBladeCount);
+    }
+
+    /// <summary>
+    /// Rotation of the aperture blades, in radians anticlockwise. At 0 one corner of an out-of-focus highlight points
+    /// straight up.
+    /// </summary>
+    public float BladeRotation { get; init; }
+
+    /// <summary>
+    /// How far the aperture blades bulge the sides of an out-of-focus highlight, from 0, straight sides, to 1, a
+    /// circle.
+    /// </summary>
+    public float BladeCurvature { get; init; }
+
+    /// <summary>
+    /// A 60 degree view clipped from 0.1 to 1000, through a full-frame f/2.8 lens focused at 10 m with five straight
+    /// blades.
+    /// </summary>
+    public static CameraLens Default => default;
 
     /// <summary>
     /// The focal length in millimetres that gives this lens's sensor the vertical field of view
@@ -59,16 +117,18 @@ public readonly record struct CameraLens(
 
     internal static CameraLens FromNative(FfiCamera3D data)
     {
-        return new CameraLens(
-            data.LensFieldOfView,
-            data.LensNearClip,
-            data.LensFarClip,
-            data.LensSensorHeight,
-            data.LensAperture,
-            data.LensFocusDistance,
-            (int)data.LensBladeCount,
-            data.LensBladeRotation
-        );
+        return new CameraLens
+        {
+            FieldOfView = data.LensFieldOfView,
+            NearClip = data.LensNearClip,
+            FarClip = data.LensFarClip,
+            SensorHeight = data.LensSensorHeight,
+            Aperture = data.LensAperture,
+            FocusDistance = data.LensFocusDistance,
+            BladeCount = (int)data.LensBladeCount,
+            BladeRotation = data.LensBladeRotation,
+            BladeCurvature = data.LensBladeCurvature,
+        };
     }
 
     internal void WriteTo(ref FfiCamera3D data)
@@ -81,6 +141,7 @@ public readonly record struct CameraLens(
         data.LensFocusDistance = FocusDistance;
         data.LensBladeCount = (uint)BladeCount;
         data.LensBladeRotation = BladeRotation;
+        data.LensBladeCurvature = BladeCurvature;
     }
 
     internal void Validate(string name)
@@ -100,6 +161,8 @@ public readonly record struct CameraLens(
         if (BladeCount < 3)
             throw new ArgumentOutOfRangeException(name, this, $"{name}.{nameof(BladeCount)} must be at least 3.");
         RuntimeReferenceGuards.RequireFinite(BladeRotation, $"{name}.{nameof(BladeRotation)}");
+        if (!(BladeCurvature >= 0f && BladeCurvature <= 1f))
+            throw new ArgumentOutOfRangeException(name, this, $"{name}.{nameof(BladeCurvature)} must be in [0, 1].");
     }
 
     internal static void RequireFieldOfView(float value, string name)

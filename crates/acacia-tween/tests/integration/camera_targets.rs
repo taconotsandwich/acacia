@@ -39,13 +39,16 @@ fn setup_3d() -> (World, Entity) {
     world.add_component(
         three,
         Camera3D::default()
-            .with_projection_type(ProjectionType::Perspective { aspect: 2. })
-            .with_lens(CameraLens {
-                field_of_view: 1.,
-                near_clip: 0.5,
-                far_clip: 500.,
-                ..CameraLens::default()
-            }),
+            .with_projection_type(ProjectionType::Perspective)
+            .with_aspect(2.)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(1.)
+                    .with_near_clip(0.5)
+                    .with_far_clip(500.),
+            )
+            .unwrap(),
     );
     (world, three)
 }
@@ -63,7 +66,7 @@ fn clip(target: TweenTarget<f32>, to: f32) -> TweenClip {
 fn fov(world: &World, entity: Entity) -> f32 {
     let camera = world.get_component::<Camera3D>(entity).unwrap();
     assert!(
-        matches!(camera.projection_type(), ProjectionType::Perspective { .. }),
+        camera.projection_type() == ProjectionType::Perspective,
         "perspective expected"
     );
     camera.lens().field_of_view
@@ -108,18 +111,11 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
             let (mut world, three) = setup_3d();
             if kind == 1 {
                 let mut view = world.get_component_mut::<Camera3D>(three).unwrap();
-                view.set_projection_type(ProjectionType::Orthographic {
-                    left: -3.,
-                    right: 5.,
-                    bottom: 2.,
-                    top: 6.,
-                });
+                view.set_projection_type(ProjectionType::Orthographic);
+                view.set_aspect(2.0).unwrap();
+                view.set_orthographic_size(4.0).unwrap();
                 let lens = view.lens();
-                view.set_lens(CameraLens {
-                    near_clip: 0.5,
-                    far_clip: 500.,
-                    ..lens
-                });
+                view.set_lens(lens.with_near_clip(0.5).with_far_clip(500.)).unwrap();
             }
             let target = match kind {
                 0 => TweenTarget::camera_field_of_view(three).unwrap(),
@@ -155,18 +151,9 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
             match kind {
                 0 => assert_eq!(fov(&world, three), end),
                 _ => {
-                    let ProjectionType::Orthographic {
-                        left,
-                        right,
-                        top,
-                        bottom,
-                    } = world.get_component::<Camera3D>(three).unwrap().projection_type()
-                    else {
-                        unreachable!()
-                    };
-                    assert!((top - bottom - end).abs() < 1e-5);
-                    assert!(((right - left) / (top - bottom) - 2.).abs() < 1e-4);
-                    assert!((top + bottom - 8.).abs() < 1e-5);
+                    let camera = world.get_component::<Camera3D>(three).unwrap();
+                    assert!((camera.orthographic_size() - end).abs() < 1e-5);
+                    assert_eq!(camera.aspect(), 2.);
                 }
             }
         }
@@ -198,21 +185,14 @@ fn camera_fov_sequences_use_radians_and_capture_at_activation() {
 
 #[cfg(feature = "camera-3d")]
 #[test]
-fn orthographic_size_is_full_height_and_preserves_center_aspect_and_depth() {
+fn orthographic_size_is_full_height_and_preserves_aspect_and_depth() {
     let (mut world, entity) = setup_3d();
     let mut view = world.get_component_mut::<Camera3D>(entity).unwrap();
-    view.set_projection_type(ProjectionType::Orthographic {
-        left: -3.,
-        right: 5.,
-        bottom: 2.,
-        top: 6.,
-    });
+    view.set_projection_type(ProjectionType::Orthographic);
+    view.set_aspect(2.0).unwrap();
+    view.set_orthographic_size(4.0).unwrap();
     let lens = view.lens();
-    view.set_lens(CameraLens {
-        near_clip: 0.5,
-        far_clip: 500.,
-        ..lens
-    });
+    view.set_lens(lens.with_near_clip(0.5).with_far_clip(500.)).unwrap();
     acacia_tween::engine::clip_play(
         &clip(TweenTarget::camera_orthographic_size(entity).unwrap(), 8.),
         &mut world,
@@ -220,15 +200,8 @@ fn orthographic_size_is_full_height_and_preserves_center_aspect_and_depth() {
     .unwrap();
     tick(&mut world, 0.5);
     let camera = world.get_component::<Camera3D>(entity).unwrap();
-    assert_eq!(
-        camera.projection_type(),
-        ProjectionType::Orthographic {
-            left: -5.,
-            right: 7.,
-            bottom: 1.,
-            top: 7.,
-        }
-    );
+    assert_eq!(camera.projection_type(), ProjectionType::Orthographic);
+    assert_eq!((camera.aspect(), camera.orthographic_size()), (2., 6.));
     assert_eq!((camera.lens().near_clip, camera.lens().far_clip), (0.5, 500.));
 }
 
@@ -307,18 +280,11 @@ fn camera_invalidation_applies_to_paused_delayed_and_forced_playback() {
                     }
                     _ => {
                         let mut view = world.get_component_mut::<Camera3D>(entity).unwrap();
-                        view.set_projection_type(ProjectionType::Orthographic {
-                            left: -1.,
-                            right: 1.,
-                            bottom: -1.,
-                            top: 1.,
-                        });
+                        view.set_projection_type(ProjectionType::Orthographic);
+                        view.set_aspect(1.0).unwrap();
+                        view.set_orthographic_size(2.0).unwrap();
                         let lens = view.lens();
-                        view.set_lens(CameraLens {
-                            near_clip: 0.1,
-                            far_clip: 100.,
-                            ..lens
-                        });
+                        view.set_lens(lens.with_near_clip(0.1).with_far_clip(100.)).unwrap();
                     }
                 }
                 if complete {
@@ -390,22 +356,17 @@ fn camera3d_field_of_view_adapter_conflicts_only_with_the_lens_field_of_view() {
         "lens.field_of_view",
         acacia_render3d::engine::camera_3d_lens_field_of_view_offset() as u32,
         |camera| camera.lens().field_of_view,
-        |camera, value| {
-            camera.set_lens(CameraLens {
-                field_of_view: value,
-                ..camera.lens()
-            })
-        },
+        |camera, value| camera.set_lens(camera.lens().with_field_of_view(value)).unwrap(),
     )
     .unwrap();
     let clear_red = acacia_tween::engine::binding_register_native::<f32, Camera3D>(
         &mut world,
         "clear_color",
         acacia_render3d::engine::camera_3d_clear_color_offset() as u32,
-        |camera| camera.clear_color()[0],
+        |camera| camera.clear_color().r(),
         |camera, value| {
-            let [_, g, b, a] = camera.clear_color();
-            camera.set_clear_color([value, g, b, a]);
+            let color = camera.clear_color();
+            camera.set_clear_color(acacia_core::Color::new(value, color.g(), color.b(), color.a()));
         },
     )
     .unwrap();

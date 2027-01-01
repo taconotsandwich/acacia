@@ -4,7 +4,8 @@
             lens_aperture: 1.4,
             lens_focus_distance: 3.5,
             lens_blade_count: 9,
-            lens_blade_rotation: 15.0,
+            lens_blade_rotation: 0.25,
+            lens_blade_curvature: 0.5,
             shutter_time: 1.0 / 125.0,
             iso: 400.0,
             exposure_mode: FfiExposureMode::PHYSICAL,
@@ -35,16 +36,16 @@
             });
             assert_eq!(
                 camera.lens(),
-                acacia_render3d::CameraLens {
-                    field_of_view: 1.0,
-                    near_clip: 0.1,
-                    far_clip: 1000.0,
-                    sensor_height: 18.66,
-                    aperture: 1.4,
-                    focus_distance: 3.5,
-                    blade_count: 9,
-                    blade_rotation: 15.0,
-                }
+                acacia_render3d::CameraLens::default()
+                    .with_field_of_view(1.0)
+                    .with_near_clip(0.1)
+                    .with_far_clip(1000.0)
+                    .with_sensor_height(18.66)
+                    .with_aperture(1.4)
+                    .with_focus_distance(3.5)
+                    .with_blade_count(9)
+                    .with_blade_rotation(0.25)
+                    .with_blade_curvature(0.5)
             );
             assert_eq!(camera.shutter_time(), 1.0 / 125.0);
             assert_eq!(camera.iso(), 400.0);
@@ -70,6 +71,7 @@
         assert_eq!(ffi.lens_focus_distance, lens.focus_distance);
         assert_eq!(ffi.lens_blade_count, lens.blade_count);
         assert_eq!(ffi.lens_blade_rotation, lens.blade_rotation);
+        assert_eq!(ffi.lens_blade_curvature, lens.blade_curvature);
         assert_eq!(ffi.shutter_time, 1.0 / 50.0);
         assert_eq!(ffi.iso, 100.0);
         assert_eq!(ffi.has_exposure_mode, 0);
@@ -120,6 +122,10 @@
                 },
                 FfiCamera3D {
                     lens_blade_rotation: f32::INFINITY,
+                    ..valid
+                },
+                FfiCamera3D {
+                    lens_blade_curvature: 1.5,
                     ..valid
                 },
                 FfiCamera3D {

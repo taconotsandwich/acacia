@@ -396,15 +396,18 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     };
 
     let camera = Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-        .with_lens(CameraLens {
-            field_of_view: PI / 3.0,
-            near_clip: 0.1,
-            far_clip: 50.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_lens(
+            CameraLens::default()
+                .with_field_of_view(PI / 3.0)
+                .with_near_clip(0.1)
+                .with_far_clip(50.0),
+        )
+        .unwrap()
         .with_clear_mode(CameraClearMode::SolidColor)
-        .with_clear_color([0.0, 0.0, 0.0, 1.0]);
+        .with_clear_color(acacia_core::Color::BLACK);
     let cam_transform =
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 6.0), Quat::from_rotation_y(PI), Vec3::ONE);
     let view_proj = (camera.view_matrix(&cam_transform) * camera.projection_matrix()).to_glam();

@@ -124,7 +124,7 @@ impl Effect {
                 let mut lens = view.lens();
                 lens.aperture = 1.4;
                 lens.focus_distance = 2.0;
-                view.set_lens(lens);
+                view.set_lens(lens).unwrap();
             }
             MotionBlur => {
                 add(app, Box::new(AcaciaMotionBlurFeature::new()));
@@ -134,7 +134,7 @@ impl Effect {
                 let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
                 let mut exposure = view.exposure();
                 exposure.mode = Some(ExposureMode::Automatic);
-                view.set_exposure(exposure);
+                view.set_exposure(exposure).unwrap();
             }
             VolumetricFog => {
                 add(app, Box::new(AcaciaVolumetricFeature::new()));

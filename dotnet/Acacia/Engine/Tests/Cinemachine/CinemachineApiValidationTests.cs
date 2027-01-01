@@ -1,3 +1,5 @@
+using System.Numerics;
+using System.Reflection;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Cameras3D;
@@ -143,6 +145,31 @@ public class CinemachineApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => CameraState3D.Lerp(invalidLens, Valid3D, 0.5f));
     }
 
+    [Fact]
+    public void CameraFollow_DampingIsTheSecondsToCloseAllButOneEthOfTheWay()
+    {
+        float left = MathF.Exp(-1f);
+        Vector2 flat = CameraFollow2D.DampedMove(Vector2.Zero, new Vector2(10f, 0f), 0.5f, 0.5f);
+        Assert.Equal(10f * (1f - left), flat.X, 4);
+        Vector3 deep = CameraFollow3D.DampedMove(Vector3.Zero, new Vector3(0f, 0f, 10f), 0.5f, 0.25f);
+        Assert.Equal(10f * (1f - left * left), deep.Z, 4);
+
+        Assert.Equal(new Vector2(10f, 0f), CameraFollow2D.DampedMove(Vector2.Zero, new Vector2(10f, 0f), 0.01f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            CameraFollow3D.DampedMove(Vector3.Zero, Vector3.One, 0.01f, -1f)
+        );
+    }
+
+    /// <summary>A target moves, its camera follows, the bounds hold the camera and the brain reads it last.</summary>
+    [Fact]
+    public void CameraScripts_RunInAFixedOrderAfterTheOthers()
+    {
+        static int Order<T>() => typeof(T).GetCustomAttribute<ExecutionOrderAttribute>()!.Value;
+
+        Assert.Equal((1000, 1100, 1200), (Order<CameraFollow2D>(), Order<CameraConfiner2D>(), Order<CameraBrain2D>()));
+        Assert.Equal((1000, 1100, 1200), (Order<CameraFollow3D>(), Order<CameraConfiner3D>(), Order<CameraBrain3D>()));
+    }
+
     private static VirtualCamera3D Valid3DVCam(Action<VirtualCamera3D> invalidate)
     {
         var vcam = DetachedScripts.Create<VirtualCamera3D>();
@@ -158,7 +185,7 @@ public class CinemachineApiValidationTests
         var vcam = DetachedScripts.Create<VirtualCamera2D>();
         vcam.OutputChannel = CameraChannel.Default;
         vcam.Zoom = 1f;
-        vcam.BackgroundColor = Color.Black;
+        vcam.ClearColor = Color.Black;
         invalidate(vcam);
         return vcam;
     }

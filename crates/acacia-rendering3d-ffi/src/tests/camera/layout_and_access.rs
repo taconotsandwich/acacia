@@ -1,7 +1,7 @@
     #[test]
     fn ffi_camera_layout_matches_generated_contract() {
         crate::register();
-        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 192);
+        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 200);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_field_of_view), 0);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
@@ -33,22 +33,23 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_aperture), 88);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_focus_distance), 92);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_rotation), 96);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, shutter_time), 100);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, iso), 104);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 108);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 112);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_anchor), 144);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 152);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 156);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 160);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 164);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 165);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 166);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 167);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 168);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode), 169);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_metering), 170);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 171);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_curvature), 100);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, shutter_time), 104);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, iso), 108);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 112);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 120);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_anchor), 152);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 160);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 164);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 168);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 172);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 173);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 174);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 175);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 176);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode), 177);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_metering), 178);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 179);
     }
 
     #[test]
@@ -87,7 +88,8 @@
                 lens_sensor_height: 18.66,
                 lens_aperture: 1.4,
                 lens_focus_distance: 3.5,
-                lens_blade_rotation: 15.0,
+                lens_blade_rotation: 0.25,
+                lens_blade_curvature: 0.5,
                 shutter_time: 1.0 / 125.0,
                 iso: 400.0,
                 lens_blade_count: 9,
@@ -132,7 +134,8 @@
             assert_eq!(out.lens_sensor_height, 18.66);
             assert_eq!(out.lens_aperture, 1.4);
             assert_eq!(out.lens_focus_distance, 3.5);
-            assert_eq!(out.lens_blade_rotation, 15.0);
+            assert_eq!(out.lens_blade_rotation, 0.25);
+            assert_eq!(out.lens_blade_curvature, 0.5);
             assert_eq!(out.lens_blade_count, 9);
             assert_eq!(out.shutter_time, 1.0 / 125.0);
             assert_eq!(out.iso, 400.0);
@@ -180,14 +183,14 @@
         enter_world(&mut world, |scope| {
             let entity = acacia_entity_create();
             let e = acacia_core::Entity::from(entity);
-            let authored = acacia_render3d::Camera3D::default().with_exposure(
-                acacia_render3d::ExposureSettings {
-                    mode: Some(acacia_render::camera::ExposureMode::Physical),
-                    ev100: 9.5,
-                    compensation: 1.25,
-                    ..acacia_render3d::ExposureSettings::default()
-                },
-            );
+            let authored = acacia_render3d::Camera3D::default()
+                .with_exposure(
+                    acacia_render3d::ExposureSettings::default()
+                        .with_mode(Some(acacia_render::camera::ExposureMode::Physical))
+                        .with_ev100(9.5)
+                        .with_compensation(1.25),
+                )
+                .unwrap();
             scope.with_mut(|world| world.add_component(e, authored));
 
             let mut ffi = get_cam(entity);

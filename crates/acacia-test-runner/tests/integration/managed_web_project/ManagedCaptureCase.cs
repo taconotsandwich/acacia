@@ -1,6 +1,6 @@
 using Acacia.Engine;
 using Acacia.Testing;
-using System.Numerics;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering3D;
 using EngineClock = Acacia.Engine.Acacia;
@@ -19,7 +19,7 @@ public sealed class ManagedCaptureCase
     {
         camera = test.Fixture.Node("Camera").Require<Camera3D>();
         Expect.Equal(CameraClearMode.SolidColor, camera.ClearMode);
-        Expect.Equal(new Vector4(0, 0, 1, 1), camera.ClearColor);
+        Expect.Equal(new Color(0, 0, 1, 1), camera.ClearColor);
         await EngineClock.NextFrame();
         await EngineClock.NextFrame();
         Expect.IsTrue(GameplayCounter.Updates > 0, "Packed gameplay must run beside the camera test.");
@@ -32,13 +32,13 @@ public sealed class ManagedCaptureCase
     [Covers("testing.capture_frame")]
     public async Task CapturesLiveCameraChanges(TestContext test)
     {
-        camera.ClearColor = new Vector4(1, 0, 0, 1);
+        camera.ClearColor = new Color(1, 0, 0, 1);
         await EngineClock.NextFrame();
         test.Snapshots.CaptureFrame("red");
         test.Observe("red_frame", test.Frame);
         await EngineClock.NextFrame();
 
-        camera.ClearColor = new Vector4(0, 1, 0, 1);
+        camera.ClearColor = new Color(0, 1, 0, 1);
         await EngineClock.NextFrame();
         test.Snapshots.CaptureFrame("green");
         test.Observe("green_frame", test.Frame);

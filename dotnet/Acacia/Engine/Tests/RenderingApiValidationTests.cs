@@ -491,8 +491,12 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ProjectionType = (ProjectionType)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ClearMode = (CameraClearMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.RenderType = (CameraRenderType)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMode = (ExposureMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMetering = (ExposureMetering)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { Mode = (ExposureMode)255 }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { Metering = (ExposureMetering)255 }
+        );
     }
 
     [Fact]

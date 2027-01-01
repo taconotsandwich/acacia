@@ -143,7 +143,7 @@ fn metering_weighs_the_points_by_their_distance_from_the_centre() {
 fn render_camera(world: &mut World, exposure: ExposureSettings) -> Entity {
     world.register_component::<Camera3D>("Camera3D");
     let entity = world.spawn();
-    world.add_component(entity, Camera3D::default().with_exposure(exposure));
+    world.add_component(entity, Camera3D::default().with_exposure(exposure).unwrap());
     world.insert_resource(CurrentRenderCamera {
         entity: Some(entity),
         is_main: true,
@@ -158,11 +158,9 @@ fn render_camera(world: &mut World, exposure: ExposureSettings) -> Entity {
 fn only_the_views_of_automatic_cameras_measure() {
     let mut world = World::new();
     assert_eq!(automatic_metering(&world), None);
-    let spot = ExposureSettings {
-        mode: Some(ExposureMode::Automatic),
-        metering: ExposureMetering::Spot,
-        ..ExposureSettings::default()
-    };
+    let spot = ExposureSettings::default()
+        .with_mode(Some(ExposureMode::Automatic))
+        .with_metering(ExposureMetering::Spot);
     render_camera(&mut world, spot);
     assert_eq!(automatic_metering(&world), Some(ExposureMetering::Spot));
 
@@ -174,10 +172,7 @@ fn only_the_views_of_automatic_cameras_measure() {
         ..AcaciaRenderPipelineAsset::default()
     });
     assert_eq!(automatic_metering(&world), Some(ExposureMetering::Average));
-    let physical = ExposureSettings {
-        mode: Some(ExposureMode::Physical),
-        ..ExposureSettings::default()
-    };
+    let physical = ExposureSettings::default().with_mode(Some(ExposureMode::Physical));
     render_camera(&mut world, physical);
     assert_eq!(automatic_metering(&world), None);
 }
@@ -189,10 +184,7 @@ fn automatic_exposure_requests_frames_while_waiting_for_its_first_measurement() 
     let mut world = World::new();
     let camera = render_camera(
         &mut world,
-        ExposureSettings {
-            mode: Some(ExposureMode::Automatic),
-            ..Default::default()
-        },
+        ExposureSettings::default().with_mode(Some(ExposureMode::Automatic)),
     );
     let mut store = ViewHistoryStore::default();
     let history = store.begin(

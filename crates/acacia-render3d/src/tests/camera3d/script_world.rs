@@ -26,19 +26,22 @@ fn harness_with_camera_resources() -> ScriptHarness {
 #[test]
 fn camera3d_aspect_orthographic_size_renderer_and_screen_math_round_trip() {
     let mut persp = Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective { aspect: 2.0 })
-        .with_lens(CameraLens {
-            field_of_view: 1.0,
-            near_clip: 0.1,
-            far_clip: 1000.0,
-            ..CameraLens::default()
-        });
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(2.0)
+        .unwrap()
+        .with_lens(
+            CameraLens::default()
+                .with_field_of_view(1.0)
+                .with_near_clip(0.1)
+                .with_far_clip(1000.0),
+        )
+        .unwrap();
     assert_eq!(persp.aspect(), 2.0);
     assert_eq!(persp.orthographic_size(), 20.0);
-    persp.set_aspect(16.0 / 9.0);
+    persp.set_aspect(16.0 / 9.0).unwrap();
     assert!((persp.aspect() - 16.0 / 9.0).abs() < 1e-6);
-    persp.set_orthographic_size(12.0);
-    assert_eq!(persp.orthographic_size(), 20.0);
+    persp.set_orthographic_size(12.0).unwrap();
+    assert_eq!(persp.orthographic_size(), 12.0);
 
     let id = AssetId::from_stable_name("camera3d.script.renderer");
     assert_eq!(persp.renderer(), None);
@@ -48,14 +51,11 @@ fn camera3d_aspect_orthographic_size_renderer_and_screen_math_round_trip() {
     assert_eq!(persp.renderer(), None);
 
     let ortho = Camera3D::default()
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -10.0,
-            right: 10.0,
-            bottom: -5.0,
-            top: 5.0,
-        })
+        .with_projection_type(ProjectionType::Orthographic)
         .with_aspect(2.0)
-        .with_orthographic_size(8.0);
+        .unwrap()
+        .with_orthographic_size(8.0)
+        .unwrap();
     assert!((ortho.aspect() - 2.0).abs() < 1e-6);
     assert!((ortho.orthographic_size() - 8.0).abs() < 1e-6);
 
@@ -96,11 +96,14 @@ fn camera3d_script_world_calls_manage_main_overlays_cut_exposure_and_convergence
     let high_base = harness.spawn();
     harness.add_component(
         high_base,
-        Camera3D::default().with_priority(5).with_exposure(ExposureSettings {
-            mode: Some(ExposureMode::Automatic),
-            ev100: 14.0,
-            ..ExposureSettings::default()
-        }),
+        Camera3D::default()
+            .with_priority(5)
+            .with_exposure(ExposureSettings {
+                mode: Some(ExposureMode::Automatic),
+                ev100: 14.0,
+                ..ExposureSettings::default()
+            })
+            .unwrap(),
     );
     harness.add_component(high_base, Transform3D::identity().to_world());
 

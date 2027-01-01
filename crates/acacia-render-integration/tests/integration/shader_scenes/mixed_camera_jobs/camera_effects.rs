@@ -28,14 +28,15 @@ const HALF_COLUMNS: [[u32; 4]; 2] = [[2, 15, 16, 29], [34, 47, 48, 61]];
 /// lens on the default 24 mm sensor frames at a focal length of 20.8 mm.
 fn look_at_z0_from_z2(app: &mut App, camera3d: Entity, aspect: f32) {
     let mut view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
-    view.set_projection_type(ProjectionType::Perspective { aspect });
+    view.set_projection_type(ProjectionType::Perspective);
+    view.set_aspect(aspect).unwrap();
     let lens = view.lens();
-    view.set_lens(CameraLens {
-        field_of_view: FRAC_PI_3,
-        near_clip: 0.1,
-        far_clip: 1000.0,
-        ..lens
-    });
+    view.set_lens(
+        lens.with_field_of_view(FRAC_PI_3)
+            .with_near_clip(0.1)
+            .with_far_clip(1000.0),
+    )
+    .unwrap();
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = at_z2();
 }
 
@@ -101,7 +102,7 @@ fn set_lens(app: &mut App, camera3d: Entity, dof_enabled: bool, focus_distance: 
     let mut lens = camera.lens();
     lens.aperture = 1.0;
     lens.focus_distance = focus_distance;
-    camera.set_lens(lens);
+    camera.set_lens(lens).unwrap();
 }
 
 /// Leave out the filters that blend a pixel with its neighbours, which would
@@ -317,18 +318,19 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
     // so its shape spans enough of the view to read.
     add_depth_of_field(&mut app, 0.3);
     set_lens(&mut app, camera3d, true, 0.03);
-    let mut heights = |blade_rotation: f32| {
+    let mut heights = |blade_rotation: f32, blade_curvature: f32| {
         let mut camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         let mut lens = camera.lens();
         lens.blade_count = 3;
-        lens.blade_rotation = blade_rotation;
-        camera.set_lens(lens);
+        lens.blade_rotation = blade_rotation.to_radians();
+        lens.blade_curvature = blade_curvature;
+        camera.set_lens(lens).unwrap();
         highlight_heights(&render(&mut app, &target, &gpu))
     };
 
     // Three blades spread the point into a triangle. With a corner straight
     // up, it stands as tall left of its middle as right of it.
-    let [left, right] = heights(0.0);
+    let [left, right] = heights(0.0, 0.0);
     assert!(
         left.abs_diff(right) <= 3,
         "a triangle pointing up stands {left} pixels tall left of its middle and {right} right"
@@ -337,15 +339,22 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
     // flat side opposite it faces right: 6.5 pixels out, the triangle stands
     // about 18 pixels tall towards its corner and 29 towards its flat side,
     // where a disc of the same radius stands about 32 tall either way.
-    let [left, right] = heights(90.0);
+    let [left, right] = heights(90.0, 0.0);
     assert!(
         right >= left + 6,
         "a triangle pointing left stands {left} pixels tall left of its middle and {right} right"
     );
-    let [left, right] = heights(-90.0);
+    let [left, right] = heights(-90.0, 0.0);
     assert!(
         left >= right + 6,
         "a triangle pointing right stands {left} pixels tall left of its middle and {right} right"
+    );
+    // Blades curved all the way to a circle spread the point round, however
+    // few they are and whichever way they are turned.
+    let [left, right] = heights(90.0, 1.0);
+    assert!(
+        left.abs_diff(right) <= 3 && left >= 28,
+        "a disc stands {left} pixels tall left of its middle and {right} right"
     );
 }
 

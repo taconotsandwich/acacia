@@ -51,7 +51,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
         app.world
             .get_component_mut::<Camera3D>(camera3d)
             .unwrap()
-            .set_clear_color([0.2, 0.4, 0.6, 1.0]);
+            .set_clear_color(acacia_core::Color::new(0.2, 0.4, 0.6, 1.0));
         (app, target)
     };
     let reference = {
@@ -65,7 +65,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
         camera,
         Camera2D::default()
             .with_clear_mode(CameraClearMode::DontClear)
-            .with_background_color([0.0, 0.0, 1.0, 1.0]),
+            .with_clear_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)),
     );
     app.world.add_component(
         camera,
@@ -313,7 +313,7 @@ fn render_deferred_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync
         cam,
         Camera2D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color([0.0, 0.0, 0.0, 1.0]),
+            .with_clear_color(acacia_core::Color::BLACK),
     );
     app.world.add_component(cam, WorldTransform2D::default());
 
@@ -393,13 +393,12 @@ fn render_forward_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync 
 
     *app.world.get_component_mut::<Camera3D>(camera3d).unwrap() = Camera3D::default()
         .with_clear_mode(CameraClearMode::SolidColor)
-        .with_clear_color([0.0, 0.0, 0.0, 1.0])
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -32.0,
-            right: 32.0,
-            bottom: -32.0,
-            top: 32.0,
-        });
+        .with_clear_color(acacia_core::Color::BLACK)
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(64.0)
+        .unwrap();
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() =
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 10.0), Quat::from_rotation_y(PI), Vec3::ONE);
 

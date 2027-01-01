@@ -79,13 +79,16 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     app.world.add_component(
         first,
         Camera3D::default()
-            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-            .with_lens(CameraLens {
-                field_of_view: 0.6,
-                near_clip: 0.2,
-                far_clip: 30.0,
-                ..CameraLens::default()
-            }),
+            .with_projection_type(ProjectionType::Perspective)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(0.6)
+                    .with_near_clip(0.2)
+                    .with_far_clip(30.0),
+            )
+            .unwrap(),
     );
     app.world.add_component(
         first,
@@ -95,17 +98,13 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     app.world.add_component(
         second,
         Camera3D::default()
-            .with_projection_type(ProjectionType::Orthographic {
-                left: -8.0,
-                right: 8.0,
-                bottom: -5.0,
-                top: 5.0,
-            })
-            .with_lens(CameraLens {
-                near_clip: 0.5,
-                far_clip: 70.0,
-                ..CameraLens::default()
-            })
+            .with_projection_type(ProjectionType::Orthographic)
+            .with_aspect(1.6)
+            .unwrap()
+            .with_orthographic_size(10.0)
+            .unwrap()
+            .with_lens(CameraLens::default().with_near_clip(0.5).with_far_clip(70.0))
+            .unwrap()
             .with_priority(10),
     );
     app.world.add_component(
@@ -545,7 +544,7 @@ fn render_lit_wall_image(
     use acacia_core::AssetId;
     use acacia_material::{MaterialStore, PbrMaterial};
     use acacia_mesh::primitives::cube_mesh;
-    use acacia_render3d::{CameraLens, MaterialId, MeshRenderer};
+    use acacia_render3d::{MaterialId, MeshRenderer};
 
     let (mut app, target, camera) = crate::scene_fixture::composed_mixed_app(gpu, false, &[], false, 1);
     if !clustered {
@@ -555,17 +554,15 @@ fn render_lit_wall_image(
     {
         let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         cam.set_projection_type(projection);
+        cam.set_aspect(1.0).unwrap();
+        cam.set_orthographic_size(8.0).unwrap();
         let lens = cam.lens();
-        cam.set_lens(CameraLens {
-            field_of_view: 0.8,
-            near_clip: 0.1,
-            far_clip: 100.0,
-            ..lens
-        });
+        cam.set_lens(lens.with_field_of_view(0.8).with_near_clip(0.1).with_far_clip(100.0))
+            .unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
-        cam.set_exposure(exposure);
-        cam.set_clear_color([0.0, 0.0, 0.0, 1.0]);
+        cam.set_exposure(exposure).unwrap();
+        cam.set_clear_color(acacia_core::Color::BLACK);
     }
     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, 10.0),
@@ -603,13 +600,8 @@ fn render_lit_wall_image(
 }
 
 fn render_lit_wall(gpu: &GpuDevice, add_lights: impl FnOnce(&mut App)) -> ([u8; 4], u32) {
-    let (pixels, count) = render_lit_wall_image(
-        gpu,
-        0.0,
-        acacia_render3d::ProjectionType::Perspective { aspect: 1.0 },
-        true,
-        add_lights,
-    );
+    let (pixels, count) =
+        render_lit_wall_image(gpu, 0.0, acacia_render3d::ProjectionType::Perspective, true, add_lights);
     (crate::scene_fixture::pixel(&pixels, SIZE / 2), count)
 }
 
@@ -856,16 +848,8 @@ fn cluster_narrow_spot_lights_every_reached_cluster_and_culls_backward_spots() {
     let face_wall = Quat::from_rotation_y(std::f32::consts::PI);
     let sideways = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     let projections = [
-        ("perspective", ProjectionType::Perspective { aspect: 1.0 }),
-        (
-            "orthographic",
-            ProjectionType::Orthographic {
-                left: -4.0,
-                right: 4.0,
-                bottom: -4.0,
-                top: 4.0,
-            },
-        ),
+        ("perspective", ProjectionType::Perspective),
+        ("orthographic", ProjectionType::Orthographic),
     ];
     let cases = [
         // Narrow spot shining on a near wall (depth 4) and a far wall (depth 35).
@@ -968,7 +952,7 @@ fn cluster_with_exactly_64_lights_keeps_every_light_unchanged() {
         spawn_weak_distant_point_lights(app, 63);
         spawn_point_light(app, acacia_core::Color::RED, 150.0, 15.0, Vec3::new(0.0, 0.0, 2.0));
     };
-    let proj = ProjectionType::Perspective { aspect: 1.0 };
+    let proj = ProjectionType::Perspective;
     let (clustered, count) = render_lit_wall_image(&gpu, 0.0, proj, true, spawn_64);
     let (unclustered, _) = render_lit_wall_image(&gpu, 0.0, proj, false, spawn_64);
     assert_eq!(count, 64);

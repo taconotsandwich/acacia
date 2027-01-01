@@ -353,7 +353,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
             .with_priority(0)
             .with_culling_mask(acacia_app::RenderLayerMask::new(1 << 0))
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color([0.0, 0.0, 0.6, 1.0]),
+            .with_clear_color(acacia_core::Color::new(0.0, 0.0, 0.6, 1.0)),
     );
     app.world.add_component(main_cam, WorldTransform2D::default());
 
@@ -366,7 +366,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
             .with_priority(-1)
             .with_culling_mask(acacia_app::RenderLayerMask::new(1 << 1))
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color([0.0, 0.0, 0.0, 0.0])
+            .with_clear_color(acacia_core::Color::new(0.0, 0.0, 0.0, 0.0))
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
                 acacia_core::engine::TextureRefParts::RuntimeRenderTexture(particle_target.value()),
             ))

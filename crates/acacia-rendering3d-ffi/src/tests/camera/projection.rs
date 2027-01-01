@@ -276,17 +276,13 @@ fn screen_point_to_ray_no_world() {
 }
 
 #[test]
-fn orthographic_conversion_preserves_right_extent_and_aspect() {
+fn orthographic_conversion_preserves_size_and_aspect() {
     let mut ffi = ortho_camera(1);
     ffi.aspect = 2.0;
     ffi.orthographic_size = 4.0;
     let cam = camera_from_ffi(ffi).expect("valid orthographic camera");
-    match cam.projection_type() {
-        acacia_render3d::ProjectionType::Orthographic { right, .. } => {
-            assert_eq!(right, 4.0);
-        }
-        other => panic!("expected orthographic projection, got {other:?}"),
-    }
+    assert_eq!(cam.projection_type(), acacia_render3d::ProjectionType::Orthographic);
+    assert_eq!((cam.aspect(), cam.orthographic_size()), (2.0, 4.0));
     let back = FfiCamera3D::from(&cam);
     assert!((back.aspect - 2.0).abs() < 1e-6);
 }

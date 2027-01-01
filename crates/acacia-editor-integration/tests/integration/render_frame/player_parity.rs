@@ -188,10 +188,10 @@ rotation = 0.0
 scale = [1.0, 1.0]
 
 [node.components.Camera2D]
-BackgroundR = 0.05
-BackgroundG = 0.55
-BackgroundB = 0.65
-BackgroundA = 1.0
+ClearColorR = 0.05
+ClearColorG = 0.55
+ClearColorB = 0.65
+ClearColorA = 1.0
 Zoom = 1.0
 Priority = 0
 

@@ -28,7 +28,7 @@ fn a_camera3d_clears_its_viewport_after_a_camera_that_drew_the_rest() {
         first,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([0.0, 1.0, 0.0, 1.0]),
+            .with_clear_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0)),
     );
     app.world.add_component(first, WorldTransform3D::default());
 

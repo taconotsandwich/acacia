@@ -27,13 +27,16 @@ pub(super) fn check(gpu: GpuDevice) {
     app.world.add_component(
         camera,
         Camera3D::default()
-            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-            .with_lens(CameraLens {
-                field_of_view: std::f32::consts::FRAC_PI_2,
-                near_clip: 0.1,
-                far_clip: 120.0,
-                ..CameraLens::default()
-            }),
+            .with_projection_type(ProjectionType::Perspective)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                    .with_near_clip(0.1)
+                    .with_far_clip(120.0),
+            )
+            .unwrap(),
     );
     app.world.add_component(
         camera,

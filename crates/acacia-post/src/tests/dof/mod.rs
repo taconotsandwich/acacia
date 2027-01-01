@@ -3,24 +3,22 @@ use acacia_ecs::Entity;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::{compiled_pass_names, pass_names};
 use acacia_render::{CameraRenderOverrides, CameraSourceKind};
-use acacia_render3d::{CameraLens, ProjectionType};
+use acacia_render3d::ProjectionType;
 
 /// A 50 mm lens on the default 24 mm sensor at f/2, focused at 5 m.
 fn fifty_millimetre_camera() -> Camera3D {
-    let lens = acacia_render3d::CameraLens {
-        aperture: 2.0,
-        focus_distance: 5.0,
-        ..acacia_render3d::CameraLens::default()
-    };
-    let mut camera = Camera3D::default().with_lens(lens);
-    camera.set_focal_length(50.0);
+    let lens = acacia_render3d::CameraLens::default()
+        .with_aperture(2.0)
+        .with_focus_distance(5.0);
+    let mut camera = Camera3D::default().with_lens(lens).unwrap();
+    camera.set_focal_length(50.0).unwrap();
     camera
 }
 
 fn update_lens(camera: &mut Camera3D, edit: impl FnOnce(&mut acacia_render3d::CameraLens)) {
     let mut lens = camera.lens();
     edit(&mut lens);
-    camera.set_lens(lens);
+    camera.set_lens(lens).unwrap();
 }
 
 fn near(actual: f32, expected: f32) -> bool {
@@ -84,31 +82,9 @@ fn a_lens_focused_inside_its_focal_length_blurs_by_a_finite_amount() {
 fn a_lens_that_cannot_blur_draws_no_depth_of_field() {
     let camera = fifty_millimetre_camera();
     assert_eq!(lens_params(&camera, 0.0), None);
-    let mut closed = camera.clone();
-    update_lens(&mut closed, |lens| lens.aperture = 0.0);
-    assert_eq!(lens_params(&closed, 0.015), None);
     let mut orthographic = camera;
-    orthographic.set_projection_type(ProjectionType::Orthographic {
-        left: -1.0,
-        right: 1.0,
-        bottom: -1.0,
-        top: 1.0,
-    });
-    orthographic.set_lens(CameraLens {
-        near_clip: 0.1,
-        far_clip: 100.0,
-        ..orthographic.lens()
-    });
+    orthographic.set_projection_type(ProjectionType::Orthographic);
     assert_eq!(lens_params(&orthographic, 0.015), None);
-}
-
-#[test]
-fn an_f_number_that_is_not_positive_and_finite_draws_no_depth_of_field() {
-    for aperture in [-2.0, f32::INFINITY, f32::NAN] {
-        let mut camera = fifty_millimetre_camera();
-        update_lens(&mut camera, |lens| lens.aperture = aperture);
-        assert_eq!(lens_params(&camera, 0.015), None, "f/{aperture}");
-    }
 }
 
 #[test]
@@ -116,35 +92,21 @@ fn the_gather_takes_the_shape_of_the_lens_blades() {
     let mut camera = fifty_millimetre_camera();
     update_lens(&mut camera, |lens| {
         lens.blade_count = 6;
-        lens.blade_rotation = 30.0;
+        lens.blade_rotation = 30f32.to_radians();
+        lens.blade_curvature = 0.25;
     });
     let params = lens_params(&camera, 0.015).unwrap();
     assert_eq!(params.blade_count, 6);
+    assert_eq!(params.blade_curvature, 0.25);
     // A highlight's corner turns 30 degrees anticlockwise from straight up,
     // so the gather's turns 30 degrees anticlockwise from straight down: from
     // 90 to 60 degrees in a texture whose y runs down.
     assert!(near(params.blade_angle, 60f32.to_radians()), "{}", params.blade_angle);
 
     // Half a turn more points the gather's corner the other way.
-    update_lens(&mut camera, |lens| lens.blade_rotation = 210.0);
+    update_lens(&mut camera, |lens| lens.blade_rotation = 210f32.to_radians());
     let params = lens_params(&camera, 0.015).unwrap();
     assert!(near(params.blade_angle, 240f32.to_radians()), "{}", params.blade_angle);
-
-    // A rotation that is not finite leaves the blades unturned.
-    update_lens(&mut camera, |lens| lens.blade_rotation = f32::NAN);
-    let params = lens_params(&camera, 0.015).unwrap();
-    assert!(near(params.blade_angle, 90f32.to_radians()), "{}", params.blade_angle);
-}
-
-#[test]
-fn a_lens_of_fewer_than_three_blades_blurs_round() {
-    let mut camera = fifty_millimetre_camera();
-    for blades in [0, 1, 2] {
-        update_lens(&mut camera, |lens| lens.blade_count = blades);
-        assert_eq!(lens_params(&camera, 0.015).unwrap().blade_count, 0);
-    }
-    update_lens(&mut camera, |lens| lens.blade_count = 3);
-    assert_eq!(lens_params(&camera, 0.015).unwrap().blade_count, 3);
 }
 
 fn render_camera(world: &mut World, camera: Camera3D, dof_enabled: bool) -> Entity {

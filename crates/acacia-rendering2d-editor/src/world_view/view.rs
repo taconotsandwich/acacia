@@ -2,7 +2,7 @@
 //! seeded from the camera a player would draw through.
 
 use acacia_core::engine::ToGlam;
-use acacia_core::{Entity, Rect, Resource, Vector2};
+use acacia_core::{Color, Entity, Rect, Resource, Vector2};
 use acacia_ecs::{Active, IncludeInactive, Transform2D, World, WorldTransform2D};
 use acacia_editor_host::world_view::view2d::{WorldView2d, WorldView2dProvider};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
@@ -25,7 +25,7 @@ struct Editor2dView {
     camera: Entity,
     position: Vec2,
     world_height: Option<f32>,
-    clear_color: [f32; 4],
+    clear_color: Color,
 }
 
 fn screen(size: [u32; 2]) -> ScreenSize {
@@ -144,7 +144,7 @@ impl WorldView2d for Editor2dView {
         if let Some(mut camera) = world.get_component_mut::<Camera2D>(self.camera) {
             camera.set_priority(10_000);
             camera.set_zoom(zoom);
-            camera.set_background_color(background);
+            camera.set_clear_color(background);
         }
         if let Some(mut transform) = world.get_component_mut::<WorldTransform2D>(self.camera) {
             *transform = acacia_ecs::engine::world_transform_2d(self.position, 0.0, Vec2::ONE);
@@ -235,9 +235,9 @@ impl WorldView2d for Editor2dView {
         }
     }
 
-    fn runtime_background(&self, world: &World) -> Option<[f32; 4]> {
+    fn runtime_background(&self, world: &World) -> Option<Color> {
         self.active_runtime_camera(world)
-            .map(|(_, camera, _)| camera.background_color())
+            .map(|(_, camera, _)| camera.clear_color())
     }
 
     fn tone_mapped(&self, world: &World) -> bool {
@@ -334,13 +334,13 @@ impl WorldView2d for Editor2dView {
 }
 
 /// Spawn the editor's 2D camera, disabled, clearing to `clear_color`.
-fn create(app: &mut acacia_app::App, clear_color: [f32; 4]) -> Box<dyn WorldView2d> {
+fn create(app: &mut acacia_app::App, clear_color: Color) -> Box<dyn WorldView2d> {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
         Camera2D::default()
             .with_priority(10_000)
-            .with_background_color(clear_color)
+            .with_clear_color(clear_color)
             .with_pixel_snap_mode(Some(PixelSnapMode::None)),
     );
     app.world.add_component(camera, WorldTransform2D::identity());

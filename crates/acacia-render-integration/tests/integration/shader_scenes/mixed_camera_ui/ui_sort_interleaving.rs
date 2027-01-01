@@ -158,7 +158,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         Camera2D::default()
             .with_viewport(acacia_render::CameraViewport::FULL)
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color([0.0, 0.0, 0.0, 1.0]),
+            .with_clear_color(acacia_core::Color::BLACK),
     );
     app.world.add_component(camera, WorldTransform2D::default());
 

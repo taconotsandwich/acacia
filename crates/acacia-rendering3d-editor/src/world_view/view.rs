@@ -5,7 +5,7 @@ use acacia_core::engine::ToGlam;
 use std::cell::RefCell;
 use std::collections::HashSet;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::{IncludeInactive, World, WorldTransform3D};
 use acacia_editor::package::PreviewMarkers;
 use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
@@ -30,7 +30,7 @@ struct Editor3dView {
     followed: Option<FollowedCameraEffects>,
 }
 
-fn create(app: &mut acacia_app::App, camera: Entity, pose: ViewPose, clear_color: [f32; 4]) -> Box<dyn WorldView3d> {
+fn create(app: &mut acacia_app::App, camera: Entity, pose: ViewPose, clear_color: Color) -> Box<dyn WorldView3d> {
     // RenderPlugin3D registers Camera3D; the registration is idempotent.
     app.world.register_component::<Camera3D>("Camera3D");
     app.world
@@ -71,12 +71,10 @@ impl Editor3dView {
 fn editor_exposure(frame: EditorFrame3d) -> ExposureSettings {
     if frame.view_2d_active && frame.tone_mapped_2d {
         // 2^compensation / (1.2 * 2^ev100) = 1.
-        ExposureSettings {
-            mode: Some(acacia_render::camera::ExposureMode::Fixed),
-            ev100: 0.0,
-            compensation: 1.2_f32.log2(),
-            ..ExposureSettings::default()
-        }
+        ExposureSettings::default()
+            .with_mode(Some(acacia_render::camera::ExposureMode::Fixed))
+            .with_ev100(0.0)
+            .with_compensation(1.2_f32.log2())
     } else {
         ExposureSettings::default()
     }
@@ -97,11 +95,9 @@ fn editor_clear_mode(world: &World, frame: EditorFrame3d) -> CameraClearMode {
 
 impl WorldView3d for Editor3dView {
     fn aim(&self, world: &mut World, pose: ViewPose) {
-        let (transform, projection, framing) = camera::camera_of(pose);
+        let (transform, framing) = camera::camera_of(pose);
         if let Some(mut camera) = world.get_component_mut::<Camera3D>(self.camera) {
-            camera.set_projection_type(projection);
-            let lens = camera::with_framing(camera.lens(), framing);
-            camera.set_lens(lens);
+            camera::aim(&mut camera, &framing);
         }
         if let Some(mut global) = world.get_component_mut::<WorldTransform3D>(self.camera) {
             *global = transform;
@@ -109,16 +105,13 @@ impl WorldView3d for Editor3dView {
     }
 
     fn view_projection(&self, pose: ViewPose) -> Mat4 {
-        let (transform, projection, framing) = camera::camera_of(pose);
-        camera::view_projection(&transform, projection, framing)
+        let (transform, camera) = camera::camera_of(pose);
+        camera::view_projection(&transform, &camera)
     }
 
     fn fov_y(&self, world: &World) -> Option<f32> {
         let camera = world.get_component::<Camera3D>(self.camera)?;
-        match camera.projection_type() {
-            ProjectionType::Perspective { .. } => Some(camera.lens().field_of_view),
-            ProjectionType::Orthographic { .. } => None,
-        }
+        (camera.projection_type() == ProjectionType::Perspective).then(|| camera.lens().field_of_view)
     }
 
     fn draw_editor(&self, world: &mut World, frame: EditorFrame3d) {
@@ -130,7 +123,9 @@ impl WorldView3d for Editor3dView {
         if let Some(mut camera) = world.get_component_mut::<Camera3D>(self.camera) {
             camera.set_clear_mode(clear_mode);
             camera.set_clear_color(frame.clear_color);
-            camera.set_exposure(editor_exposure(frame));
+            camera
+                .set_exposure(editor_exposure(frame))
+                .expect("the editor's exposure is finite");
         }
         self.show_overlays(world, !frame.view_2d_active);
     }

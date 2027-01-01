@@ -102,10 +102,10 @@ kind = "struct"
 csharp_name = "FfiCamera2D"
 fields = [
     { name = "zoom", type = "f32" },
-    { name = "background_color_r", type = "f32" },
-    { name = "background_color_g", type = "f32" },
-    { name = "background_color_b", type = "f32" },
-    { name = "background_color_a", type = "f32" },
+    { name = "clear_color_r", type = "f32" },
+    { name = "clear_color_g", type = "f32" },
+    { name = "clear_color_b", type = "f32" },
+    { name = "clear_color_a", type = "f32" },
     { name = "viewport_x", type = "f32" },
     { name = "viewport_y", type = "f32" },
     { name = "viewport_width", type = "f32" },

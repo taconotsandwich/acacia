@@ -437,6 +437,7 @@ files = [
   "TagSettingsAsset.cs",
   "Node.Tags.cs",
   "ClockId.cs",
+  "Unset.cs",
   "ClockNameCodec.cs",
   "ClockState.cs",
   "Time.cs",
@@ -1187,6 +1188,7 @@ files = [
 requirements = [["acacia-cameras"]]
 files = [
   "Cameras/CameraChannel.cs",
+  "Cameras/CameraExecutionOrder.cs",
   "Cameras/CameraBlendCore.cs",
   "Cameras/CameraBrainCore.cs",
   "Cameras/CameraBrainResolver.cs",

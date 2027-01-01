@@ -75,7 +75,7 @@ pub(in crate::shader_scenes) fn simulate_deuteranopia(world: &mut acacia_ecs::Wo
 /// A 2D app with the shared filter shaders and the stage's options, its one
 /// camera clearing all of a 64x64 window of `format` to `background` and
 /// seeing nothing else.
-fn stage_app(gpu: &GpuDevice, format: TextureFormat, background: [f32; 4]) -> (App, GpuTextureId) {
+fn stage_app(gpu: &GpuDevice, format: TextureFormat, background: acacia_core::Color) -> (App, GpuTextureId) {
     let registries: Vec<_> = RENDER2D_REGISTRIES
         .iter()
         .copied()

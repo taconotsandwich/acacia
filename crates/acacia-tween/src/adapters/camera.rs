@@ -110,21 +110,8 @@ impl CameraTarget {
                     .get_component::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 match (&self.property, camera.projection_type()) {
-                    (CameraProperty::FieldOfView, ProjectionType::Perspective { .. }) => camera.lens().field_of_view,
-                    (
-                        CameraProperty::Size3D,
-                        ProjectionType::Orthographic {
-                            top,
-                            bottom,
-                            left,
-                            right,
-                        },
-                    ) => {
-                        if !left.is_finite() || !right.is_finite() || right <= left {
-                            return Err(TweenOutcome::BindingInvalidated);
-                        }
-                        top - bottom
-                    }
+                    (CameraProperty::FieldOfView, ProjectionType::Perspective) => camera.lens().field_of_view,
+                    (CameraProperty::Size3D, ProjectionType::Orthographic) => camera.orthographic_size(),
                     _ => return Err(TweenOutcome::BindingInvalidated),
                 }
             }
@@ -167,49 +154,15 @@ impl CameraTarget {
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 let mut lens = camera.lens();
                 lens.field_of_view = value.min(core::f32::consts::PI.next_down());
-                camera.set_lens(lens);
+                camera.set_lens(lens).map_err(|_| TweenOutcome::BindingInvalidated)?;
             }
             #[cfg(feature = "camera-3d")]
             CameraProperty::Size3D => {
-                use acacia_render3d::{Camera3D, ProjectionType};
-                let mut camera = world
-                    .get_component_mut::<Camera3D>(self.entity)
-                    .ok_or(TweenOutcome::BindingInvalidated)?;
-                let mut projection = camera.projection_type();
-                match &mut projection {
-                    ProjectionType::Perspective { .. } => return Err(TweenOutcome::BindingInvalidated),
-                    ProjectionType::Orthographic {
-                        left,
-                        right,
-                        bottom,
-                        top,
-                    } => {
-                        let aspect = (f64::from(*right) - f64::from(*left)) / (f64::from(*top) - f64::from(*bottom));
-                        let x = (f64::from(*left) + f64::from(*right)) * 0.5;
-                        let y = (f64::from(*top) + f64::from(*bottom)) * 0.5;
-                        // Preserve the center and aspect within representable
-                        // bounds, including cameras centered away from zero.
-                        let minimum = minimum_extent(y).max(minimum_extent(x) / aspect);
-                        let maximum =
-                            (2. * (f64::from(f32::MAX) - y.abs())).min(2. * (f64::from(f32::MAX) - x.abs()) / aspect);
-                        if !minimum.is_finite() || !maximum.is_finite() || minimum > maximum {
-                            return Err(TweenOutcome::BindingInvalidated);
-                        }
-                        let height = f64::from(value).clamp(minimum, maximum);
-                        let width = aspect * height;
-                        let bounds = [
-                            (x - width * 0.5) as f32,
-                            (x + width * 0.5) as f32,
-                            (y - height * 0.5) as f32,
-                            (y + height * 0.5) as f32,
-                        ];
-                        if !bounds.iter().all(|v| v.is_finite()) || bounds[1] <= bounds[0] || bounds[3] <= bounds[2] {
-                            return Err(TweenOutcome::BindingInvalidated);
-                        }
-                        [*left, *right, *bottom, *top] = bounds;
-                    }
-                }
-                camera.set_projection_type(projection);
+                world
+                    .get_component_mut::<acacia_render3d::Camera3D>(self.entity)
+                    .ok_or(TweenOutcome::BindingInvalidated)?
+                    .set_orthographic_size(value)
+                    .map_err(|_| TweenOutcome::BindingInvalidated)?;
             }
             #[cfg(feature = "camera-2d")]
             CameraProperty::Size2D | CameraProperty::Zoom2D => {
@@ -244,8 +197,8 @@ impl CameraTarget {
             #[cfg(feature = "camera-3d")]
             CameraProperty::Size3D => (
                 ComponentTypeId::of::<acacia_render3d::Camera3D>(),
-                acacia_render3d::engine::camera_3d_projection_type_offset() as u64,
-                core::mem::size_of::<acacia_render3d::ProjectionType>() as u64,
+                acacia_render3d::engine::camera_3d_orthographic_size_offset() as u64,
+                core::mem::size_of::<f32>() as u64,
             ),
             #[cfg(feature = "camera-2d")]
             CameraProperty::Size2D | CameraProperty::Zoom2D => (
@@ -262,22 +215,6 @@ impl CameraTarget {
             self.property = CameraProperty::Zoom2D;
         }
     }
-}
-
-#[cfg(feature = "camera-3d")]
-fn minimum_extent(center: f64) -> f64 {
-    let rounded = center as f32;
-    let lower = if f64::from(rounded) >= center {
-        rounded.next_down()
-    } else {
-        rounded
-    };
-    let upper = if f64::from(rounded) <= center {
-        rounded.next_up()
-    } else {
-        rounded
-    };
-    2. * (center - f64::from(lower)).max(f64::from(upper) - center)
 }
 
 #[cfg(feature = "camera-2d")]

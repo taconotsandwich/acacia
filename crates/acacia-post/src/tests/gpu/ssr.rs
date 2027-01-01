@@ -28,13 +28,16 @@ const HEIGHT: u32 = 16;
 
 fn ssr_camera() -> (Camera3D, WorldTransform3D) {
     let camera = Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-        .with_lens(CameraLens {
-            field_of_view: std::f32::consts::FRAC_PI_2,
-            near_clip: 1.0,
-            far_clip: 6.0,
-            ..CameraLens::default()
-        });
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_lens(
+            CameraLens::default()
+                .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                .with_near_clip(1.0)
+                .with_far_clip(6.0),
+        )
+        .unwrap();
     let pose = acacia_ecs::Transform3D::identity()
         .with_local_position(Vector3::new(0.0, 0.0, 2.6))
         .with_local_rotation(Quaternion::IDENTITY)

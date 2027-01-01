@@ -72,16 +72,14 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                     // quantization, including the two-sided stylized cube.
                                     let mut exposure = camera.exposure();
                                     exposure.ev100 = 9.0;
-                                    camera.set_exposure(exposure);
+                                    camera.set_exposure(exposure).unwrap();
                                 }
-                                camera.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+                                camera.set_projection_type(ProjectionType::Perspective);
+                                camera.set_aspect(1.0).unwrap();
                                 let lens = camera.lens();
-                                camera.set_lens(CameraLens {
-                                    field_of_view: 1.0,
-                                    near_clip: 1.0,
-                                    far_clip: 20_000.0,
-                                    ..lens
-                                });
+                                camera
+                                    .set_lens(lens.with_field_of_view(1.0).with_near_clip(1.0).with_far_clip(20_000.0))
+                                    .unwrap();
                             }
                             let mut meshes = Vec::new();
                             app.world

@@ -11,16 +11,16 @@ fn camera_lens_shutter_and_exposure_mode_round_trip() {
     register_camera_descriptor(&mut registry);
 
     let entity = world.spawn();
-    let lens = CameraLens {
-        field_of_view: 0.75,
-        near_clip: 0.3,
-        far_clip: 750.0,
-        sensor_height: 18.66,
-        aperture: 1.4,
-        focus_distance: 3.5,
-        blade_count: 9,
-        blade_rotation: 15.0,
-    };
+    let lens = CameraLens::default()
+        .with_field_of_view(0.75)
+        .with_near_clip(0.3)
+        .with_far_clip(750.0)
+        .with_sensor_height(18.66)
+        .with_aperture(1.4)
+        .with_focus_distance(3.5)
+        .with_blade_count(9)
+        .with_blade_rotation(0.5)
+        .with_blade_curvature(0.25);
     world.add_component(
         entity,
         Camera3D {
@@ -50,10 +50,18 @@ fn camera_lens_shutter_and_exposure_mode_round_trip() {
         table.get("LensBladeCount").and_then(acacia_binary::Value::as_integer),
         Some(9)
     );
-    // The field of view authors in degrees; the clip planes as they are.
+    // The field of view and the blade rotation author in degrees; the clip planes as they are.
     assert_eq!(
         table.get("LensFieldOfView").and_then(acacia_binary::Value::as_float),
         Some(acacia_binary::f32_to_decimal_f64(0.75f32.to_degrees()))
+    );
+    assert_eq!(
+        table.get("LensBladeRotation").and_then(acacia_binary::Value::as_float),
+        Some(acacia_binary::f32_to_decimal_f64(0.5f32.to_degrees()))
+    );
+    assert_eq!(
+        table.get("LensBladeCurvature").and_then(acacia_binary::Value::as_float),
+        Some(0.25)
     );
     assert_eq!(
         table.get("LensNearClip").and_then(acacia_binary::Value::as_float),
@@ -110,18 +118,14 @@ fn an_orthographic_camera_keeps_its_lens_field_of_view() {
     let descriptor = registry.get_by_name("Camera3D").unwrap();
 
     let entity = world.spawn();
-    let lens = CameraLens {
-        field_of_view: 1.25,
-        ..CameraLens::default()
-    };
+    let lens = CameraLens::default().with_field_of_view(1.25);
     world.add_component(
         entity,
         Camera3D {
-            projection_type: ProjectionType::Orthographic {
-                left: -2.0,
-                right: 2.0,
-                bottom: -1.0,
-                top: 1.0,
+            projection: Projection {
+                projection_type: ProjectionType::Orthographic,
+                aspect: 2.0,
+                orthographic_size: 2.0,
             },
             lens,
             ..Camera3D::default()
@@ -156,6 +160,29 @@ fn a_field_of_view_too_narrow_to_keep_loads_the_default() {
         (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap();
         let lens = world.get_component::<Camera3D>(entity).unwrap().lens;
         assert_eq!(lens.field_of_view, expected, "{degrees} degrees");
+    }
+}
+
+/// A lens or an exposure no camera takes does not load.
+#[test]
+fn a_camera_refuses_a_lens_and_an_exposure_out_of_range() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera3D").unwrap();
+
+    for (key, value) in [
+        ("LensBladeCount", acacia_binary::Value::Integer(2)),
+        ("LensBladeCurvature", acacia_binary::Value::Float(1.5)),
+        ("ExposureHighPercent", acacia_binary::Value::Float(101.0)),
+    ] {
+        let mut table = acacia_binary::Table::new();
+        table.insert(key.into(), value);
+        let entity = world.spawn();
+        let result = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
+        assert!(result.is_err(), "{key}");
+        assert!(world.get_component::<Camera3D>(entity).is_none(), "{key}");
     }
 }
 

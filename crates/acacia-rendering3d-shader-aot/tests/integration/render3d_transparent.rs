@@ -63,17 +63,13 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
     uniform_scene.app.run_frame(FrameExecution::UpdateAndRender);
 
     let narrow_cam = Camera3D::default()
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -6.0,
-            right: 6.0,
-            bottom: -6.0,
-            top: 6.0,
-        })
-        .with_lens(CameraLens {
-            near_clip: 0.1,
-            far_clip: 30.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(12.0)
+        .unwrap()
+        .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(30.0))
+        .unwrap()
         .with_culling_mask(RenderLayerMask::new(1));
     let pos_z_tf = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, 12.0),
@@ -251,20 +247,16 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
 
     let ortho_cam = |culling_mask: u32| {
         Camera3D::default()
-            .with_projection_type(ProjectionType::Orthographic {
-                left: -6.0,
-                right: 6.0,
-                bottom: -6.0,
-                top: 6.0,
-            })
-            .with_lens(CameraLens {
-                near_clip: 0.1,
-                far_clip: 30.0,
-                ..CameraLens::default()
-            })
+            .with_projection_type(ProjectionType::Orthographic)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_orthographic_size(12.0)
+            .unwrap()
+            .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(30.0))
+            .unwrap()
             .with_culling_mask(RenderLayerMask::new(culling_mask))
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([0.0, 0.0, 0.0, 1.0])
+            .with_clear_color(acacia_core::Color::BLACK)
     };
 
     let angled_tf = {
@@ -305,13 +297,16 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         (
             "view_angled_perspective",
             Camera3D::default()
-                .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-                .with_lens(CameraLens {
-                    field_of_view: std::f32::consts::FRAC_PI_2,
-                    near_clip: 0.1,
-                    far_clip: 40.0,
-                    ..CameraLens::default()
-                })
+                .with_projection_type(ProjectionType::Perspective)
+                .with_aspect(1.0)
+                .unwrap()
+                .with_lens(
+                    CameraLens::default()
+                        .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                        .with_near_clip(0.1)
+                        .with_far_clip(40.0),
+                )
+                .unwrap()
                 .with_culling_mask(RenderLayerMask::new(0b111)),
             angled_tf,
         ),
@@ -396,19 +391,15 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
     let mut scene = TestScene::new(&gpu);
     *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D::default()
         .with_priority(10)
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -3.0,
-            right: 3.0,
-            bottom: -3.0,
-            top: 3.0,
-        })
-        .with_lens(CameraLens {
-            near_clip: 0.1,
-            far_clip: 30.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(6.0)
+        .unwrap()
+        .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(30.0))
+        .unwrap()
         .with_clear_mode(CameraClearMode::SolidColor)
-        .with_clear_color([0.0, 0.0, 0.0, 1.0])
+        .with_clear_color(acacia_core::Color::BLACK)
         .with_culling_mask(RenderLayerMask::new(1));
     *scene
         .app
@@ -435,19 +426,15 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
                 acacia_core::engine::TextureRefParts::RuntimeRenderTexture(extra_rt.value()),
             ))
             .unwrap()
-            .with_projection_type(ProjectionType::Orthographic {
-                left: -3.0,
-                right: 3.0,
-                bottom: -3.0,
-                top: 3.0,
-            })
-            .with_lens(CameraLens {
-                near_clip: 0.1,
-                far_clip: 30.0,
-                ..CameraLens::default()
-            })
+            .with_projection_type(ProjectionType::Orthographic)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_orthographic_size(6.0)
+            .unwrap()
+            .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(30.0))
+            .unwrap()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([0.0, 0.0, 0.0, 1.0])
+            .with_clear_color(acacia_core::Color::BLACK)
             .with_culling_mask(RenderLayerMask::new(1)),
     );
     scene.app.world.add_component(
@@ -545,19 +532,15 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
     }
 
     *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D::default()
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -15.0,
-            right: 15.0,
-            bottom: -15.0,
-            top: 15.0,
-        })
-        .with_lens(CameraLens {
-            near_clip: 0.1,
-            far_clip: 50.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(30.0)
+        .unwrap()
+        .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(50.0))
+        .unwrap()
         .with_clear_mode(CameraClearMode::SolidColor)
-        .with_clear_color([0.0, 0.0, 0.0, 1.0])
+        .with_clear_color(acacia_core::Color::BLACK)
         .with_culling_mask(RenderLayerMask::new(1));
     let px = scene.render_center_pixel(&gpu);
     assert!(
@@ -569,17 +552,13 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
     // red (sort_layer=0, group index 22 after layer sort) has 4 back-to-front instances,
     // and green (sort_layer=2, group index 23) has 1 instance.
     *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D::default()
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -3.0,
-            right: 3.0,
-            bottom: -3.0,
-            top: 3.0,
-        })
-        .with_lens(CameraLens {
-            near_clip: 0.1,
-            far_clip: 30.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(6.0)
+        .unwrap()
+        .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(30.0))
+        .unwrap()
         .with_culling_mask(RenderLayerMask::new(1));
     let rb = readback_transparent_graph(&gpu, &mut scene.app.world, 24, 528);
     assert_eq!(rb.args.iter().take(22).map(|a| a.instance_count).sum::<u32>(), 0);

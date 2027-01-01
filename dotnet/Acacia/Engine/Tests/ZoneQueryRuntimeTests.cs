@@ -15,7 +15,7 @@ public sealed class ZoneQueryRuntimeTests
     [Fact]
     public void ExposureSettings_DefaultsAndHelpersMatchRust()
     {
-        var settings = new ExposureSettings();
+        var settings = default(ExposureSettings);
         Assert.Null(settings.Mode);
         Assert.Equal(15.0f, settings.Ev100);
         Assert.Equal(0.0f, settings.Compensation);
@@ -257,18 +257,17 @@ public sealed class ZoneQueryRuntimeTests
             cam3d.ZoneAnchor = null;
             Assert.Null(cam3d.ZoneAnchor);
 
-            cam3d.ExposureEv100 = 11.5f;
-            cam3d.ExposureCompensation = -0.5f;
+            cam3d.Exposure = new ExposureSettings { Ev100 = 11.5f, Compensation = -0.5f };
             ZoneRuntime.Install();
             ZoneRuntime.Prepare();
 
-            var unqueried = cam3d.ExposureSettings();
+            var unqueried = cam3d.ResolveExposure();
             Assert.Equal(11.5f, unqueried.Ev100);
             Assert.Equal(-0.5f, unqueried.Compensation);
 
             using (var unregisteredQuery = new ZoneQuery(ZoneRuntime.Query3D(Vector3.Zero, ZoneLayerMask.All)))
             {
-                var fallback = cam3d.ExposureSettings(unregisteredQuery);
+                var fallback = cam3d.ResolveExposure(unregisteredQuery);
                 Assert.Equal(11.5f, fallback.Ev100);
                 Assert.Equal(-0.5f, fallback.Compensation);
             }
@@ -278,12 +277,12 @@ public sealed class ZoneQueryRuntimeTests
             batch.Commit();
 
             var staleQuery = new ZoneQuery(ZoneRuntime.Query3D(Vector3.Zero, ZoneLayerMask.All));
-            var queried = cam3d.ExposureSettings(staleQuery);
+            var queried = cam3d.ResolveExposure(staleQuery);
             Assert.Equal(11.5f, queried.Ev100);
             Assert.Equal(-0.5f, queried.Compensation);
 
             staleQuery.Dispose();
-            var staleErr = Assert.Throws<ZoneError>(() => cam3d.ExposureSettings(staleQuery));
+            var staleErr = Assert.Throws<ZoneError>(() => cam3d.ResolveExposure(staleQuery));
             Assert.Equal(ZoneErrorCode.StaleHandle, staleErr.Code);
         });
     }

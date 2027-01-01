@@ -23,14 +23,14 @@ key acacia.render2d.Camera2D
 id 72b0ca4f-439c-5763-a2e7-dcb40904e3d6
 field 0 Zoom
   id 9912a0e0-1235-5ab6-a8a8-65ca268c3cb7
-field 1 BackgroundR
-  id 90fca89a-be72-55c3-affd-cb40703f84d7
-field 2 BackgroundG
-  id e75c67e6-7a4d-5f2b-9cbd-690068ce882d
-field 3 BackgroundB
-  id c4d21b13-30f5-531a-93da-28b89d340877
-field 4 BackgroundA
-  id e2828141-d3f2-5acb-bcb8-8237789e3d93
+field 1 ClearColorR
+  id cf349b61-3e94-56e1-9089-c53e2fcc2556
+field 2 ClearColorG
+  id d96512a9-316f-5b02-92a4-e1f205b4d228
+field 3 ClearColorB
+  id 2d657c62-fe30-5f8d-83fb-6c9a3bd5f89d
+field 4 ClearColorA
+  id 610f7bc1-e1cd-5696-95f8-74fd66701eb0
 field 5 ViewportX
   id 92b04b1e-97ed-57ec-a63d-71f2b2124c07
 field 6 ViewportY
@@ -72,10 +72,10 @@ field 22 SmoothCamera
 /// The authored table a freshly added `Camera2D` starts from.
 const DEFAULT_VALUE_PIN: &str = "\
 table
-  BackgroundA = float 1.0
-  BackgroundB = float 0.0
-  BackgroundG = float 0.0
-  BackgroundR = float 0.0
+  ClearColorA = float 1.0
+  ClearColorB = float 0.0
+  ClearColorG = float 0.0
+  ClearColorR = float 0.0
   ClearMode = string \"SolidColor\"
   CullingMask = int 4294967295
   FramingMode = string \"Letterbox\"
@@ -142,7 +142,7 @@ fn descriptor_round_trips() {
         entity,
         Camera2D {
             zoom: 2.0,
-            background_color: [0.1, 0.2, 0.3, 1.0],
+            clear_color: acacia_core::Color::new(0.1, 0.2, 0.3, 1.0),
             viewport: [0.25, 0.0, 0.5, 1.0],
             target_texture: texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(9)),
             culling_mask: 0xff,
@@ -169,7 +169,7 @@ fn descriptor_round_trips() {
 
     let camera = world.get_component::<Camera2D>(loaded).unwrap();
     assert_eq!(camera.zoom, 2.0);
-    assert_eq!(camera.background_color, [0.1, 0.2, 0.3, 1.0]);
+    assert_eq!(camera.clear_color, acacia_core::Color::new(0.1, 0.2, 0.3, 1.0));
     assert_eq!(camera.viewport, [0.25, 0.0, 0.5, 1.0]);
     assert_eq!(
         camera.target_texture,
@@ -248,7 +248,7 @@ fn absent_group_keys_decode_to_their_own_defaults() {
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
 
     let camera = world.get_component::<Camera2D>(entity).unwrap();
-    assert_eq!(camera.background_color, [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(camera.clear_color, acacia_core::Color::BLACK);
     assert_eq!(camera.viewport, [0.0, 0.0, 1.0, 1.0]);
     assert_eq!(camera.zoom, 1.0);
     assert_eq!(camera.culling_mask, u32::MAX);

@@ -14,7 +14,13 @@ public class CameraStateTests
             Position = new Vector3(0f, 0f, 0f),
             Rotation = Quaternion.Identity,
             Dutch = 0f,
-            Lens = new CameraLens(0.5f, 0.1f, 500f, 24f, 1.5f, 2f, 5, 0f),
+            Lens = new CameraLens
+            {
+                FieldOfView = 0.5f,
+                FarClip = 500f,
+                Aperture = 1.5f,
+                FocusDistance = 2f,
+            },
         };
 
     private static CameraState3D SampleB() =>
@@ -23,7 +29,18 @@ public class CameraStateTests
             Position = new Vector3(10f, 20f, -30f),
             Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f), // 90 deg yaw
             Dutch = 40f,
-            Lens = new CameraLens(1.5f, 0.3f, 1500f, 36f, 5.5f, 12f, 9, 30f),
+            Lens = new CameraLens
+            {
+                FieldOfView = 1.5f,
+                NearClip = 0.3f,
+                FarClip = 1500f,
+                SensorHeight = 36f,
+                Aperture = 5.5f,
+                FocusDistance = 12f,
+                BladeCount = 9,
+                BladeRotation = 30f,
+                BladeCurvature = 0.5f,
+            },
         };
 
     [Fact]
@@ -68,6 +85,7 @@ public class CameraStateTests
         Assert.Equal(3.5f, r.Lens.Aperture, 4); // 1.5 -> 5.5
         Assert.Equal(7f, r.Lens.FocusDistance, 4); // 2 -> 12
         Assert.Equal(15f, r.Lens.BladeRotation, 4); // 0 -> 30
+        Assert.Equal(0.25f, r.Lens.BladeCurvature, 4); // 0 -> 0.5
     }
 
     [Fact]
@@ -118,9 +136,26 @@ public class CameraStateTests
 
         // Field of view, sensor height, aperture, and focus distance under- and overshoot.
         CameraState3D narrow = SampleA();
-        narrow.Lens = new CameraLens(0.2f, 0.1f, 500f, 1f, 0.5f, 0.2f, 5, 0f);
+        narrow.Lens = new CameraLens
+        {
+            FieldOfView = 0.2f,
+            FarClip = 500f,
+            SensorHeight = 1f,
+            Aperture = 0.5f,
+            FocusDistance = 0.2f,
+        };
         CameraState3D wide = SampleB();
-        wide.Lens = new CameraLens(3.0f, 5f, 1500f, 70f, 32f, 100f, 9, 45f);
+        wide.Lens = new CameraLens
+        {
+            FieldOfView = 3.0f,
+            NearClip = 5f,
+            FarClip = 1500f,
+            SensorHeight = 70f,
+            Aperture = 32f,
+            FocusDistance = 100f,
+            BladeCount = 9,
+            BladeRotation = 45f,
+        };
 
         CameraState3D under = CameraState3D.Lerp(narrow, wide, -0.2f);
         Assert.Equal(minPositive, under.Lens.FieldOfView);
@@ -175,16 +210,17 @@ public class CameraStateTests
 
         // Extreme upper saturation and parallel clip planes at huge finite t.
         CameraState3D upperB = SampleB();
-        upperB.Lens = new CameraLens(
-            maxFov,
-            1e38f,
-            float.MaxValue,
-            float.MaxValue,
-            float.MaxValue,
-            float.MaxValue,
-            7,
-            float.MaxValue
-        );
+        upperB.Lens = new CameraLens
+        {
+            FieldOfView = maxFov,
+            NearClip = 1e38f,
+            FarClip = float.MaxValue,
+            SensorHeight = float.MaxValue,
+            Aperture = float.MaxValue,
+            FocusDistance = float.MaxValue,
+            BladeCount = 7,
+            BladeRotation = float.MaxValue,
+        };
         upperB.Position = new Vector3(float.MaxValue, -float.MaxValue, float.MaxValue);
         upperB.Dutch = float.MaxValue;
         CameraState3D upper = CameraState3D.Lerp(narrow, upperB, 5f);
@@ -213,6 +249,8 @@ public class CameraStateTests
         Assert.Equal(Quaternion.Identity, d.Rotation);
         Assert.Equal(Vector3.Zero, d.Position);
         Assert.Equal(CameraLens.Default, d.Lens);
+        Assert.Equal(d, default);
+        Assert.Equal(d, new CameraState3D { Rotation = Quaternion.Identity, Lens = CameraLens.Default });
         Assert.Equal(MathF.PI / 3f, d.Lens.FieldOfView);
         Assert.True(d.Lens.NearClip > 0f);
         Assert.True(d.Lens.FarClip > d.Lens.NearClip);

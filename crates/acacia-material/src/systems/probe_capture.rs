@@ -96,13 +96,17 @@ pub(crate) fn plan_probe_face(
         Vec3::ONE,
     );
     let camera = Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-        .with_lens(CameraLens {
-            field_of_view: std::f32::consts::FRAC_PI_2,
-            near_clip: 0.05,
-            far_clip: 1000.0,
-            ..CameraLens::default()
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(1.0)
+        .and_then(|camera| {
+            camera.with_lens(
+                CameraLens::default()
+                    .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                    .with_near_clip(0.05)
+                    .with_far_clip(1000.0),
+            )
         })
+        .expect("a cube face frames a square right angle")
         .with_culling_mask(RenderLayerMask::new(culling_mask))
         .with_target_texture(acacia_core::TextureRef::nil())
         .expect("nil target texture is valid");

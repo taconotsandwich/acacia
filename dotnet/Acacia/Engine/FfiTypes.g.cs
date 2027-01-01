@@ -1337,6 +1337,7 @@ internal unsafe struct FfiCamera3D
     public float LensAperture;
     public float LensFocusDistance;
     public float LensBladeRotation;
+    public float LensBladeCurvature;
     public float ShutterTime;
     public float Iso;
     public int Priority;
@@ -2893,10 +2894,10 @@ internal struct FfiTransform2D
 internal unsafe struct FfiCamera2D
 {
     public float Zoom;
-    public float BackgroundColorR;
-    public float BackgroundColorG;
-    public float BackgroundColorB;
-    public float BackgroundColorA;
+    public float ClearColorR;
+    public float ClearColorG;
+    public float ClearColorB;
+    public float ClearColorA;
     public float ViewportX;
     public float ViewportY;
     public float ViewportWidth;
