@@ -272,10 +272,10 @@ pub fn lod_select_system(
         return;
     };
 
-    let fov_y = match camera.projection_type {
-        ProjectionType::Perspective { .. } => camera.lens.field_of_view,
-        _ => return,
-    };
+    if camera.projection.projection_type != ProjectionType::Perspective {
+        return;
+    }
+    let fov_y = camera.lens.field_of_view;
 
     let cam_pos = cam_transform.position();
     let viewport_height = camera_viewport_height(camera, &frame_target);

@@ -77,6 +77,7 @@ pub struct FfiCamera3D {
     pub lens_aperture: f32,
     pub lens_focus_distance: f32,
     pub lens_blade_rotation: f32,
+    pub lens_blade_curvature: f32,
     pub shutter_time: f32,
     pub iso: f32,
     pub priority: i32,
@@ -95,7 +96,7 @@ pub struct FfiCamera3D {
     pub renderer_id: [u8; 16],
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiCamera3D>() == 192);
+    assert!(core::mem::size_of::<FfiCamera3D>() == 200);
     assert!(core::mem::offset_of!(FfiCamera3D, lens_field_of_view) == 0);
     assert!(core::mem::offset_of!(FfiCamera3D, aspect) == 4);
     assert!(core::mem::offset_of!(FfiCamera3D, orthographic_size) == 8);
@@ -121,22 +122,23 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiCamera3D, lens_aperture) == 88);
     assert!(core::mem::offset_of!(FfiCamera3D, lens_focus_distance) == 92);
     assert!(core::mem::offset_of!(FfiCamera3D, lens_blade_rotation) == 96);
-    assert!(core::mem::offset_of!(FfiCamera3D, shutter_time) == 100);
-    assert!(core::mem::offset_of!(FfiCamera3D, iso) == 104);
-    assert!(core::mem::offset_of!(FfiCamera3D, priority) == 108);
-    assert!(core::mem::offset_of!(FfiCamera3D, target_texture) == 112);
-    assert!(core::mem::offset_of!(FfiCamera3D, zone_anchor) == 144);
-    assert!(core::mem::offset_of!(FfiCamera3D, culling_mask) == 152);
-    assert!(core::mem::offset_of!(FfiCamera3D, lens_blade_count) == 156);
-    assert!(core::mem::offset_of!(FfiCamera3D, zone_layers) == 160);
-    assert!(core::mem::offset_of!(FfiCamera3D, projection_type) == 164);
-    assert!(core::mem::offset_of!(FfiCamera3D, clear_mode) == 165);
-    assert!(core::mem::offset_of!(FfiCamera3D, render_type) == 166);
-    assert!(core::mem::offset_of!(FfiCamera3D, exposure_mode) == 167);
-    assert!(core::mem::offset_of!(FfiCamera3D, environment_effects) == 168);
-    assert!(core::mem::offset_of!(FfiCamera3D, has_exposure_mode) == 169);
-    assert!(core::mem::offset_of!(FfiCamera3D, exposure_metering) == 170);
-    assert!(core::mem::offset_of!(FfiCamera3D, renderer_id) == 171);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_blade_curvature) == 100);
+    assert!(core::mem::offset_of!(FfiCamera3D, shutter_time) == 104);
+    assert!(core::mem::offset_of!(FfiCamera3D, iso) == 108);
+    assert!(core::mem::offset_of!(FfiCamera3D, priority) == 112);
+    assert!(core::mem::offset_of!(FfiCamera3D, target_texture) == 120);
+    assert!(core::mem::offset_of!(FfiCamera3D, zone_anchor) == 152);
+    assert!(core::mem::offset_of!(FfiCamera3D, culling_mask) == 160);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_blade_count) == 164);
+    assert!(core::mem::offset_of!(FfiCamera3D, zone_layers) == 168);
+    assert!(core::mem::offset_of!(FfiCamera3D, projection_type) == 172);
+    assert!(core::mem::offset_of!(FfiCamera3D, clear_mode) == 173);
+    assert!(core::mem::offset_of!(FfiCamera3D, render_type) == 174);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_mode) == 175);
+    assert!(core::mem::offset_of!(FfiCamera3D, environment_effects) == 176);
+    assert!(core::mem::offset_of!(FfiCamera3D, has_exposure_mode) == 177);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_metering) == 178);
+    assert!(core::mem::offset_of!(FfiCamera3D, renderer_id) == 179);
 };
 
 #[repr(C)]
@@ -154,8 +156,8 @@ impl FfiAtmosphereLight {
 pub struct FfiLightBakeMode(pub u8);
 
 impl FfiLightBakeMode {
-    pub const REALTIME: Self = Self(0);
-    pub const MIXED: Self = Self(1);
+    pub const MIXED: Self = Self(0);
+    pub const REALTIME: Self = Self(1);
     pub const BAKED: Self = Self(2);
 }
 

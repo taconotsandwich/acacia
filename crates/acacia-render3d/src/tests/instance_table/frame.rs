@@ -13,7 +13,7 @@ use glam::{Quat, Vec3};
 
 use super::{at, spawn_mesh, table};
 use crate::camera_lens::CameraLens;
-use crate::camera3d::{Camera3D, ProjectionType};
+use crate::camera3d::{Camera3D, Projection};
 use crate::components::MeshFilter;
 use crate::engine::{mesh_filter_from_handle, mesh_filter_set_handle, mesh_filter_with_lod_meshes};
 use crate::gpu_mesh::MeshVertexOverrideStore;
@@ -236,13 +236,14 @@ fn a_level_selected_for_a_still_entity_reaches_its_record() {
     world.insert(
         camera,
         Camera3D {
-            projection_type: ProjectionType::Perspective { aspect: 1.0 },
-            lens: CameraLens {
-                field_of_view: std::f32::consts::FRAC_PI_2,
-                near_clip: 0.1,
-                far_clip: 100_000.0,
-                ..CameraLens::default()
+            projection: Projection {
+                aspect: 1.0,
+                ..Projection::default()
             },
+            lens: CameraLens::default()
+                .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                .with_near_clip(0.1)
+                .with_far_clip(100_000.0),
             ..Default::default()
         },
     );
@@ -534,13 +535,14 @@ fn a_frame_that_changes_nothing_gives_the_sync_no_record_to_build_again() {
     world.insert(
         camera,
         Camera3D {
-            projection_type: ProjectionType::Perspective { aspect: 1.0 },
-            lens: CameraLens {
-                field_of_view: std::f32::consts::FRAC_PI_2,
-                near_clip: 0.1,
-                far_clip: 100_000.0,
-                ..CameraLens::default()
+            projection: Projection {
+                aspect: 1.0,
+                ..Projection::default()
             },
+            lens: CameraLens::default()
+                .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                .with_near_clip(0.1)
+                .with_far_clip(100_000.0),
             ..Default::default()
         },
     );

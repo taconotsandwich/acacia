@@ -9,10 +9,10 @@ use glam::Vec2;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PendingCamera2D {
     pub zoom: f32,
-    pub background_color_r: f32,
-    pub background_color_g: f32,
-    pub background_color_b: f32,
-    pub background_color_a: f32,
+    pub clear_color_r: f32,
+    pub clear_color_g: f32,
+    pub clear_color_b: f32,
+    pub clear_color_a: f32,
     pub viewport_x: f32,
     pub viewport_y: f32,
     pub viewport_width: f32,

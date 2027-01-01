@@ -579,7 +579,7 @@ fn shadow_occluders_preserve_authored_caster_and_clear_on_disable_or_remove() {
 
     let light = world.spawn();
     world.add_component(light, WorldTransform2D::default());
-    world.add_component(light, PointLight2D::default().with_radius(100.0).unwrap());
+    world.add_component(light, PointLight2D::default().with_range(100.0).unwrap());
 
     let mut prep_shadow = acacia_light2d::shadow::prepare_shadow_frame.into_system();
     prep_shadow.initialize(&mut world);

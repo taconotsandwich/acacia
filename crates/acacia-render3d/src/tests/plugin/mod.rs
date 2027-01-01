@@ -11,6 +11,7 @@ use acacia_render::engine::RhiRenderGraph;
 use acacia_render::settings::AcaciaRenderPipelineAsset;
 use uuid::Uuid;
 
+use crate::camera3d::Projection;
 use crate::components::MaterialId;
 
 #[test]
@@ -223,13 +224,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(spot.shadow_resolution(), 128);
 }
 
-/// The aspect of `camera`, which has a perspective projection.
 fn aspect(app: &App, camera: Entity) -> f32 {
-    let camera = app.world.get_component::<Camera3D>(camera).unwrap();
-    let ProjectionType::Perspective { aspect } = camera.projection_type else {
-        panic!("a perspective camera");
-    };
-    aspect
+    app.world.get_component::<Camera3D>(camera).unwrap().aspect()
 }
 
 /// Draw to a target of `width` by `height` from the next frame on.
@@ -268,20 +264,27 @@ fn a_perspective_camera_takes_the_aspect_of_the_target_it_draws_to() {
 #[test]
 fn an_orthographic_camera_and_one_with_its_own_target_keep_their_projection() {
     let mut app = aspect_app();
-    let sides = ProjectionType::Orthographic {
-        left: -1.0,
-        right: 1.0,
-        bottom: -1.0,
-        top: 1.0,
+    let sides = Projection {
+        projection_type: ProjectionType::Orthographic,
+        aspect: 1.0,
+        orthographic_size: 2.0,
     };
     let orthographic = app.world.spawn();
-    app.world
-        .add_component(orthographic, Camera3D::default().with_projection_type(sides));
+    app.world.add_component(
+        orthographic,
+        Camera3D {
+            projection: sides,
+            ..Default::default()
+        },
+    );
     let textured = app.world.spawn();
     app.world.add_component(
         textured,
         Camera3D {
-            projection_type: ProjectionType::Perspective { aspect: 1.5 },
+            projection: Projection {
+                aspect: 1.5,
+                ..Projection::default()
+            },
             target_texture: acacia_core::engine::texture_ref_from_parts(
                 acacia_core::engine::TextureRefParts::RuntimeRenderTexture(7),
             ),
@@ -292,7 +295,10 @@ fn an_orthographic_camera_and_one_with_its_own_target_keep_their_projection() {
     app.world.add_component(
         pending_asset,
         Camera3D {
-            projection_type: ProjectionType::Perspective { aspect: 1.25 },
+            projection: Projection {
+                aspect: 1.25,
+                ..Projection::default()
+            },
             target_texture: acacia_core::engine::texture_ref_from_parts(
                 acacia_core::engine::TextureRefParts::RenderTexture(AssetId::new()),
             ),
@@ -304,7 +310,7 @@ fn an_orthographic_camera_and_one_with_its_own_target_keep_their_projection() {
     app.update();
 
     let camera = app.world.get_component::<Camera3D>(orthographic).unwrap();
-    assert_eq!(camera.projection_type, sides);
+    assert_eq!(camera.projection, sides);
     assert_eq!(aspect(&app, textured), 1.5);
     assert_eq!(aspect(&app, pending_asset), 1.25);
 }

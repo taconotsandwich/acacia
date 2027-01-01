@@ -60,7 +60,7 @@ fn simulate_2d_names_the_emitter_in_its_events_and_reports_it_finished() {
         .read_events::<ParticleSystemFinishedEvent2D>()
         .expect("registered")
         .to_vec();
-    assert_eq!(finished, [ParticleSystemFinishedEvent2D::new(entity)]);
+    assert_eq!(finished, [ParticleSystemFinishedEvent2D { emitter: entity }]);
     assert_eq!(
         emitter_2d(&world, entity).state(),
         acacia_vfx::ParticleSystemState::Stopped

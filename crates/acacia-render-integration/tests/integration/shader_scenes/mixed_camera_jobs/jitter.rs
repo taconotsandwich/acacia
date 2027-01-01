@@ -21,18 +21,11 @@ use super::{SIZE, bare_mixed_app_with, loaded, render};
 pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     let half = 32.0;
     let mut view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
-    view.set_projection_type(ProjectionType::Orthographic {
-        left: -half,
-        right: half,
-        bottom: -half,
-        top: half,
-    });
+    view.set_projection_type(ProjectionType::Orthographic);
+    view.set_aspect(1.0).unwrap();
+    view.set_orthographic_size(2.0 * half).unwrap();
     let lens = view.lens();
-    view.set_lens(CameraLens {
-        near_clip: 0.1,
-        far_clip: 1000.0,
-        ..lens
-    });
+    view.set_lens(lens.with_near_clip(0.1).with_far_clip(1000.0)).unwrap();
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
         .with_local_position(Vector3::new(0.0, 0.0, 111.0))
         .with_local_rotation(Quat::from_rotation_y(PI).to_script())

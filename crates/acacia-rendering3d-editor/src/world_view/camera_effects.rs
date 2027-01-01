@@ -13,7 +13,7 @@ use super::runtime_camera;
 #[derive(Clone)]
 pub(super) struct FollowedCameraEffects {
     source: Option<Entity>,
-    lens: [u32; 5],
+    lens: [u32; 6],
     overrides: CameraRenderOverrides,
 }
 
@@ -54,6 +54,7 @@ pub(super) fn sync(
             lens.focus_distance.to_bits(),
             lens.blade_count,
             lens.blade_rotation.to_bits(),
+            lens.blade_curvature.to_bits(),
         ],
         overrides: overrides.clone(),
     };
@@ -65,7 +66,7 @@ pub(super) fn sync(
     // optics follow the runtime camera.
     if let Some(mut editor) = world.get_component_mut::<Camera3D>(camera) {
         let framed = super::camera::with_framing(lens, editor.lens());
-        editor.set_lens(framed);
+        editor.set_lens(framed).expect("both lenses come from a camera");
     }
     if overrides.is_empty() {
         world.remove_component::<CameraRenderOverrides>(camera);

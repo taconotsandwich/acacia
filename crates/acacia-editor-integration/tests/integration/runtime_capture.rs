@@ -16,9 +16,9 @@ impl ScriptTest for LiveFrames {
             .resolve_node(test.fixture.node("Camera")?)
             .ok_or_else(|| TestFailure::assertion("camera not loaded"))?;
         let color = if test.frame() == 1 {
-            [1.0, 0.0, 0.0, 1.0]
+            acacia_core::Color::RED
         } else {
-            [0.0, 1.0, 0.0, 1.0]
+            acacia_core::Color::GREEN
         };
         let camera = cx
             .get_on_mut::<acacia_render3d::Camera3D>(camera)

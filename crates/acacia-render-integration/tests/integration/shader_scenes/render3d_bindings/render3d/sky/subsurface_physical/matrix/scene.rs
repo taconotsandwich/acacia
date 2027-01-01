@@ -148,23 +148,16 @@ impl Scene {
         app.world.add_component(mesh, RenderLayers(1));
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-        view.set_projection_type(ProjectionType::Orthographic {
-            left: -1.0,
-            right: 1.0,
-            bottom: -1.0,
-            top: 1.0,
-        });
+        view.set_projection_type(ProjectionType::Orthographic);
+        view.set_aspect(1.0).unwrap();
+        view.set_orthographic_size(2.0).unwrap();
         let lens = view.lens();
-        view.set_lens(CameraLens {
-            near_clip: 0.1,
-            far_clip: 10.0,
-            ..lens
-        });
+        view.set_lens(lens.with_near_clip(0.1).with_far_clip(10.0)).unwrap();
         let mut exposure = view.exposure();
         exposure.mode = Some(ExposureMode::Fixed);
         exposure.ev100 = 11.0;
-        view.set_exposure(exposure);
-        view.set_clear_color([0.0, 0.0, 0.0, 1.0]);
+        view.set_exposure(exposure).unwrap();
+        view.set_clear_color(acacia_core::Color::BLACK);
         view.set_culling_mask(acacia_app::RenderLayerMask::new(1));
         app.world.resource_mut::<RenderTargetSettings>().render_scale = scale;
         let target = FrameTargetDescriptor::game_view(width, height)

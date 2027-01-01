@@ -117,18 +117,14 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
             .with_priority(10)
             .with_culling_mask(RenderLayerMask::new(1))
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([0.0, 0.0, 0.0, 1.0])
-            .with_projection_type(ProjectionType::Orthographic {
-                left: -2.0,
-                right: 2.0,
-                bottom: -2.0,
-                top: 2.0,
-            })
-            .with_lens(CameraLens {
-                near_clip: 0.1,
-                far_clip: 20.0,
-                ..CameraLens::default()
-            }),
+            .with_clear_color(acacia_core::Color::BLACK)
+            .with_projection_type(ProjectionType::Orthographic)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_orthographic_size(4.0)
+            .unwrap()
+            .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(20.0))
+            .unwrap(),
     );
     app.world.add_component(
         main_cam,
@@ -152,18 +148,14 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         ))
         .unwrap()
         .with_clear_mode(CameraClearMode::SolidColor)
-        .with_clear_color([0.0, 0.0, 0.0, 1.0])
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -4.0,
-            right: 4.0,
-            bottom: -4.0,
-            top: 4.0,
-        })
-        .with_lens(CameraLens {
-            near_clip: 0.1,
-            far_clip: 20.0,
-            ..CameraLens::default()
-        });
+        .with_clear_color(acacia_core::Color::BLACK)
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(8.0)
+        .unwrap()
+        .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(20.0))
+        .unwrap();
     let extra_transform = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, 6.0),
         Quat::from_rotation_y(std::f32::consts::PI),
@@ -315,19 +307,23 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
         main_cam,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([0.0, 0.0, 0.0, 1.0])
-            .with_exposure(acacia_render3d::ExposureSettings {
-                mode: Some(acacia_render::camera::ExposureMode::Fixed),
-                ev100: 0.0,
-                ..Default::default()
-            })
-            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-            .with_lens(CameraLens {
-                field_of_view: std::f32::consts::FRAC_PI_3,
-                near_clip: 0.1,
-                far_clip: 40.0,
-                ..CameraLens::default()
-            }),
+            .with_clear_color(acacia_core::Color::BLACK)
+            .with_exposure(
+                acacia_render3d::ExposureSettings::default()
+                    .with_mode(Some(acacia_render::camera::ExposureMode::Fixed))
+                    .with_ev100(0.0),
+            )
+            .unwrap()
+            .with_projection_type(ProjectionType::Perspective)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(std::f32::consts::FRAC_PI_3)
+                    .with_near_clip(0.1)
+                    .with_far_clip(40.0),
+            )
+            .unwrap(),
     );
     app.world.add_component(
         main_cam,

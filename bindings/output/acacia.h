@@ -453,8 +453,8 @@ typedef uint8_t acacia_atmosphere_light;
 #define ACACIA_ATMOSPHERE_LIGHT_SECONDARY 2
 
 typedef uint8_t acacia_light_bake_mode;
-#define ACACIA_LIGHT_BAKE_MODE_REALTIME 0
-#define ACACIA_LIGHT_BAKE_MODE_MIXED 1
+#define ACACIA_LIGHT_BAKE_MODE_MIXED 0
+#define ACACIA_LIGHT_BAKE_MODE_REALTIME 1
 #define ACACIA_LIGHT_BAKE_MODE_BAKED 2
 
 typedef uint8_t acacia_light3_d_error;
@@ -482,15 +482,14 @@ typedef uint8_t acacia_light3_d_error;
 typedef uint8_t acacia_light2_d_error;
 #define ACACIA_LIGHT2_D_ERROR_COLOR_OUT_OF_RANGE 0
 #define ACACIA_LIGHT2_D_ERROR_INTENSITY_OUT_OF_RANGE 1
-#define ACACIA_LIGHT2_D_ERROR_RADIUS_OUT_OF_RANGE 2
+#define ACACIA_LIGHT2_D_ERROR_RANGE_OUT_OF_RANGE 2
 #define ACACIA_LIGHT2_D_ERROR_FALLOFF_OUT_OF_RANGE 3
-#define ACACIA_LIGHT2_D_ERROR_DIRECTION_OUT_OF_RANGE 4
-#define ACACIA_LIGHT2_D_ERROR_DITHER_OUT_OF_RANGE 5
-#define ACACIA_LIGHT2_D_ERROR_SHAPE_OUT_OF_RANGE 6
-#define ACACIA_LIGHT2_D_ERROR_SHADOW_STRENGTH_OUT_OF_RANGE 7
-#define ACACIA_LIGHT2_D_ERROR_SHADOW_SOFTNESS_OUT_OF_RANGE 8
-#define ACACIA_LIGHT2_D_ERROR_SPOT_ANGLE_OUT_OF_RANGE 9
-#define ACACIA_LIGHT2_D_ERROR_INNER_ANGLE_EXCEEDS_OUTER 10
+#define ACACIA_LIGHT2_D_ERROR_DITHER_OUT_OF_RANGE 4
+#define ACACIA_LIGHT2_D_ERROR_SHAPE_OUT_OF_RANGE 5
+#define ACACIA_LIGHT2_D_ERROR_SHADOW_STRENGTH_OUT_OF_RANGE 6
+#define ACACIA_LIGHT2_D_ERROR_SHADOW_SOFTNESS_OUT_OF_RANGE 7
+#define ACACIA_LIGHT2_D_ERROR_SPOT_ANGLE_OUT_OF_RANGE 8
+#define ACACIA_LIGHT2_D_ERROR_INNER_ANGLE_EXCEEDS_OUTER 9
 
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
@@ -1117,8 +1116,6 @@ struct acacia_directional_light2_d {
     float color_g;
     float color_b;
     float intensity;
-    float direction_x;
-    float direction_y;
     uint32_t target_sort_layers[8];
 };
 
@@ -1180,7 +1177,6 @@ struct acacia_particle_system_status {
     float playback_time;
     uint8_t state;
     uint8_t emitting;
-    uint8_t alive;
 };
 
 struct acacia_terrain_physics {
@@ -2226,7 +2222,7 @@ struct acacia_point_light2_d {
     float color_g;
     float color_b;
     float intensity;
-    float radius;
+    float range;
     float falloff;
     float dither;
     uint32_t falloff_bands;
@@ -2242,7 +2238,7 @@ struct acacia_spot_light2_d {
     float color_g;
     float color_b;
     float intensity;
-    float radius;
+    float range;
     float falloff;
     float inner_angle;
     float outer_angle;
@@ -2561,7 +2557,7 @@ struct acacia_reflection_probe {
     float radius;
     float blend_distance;
     uint8_t box_projection;
-    int32_t importance;
+    int32_t priority;
     uint32_t culling_mask;
 };
 
@@ -2647,6 +2643,7 @@ struct acacia_camera3_d {
     float lens_aperture;
     float lens_focus_distance;
     float lens_blade_rotation;
+    float lens_blade_curvature;
     float shutter_time;
     float iso;
     int32_t priority;
@@ -3036,10 +3033,10 @@ struct acacia_transform2_d {
 
 struct acacia_camera2_d {
     float zoom;
-    float background_color_r;
-    float background_color_g;
-    float background_color_b;
-    float background_color_a;
+    float clear_color_r;
+    float clear_color_g;
+    float clear_color_b;
+    float clear_color_a;
     float viewport_x;
     float viewport_y;
     float viewport_width;

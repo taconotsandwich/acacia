@@ -25,25 +25,21 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
                 world.add_component(entity, camera);
             } else {
                 let projection = if kind == 0 {
-                    ProjectionType::Perspective { aspect: 2. }
+                    ProjectionType::Perspective
                 } else {
-                    ProjectionType::Orthographic {
-                        left: -3.,
-                        right: 5.,
-                        bottom: 2.,
-                        top: 6.,
-                    }
+                    ProjectionType::Orthographic
                 };
-                let lens = CameraLens {
-                    field_of_view: 1.,
-                    near_clip: 0.5,
-                    far_clip: 500.,
-                    ..CameraLens::default()
-                };
-                world.add_component(
-                    entity,
-                    Camera3D::default().with_projection_type(projection).with_lens(lens),
-                );
+                let lens = CameraLens::default()
+                    .with_field_of_view(1.)
+                    .with_near_clip(0.5)
+                    .with_far_clip(500.);
+                let camera = Camera3D::default()
+                    .with_projection_type(projection)
+                    .with_aspect(2.)
+                    .and_then(|camera| camera.with_orthographic_size(4.))
+                    .and_then(|camera| camera.with_lens(lens))
+                    .expect("the fixture camera is valid");
+                world.add_component(entity, camera);
             }
             (u64::from(entity.generation()) << 32) | u64::from(entity.index())
         })

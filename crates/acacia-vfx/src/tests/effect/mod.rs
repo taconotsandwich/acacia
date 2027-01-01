@@ -1,7 +1,7 @@
 use super::*;
+use crate::parameters::{ParameterDecl, ParameterValue};
 
-use acacia_core::{AssetId, Color, Vector2Int, Vector3, Vector4};
-use acacia_value::Value;
+use acacia_core::{AssetId, Vector2Int, Vector3, Vector4};
 
 use crate::events::CollisionMode;
 use crate::sub_emitter::SubEmitterEvent;
@@ -20,8 +20,8 @@ fn decode_ok(text: &str) -> ParticleEffect {
 fn sample_effect() -> ParticleEffect {
     let mut effect = ParticleEffect {
         parameters: vec![
-            ParameterDecl::new("intensity", Value::from_f32(2.0)),
-            ParameterDecl::new("tint", Value::Color(Color::new(1.0, 0.5, 0.0, 1.0))),
+            ParameterDecl::new("intensity", ParameterValue::Float(2.0)),
+            ParameterDecl::new("tint", ParameterValue::Color(Vector4::new(1.0, 0.5, 0.0, 1.0))),
         ],
         lifecycle: LifecycleConfig {
             duration: Some(2.0),

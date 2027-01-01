@@ -1,13 +1,13 @@
-/// FFI-safe Camera2D layout. The 4-channel background color is flattened so
+/// FFI-safe Camera2D layout. The 4-channel clear color is flattened so
 /// the C# side can use a `Color` struct directly without unsafe-pointer math.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiCamera2D {
     pub zoom: f32,
-    pub background_color_r: f32,
-    pub background_color_g: f32,
-    pub background_color_b: f32,
-    pub background_color_a: f32,
+    pub clear_color_r: f32,
+    pub clear_color_g: f32,
+    pub clear_color_b: f32,
+    pub clear_color_a: f32,
     pub viewport_x: f32,
     pub viewport_y: f32,
     pub viewport_width: f32,
@@ -31,10 +31,10 @@ pub struct FfiCamera2D {
 const _: () = {
     assert!(core::mem::size_of::<FfiCamera2D>() == 128);
     assert!(core::mem::offset_of!(FfiCamera2D, zoom) == 0);
-    assert!(core::mem::offset_of!(FfiCamera2D, background_color_r) == 4);
-    assert!(core::mem::offset_of!(FfiCamera2D, background_color_g) == 8);
-    assert!(core::mem::offset_of!(FfiCamera2D, background_color_b) == 12);
-    assert!(core::mem::offset_of!(FfiCamera2D, background_color_a) == 16);
+    assert!(core::mem::offset_of!(FfiCamera2D, clear_color_r) == 4);
+    assert!(core::mem::offset_of!(FfiCamera2D, clear_color_g) == 8);
+    assert!(core::mem::offset_of!(FfiCamera2D, clear_color_b) == 12);
+    assert!(core::mem::offset_of!(FfiCamera2D, clear_color_a) == 16);
     assert!(core::mem::offset_of!(FfiCamera2D, viewport_x) == 20);
     assert!(core::mem::offset_of!(FfiCamera2D, viewport_y) == 24);
     assert!(core::mem::offset_of!(FfiCamera2D, viewport_width) == 28);

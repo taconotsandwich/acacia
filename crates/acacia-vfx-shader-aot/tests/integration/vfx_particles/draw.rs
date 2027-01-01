@@ -111,13 +111,15 @@ fn emit_particle(
             app.world
                 .get_component_mut::<CpuParticleSystem3D>(emitter)
                 .unwrap()
-                .emit_with(count, params);
+                .emit_with(count, params)
+                .unwrap();
         }
         _ => {
             app.world
                 .get_component_mut::<GpuParticleSystem3D>(emitter)
                 .unwrap()
-                .emit_with(count, params);
+                .emit_with(count, params)
+                .unwrap();
         }
     }
 }
@@ -176,7 +178,8 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
                 .with_velocity(Vector3::ZERO)
                 .with_size(2.0)
                 .with_color(Vector4::ONE),
-        );
+        )
+        .unwrap();
     for step in 0..3 {
         let pixels = step_draw(&mut app, &target, &gpu);
         let (edge, middle) = (pixel(&pixels, 1), pixel(&pixels, 32));

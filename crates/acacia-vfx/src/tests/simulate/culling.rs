@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 use acacia_binary::binary_value::encode as encode_binary_value;
+use crate::parameters::{ParameterDecl, ParameterValue};
 use acacia_core::AssetRef;
 use acacia_ecs::{IntoSystem, System, World};
 
@@ -170,9 +171,9 @@ fn gpu_effect_bound_radius_is_infinite_for_unbounded_effects() {
     }
 
     let mut bound_speed = ParticleEffect {
-        parameters: vec![crate::parameters::ParameterDecl::new(
+        parameters: vec![ParameterDecl::new(
             "s",
-            acacia_value::Value::from_f32(1.0),
+            ParameterValue::Float(1.0),
         )],
         ..Default::default()
     };

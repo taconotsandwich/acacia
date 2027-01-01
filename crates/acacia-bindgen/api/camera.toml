@@ -80,6 +80,7 @@ fields = [
     { name = "lens_aperture", type = "f32" },
     { name = "lens_focus_distance", type = "f32" },
     { name = "lens_blade_rotation", type = "f32" },
+    { name = "lens_blade_curvature", type = "f32" },
     { name = "shutter_time", type = "f32" },
     { name = "iso", type = "f32" },
     { name = "priority", type = "i32" },

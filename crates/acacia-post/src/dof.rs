@@ -10,8 +10,8 @@
 //!    circle of confusion in alpha.
 //! 2. `dof_gather` spreads each texel of `dof_half` over the shape of the
 //!    lens's aperture, as wide as its circle of confusion, into `dof_blur`.
-//!    A lens of three or more blades gives the shape as many straight
-//!    sides; one of fewer gives a round one.
+//!    Each blade gives the shape a side, from a straight one to an arc of
+//!    the circle through the corners as the blades' curvature goes to 1.
 //! 3. `dof_composite` blends `dof_blur` over the scene colour where it is out
 //!    of focus. It draws into the scene colour in place, so what the passes
 //!    after it draw there stays sharp.
@@ -30,7 +30,7 @@ use acacia_render::RenderPassEvent;
 use acacia_render::camera::CurrentRenderCamera;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::{RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId, engine::RhiRenderGraph};
-use acacia_render3d::Camera3D;
+use acacia_render3d::{Camera3D, ProjectionType};
 use acacia_rhi::TextureFormat;
 
 use crate::fullscreen::linear_sampler;
@@ -100,19 +100,18 @@ impl Default for AcaciaDepthOfFieldFeature {
 }
 
 /// The thin lens `camera` blurs its view with, or `None` when the camera is
-/// orthographic, its lens has no aperture or sensor, or `max_blur_radius`
-/// allows no blur.
+/// orthographic or `max_blur_radius` allows no blur.
 pub(crate) fn lens_params(camera: &Camera3D, max_blur_radius: f32) -> Option<DepthOfFieldParamsGpu> {
-    let lens = camera.lens();
-    let positive = |value: f32| value.is_finite() && value > 0.0;
-    if !positive(lens.aperture) || !positive(lens.sensor_height) || !positive(max_blur_radius) {
+    if camera.projection_type() != ProjectionType::Perspective || !max_blur_radius.is_finite() || max_blur_radius <= 0.0
+    {
         return None;
     }
+    let lens = camera.lens();
     // A point at distance z images as a disc whose diameter on the sensor is
     // A f |z - S| / (z (S - f)), for a focal length f, an aperture diameter
     // A = f / N and a focus distance S. Halved and over the sensor height,
     // that is the radius as a fraction of the view height.
-    let focal_length = camera.focal_length()? / 1000.0;
+    let focal_length = camera.focal_length() / 1000.0;
     let diameter = focal_length / lens.aperture;
     let focus_distance = lens.focus_distance.max(focal_length + MIN_FOCUS_GAP);
     let coc_scale = 0.5 * diameter * focal_length / (focus_distance - focal_length) / (lens.sensor_height / 1000.0);
@@ -120,34 +119,22 @@ pub(crate) fn lens_params(camera: &Camera3D, max_blur_radius: f32) -> Option<Dep
         coc_scale,
         focus_distance,
         max_radius: max_blur_radius,
-        near: camera.lens().near_clip,
-        far: camera.lens().far_clip,
-        blade_count: aperture_sides(lens.blade_count),
+        near: lens.near_clip,
+        far: lens.far_clip,
+        blade_count: lens.blade_count,
         blade_angle: gather_corner_angle(lens.blade_rotation),
-        _padding: 0.0,
+        blade_curvature: lens.blade_curvature,
     })
-}
-
-/// The sides of the aperture `blade_count` blades shape, or 0 for a round
-/// one when there are too few blades to close a polygon.
-fn aperture_sides(blade_count: u32) -> u32 {
-    if blade_count >= 3 { blade_count } else { 0 }
 }
 
 /// The angle, in radians in the texture the gather reads (whose y runs
 /// down), at which it reaches a corner of its shape. A highlight spreads
 /// into the aperture's shape, so the gather that collects it takes that
 /// shape turned half a turn: a highlight's corner points straight up at a
-/// blade rotation of 0 and turns anticlockwise by `blade_rotation` degrees,
-/// and the gather's points down and turns the same way. A rotation that is
-/// not finite counts as 0.
+/// blade rotation of 0 and turns anticlockwise by `blade_rotation`,
+/// and the gather's points down and turns the same way.
 fn gather_corner_angle(blade_rotation: f32) -> f32 {
-    let rotation = if blade_rotation.is_finite() {
-        blade_rotation.to_radians()
-    } else {
-        0.0
-    };
-    (FRAC_PI_2 - rotation).rem_euclid(TAU)
+    (FRAC_PI_2 - blade_rotation).rem_euclid(TAU)
 }
 
 /// The lens of the camera being rendered, when it is a 3D camera that draws

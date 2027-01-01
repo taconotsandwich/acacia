@@ -506,7 +506,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
             camera,
             Camera3D::default()
                 .with_clear_mode(CameraClearMode::SolidColor)
-                .with_clear_color([0.05, 0.05, 0.08, 1.0]),
+                .with_clear_color(acacia_core::Color::new(0.05, 0.05, 0.08, 1.0)),
         );
         let camera_rotation = Quat::from_rotation_y(std::f32::consts::PI);
         app.world.add_component(

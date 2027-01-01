@@ -44,35 +44,26 @@ public sealed partial class Camera2D : Component2D
             : throw new InvalidOperationException("Entity does not have a Camera2D component.");
     }
 
-    /// <summary>
-    /// Solid-color background the 2D pipeline clears the camera surface to
-    /// each frame. Components are linear RGBA in <c>[0,1]</c>.
-    /// </summary>
-    public Vector4 BackgroundColor
+    /// <summary>The color a solid clear fills the view with.</summary>
+    public Color ClearColor
     {
         get
         {
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
-                return new Vector4(
-                    data.BackgroundColorR,
-                    data.BackgroundColorG,
-                    data.BackgroundColorB,
-                    data.BackgroundColorA
-                );
+                return new Color(data.ClearColorR, data.ClearColorG, data.ClearColorB, data.ClearColorA);
             }
         }
         set
         {
-            RuntimeReferenceGuards.RequireFiniteUnitColor(value, nameof(value));
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
-                data.BackgroundColorR = value.X;
-                data.BackgroundColorG = value.Y;
-                data.BackgroundColorB = value.Z;
-                data.BackgroundColorA = value.W;
+                data.ClearColorR = value.R;
+                data.ClearColorG = value.G;
+                data.ClearColorB = value.B;
+                data.ClearColorA = value.A;
                 WriteNativeCamera(data);
             }
         }

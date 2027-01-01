@@ -13,7 +13,7 @@ fn vec2_approx_eq(a: Vec2, b: Vec2) -> bool {
 fn default_camera2d_matches_spec() {
     let c = Camera2D::default();
     assert_eq!(c.zoom, 1.0);
-    assert_eq!(c.background_color, [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(c.clear_color, acacia_core::Color::BLACK);
     assert_eq!(c.priority, 0);
 }
 

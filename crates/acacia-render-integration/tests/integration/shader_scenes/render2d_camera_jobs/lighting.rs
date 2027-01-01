@@ -171,13 +171,8 @@ fn middle_of_each_light(gpu: &GpuDevice, format: TextureFormat, color: Color) ->
             .add_component(light, AmbientLight::default().with_color(color).unwrap());
     });
     let directional = render_lit_by(&|app, light| {
-        app.world.add_component(
-            light,
-            DirectionalLight2D::default()
-                .with_direction(Vector2::UNIT_X)
-                .and_then(|light| light.with_color(color))
-                .unwrap(),
-        );
+        app.world
+            .add_component(light, DirectionalLight2D::default().with_color(color).unwrap());
     });
     // Far wider than the distance of a pixel's middle from the light, which
     // hangs one unit over the sprite and half a pixel off that middle.
@@ -185,7 +180,7 @@ fn middle_of_each_light(gpu: &GpuDevice, format: TextureFormat, color: Color) ->
         app.world.add_component(
             light,
             PointLight2D::default()
-                .with_radius(1.0e4)
+                .with_range(1.0e4)
                 .and_then(|light| light.with_color(color))
                 .unwrap(),
         );
@@ -265,7 +260,7 @@ fn a_lit_camera2d_lights_only_its_viewport_and_places_its_lights_there() {
         // Lights world x in [-16, 0], centred on the window column 40.
         let light = app.world.spawn();
         app.world
-            .add_component(light, PointLight2D::default().with_radius(8.0).unwrap());
+            .add_component(light, PointLight2D::default().with_range(8.0).unwrap());
         app.world.add_component(
             light,
             acacia_ecs::Transform2D::identity()
@@ -304,13 +299,8 @@ fn a_lit_camera2d_lights_its_tiles_as_its_sprites() {
             .add_component(ambient, AmbientLight::default().with_intensity(0.5).unwrap());
         // Lights a flat surface by the cosine of its 45 degrees to it.
         let directional = app.world.spawn();
-        app.world.add_component(
-            directional,
-            DirectionalLight2D::default()
-                .with_direction(Vector2::UNIT_X)
-                .and_then(|light| light.with_intensity(0.5))
-                .unwrap(),
-        );
+        app.world
+            .add_component(directional, DirectionalLight2D::default().with_intensity(0.5).unwrap());
         app.world.add_component(directional, WorldTransform2D::default());
 
         let pixels = render(&mut app, &gpu, output);
@@ -355,7 +345,7 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
                 light,
                 PointLight2D::default()
                     .with_color(color)
-                    .and_then(|light| light.with_radius(8.0))
+                    .and_then(|light| light.with_range(8.0))
                     .unwrap(),
             );
             app.world.add_component(light, transform);
@@ -876,7 +866,7 @@ fn moving_2d_point_light_updates_its_rendered_shadow_on_the_same_frame() {
     app.world.add_component(
         light,
         PointLight2D::default()
-            .with_radius(64.0)
+            .with_range(64.0)
             .and_then(|l| l.with_intensity(4.0))
             .unwrap(),
     );

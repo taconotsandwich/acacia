@@ -71,8 +71,8 @@ fn encode_shadow_bias(bias: Option<ShadowBias>) -> (u8, f32, f32, f32) {
 fn encode_bake_mode(mode: LightBakeMode) -> FfiLightBakeMode {
     match mode {
         LightBakeMode::Realtime => FfiLightBakeMode::REALTIME,
-        LightBakeMode::Mixed => FfiLightBakeMode::MIXED,
         LightBakeMode::Baked => FfiLightBakeMode::BAKED,
+        _ => FfiLightBakeMode::MIXED,
     }
 }
 
@@ -146,9 +146,9 @@ pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLi
         casts_shadows: u8::from(light.casts_shadows()),
         contact_shadows: u8::from(light.contact_shadows()),
         atmosphere_light: match light.atmosphere_light() {
-            AtmosphereLight::None => FfiAtmosphereLight::NONE,
             AtmosphereLight::Primary => FfiAtmosphereLight::PRIMARY,
             AtmosphereLight::Secondary => FfiAtmosphereLight::SECONDARY,
+            _ => FfiAtmosphereLight::NONE,
         },
         use_color_temperature: u8::from(light.use_color_temperature()),
         has_shadow_bias,

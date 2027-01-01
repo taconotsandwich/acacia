@@ -67,12 +67,13 @@ fn box_pixel_authored(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool, a
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .set_exposure(ExposureSettings {
-            mode: Some(acacia_render::camera::ExposureMode::Fixed),
-            ev100: -5.0,
-            compensation: 0.0,
-            ..ExposureSettings::default()
-        });
+        .set_exposure(
+            ExposureSettings::default()
+                .with_mode(Some(acacia_render::camera::ExposureMode::Fixed))
+                .with_ev100(-5.0)
+                .with_compensation(0.0),
+        )
+        .unwrap();
     if decal {
         let material = MaterialId(AssetId::new());
         app.world

@@ -37,11 +37,8 @@ fn an_automatic_camera_adapts_to_the_newest_luminance_of_its_views() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     let camera = world.spawn();
-    let settings = ExposureSettings {
-        mode: Some(ExposureMode::Automatic),
-        ..ExposureSettings::default()
-    };
-    world.add_component(camera, Camera3D::default().with_exposure(settings));
+    let settings = ExposureSettings::default().with_mode(Some(ExposureMode::Automatic));
+    world.add_component(camera, Camera3D::default().with_exposure(settings).unwrap());
     let lit_bin = |bin: usize| {
         let mut bins = [0; 256];
         bins[bin] = 10;

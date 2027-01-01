@@ -11,6 +11,7 @@ struct ShadowUniforms {
     split_depths:       vec4<f32>,
     cascade_count:      u32,
     local_shadow_count: u32,
+    // 0 = Pcf, 1 = Hard, 2 = Pcss.
     filter_mode:        u32,
     // 1 = directional cascades live in `shadow_cascades` (one per array layer,
     // multiview path); 0 = cascades are tiled into `shadow_atlas` (fallback).

@@ -282,7 +282,7 @@ impl AcaciaSpritesFeature {
         let mut fill = None;
         let clears_output = match job {
             Some(job) if camera2d_clears_color(&job.camera) => {
-                let background = job.camera.background_color;
+                let background = job.camera.clear_color;
                 if layer_target.lit {
                     graph.set_clear_color(camera2d_clear_color(
                         background,
@@ -309,7 +309,7 @@ impl AcaciaSpritesFeature {
                 if let Some(Render2DView::Camera2D(camera)) = view {
                     let clears = camera2d_clears_color(&camera.camera);
                     if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && clears {
-                        let background = camera.camera.background_color;
+                        let background = camera.camera.clear_color;
                         graph.set_clear_color(camera2d_clear_color(
                             background,
                             layer_target.format,

@@ -120,7 +120,7 @@ fn shadow_settings_left_unset_take_their_quality_default() {
         ("depth_bias", Value::Float(0.25)),
         ("slope_bias", Value::Float(2.0)),
         ("normal_bias", Value::Float(0.5)),
-        ("filter", Value::Integer(0)),
+        ("filter", Value::Integer(1)),
         ("cascade_split_lambda", Value::Float(0.75)),
     ]);
     assert_eq!(set.atlas_size, 512);

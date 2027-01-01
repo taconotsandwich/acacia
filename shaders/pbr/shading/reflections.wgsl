@@ -44,11 +44,11 @@ fn reflection_radiance(world_position: vec3<f32>, direction: vec3<f32>, lod: f32
     var remaining = 1.0;
     var weighted = vec3<f32>(0.0);
     var total_weight = 0.0;
-    var importance = 0;
+    var priority = 0;
     for (var item = 0u; item < list.count; item++) {
         let index = light_list_light(list, item);
         let probe = reflection_probes.probes[index];
-        if item > 0u && probe.metadata.w != importance {
+        if item > 0u && probe.metadata.w != priority {
             if total_weight > 0.0 {
                 let contribution = remaining * min(total_weight, 1.0);
                 result += weighted * (contribution / total_weight);
@@ -57,7 +57,7 @@ fn reflection_radiance(world_position: vec3<f32>, direction: vec3<f32>, lod: f32
             weighted = vec3<f32>(0.0);
             total_weight = 0.0;
         }
-        importance = probe.metadata.w;
+        priority = probe.metadata.w;
         let local_position = probe_local_position(probe, world_position);
         let weight = probe_weight(probe, local_position);
         if weight > 0.0 && remaining > 0.0 {

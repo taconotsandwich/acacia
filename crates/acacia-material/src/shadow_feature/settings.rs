@@ -44,7 +44,7 @@ static SETTINGS_SCHEMA: LazyLock<Arc<SettingSchema>> = LazyLock::new(|| {
             f32_field("depth_bias", 0.005, Some(0.0), None),
             f32_field("slope_bias", 1.5, Some(0.0), None),
             f32_field("normal_bias", 0.02, Some(0.0), None),
-            enum_field("filter", 1, &["Hard", "Pcf", "Pcss"]),
+            enum_field("filter", 0, &["Pcf", "Hard", "Pcss"]),
             f32_field("cascade_split_lambda", 0.5, Some(0.0), Some(1.0)),
             enum_field("quality", 1, &["Low", "Medium", "High", "Ultra"]),
         ],
@@ -103,7 +103,7 @@ pub(crate) fn shadow_config(settings: &SettingBlock) -> Result<ShadowConfig, Fea
     };
     let filter = if set("filter") {
         match setting_enum(settings, "filter")? {
-            0 => ShadowFilter::Hard,
+            1 => ShadowFilter::Hard,
             2 => ShadowFilter::Pcss,
             _ => ShadowFilter::Pcf,
         }
@@ -130,9 +130,9 @@ fn quality_defaults(quality: ShadowQuality) -> ShadowConfig {
     };
     let (cascade_count, atlas_size, max_distance) = match quality {
         ShadowQuality::Low => (1, 1024, 250.0),
-        ShadowQuality::Medium => (config.cascade_count, config.atlas_size, config.max_distance),
         ShadowQuality::High => (3, 4096, 1500.0),
         ShadowQuality::Ultra => (4, 8192, 2500.0),
+        _ => (config.cascade_count, config.atlas_size, config.max_distance),
     };
     config.cascade_count = cascade_count;
     config.atlas_size = atlas_size;
@@ -285,13 +285,7 @@ fn options_settings(world: &World) -> Table {
         return settings;
     };
     if let Some(quality) = shadows.quality() {
-        let index = match quality {
-            ShadowQuality::Low => 0,
-            ShadowQuality::Medium => 1,
-            ShadowQuality::High => 2,
-            ShadowQuality::Ultra => 3,
-        };
-        settings.insert("quality".to_owned(), Value::Integer(index));
+        settings.insert("quality".to_owned(), Value::Integer(quality as i64));
     }
     if let Some(atlas_size) = shadows.atlas_size() {
         settings.insert("atlas_size".to_owned(), Value::Integer(atlas_size.into()));
@@ -300,12 +294,7 @@ fn options_settings(world: &World) -> Table {
         settings.insert("cascade_count".to_owned(), Value::Integer(cascade_count.into()));
     }
     if let Some(filter) = shadows.filter() {
-        let index = match filter {
-            ShadowFilter::Hard => 0,
-            ShadowFilter::Pcss => 2,
-            _ => 1,
-        };
-        settings.insert("filter".to_owned(), Value::Integer(index));
+        settings.insert("filter".to_owned(), Value::Integer(filter as i64));
     }
     settings
 }

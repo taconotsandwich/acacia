@@ -124,8 +124,8 @@ pub fn square_and_background(packages: &[&str]) -> Option<([u8; 4], [u8; 4])> {
         .find_map(|node| node.components.get_mut("Camera2D"))
         .unwrap();
     *camera = toml::from_str(
-        "Zoom = 1.0\nBackgroundR = 0.0\nBackgroundG = 1.0\nBackgroundB = 0.0\n\
-         BackgroundA = 1.0\nPriority = 0",
+        "Zoom = 1.0\nClearColorR = 0.0\nClearColorG = 1.0\nClearColorB = 0.0\n\
+         ClearColorA = 1.0\nPriority = 0",
     )
     .unwrap();
     renderer.set_world(&world).unwrap();
@@ -160,7 +160,7 @@ pub fn no_post_scene() -> Option<(tempfile::TempDir, ViewportRenderer, NodeFile)
         .iter_mut()
         .find_map(|node| node.components.get_mut("Camera2D"))
         .unwrap() = toml::from_str(
-        "Zoom = 1.0\nBackgroundR = 0.0\nBackgroundG = 0.0\nBackgroundB = 1.0\nBackgroundA = 1.0\nPriority = 0",
+        "Zoom = 1.0\nClearColorR = 0.0\nClearColorG = 0.0\nClearColorB = 1.0\nClearColorA = 1.0\nPriority = 0",
     )
     .unwrap();
     renderer.set_world(&world).unwrap();

@@ -46,17 +46,6 @@ macro_rules! define_particle_events {
 
         impl Event for $death {}
 
-        impl $death {
-            pub fn new(emitter: Entity, position: $vec, velocity: $vec, lifetime: f32) -> Self {
-                Self {
-                    emitter,
-                    position,
-                    velocity,
-                    lifetime,
-                }
-            }
-        }
-
         /// A world-space contact captured by a particle system.
         #[derive(Debug, Clone, Copy, PartialEq)]
         #[non_exhaustive]
@@ -69,17 +58,6 @@ macro_rules! define_particle_events {
 
         impl Event for $collision {}
 
-        impl $collision {
-            pub fn new(emitter: Entity, position: $vec, normal: $vec, collided_node: Option<Entity>) -> Self {
-                Self {
-                    emitter,
-                    position,
-                    normal,
-                    collided_node,
-                }
-            }
-        }
-
         #[doc = concat!("A ", $dim, " emitter whose emission and last particle have finished.")]
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         #[non_exhaustive]
@@ -88,12 +66,6 @@ macro_rules! define_particle_events {
         }
 
         impl Event for $finished {}
-
-        impl $finished {
-            pub fn new(emitter: Entity) -> Self {
-                Self { emitter }
-            }
-        }
 
         #[derive(Debug, Clone)]
         pub struct $events;
@@ -104,12 +76,12 @@ macro_rules! define_particle_events {
             type Finished = $finished;
 
             fn death(position: acacia_core::Vector3, velocity: acacia_core::Vector3, lifetime: f32) -> Self::Death {
-                $death::new(
-                    Entity::PLACEHOLDER,
-                    <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
-                    <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(velocity),
+                $death {
+                    emitter: Entity::PLACEHOLDER,
+                    position: <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
+                    velocity: <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(velocity),
                     lifetime,
-                )
+                }
             }
 
             fn collision(
@@ -117,12 +89,12 @@ macro_rules! define_particle_events {
                 normal: acacia_core::Vector3,
                 collided: Option<Entity>,
             ) -> Self::Collision {
-                $collision::new(
-                    Entity::PLACEHOLDER,
-                    <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
-                    <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(normal),
-                    collided,
-                )
+                $collision {
+                    emitter: Entity::PLACEHOLDER,
+                    position: <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
+                    normal: <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(normal),
+                    collided_node: collided,
+                }
             }
 
             fn death_vectors(event: &Self::Death) -> (acacia_core::Vector3, acacia_core::Vector3) {
@@ -156,7 +128,7 @@ macro_rules! define_particle_events {
             }
 
             fn finished(emitter: Entity, _: $crate::ParticleDimension) -> Self::Finished {
-                $finished::new(emitter)
+                $finished { emitter }
             }
         }
     };

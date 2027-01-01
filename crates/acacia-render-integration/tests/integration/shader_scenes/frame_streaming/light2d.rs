@@ -41,7 +41,7 @@ fn spawn_light(app: &mut App, x: f32) -> acacia_ecs::Entity {
         light,
         PointLight2D::default()
             .with_intensity(50.0)
-            .and_then(|light| light.with_radius(24.0))
+            .and_then(|light| light.with_range(24.0))
             .unwrap(),
     );
     app.world.add_component(

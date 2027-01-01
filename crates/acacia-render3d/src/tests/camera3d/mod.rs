@@ -5,13 +5,14 @@ use glam::Vec4;
 
 fn default_camera() -> Camera3D {
     Camera3D {
-        projection_type: ProjectionType::Perspective { aspect: 1.0 },
-        lens: CameraLens {
-            field_of_view: std::f32::consts::FRAC_PI_2,
-            near_clip: 0.1,
-            far_clip: 100.0,
-            ..CameraLens::default()
+        projection: Projection {
+            aspect: 1.0,
+            ..Projection::default()
         },
+        lens: CameraLens::default()
+            .with_field_of_view(std::f32::consts::FRAC_PI_2)
+            .with_near_clip(0.1)
+            .with_far_clip(100.0),
         ..Default::default()
     }
 }
@@ -73,17 +74,12 @@ fn perspective_projection_keeps_ndc_y_up() {
 #[test]
 fn orthographic_projection_matrix_is_finite() {
     let cam = Camera3D {
-        projection_type: ProjectionType::Orthographic {
-            left: -10.0,
-            right: 10.0,
-            bottom: -10.0,
-            top: 10.0,
+        projection: Projection {
+            projection_type: ProjectionType::Orthographic,
+            aspect: 1.0,
+            orthographic_size: 20.0,
         },
-        lens: CameraLens {
-            near_clip: 0.1,
-            far_clip: 100.0,
-            ..CameraLens::default()
-        },
+        lens: CameraLens::default().with_near_clip(0.1).with_far_clip(100.0),
         ..Default::default()
     };
     let proj = cam.projection_matrix().to_glam();
@@ -118,20 +114,15 @@ fn view_matrix_at_origin_looking_pos_z() {
 /// perspective camera.
 #[test]
 fn both_projections_clip_at_the_lens_planes() {
-    let orthographic = ProjectionType::Orthographic {
-        left: -1.0,
-        right: 1.0,
-        bottom: -1.0,
-        top: 1.0,
-    };
-    for projection in [ProjectionType::Perspective { aspect: 1.0 }, orthographic] {
+    for projection_type in [ProjectionType::Perspective, ProjectionType::Orthographic] {
+        let projection = Projection {
+            projection_type,
+            aspect: 1.0,
+            orthographic_size: 2.0,
+        };
         let cam = Camera3D {
-            projection_type: projection,
-            lens: CameraLens {
-                near_clip: 0.5,
-                far_clip: 50.0,
-                ..CameraLens::default()
-            },
+            projection,
+            lens: CameraLens::default().with_near_clip(0.5).with_far_clip(50.0),
             ..Default::default()
         };
         let proj = cam.projection_matrix().to_glam();
@@ -149,12 +140,97 @@ fn both_projections_clip_at_the_lens_planes() {
         let mut wide = cam.clone();
         wide.lens.field_of_view = 2.0;
         let framed = wide.projection_matrix().to_glam() != proj;
-        assert_eq!(
-            framed,
-            matches!(projection, ProjectionType::Perspective { .. }),
-            "{projection:?}"
-        );
+        assert_eq!(framed, projection_type == ProjectionType::Perspective, "{projection:?}");
     }
+}
+
+/// The aspect and the orthographic size outlive a switch of the projection
+/// type, and frame the orthographic view volume.
+#[test]
+fn switching_the_projection_type_keeps_the_aspect_and_the_orthographic_size() {
+    let mut camera = Camera3D::default()
+        .with_aspect(2.0)
+        .unwrap()
+        .with_orthographic_size(8.0)
+        .unwrap();
+    camera.set_projection_type(ProjectionType::Orthographic);
+    assert_eq!([camera.aspect(), camera.orthographic_size()], [2.0, 8.0]);
+    let corner = camera.projection_matrix().to_glam() * Vec4::new(8.0, 4.0, -1.0, 1.0);
+    assert!((corner.x.abs() - 1.0).abs() < 1e-6 && (corner.y.abs() - 1.0).abs() < 1e-6);
+
+    camera.set_projection_type(ProjectionType::Perspective);
+    assert_eq!([camera.aspect(), camera.orthographic_size()], [2.0, 8.0]);
+}
+
+#[test]
+fn the_setters_refuse_what_no_camera_can_draw_with() {
+    let mut camera = Camera3D::default();
+    let untouched = camera.clone();
+    for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        assert_eq!(camera.set_aspect(bad), Err(Camera3DError::AspectOutOfRange));
+        assert_eq!(
+            camera.set_orthographic_size(bad),
+            Err(Camera3DError::OrthographicSizeOutOfRange)
+        );
+        assert_eq!(camera.set_shutter_time(bad), Err(Camera3DError::ShutterTimeOutOfRange));
+        assert_eq!(camera.set_iso(bad), Err(Camera3DError::IsoOutOfRange));
+        assert_eq!(camera.set_focal_length(bad), Err(Camera3DError::FocalLengthOutOfRange));
+    }
+    let lens = CameraLens::default();
+    for (lens, error) in [
+        (lens.with_field_of_view(0.0), Camera3DError::FieldOfViewOutOfRange),
+        (
+            lens.with_field_of_view(std::f32::consts::PI),
+            Camera3DError::FieldOfViewOutOfRange,
+        ),
+        (lens.with_near_clip(0.0), Camera3DError::ClipPlanesOutOfRange),
+        (
+            lens.with_near_clip(5.0).with_far_clip(5.0),
+            Camera3DError::ClipPlanesOutOfRange,
+        ),
+        (lens.with_sensor_height(0.0), Camera3DError::SensorHeightOutOfRange),
+        (lens.with_aperture(0.0), Camera3DError::ApertureOutOfRange),
+        (lens.with_focus_distance(0.0), Camera3DError::FocusDistanceOutOfRange),
+        (lens.with_blade_count(2), Camera3DError::BladeCountOutOfRange),
+        (
+            lens.with_blade_rotation(f32::NAN),
+            Camera3DError::BladeRotationOutOfRange,
+        ),
+        (lens.with_blade_curvature(-0.1), Camera3DError::BladeCurvatureOutOfRange),
+        (lens.with_blade_curvature(1.1), Camera3DError::BladeCurvatureOutOfRange),
+    ] {
+        assert_eq!(camera.set_lens(lens), Err(error));
+    }
+    let exposure = crate::ExposureSettings::default();
+    for (exposure, error) in [
+        (exposure.with_ev100(f32::NAN), Camera3DError::ExposureValueOutOfRange),
+        (
+            exposure.with_compensation(f32::INFINITY),
+            Camera3DError::ExposureValueOutOfRange,
+        ),
+        (
+            exposure.with_dark_to_light_speed(-1.0),
+            Camera3DError::ExposureSpeedOutOfRange,
+        ),
+        (
+            exposure.with_light_to_dark_speed(f32::NAN),
+            Camera3DError::ExposureSpeedOutOfRange,
+        ),
+        (
+            exposure.with_low_percent(-1.0),
+            Camera3DError::ExposurePercentOutOfRange,
+        ),
+        (
+            exposure.with_high_percent(101.0),
+            Camera3DError::ExposurePercentOutOfRange,
+        ),
+    ] {
+        assert_eq!(camera.set_exposure(exposure), Err(error));
+    }
+    assert_eq!(format!("{camera:?}"), format!("{untouched:?}"));
+    camera
+        .set_lens(lens.with_blade_count(3).with_blade_curvature(1.0))
+        .unwrap();
 }
 
 /// A tween on the field of view claims the four bytes of the lens's field
@@ -166,8 +242,8 @@ fn the_lens_field_of_view_offset_addresses_the_lens_field_of_view() {
         offset,
         core::mem::offset_of!(Camera3D, lens) + core::mem::offset_of!(CameraLens, field_of_view)
     );
-    let projection = core::mem::offset_of!(Camera3D, projection_type);
-    assert!(offset + size_of::<f32>() <= projection || offset >= projection + size_of::<ProjectionType>());
+    let projection = core::mem::offset_of!(Camera3D, projection);
+    assert!(offset + size_of::<f32>() <= projection || offset >= projection + size_of::<Projection>());
 }
 
 #[test]
@@ -217,21 +293,18 @@ fn frustum_rejects_sphere_beyond_far() {
 
 #[test]
 fn camera3d_frustum_clips_at_exact_near_and_far_planes_for_both_projections() {
-    let orthographic = ProjectionType::Orthographic {
-        left: -4.0,
-        right: 4.0,
-        bottom: -4.0,
-        top: 4.0,
-    };
-    for projection in [ProjectionType::Perspective { aspect: 1.0 }, orthographic] {
+    for projection_type in [ProjectionType::Perspective, ProjectionType::Orthographic] {
+        let projection = Projection {
+            projection_type,
+            aspect: 1.0,
+            orthographic_size: 8.0,
+        };
         let cam = Camera3D {
-            projection_type: projection,
-            lens: CameraLens {
-                field_of_view: std::f32::consts::FRAC_PI_2,
-                near_clip: 2.0,
-                far_clip: 20.0,
-                ..CameraLens::default()
-            },
+            projection,
+            lens: CameraLens::default()
+                .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                .with_near_clip(2.0)
+                .with_far_clip(20.0),
             ..Default::default()
         };
         let frustum = cam.frustum(&identity_transform());
@@ -271,13 +344,14 @@ fn projection_matches_glam_reference() {
     let near = 0.1;
     let far = 500.0;
     let cam = Camera3D {
-        projection_type: ProjectionType::Perspective { aspect },
-        lens: CameraLens {
-            field_of_view: fov_y,
-            near_clip: near,
-            far_clip: far,
-            ..CameraLens::default()
+        projection: Projection {
+            aspect,
+            ..Projection::default()
         },
+        lens: CameraLens::default()
+            .with_field_of_view(fov_y)
+            .with_near_clip(near)
+            .with_far_clip(far),
         ..Default::default()
     };
     let expected = perspective(fov_y, aspect, near, far);
@@ -296,7 +370,7 @@ fn projection_matches_glam_reference() {
 fn default_camera_output_metadata_is_full_target() {
     let cam = Camera3D::default();
     assert_eq!(cam.clear_mode, CameraClearMode::Sky);
-    assert_eq!(cam.clear_color, [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(cam.clear_color, acacia_core::Color::BLACK);
     assert_eq!(cam.viewport, CameraViewport::FULL);
     assert_eq!(cam.culling_mask, u32::MAX);
     assert_eq!(cam.target_texture, acacia_core::TextureRef::nil());

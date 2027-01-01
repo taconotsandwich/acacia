@@ -22,7 +22,6 @@ native-scripts = ["dep:acacia-script-host"]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
-acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }

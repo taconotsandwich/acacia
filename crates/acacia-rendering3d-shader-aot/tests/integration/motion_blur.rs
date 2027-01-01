@@ -95,7 +95,8 @@ fn zero_amount_keeps_a_moving_edge_sharp_whatever_the_shutter_time() {
         .world
         .get_component_mut::<Camera3D>(view.camera)
         .unwrap()
-        .set_shutter_time(1.0);
+        .set_shutter_time(1.0)
+        .unwrap();
     view.move_cube(16.0);
     let moving = view.frame(&gpu);
     assert!(Pixel::Reddish.matches(pixel(&moving, 15)));
@@ -138,7 +139,8 @@ fn physical_shutter_setting_does_not_control_blur_amount() {
             .world
             .get_component_mut::<Camera3D>(view.camera)
             .unwrap()
-            .set_shutter_time(shutter_time);
+            .set_shutter_time(shutter_time)
+            .unwrap();
         view.frame(&gpu);
         view.move_cube(16.0);
         pixel(&view.frame(&gpu), 15)

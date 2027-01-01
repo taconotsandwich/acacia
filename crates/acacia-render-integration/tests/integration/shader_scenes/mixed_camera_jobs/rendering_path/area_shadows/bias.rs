@@ -357,7 +357,7 @@ fn area_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dista
                         .unwrap();
                     let mut exposure = cam.exposure();
                     exposure.ev100 = 0.0;
-                    cam.set_exposure(exposure);
+                    cam.set_exposure(exposure).unwrap();
                 }
                 // Keep ShadowConfig::default() biases untouched; vary only filter.
                 app.world.resource_mut::<ShadowConfig>().filter = filter;
@@ -531,7 +531,7 @@ fn area_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_filt
                             .unwrap();
                         let mut exposure = cam.exposure();
                         exposure.ev100 = 0.0;
-                        cam.set_exposure(exposure);
+                        cam.set_exposure(exposure).unwrap();
                     }
                     app.world.resource_mut::<ShadowConfig>().filter = filter;
 

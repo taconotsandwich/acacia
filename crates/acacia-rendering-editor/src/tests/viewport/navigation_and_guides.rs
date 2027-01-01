@@ -106,7 +106,7 @@ fn set_view_mode_keeps_2d_camera_active_until_switching_to_3d() {
             None
         }
         fn render_alone(&self, _world: &mut acacia_ecs::World, _alone: bool) {}
-        fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<[f32; 4]> {
+        fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<acacia_core::Color> {
             None
         }
         fn tone_mapped(&self, _world: &acacia_ecs::World) -> bool {
@@ -224,7 +224,7 @@ fn world_view_guides_2d_picking_bounds_and_trait_delegates() {
             None
         }
         fn render_alone(&self, _world: &mut acacia_ecs::World, _alone: bool) {}
-        fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<[f32; 4]> {
+        fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<acacia_core::Color> {
             None
         }
         fn tone_mapped(&self, _world: &acacia_ecs::World) -> bool {
@@ -349,7 +349,7 @@ impl acacia_editor_host::world_view::view2d::WorldView2d for CameraGuideView2d {
         None
     }
     fn render_alone(&self, _world: &mut acacia_ecs::World, _alone: bool) {}
-    fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<[f32; 4]> {
+    fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<acacia_core::Color> {
         None
     }
     fn tone_mapped(&self, _world: &acacia_ecs::World) -> bool {

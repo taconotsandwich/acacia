@@ -86,12 +86,13 @@ pub fn exercise(
         camera,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([0.0, 0.0, 0.0, 1.0])
-            .with_exposure(ExposureSettings {
-                mode: Some(ExposureMode::Fixed),
-                ev100: 0.0,
-                ..Default::default()
-            }),
+            .with_clear_color(acacia_core::Color::BLACK)
+            .with_exposure(
+                ExposureSettings::default()
+                    .with_mode(Some(ExposureMode::Fixed))
+                    .with_ev100(0.0),
+            )
+            .unwrap(),
     );
     app.world.add_component(camera, WorldTransform3D::default());
     let material = MaterialId(AssetId::new());

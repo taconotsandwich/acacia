@@ -8,9 +8,11 @@ namespace Acacia.Engine.Cameras2D;
 
 /// <summary>
 /// Resolves enabled <see cref="VirtualCamera2D"/> instances and writes the blended
-/// output to the Camera2D on this brain's entity.
+/// output to the Camera2D on this brain's entity. It runs in LateUpdate at execution order 1200, after
+/// <see cref="CameraFollow2D"/> and <see cref="CameraConfiner2D"/>.
 /// </summary>
 [Icon(EditorIcons.Camera)]
+[ExecutionOrder(CameraExecutionOrder.Brain)]
 public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
 {
     /// <summary>Default blend duration, in seconds.</summary>
@@ -135,8 +137,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         {
             Transform2D.SetWorldPose(new NodePose2D(state.Position, state.Rotation, Vector2.One));
             camera.Zoom = state.Zoom;
-            Color background = state.BackgroundColor;
-            camera.BackgroundColor = new Vector4(background.R, background.G, background.B, background.A);
+            camera.ClearColor = state.ClearColor;
         }
     }
 

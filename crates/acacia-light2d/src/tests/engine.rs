@@ -46,17 +46,17 @@ fn every_light_keeps_its_color_and_refuses_a_bad_intensity() {
 }
 
 #[test]
-fn a_point_light_needs_a_positive_radius_and_falloff() {
+fn a_point_light_needs_a_positive_range_and_falloff() {
     let start = PointLight2D::default();
     for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-        refuses(&start, Light2DError::RadiusOutOfRange, |light| light.set_radius(bad));
+        refuses(&start, Light2DError::RangeOutOfRange, |light| light.set_range(bad));
         refuses(&start, Light2DError::FalloffOutOfRange, |light| light.set_falloff(bad));
     }
     let light = start
-        .with_radius(0.01)
+        .with_range(0.01)
         .and_then(|light| light.with_falloff(0.5))
         .unwrap();
-    assert_eq!((light.radius(), light.falloff()), (0.01, 0.5));
+    assert_eq!((light.range(), light.falloff()), (0.01, 0.5));
 }
 
 #[test]
@@ -113,11 +113,11 @@ fn a_point_light_validates_shadow_parameters_and_toggles_casts_shadows() {
 }
 
 #[test]
-fn a_spot_light_validates_radius_falloff_angles_dither_and_shadows() {
+fn a_spot_light_validates_range_falloff_angles_dither_and_shadows() {
     let start = SpotLight2D::default();
     assert_eq!(
         (
-            start.radius(),
+            start.range(),
             start.falloff(),
             start.inner_angle(),
             start.outer_angle(),
@@ -131,7 +131,7 @@ fn a_spot_light_validates_radius_falloff_angles_dither_and_shadows() {
     );
 
     for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-        refuses(&start, Light2DError::RadiusOutOfRange, |light| light.set_radius(bad));
+        refuses(&start, Light2DError::RangeOutOfRange, |light| light.set_range(bad));
         refuses(&start, Light2DError::FalloffOutOfRange, |light| light.set_falloff(bad));
     }
     for bad in [
@@ -165,7 +165,7 @@ fn a_spot_light_validates_radius_falloff_angles_dither_and_shadows() {
     }
 
     let mut light = start.clone();
-    light.set_radius(12.0).unwrap();
+    light.set_range(12.0).unwrap();
     light.set_falloff(2.0).unwrap();
     light.set_outer_angle(std::f32::consts::PI).unwrap();
     light.set_inner_angle(std::f32::consts::PI).unwrap();
@@ -180,7 +180,7 @@ fn a_spot_light_validates_radius_falloff_angles_dither_and_shadows() {
     light.set_shadow_softness(0.75).unwrap();
 
     let built = start
-        .with_radius(12.0)
+        .with_range(12.0)
         .and_then(|l| l.with_falloff(2.0))
         .and_then(|l| l.with_outer_angle(1.0))
         .and_then(|l| l.with_inner_angle(0.4))
@@ -191,23 +191,6 @@ fn a_spot_light_validates_radius_falloff_angles_dither_and_shadows() {
         .and_then(|l| l.with_shadow_softness(0.75))
         .unwrap();
     assert_eq!(built, light);
-}
-
-#[test]
-fn a_directional_light_needs_a_direction_it_can_normalize() {
-    let start = DirectionalLight2D::default();
-    for bad in [
-        Vector2::ZERO,
-        Vector2::new(f32::MAX, f32::MAX),
-        Vector2::new(f32::NAN, 1.0),
-        Vector2::new(1.0, f32::INFINITY),
-    ] {
-        refuses(&start, Light2DError::DirectionOutOfRange, |light| {
-            light.set_direction(bad)
-        });
-    }
-    let light = start.with_direction(Vector2::new(1.0e-3, 0.0)).unwrap();
-    assert_eq!(light.direction(), Vector2::new(1.0e-3, 0.0));
 }
 
 #[test]

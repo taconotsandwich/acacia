@@ -189,7 +189,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         }
     });
     authored.sort_by_key(|(entity, _, _)| *entity);
-    candidates.sort_by_key(|(entity, probe, _)| (std::cmp::Reverse(probe.importance()), *entity));
+    candidates.sort_by_key(|(entity, probe, _)| (std::cmp::Reverse(probe.priority()), *entity));
     candidates.truncate(MAX_REFLECTION_PROBES);
     candidates.retain(|(_, probe, _)| probe.mode() == ReflectionProbeMode::Realtime);
     let invalid: Vec<_> = state

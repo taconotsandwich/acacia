@@ -153,8 +153,8 @@ fn rewrites_package_component_names_to_descriptor_ids() {
     let source = authored_node(
         "2d",
         "[node.transform_2d]\nposition = [0.0, 0.0]\nrotation = 0.0\nscale = [1.0, 1.0]\n",
-        "[node.components.Camera2D]\nZoom = 2.0\nBackgroundR = 0.1\nBackgroundG = 0.1\nBackgroundB = 0.1\n\
-         BackgroundA = 1.0\nPriority = 0\n",
+        "[node.components.Camera2D]\nZoom = 2.0\nClearColorR = 0.1\nClearColorG = 0.1\nClearColorB = 0.1\n\
+         ClearColorA = 1.0\nPriority = 0\n",
     );
     let packed = Imported::run(&source).packed_node();
 

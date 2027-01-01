@@ -3,7 +3,7 @@ use core::fmt;
 
 use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D, FfiSpotLight2D};
 use acacia_core::engine::{TextureRefWireError, asset_id_from_bytes, texture_ref_from_wire};
-use acacia_core::{Color, TextureRef, Vector2};
+use acacia_core::{Color, TextureRef};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, Light2DError, PointLight2D, SpotLight2D};
 use acacia_scripting_core::checked_write::{read_component_with, write_component_with_status};
@@ -76,7 +76,7 @@ fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, RecordError> {
     Ok(PointLight2D::default()
         .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
-        .with_radius(data.radius)?
+        .with_range(data.range)?
         .with_falloff(data.falloff)?
         .with_falloff_bands(data.falloff_bands)
         .with_dither(data.dither)?
@@ -94,7 +94,7 @@ pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
         color_g: color.g(),
         color_b: color.b(),
         intensity: light.intensity(),
-        radius: light.radius(),
+        range: light.range(),
         falloff: light.falloff(),
         dither: light.dither(),
         falloff_bands: light.falloff_bands(),
@@ -114,7 +114,7 @@ fn decode_spot(data: &FfiSpotLight2D) -> Result<SpotLight2D, RecordError> {
     Ok(SpotLight2D::default()
         .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
-        .with_radius(data.radius)?
+        .with_range(data.range)?
         .with_falloff(data.falloff)?
         .with_inner_angle(0.0)?
         .with_outer_angle(data.outer_angle)?
@@ -135,7 +135,7 @@ pub(crate) fn encode_spot(light: &SpotLight2D) -> FfiSpotLight2D {
         color_g: color.g(),
         color_b: color.b(),
         intensity: light.intensity(),
-        radius: light.radius(),
+        range: light.range(),
         falloff: light.falloff(),
         inner_angle: light.inner_angle(),
         outer_angle: light.outer_angle(),
@@ -153,20 +153,16 @@ fn decode_directional(data: &FfiDirectionalLight2D) -> Result<DirectionalLight2D
     Ok(DirectionalLight2D::default()
         .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
-        .with_direction(Vector2::new(data.direction_x, data.direction_y))?
         .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
 }
 
 pub(crate) fn encode_directional(light: &DirectionalLight2D) -> FfiDirectionalLight2D {
     let color = light.color();
-    let direction = light.direction();
     FfiDirectionalLight2D {
         color_r: color.r(),
         color_g: color.g(),
         color_b: color.b(),
         intensity: light.intensity(),
-        direction_x: direction.x,
-        direction_y: direction.y,
         target_sort_layers: acacia_light2d::engine::sort_layers_to_bitset(light.target_sort_layers()),
     }
 }

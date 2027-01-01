@@ -30,7 +30,7 @@ fn setup() -> (World, FfiEntity) {
     let entity = world.spawn();
     let cam = Camera2D::default()
         .with_zoom(1.0)
-        .with_background_color([0.1, 0.2, 0.3, 1.0])
+        .with_clear_color(acacia_core::Color::new(0.1, 0.2, 0.3, 1.0))
         .with_priority(2)
         .with_renderer(Some(asset(LIVE_RENDERER)));
     world.add_component(entity, cam);
@@ -40,10 +40,10 @@ fn setup() -> (World, FfiEntity) {
 fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
     FfiCamera2D {
         zoom,
-        background_color_r: 0.4,
-        background_color_g: 0.5,
-        background_color_b: 0.6,
-        background_color_a: 1.0,
+        clear_color_r: 0.4,
+        clear_color_g: 0.5,
+        clear_color_b: 0.6,
+        clear_color_a: 1.0,
         viewport_x: 0.0,
         viewport_y: 0.0,
         viewport_width: 1.0,
@@ -68,10 +68,10 @@ fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
 fn get_cam(entity: FfiEntity) -> FfiCamera2D {
     let mut out = FfiCamera2D {
         zoom: 0.0,
-        background_color_r: 0.0,
-        background_color_g: 0.0,
-        background_color_b: 0.0,
-        background_color_a: 0.0,
+        clear_color_r: 0.0,
+        clear_color_g: 0.0,
+        clear_color_b: 0.0,
+        clear_color_a: 0.0,
         viewport_x: 0.0,
         viewport_y: 0.0,
         viewport_width: 0.0,
@@ -115,7 +115,7 @@ fn camera_2d_set_rejects_invalid_ffi_values() {
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
         cam = camera(1.0, 0);
-        cam.background_color_a = f32::NAN;
+        cam.clear_color_a = f32::NAN;
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
         cam = camera(1.0, 0);
@@ -179,7 +179,7 @@ fn deferred_read_your_writes_camera_2d() {
         let read = get_cam(entity);
         assert_eq!(read.zoom, 3.5, "must read its own write");
         assert_eq!(read.priority, 7, "must read its own write");
-        assert_eq!(read.background_color_r, 0.4);
+        assert_eq!(read.clear_color_r, 0.4);
         assert_eq!(read.viewport_width, 1.0);
         assert_eq!(read.clear_mode, 1);
 
@@ -262,8 +262,8 @@ fn deferred_camera_2d_write_becomes_live_after_flush() {
     assert_eq!(after.zoom(), 4.25, "next phase must observe the flushed write");
     assert_eq!(after.priority(), 8, "next phase must observe the flushed write");
     assert_eq!(
-        after.background_color(),
-        [0.4, 0.5, 0.6, 1.0],
+        after.clear_color(),
+        acacia_core::Color::new(0.4, 0.5, 0.6, 1.0),
         "whole-component write replaces every field after flush"
     );
 }
@@ -345,10 +345,10 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeRenderTexture(0xfeed));
     let written = FfiCamera2D {
         zoom: 1.75,
-        background_color_r: 0.125,
-        background_color_g: 0.25,
-        background_color_b: 0.375,
-        background_color_a: 0.5,
+        clear_color_r: 0.125,
+        clear_color_g: 0.25,
+        clear_color_b: 0.375,
+        clear_color_a: 0.5,
         viewport_x: 0.125,
         viewport_y: 0.25,
         viewport_width: 0.5,
@@ -375,7 +375,7 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
     .expect("no world is bound");
     let expected = Camera2D::default()
         .with_zoom(1.75)
-        .with_background_color([0.125, 0.25, 0.375, 0.5])
+        .with_clear_color(acacia_core::Color::new(0.125, 0.25, 0.375, 0.5))
         .with_viewport(acacia_render::CameraViewport {
             x: 0.125,
             y: 0.25,

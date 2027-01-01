@@ -133,14 +133,17 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
         camera,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([1.0, 0.0, 0.0, 1.0])
-            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-            .with_lens(CameraLens {
-                field_of_view: FRAC_PI_3,
-                near_clip: 0.1,
-                far_clip: 1000.0,
-                ..CameraLens::default()
-            }),
+            .with_clear_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0))
+            .with_projection_type(ProjectionType::Perspective)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(FRAC_PI_3)
+                    .with_near_clip(0.1)
+                    .with_far_clip(1000.0),
+            )
+            .unwrap(),
     );
     app.world.add_component(camera, WorldTransform3D::default());
     app

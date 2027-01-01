@@ -15,7 +15,7 @@ public class CameraBlend2DTests
             Position = new Vector2(x, 0f),
             Rotation = 0f,
             Zoom = 1f,
-            BackgroundColor = Color.Black,
+            ClearColor = Color.Black,
         };
 
     [Fact]

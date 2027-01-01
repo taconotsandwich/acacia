@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use acacia_core::{AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
 #[cfg(feature = "render")]
-use acacia_core::{ClockId, Entity, TextureRef};
+use acacia_core::{ClockId, Color, Entity, TextureRef};
 #[cfg(feature = "render")]
 use acacia_gpu::GpuTextureId;
 #[cfg(feature = "render")]
@@ -256,8 +256,6 @@ pub const fn camera_2d_upscale_filter_raw(camera: &Camera2D) -> u8 {
 pub enum Camera2DWriteError {
     #[error("Camera2D zoom must be finite and greater than zero")]
     InvalidZoom,
-    #[error("{0} must be finite and in [0, 1]")]
-    InvalidColorChannel(&'static str),
     #[error("Camera2D viewport must be finite")]
     NonFiniteViewport,
     #[error("Camera2D viewport origin must be in [0, 1]")]
@@ -301,7 +299,7 @@ impl ValidatedCamera2D {
 #[allow(clippy::too_many_arguments)]
 pub fn check_camera_2d(
     zoom: f32,
-    background_color: [f32; 4],
+    clear_color: Color,
     viewport: [f32; 4],
     target_texture: TextureRef,
     zone_anchor: Option<Entity>,
@@ -319,16 +317,6 @@ pub fn check_camera_2d(
 ) -> Result<ValidatedCamera2D, Camera2DWriteError> {
     if !zoom.is_finite() || zoom <= 0.0 {
         return Err(Camera2DWriteError::InvalidZoom);
-    }
-    for (channel, name) in [
-        (background_color[0], "Camera2D background red"),
-        (background_color[1], "Camera2D background green"),
-        (background_color[2], "Camera2D background blue"),
-        (background_color[3], "Camera2D background alpha"),
-    ] {
-        if !channel.is_finite() || !(0.0..=1.0).contains(&channel) {
-            return Err(Camera2DWriteError::InvalidColorChannel(name));
-        }
     }
     if viewport.iter().any(|v| !v.is_finite()) {
         return Err(Camera2DWriteError::NonFiniteViewport);
@@ -368,7 +356,7 @@ pub fn check_camera_2d(
     let target_texture = check_camera_target_texture(target_texture)?;
     Ok(ValidatedCamera2D(Camera2D {
         zoom,
-        background_color,
+        clear_color,
         viewport,
         target_texture,
         culling_mask,

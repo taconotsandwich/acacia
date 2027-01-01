@@ -440,6 +440,7 @@ files = [
   "TagSettingsAsset.cs",
   "Node.Tags.cs",
   "ClockId.cs",
+  "Unset.cs",
   "ClockNameCodec.cs",
   "ClockState.cs",
   "Time.cs",
@@ -1190,6 +1191,7 @@ files = [
 requirements = [["acacia-cameras"]]
 files = [
   "Cameras/CameraChannel.cs",
+  "Cameras/CameraExecutionOrder.cs",
   "Cameras/CameraBlendCore.cs",
   "Cameras/CameraBrainCore.cs",
   "Cameras/CameraBrainResolver.cs",
@@ -1749,6 +1751,8 @@ files = [
   "Particles/ParticleSeedMode.cs",
   "Particles/ParticleStopBehavior.cs",
   "Particles/ParticleSystemState.cs",
+  "Particles/ParticleSystemError.cs",
+  "Particles/ParticleSystemException.cs",
   "Particles/EmitFlags.cs",
   "Particles/ParticleSystemNative.cs",
 ]
@@ -2102,6 +2106,8 @@ files = [
   "Lighting3D/DiscLight.cs",
   "Lighting3D/ShadowBias.cs",
   "Lighting3D/Shadows.cs",
+  "Lighting3D/ShadowsError.cs",
+  "Lighting3D/ShadowsException.cs",
   "Enablement/DiscLight.g.cs",
   "Rendering3D/DiffusionProfileAsset.cs",
   "Rendering3D/MaterialAsset.cs",

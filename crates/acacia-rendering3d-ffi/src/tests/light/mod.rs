@@ -355,10 +355,10 @@ fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
             ),
             (
                 FfiSpotLight3D {
-                    outer_angle: std::f32::consts::PI + 0.1,
+                    outer_angle: std::f32::consts::FRAC_PI_2 + 0.1,
                     ..spot_data
                 },
-                "spot light angles must be finite and in 0..=PI radians",
+                "spot light angles must be finite and in 0..=PI/2 radians",
             ),
             (
                 FfiSpotLight3D {

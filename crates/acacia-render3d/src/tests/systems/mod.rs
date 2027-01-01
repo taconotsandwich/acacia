@@ -7,19 +7,20 @@ use acacia_mesh::Mesh;
 use glam::{Quat, Vec3};
 
 use crate::camera_lens::CameraLens;
-use crate::camera3d::{Camera3D, ProjectionType};
+use crate::camera3d::{Camera3D, Projection};
 use crate::systems::server_mesh_handle;
 use crate::visibility::{VisibilityBitset3D, bounding_sphere};
 
 fn make_camera() -> Camera3D {
     Camera3D {
-        projection_type: ProjectionType::Perspective { aspect: 1.0 },
-        lens: CameraLens {
-            field_of_view: std::f32::consts::FRAC_PI_2,
-            near_clip: 0.1,
-            far_clip: 100.0,
-            ..CameraLens::default()
+        projection: Projection {
+            aspect: 1.0,
+            ..Projection::default()
         },
+        lens: CameraLens::default()
+            .with_field_of_view(std::f32::consts::FRAC_PI_2)
+            .with_near_clip(0.1)
+            .with_far_clip(100.0),
         ..Default::default()
     }
 }
@@ -145,13 +146,14 @@ fn cull_unloaded_mesh_skipped() {
 #[test]
 fn disabled_camera_not_selected() {
     let camera = Camera3D {
-        projection_type: ProjectionType::Perspective { aspect: 1.0 },
-        lens: CameraLens {
-            field_of_view: std::f32::consts::FRAC_PI_2,
-            near_clip: 0.1,
-            far_clip: 100.0,
-            ..CameraLens::default()
+        projection: Projection {
+            aspect: 1.0,
+            ..Projection::default()
         },
+        lens: CameraLens::default()
+            .with_field_of_view(std::f32::consts::FRAC_PI_2)
+            .with_near_clip(0.1)
+            .with_far_clip(100.0),
         priority: 0,
         ..Default::default()
     };

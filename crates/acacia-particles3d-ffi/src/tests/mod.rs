@@ -13,11 +13,11 @@ fn particle_system_is_not_a_renderer() {
         Some(true)
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_count(&world, entity, 7),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_count(&world, entity, 3),
         Some(0)
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_first(&world, entity, 7),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_first(&world, entity, 3),
         None
     );
 }
@@ -36,17 +36,17 @@ fn particle_system_base_finds_either_backend() {
         Some(true)
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_first(&world, entity, 9),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_first(&world, entity, 5),
         Some(66)
     );
 
     world.add_component(entity, acacia_particles3d::CpuParticleSystem3D::default());
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_count(&world, entity, 9),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_count(&world, entity, 5),
         Some(2)
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_first(&world, entity, 9),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_first(&world, entity, 5),
         Some(31)
     );
 }

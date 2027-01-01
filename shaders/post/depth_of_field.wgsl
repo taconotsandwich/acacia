@@ -19,12 +19,13 @@ struct DepthOfFieldParams {
     max_radius: f32,
     near: f32,
     far: f32,
-    // The aperture's straight sides, or 0 for a round aperture.
+    // The aperture's sides, three or more.
     blade_count: u32,
     // The angle in the texture, whose y runs down, at which the gather
     // reaches a corner of its shape.
     blade_angle: f32,
-    _padding: f32,
+    // How far the sides bulge from straight, 0, to a circle, 1.
+    blade_curvature: f32,
 };
 
 // The colour each pass reads: the scene for fs_setup, the half-resolution
@@ -70,17 +71,14 @@ fn fs_setup(in: FullscreenOutput) -> @location(0) vec4<f32> {
 }
 
 // How far the gather's shape reaches along `angle`, as a fraction of the
-// circle through its corners: all of it for a round aperture, and for one
-// of straight sides all of it at a corner and cos(pi / sides) midway
-// between two.
+// circle through its corners: all of it at a corner and, for straight
+// sides, cos(pi / sides) midway between two. The blades' curvature takes
+// each side from its straight line to the circle.
 fn aperture_reach(angle: f32) -> f32 {
-    if params.blade_count < 3u {
-        return 1.0;
-    }
     let sector = 2.0 * PI / f32(params.blade_count);
     let turn = angle - params.blade_angle;
     let within = turn - sector * floor(turn / sector) - 0.5 * sector;
-    return cos(0.5 * sector) / cos(within);
+    return mix(cos(0.5 * sector) / cos(within), 1.0, params.blade_curvature);
 }
 
 // Gather the half-resolution texels whose shapes cover this one, out to

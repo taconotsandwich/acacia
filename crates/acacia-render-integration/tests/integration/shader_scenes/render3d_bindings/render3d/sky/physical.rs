@@ -24,7 +24,7 @@ use acacia_shader_test_support::{loaded, shader_backend};
 const WIDTH: u32 = 128;
 const HEIGHT: u32 = 72;
 /// A magenta neither the sky nor the scene shows.
-const CLEAR: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
+const CLEAR: acacia_core::Color = acacia_core::Color::new(1.0, 0.0, 1.0, 1.0);
 /// A sunlit scene's exposure.
 const EV100: f32 = 14.0;
 /// The sun's disc, radians across (3 degrees), wide enough to cover a few pixels.
@@ -274,12 +274,13 @@ fn spawn_camera(world: &mut World) -> Mat4 {
     let camera = Camera3D::default()
         .with_clear_mode(CameraClearMode::Sky)
         .with_clear_color(CLEAR)
-        .with_exposure(ExposureSettings {
-            mode: Some(ExposureMode::Fixed),
-            ev100: EV100,
-            compensation: 0.0,
-            ..ExposureSettings::default()
-        });
+        .with_exposure(
+            ExposureSettings::default()
+                .with_mode(Some(ExposureMode::Fixed))
+                .with_ev100(EV100)
+                .with_compensation(0.0),
+        )
+        .unwrap();
     let transform = acacia_ecs::Transform3D::identity()
         .with_local_position(CAMERA.to_script())
         .with_local_rotation(Quat::from_rotation_x(PITCH.to_radians()).to_script())

@@ -58,37 +58,41 @@ impl SpotLight3D {
         Ok(self)
     }
 
+    /// The half-angle from the light's axis of the cone of full intensity, in
+    /// radians.
     pub fn inner_angle(&self) -> f32 {
         self.inner_angle
     }
 
-    /// Set the inner cone angle in radians. Refuses a value outside 0 to PI, or
-    /// above the outer angle.
+    /// Set the inner cone's half-angle from the light's axis, in radians.
+    /// Refuses a value outside 0 to PI/2, or above the outer angle.
     pub fn set_inner_angle(&mut self, inner_angle: f32) -> Result<(), Light3DError> {
         let inner_angle = engine::check_set_spot_light_3d_inner_angle(self, inner_angle)?;
         engine::apply_set_spot_light_3d_inner_angle(self, inner_angle);
         Ok(())
     }
 
-    /// This light with the given inner cone angle.
+    /// This light with the given inner half-angle.
     pub fn with_inner_angle(mut self, inner_angle: f32) -> Result<Self, Light3DError> {
         self.set_inner_angle(inner_angle)?;
         Ok(self)
     }
 
+    /// The half-angle from the light's axis at which the light fades to zero,
+    /// in radians.
     pub fn outer_angle(&self) -> f32 {
         self.outer_angle
     }
 
-    /// Set the outer cone angle in radians. Refuses a value outside 0 to PI, or
-    /// below the inner angle.
+    /// Set the outer cone's half-angle from the light's axis, in radians.
+    /// Refuses a value outside 0 to PI/2, or below the inner angle.
     pub fn set_outer_angle(&mut self, outer_angle: f32) -> Result<(), Light3DError> {
         let outer_angle = engine::check_set_spot_light_3d_outer_angle(self, outer_angle)?;
         engine::apply_set_spot_light_3d_outer_angle(self, outer_angle);
         Ok(())
     }
 
-    /// This light with the given outer cone angle.
+    /// This light with the given outer half-angle.
     pub fn with_outer_angle(mut self, outer_angle: f32) -> Result<Self, Light3DError> {
         self.set_outer_angle(outer_angle)?;
         Ok(self)

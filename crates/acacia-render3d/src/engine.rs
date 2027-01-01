@@ -8,7 +8,7 @@ use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 
 use crate::camera_lens::CameraLens;
-use crate::camera3d::Camera3D;
+use crate::camera3d::{Camera3D, Projection};
 use crate::components::{MeshFilter, MeshRenderer};
 use crate::environment_passes::CloudQuality;
 use crate::exposure::ExposureMetering;
@@ -175,9 +175,9 @@ pub const fn skinned_mesh_geometry_revision(renderer: &SkinnedMeshRenderer) -> u
     renderer.geometry_revision_internal()
 }
 
-/// Byte offset of `projection_type` within [`Camera3D`] for conflict tracking.
-pub const fn camera_3d_projection_type_offset() -> usize {
-    core::mem::offset_of!(Camera3D, projection_type)
+/// Byte offset of the orthographic size within [`Camera3D`] for conflict tracking.
+pub const fn camera_3d_orthographic_size_offset() -> usize {
+    core::mem::offset_of!(Camera3D, projection) + core::mem::offset_of!(Projection, orthographic_size)
 }
 
 /// Byte offset of the lens's `field_of_view` within [`Camera3D`] for conflict

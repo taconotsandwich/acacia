@@ -7,7 +7,7 @@ use acacia_core::Rect;
 use std::cell::RefCell;
 use std::collections::HashSet;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor::package::PreviewMarkers;
 use acacia_editor_theme::viewport::ViewportPalette;
@@ -34,7 +34,7 @@ pub enum ViewPose {
 #[derive(Clone, Copy, Debug)]
 pub struct EditorFrame3d {
     /// The color behind the world, in sRGB.
-    pub clear_color: [f32; 4],
+    pub clear_color: Color,
     /// Whether the editor's 2D view is active over the 3D world.
     pub view_2d_active: bool,
     /// Whether the 2D view draws tone mapped.
@@ -128,5 +128,5 @@ pub trait WorldView3d {
 /// entity, its first pose and the editor's clear color, in sRGB.
 pub struct WorldView3dProvider {
     pub package: &'static str,
-    pub create: fn(&mut acacia_app::App, Entity, ViewPose, [f32; 4]) -> Box<dyn WorldView3d>,
+    pub create: fn(&mut acacia_app::App, Entity, ViewPose, Color) -> Box<dyn WorldView3d>,
 }

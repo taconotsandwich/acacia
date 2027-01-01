@@ -387,7 +387,7 @@ fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
             .world
             .get_component_mut::<Camera3D>(scene.camera)
             .unwrap()
-            .set_clear_color([tint.r(), tint.g(), tint.b(), tint.a()]);
+            .set_clear_color(tint);
         let cubes = scene.cubes(UnlitMaterial::default());
         scene.set_texture(cubes[0], unlit_material_keys::ALBEDO_TEXTURE, texel);
         // The clear color shows where the second cube was, a line over the

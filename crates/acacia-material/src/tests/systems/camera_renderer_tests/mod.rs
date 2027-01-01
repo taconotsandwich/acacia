@@ -15,13 +15,16 @@ use super::*;
 fn make_camera(priority: i32) -> Camera3D {
     Camera3D::default()
         .with_priority(priority)
-        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-        .with_lens(CameraLens {
-            field_of_view: std::f32::consts::FRAC_PI_2,
-            near_clip: 0.1,
-            far_clip: 100.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_lens(
+            CameraLens::default()
+                .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                .with_near_clip(0.1)
+                .with_far_clip(100.0),
+        )
+        .unwrap()
 }
 
 fn camera_world() -> World {

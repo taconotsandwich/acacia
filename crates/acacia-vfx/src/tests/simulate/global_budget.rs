@@ -40,16 +40,20 @@ fn every_backend_and_dimension_counts_without_a_transform() {
     register_budget_components(&mut world);
     let mut cpu_3d = TestCpuSystem::default();
     cpu_3d.emit(2);
-    cpu_3d.simulate_step(&effect, DT, Vector3::ZERO, Quaternion::IDENTITY);
+    cpu_3d
+        .simulate_step(&effect, DT, Vector3::ZERO, Quaternion::IDENTITY)
+        .unwrap();
     let mut cpu_2d = TestCpuSystem2D::default();
     cpu_2d.emit(3);
-    cpu_2d.simulate_step(&effect, DT, Vector2::ZERO, 0.0);
+    cpu_2d.simulate_step(&effect, DT, Vector2::ZERO, 0.0).unwrap();
     let mut gpu_3d = TestGpuSystem::default();
     gpu_3d.emit(4);
-    gpu_3d.simulate_step(&effect, DT, Vector3::ZERO, Quaternion::IDENTITY);
+    gpu_3d
+        .simulate_step(&effect, DT, Vector3::ZERO, Quaternion::IDENTITY)
+        .unwrap();
     let mut gpu_2d = TestGpuSystem2D::default();
     gpu_2d.emit(5);
-    gpu_2d.simulate_step(&effect, DT, Vector2::ZERO, 0.0);
+    gpu_2d.simulate_step(&effect, DT, Vector2::ZERO, 0.0).unwrap();
     let entity = world.spawn();
     world.add_component(entity, cpu_3d);
     world.add_component(entity, cpu_2d);
@@ -191,8 +195,8 @@ fn fixed_steps_obey_the_budget_on_both_backends() {
         let mut cpu = TestCpuSystem::default();
         let mut gpu = TestGpuSystem::default();
         if seek {
-            cpu.simulate(1.0, false);
-            gpu.simulate(1.0, false);
+            cpu.simulate(1.0, false).unwrap();
+            gpu.simulate(1.0, false).unwrap();
         }
         let mut budget = VfxBudget::with_global_budget(7);
         let mut inputs = StepInputs::standalone(EmitterTransform::default(), 1, 1000);

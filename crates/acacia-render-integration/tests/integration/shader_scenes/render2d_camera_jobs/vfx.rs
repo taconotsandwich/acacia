@@ -190,7 +190,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
             .get_component_mut::<acacia_render3d::Camera3D>(camera3d)
             .unwrap();
         camera.set_culling_mask(acacia_app::RenderLayerMask::new(1));
-        camera.set_clear_color([0.0, 0.0, 0.0, 1.0]);
+        camera.set_clear_color(acacia_core::Color::BLACK);
     }
     app.add_resource(acacia_app::Time::new());
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
@@ -333,9 +333,9 @@ fn assert_particle_order(on_gpu: bool) {
             .with_position(Vector2::new(x, 0.0))
             .with_color(color.to_script());
         if on_gpu {
-            on_device.emit_with(1, params);
+            on_device.emit_with(1, params).unwrap();
         } else {
-            cpu.emit_with(1, params);
+            cpu.emit_with(1, params).unwrap();
         }
     }
     let emitter = app.world.spawn();

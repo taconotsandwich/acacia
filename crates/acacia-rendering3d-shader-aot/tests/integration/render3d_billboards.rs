@@ -401,13 +401,16 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
     let target_view = target.create_view(&Default::default());
 
     let camera = Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective { aspect: 16.0 / 9.0 })
-        .with_lens(CameraLens {
-            field_of_view: FRAC_PI_3,
-            near_clip: 0.1,
-            far_clip: 500.0,
-            ..CameraLens::default()
-        });
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(16.0 / 9.0)
+        .unwrap()
+        .with_lens(
+            CameraLens::default()
+                .with_field_of_view(FRAC_PI_3)
+                .with_near_clip(0.1)
+                .with_far_clip(500.0),
+        )
+        .unwrap();
 
     for (slot, case) in cases.iter().enumerate() {
         let (uniforms, view_proj) = build_camera_uniforms(&camera, &case.camera_transform);
@@ -490,14 +493,15 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
     };
     let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[], false, 1);
     let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-    view.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+    view.set_projection_type(ProjectionType::Perspective);
+    view.set_aspect(1.0).unwrap();
     let lens = view.lens();
-    view.set_lens(CameraLens {
-        field_of_view: FRAC_PI_3,
-        near_clip: 0.1,
-        far_clip: 200.0,
-        ..lens
-    });
+    view.set_lens(
+        lens.with_field_of_view(FRAC_PI_3)
+            .with_near_clip(0.1)
+            .with_far_clip(200.0),
+    )
+    .unwrap();
 
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(

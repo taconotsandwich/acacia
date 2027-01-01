@@ -7,7 +7,7 @@ namespace Acacia.Engine.Lighting2D;
 
 /// <summary>
 /// A 2D point light that emits in all directions from a single world-space
-/// position. Attenuates over distance according to <see cref="Radius"/> and
+/// position. Attenuates over distance according to <see cref="Range"/> and
 /// <see cref="Falloff"/>.
 ///
 /// Corresponds to the Rust <c>PointLight2D</c> component in
@@ -67,13 +67,13 @@ public sealed partial class PointLight2D : Component2D
     }
 
     /// <summary>Attenuation cutoff distance in world units.</summary>
-    public float Radius
+    public float Range
     {
-        get => ReadData().Radius;
+        get => ReadData().Range;
         set
         {
             var data = ReadData();
-            data.Radius = value;
+            data.Range = value;
             WriteData(data);
         }
     }
@@ -91,13 +91,14 @@ public sealed partial class PointLight2D : Component2D
     }
 
     /// <summary>Discrete attenuation band count: 0 for continuous falloff, or 1+ for quantized bands.</summary>
-    public uint FalloffBands
+    public int FalloffBands
     {
-        get => ReadData().FalloffBands;
+        get => checked((int)ReadData().FalloffBands);
         set
         {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
             var data = ReadData();
-            data.FalloffBands = value;
+            data.FalloffBands = (uint)value;
             WriteData(data);
         }
     }
@@ -185,7 +186,7 @@ public sealed partial class PointLight2D : Component2D
 
     /// <summary>
     /// The texture that shapes this light, or <see cref="TextureRef.Empty"/> for none. Its color times its
-    /// alpha scales the light over the square the radius spans around the light, and the square turns with
+    /// alpha scales the light over the square the range spans around the light, and the square turns with
     /// the node. Any reference is taken: one that names no live texture shapes nothing.
     /// </summary>
     public TextureRef Cookie

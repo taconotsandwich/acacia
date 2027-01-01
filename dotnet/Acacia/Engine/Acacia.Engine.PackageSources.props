@@ -423,6 +423,7 @@
     <Compile Include="TagSettingsAsset.cs" />
     <Compile Include="Node.Tags.cs" />
     <Compile Include="ClockId.cs" />
+    <Compile Include="Unset.cs" />
     <Compile Include="ClockNameCodec.cs" />
     <Compile Include="ClockState.cs" />
     <Compile Include="Time.cs" />
@@ -1152,6 +1153,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))))">
     <Compile Include="Cameras/CameraChannel.cs" />
+    <Compile Include="Cameras/CameraExecutionOrder.cs" />
     <Compile Include="Cameras/CameraBlendCore.cs" />
     <Compile Include="Cameras/CameraBrainCore.cs" />
     <Compile Include="Cameras/CameraBrainResolver.cs" />
@@ -1654,6 +1656,8 @@
     <Compile Include="Particles/ParticleSeedMode.cs" />
     <Compile Include="Particles/ParticleStopBehavior.cs" />
     <Compile Include="Particles/ParticleSystemState.cs" />
+    <Compile Include="Particles/ParticleSystemError.cs" />
+    <Compile Include="Particles/ParticleSystemException.cs" />
     <Compile Include="Particles/EmitFlags.cs" />
     <Compile Include="Particles/ParticleSystemNative.cs" />
   </ItemGroup>
@@ -1965,6 +1969,8 @@
     <Compile Include="Lighting3D/DiscLight.cs" />
     <Compile Include="Lighting3D/ShadowBias.cs" />
     <Compile Include="Lighting3D/Shadows.cs" />
+    <Compile Include="Lighting3D/ShadowsError.cs" />
+    <Compile Include="Lighting3D/ShadowsException.cs" />
     <Compile Include="Enablement/DiscLight.g.cs" />
     <Compile Include="Rendering3D/DiffusionProfileAsset.cs" />
     <Compile Include="Rendering3D/MaterialAsset.cs" />

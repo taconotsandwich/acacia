@@ -377,13 +377,14 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
         camera,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([0.0, 0.0, 0.0, 1.0])
-            .with_exposure(acacia_render3d::ExposureSettings {
-                mode: Some(acacia_render::camera::ExposureMode::Fixed),
-                ev100: 10.0,
-                compensation: 0.0,
-                ..acacia_render3d::ExposureSettings::default()
-            }),
+            .with_clear_color(acacia_core::Color::BLACK)
+            .with_exposure(
+                acacia_render3d::ExposureSettings::default()
+                    .with_mode(Some(acacia_render::camera::ExposureMode::Fixed))
+                    .with_ev100(10.0)
+                    .with_compensation(0.0),
+            )
+            .unwrap(),
     );
     world.add_component(
         camera,

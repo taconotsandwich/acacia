@@ -2,7 +2,7 @@ use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 
 use acacia_app::{RenderLayerMask, Time};
-use acacia_core::{AssetId, Entity, Frustum, Matrix4x4, Ray, TextureRef, Vector2, Vector3};
+use acacia_core::{AssetId, Color, Entity, Frustum, Matrix4x4, Ray, TextureRef, Vector2, Vector3};
 use acacia_ecs::{Active, Component, Resource, World, WorldTransform3D};
 use acacia_render::TargetTextureError;
 use acacia_render::render_texture_asset::{check_camera_target_texture, resolve_camera_target};
@@ -43,6 +43,38 @@ pub enum Camera3DError {
     SelfOverlay,
     #[error("camera overlay stack resource is unavailable")]
     MissingOverlayStack,
+    #[error("camera lens field of view must be finite and in (0, PI) radians")]
+    FieldOfViewOutOfRange,
+    #[error("camera lens clip planes must be finite, the near one positive and the far one beyond it")]
+    ClipPlanesOutOfRange,
+    #[error("camera lens sensor height must be finite and positive")]
+    SensorHeightOutOfRange,
+    #[error("camera lens aperture must be finite and positive")]
+    ApertureOutOfRange,
+    #[error("camera lens focus distance must be finite and positive")]
+    FocusDistanceOutOfRange,
+    #[error("camera lens blade count must be at least 3")]
+    BladeCountOutOfRange,
+    #[error("camera lens blade rotation must be finite")]
+    BladeRotationOutOfRange,
+    #[error("camera lens blade curvature must be in 0..=1")]
+    BladeCurvatureOutOfRange,
+    #[error("camera focal length must be finite, positive and long enough to leave a field of view below PI")]
+    FocalLengthOutOfRange,
+    #[error("camera aspect must be finite and positive")]
+    AspectOutOfRange,
+    #[error("camera orthographic size must be finite and positive")]
+    OrthographicSizeOutOfRange,
+    #[error("camera shutter time must be finite and positive")]
+    ShutterTimeOutOfRange,
+    #[error("camera ISO must be finite and positive")]
+    IsoOutOfRange,
+    #[error("camera exposure values and EV100 bounds must be finite")]
+    ExposureValueOutOfRange,
+    #[error("camera exposure speeds must be finite and not negative")]
+    ExposureSpeedOutOfRange,
+    #[error("camera exposure percentages must be in 0..=100")]
+    ExposurePercentOutOfRange,
 }
 
 use crate::camera_lens::CameraLens;
@@ -53,22 +85,42 @@ use acacia_render::camera::{
     AcaciaRenderer3DId, CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(tag = "type")]
 /// How a camera projects the scene. The field of view and clip planes it
 /// projects with are the camera's [`CameraLens`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum ProjectionType {
-    Perspective {
-        aspect: f32,
-    },
-    /// The view volume's sides, in view space; the lens's clip planes bound
-    /// its depth.
-    Orthographic {
-        left: f32,
-        right: f32,
-        bottom: f32,
-        top: f32,
-    },
+    /// Things get smaller with distance, by the lens's field of view.
+    #[default]
+    Perspective,
+    /// Things keep their size, by the camera's orthographic size.
+    Orthographic,
+}
+
+/// How a [`Camera3D`] frames the scene. The aspect and the orthographic size
+/// stay whatever the projection type, so a camera can switch between the two.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Projection {
+    pub(crate) projection_type: ProjectionType,
+    /// Width over height.
+    pub(crate) aspect: f32,
+    /// The view volume's full height, in metres.
+    pub(crate) orthographic_size: f32,
+}
+
+impl Projection {
+    pub(crate) const DEFAULT_ASPECT: f32 = 16.0 / 9.0;
+    pub(crate) const DEFAULT_ORTHOGRAPHIC_SIZE: f32 = 20.0;
+}
+
+impl Default for Projection {
+    fn default() -> Self {
+        Self {
+            projection_type: ProjectionType::Perspective,
+            aspect: Self::DEFAULT_ASPECT,
+            orthographic_size: Self::DEFAULT_ORTHOGRAPHIC_SIZE,
+        }
+    }
 }
 
 /// A cinema camera's default shutter: half the frame time of 24 fps footage,
@@ -101,9 +153,8 @@ fn default_iso() -> f32 {
 )]
 #[component(enableable)]
 pub struct Camera3D {
-    #[serde(rename = "projection")]
-    #[node_component(rename = "Projection", group = ProjectionType)]
-    pub(crate) projection_type: ProjectionType,
+    #[node_component(rename = "Projection", group = Projection)]
+    pub(crate) projection: Projection,
     #[serde(default)]
     #[node_component(rename = "Lens", group = CameraLens)]
     pub(crate) lens: CameraLens,
@@ -126,7 +177,7 @@ pub struct Camera3D {
     #[node_component(rename = "RenderType")]
     pub(crate) render_type: CameraRenderType,
     #[node_component(rename = "ClearColor", group = acacia_render::camera::ClearColorKeys)]
-    pub(crate) clear_color: [f32; 4],
+    pub(crate) clear_color: Color,
     #[node_component(rename = "Viewport", group = CameraViewport)]
     pub(crate) viewport: CameraViewport,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
@@ -228,7 +279,7 @@ impl CameraOverlayStack {
 impl Default for Camera3D {
     fn default() -> Self {
         Self {
-            projection_type: ProjectionType::Perspective { aspect: 16.0 / 9.0 },
+            projection: Projection::default(),
             lens: CameraLens::default(),
             shutter_time: DEFAULT_SHUTTER_TIME,
             iso: DEFAULT_ISO,
@@ -237,7 +288,7 @@ impl Default for Camera3D {
             clear_mode: CameraClearMode::Sky,
             environment_effects: acacia_render::EnvironmentEffects::ALL,
             render_type: CameraRenderType::Base,
-            clear_color: [0.0, 0.0, 0.0, 1.0],
+            clear_color: Color::BLACK,
             viewport: CameraViewport::FULL,
             culling_mask: u32::MAX,
             zone_layers: u32::MAX,
@@ -248,91 +299,60 @@ impl Default for Camera3D {
     }
 }
 
+/// `value`, when it is finite and positive, else `error`.
+fn positive(value: f32, error: Camera3DError) -> Result<f32, Camera3DError> {
+    (value.is_finite() && value > 0.0).then_some(value).ok_or(error)
+}
+
 impl Camera3D {
     pub const fn projection_type(&self) -> ProjectionType {
-        self.projection_type
+        self.projection.projection_type
     }
 
     pub fn set_projection_type(&mut self, projection_type: ProjectionType) {
-        self.projection_type = projection_type;
+        self.projection.projection_type = projection_type;
     }
 
     #[must_use]
     pub const fn with_projection_type(mut self, projection_type: ProjectionType) -> Self {
-        self.projection_type = projection_type;
+        self.projection.projection_type = projection_type;
         self
     }
 
     /// Viewport width-to-height aspect ratio.
-    pub fn aspect(&self) -> f32 {
-        match self.projection_type {
-            ProjectionType::Perspective { aspect } => aspect,
-            ProjectionType::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-            } => ((right - left) / (top - bottom).max(1e-6)).max(1e-6),
-        }
+    pub const fn aspect(&self) -> f32 {
+        self.projection.aspect
     }
 
-    /// Update the viewport width-to-height aspect ratio, adjusting horizontal
-    /// orthographic bounds around zero when the camera is orthographic.
-    pub fn set_aspect(&mut self, aspect: f32) {
-        match &mut self.projection_type {
-            ProjectionType::Perspective { aspect: current } => *current = aspect,
-            ProjectionType::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-            } => {
-                let height = (*top - *bottom).abs().max(1e-6);
-                let width = height * aspect;
-                *left = -width * 0.5;
-                *right = width * 0.5;
-            }
-        }
+    /// Set the viewport width-to-height aspect ratio, finite and positive.
+    pub fn set_aspect(&mut self, aspect: f32) -> Result<(), Camera3DError> {
+        self.projection.aspect = positive(aspect, Camera3DError::AspectOutOfRange)?;
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_aspect(mut self, aspect: f32) -> Self {
-        self.set_aspect(aspect);
-        self
+    /// Builder setting [`Self::aspect`].
+    pub fn with_aspect(mut self, aspect: f32) -> Result<Self, Camera3DError> {
+        self.set_aspect(aspect)?;
+        Ok(self)
     }
 
-    /// Full vertical height of the orthographic view volume in world units.
-    /// Returns the default `20.0` for a perspective camera.
-    pub fn orthographic_size(&self) -> f32 {
-        match self.projection_type {
-            ProjectionType::Perspective { .. } => 20.0,
-            ProjectionType::Orthographic { bottom, top, .. } => (top - bottom).abs().max(1e-6),
-        }
+    /// Full vertical height of the orthographic view volume in world units. A
+    /// perspective camera keeps it unused.
+    pub const fn orthographic_size(&self) -> f32 {
+        self.projection.orthographic_size
     }
 
-    /// Set the full vertical height of an orthographic view volume, preserving
-    /// its aspect ratio. Unchanged for a perspective camera.
-    pub fn set_orthographic_size(&mut self, size: f32) {
-        if let ProjectionType::Orthographic {
-            left,
-            right,
-            bottom,
-            top,
-        } = &mut self.projection_type
-        {
-            let aspect = ((*right - *left) / (*top - *bottom).max(1e-6)).max(1e-6);
-            let width = size * aspect;
-            *left = -width * 0.5;
-            *right = width * 0.5;
-            *bottom = -size * 0.5;
-            *top = size * 0.5;
-        }
+    /// Set the full vertical height of the orthographic view volume, finite
+    /// and positive.
+    pub fn set_orthographic_size(&mut self, size: f32) -> Result<(), Camera3DError> {
+        self.projection.orthographic_size = positive(size, Camera3DError::OrthographicSizeOutOfRange)?;
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_orthographic_size(mut self, size: f32) -> Self {
-        self.set_orthographic_size(size);
-        self
+    /// Builder setting [`Self::orthographic_size`].
+    pub fn with_orthographic_size(mut self, size: f32) -> Result<Self, Camera3DError> {
+        self.set_orthographic_size(size)?;
+        Ok(self)
     }
 
     /// The 3D renderer asset this camera draws with, or `None` for the
@@ -361,56 +381,70 @@ impl Camera3D {
         self.lens
     }
 
-    pub fn set_lens(&mut self, lens: CameraLens) {
-        self.lens = lens;
+    /// Set the lens. Refused when one of its values is out of the range its
+    /// field gives.
+    pub fn set_lens(&mut self, lens: CameraLens) -> Result<(), Camera3DError> {
+        self.lens = lens.checked()?;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_lens(mut self, lens: CameraLens) -> Self {
-        self.lens = lens;
-        self
+    /// Builder setting [`Self::lens`].
+    pub fn with_lens(mut self, lens: CameraLens) -> Result<Self, Camera3DError> {
+        self.set_lens(lens)?;
+        Ok(self)
     }
 
+    /// How long the shutter stays open, in seconds.
     pub const fn shutter_time(&self) -> f32 {
         self.shutter_time
     }
 
-    pub fn set_shutter_time(&mut self, shutter_time: f32) {
-        self.shutter_time = shutter_time;
+    /// Set the shutter time in seconds, finite and positive.
+    pub fn set_shutter_time(&mut self, shutter_time: f32) -> Result<(), Camera3DError> {
+        self.shutter_time = positive(shutter_time, Camera3DError::ShutterTimeOutOfRange)?;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_shutter_time(mut self, shutter_time: f32) -> Self {
-        self.shutter_time = shutter_time;
-        self
+    /// Builder setting [`Self::shutter_time`].
+    pub fn with_shutter_time(mut self, shutter_time: f32) -> Result<Self, Camera3DError> {
+        self.set_shutter_time(shutter_time)?;
+        Ok(self)
     }
 
+    /// Sensor sensitivity.
     pub const fn iso(&self) -> f32 {
         self.iso
     }
 
-    pub fn set_iso(&mut self, iso: f32) {
-        self.iso = iso;
+    /// Set the sensor sensitivity, finite and positive.
+    pub fn set_iso(&mut self, iso: f32) -> Result<(), Camera3DError> {
+        self.iso = positive(iso, Camera3DError::IsoOutOfRange)?;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_iso(mut self, iso: f32) -> Self {
-        self.iso = iso;
-        self
+    /// Builder setting [`Self::iso`].
+    pub fn with_iso(mut self, iso: f32) -> Result<Self, Camera3DError> {
+        self.set_iso(iso)?;
+        Ok(self)
     }
 
+    /// The exposure this camera authors; [`Self::resolve_exposure`] gives the
+    /// one in effect inside its zones.
     pub const fn exposure(&self) -> ExposureSettings {
         self.exposure
     }
 
-    pub fn set_exposure(&mut self, exposure: ExposureSettings) {
-        self.exposure = exposure;
+    /// Set the exposure: finite values, speeds that are not negative and
+    /// percentages in 0..=100.
+    pub fn set_exposure(&mut self, exposure: ExposureSettings) -> Result<(), Camera3DError> {
+        self.exposure = exposure.checked()?;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_exposure(mut self, exposure: ExposureSettings) -> Self {
-        self.exposure = exposure;
-        self
+    /// Builder setting [`Self::exposure`].
+    pub fn with_exposure(mut self, exposure: ExposureSettings) -> Result<Self, Camera3DError> {
+        self.set_exposure(exposure)?;
+        Ok(self)
     }
 
     pub const fn priority(&self) -> i32 {
@@ -455,18 +489,18 @@ impl Camera3D {
         self
     }
 
-    /// The color a solid clear fills the view with, in sRGB.
-    pub const fn clear_color(&self) -> [f32; 4] {
+    /// The color a solid clear fills the view with.
+    pub const fn clear_color(&self) -> Color {
         self.clear_color
     }
 
-    /// Set the color a solid clear fills the view with, in sRGB.
-    pub fn set_clear_color(&mut self, clear_color: [f32; 4]) {
+    /// Set the color a solid clear fills the view with.
+    pub fn set_clear_color(&mut self, clear_color: Color) {
         self.clear_color = clear_color;
     }
 
     #[must_use]
-    pub const fn with_clear_color(mut self, clear_color: [f32; 4]) -> Self {
+    pub const fn with_clear_color(mut self, clear_color: Color) -> Self {
         self.clear_color = clear_color;
         self
     }
@@ -563,16 +597,14 @@ impl Camera3D {
             far_clip,
             ..
         } = self.lens;
-        match self.projection_type {
-            ProjectionType::Perspective { aspect } => {
-                perspective(field_of_view, aspect, near_clip, far_clip).to_script()
+        let aspect = self.projection.aspect;
+        match self.projection.projection_type {
+            ProjectionType::Perspective => perspective(field_of_view, aspect, near_clip, far_clip).to_script(),
+            ProjectionType::Orthographic => {
+                let half_height = self.projection.orthographic_size * 0.5;
+                let half_width = half_height * aspect;
+                orthographic(-half_width, half_width, -half_height, half_height, near_clip, far_clip).to_script()
             }
-            ProjectionType::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-            } => orthographic(left, right, bottom, top, near_clip, far_clip).to_script(),
         }
     }
 
@@ -715,22 +747,23 @@ impl Camera3D {
         self.pixel_ray(transform, screen_point.to_glam(), viewport_width, viewport_height)
     }
 
-    /// The focal length in millimetres the lens sensor and its vertical field
-    /// of view give a perspective camera. An orthographic camera has none.
-    pub fn focal_length(&self) -> Option<f32> {
-        match self.projection_type {
-            ProjectionType::Perspective { .. } => Some(self.lens.focal_length_for_fov(self.lens.field_of_view)),
-            ProjectionType::Orthographic { .. } => None,
-        }
+    /// The focal length in millimetres that gives the lens's sensor its
+    /// vertical field of view. An orthographic camera keeps it unused.
+    pub fn focal_length(&self) -> f32 {
+        self.lens.focal_length_for_fov(self.lens.field_of_view)
     }
 
-    /// Frame a perspective camera by focal length in millimetres: the lens's
-    /// field of view becomes the one that focal length gives its sensor. An
-    /// orthographic camera is unchanged.
-    pub fn set_focal_length(&mut self, focal_length: f32) {
-        if let ProjectionType::Perspective { .. } = self.projection_type {
-            self.lens.field_of_view = self.lens.fov_for_focal_length(focal_length);
-        }
+    /// Set the lens's field of view to the one a focal length in millimetres,
+    /// finite and positive, gives its sensor.
+    pub fn set_focal_length(&mut self, focal_length: f32) -> Result<(), Camera3DError> {
+        let focal_length = positive(focal_length, Camera3DError::FocalLengthOutOfRange)?;
+        let field_of_view = self.lens.fov_for_focal_length(focal_length);
+        self.lens = self
+            .lens
+            .with_field_of_view(field_of_view)
+            .checked()
+            .map_err(|_| Camera3DError::FocalLengthOutOfRange)?;
+        Ok(())
     }
 
     /// How long the shutter is open this frame: the authored shutter time, cut

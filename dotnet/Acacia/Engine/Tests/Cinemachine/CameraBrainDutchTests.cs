@@ -25,11 +25,11 @@ public class CameraBrainDutchTests
     }
 
     [Fact]
-    public void ApplyDutch_Ninety_FromIdentity_RotatesUpAxisToRight()
+    public void ApplyDutch_QuarterTurn_FromIdentity_RotatesUpAxisToRight()
     {
         // Roll of +90 deg about local forward (+Z) takes the up axis (+Y) to +X.
         // This pins both the sign and magnitude of the roll.
-        var result = CameraBrain3D.ApplyDutch(Quaternion.Identity, 90f);
+        var result = CameraBrain3D.ApplyDutch(Quaternion.Identity, MathF.PI / 2f);
         var rolledUp = Vector3.Transform(Vector3.UnitY, result);
 
         Assert.Equal(Vector3.UnitX.X, rolledUp.X, Tol);
@@ -43,7 +43,7 @@ public class CameraBrainDutchTests
         // A roll about the view axis must not change where the camera looks: the Z
         // (view) axis is invariant under the added roll for any base rotation.
         var rotation = Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(0.3f, 0.8f, -0.5f)), 1.1f);
-        var result = CameraBrain3D.ApplyDutch(rotation, 37f);
+        var result = CameraBrain3D.ApplyDutch(rotation, 0.65f);
 
         var lookBefore = Vector3.Transform(Vector3.UnitZ, rotation);
         var lookAfter = Vector3.Transform(Vector3.UnitZ, result);

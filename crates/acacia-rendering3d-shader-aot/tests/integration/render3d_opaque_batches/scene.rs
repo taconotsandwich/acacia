@@ -52,19 +52,15 @@ pub(super) fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     app.world.add_component(
         camera,
         Camera3D::default()
-            .with_projection_type(ProjectionType::Orthographic {
-                left: -5.0,
-                right: 5.0,
-                bottom: -5.0,
-                top: 5.0,
-            })
-            .with_lens(CameraLens {
-                near_clip: 0.1,
-                far_clip: 30.0,
-                ..CameraLens::default()
-            })
+            .with_projection_type(ProjectionType::Orthographic)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_orthographic_size(10.0)
+            .unwrap()
+            .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(30.0))
+            .unwrap()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([0.05, 0.05, 0.08, 1.0]),
+            .with_clear_color(acacia_core::Color::new(0.05, 0.05, 0.08, 1.0)),
     );
     app.world.add_component(
         camera,

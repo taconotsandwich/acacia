@@ -266,10 +266,19 @@ public class RenderingApiValidationTests
     [Fact]
     public void Shadows_RefusesOptionsTheShadowMapsCannotHave()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.AtlasSize = 0);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.AtlasSize = -1);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.CascadeCount = 0);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.CascadeCount = 5);
+        Assert.Equal(ShadowsError.InvalidAtlasSize, Assert.Throws<ShadowsException>(() => Shadows.AtlasSize = 0).Error);
+        Assert.Equal(
+            ShadowsError.InvalidAtlasSize,
+            Assert.Throws<ShadowsException>(() => Shadows.AtlasSize = -1).Error
+        );
+        Assert.Equal(
+            ShadowsError.InvalidCascadeCount,
+            Assert.Throws<ShadowsException>(() => Shadows.CascadeCount = 0).Error
+        );
+        Assert.Equal(
+            ShadowsError.InvalidCascadeCount,
+            Assert.Throws<ShadowsException>(() => Shadows.CascadeCount = 5).Error
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.Quality = (ShadowQuality)9);
         Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.Filter = (ShadowFilter)9);
     }
@@ -459,8 +468,12 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ProjectionType = (ProjectionType)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ClearMode = (CameraClearMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.RenderType = (CameraRenderType)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMode = (ExposureMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMetering = (ExposureMetering)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { Mode = (ExposureMode)255 }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Exposure = new ExposureSettings { Metering = (ExposureMetering)255 }
+        );
     }
 
     [Fact]

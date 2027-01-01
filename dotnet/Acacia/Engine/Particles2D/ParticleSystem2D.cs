@@ -131,12 +131,12 @@ public abstract partial class ParticleSystem2D : Component2D
         set => Native.SortOrder = value;
     }
 
-    /// <summary>The name of the clock that drives the system (<c>"game"</c> by default).</summary>
+    /// <summary>The clock that drives the system (<see cref="ClockId.Game"/> by default).</summary>
     /// <remarks>
     /// The system advances by that clock's scaled frame time, multiplied by
     /// <see cref="SimulationSpeed"/>.
     /// </remarks>
-    public string Clock
+    public ClockId Clock
     {
         get => Native.Clock;
         set => Native.Clock = value;
@@ -172,9 +172,6 @@ public abstract partial class ParticleSystem2D : Component2D
 
     /// <summary>Whether the effect's own emission still releases particles (queued emits aside).</summary>
     public bool IsEmitting => Native.IsEmitting;
-
-    /// <summary>Whether the system has anything left: it is not stopped. A paused system is alive.</summary>
-    public new bool IsAlive => Native.IsAlive;
 
     /// <summary>The number of live particles, sub-emitters' excluded.</summary>
     /// <remarks>
@@ -256,6 +253,8 @@ public abstract partial class ParticleSystem2D : Component2D
     /// Seconds of frame time, scaled by <see cref="SimulationSpeed"/>; finite and
     /// not negative.
     /// </param>
+    /// <param name="position">Where the emitter is.</param>
+    /// <param name="rotation">The emitter's angle, in radians.</param>
     /// <remarks>
     /// The step runs at full level of detail, always in view, with no global
     /// budget, no collision, no mesh data and no sub-emitters, and compiles

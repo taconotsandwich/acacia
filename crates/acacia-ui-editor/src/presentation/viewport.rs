@@ -242,10 +242,10 @@ fn ui_document_preview_world(
 #[cfg(feature = "rendering2d")]
 fn ui_preview_camera_node() -> NodeData {
     let mut camera = acacia_binary::Table::new();
-    camera.insert("BackgroundA".to_string(), acacia_binary::Value::Float(1.0));
-    camera.insert("BackgroundB".to_string(), acacia_binary::Value::Float(0.02));
-    camera.insert("BackgroundG".to_string(), acacia_binary::Value::Float(0.02));
-    camera.insert("BackgroundR".to_string(), acacia_binary::Value::Float(0.02));
+    camera.insert("ClearColorA".to_string(), acacia_binary::Value::Float(1.0));
+    camera.insert("ClearColorB".to_string(), acacia_binary::Value::Float(0.02));
+    camera.insert("ClearColorG".to_string(), acacia_binary::Value::Float(0.02));
+    camera.insert("ClearColorR".to_string(), acacia_binary::Value::Float(0.02));
     camera.insert("Priority".to_string(), acacia_binary::Value::Integer(0));
     camera.insert("Zoom".to_string(), acacia_binary::Value::Float(1.0));
     let mut components = acacia_binary::Table::new();

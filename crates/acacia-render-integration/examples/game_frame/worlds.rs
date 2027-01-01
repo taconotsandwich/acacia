@@ -22,7 +22,7 @@ use glam::{Quat, Vec2, Vec3};
 
 /// Told apart from the zeroes of a texture nothing drew to by its order: more
 /// green than red, and more blue than green.
-const BACKGROUND: [f32; 4] = [0.08, 0.16, 0.32, 1.0];
+const BACKGROUND: acacia_core::Color = acacia_core::Color::new(0.08, 0.16, 0.32, 1.0);
 
 const COLUMNS: u32 = 40;
 const ROWS: u32 = 25;
@@ -34,7 +34,7 @@ const SPRITE: u32 = 24;
 pub fn empty_2d(app: &mut App) {
     let camera = app.world.spawn();
     app.world
-        .add_component(camera, Camera2D::default().with_background_color(BACKGROUND));
+        .add_component(camera, Camera2D::default().with_clear_color(BACKGROUND));
     place_2d(app, camera, Transform2D::identity());
 }
 
@@ -46,10 +46,8 @@ pub fn empty_3d(app: &mut App) {
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color(BACKGROUND)
-            .with_lens(CameraLens {
-                field_of_view: FRAC_PI_3,
-                ..CameraLens::default()
-            }),
+            .with_lens(CameraLens::default().with_field_of_view(FRAC_PI_3))
+            .unwrap(),
     );
     place_3d(app, camera, Transform3D::identity());
     let sun = app.world.spawn();

@@ -33,13 +33,16 @@ fn make_instance(position: Vec3, radius: f32) -> InstanceData {
 
 fn default_camera_setup() -> (Camera3D, WorldTransform3D) {
     let camera = Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective { aspect: 16.0 / 9.0 })
-        .with_lens(CameraLens {
-            field_of_view: std::f32::consts::FRAC_PI_2,
-            near_clip: 0.1,
-            far_clip: 100.0,
-            ..CameraLens::default()
-        });
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(16.0 / 9.0)
+        .unwrap()
+        .with_lens(
+            CameraLens::default()
+                .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                .with_near_clip(0.1)
+                .with_far_clip(100.0),
+        )
+        .unwrap();
     let transform =
         acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::from_rotation_y(std::f32::consts::PI), Vec3::ONE);
     (camera, transform)

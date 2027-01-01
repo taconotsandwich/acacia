@@ -82,7 +82,7 @@ fn lights_round_trip_through_their_own_exports() {
             color_g: 0.5,
             color_b: 0.0,
             intensity: 4.0,
-            radius: 10.0,
+            range: 10.0,
             falloff: 2.0,
             dither: 0.75,
             falloff_bands: 4,
@@ -97,7 +97,7 @@ fn lights_round_trip_through_their_own_exports() {
             color_g: 0.75,
             color_b: 1.0,
             intensity: 3.5,
-            radius: 12.0,
+            range: 12.0,
             falloff: 1.5,
             inner_angle: 0.6,
             outer_angle: 1.2,
@@ -114,8 +114,6 @@ fn lights_round_trip_through_their_own_exports() {
             color_g: 0.9,
             color_b: 1.0,
             intensity: 2.0,
-            direction_x: 0.0,
-            direction_y: -1.0,
             target_sort_layers: [0, 0, 0, 1 << 31, 1, 0, 0, 0],
         };
         let ambient_data = FfiAmbientLight {
@@ -197,7 +195,6 @@ fn lights_round_trip_through_their_own_exports() {
                 vec![1, 32]
             );
             let dir_light = world.get_component::<DirectionalLight2D>(entity).unwrap();
-            assert_eq!(dir_light.direction(), Vector2::new(0.0, -1.0));
             assert_eq!(
                 dir_light
                     .target_sort_layers()
@@ -248,10 +245,10 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
             ),
             (
                 FfiPointLight2D {
-                    radius: 0.0,
+                    range: 0.0,
                     ..point_data
                 },
-                "2D point light radius must be finite and positive",
+                "2D point light range must be finite and positive",
             ),
             (
                 FfiPointLight2D {
@@ -422,30 +419,6 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
             );
             assert_eq!(peek_last_error(), message);
         }
-        let directional_data = encode_directional(&DirectionalLight2D::default());
-        for (invalid, message) in [
-            (
-                FfiDirectionalLight2D {
-                    direction_x: 0.0,
-                    direction_y: 0.0,
-                    ..directional_data
-                },
-                "2D directional light direction must be finite and not zero",
-            ),
-            (
-                FfiDirectionalLight2D {
-                    direction_y: f32::INFINITY,
-                    ..directional_data
-                },
-                "2D directional light direction must be finite and not zero",
-            ),
-        ] {
-            assert_eq!(
-                acacia_directional_light2d_set(entity.into(), Some(&invalid)),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(peek_last_error(), message);
-        }
         let ambient_data = FfiAmbientLight {
             color_b: -0.5,
             ..encode_ambient(&AmbientLight::default())
@@ -496,7 +469,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             color_g: 0.5,
             color_b: 0.75,
             intensity: 3.0,
-            radius: 4.0,
+            range: 4.0,
             falloff: 2.0,
             dither: 0.5,
             falloff_bands: 3,
@@ -511,7 +484,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             color_g: 0.4,
             color_b: 0.8,
             intensity: 4.0,
-            radius: 7.0,
+            range: 7.0,
             falloff: 1.5,
             inner_angle: 0.7,
             outer_angle: 1.1,
@@ -546,7 +519,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
             let applied = world.get_component::<PointLight2D>(entity).unwrap();
             assert_eq!(applied.intensity(), written.intensity);
-            assert_eq!(applied.radius(), written.radius);
+            assert_eq!(applied.range(), written.range);
             assert_eq!(applied.falloff_bands(), written.falloff_bands);
             assert_eq!(applied.dither(), written.dither);
             assert!(!applied.casts_shadows());

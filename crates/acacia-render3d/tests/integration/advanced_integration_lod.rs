@@ -71,13 +71,16 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     world.add_component(
         camera,
         Camera3D::default()
-            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-            .with_lens(CameraLens {
-                field_of_view: FOV_Y,
-                near_clip: 0.1,
-                far_clip: 100_000.0,
-                ..CameraLens::default()
-            })
+            .with_projection_type(ProjectionType::Perspective)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(FOV_Y)
+                    .with_near_clip(0.1)
+                    .with_far_clip(100_000.0),
+            )
+            .unwrap()
             .with_priority(0),
     );
     world.add_component(

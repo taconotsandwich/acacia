@@ -75,7 +75,7 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
 #ifdef HAS_SHADOWS
     var geo_raw = vec3<f32>(0.0);
-    if shadow_uniforms.cascade_count > 0u && shadow_uniforms.filter_mode != 0u {
+    if shadow_uniforms.cascade_count > 0u && shadow_uniforms.filter_mode != 1u {
         geo_raw = cross(dpdy(world_pos), dpdx(world_pos));
     }
 #endif
@@ -119,7 +119,7 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
 
     let view_dir = normalize(camera.camera_position - world_pos);
 #ifdef HAS_SHADOWS
-    if shadow_uniforms.cascade_count > 0u && shadow_uniforms.filter_mode != 0u && surface.receive_shadows != 0u {
+    if shadow_uniforms.cascade_count > 0u && shadow_uniforms.filter_mode != 1u && surface.receive_shadows != 0u {
         surface.geo_normal = resolve_geometric_normal(geo_raw, view_dir, surface.normal);
     }
 #endif

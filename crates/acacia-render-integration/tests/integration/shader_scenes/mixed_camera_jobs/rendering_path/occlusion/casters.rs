@@ -131,7 +131,7 @@ fn secondary_shadow_pixel(
         let mut cam = app.world.get_component_mut::<Camera3D>(secondary).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
-        cam.set_exposure(exposure);
+        cam.set_exposure(exposure).unwrap();
     }
     *app.world.get_component_mut::<WorldTransform3D>(secondary).unwrap() = acacia_ecs::Transform3D::identity()
         .with_local_position((FACE + 120.0 * Vec3::Z).to_script())
@@ -233,7 +233,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
             let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
             let mut exposure = cam.exposure();
             exposure.ev100 = 0.0;
-            cam.set_exposure(exposure);
+            cam.set_exposure(exposure).unwrap();
         }
         app.world
             .resource_mut::<acacia_light3d::shadow::ShadowConfig>()

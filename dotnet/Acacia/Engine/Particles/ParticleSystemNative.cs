@@ -131,7 +131,11 @@ internal abstract class ParticleSystemNative
         get => Read().SimulationSpeed;
         set
         {
-            RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            ParticleSystemException.RequireNonNegative(
+                value,
+                ParticleSystemError.SimulationSpeedOutOfRange,
+                "SimulationSpeed"
+            );
             FfiParticleSystem data = Read();
             data.SimulationSpeed = value;
             Write(data);
@@ -172,13 +176,18 @@ internal abstract class ParticleSystemNative
         }
     }
 
-    internal string Clock
+    internal ClockId Clock
     {
         get =>
-            ClockNameCodec.ReadClockName((buffer, capacity, length) => NativeGetClock(buffer, capacity, length), Check);
+            new(
+                ClockNameCodec.ReadClockName(
+                    (buffer, capacity, length) => NativeGetClock(buffer, capacity, length),
+                    Check
+                )
+            );
         set =>
             ClockNameCodec.WriteClockName(
-                value,
+                value.ToString(),
                 allowEmpty: false,
                 (name, length) => NativeSetClock(name, length),
                 Check
@@ -197,8 +206,6 @@ internal abstract class ParticleSystemNative
     internal ParticleSystemState State => ReadEnum((ParticleSystemState)Status().State, "State");
 
     internal bool IsEmitting => RuntimeReferenceGuards.ReadBoolByte(Status().Emitting, $"{_typeName}.IsEmitting");
-
-    internal bool IsAlive => RuntimeReferenceGuards.ReadBoolByte(Status().Alive, $"{_typeName}.IsAlive");
 
     internal int ParticleCount => ToInt(Status().ParticleCount, "ParticleCount");
 
@@ -226,7 +233,7 @@ internal abstract class ParticleSystemNative
 
     internal void Simulate(float seconds, bool restart)
     {
-        RuntimeReferenceGuards.RequireNonNegative(seconds, nameof(seconds));
+        ParticleSystemException.RequireNonNegative(seconds, ParticleSystemError.SecondsOutOfRange, nameof(seconds));
         Check(NativeSimulate(seconds, restart ? (byte)1 : (byte)0));
     }
 
@@ -238,7 +245,7 @@ internal abstract class ParticleSystemNative
     {
         if (effect.IsEmpty)
             throw new ArgumentException("The particle effect reference must not be empty.", nameof(effect));
-        RuntimeReferenceGuards.RequireNonNegative(deltaTime, nameof(deltaTime));
+        ParticleSystemException.RequireNonNegative(deltaTime, ParticleSystemError.SecondsOutOfRange, nameof(deltaTime));
         UuidConvert.ToBigEndian(effect.Id.Value, idBytes);
     }
 

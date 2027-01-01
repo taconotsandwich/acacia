@@ -169,14 +169,31 @@ public class CameraBlendTests
             Position = Vector3.Zero,
             Rotation = Quaternion.Identity,
             Dutch = 0f,
-            Lens = new CameraLens(0.15f, 0.1f, 10f, 1f, 0.5f, 0.2f, 5, 0f),
+            Lens = new CameraLens
+            {
+                FieldOfView = 0.15f,
+                FarClip = 10f,
+                SensorHeight = 1f,
+                Aperture = 0.5f,
+                FocusDistance = 0.2f,
+            },
         };
         CameraState3D stateB = new()
         {
             Position = new Vector3(10f, 5f, -3f),
             Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f),
             Dutch = 25f,
-            Lens = new CameraLens(3.05f, 9f, 10f, 70f, 32f, 100f, 7, 45f),
+            Lens = new CameraLens
+            {
+                FieldOfView = 3.05f,
+                NearClip = 9f,
+                FarClip = 10f,
+                SensorHeight = 70f,
+                Aperture = 32f,
+                FocusDistance = 100f,
+                BladeCount = 7,
+                BladeRotation = 45f,
+            },
         };
         CameraState3D interruptTarget = At(2f);
 

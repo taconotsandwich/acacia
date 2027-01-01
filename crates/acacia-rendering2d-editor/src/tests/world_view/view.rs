@@ -22,7 +22,7 @@ fn camera_guides_include_virtual_reference_rect_when_framing_differs() {
     app.world.register_component::<Camera2D>("Camera2D");
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.insert_resource(PixelsPerUnit(16.0));
-    let view = create(&mut app, [0.0, 0.0, 0.0, 1.0]);
+    let view = create(&mut app, acacia_core::Color::BLACK);
     let cam = app.world.spawn();
     app.world.add_component(
         cam,
@@ -57,7 +57,7 @@ fn camera_2d_virtual_reference_rect_and_guides_cover_scaling_and_framing_modes()
     app.world.register_component::<Camera2D>("Camera2D");
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.insert_resource(PixelsPerUnit(16.0));
-    let view = create(&mut app, [0.0, 0.0, 0.0, 1.0]);
+    let view = create(&mut app, acacia_core::Color::BLACK);
     assert_eq!(view.pixels_per_unit(&app.world), Some(16.0));
 
     let screen = ScreenSize::new(1280, 1080);

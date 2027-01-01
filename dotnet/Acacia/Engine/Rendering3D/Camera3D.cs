@@ -47,6 +47,7 @@ public sealed partial class Camera3D : Component3D
             LensFocusDistance = 10.0f,
             LensBladeCount = 5,
             LensBladeRotation = 0.0f,
+            LensBladeCurvature = 0.0f,
             ShutterTime = 1.0f / 50.0f,
             Iso = 100.0f,
             Priority = 0,
@@ -83,6 +84,7 @@ public sealed partial class Camera3D : Component3D
         ThrowIfFailed(NativeMethods.acacia_camera3d_cut(Entity), "failed to cut Camera3D");
     }
 
+    /// <summary>Viewport width over height.</summary>
     public float Aspect
     {
         get
@@ -104,6 +106,9 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
+    /// <summary>
+    /// Full height of the orthographic view volume in world units. A perspective camera keeps it unused.
+    /// </summary>
     public float OrthographicSize
     {
         get
@@ -149,8 +154,8 @@ public sealed partial class Camera3D : Component3D
 
     /// <summary>
     /// Focal length in millimetres: the lens that gives <see cref="Lens"/>'s sensor its vertical
-    /// <see cref="CameraLens.FieldOfView"/>. Setting it writes that field of view. Applies to
-    /// perspective cameras.
+    /// <see cref="CameraLens.FieldOfView"/>. Setting it writes that field of view. An orthographic
+    /// camera keeps it unused.
     /// </summary>
     public float FocalLength
     {
@@ -434,32 +439,26 @@ public sealed partial class Camera3D : Component3D
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 
-    /// <summary>RGBA clear color, in sRGB, used when <see cref="ClearMode"/> is SolidColor.</summary>
-    public System.Numerics.Vector4 ClearColor
+    /// <summary>The color a solid clear fills the view with.</summary>
+    public Color ClearColor
     {
         get
         {
             unsafe
             {
                 var data = ReadNativeCamera();
-                return new System.Numerics.Vector4(
-                    data.ClearColorR,
-                    data.ClearColorG,
-                    data.ClearColorB,
-                    data.ClearColorA
-                );
+                return new Color(data.ClearColorR, data.ClearColorG, data.ClearColorB, data.ClearColorA);
             }
         }
         set
         {
-            RuntimeReferenceGuards.RequireFiniteUnitColor(value, nameof(value));
             unsafe
             {
                 var data = ReadNativeCamera();
-                data.ClearColorR = value.X;
-                data.ClearColorG = value.Y;
-                data.ClearColorB = value.Z;
-                data.ClearColorA = value.W;
+                data.ClearColorR = value.R;
+                data.ClearColorG = value.G;
+                data.ClearColorB = value.B;
+                data.ClearColorA = value.A;
                 WriteNativeCamera(data);
             }
         }

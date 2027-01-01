@@ -30,7 +30,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 | `src/lib.rs`, `src/script.rs` | `LightPlugin2D`, `add_light_2d_render_features`; explicit opt-in script API re-exports |
 | `components`, `viewport` | The light and caster components (private fields with accessors); `LightActive2D`, `LightViewport2D` |
 | `engine`, `error` | The `check_set_*` / `apply_set_*` pair of each light field and `ShadowCaster` shape; `Light2DError`, one variant per rule |
-| `node_descriptors` | Node descriptors; colour, direction, `TargetSortLayersField` and cookie key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
+| `node_descriptors` | Node descriptors; colour, `TargetSortLayersField` and cookie key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep`, `cookies` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling; `LightCookies2D`, `prepare_light_cookies_2d` |
 | `shadow`, `shadow_pass` | `prepare_shadow_frame`, `GeneratedShadowOccluders2D` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
 | `render_feature` | `AcaciaLightRenderFeature2D`; its pipeline cache (`src/render_feature/resources.rs`) |
@@ -84,7 +84,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 2. This crate does not depend on `acacia-render2d`: it owns
    `LightViewport2D` and seeds its default, and `acacia-render2d`, which
    owns `Camera2D`, writes it.
-3. A point or spot light uploads only if its radius circle meets the
+3. A point or spot light uploads only if its range circle meets the
    viewport, so an off-screen light's shadow is culled with it. Without a
    viewport (a 3D camera's world sprites) every local light uploads.
 4. At most `MAX_LIGHTS_2D` lights upload per output. At most
@@ -105,7 +105,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 8. Light colors are encoded in sRGB: `color()` and `set_color` move the
    channels of a `Color` as they are and leave its alpha out, and
    `prepare_lights_2d` decodes them to the linear light the shaders sum.
-9. A cookie spans the radius square, top along the node's `+Y`, unscaled;
+9. A cookie spans the range square, top along the node's `+Y`, unscaled;
    its colour times alpha scales the light after the sort-layer test, cone
    and bands (no band edge moves), apart from shadows. One not loaded,
    refused by a full atlas or unreadable draws as none, the last two warn.

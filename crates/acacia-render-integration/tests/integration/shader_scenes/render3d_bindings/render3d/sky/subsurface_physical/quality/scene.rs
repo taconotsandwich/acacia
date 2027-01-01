@@ -59,23 +59,17 @@ impl Scene {
             .to_world();
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-        view.set_projection_type(ProjectionType::Orthographic {
-            left: -60.0 * scale,
-            right: 60.0 * scale,
-            bottom: -60.0 * scale,
-            top: 60.0 * scale,
-        });
+        view.set_projection_type(ProjectionType::Orthographic);
+        view.set_aspect(1.0).unwrap();
+        view.set_orthographic_size(2.0 * 60.0 * scale).unwrap();
         let lens = view.lens();
-        view.set_lens(CameraLens {
-            near_clip: 0.1 * scale,
-            far_clip: 100.0 * scale,
-            ..lens
-        });
+        view.set_lens(lens.with_near_clip(0.1 * scale).with_far_clip(100.0 * scale))
+            .unwrap();
         let mut exposure = view.exposure();
         exposure.mode = Some(ExposureMode::Fixed);
         exposure.ev100 = 0.0;
-        view.set_exposure(exposure);
-        view.set_clear_color([0.0, 0.0, 0.0, 1.0]);
+        view.set_exposure(exposure).unwrap();
+        view.set_clear_color(acacia_core::Color::BLACK);
         app.world.resource_mut::<RenderTargetSettings>().render_scale = 1.0;
         let target =
             FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, &mut app.world.resource_mut::<TextureStore>());

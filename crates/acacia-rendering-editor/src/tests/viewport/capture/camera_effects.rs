@@ -19,18 +19,22 @@ pub fn game_camera(renderer: &mut ViewportRenderer, focus: f32) -> Entity {
     renderer.app.world.add_component(
         camera,
         Camera3D::default()
-            .with_lens(CameraLens {
-                field_of_view: 0.5,
-                near_clip: 0.3,
-                far_clip: 300.0,
-                sensor_height: 32.0,
-                aperture: 1.4,
-                focus_distance: focus,
-                blade_count: 7,
-                blade_rotation: 13.0,
-            })
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(0.5)
+                    .with_near_clip(0.3)
+                    .with_far_clip(300.0)
+                    .with_sensor_height(32.0)
+                    .with_aperture(1.4)
+                    .with_focus_distance(focus)
+                    .with_blade_count(7)
+                    .with_blade_rotation(0.25),
+            )
+            .unwrap()
             .with_shutter_time(0.01)
-            .with_iso(400.0),
+            .unwrap()
+            .with_iso(400.0)
+            .unwrap(),
     );
     let mut overrides = CameraRenderOverrides::default();
     overrides.set_feature_enabled("acacia::depth_of_field", true);

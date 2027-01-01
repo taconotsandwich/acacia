@@ -477,7 +477,7 @@ fn zero_normal_attachment_lights_as_flat_without_nan() {
     };
     let light = crate::PointLight2D::default()
         .with_intensity(2.0)
-        .and_then(|l| l.with_radius(8.0))
+        .and_then(|l| l.with_range(8.0))
         .unwrap();
     let flat = render_light2d_pass(&gpu, 16, 16, FLAT_NORMAL_F16, viewport, glam::Vec2::ZERO, light.clone());
     let zero = render_light2d_pass(&gpu, 16, 16, ZERO_NORMAL_F16, viewport, glam::Vec2::ZERO, light);
@@ -507,7 +507,7 @@ fn pixel_grid_quantization_gives_uniform_lit_art_pixels_at_4x_scale() {
     };
     let light = crate::PointLight2D::default()
         .with_intensity(1.5)
-        .and_then(|l| l.with_radius(10.0))
+        .and_then(|l| l.with_range(10.0))
         .and_then(|l| l.with_falloff(1.0))
         .unwrap();
     let pixels = render_light2d_pass(
@@ -556,7 +556,7 @@ fn banded_falloff_and_world_locked_bayer_dither_survive_camera_pan() {
     let light_pos = glam::Vec2::new(-62.5, 0.0);
     let base_light = crate::PointLight2D::default()
         .with_intensity(50.0)
-        .and_then(|l| l.with_radius(100.0))
+        .and_then(|l| l.with_range(100.0))
         .and_then(|l| l.with_falloff(1.0))
         .unwrap();
 
@@ -661,7 +661,7 @@ fn odd_viewport_un_snapped_dither_matches_exact_bayer_pattern_at_camera_zero() {
     ] {
         let light = crate::PointLight2D::default()
             .with_intensity(intensity)
-            .and_then(|l| l.with_radius(radius))
+            .and_then(|l| l.with_range(radius))
             .and_then(|l| l.with_falloff(1.0))
             .and_then(|l| l.with_falloff_bands(1).with_dither(1.0))
             .unwrap();

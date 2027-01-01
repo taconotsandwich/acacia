@@ -8,6 +8,7 @@ use crate::shadow::ShadowBias;
 use crate::{engine, serde_texture_ref};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum AtmosphereLight {
     #[default]
     None,
@@ -17,12 +18,13 @@ pub enum AtmosphereLight {
 
 /// How a 3D light participates in offline lighting bakes and runtime shading.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum LightBakeMode {
-    /// Ignored by the lighting bake; shaded and shadowed at runtime.
-    Realtime,
     /// Bounce light is baked; direct light and shadows run at runtime.
     #[default]
     Mixed,
+    /// Ignored by the lighting bake; shaded and shadowed at runtime.
+    Realtime,
     /// Both direct and bounce light are baked into lightmaps and probes;
     /// skipped by the runtime light buffer and shadow passes.
     Baked,

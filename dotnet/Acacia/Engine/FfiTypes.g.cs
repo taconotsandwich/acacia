@@ -1337,6 +1337,7 @@ internal unsafe struct FfiCamera3D
     public float LensAperture;
     public float LensFocusDistance;
     public float LensBladeRotation;
+    public float LensBladeCurvature;
     public float ShutterTime;
     public float Iso;
     public int Priority;
@@ -2113,7 +2114,7 @@ internal unsafe struct FfiPointLight2D
     public float ColorG;
     public float ColorB;
     public float Intensity;
-    public float Radius;
+    public float Range;
     public float Falloff;
     public float Dither;
     public uint FalloffBands;
@@ -2133,7 +2134,7 @@ internal unsafe struct FfiSpotLight2D
     public float ColorG;
     public float ColorB;
     public float Intensity;
-    public float Radius;
+    public float Range;
     public float Falloff;
     public float InnerAngle;
     public float OuterAngle;
@@ -2155,8 +2156,6 @@ internal unsafe struct FfiDirectionalLight2D
     public float ColorG;
     public float ColorB;
     public float Intensity;
-    public float DirectionX;
-    public float DirectionY;
     public fixed uint TargetSortLayers[8];
 }
 
@@ -2513,7 +2512,6 @@ internal struct FfiParticleSystemStatus
     public float PlaybackTime;
     public byte State;
     public byte Emitting;
-    public byte Alive;
 }
 
 #endif
@@ -2642,7 +2640,7 @@ internal struct FfiReflectionProbe
     public float Radius;
     public float BlendDistance;
     public byte BoxProjection;
-    public int Importance;
+    public int Priority;
     public uint CullingMask;
 }
 
@@ -2974,10 +2972,10 @@ internal struct FfiTransform2D
 internal unsafe struct FfiCamera2D
 {
     public float Zoom;
-    public float BackgroundColorR;
-    public float BackgroundColorG;
-    public float BackgroundColorB;
-    public float BackgroundColorA;
+    public float ClearColorR;
+    public float ClearColorG;
+    public float ClearColorB;
+    public float ClearColorA;
     public float ViewportX;
     public float ViewportY;
     public float ViewportWidth;

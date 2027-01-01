@@ -17,7 +17,7 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
         let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
-        cam.set_exposure(exposure);
+        cam.set_exposure(exposure).unwrap();
     }
     let mut wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
     *wt = acacia_ecs::engine::world_transform_3d(

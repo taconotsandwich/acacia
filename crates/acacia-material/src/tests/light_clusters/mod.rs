@@ -48,13 +48,16 @@ fn clusters_span_the_render_cameras_clip_planes() {
         world.add_component(
             entity,
             Camera3D::default()
-                .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-                .with_lens(CameraLens {
-                    field_of_view: 1.0,
-                    near_clip: near,
-                    far_clip: far,
-                    ..CameraLens::default()
-                })
+                .with_projection_type(ProjectionType::Perspective)
+                .with_aspect(1.0)
+                .unwrap()
+                .with_lens(
+                    CameraLens::default()
+                        .with_field_of_view(1.0)
+                        .with_near_clip(near)
+                        .with_far_clip(far),
+                )
+                .unwrap()
                 .with_priority(priority),
         );
         world.add_component(entity, WorldTransform3D::identity());

@@ -10,23 +10,23 @@ use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
     FfiParticleSystemStatus, FfiQuat, FfiVec3, StatusCode, report,
 };
-use acacia_value::{Value, ValueShape};
 use acacia_vfx::engine::component_kit::{
     ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, resolve_world_effect, system,
 };
 use acacia_vfx::{
-    Particle, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
+    ParameterValue, Particle, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior,
+    ParticleSystemError, ParticleSystemState,
 };
 
 const CPU: u8 = 1;
 const GPU: u8 = 2;
 
-const SHAPE_BOOL: u8 = ValueShape::Bool as u8;
-const SHAPE_INT: u8 = ValueShape::Int as u8;
-const SHAPE_FLOAT: u8 = ValueShape::Float as u8;
-const SHAPE_VEC2: u8 = ValueShape::Vec2 as u8;
-const SHAPE_VEC3: u8 = ValueShape::Vec3 as u8;
-const SHAPE_COLOR: u8 = ValueShape::Color as u8;
+const KIND_FLOAT: u8 = 0;
+const KIND_INT: u8 = 1;
+const KIND_BOOL: u8 = 2;
+const KIND_VEC2: u8 = 3;
+const KIND_VEC3: u8 = 4;
+const KIND_COLOR: u8 = 5;
 
 const EMIT_POSITION: u32 = 1;
 const EMIT_VELOCITY: u32 = 2;
@@ -86,6 +86,14 @@ fn invalid(message: &str) -> StatusCode {
     StatusCode::InvalidArgument
 }
 
+fn refused(error: ParticleSystemError) -> StatusCode {
+    invalid(&error.to_string())
+}
+
+fn status_of(result: Result<(), ParticleSystemError>) -> StatusCode {
+    result.map_or_else(refused, |()| StatusCode::Ok)
+}
+
 fn seed_mode_code(mode: ParticleSeedMode) -> u8 {
     match mode {
         ParticleSeedMode::Fixed => 0,
@@ -127,9 +135,7 @@ fn decode_authored(data: &FfiParticleSystem) -> Result<ParticleSystemAuthored, S
         1 => true,
         _ => return Err(invalid("auto_play must be 0 or 1")),
     };
-    if !data.simulation_speed.is_finite() || data.simulation_speed < 0.0 {
-        return Err(invalid("simulation_speed must be finite and not negative"));
-    }
+    system::check_simulation_speed(data.simulation_speed).map_err(refused)?;
     Ok(ParticleSystemAuthored {
         effect: AssetRef::new(acacia_core::engine::asset_id_from_bytes(data.effect)),
         seed: data.seed,
@@ -209,7 +215,6 @@ pub fn particle_system_get_status<Cpu: ParticleSystemComponent, Gpu: ParticleSys
             playback_time: system::playback_time(system),
             state: state_code(system::state(system)),
             emitting: u8::from(system::is_emitting(system)),
-            alive: u8::from(system::state(system) != ParticleSystemState::Stopped),
         });
         StatusCode::Ok
     })
@@ -256,49 +261,42 @@ pub unsafe fn particle_system_set_clock<Cpu: ParticleSystemComponent, Gpu: Parti
     })
 }
 
-fn decode_parameter(value: &FfiParticleParameterValue) -> Result<Value, StatusCode> {
-    if ![value.x, value.y, value.z, value.w]
-        .iter()
-        .all(|component| component.is_finite())
-    {
-        return Err(invalid("parameter values must be finite"));
-    }
-    match value.kind {
-        SHAPE_BOOL => Ok(Value::Bool(value.x != 0.0)),
-        SHAPE_INT => Ok(Value::Int(i64::from(value.int_value))),
-        SHAPE_FLOAT => Ok(Value::from_f32(value.x)),
-        SHAPE_VEC2 => Ok(Value::Vec2(Vector2::new(value.x, value.y))),
-        SHAPE_VEC3 => Ok(Value::Vec3(Vector3::new(value.x, value.y, value.z))),
-        SHAPE_COLOR => acacia_core::Color::try_new(value.x, value.y, value.z, value.w)
-            .map(Value::Color)
-            .ok_or_else(|| invalid("color parameter channels must lie in 0..=1")),
-        _ => Err(invalid("value.kind must match a supported particle ValueShape")),
+fn decode_parameter(value: &FfiParticleParameterValue) -> Result<ParameterValue, StatusCode> {
+    let &FfiParticleParameterValue { x, y, z, w, .. } = value;
+    let decoded = match value.kind {
+        KIND_FLOAT => ParameterValue::Float(x),
+        KIND_INT => ParameterValue::Int(value.int_value),
+        KIND_BOOL => ParameterValue::Bool(x != 0.0),
+        KIND_VEC2 => ParameterValue::Vector2(Vector2::new(x, y)),
+        KIND_VEC3 => ParameterValue::Vector3(Vector3::new(x, y, z)),
+        KIND_COLOR => ParameterValue::Color(Vector4::new(x, y, z, w)),
+        _ => return Err(invalid("value.kind must be 0 to 5")),
+    };
+    if decoded.is_finite() {
+        Ok(decoded)
+    } else {
+        Err(refused(ParticleSystemError::ParameterNotFinite))
     }
 }
 
-fn encode_parameter(value: Value) -> Option<FfiParticleParameterValue> {
-    let mut out = FfiParticleParameterValue {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-        w: 0.0,
-        int_value: 0,
-        kind: value.shape() as u8,
-    };
-    match value {
-        Value::Bool(b) => out.x = if b { 1.0 } else { 0.0 },
-        Value::Int(i) => {
-            let int = i32::try_from(i).ok()?;
-            out.int_value = int;
-            out.x = int as f32;
-        }
-        Value::Float(x) => out.x = x as f32,
-        Value::Vec2(v) => [out.x, out.y] = v.to_array(),
-        Value::Vec3(v) => [out.x, out.y, out.z] = v.to_array(),
-        Value::Color(c) => [out.x, out.y, out.z, out.w] = [c.r(), c.g(), c.b(), c.a()],
+fn encode_parameter(value: ParameterValue) -> Option<FfiParticleParameterValue> {
+    let (kind, int_value, [x, y, z, w]) = match value {
+        ParameterValue::Float(x) => (KIND_FLOAT, 0, [x, 0.0, 0.0, 0.0]),
+        ParameterValue::Int(int) => (KIND_INT, int, [int as f32, 0.0, 0.0, 0.0]),
+        ParameterValue::Bool(on) => (KIND_BOOL, 0, [f32::from(u8::from(on)), 0.0, 0.0, 0.0]),
+        ParameterValue::Vector2(v) => (KIND_VEC2, 0, [v.x, v.y, 0.0, 0.0]),
+        ParameterValue::Vector3(v) => (KIND_VEC3, 0, [v.x, v.y, v.z, 0.0]),
+        ParameterValue::Color(color) => (KIND_COLOR, 0, color.to_array()),
         _ => return None,
-    }
-    Some(out)
+    };
+    Some(FfiParticleParameterValue {
+        x,
+        y,
+        z,
+        w,
+        int_value,
+        kind,
+    })
 }
 
 /// # Safety
@@ -326,7 +324,7 @@ pub unsafe fn particle_system_set_parameter<Cpu: ParticleSystemComponent, Gpu: P
         Err(status) => return status,
     };
     dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        system::parameters_mut(system).set(name, value);
+        system::set_parameter(system, name, value);
         StatusCode::Ok
     })
 }
@@ -351,7 +349,7 @@ pub unsafe fn particle_system_get_parameter<Cpu: ParticleSystemComponent, Gpu: P
         Err(err) => return report("name", err),
     };
     dispatch_system!(meta, read_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        match system::parameters(system).get(name) {
+        match system::parameter(system, name) {
             Some(value) => match encode_parameter(value) {
                 Some(value) => {
                     out.write(value);
@@ -387,7 +385,7 @@ pub unsafe fn particle_system_has_parameter<Cpu: ParticleSystemComponent, Gpu: P
         Err(err) => return report("name", err),
     };
     dispatch_system!(meta, read_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        out_has.write(FfiBool::from(system::parameters(system).has(name)));
+        out_has.write(FfiBool::from(system::parameter(system, name).is_some()));
         StatusCode::Ok
     })
 }
@@ -412,7 +410,7 @@ pub unsafe fn particle_system_reset_parameter<Cpu: ParticleSystemComponent, Gpu:
         Err(err) => return report("name", err),
     };
     dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        out_removed.write(FfiBool::from(system::parameters_mut(system).reset(name)));
+        out_removed.write(FfiBool::from(system.parameter_overrides_mut().remove(name)));
         StatusCode::Ok
     })
 }
@@ -509,7 +507,10 @@ pub unsafe fn particle_system_set_particles<Cpu: ParticleSystemComponent>(
         Err(err) => return report("particles", err),
     };
     dispatch_cpu(meta, entity, backend, write_component_or_report, |system: &mut Cpu| {
-        let written = system::set_particles_from(system, written.iter().map(decode_particle::<Cpu::Vec>));
+        let written = match system::set_particles_from(system, written.iter().map(decode_particle::<Cpu::Vec>)) {
+            Ok(written) => written,
+            Err(error) => return refused(error),
+        };
         out_written.write(i32::try_from(written).unwrap_or(i32::MAX));
         StatusCode::Ok
     })
@@ -585,13 +586,9 @@ pub fn particle_system_simulate<Cpu: ParticleSystemComponent, Gpu: ParticleSyste
     seconds: f32,
     restart: FfiBool,
 ) -> StatusCode {
-    if !seconds.is_finite() || seconds < 0.0 {
-        return invalid("seconds must be finite and not negative");
-    }
     let restart = bool::from(restart);
     dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        system::simulate(system, seconds, restart);
-        StatusCode::Ok
+        status_of(system::simulate(system, seconds, restart))
     })
 }
 
@@ -612,11 +609,7 @@ where
     Cpu: ParticleSystemComponent<Vec = Vector3>,
     Gpu: ParticleSystemComponent<Vec = Vector3>,
 {
-    let rotation = Quaternion::from(rotation);
-    if !rotation.is_finite() || rotation.length_squared() <= 0.0 {
-        return invalid("rotation must be a finite, non-zero quaternion");
-    }
-    simulate_step::<Cpu, Gpu>(meta, entity, backend, effect, dt, position, rotation.normalize())
+    simulate_step::<Cpu, Gpu>(meta, entity, backend, effect, dt, position, Quaternion::from(rotation))
 }
 
 /// The 2D `simulate_step` export: advance the system by `dt` seconds of
@@ -635,9 +628,6 @@ where
     Cpu: ParticleSystemComponent<Vec = Vector2>,
     Gpu: ParticleSystemComponent<Vec = Vector2>,
 {
-    if !rotation.is_finite() {
-        return invalid("rotation must be finite");
-    }
     simulate_step::<Cpu, Gpu>(meta, entity, backend, effect, dt, position, rotation)
 }
 
@@ -658,12 +648,9 @@ where
         Ok(bytes) => AssetRef::new(acacia_core::engine::asset_id_from_bytes(*bytes)),
         Err(err) => return report("effect", err),
     };
-    if !dt.is_finite() || dt < 0.0 {
-        return invalid("dt must be finite and not negative");
-    }
-    let position = Vector3::from(position);
-    if !position.is_finite() {
-        return invalid("position must be finite");
+    let position = <Cpu::Vec as ParticleVec>::from_vec3(Vector3::from(position));
+    if let Err(error) = system::check_step(dt, position, rotation) {
+        return refused(error);
     }
     let resolved = with_world_status(|world| {
         resolve_world_effect(world, effect).ok_or_else(|| invalid("effect is not a loaded particle effect"))
@@ -672,10 +659,8 @@ where
         Ok(effect) => effect,
         Err(status) => return status,
     };
-    let position = <Cpu::Vec as ParticleVec>::from_vec3(position);
     dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        system::simulate_step(system, &effect, dt, position, rotation);
-        StatusCode::Ok
+        status_of(system::simulate_step(system, &effect, dt, position, rotation))
     })
 }
 
@@ -724,8 +709,7 @@ pub fn particle_system_emit_with<Cpu: ParticleSystemComponent, Gpu: ParticleSyst
         return invalid("params.flags has unknown bits");
     }
     dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        system::emit_with(system, count, decode_emit_params(&params));
-        StatusCode::Ok
+        status_of(system::emit_with(system, count, decode_emit_params(&params)))
     })
 }
 

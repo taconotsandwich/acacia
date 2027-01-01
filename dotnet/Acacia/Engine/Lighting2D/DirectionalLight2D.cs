@@ -1,15 +1,15 @@
 #nullable enable
 
-using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Lighting2D;
 
 /// <summary>
-/// A 2D directional light that illuminates the whole world from a fixed
-/// direction, analogous to sunlight. <see cref="Direction"/> is the direction
-/// the light travels (not the direction it faces).
+/// A 2D directional light that illuminates the whole world with parallel
+/// light, analogous to sunlight. The light travels along the node's local
+/// <c>+X</c> axis (<c>WorldTransform2D::right()</c>), determined by world
+/// rotation only; the node's position does not matter.
 ///
 /// Corresponds to the Rust <c>DirectionalLight2D</c> component in
 /// <c>crates/acacia-light2d/src/components.rs</c>.
@@ -63,23 +63,6 @@ public sealed partial class DirectionalLight2D : Component2D
         {
             var data = ReadData();
             data.Intensity = value;
-            WriteData(data);
-        }
-    }
-
-    /// <summary>Direction the light travels, of any length but 0. Default points straight down: (0, -1).</summary>
-    public Vector2 Direction
-    {
-        get
-        {
-            var data = ReadData();
-            return new Vector2(data.DirectionX, data.DirectionY);
-        }
-        set
-        {
-            var data = ReadData();
-            data.DirectionX = value.X;
-            data.DirectionY = value.Y;
             WriteData(data);
         }
     }

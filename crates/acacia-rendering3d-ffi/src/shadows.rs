@@ -38,15 +38,7 @@ fn refuse(message: &str) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_shadows_get_quality(out: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        read_shadows(out, |shadows| match shadows.quality() {
-            None => -1,
-            Some(ShadowQuality::Low) => 0,
-            Some(ShadowQuality::Medium) => 1,
-            Some(ShadowQuality::High) => 2,
-            Some(ShadowQuality::Ultra) => 3,
-        })
-    })
+    acacia_ffi_abi::guard(|| read_shadows(out, |shadows| shadows.quality().map_or(-1, |quality| quality as i32)))
 }
 
 /// Draw shadows at `quality` (Low 0 to Ultra 3), or at the renderer's for -1.
@@ -112,7 +104,7 @@ pub extern "C" fn acacia_shadows_set_cascade_count(cascade_count: u32) -> Status
     })
 }
 
-/// Read the shadow filter into `out` (Hard 0, Pcf 1, Pcss 2), or -1 when
+/// Read the shadow filter into `out` (Pcf 0, Hard 1, Pcss 2), or -1 when
 /// the renderer's applies.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -120,14 +112,14 @@ pub extern "C" fn acacia_shadows_get_filter(out: Out<'_, i32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         read_shadows(out, |shadows| match shadows.filter() {
             None => -1,
-            Some(ShadowFilter::Hard) => 0,
+            Some(ShadowFilter::Hard) => 1,
             Some(ShadowFilter::Pcss) => 2,
-            Some(_) => 1,
+            Some(_) => 0,
         })
     })
 }
 
-/// Filter shadow maps with `filter` (Hard 0, Pcf 1, Pcss 2), or with the
+/// Filter shadow maps with `filter` (Pcf 0, Hard 1, Pcss 2), or with the
 /// renderer's for -1.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -135,8 +127,8 @@ pub extern "C" fn acacia_shadows_set_filter(filter: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let filter = match filter {
             -1 => None,
-            0 => Some(ShadowFilter::Hard),
-            1 => Some(ShadowFilter::Pcf),
+            0 => Some(ShadowFilter::Pcf),
+            1 => Some(ShadowFilter::Hard),
             2 => Some(ShadowFilter::Pcss),
             _ => return refuse("filter must be 0 to 2, or -1 for the renderer's"),
         };

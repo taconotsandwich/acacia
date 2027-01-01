@@ -113,39 +113,26 @@ fn focal_length_frames_a_perspective_camera() {
     let mut camera = Camera3D::default();
     // A full-frame sensor at a 60 degree vertical field of view.
     let expected = 24.0 / (2.0 * 30f32.to_radians().tan());
-    assert!((camera.focal_length().unwrap() - expected).abs() < 1e-4);
+    assert!((camera.focal_length() - expected).abs() < 1e-4);
 
-    camera.set_focal_length(50.0);
+    camera.set_focal_length(50.0).unwrap();
     assert!((camera.lens.field_of_view - 2.0 * (24.0f32 / 100.0).atan()).abs() < 1e-6);
-    assert!((camera.focal_length().unwrap() - 50.0).abs() < 1e-3);
+    assert!((camera.focal_length() - 50.0).abs() < 1e-3);
 
     // A smaller sensor at the same field of view needs a shorter lens.
     camera.lens.sensor_height = 12.0;
-    assert!((camera.focal_length().unwrap() - 25.0).abs() < 1e-3);
+    assert!((camera.focal_length() - 25.0).abs() < 1e-3);
 }
 
+/// An orthographic camera keeps its focal length for the perspective it may
+/// switch to, and keeps framing by its orthographic size.
 #[test]
-fn orthographic_camera_has_no_focal_length() {
-    let mut camera = Camera3D {
-        projection_type: ProjectionType::Orthographic {
-            left: -1.0,
-            right: 1.0,
-            bottom: -1.0,
-            top: 1.0,
-        },
-        lens: CameraLens {
-            near_clip: 0.1,
-            far_clip: 10.0,
-            ..CameraLens::default()
-        },
-        ..Camera3D::default()
-    };
-    let projection = camera.projection_type;
-    let lens = camera.lens;
-    assert_eq!(camera.focal_length(), None);
-    camera.set_focal_length(35.0);
-    assert_eq!(camera.projection_type, projection);
-    assert_eq!(camera.lens, lens);
+fn an_orthographic_camera_keeps_its_focal_length() {
+    let mut camera = Camera3D::default().with_projection_type(ProjectionType::Orthographic);
+    let drawn = camera.projection_matrix();
+    camera.set_focal_length(35.0).unwrap();
+    assert!((camera.focal_length() - 35.0).abs() < 1e-3);
+    assert_eq!(camera.projection_matrix(), drawn);
 }
 
 #[test]

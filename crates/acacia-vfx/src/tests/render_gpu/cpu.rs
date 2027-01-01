@@ -1,4 +1,5 @@
 use super::*;
+use crate::parameters::{ParameterDecl, ParameterValue, ParticleParameter};
 use crate::render_gpu::compute::{
     GpuEmitterId, collect_frames_and_cpu, has_vfx_render_target, needs_gpu_state, should_collect_cpu,
 };
@@ -296,10 +297,7 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(&mut world, masked_pose, |_| 1);
 
     let mut effect = crate::test_support::rate_effect(0.0, 10.0);
-    effect.parameters = vec![crate::parameters::ParameterDecl::new(
-        "scale",
-        acacia_value::Value::Float(1.0),
-    )];
+    effect.parameters = vec![ParameterDecl::new("scale", ParameterValue::Float(1.0))];
     effect.initial.size = crate::value::ParticleValue::binding("scale");
     let effect_compiled = compiled(&effect);
     let effect_id = AssetId::new();
@@ -311,7 +309,10 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
 
     let inputs = || crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     let mut visible = TestCpuSystem::from_ref(AssetRef::new(effect_id));
-    visible.parameters_mut().set("scale", acacia_value::Value::Float(4.5));
+    visible
+        .parameters_mut()
+        .set_float(&ParticleParameter::new("scale"), 4.5)
+        .unwrap();
     visible.emit(1);
     visible.simulate_compiled(&effect_compiled, 0.1, inputs());
     visible.core_mut().transform = None;

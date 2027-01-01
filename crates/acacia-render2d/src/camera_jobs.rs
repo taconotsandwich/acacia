@@ -72,7 +72,7 @@ pub(crate) fn camera2d_render_output(
     } else {
         proj.active_viewport
     };
-    let [r, g, b, a] = camera.camera.background_color;
+    let clear_color = camera.camera.clear_color;
     let (zone_query, zone_anchor) = resolve_camera2d_zone_query(world, camera);
     let upscale_filter = if proj.render_extent.is_some() {
         crate::camera2d::to_output_upscale_filter(proj.upscale_filter)
@@ -89,10 +89,10 @@ pub(crate) fn camera2d_render_output(
         .with_upscale_source_uv(proj.upscale_source_uv)
         .with_clear_mode(clear_mode)
         .with_color_clear(clears_color.then_some(acacia_rhi::Color {
-            r: r as f64,
-            g: g as f64,
-            b: b as f64,
-            a: a as f64,
+            r: clear_color.r() as f64,
+            g: clear_color.g() as f64,
+            b: clear_color.b() as f64,
+            a: clear_color.a() as f64,
         }))
         .with_clear_depth(clear_mode != CameraClearMode::DontClear)
         .with_environment_effects(acacia_render::camera::EnvironmentEffects::NONE)

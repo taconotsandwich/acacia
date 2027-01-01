@@ -1,21 +1,18 @@
 namespace Acacia.Engine.Particles;
 
 /// <summary>
-/// The name of a parameter a <see cref="ParticleEffectAsset"/> declares, encoded
-/// once for the native boundary.
+/// Names one parameter a <see cref="ParticleEffectAsset"/> declares.
 /// </summary>
 /// <remarks>
-/// A string converts implicitly, so <c>system.Parameters.SetFloat("rate", 4f)</c>
-/// works as is. Code that sets the same parameter every frame can keep a
-/// <see cref="ParticleParameter"/> in a static field to skip re-encoding the
-/// name.
+/// Keep the key of a parameter set every frame in a static field: making it
+/// encodes the name, using it does not.
 /// </remarks>
 public readonly struct ParticleParameter : IEquatable<ParticleParameter>
 {
     private readonly string? _name;
     private readonly byte[]? _utf8;
 
-    /// <summary>Name a parameter.</summary>
+    /// <summary>The key of the parameter <paramref name="name"/>.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="name"/> is empty or whitespace.</exception>
     public ParticleParameter(string name)
@@ -26,9 +23,6 @@ public readonly struct ParticleParameter : IEquatable<ParticleParameter>
 
     /// <summary>The parameter's name as the effect declares it.</summary>
     public string Name => _name ?? string.Empty;
-
-    /// <summary>Name a parameter.</summary>
-    public static implicit operator ParticleParameter(string name) => new(name);
 
     internal ReadOnlySpan<byte> Utf8 =>
         _utf8 ?? throw new InvalidOperationException("A default ParticleParameter names no parameter.");

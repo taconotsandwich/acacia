@@ -445,7 +445,6 @@ pub struct FfiParticleSystemStatus {
     pub playback_time: f32,
     pub state: u8,
     pub emitting: u8,
-    pub alive: u8,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiParticleSystemStatus>() == 20);
@@ -455,7 +454,6 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiParticleSystemStatus, playback_time) == 12);
     assert!(core::mem::offset_of!(FfiParticleSystemStatus, state) == 16);
     assert!(core::mem::offset_of!(FfiParticleSystemStatus, emitting) == 17);
-    assert!(core::mem::offset_of!(FfiParticleSystemStatus, alive) == 18);
 };
 
 #[repr(C)]

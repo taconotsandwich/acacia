@@ -1,7 +1,6 @@
 //! The authored shapes the 2D lights need that the field's own type does not
-//! carry: a colour that authors as three channels, a direction that authors as
-//! two axes, a list of sort layers, and a cookie that authors as the id of a
-//! texture asset.
+//! carry: a colour that authors as three channels, a list of sort layers, and a
+//! cookie that authors as the id of a texture asset.
 //!
 //! The lights share one module because they share the adapters and differ
 //! only in the leaf keys their own field lists add. The 3D lights group
@@ -12,7 +11,7 @@ use acacia_api_desc as desc;
 use acacia_app::SortLayer;
 use acacia_binary::{Table, Value};
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts, texture_ref_parts};
-use acacia_core::{AssetId, TextureRef, Vector2, Vector3};
+use acacia_core::{AssetId, TextureRef, Vector3};
 use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 
@@ -55,42 +54,6 @@ impl DescriptorFieldGroup for LightColorKeys {
             group_key(component, &format!("{field}R"), table, 1.0)?,
             group_key(component, &format!("{field}G"), table, 1.0)?,
             group_key(component, &format!("{field}B"), table, 1.0)?,
-        ))
-    }
-}
-
-/// A directional light's travel direction authors as two scalars suffixed `X`
-/// and `Y`. The missing-key default is straight down, which is the direction
-/// the component's own `Default` uses, so a table carrying neither key still
-/// describes a light that reaches the scene.
-pub struct LightDirectionKeys;
-
-impl DescriptorFieldGroup for LightDirectionKeys {
-    type Value = Vector2;
-
-    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        ["X", "Y"]
-            .into_iter()
-            .map(|axis| {
-                desc::field_descriptor!(
-                    format!("{field}{axis}"),
-                    format!("{_display} {axis}"),
-                    desc::FieldType::F32,
-                )
-            })
-            .collect()
-    }
-
-    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        for (axis, component) in ["X", "Y"].into_iter().zip(value.to_array()) {
-            table.insert(format!("{field}{axis}"), component.encode_field());
-        }
-    }
-
-    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok(Vector2::new(
-            group_key(component, &format!("{field}X"), table, 0.0)?,
-            group_key(component, &format!("{field}Y"), table, -1.0)?,
         ))
     }
 }

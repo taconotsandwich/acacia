@@ -81,13 +81,15 @@ fn emit_with(app: &mut App, entity: Entity, backend: ParticleBackend, count: u32
             app.world
                 .get_component_mut::<GpuParticleSystem3D>(entity)
                 .expect("the GPU emitter exists")
-                .emit_with(count, params);
+                .emit_with(count, params)
+                .unwrap();
         }
         _ => {
             app.world
                 .get_component_mut::<CpuParticleSystem3D>(entity)
                 .expect("the CPU emitter exists")
-                .emit_with(count, params);
+                .emit_with(count, params)
+                .unwrap();
         }
     }
 }
@@ -331,12 +333,14 @@ fn a_finite_effect_finishes_on_the_gpu_no_sooner_than_on_the_cpu() {
             .world
             .get_component_mut::<CpuParticleSystem3D>(cpu)
             .expect("the CPU emitter exists")
-            .emit_with(1, long);
+            .emit_with(1, long)
+            .unwrap();
         gpu_app
             .world
             .get_component_mut::<GpuParticleSystem3D>(on_gpu)
             .expect("the GPU emitter exists")
-            .emit_with(1, long);
+            .emit_with(1, long)
+            .unwrap();
         let (mut cpu_done, mut gpu_done) = (None, None);
         for frame in 0..150 {
             step(&mut cpu_app);

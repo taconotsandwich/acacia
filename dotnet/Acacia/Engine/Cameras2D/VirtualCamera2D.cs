@@ -22,15 +22,15 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     /// <summary>Orthographic zoom factor. Larger values zoom in.</summary>
     public float Zoom = 1f;
 
-    // Script fields store colors as RGBA vectors; BackgroundColor reads and writes them as a Color.
+    // Script fields store colors as RGBA vectors; ClearColor reads and writes them as a Color.
     [SerializeField]
-    private Vector4 _backgroundColor = new(0f, 0f, 0f, 1f);
+    private Vector4 _clearColor = new(0f, 0f, 0f, 1f);
 
-    /// <summary>2D camera background color.</summary>
-    public Color BackgroundColor
+    /// <summary>The color the 2D camera clears to.</summary>
+    public Color ClearColor
     {
-        get => new(_backgroundColor.X, _backgroundColor.Y, _backgroundColor.Z, _backgroundColor.W);
-        set => _backgroundColor = new Vector4(value.R, value.G, value.B, value.A);
+        get => new(_clearColor.X, _clearColor.Y, _clearColor.Z, _clearColor.W);
+        set => _clearColor = new Vector4(value.R, value.G, value.B, value.A);
     }
 
     /// <summary>All currently enabled 2D virtual cameras.</summary>
@@ -49,7 +49,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     {
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
         RuntimeReferenceGuards.RequirePositive(Zoom, nameof(Zoom));
-        Color backgroundColor = BackgroundColor;
+        Color clearColor = ClearColor;
         EntityGuards.EnsureAlive(Entity);
 
         if (Transform2D is null)
@@ -62,7 +62,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
             Position = Transform2D.WorldPosition,
             Rotation = Transform2D.WorldRotation,
             Zoom = Zoom,
-            BackgroundColor = backgroundColor,
+            ClearColor = clearColor,
         };
     }
 

@@ -14,10 +14,12 @@ namespace Acacia.Engine.Cameras3D;
 /// <para>
 /// The resolve-and-blend logic is factored into a pure, App-free resolve step so it can
 /// be unit tested without a running world. The lifecycle method is only the thin glue
-/// that gathers candidates and writes the camera.
+/// that gathers candidates and writes the camera. It runs at execution order 1200, after <see cref="CameraFollow3D"/>
+/// and <see cref="CameraConfiner3D"/>.
 /// </para>
 /// </summary>
 [Icon(EditorIcons.Camera)]
+[ExecutionOrder(CameraExecutionOrder.Brain)]
 public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
 {
     /// <summary>Default blend duration, in seconds, when transitioning between VCams.</summary>
@@ -178,18 +180,18 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     }
 
     /// <summary>
-    /// Apply a Dutch (roll) tilt to a camera orientation. <paramref name="dutchDegrees"/>
-    /// is a roll about the camera's local forward (+Z) axis; the negative sign makes a
+    /// Apply a Dutch (roll) tilt to a camera orientation. <paramref name="dutch"/>
+    /// is a roll in radians about the camera's local forward (+Z) axis; the negative sign makes a
     /// positive Dutch angle read as a clockwise tilt from the viewer's perspective
     /// (convention: forward = local -Z view direction, up = +Y, right = +X, right-handed).
     /// A roll about the view axis never changes where the camera looks. Pure and
     /// allocation-free so it is unit-testable without a native camera.
     /// </summary>
-    internal static Quaternion ApplyDutch(Quaternion rotation, float dutchDegrees)
+    internal static Quaternion ApplyDutch(Quaternion rotation, float dutch)
     {
         RuntimeReferenceGuards.RequireFinite(rotation, nameof(rotation));
-        RuntimeReferenceGuards.RequireFinite(dutchDegrees, nameof(dutchDegrees));
-        return rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -dutchDegrees * (MathF.PI / 180f));
+        RuntimeReferenceGuards.RequireFinite(dutch, nameof(dutch));
+        return rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -dutch);
     }
 
     /// <summary>

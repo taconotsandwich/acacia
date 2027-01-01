@@ -9,13 +9,16 @@ use glam::Quat;
 
 fn perspective_camera(priority: i32) -> Camera3D {
     Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective { aspect: 16.0 / 9.0 })
-        .with_lens(CameraLens {
-            field_of_view: std::f32::consts::FRAC_PI_3,
-            near_clip: 0.1,
-            far_clip: 1_000.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(16.0 / 9.0)
+        .unwrap()
+        .with_lens(
+            CameraLens::default()
+                .with_field_of_view(std::f32::consts::FRAC_PI_3)
+                .with_near_clip(0.1)
+                .with_far_clip(1_000.0),
+        )
+        .unwrap()
         .with_priority(priority)
         .with_render_type(CameraRenderType::Base)
 }

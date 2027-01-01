@@ -140,13 +140,14 @@ public sealed partial class ReflectionProbe : Component3D
         }
     }
 
-    public int Importance
+    /// <summary>Where probes overlap, the one with the higher priority wins.</summary>
+    public int Priority
     {
-        get => ReadData().Importance;
+        get => ReadData().Priority;
         set
         {
             var data = ReadData();
-            data.Importance = value;
+            data.Priority = value;
             WriteData(data);
         }
     }

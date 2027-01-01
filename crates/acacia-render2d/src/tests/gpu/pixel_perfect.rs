@@ -264,7 +264,7 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
                 .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
                 .with_reference_resolution(Vector2Int::new(16, 8))
                 .with_framing_mode(PixelFramingMode::Letterbox)
-                .with_background_color([1.0, 0.0, 0.0, 1.0]),
+                .with_clear_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
         );
         app.world.add_component(cam, WorldTransform2D::default());
 
@@ -417,7 +417,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
             base_cam,
             Camera2D::default()
                 .with_priority(0)
-                .with_background_color([0.0, 1.0, 0.0, 1.0])
+                .with_clear_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0))
                 .with_culling_mask(RenderLayerMask::new(1 << 0)),
         );
         app.world.add_component(base_cam, WorldTransform2D::default());
@@ -979,7 +979,7 @@ fn upscale_filters_and_smooth_camera_pan_subpixel_without_texel_shimmer() {
                 .with_framing_mode(PixelFramingMode::Letterbox)
                 .with_upscale_filter(Some(filter))
                 .with_smooth_camera(smooth_camera)
-                .with_background_color([0.0, 0.0, 0.0, 1.0]),
+                .with_clear_color(acacia_core::Color::BLACK),
         );
         app.world.add_component(
             cam,

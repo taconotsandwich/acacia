@@ -59,14 +59,17 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
         camera,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color(red.to_array()),
+            .with_clear_color(acacia_core::Color::RED),
     );
     acacia_tween::engine::binding_register_native::<Vector4, Camera3D>(
         world,
         "clear_color",
         acacia_render3d::engine::camera_3d_clear_color_offset() as u32,
-        |camera| Vector4::from_array(camera.clear_color()),
-        |camera, color| camera.set_clear_color(color.to_array()),
+        |camera| {
+            let color = camera.clear_color();
+            Vector4::new(color.r(), color.g(), color.b(), color.a())
+        },
+        |camera, color| camera.set_clear_color(acacia_core::Color::new(color.x, color.y, color.z, color.w)),
     )
     .unwrap();
     let clip = TweenClip::from_to(
@@ -102,7 +105,7 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
             .get_component::<Camera3D>(camera)
             .unwrap()
             .clear_color(),
-        red.to_array()
+        acacia_core::Color::RED
     );
     assert!(renderer.clear_frame_override());
     let pixels = renderer

@@ -8,13 +8,13 @@ fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
     let mut effect = point_effect(4.0, 1.0);
     acacia_vfx::engine::effect::parameters_mut(&mut effect).push(acacia_vfx::ParameterDecl::new(
         "scale",
-        acacia_value::Value::from_f32(2.0),
+        acacia_vfx::ParameterValue::Float(2.0),
     ));
     let mut world = world_3d(id, &effect);
     let stopped = world.spawn();
     world.add_component(
         stopped,
-        CpuParticleSystem3D::from_authored(AssetRef::new(id), 0, 0, false),
+        CpuParticleSystem3D::from_ref(AssetRef::new(id)).with_auto_play(false),
     );
     world.add_component(stopped, transform_3d(Vector3::ZERO));
     let disabled = spawn_emitter_3d(&mut world, id, Vector3::ZERO);
@@ -30,8 +30,8 @@ fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
     ] {
         let emitter = emitter_3d(&world, entity);
         assert_eq!(
-            emitter.parameters().get("scale"),
-            Some(acacia_value::Value::from_f32(2.0)),
+            emitter.parameters().get_float(&acacia_vfx::ParticleParameter::new("scale")),
+            Some(2.0),
             "{name}"
         );
         assert_eq!(emitter.particle_count(), 0, "{name} did not simulate");

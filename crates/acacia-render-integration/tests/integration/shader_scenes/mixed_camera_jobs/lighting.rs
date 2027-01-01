@@ -51,7 +51,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
         app.world
             .get_component_mut::<Camera3D>(camera3d)
             .unwrap()
-            .set_clear_color([0.2, 0.4, 0.6, 1.0]);
+            .set_clear_color(acacia_core::Color::new(0.2, 0.4, 0.6, 1.0));
         (app, target)
     };
     let reference = {
@@ -65,7 +65,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
         camera,
         Camera2D::default()
             .with_clear_mode(CameraClearMode::DontClear)
-            .with_background_color([0.0, 0.0, 1.0, 1.0]),
+            .with_clear_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)),
     );
     app.world.add_component(
         camera,
@@ -124,7 +124,7 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                         light,
                         acacia_light2d::PointLight2D::default()
                             .with_color(Color::BLUE)
-                            .and_then(|light| light.with_radius(8.0))
+                            .and_then(|light| light.with_range(8.0))
                             .and_then(|light| light.with_intensity(8.0))
                             .unwrap(),
                     );
@@ -313,7 +313,7 @@ fn render_deferred_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync
         cam,
         Camera2D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color([0.0, 0.0, 0.0, 1.0]),
+            .with_clear_color(acacia_core::Color::BLACK),
     );
     app.world.add_component(cam, WorldTransform2D::default());
 
@@ -393,13 +393,12 @@ fn render_forward_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync 
 
     *app.world.get_component_mut::<Camera3D>(camera3d).unwrap() = Camera3D::default()
         .with_clear_mode(CameraClearMode::SolidColor)
-        .with_clear_color([0.0, 0.0, 0.0, 1.0])
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -32.0,
-            right: 32.0,
-            bottom: -32.0,
-            top: 32.0,
-        });
+        .with_clear_color(acacia_core::Color::BLACK)
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(64.0)
+        .unwrap();
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() =
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 10.0), Quat::from_rotation_y(PI), Vec3::ONE);
 
@@ -464,7 +463,7 @@ fn forward_and_deferred_2d_point_light_shadows_match_across_strength_and_softnes
         ("strength=1.0 soft across 0/2pi seam", 1.0_f32, 1.0_f32),
     ] {
         let light = acacia_light2d::PointLight2D::default()
-            .with_radius(64.0)
+            .with_range(64.0)
             .and_then(|l| l.with_intensity(25.0))
             .and_then(|l| l.with_shadow_strength(strength))
             .and_then(|l| l.with_shadow_softness(softness))
@@ -508,7 +507,7 @@ fn forward_and_deferred_2d_spot_light_match_across_cone_edge_and_shadows() {
         Vec2::new(-1.0, 0.0),
     ];
     let light = acacia_light2d::SpotLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(25.0))
         .and_then(|l| l.with_inner_angle(0.25))
         .and_then(|l| l.with_outer_angle(0.65))

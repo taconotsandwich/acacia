@@ -175,11 +175,8 @@ impl SurfaceRenderer {
             camera,
             Camera3D::default()
                 .with_clear_mode(CameraClearMode::SolidColor)
-                .with_exposure(ExposureSettings {
-                    mode: Some(ExposureMode::Fixed),
-                    ev100: 11.0,
-                    ..Default::default()
-                }),
+                .with_exposure(Default::default().with_mode(Some(ExposureMode::Fixed)).with_ev100(11.0))
+                .unwrap(),
         );
         app.world.add_component(
             camera,

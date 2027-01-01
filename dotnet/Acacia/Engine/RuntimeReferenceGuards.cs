@@ -143,24 +143,6 @@ internal static class RuntimeReferenceGuards
 
     internal static void RequireFiniteComponents(Vector3 value, string name) => RequireFinite(value, name);
 
-    internal static void RequireFiniteUnitColor(Vector4 value, string name)
-    {
-        RequireFinite(value, name);
-        if (
-            value.X < 0f
-            || value.X > 1f
-            || value.Y < 0f
-            || value.Y > 1f
-            || value.Z < 0f
-            || value.Z > 1f
-            || value.W < 0f
-            || value.W > 1f
-        )
-        {
-            throw new ArgumentOutOfRangeException(name, value, $"{name} components must be in [0, 1].");
-        }
-    }
-
     internal static void RequirePositive(Vector2 value, string name)
     {
         RequireFinite(value, name);

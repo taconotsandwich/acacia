@@ -165,7 +165,7 @@ fn prepare_collects_world_space_edges_for_one_light() {
     world.add_component(
         light,
         PointLight2D {
-            radius: 10.0,
+            range: 10.0,
             ..Default::default()
         },
     );
@@ -200,7 +200,7 @@ fn prepare_caps_at_16_lights() {
         world.add_component(
             light,
             PointLight2D {
-                radius: 100.0,
+                range: 100.0,
                 ..Default::default()
             },
         );
@@ -236,7 +236,7 @@ fn prepare_skips_non_casting_lights_and_frees_slots_for_casting_lights() {
         world.add_component(
             light,
             PointLight2D::default()
-                .with_radius(100.0)
+                .with_range(100.0)
                 .unwrap()
                 .with_casts_shadows(false),
         );
@@ -248,7 +248,7 @@ fn prepare_skips_non_casting_lights_and_frees_slots_for_casting_lights() {
         caster_light,
         acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
     );
-    world.add_component(caster_light, PointLight2D::default().with_radius(100.0).unwrap());
+    world.add_component(caster_light, PointLight2D::default().with_range(100.0).unwrap());
 
     run_prepare(&mut world);
     let frame = world.resource::<ShadowPreparedFrame>();
@@ -279,7 +279,7 @@ fn prepare_gives_freed_slot_to_17th_light_when_one_switches_casts_shadows_off() 
             light,
             acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
         );
-        world.add_component(light, PointLight2D::default().with_radius(100.0).unwrap());
+        world.add_component(light, PointLight2D::default().with_range(100.0).unwrap());
         lights.push(light);
     }
 
@@ -325,7 +325,7 @@ fn prepare_keeps_shadow_slot_when_shadow_strength_is_zero() {
     world.add_component(
         light,
         PointLight2D::default()
-            .with_radius(100.0)
+            .with_range(100.0)
             .and_then(|l| l.with_shadow_strength(0.0))
             .unwrap(),
     );
@@ -367,7 +367,7 @@ fn prepare_caps_edges_at_max_shadow_edges_2d() {
         );
     }
 
-    // 4 wide-radius lights so every edge passes AABB cull.
+    // 4 wide-range lights so every edge passes AABB cull.
     for _ in 0..4 {
         let light = world.spawn();
         world.add_component(
@@ -377,7 +377,7 @@ fn prepare_caps_edges_at_max_shadow_edges_2d() {
         world.add_component(
             light,
             PointLight2D {
-                radius: 1000.0,
+                range: 1000.0,
                 ..Default::default()
             },
         );
@@ -423,12 +423,12 @@ fn prepare_skips_lights_with_no_relevant_edges() {
     world.add_component(
         near,
         PointLight2D {
-            radius: 5.0,
+            range: 5.0,
             ..Default::default()
         },
     );
 
-    // Light far away with a small radius: AABB shouldn't intersect the
+    // Light far away with a small range: AABB shouldn't intersect the
     // occluder's edges, so this light gets no slot.
     let far = world.spawn();
     world.add_component(
@@ -438,7 +438,7 @@ fn prepare_skips_lights_with_no_relevant_edges() {
     world.add_component(
         far,
         PointLight2D {
-            radius: 1.0,
+            range: 1.0,
             ..Default::default()
         },
     );
@@ -487,7 +487,7 @@ fn prepare_combines_generated_occluders_with_authored_casters_and_skips_inactive
     world.add_component(
         light,
         PointLight2D {
-            radius: 20.0,
+            range: 20.0,
             ..Default::default()
         },
     );
@@ -521,7 +521,7 @@ fn prepare_gives_spot_light_a_shadow_slot() {
 
     let spot = world.spawn();
     world.add_component(spot, WorldTransform2D::identity());
-    world.add_component(spot, SpotLight2D::default().with_radius(10.0).unwrap());
+    world.add_component(spot, SpotLight2D::default().with_range(10.0).unwrap());
 
     run_prepare(&mut world);
     let frame = world.resource::<ShadowPreparedFrame>();
@@ -545,8 +545,8 @@ fn prepare_assigns_two_slots_to_point_and_spot_on_same_entity() {
 
     let dual = world.spawn();
     world.add_component(dual, WorldTransform2D::identity());
-    world.add_component(dual, PointLight2D::default().with_radius(10.0).unwrap());
-    world.add_component(dual, SpotLight2D::default().with_radius(12.0).unwrap());
+    world.add_component(dual, PointLight2D::default().with_range(10.0).unwrap());
+    world.add_component(dual, SpotLight2D::default().with_range(12.0).unwrap());
 
     run_prepare(&mut world);
     let frame = world.resource::<ShadowPreparedFrame>();
@@ -569,10 +569,10 @@ fn prepare_shares_16_slots_between_point_and_spot_and_hands_freed_slot_to_17th()
         let entity = world.spawn();
         world.add_component(entity, WorldTransform2D::identity());
         let kind = if i % 2 == 0 {
-            world.add_component(entity, PointLight2D::default().with_radius(100.0).unwrap());
+            world.add_component(entity, PointLight2D::default().with_range(100.0).unwrap());
             ShadowLightKind::Point
         } else {
-            world.add_component(entity, SpotLight2D::default().with_radius(100.0).unwrap());
+            world.add_component(entity, SpotLight2D::default().with_range(100.0).unwrap());
             ShadowLightKind::Spot
         };
         lights.push((entity, kind));

@@ -5,6 +5,10 @@ namespace Acacia.Engine.Cameras;
 /// </summary>
 internal static class CameraBrainCore
 {
+    /// <summary>
+    /// The share of the way to a target one frame closes, for a <paramref name="damping"/> time constant in seconds.
+    /// Returns false for no damping, which closes all of it.
+    /// </summary>
     internal static bool TryDampingAlpha(float deltaTime, float damping, out float alpha)
     {
         RuntimeReferenceGuards.RequireFinite(deltaTime, nameof(deltaTime));
@@ -20,7 +24,7 @@ internal static class CameraBrainCore
             return false;
         }
 
-        alpha = 1.0f - MathF.Exp(-damping * deltaTime);
+        alpha = 1.0f - MathF.Exp(-deltaTime / damping);
         return true;
     }
 

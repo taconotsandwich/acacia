@@ -295,13 +295,16 @@ fn texture(gpu: &GpuDevice, size: u32, format: TextureFormat, bytes: Option<&[u8
 // SSR ABI. No production projection or trace implementation is copied here.
 fn parameters(samples: &Samples, levels: u32) -> Vec<u8> {
     let projection = acacia_render3d::Camera3D::default()
-        .with_projection_type(acacia_render3d::ProjectionType::Perspective { aspect: 1.0 })
-        .with_lens(acacia_render3d::CameraLens {
-            field_of_view: 2.0 * 0.5_f32.atan(),
-            near_clip: 0.1,
-            far_clip: 50.0,
-            ..acacia_render3d::CameraLens::default()
-        })
+        .with_projection_type(acacia_render3d::ProjectionType::Perspective)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_lens(
+            acacia_render3d::CameraLens::default()
+                .with_field_of_view(2.0 * 0.5_f32.atan())
+                .with_near_clip(0.1)
+                .with_far_clip(50.0),
+        )
+        .unwrap()
         .projection_matrix()
         .to_glam();
     let view = Mat4::from_translation(Vec3::new(0.0, 0.0, -3.0));

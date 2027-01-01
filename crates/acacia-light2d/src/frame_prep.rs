@@ -51,9 +51,9 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             });
         }
     });
-    world.query_each::<(&WorldTransform2D, &DirectionalLight2D), Active, ()>(|(_, light)| {
+    world.query_each::<(&WorldTransform2D, &DirectionalLight2D), Active, ()>(|(transform, light)| {
         if lights.len() < MAX_LIGHTS_2D {
-            let direction = light.direction.to_glam().normalize_or_zero();
+            let direction = transform.right();
             let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
             lights.push(GpuLight2D {
                 position_range: [0.0; 4],
@@ -79,7 +79,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
         }
         let position = transform.position();
         if viewport
-            .is_some_and(|viewport| !point_light_intersects_viewport(position.x, position.y, light.radius, viewport))
+            .is_some_and(|viewport| !point_light_intersects_viewport(position.x, position.y, light.range, viewport))
         {
             return;
         }
@@ -91,9 +91,9 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             -1.0
         };
         let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
-        let (cookie_axis, cookie_uv_rect) = cookie(transform, light.radius, light.cookie());
+        let (cookie_axis, cookie_uv_rect) = cookie(transform, light.range, light.cookie());
         lights.push(GpuLight2D {
-            position_range: [position.x, position.y, 0.0, light.radius],
+            position_range: [position.x, position.y, 0.0, light.range],
             direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
             color_intensity: color_intensity(light.color(), light.intensity),
             spot_angles: [light.falloff, shadow_slot, light.falloff_bands as f32, light.dither],
@@ -110,7 +110,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
         }
         let position = transform.position();
         if viewport
-            .is_some_and(|viewport| !point_light_intersects_viewport(position.x, position.y, light.radius, viewport))
+            .is_some_and(|viewport| !point_light_intersects_viewport(position.x, position.y, light.range, viewport))
         {
             return;
         }
@@ -123,9 +123,9 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             -1.0
         };
         let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
-        let (cookie_axis, cookie_uv_rect) = cookie(transform, light.radius, light.cookie());
+        let (cookie_axis, cookie_uv_rect) = cookie(transform, light.range, light.cookie());
         lights.push(GpuLight2D {
-            position_range: [position.x, position.y, 0.0, light.radius],
+            position_range: [position.x, position.y, 0.0, light.range],
             direction_type: [direction.x, direction.y, 0.0, LIGHT_2D_TYPE_SPOT],
             color_intensity: color_intensity(light.color(), light.intensity),
             spot_angles: [light.falloff, shadow_slot, light.falloff_bands as f32, light.dither],

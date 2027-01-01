@@ -1,6 +1,6 @@
-use acacia_core::{Color, Vector2Int, Vector3};
+use crate::parameters::{ParameterDecl, ParameterValue};
+use acacia_core::{Vector2Int, Vector3, Vector4};
 use acacia_curve::Curve;
-use acacia_value::Value;
 
 use crate::effect::{
     Burst, ColorModifier, EmitterShapeDesc, LimitVelocityModifier, NoiseModifier, SizeModifier, SubEmitterDesc,
@@ -30,7 +30,7 @@ fn the_default_effect_is_clean() {
 #[test]
 fn bindings_must_name_a_declared_parameter_of_a_fitting_type() {
     let mut effect = ParticleEffect {
-        parameters: vec![ParameterDecl::new("tint", Value::Color(Color::WHITE))],
+        parameters: vec![ParameterDecl::new("tint", ParameterValue::Color(Vector4::ONE))],
         ..Default::default()
     };
     effect.initial.speed = ParticleValue::binding("missing");
@@ -48,7 +48,7 @@ fn bindings_must_name_a_declared_parameter_of_a_fitting_type() {
 #[test]
 fn a_color_binding_must_name_a_declared_color_parameter() {
     let mut effect = ParticleEffect {
-        parameters: vec![ParameterDecl::new("power", Value::from_f32(2.0))],
+        parameters: vec![ParameterDecl::new("power", ParameterValue::Float(2.0))],
         ..Default::default()
     };
     effect.initial.color = ParticleColor::Binding {
@@ -140,9 +140,9 @@ fn non_finite_shape_numbers_are_errors() {
 fn parameter_declarations_need_unique_names_and_finite_defaults() {
     let effect = ParticleEffect {
         parameters: vec![
-            ParameterDecl::new("a", Value::from_f32(1.0)),
-            ParameterDecl::new("a", Value::from_f32(2.0)),
-            ParameterDecl::new("", Value::Vec3(Vector3::new(f32::NAN, 0.0, 0.0))),
+            ParameterDecl::new("a", ParameterValue::Float(1.0)),
+            ParameterDecl::new("a", ParameterValue::Float(2.0)),
+            ParameterDecl::new("", ParameterValue::Vector3(Vector3::new(f32::NAN, 0.0, 0.0))),
         ],
         ..Default::default()
     };

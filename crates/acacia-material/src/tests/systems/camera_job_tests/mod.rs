@@ -9,13 +9,16 @@ use acacia_render3d::{CameraLens, ProjectionType};
 
 fn make_camera() -> Camera3D {
     Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-        .with_lens(CameraLens {
-            field_of_view: std::f32::consts::FRAC_PI_2,
-            near_clip: 0.1,
-            far_clip: 100.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Perspective)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_lens(
+            CameraLens::default()
+                .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                .with_near_clip(0.1)
+                .with_far_clip(100.0),
+        )
+        .unwrap()
 }
 
 fn setup() -> World {
@@ -173,8 +176,8 @@ fn physical_camera_job_exposes_for_the_measured_frame() {
     let mut camera = make_camera();
     let mut exposure = camera.exposure();
     exposure.mode = Some(acacia_render::camera::ExposureMode::Physical);
-    camera.set_exposure(exposure);
-    camera.set_shutter_time(1.0 / 50.0);
+    camera.set_exposure(exposure).unwrap();
+    camera.set_shutter_time(1.0 / 50.0).unwrap();
     let entity = world.spawn();
     world.add_component(entity, camera.clone());
     world.add_component(entity, WorldTransform3D::identity());

@@ -198,7 +198,7 @@ fn check_positive(value: f32, error: Light3DError) -> Result<f32, Light3DError> 
 }
 
 fn check_spot_angle(angle: f32) -> Result<f32, Light3DError> {
-    if (0.0..=std::f32::consts::PI).contains(&angle) {
+    if (0.0..=std::f32::consts::FRAC_PI_2).contains(&angle) {
         Ok(angle)
     } else {
         Err(Light3DError::SpotAngleOutOfRange)

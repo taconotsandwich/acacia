@@ -47,7 +47,7 @@ public sealed class Light2DExceptionTests
             ColorG = 1f,
             ColorB = 1f,
             Intensity = 1f,
-            Radius = 1f,
+            Range = 1f,
             Falloff = 1f,
             ShadowStrength = 1f,
             CastsShadows = 1,
@@ -63,7 +63,7 @@ public sealed class Light2DExceptionTests
             ColorG = 1f,
             ColorB = 1f,
             Intensity = 1f,
-            Radius = 5f,
+            Range = 5f,
             Falloff = 1f,
             InnerAngle = 0.2f,
             OuterAngle = 0.5f,
@@ -90,7 +90,7 @@ public sealed class Light2DExceptionTests
     }
 
     [Fact]
-    public unsafe void LightsRefuseAColorAndADirectionWithTheirErrorsAndKeepTheirOwn()
+    public unsafe void LightsRefuseABadValueWithItsErrorAndKeepTheirOwn()
     {
         if (
             !NativeFfiFixture.IsAvailable(
@@ -113,7 +113,7 @@ public sealed class Light2DExceptionTests
         var color = new Color(0.25f, 0.5f, 0.75f);
         point.Color = color;
         point.Intensity = 2f;
-        point.Radius = 3f;
+        point.Range = 3f;
         point.Falloff = 1.5f;
 
         // A Color holds no channel outside 0..=1, so only a record of the C ABI can carry one.
@@ -140,27 +140,14 @@ public sealed class Light2DExceptionTests
         Refuses(Light2DError.IntensityOutOfRange, "2D light intensity must be finite and non-negative", () =>
             point.Intensity = -1f
         );
-        Refuses(Light2DError.RadiusOutOfRange, "2D point light radius must be finite and positive", () =>
-            point.Radius = 0f
+        Refuses(Light2DError.RangeOutOfRange, "2D point light range must be finite and positive", () =>
+            point.Range = 0f
         );
         Refuses(Light2DError.FalloffOutOfRange, "2D point light falloff must be finite and positive", () =>
             point.Falloff = float.NaN
         );
-        Assert.Equal((2f, 3f, 1.5f), (point.Intensity, point.Radius, point.Falloff));
+        Assert.Equal((2f, 3f, 1.5f), (point.Intensity, point.Range, point.Falloff));
 
-        var direction = new Vector2(3f, -4f);
-        directional.Direction = direction;
-        foreach (
-            Vector2 bad in new[] { Vector2.Zero, new Vector2(float.NaN, 1f), new Vector2(1f, float.NegativeInfinity) }
-        )
-        {
-            Refuses(
-                Light2DError.DirectionOutOfRange,
-                "2D directional light direction must be finite and not zero",
-                () => directional.Direction = bad
-            );
-            Assert.Equal(direction, directional.Direction);
-        }
         Refuses(Light2DError.IntensityOutOfRange, "2D light intensity must be finite and non-negative", () =>
             directional.Intensity = float.PositiveInfinity
         );
@@ -204,9 +191,9 @@ public sealed class Light2DExceptionTests
     [Fact]
     public void FfiDirectionalAndAmbientLight_Layouts_Match_Rust()
     {
-        Assert.Equal(56, Marshal.SizeOf<FfiDirectionalLight2D>());
+        Assert.Equal(48, Marshal.SizeOf<FfiDirectionalLight2D>());
         Assert.Equal(
-            24,
+            16,
             Marshal.OffsetOf<FfiDirectionalLight2D>(nameof(FfiDirectionalLight2D.TargetSortLayers)).ToInt32()
         );
         Assert.Equal(48, Marshal.SizeOf<FfiAmbientLight>());
@@ -237,18 +224,19 @@ public sealed class Light2DExceptionTests
         Node node = World.CreateNode(NodeDimension.D2);
         PointLight2D light = harness.AddComponent<PointLight2D>(node);
 
-        Assert.Equal(0u, light.FalloffBands);
+        Assert.Equal(0, light.FalloffBands);
         Assert.Equal(0f, light.Dither);
         Assert.True(light.CastsShadows);
         Assert.Equal(1f, light.ShadowStrength);
         Assert.Equal(0f, light.ShadowSoftness);
 
-        light.FalloffBands = 4u;
+        light.FalloffBands = 4;
+        Assert.Throws<ArgumentOutOfRangeException>(() => light.FalloffBands = -1);
         light.Dither = 0.75f;
         light.CastsShadows = false;
         light.ShadowStrength = 0.4f;
         light.ShadowSoftness = 0.6f;
-        Assert.Equal(4u, node.Require<PointLight2D>().FalloffBands);
+        Assert.Equal(4, node.Require<PointLight2D>().FalloffBands);
         Assert.Equal(0.75f, node.Require<PointLight2D>().Dither);
         Assert.False(node.Require<PointLight2D>().CastsShadows);
         Assert.Equal(0.4f, node.Require<PointLight2D>().ShadowStrength);
@@ -271,11 +259,11 @@ public sealed class Light2DExceptionTests
 
         Node spotNode = World.CreateNode(NodeDimension.D2);
         SpotLight2D spot = harness.AddComponent<SpotLight2D>(spotNode);
-        Assert.Equal(5f, spot.Radius);
+        Assert.Equal(5f, spot.Range);
         Assert.Equal(1f, spot.Falloff);
         Assert.Equal(0.3491f, spot.InnerAngle, 5);
         Assert.Equal(MathF.PI / 6f, spot.OuterAngle, 5);
-        Assert.Equal(0u, spot.FalloffBands);
+        Assert.Equal(0, spot.FalloffBands);
         Assert.Equal(0f, spot.Dither);
         Assert.True(spot.CastsShadows);
         Assert.Equal(1f, spot.ShadowStrength);
@@ -302,7 +290,7 @@ public sealed class Light2DExceptionTests
             ColorG = 0.5f,
             ColorB = 0.25f,
             Intensity = 2f,
-            Radius = 9f,
+            Range = 9f,
             Falloff = 1.5f,
             InnerAngle = 0.9f,
             OuterAngle = 1.4f,
@@ -322,7 +310,7 @@ public sealed class Light2DExceptionTests
         Assert.Equal(StatusCode.Ok, NativeMethods.acacia_spot_light2d_set(spotNode.Entity, (nint)(&narrowed)));
         Assert.Equal(0.1f, spot.InnerAngle);
         Assert.Equal(0.2f, spot.OuterAngle);
-        Assert.Equal(3u, spot.FalloffBands);
+        Assert.Equal(3, spot.FalloffBands);
         Assert.Equal(0.5f, spot.Dither);
         Assert.True(spot.CastsShadows);
         Assert.Equal(0.7f, spot.ShadowStrength);
@@ -403,7 +391,7 @@ public sealed class Light2DExceptionTests
             Assert.Equal(cookie, spot.Cookie);
         }
 
-        point.Radius = 3f;
+        point.Range = 3f;
         spot.OuterAngle = 1f;
         Assert.Equal(cookies[^1], point.Cookie);
         Assert.Equal(cookies[^1], spot.Cookie);
@@ -412,7 +400,7 @@ public sealed class Light2DExceptionTests
         spot.Cookie = TextureRef.Empty;
         Assert.Equal(TextureRef.Empty, point.Cookie);
         Assert.Equal(TextureRef.Empty, spot.Cookie);
-        Assert.Equal(3f, point.Radius);
+        Assert.Equal(3f, point.Range);
         Assert.Equal(1f, spot.OuterAngle);
     }
 }

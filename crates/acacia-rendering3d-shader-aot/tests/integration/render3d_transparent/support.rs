@@ -77,19 +77,15 @@ impl TestScene {
         app.world.add_component(
             camera,
             Camera3D::default()
-                .with_projection_type(ProjectionType::Orthographic {
-                    left: -3.0,
-                    right: 3.0,
-                    bottom: -3.0,
-                    top: 3.0,
-                })
-                .with_lens(CameraLens {
-                    near_clip: 0.1,
-                    far_clip: 30.0,
-                    ..CameraLens::default()
-                })
+                .with_projection_type(ProjectionType::Orthographic)
+                .with_aspect(1.0)
+                .unwrap()
+                .with_orthographic_size(6.0)
+                .unwrap()
+                .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(30.0))
+                .unwrap()
                 .with_clear_mode(CameraClearMode::SolidColor)
-                .with_clear_color([0.0, 0.0, 0.0, 1.0])
+                .with_clear_color(acacia_core::Color::BLACK)
                 .with_culling_mask(RenderLayerMask::new(1)),
         );
         app.world.add_component(camera, WorldTransform3D::identity());
@@ -373,18 +369,14 @@ pub(super) fn decode_interleaved_or_multimesh_order(
 
 pub(super) fn wide_ortho_camera() -> Camera3D {
     Camera3D::default()
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -100.0,
-            right: 100.0,
-            bottom: -100.0,
-            top: 100.0,
-        })
-        .with_lens(CameraLens {
-            near_clip: 0.1,
-            far_clip: 200.0,
-            ..CameraLens::default()
-        })
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(200.0)
+        .unwrap()
+        .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(200.0))
+        .unwrap()
         .with_culling_mask(RenderLayerMask::ALL)
         .with_clear_mode(CameraClearMode::SolidColor)
-        .with_clear_color([0.0, 0.0, 0.0, 1.0])
+        .with_clear_color(acacia_core::Color::BLACK)
 }

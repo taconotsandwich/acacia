@@ -23,17 +23,14 @@ internal static class EmitFlags
     internal static Vector4 RotationLanes(Quaternion rotation)
     {
         Vector4 lanes = new(rotation.X, rotation.Y, rotation.Z, rotation.W);
-        RuntimeReferenceGuards.RequireFinite(lanes, "Rotation");
         return lanes == Vector4.Zero ? new Vector4(0f, 0f, 0f, 1f) : lanes;
     }
 
     /// <summary>A 2D angle in the four rotation lanes: the angle, then zeros.</summary>
-    internal static Vector4 RotationLanes(float angle) =>
-        new(RuntimeReferenceGuards.RequireFinite(angle, "Rotation"), 0f, 0f, 0f);
+    internal static Vector4 RotationLanes(float angle) => new(angle, 0f, 0f, 0f);
 
     /// <summary>A 2D rate in the three angular-velocity lanes: the rate, then zeros.</summary>
-    internal static Vector3 SpinLanes(float rate) =>
-        new(RuntimeReferenceGuards.RequireFinite(rate, "AngularVelocity"), 0f, 0f);
+    internal static Vector3 SpinLanes(float rate) => new(rate, 0f, 0f);
 
     internal static unsafe Vector4 ReadLanes(float* lanes) => new(lanes[0], lanes[1], lanes[2], lanes[3]);
 
@@ -55,6 +52,14 @@ internal static class EmitFlags
             Z = value.Z,
         };
 
+    private static float RequireLifetime(float seconds) =>
+        float.IsFinite(seconds) && seconds > 0f
+            ? seconds
+            : throw new ParticleSystemException(
+                ParticleSystemError.EmitParamsOutOfRange,
+                "Lifetime must be finite and above zero."
+            );
+
     /// <summary>Copy the overrides both dimensions share.</summary>
     internal static unsafe void Shared(
         float? lifetime,
@@ -68,16 +73,21 @@ internal static class EmitFlags
     {
         if (lifetime is float seconds)
         {
-            data.Lifetime = RuntimeReferenceGuards.RequirePositive(seconds, "Lifetime");
+            data.Lifetime = RequireLifetime(seconds);
             flags |= Lifetime;
         }
         if (size is float sized)
         {
-            data.Size = RuntimeReferenceGuards.RequireNonNegative(sized, "Size");
+            data.Size = ParticleSystemException.RequireNonNegative(
+                sized,
+                ParticleSystemError.EmitParamsOutOfRange,
+                "Size"
+            );
             flags |= Size;
         }
         if (rotation is Vector4 lanes)
         {
+            ParticleSystemException.RequireFinite(lanes, ParticleSystemError.EmitParamsOutOfRange, "Rotation");
             fixed (float* target = data.Rotation)
             {
                 WriteLanes(target, lanes);
@@ -86,13 +96,13 @@ internal static class EmitFlags
         }
         if (angularVelocity is Vector3 spin)
         {
-            RuntimeReferenceGuards.RequireFinite(spin, "AngularVelocity");
+            ParticleSystemException.RequireFinite(spin, ParticleSystemError.EmitParamsOutOfRange, "AngularVelocity");
             data.AngularVelocity = ToVec3(spin);
             flags |= AngularVelocity;
         }
         if (customData is Vector4 custom)
         {
-            RuntimeReferenceGuards.RequireFinite(custom, "CustomData");
+            ParticleSystemException.RequireFinite(custom, ParticleSystemError.EmitParamsOutOfRange, "CustomData");
             fixed (float* target = data.CustomData)
             {
                 WriteLanes(target, custom);
@@ -117,14 +127,16 @@ internal static class EmitFlags
         Vector4 customData
     )
     {
-        RuntimeReferenceGuards.RequireFinite(position, "Position");
-        RuntimeReferenceGuards.RequireFinite(velocity, "Velocity");
-        RuntimeReferenceGuards.RequireFinite(color, "Color");
-        RuntimeReferenceGuards.RequireNonNegative(age, "Age");
-        RuntimeReferenceGuards.RequireNonNegative(lifetime, "Lifetime");
-        RuntimeReferenceGuards.RequireNonNegative(size, "Size");
-        RuntimeReferenceGuards.RequireFinite(angularVelocity, "AngularVelocity");
-        RuntimeReferenceGuards.RequireFinite(customData, "CustomData");
+        const ParticleSystemError refused = ParticleSystemError.ParticleOutOfRange;
+        ParticleSystemException.RequireFinite(position, refused, "Position");
+        ParticleSystemException.RequireFinite(velocity, refused, "Velocity");
+        ParticleSystemException.RequireFinite(color, refused, "Color");
+        ParticleSystemException.RequireNonNegative(age, refused, "Age");
+        ParticleSystemException.RequireNonNegative(lifetime, refused, "Lifetime");
+        ParticleSystemException.RequireNonNegative(size, refused, "Size");
+        ParticleSystemException.RequireFinite(rotation, refused, "Rotation");
+        ParticleSystemException.RequireFinite(angularVelocity, refused, "AngularVelocity");
+        ParticleSystemException.RequireFinite(customData, refused, "CustomData");
         FfiParticle particle = new()
         {
             Position = ToVec3(position),
@@ -175,20 +187,20 @@ internal static class EmitFlags
         uint flags = 0;
         if (position is Vector3 pos)
         {
-            RuntimeReferenceGuards.RequireFinite(pos, "Position");
+            ParticleSystemException.RequireFinite(pos, ParticleSystemError.EmitParamsOutOfRange, "Position");
             data.Position = ToVec3(pos);
             flags |= Position;
         }
         if (velocity is Vector3 vel)
         {
-            RuntimeReferenceGuards.RequireFinite(vel, "Velocity");
+            ParticleSystemException.RequireFinite(vel, ParticleSystemError.EmitParamsOutOfRange, "Velocity");
             data.Velocity = ToVec3(vel);
             flags |= Velocity;
         }
         Shared(lifetime, size, rotation, angularVelocity, customData, ref data, ref flags);
         if (color is Vector4 col)
         {
-            RuntimeReferenceGuards.RequireFinite(col, "Color");
+            ParticleSystemException.RequireFinite(col, ParticleSystemError.EmitParamsOutOfRange, "Color");
             data.Color = new FfiColor
             {
                 R = col.X,

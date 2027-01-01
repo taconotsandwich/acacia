@@ -43,10 +43,10 @@ Speed = 5.0
 
 [node.components.Camera2D]
 Zoom = {zoom}
-BackgroundR = 0.08
-BackgroundG = 0.10
-BackgroundB = 0.14
-BackgroundA = 1.0
+ClearColorR = 0.08
+ClearColorG = 0.10
+ClearColorB = 0.14
+ClearColorA = 1.0
 Priority = 0
 "#,
     ))

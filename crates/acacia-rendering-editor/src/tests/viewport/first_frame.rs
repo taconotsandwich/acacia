@@ -59,8 +59,8 @@ pub fn camera_and_sprite_world(sprite_id: AssetId) -> NodeFile {
     camera.components.insert(
         "Camera2D".into(),
         toml::from_str(
-            "Zoom = 1.0\nBackgroundR = 0.0\nBackgroundG = 0.0\nBackgroundB = 0.0\n\
-             BackgroundA = 1.0\nPriority = 0",
+            "Zoom = 1.0\nClearColorR = 0.0\nClearColorG = 0.0\nClearColorB = 0.0\n\
+             ClearColorA = 1.0\nPriority = 0",
         )
         .unwrap(),
     );

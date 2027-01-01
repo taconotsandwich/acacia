@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Numerics;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Lighting3D;
 
@@ -12,7 +13,7 @@ namespace Acacia.Engine.Lighting3D;
 public sealed partial class ProbeVolume : Component3D
 {
     /// <summary>The most probes along one axis of a probe volume.</summary>
-    public const uint MaxProbesPerAxis = 64;
+    public static int MaxProbesPerAxis => 64;
 
     internal ProbeVolume(Entity entity)
     {
@@ -65,12 +66,12 @@ public sealed partial class ProbeVolume : Component3D
     }
 
     /// <summary>The probes along each axis: one on each face of the box and the spacing rounded to fit.</summary>
-    public (uint X, uint Y, uint Z) ProbeCounts
+    public Vector3Int ProbeCounts
     {
         get
         {
             var data = ReadData();
-            return (data.CountX, data.CountY, data.CountZ);
+            return new Vector3Int((int)data.CountX, (int)data.CountY, (int)data.CountZ);
         }
     }
 

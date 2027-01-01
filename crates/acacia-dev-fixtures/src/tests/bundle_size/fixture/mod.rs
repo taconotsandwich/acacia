@@ -43,10 +43,10 @@ scale = [1.0, 1.0]
 
 [node.components.Camera2D]
 Zoom = 1.0
-BackgroundR = 0.08
-BackgroundG = 0.10
-BackgroundB = 0.14
-BackgroundA = 1.0
+ClearColorR = 0.08
+ClearColorG = 0.10
+ClearColorB = 0.14
+ClearColorA = 1.0
 Priority = 0
 "#,
         node_format = acacia_node::NODE_FILE_FORMAT
@@ -101,7 +101,7 @@ fn fixture_source_declares_the_measured_script_behavior() {
     assert!(PLUGIN_SOURCE.contains("#[script(access(write(Camera2D)))]"));
     assert!(PLUGIN_SOURCE.contains("impl Update for BundleProbe"));
     assert!(PLUGIN_SOURCE.contains("get_mut::<Camera2D>()"));
-    assert!(PLUGIN_SOURCE.contains("set_background_color([0.82, 0.06, 0.18, 1.0])"));
+    assert!(PLUGIN_SOURCE.contains("set_clear_color(acacia::mathematics::Color::new(0.82, 0.06, 0.18, 1.0))"));
     for forbidden in [
         "std::env",
         "std::fs",

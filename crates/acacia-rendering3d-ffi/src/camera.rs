@@ -46,8 +46,10 @@ pub struct FfiCamera3D {
     pub lens_aperture: f32,
     /// Distance to the plane in focus, in metres.
     pub lens_focus_distance: f32,
-    /// Aperture blade rotation in degrees.
+    /// Aperture blade rotation in radians.
     pub lens_blade_rotation: f32,
+    /// How far the blades bulge the sides of the aperture, 0 to 1.
+    pub lens_blade_curvature: f32,
     /// Shutter time in seconds.
     pub shutter_time: f32,
     pub iso: f32,
@@ -178,9 +180,7 @@ fn exposure_metering_from_ffi(metering: FfiExposureMetering) -> Result<ExposureM
     }
 }
 
-use acacia_scripting_core::ffi::validation::{
-    require_finite, require_non_negative, require_percent, require_positive, require_unit,
-};
+use acacia_scripting_core::ffi::validation::{require_positive, require_unit};
 
 fn invalid_camera<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
@@ -214,137 +214,110 @@ fn clear_mode_from_ffi(mode: FfiCameraClearMode) -> Result<acacia_render::Camera
     }
 }
 
-fn projection_type_from_ffi(projection_type: FfiProjectionType) -> Result<FfiProjectionType, StatusCode> {
-    match projection_type {
-        FfiProjectionType::PERSPECTIVE => Ok(FfiProjectionType::PERSPECTIVE),
-        FfiProjectionType::ORTHOGRAPHIC => Ok(FfiProjectionType::ORTHOGRAPHIC),
-        _ => invalid_camera("invalid ProjectionType"),
+fn projection_type_to_ffi(projection_type: acacia_render3d::ProjectionType) -> FfiProjectionType {
+    if projection_type == acacia_render3d::ProjectionType::Orthographic {
+        FfiProjectionType::ORTHOGRAPHIC
+    } else {
+        FfiProjectionType::PERSPECTIVE
     }
 }
 
-fn ffi_camera_from_parts(
-    cam: &acacia_render3d::Camera3D,
-    aspect: f32,
-    orthographic_size: f32,
-    projection_type: FfiProjectionType,
-) -> FfiCamera3D {
-    let clear_color = cam.clear_color();
-    let viewport = cam.viewport();
-    let exposure = cam.exposure();
-    let lens = cam.lens();
-    FfiCamera3D {
-        lens_field_of_view: lens.field_of_view,
-        aspect,
-        orthographic_size,
-        lens_near_clip: lens.near_clip,
-        lens_far_clip: lens.far_clip,
-        clear_color_r: clear_color[0],
-        clear_color_g: clear_color[1],
-        clear_color_b: clear_color[2],
-        clear_color_a: clear_color[3],
-        viewport_x: viewport.x,
-        viewport_y: viewport.y,
-        viewport_width: viewport.width,
-        viewport_height: viewport.height,
-        exposure_ev100: exposure.ev100,
-        exposure_compensation: exposure.compensation,
-        exposure_min_ev100: exposure.min_ev100,
-        exposure_max_ev100: exposure.max_ev100,
-        exposure_dark_to_light_speed: exposure.dark_to_light_speed,
-        exposure_light_to_dark_speed: exposure.light_to_dark_speed,
-        exposure_low_percent: exposure.low_percent,
-        exposure_high_percent: exposure.high_percent,
-        lens_sensor_height: lens.sensor_height,
-        lens_aperture: lens.aperture,
-        lens_focus_distance: lens.focus_distance,
-        lens_blade_rotation: lens.blade_rotation,
-        shutter_time: cam.shutter_time(),
-        iso: cam.iso(),
-        priority: cam.priority(),
-        target_texture: acacia_scripting_core::types::FfiTextureRef::from(cam.target_texture()),
-        zone_anchor: cam.zone_anchor().map_or(
-            acacia_scripting_core::types::FfiEntity(0),
-            acacia_scripting_core::types::FfiEntity::from,
-        ),
-        culling_mask: cam.culling_mask().value(),
-        lens_blade_count: lens.blade_count,
-        zone_layers: cam.zone_layers(),
-        projection_type,
-        clear_mode: clear_mode_to_ffi(cam.clear_mode()),
-        render_type: render_type_to_ffi(cam.render_type()),
-        exposure_mode: exposure_mode_to_ffi(exposure.mode.unwrap_or_default()),
-        environment_effects: cam.environment_effects().bits(),
-        has_exposure_mode: u8::from(exposure.mode.is_some()),
-        exposure_metering: exposure_metering_to_ffi(exposure.metering),
-        renderer_id: *cam.renderer().unwrap_or(acacia_core::AssetId::NIL).value().as_bytes(),
+fn projection_type_from_ffi(projection_type: FfiProjectionType) -> Result<acacia_render3d::ProjectionType, StatusCode> {
+    match projection_type {
+        FfiProjectionType::PERSPECTIVE => Ok(acacia_render3d::ProjectionType::Perspective),
+        FfiProjectionType::ORTHOGRAPHIC => Ok(acacia_render3d::ProjectionType::Orthographic),
+        _ => invalid_camera("invalid ProjectionType"),
     }
 }
 
 impl From<&acacia_render3d::Camera3D> for FfiCamera3D {
     fn from(cam: &acacia_render3d::Camera3D) -> Self {
-        match cam.projection_type() {
-            acacia_render3d::ProjectionType::Perspective { aspect } => {
-                ffi_camera_from_parts(cam, aspect, 20.0, FfiProjectionType::PERSPECTIVE)
-            }
-            acacia_render3d::ProjectionType::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-            } => ffi_camera_from_parts(
-                cam,
-                ((right - left) / (top - bottom).max(1e-6)).max(1e-6),
-                (top - bottom).abs().max(1e-6),
-                FfiProjectionType::ORTHOGRAPHIC,
+        let clear_color = cam.clear_color();
+        let viewport = cam.viewport();
+        let exposure = cam.exposure();
+        let lens = cam.lens();
+        FfiCamera3D {
+            lens_field_of_view: lens.field_of_view,
+            aspect: cam.aspect(),
+            orthographic_size: cam.orthographic_size(),
+            lens_near_clip: lens.near_clip,
+            lens_far_clip: lens.far_clip,
+            clear_color_r: clear_color.r(),
+            clear_color_g: clear_color.g(),
+            clear_color_b: clear_color.b(),
+            clear_color_a: clear_color.a(),
+            viewport_x: viewport.x,
+            viewport_y: viewport.y,
+            viewport_width: viewport.width,
+            viewport_height: viewport.height,
+            exposure_ev100: exposure.ev100,
+            exposure_compensation: exposure.compensation,
+            exposure_min_ev100: exposure.min_ev100,
+            exposure_max_ev100: exposure.max_ev100,
+            exposure_dark_to_light_speed: exposure.dark_to_light_speed,
+            exposure_light_to_dark_speed: exposure.light_to_dark_speed,
+            exposure_low_percent: exposure.low_percent,
+            exposure_high_percent: exposure.high_percent,
+            lens_sensor_height: lens.sensor_height,
+            lens_aperture: lens.aperture,
+            lens_focus_distance: lens.focus_distance,
+            lens_blade_rotation: lens.blade_rotation,
+            lens_blade_curvature: lens.blade_curvature,
+            shutter_time: cam.shutter_time(),
+            iso: cam.iso(),
+            priority: cam.priority(),
+            target_texture: acacia_scripting_core::types::FfiTextureRef::from(cam.target_texture()),
+            zone_anchor: cam.zone_anchor().map_or(
+                acacia_scripting_core::types::FfiEntity(0),
+                acacia_scripting_core::types::FfiEntity::from,
             ),
+            culling_mask: cam.culling_mask().value(),
+            lens_blade_count: lens.blade_count,
+            zone_layers: cam.zone_layers(),
+            projection_type: projection_type_to_ffi(cam.projection_type()),
+            clear_mode: clear_mode_to_ffi(cam.clear_mode()),
+            render_type: render_type_to_ffi(cam.render_type()),
+            exposure_mode: exposure_mode_to_ffi(exposure.mode.unwrap_or_default()),
+            environment_effects: cam.environment_effects().bits(),
+            has_exposure_mode: u8::from(exposure.mode.is_some()),
+            exposure_metering: exposure_metering_to_ffi(exposure.metering),
+            renderer_id: *cam.renderer().unwrap_or(acacia_core::AssetId::NIL).value().as_bytes(),
         }
     }
 }
 
-fn lens_from_ffi(ffi: &FfiCamera3D) -> Result<acacia_render3d::CameraLens, StatusCode> {
-    let field_of_view = require_positive(ffi.lens_field_of_view, "camera field of view")?;
-    if field_of_view >= std::f32::consts::PI {
-        return invalid_camera("camera field of view must be less than PI radians");
-    }
-    let near_clip = require_positive(ffi.lens_near_clip, "camera near plane")?;
-    let far_clip = require_positive(ffi.lens_far_clip, "camera far plane")?;
-    if far_clip <= near_clip {
-        return invalid_camera("camera far plane must be greater than near plane");
-    }
-    if ffi.lens_blade_count < 3 {
-        return invalid_camera("camera lens blade count must be at least 3");
-    }
-    Ok(acacia_render3d::CameraLens {
-        field_of_view,
-        near_clip,
-        far_clip,
-        sensor_height: require_positive(ffi.lens_sensor_height, "camera lens sensor height")?,
-        aperture: require_positive(ffi.lens_aperture, "camera lens aperture")?,
-        focus_distance: require_positive(ffi.lens_focus_distance, "camera lens focus distance")?,
-        blade_count: ffi.lens_blade_count,
-        blade_rotation: require_finite(ffi.lens_blade_rotation, "camera lens blade rotation")?,
-    })
+/// The status of a camera write the engine refuses, its reason in the last
+/// error.
+fn refused(error: impl core::fmt::Display) -> StatusCode {
+    set_last_error(&error.to_string());
+    StatusCode::InvalidArgument
+}
+
+fn lens_from_ffi(ffi: &FfiCamera3D) -> acacia_render3d::CameraLens {
+    acacia_render3d::CameraLens::default()
+        .with_field_of_view(ffi.lens_field_of_view)
+        .with_near_clip(ffi.lens_near_clip)
+        .with_far_clip(ffi.lens_far_clip)
+        .with_sensor_height(ffi.lens_sensor_height)
+        .with_aperture(ffi.lens_aperture)
+        .with_focus_distance(ffi.lens_focus_distance)
+        .with_blade_count(ffi.lens_blade_count)
+        .with_blade_rotation(ffi.lens_blade_rotation)
+        .with_blade_curvature(ffi.lens_blade_curvature)
 }
 
 fn exposure_from_ffi(ffi: &FfiCamera3D) -> Result<ExposureSettings, StatusCode> {
-    Ok(ExposureSettings {
-        mode: exposure_mode_from_ffi(ffi)?,
-        ev100: require_finite(ffi.exposure_ev100, "camera exposure EV100")?,
-        compensation: require_finite(ffi.exposure_compensation, "camera exposure compensation")?,
-        min_ev100: require_finite(ffi.exposure_min_ev100, "camera exposure min EV100")?,
-        max_ev100: require_finite(ffi.exposure_max_ev100, "camera exposure max EV100")?,
-        dark_to_light_speed: require_non_negative(
-            ffi.exposure_dark_to_light_speed,
-            "camera exposure dark-to-light speed",
-        )?,
-        light_to_dark_speed: require_non_negative(
-            ffi.exposure_light_to_dark_speed,
-            "camera exposure light-to-dark speed",
-        )?,
-        metering: exposure_metering_from_ffi(ffi.exposure_metering)?,
-        low_percent: require_percent(ffi.exposure_low_percent, "camera exposure low percent")?,
-        high_percent: require_percent(ffi.exposure_high_percent, "camera exposure high percent")?,
-    })
+    Ok(ExposureSettings::default()
+        .with_mode(exposure_mode_from_ffi(ffi)?)
+        .with_ev100(ffi.exposure_ev100)
+        .with_compensation(ffi.exposure_compensation)
+        .with_min_ev100(ffi.exposure_min_ev100)
+        .with_max_ev100(ffi.exposure_max_ev100)
+        .with_dark_to_light_speed(ffi.exposure_dark_to_light_speed)
+        .with_light_to_dark_speed(ffi.exposure_light_to_dark_speed)
+        .with_metering(exposure_metering_from_ffi(ffi.exposure_metering)?)
+        .with_low_percent(ffi.exposure_low_percent)
+        .with_high_percent(ffi.exposure_high_percent))
 }
 
 pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camera3D, StatusCode> {
@@ -356,30 +329,12 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         None => return invalid_camera("invalid environment effects"),
     };
     let exposure = exposure_from_ffi(&ffi)?;
-    let lens = lens_from_ffi(&ffi)?;
-    let shutter_time = require_positive(ffi.shutter_time, "camera shutter time")?;
-    let iso = require_positive(ffi.iso, "camera ISO")?;
-
-    let aspect = require_positive(ffi.aspect, "camera aspect")?;
-    let projection = if projection_type == FfiProjectionType::ORTHOGRAPHIC {
-        let height = require_positive(ffi.orthographic_size, "camera orthographic size")?;
-        let width = height * aspect;
-        acacia_render3d::ProjectionType::Orthographic {
-            left: -width * 0.5,
-            right: width * 0.5,
-            bottom: -height * 0.5,
-            top: height * 0.5,
-        }
-    } else {
-        acacia_render3d::ProjectionType::Perspective { aspect }
-    };
-
-    let clear_color = [
+    let clear_color = acacia_core::Color::new(
         require_unit(ffi.clear_color_r, "camera clear color red")?,
         require_unit(ffi.clear_color_g, "camera clear color green")?,
         require_unit(ffi.clear_color_b, "camera clear color blue")?,
         require_unit(ffi.clear_color_a, "camera clear color alpha")?,
-    ];
+    );
 
     let viewport_x = require_unit(ffi.viewport_x, "camera viewport x")?;
     let viewport_y = require_unit(ffi.viewport_y, "camera viewport y")?;
@@ -396,11 +351,14 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
 
     let renderer_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.renderer_id));
     let cam = acacia_render3d::Camera3D::default()
-        .with_projection_type(projection)
-        .with_lens(lens)
-        .with_shutter_time(shutter_time)
-        .with_iso(iso)
-        .with_exposure(exposure)
+        .with_projection_type(projection_type)
+        .with_aspect(ffi.aspect)
+        .and_then(|cam| cam.with_orthographic_size(ffi.orthographic_size))
+        .and_then(|cam| cam.with_lens(lens_from_ffi(&ffi)))
+        .and_then(|cam| cam.with_shutter_time(ffi.shutter_time))
+        .and_then(|cam| cam.with_iso(ffi.iso))
+        .and_then(|cam| cam.with_exposure(exposure))
+        .map_err(refused)?
         .with_priority(ffi.priority)
         .with_clear_mode(clear_mode)
         .with_environment_effects(environment_effects)
@@ -415,10 +373,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         .with_culling_mask(ffi.culling_mask.into())
         .with_zone_layers(ffi.zone_layers)
         .with_target_texture(target_texture)
-        .map_err(|err| {
-            set_last_error(&err.to_string());
-            StatusCode::InvalidArgument
-        })?
+        .map_err(refused)?
         .with_zone_anchor((ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)))
         .with_renderer((renderer_id != acacia_core::AssetId::NIL).then_some(renderer_id));
     Ok(cam)

@@ -78,7 +78,7 @@ public readonly struct ParticleParameters
     /// <summary>Override a <c>Float</c> parameter.</summary>
     public void SetFloat(ParticleParameter parameter, float value)
     {
-        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        RequireFinite([value]);
         Set(parameter, new FfiParticleParameterValue { X = value, Kind = KindFloat });
     }
 
@@ -101,7 +101,7 @@ public readonly struct ParticleParameters
     /// <summary>Override a <c>Vec2</c> parameter.</summary>
     public void SetVector2(ParticleParameter parameter, Vector2 value)
     {
-        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        RequireFinite([value.X, value.Y]);
         Set(
             parameter,
             new FfiParticleParameterValue
@@ -116,7 +116,7 @@ public readonly struct ParticleParameters
     /// <summary>Override a <c>Vec3</c> parameter.</summary>
     public void SetVector3(ParticleParameter parameter, Vector3 value)
     {
-        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        RequireFinite([value.X, value.Y, value.Z]);
         Set(
             parameter,
             new FfiParticleParameterValue
@@ -135,7 +135,7 @@ public readonly struct ParticleParameters
     /// </summary>
     public void SetColor(ParticleParameter parameter, Vector4 value)
     {
-        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        RequireFinite([value.X, value.Y, value.Z, value.W]);
         Set(
             parameter,
             new FfiParticleParameterValue
@@ -149,9 +149,11 @@ public readonly struct ParticleParameters
         );
     }
 
-    /// <summary>Override a <c>Color</c> parameter.</summary>
-    public void SetColor(ParticleParameter parameter, Color value) =>
-        SetColor(parameter, new Vector4(value.R, value.G, value.B, value.A));
+    /// <summary>
+    /// Override a <c>Color</c> parameter with an sRGB color, which is converted
+    /// to the linear value the effect reads.
+    /// </summary>
+    public void SetColor(ParticleParameter parameter, Color value) => SetColor(parameter, value.ToLinear());
 
     /// <summary>Read a <c>Float</c> parameter.</summary>
     /// <exception cref="InvalidOperationException">The effect declares no such <c>Float</c> parameter.</exception>
@@ -236,6 +238,9 @@ public readonly struct ParticleParameters
         value = found ? new Vector4(raw.X, raw.Y, raw.Z, raw.W) : default;
         return found;
     }
+
+    private static void RequireFinite(ReadOnlySpan<float> lanes) =>
+        ParticleSystemException.RequireFinite(lanes, ParticleSystemError.ParameterNotFinite, "A parameter value");
 
     private unsafe void Set(ParticleParameter parameter, FfiParticleParameterValue value)
     {

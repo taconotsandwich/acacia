@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::*;
 use crate::camera_lens::CameraLens;
-use crate::camera3d::{Camera3D, ProjectionType};
+use crate::camera3d::{Camera3D, Projection};
 use crate::components::{MeshFilter, MeshRenderer};
 use crate::gpu_mesh::MeshGpuStore;
 use crate::instance_table::{InstanceTable, install_instance_table, sync_instance_table};
@@ -393,13 +393,14 @@ fn runtime_mesh_bounds_feed_frustum_culling_and_instance_table_updates() {
     world.add_component(
         camera,
         Camera3D {
-            projection_type: ProjectionType::Perspective { aspect: 1.0 },
-            lens: CameraLens {
-                field_of_view: std::f32::consts::FRAC_PI_2,
-                near_clip: 0.1,
-                far_clip: 100.0,
-                ..CameraLens::default()
+            projection: Projection {
+                aspect: 1.0,
+                ..Projection::default()
             },
+            lens: CameraLens::default()
+                .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                .with_near_clip(0.1)
+                .with_far_clip(100.0),
             ..Default::default()
         },
     );

@@ -1,5 +1,5 @@
 use acacia_core::Vector2;
-use std::f32::consts::PI;
+use std::f32::consts::{FRAC_PI_2, PI};
 use std::fmt::Debug;
 
 use super::*;
@@ -306,7 +306,7 @@ fn a_spot_light_orders_its_cone_angles_within_pi() {
         .with_outer_angle(0.5)
         .and_then(|light| light.with_inner_angle(0.25))
         .unwrap();
-    for bad in [-0.1, PI + 0.01, f32::NAN] {
+    for bad in [-0.1, FRAC_PI_2 + 0.01, f32::NAN] {
         refuses(&start, Light3DError::SpotAngleOutOfRange, |light| {
             light.set_inner_angle(bad)
         });
@@ -325,8 +325,8 @@ fn a_spot_light_orders_its_cone_angles_within_pi() {
     light.set_inner_angle(0.5).unwrap();
     assert_eq!((light.inner_angle(), light.outer_angle()), (0.5, 0.5));
     light.set_inner_angle(0.0).unwrap();
-    light.set_outer_angle(PI).unwrap();
-    assert_eq!((light.inner_angle(), light.outer_angle()), (0.0, PI));
+    light.set_outer_angle(FRAC_PI_2).unwrap();
+    assert_eq!((light.inner_angle(), light.outer_angle()), (0.0, FRAC_PI_2));
     light.set_outer_angle(0.0).unwrap();
     assert_eq!((light.inner_angle(), light.outer_angle()), (0.0, 0.0));
 }

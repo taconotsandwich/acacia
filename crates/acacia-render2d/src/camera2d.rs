@@ -7,7 +7,7 @@ use acacia_core::engine::{ToGlam, script_size, unsigned_size};
 pub(crate) mod pixel_perfect;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Entity, Rect, TextureRef, Vector2, Vector2Int};
+use acacia_core::{AssetId, Color, Entity, Rect, TextureRef, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
@@ -44,7 +44,7 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 ///
 /// Defaults:
 /// - `zoom = 1.0`
-/// - `background_color = [0, 0, 0, 1]` (opaque black)
+/// - `clear_color = Color::BLACK`
 /// - `priority = 0` (active camera selected by highest priority; ties broken
 ///   by entity index)
 #[derive(
@@ -60,8 +60,8 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 pub struct Camera2D {
     #[node_component(rename = "Zoom", default = DEFAULT_ZOOM)]
     pub(crate) zoom: f32,
-    #[node_component(rename = "Background", group = acacia_render::camera::ClearColorKeys)]
-    pub(crate) background_color: [f32; 4],
+    #[node_component(rename = "ClearColor", group = acacia_render::camera::ClearColorKeys)]
+    pub(crate) clear_color: Color,
     #[node_component(rename = "Viewport", group = crate::camera2d_serde::ViewportRectKeys)]
     pub(crate) viewport: [f32; 4],
     #[serde(skip)]
@@ -105,7 +105,7 @@ impl Default for Camera2D {
     fn default() -> Self {
         Self {
             zoom: DEFAULT_ZOOM,
-            background_color: [0.0, 0.0, 0.0, 1.0],
+            clear_color: Color::BLACK,
             viewport: [0.0, 0.0, 1.0, 1.0],
             target_texture: TextureRef::nil(),
             culling_mask: u32::MAX,
@@ -139,17 +139,18 @@ impl Camera2D {
         self
     }
 
-    pub const fn background_color(&self) -> [f32; 4] {
-        self.background_color
+    /// The color a solid clear fills the view with.
+    pub const fn clear_color(&self) -> Color {
+        self.clear_color
     }
 
-    pub fn set_background_color(&mut self, background_color: [f32; 4]) {
-        self.background_color = background_color;
+    pub fn set_clear_color(&mut self, clear_color: Color) {
+        self.clear_color = clear_color;
     }
 
     #[must_use]
-    pub const fn with_background_color(mut self, background_color: [f32; 4]) -> Self {
-        self.background_color = background_color;
+    pub const fn with_clear_color(mut self, clear_color: Color) -> Self {
+        self.clear_color = clear_color;
         self
     }
 
@@ -563,18 +564,18 @@ pub fn viewport_rect_from_transform(
     viewport_rect(cam2d, transform.position().to_glam(), screen, settings)
 }
 
-/// Return the active `Camera2D`'s `background_color`, picking the entity with
+/// Return the active `Camera2D`'s `clear_color`, picking the entity with
 /// the highest `priority`, then the lower entity index. Returns `None` when no
 /// `Camera2D` exists in the world.
 ///
 /// Used by 2D render features writing directly to the swapchain to drive the
 /// graph clear color from the active 2D camera. The shared render driver starts
 /// with a black target; the 2D feature overrides that clear from Camera2D.
-pub fn active_camera_2d_background(world: &acacia_ecs::world::World) -> Option<[f32; 4]> {
-    active_camera_2d(world).map(|(_, camera)| camera.background_color)
+pub fn active_camera_2d_background(world: &acacia_ecs::world::World) -> Option<Color> {
+    active_camera_2d(world).map(|(_, camera)| camera.clear_color)
 }
 
-/// Build a wgpu clear color matching the active `Camera2D.background_color`,
+/// Build a wgpu clear color matching the active `Camera2D.clear_color`,
 /// converted from sRGB to linear so the swapchain (`Bgra8UnormSrgb`) stores
 /// the exact authored values. Alpha is passed through unchanged.
 ///
@@ -582,8 +583,7 @@ pub fn active_camera_2d_background(world: &acacia_ecs::world::World) -> Option<[
 /// `color_clear` untouched in that case so the surrounding pipeline keeps its
 /// default.
 pub fn active_camera_2d_clear_color(world: &acacia_ecs::world::World) -> Option<acacia_rhi::Color> {
-    let bg = active_camera_2d_background(world)?;
-    let linear = acacia_core::engine::color(bg[0], bg[1], bg[2], bg[3]).to_linear();
+    let linear = active_camera_2d_background(world)?.to_linear();
     Some(acacia_rhi::Color {
         r: linear.x as f64,
         g: linear.y as f64,
@@ -599,7 +599,7 @@ pub fn active_camera_2d_clear_color(world: &acacia_ecs::world::World) -> Option<
 /// store. A 3D camera's `hdr` and a linear target hold the colour as linear
 /// light, as authored. Alpha is passed through unchanged.
 pub(crate) fn camera2d_clear_color(
-    background: [f32; 4],
+    background: Color,
     format: acacia_rhi::TextureFormat,
     space: SpriteTargetSpace,
 ) -> acacia_rhi::Color {
@@ -608,7 +608,7 @@ pub(crate) fn camera2d_clear_color(
         SpriteTargetSpace::Display => format.is_srgb(),
     };
     if linearize {
-        let linear = acacia_core::engine::color(background[0], background[1], background[2], background[3]).to_linear();
+        let linear = background.to_linear();
         acacia_rhi::Color {
             r: linear.x as f64,
             g: linear.y as f64,
@@ -617,10 +617,10 @@ pub(crate) fn camera2d_clear_color(
         }
     } else {
         acacia_rhi::Color {
-            r: background[0] as f64,
-            g: background[1] as f64,
-            b: background[2] as f64,
-            a: background[3] as f64,
+            r: background.r() as f64,
+            g: background.g() as f64,
+            b: background.b() as f64,
+            a: background.a() as f64,
         }
     }
 }

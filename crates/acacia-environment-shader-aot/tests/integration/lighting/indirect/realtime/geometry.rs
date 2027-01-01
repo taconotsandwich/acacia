@@ -196,7 +196,7 @@ fn broad_influence(scene: &mut LitScene, entity: Entity) {
     probe.set_size(Vector3::splat(40.0)).unwrap();
     probe.set_blend_distance(0.0).unwrap();
     probe.set_box_projection(false);
-    probe.set_importance(0);
+    probe.set_priority(0);
 }
 
 fn check_shared_atlas(gpu: &GpuDevice) {
@@ -251,7 +251,7 @@ fn check_shared_atlas(gpu: &GpuDevice) {
         unchanged(
             measured(&mut scene),
             (blue + red) * 0.5,
-            "baked and realtime probes share equal-importance atlas blending",
+            "baked and realtime probes share equal-priority atlas blending",
         );
         repaint(&mut scene, front.unwrap(), Vec3::Y);
         assert!(acacia_light3d::engine::request_reflection_probe_capture(

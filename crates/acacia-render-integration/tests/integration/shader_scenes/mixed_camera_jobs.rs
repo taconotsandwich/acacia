@@ -59,7 +59,7 @@ use acacia_shader_test_support::{SIZE, loaded, shader_backend};
 
 use super::render2d_frame::{RENDER2D_REGISTRIES, spawn_white_tile, white_atlas};
 
-pub(super) const TEAL: [f32; 4] = [0.0, 128.0 / 255.0, 1.0, 1.0];
+pub(super) const TEAL: acacia_core::Color = acacia_core::Color::new(0.0, 128.0 / 255.0, 1.0, 1.0);
 pub(super) const FULL: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const WHITE: Pixel = Pixel::Is([255; 4]);
 pub(super) const TEAL_PIXEL: Pixel = Pixel::Is([0, 128, 255, 255]);
@@ -170,7 +170,7 @@ pub(super) fn composed_mixed_app(
         camera3d,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([1.0, 0.0, 0.0, 1.0]),
+            .with_clear_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
     );
     app.world.add_component(camera3d, WorldTransform3D::default());
     (app, target, camera3d)
@@ -232,7 +232,7 @@ fn check_camera2d_cases(gpu: &GpuDevice, lit: bool, cases: &[(CameraClearMode, [
                 height: viewport[3],
             })
             .with_clear_mode(mode)
-            .with_background_color(TEAL);
+            .with_clear_color(TEAL);
         let mut wt = app.world.get_component_mut::<WorldTransform2D>(camera2d).unwrap();
         *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), wt.rotation(), wt.scale().to_glam());
         let pixels = render(&mut app, &target, gpu);
@@ -387,14 +387,15 @@ fn unlit_blue() -> UnlitMaterial {
 /// [-64, 64] at z = 0, two world units to a pixel.
 pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
     let mut view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
-    view.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+    view.set_projection_type(ProjectionType::Perspective);
+    view.set_aspect(1.0).unwrap();
     let lens = view.lens();
-    view.set_lens(CameraLens {
-        field_of_view: FRAC_PI_3,
-        near_clip: 0.1,
-        far_clip: 1000.0,
-        ..lens
-    });
+    view.set_lens(
+        lens.with_field_of_view(FRAC_PI_3)
+            .with_near_clip(0.1)
+            .with_far_clip(1000.0),
+    )
+    .unwrap();
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
         .with_local_position(Vector3::new(0.0, 0.0, 111.0))
         .with_local_rotation(Quat::from_rotation_y(PI).to_script())

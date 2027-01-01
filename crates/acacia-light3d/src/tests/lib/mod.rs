@@ -246,7 +246,7 @@ fn reflection_probe_settings_round_trip_through_the_scene_descriptor() {
         radius: 4.0,
         blend_distance: 0.5,
         box_projection: false,
-        importance: 5,
+        priority: 5,
         culling_mask: 0x1234,
     };
     app.world.add_component(source, probe.clone());

@@ -82,10 +82,8 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
         camera,
         Camera3D::default()
             .with_zone_anchor(Some(anchor))
-            .with_exposure(acacia_render3d::ExposureSettings {
-                ev100: 15.0,
-                ..Default::default()
-            }),
+            .with_exposure(acacia_render3d::ExposureSettings::default().with_ev100(15.0))
+            .unwrap(),
     );
     world.add_component(
         camera,
@@ -102,11 +100,9 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
         Some(ZoneQuery::Query3D(q)) if q.point().to_glam() == glam::Vec3::new(50.0, 0.0, 0.0)
     ));
     // Anchor resolves exposure cleanly in the same query.
-    let expected_pre_exposure = acacia_render3d::ExposureSettings {
-        ev100: 7.5,
-        ..Default::default()
-    }
-    .exposure_multiplier_at(7.5);
+    let expected_pre_exposure = acacia_render3d::ExposureSettings::default()
+        .with_ev100(7.5)
+        .exposure_multiplier_at(7.5);
     assert!((output.pre_exposure() - expected_pre_exposure).abs() < 1e-6);
 
     // Disable anchor -> falls back to camera transform with anchor cleared.

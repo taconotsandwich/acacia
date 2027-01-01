@@ -95,7 +95,7 @@ public sealed partial class SpotLight3D : Component3D
         }
     }
 
-    /// <summary>Inner cone angle in radians (full intensity within this cone).</summary>
+    /// <summary>Half-angle in radians from the light's axis of the cone of full intensity, from 0 to PI/2.</summary>
     public float InnerAngle
     {
         get
@@ -116,7 +116,7 @@ public sealed partial class SpotLight3D : Component3D
         }
     }
 
-    /// <summary>Outer cone angle in radians (light fades to zero at this cone).</summary>
+    /// <summary>Half-angle in radians from the light's axis at which the light fades to zero, from 0 to PI/2.</summary>
     public float OuterAngle
     {
         get
@@ -181,13 +181,13 @@ public sealed partial class SpotLight3D : Component3D
         }
     }
 
-    public uint ShadowResolution
+    public int ShadowResolution
     {
         get
         {
             unsafe
             {
-                return ReadData().ShadowResolution;
+                return checked((int)ReadData().ShadowResolution);
             }
         }
         set
@@ -195,7 +195,7 @@ public sealed partial class SpotLight3D : Component3D
             unsafe
             {
                 FfiSpotLight3D data = ReadData();
-                data.ShadowResolution = value;
+                data.ShadowResolution = (uint)Math.Max(value, 0);
                 WriteData(data);
             }
         }
@@ -229,7 +229,12 @@ public sealed partial class SpotLight3D : Component3D
         {
             var data = ReadData();
             return data.HasShadowBias != 0
-                ? new ShadowBias(data.ShadowBiasDepth, data.ShadowBiasSlope, data.ShadowBiasNormal)
+                ? new ShadowBias
+                {
+                    Depth = data.ShadowBiasDepth,
+                    Slope = data.ShadowBiasSlope,
+                    Normal = data.ShadowBiasNormal,
+                }
                 : null;
         }
         set

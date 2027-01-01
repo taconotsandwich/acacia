@@ -11,9 +11,8 @@ public = true
 variants = [
     "ColorOutOfRange",
     "IntensityOutOfRange",
-    "RadiusOutOfRange",
+    "RangeOutOfRange",
     "FalloffOutOfRange",
-    "DirectionOutOfRange",
     "DitherOutOfRange",
     "ShapeOutOfRange",
     "ShadowStrengthOutOfRange",
@@ -33,7 +32,7 @@ fields = [
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },
     { name = "intensity", type = "f32" },
-    { name = "radius", type = "f32" },
+    { name = "range", type = "f32" },
     { name = "falloff", type = "f32" },
     { name = "dither", type = "f32" },
     { name = "falloff_bands", type = "u32" },
@@ -55,7 +54,7 @@ fields = [
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },
     { name = "intensity", type = "f32" },
-    { name = "radius", type = "f32" },
+    { name = "range", type = "f32" },
     { name = "falloff", type = "f32" },
     { name = "inner_angle", type = "f32" },
     { name = "outer_angle", type = "f32" },
@@ -79,8 +78,6 @@ fields = [
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },
     { name = "intensity", type = "f32" },
-    { name = "direction_x", type = "f32" },
-    { name = "direction_y", type = "f32" },
     { name = "target_sort_layers", type = "[u32; 8]" },
 ]
 

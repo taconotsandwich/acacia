@@ -222,18 +222,11 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
             assert_eq!(cameras.len(), 1);
             if row.fine() {
                 let mut view = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
-                view.set_projection_type(ProjectionType::Orthographic {
-                    left: -0.016,
-                    right: 0.016,
-                    bottom: -0.016,
-                    top: 0.016,
-                });
+                view.set_projection_type(ProjectionType::Orthographic);
+                view.set_aspect(1.0).unwrap();
+                view.set_orthographic_size(0.032).unwrap();
                 let lens = view.lens();
-                view.set_lens(CameraLens {
-                    near_clip: 0.1,
-                    far_clip: 10.0,
-                    ..lens
-                });
+                view.set_lens(lens.with_near_clip(0.1).with_far_clip(10.0)).unwrap();
             }
             let view_proj = {
                 let camera = app.world.get_component::<Camera3D>(cameras[0]).unwrap();
@@ -464,17 +457,13 @@ pub(super) fn qualify(gpu: &GpuDevice) {
 #[test]
 fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
     let camera = Camera3D::default()
-        .with_projection_type(ProjectionType::Orthographic {
-            left: -1.0,
-            right: 1.0,
-            bottom: -1.0,
-            top: 1.0,
-        })
-        .with_lens(CameraLens {
-            near_clip: 0.1,
-            far_clip: 10.0,
-            ..CameraLens::default()
-        });
+        .with_projection_type(ProjectionType::Orthographic)
+        .with_aspect(1.0)
+        .unwrap()
+        .with_orthographic_size(2.0)
+        .unwrap()
+        .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(10.0))
+        .unwrap();
     let view_proj = (camera.view_matrix(&WorldTransform3D::default()) * camera.projection_matrix()).to_glam();
     let centre = project(view_proj, Vec3::new(-0.45, 0.0, 3.0));
     assert_eq!(centre, (23, 16));

@@ -213,14 +213,17 @@ fn base_app_with(gpu: &GpuDevice, target: FrameTargetDescriptor, extend: impl Fn
         camera,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([1.0, 0.0, 0.0, 1.0])
-            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-            .with_lens(CameraLens {
-                field_of_view: FRAC_PI_3,
-                near_clip: 0.1,
-                far_clip: 1000.0,
-                ..CameraLens::default()
-            }),
+            .with_clear_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0))
+            .with_projection_type(ProjectionType::Perspective)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(FRAC_PI_3)
+                    .with_near_clip(0.1)
+                    .with_far_clip(1000.0),
+            )
+            .unwrap(),
     );
     app.world.add_component(camera, WorldTransform3D::default());
     (app, camera)
@@ -246,7 +249,7 @@ pub(crate) fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, 
     let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
     let mut exposure = view.exposure();
     exposure.ev100 = 0.0;
-    view.set_exposure(exposure);
+    view.set_exposure(exposure).unwrap();
     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
         .with_local_position((FACE + 12.0 * Vec3::Z).to_script())
         .with_local_rotation(Quat::from_rotation_y(PI).to_script())
@@ -368,14 +371,15 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
     }
     let aspect = WIDTH as f32 / HEIGHT as f32;
     let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-    view.set_projection_type(ProjectionType::Perspective { aspect });
+    view.set_projection_type(ProjectionType::Perspective);
+    view.set_aspect(aspect).unwrap();
     let lens = view.lens();
-    view.set_lens(CameraLens {
-        field_of_view: FRAC_PI_3,
-        near_clip: 0.1,
-        far_clip: 1000.0,
-        ..lens
-    });
+    view.set_lens(
+        lens.with_field_of_view(FRAC_PI_3)
+            .with_near_clip(0.1)
+            .with_far_clip(1000.0),
+    )
+    .unwrap();
     let half_height = 12.0 * (FRAC_PI_3 * 0.5).tan();
     let half_width = half_height * aspect;
     assert!(
@@ -450,23 +454,16 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
             .to_world(),
     );
     let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-    view.set_projection_type(ProjectionType::Orthographic {
-        left: -16.0 / 9.0,
-        right: 16.0 / 9.0,
-        bottom: -1.0,
-        top: 1.0,
-    });
+    view.set_projection_type(ProjectionType::Orthographic);
+    view.set_aspect(16.0 / 9.0 / 1.0).unwrap();
+    view.set_orthographic_size(2.0 * 1.0).unwrap();
     let lens = view.lens();
-    view.set_lens(CameraLens {
-        near_clip: 0.1,
-        far_clip: 10.0,
-        ..lens
-    });
+    view.set_lens(lens.with_near_clip(0.1).with_far_clip(10.0)).unwrap();
     let mut exposure = view.exposure();
     exposure.mode = Some(ExposureMode::Fixed);
     exposure.ev100 = 11.0;
-    view.set_exposure(exposure);
-    view.set_clear_color([0.0, 0.0, 0.0, 1.0]);
+    view.set_exposure(exposure).unwrap();
+    view.set_clear_color(acacia_core::Color::BLACK);
     let light = app.world.spawn();
     app.world.add_component(
         light,

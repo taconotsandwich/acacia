@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use acacia_core::{AssetId, ComponentTypeId, Entity, Rect, Vector2};
+use acacia_core::{AssetId, Color, ComponentTypeId, Entity, Rect, Vector2};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_loader::Handle;
 use glam::Vec2;
@@ -23,16 +23,16 @@ struct CameraFixture {
     lower: Entity,
     higher: Entity,
     lower_position: Vec2,
-    lower_background: [f32; 4],
+    lower_background: Color,
 }
 
 fn transform(position: Vec2) -> WorldTransform2D {
     acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE)
 }
 
-fn camera(position_color: [f32; 4], priority: i32) -> Camera2D {
+fn camera(clear_color: Color, priority: i32) -> Camera2D {
     Camera2D {
-        background_color: position_color,
+        clear_color,
         priority,
         ..Camera2D::default()
     }
@@ -52,14 +52,14 @@ fn equal_priority_camera_fixture() -> CameraFixture {
     world.insert_resource(PixelsPerUnit(10.0));
 
     let lower_position = Vec2::new(2.0, 3.0);
-    let lower_background = [0.1, 0.2, 0.3, 1.0];
+    let lower_background = Color::new(0.1, 0.2, 0.3, 1.0);
     let lower = world.spawn();
     world.add_component(lower, camera(lower_background, 7));
     world.add_component(lower, transform(lower_position));
     world.add_component(lower, DifferentCameraArchetype);
 
     let higher = world.spawn();
-    world.add_component(higher, camera([0.8, 0.7, 0.6, 1.0], 7));
+    world.add_component(higher, camera(Color::new(0.8, 0.7, 0.6, 1.0), 7));
     world.add_component(higher, transform(Vec2::new(50.0, 60.0)));
 
     assert!(lower.index() < higher.index());
@@ -112,8 +112,8 @@ fn loaded_sprite() -> Handle<Sprite> {
 fn camera_candidate_order_prefers_priority_then_lower_index() {
     let low_index = Entity::new(2, 1);
     let high_index = Entity::new(9, 1);
-    let priority_7 = camera([0.0; 4], 7);
-    let priority_8 = camera([0.0; 4], 8);
+    let priority_7 = camera(Color::BLACK, 7);
+    let priority_8 = camera(Color::BLACK, 8);
 
     assert_eq!(
         compare_camera2d_candidates(low_index, &priority_7, high_index, &priority_7),
@@ -207,25 +207,25 @@ fn window_main_camera_2d_skips_render_texture_inactive_and_untransformed_cameras
     world.insert_resource(textures);
 
     let frame_low = world.spawn();
-    world.add_component(frame_low, camera([0.0; 4], 1));
+    world.add_component(frame_low, camera(Color::BLACK, 1));
     world.add_component(frame_low, transform(Vec2::ZERO));
 
     let frame_tie = world.spawn();
-    world.add_component(frame_tie, camera([0.0; 4], 1));
+    world.add_component(frame_tie, camera(Color::BLACK, 1));
     world.add_component(frame_tie, transform(Vec2::ZERO));
 
     let inactive = world.spawn();
-    world.add_component(inactive, camera([0.0; 4], 10));
+    world.add_component(inactive, camera(Color::BLACK, 10));
     world.add_component(inactive, transform(Vec2::ZERO));
     world.set_active(inactive, false);
 
     let no_transform = world.spawn();
-    world.add_component(no_transform, camera([0.0; 4], 11));
+    world.add_component(no_transform, camera(Color::BLACK, 11));
 
     let to_texture = world.spawn();
     world.add_component(
         to_texture,
-        camera([0.0; 4], 20)
+        camera(Color::BLACK, 20)
             .with_target_texture(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(
                 rt.value(),
             )))

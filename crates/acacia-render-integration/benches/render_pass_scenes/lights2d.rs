@@ -106,7 +106,7 @@ fn spawn_lights(app: &mut App, count: usize, shadowed: bool) {
         app.world.add_component(
             light,
             PointLight2D::default()
-                .with_radius(300.0)
+                .with_range(300.0)
                 .and_then(|light| light.with_intensity(LIGHT / count as f32))
                 .expect("the light's values are valid"),
         );

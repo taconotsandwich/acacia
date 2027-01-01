@@ -156,7 +156,7 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
             .with_priority(1)
             .with_viewport(CameraViewport::FULL)
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color(TEAL),
+            .with_clear_color(TEAL),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
     check(
@@ -256,7 +256,7 @@ fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
             .with_priority(1)
             .with_viewport(CameraViewport::FULL)
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color(TEAL)
+            .with_clear_color(TEAL)
             .with_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0)),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
@@ -301,7 +301,7 @@ fn a_world_canvas_draws_in_the_viewport_of_a_camera2d() {
                 height: 1.0,
             })
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color(TEAL),
+            .with_clear_color(TEAL),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
 
@@ -452,7 +452,7 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
                 height: 1.0,
             })
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color(TEAL),
+            .with_clear_color(TEAL),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
     let pixels = render(&mut app, &target, &gpu);
@@ -490,7 +490,7 @@ fn a_camera2d_chain_created_after_ui_gets_its_world_canvas() {
         Camera2D::default()
             .with_priority(1)
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color(TEAL),
+            .with_clear_color(TEAL),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
     let node = app.world.spawn();
@@ -627,7 +627,7 @@ fn screen_space_camera_ui_on_pixel_perfect_camera_with_post_chain_fills_framed_a
                 .with_upscale_filter(Some(PixelUpscaleFilter::Nearest))
                 .with_smooth_camera(smooth_camera)
                 .with_clear_mode(CameraClearMode::SolidColor)
-                .with_background_color([0.0, 0.0, 0.0, 1.0]),
+                .with_clear_color(acacia_core::Color::BLACK),
         );
         let cam_pos = if smooth_camera {
             Vec2::new(0.5, 0.25)

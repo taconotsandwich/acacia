@@ -83,18 +83,15 @@ fn top_down_ortho_camera(app: &mut acacia_app::App, camera: acacia_core::Entity,
         let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
-        cam.set_exposure(exposure);
+        cam.set_exposure(exposure).unwrap();
         // 3.2 m across 64 px = 5 cm/px top-down view; far plane covers 1000 m cascades.
-        cam.set_projection_type(ProjectionType::Orthographic {
-            left: -1.6,
-            right: 1.6,
-            bottom: -1.6,
-            top: 1.6,
-        });
+        cam.set_projection_type(ProjectionType::Orthographic);
+        cam.set_aspect(1.0).unwrap();
+        cam.set_orthographic_size(3.2).unwrap();
         let mut lens = cam.lens();
         lens.near_clip = 0.1;
         lens.far_clip = 1000.0;
-        cam.set_lens(lens);
+        cam.set_lens(lens).unwrap();
     }
     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
         .with_local_position(Vector3::new(center_x, height, 0.0))
@@ -192,16 +189,11 @@ fn sun_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_per_cascade()
                 // Scale the top-down view with `box_size` (5 cm/px for 1 m box, 20 cm/px for 4 m box).
                 top_down_ortho_camera(&mut app, camera, box_size * 0.5, height);
                 if box_size > 1.0 {
-                    let half = 1.6 * box_size;
                     app.world
                         .get_component_mut::<Camera3D>(camera)
                         .unwrap()
-                        .set_projection_type(ProjectionType::Orthographic {
-                            left: -half,
-                            right: half,
-                            bottom: -half,
-                            top: half,
-                        });
+                        .set_orthographic_size(3.2 * box_size)
+                        .unwrap();
                 }
                 let floor_lit = render(&mut app, &target, &gpu);
 
@@ -277,7 +269,8 @@ fn sun_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_per_cascade()
                 if expected_cascade == 0 {
                     {
                         let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-                        cam.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+                        cam.set_projection_type(ProjectionType::Perspective);
+                        cam.set_aspect(1.0).unwrap();
                     }
                     let lit_cam_pos = Vec3::new(-2.2, 0.6, 0.8);
                     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() =
@@ -717,17 +710,14 @@ fn sun_shadow_bias_edge_on_wall_and_box_stay_shadowed_behind_blocker() {
                             let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
                             let mut exposure = cam.exposure();
                             exposure.ev100 = 0.0;
-                            cam.set_exposure(exposure);
-                            cam.set_projection_type(ProjectionType::Orthographic {
-                                left: -0.35,
-                                right: 0.35,
-                                bottom: -0.35,
-                                top: 0.35,
-                            });
+                            cam.set_exposure(exposure).unwrap();
+                            cam.set_projection_type(ProjectionType::Orthographic);
+                            cam.set_aspect(1.0).unwrap();
+                            cam.set_orthographic_size(0.7).unwrap();
                             let mut lens = cam.lens();
                             lens.near_clip = 0.1;
                             lens.far_clip = 1000.0;
-                            cam.set_lens(lens);
+                            cam.set_lens(lens).unwrap();
                         }
                         let cam_pos = Vec3::new(-4.0, 0.0, 0.0);
                         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() =

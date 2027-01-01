@@ -16,6 +16,7 @@ pub enum ReflectionProbeMode {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ReflectionProbeUpdate {
     #[default]
     OnLoad,
@@ -24,6 +25,7 @@ pub enum ReflectionProbeUpdate {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ReflectionProbeInfluence {
     #[default]
     Box,
@@ -45,7 +47,7 @@ pub struct ReflectionProbe {
     pub(crate) radius: f32,
     pub(crate) blend_distance: f32,
     pub(crate) box_projection: bool,
-    pub(crate) importance: i32,
+    pub(crate) priority: i32,
     pub(crate) culling_mask: u32,
 }
 
@@ -61,7 +63,7 @@ impl Default for ReflectionProbe {
             radius: 5.0,
             blend_distance: 1.0,
             box_projection: true,
-            importance: 0,
+            priority: 0,
             culling_mask: u32::MAX,
         }
     }
@@ -231,17 +233,17 @@ impl ReflectionProbe {
         self
     }
 
-    pub fn importance(&self) -> i32 {
-        self.importance
+    pub fn priority(&self) -> i32 {
+        self.priority
     }
 
-    pub fn set_importance(&mut self, importance: i32) {
-        self.importance = importance;
+    pub fn set_priority(&mut self, priority: i32) {
+        self.priority = priority;
     }
 
     #[must_use]
-    pub fn with_importance(mut self, importance: i32) -> Self {
-        self.importance = importance;
+    pub fn with_priority(mut self, priority: i32) -> Self {
+        self.priority = priority;
         self
     }
 
@@ -298,7 +300,7 @@ pub(crate) fn register_descriptor(registry: &mut acacia_node::NodeComponentRegis
         field("radius", "Radius (m)", desc::FieldType::F32),
         field("blend_distance", "Blend Distance (m)", desc::FieldType::F32),
         field("box_projection", "Box Projection", desc::FieldType::Bool),
-        field("importance", "Importance", desc::FieldType::I32),
+        field("priority", "Priority", desc::FieldType::I32),
         field("culling_mask", "Culling Mask", desc::FieldType::U32),
     ];
     registry.register_with_default_component_descriptor::<ReflectionProbe>("ReflectionProbe", descriptor);

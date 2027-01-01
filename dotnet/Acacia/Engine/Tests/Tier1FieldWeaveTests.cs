@@ -193,6 +193,7 @@ public class Tier1FieldWeaveTests
         Assert.Equal(lens.FocusDistance, fields["_lensFocusDistance"].GetProperty("defaultValue").GetSingle());
         Assert.Equal(lens.BladeCount, fields["_lensBladeCount"].GetProperty("defaultValue").GetInt32());
         Assert.Equal(lens.BladeRotation, fields["_lensBladeRotation"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(lens.BladeCurvature, fields["_lensBladeCurvature"].GetProperty("defaultValue").GetSingle());
     }
 
     [Fact]

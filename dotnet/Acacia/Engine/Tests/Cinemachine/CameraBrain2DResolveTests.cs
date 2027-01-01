@@ -24,7 +24,7 @@ public class CameraBrain2DResolveTests : IDisposable
             Position = position,
             Rotation = 0f,
             Zoom = 1f,
-            BackgroundColor = Color.Black,
+            ClearColor = Color.Black,
         };
 
     private static CameraCandidate2D Candidate(int priority, ulong entityBits, Vector2 position) =>
@@ -174,7 +174,7 @@ public class CameraBrain2DResolveTests : IDisposable
             vcamA.OutputChannel = CameraChannel.Default;
             vcamA.Priority = 10;
             vcamA.Zoom = 0.2f;
-            vcamA.BackgroundColor = Color.Black;
+            vcamA.ClearColor = Color.Black;
 
             Node vcamBNode = World.CreateNode(NodeDimension.D2);
             var vcamB = DetachedScripts.Create<VirtualCamera2D>(vcamBNode.Entity.Bits);
@@ -182,7 +182,7 @@ public class CameraBrain2DResolveTests : IDisposable
             vcamB.OutputChannel = CameraChannel.Default;
             vcamB.Priority = 20;
             vcamB.Zoom = 20f;
-            vcamB.BackgroundColor = Color.White;
+            vcamB.ClearColor = Color.White;
 
             CameraCandidate2D candA = new(vcamA.Priority, vcamA.Entity, vcamA.Evaluate());
             CameraCandidate2D candB = new(vcamB.Priority, vcamB.Entity, vcamB.Evaluate());

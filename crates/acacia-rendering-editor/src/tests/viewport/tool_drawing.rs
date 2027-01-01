@@ -711,7 +711,7 @@ fn pixel_snap_2d_step_follows_enabled_argument_even_when_cached_flag_is_true() {
             None
         }
         fn render_alone(&self, _world: &mut acacia_ecs::World, _alone: bool) {}
-        fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<[f32; 4]> {
+        fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<acacia_core::Color> {
             None
         }
         fn tone_mapped(&self, _world: &acacia_ecs::World) -> bool {

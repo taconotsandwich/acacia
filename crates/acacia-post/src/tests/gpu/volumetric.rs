@@ -339,13 +339,16 @@ fn scatter_inscatter_r_at(
     world.add_component(
         cam_entity,
         Camera3D::default()
-            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
-            .with_lens(CameraLens {
-                field_of_view: std::f32::consts::FRAC_PI_2,
-                near_clip,
-                far_clip,
-                ..CameraLens::default()
-            }),
+            .with_projection_type(ProjectionType::Perspective)
+            .with_aspect(1.0)
+            .unwrap()
+            .with_lens(
+                CameraLens::default()
+                    .with_field_of_view(std::f32::consts::FRAC_PI_2)
+                    .with_near_clip(near_clip)
+                    .with_far_clip(far_clip),
+            )
+            .unwrap(),
     );
     world.add_component(
         cam_entity,

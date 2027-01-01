@@ -13,7 +13,7 @@ use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 use acacia_render::camera::ExposureMode;
 use acacia_render::settings::AcaciaRenderPipelineAsset;
 
-use crate::camera3d::{Camera3D, shutter_frame_interval};
+use crate::camera3d::{Camera3D, Camera3DError, shutter_frame_interval};
 
 mod zone;
 
@@ -102,8 +102,10 @@ impl DescriptorField for ExposureMetering {
     }
 }
 
+/// How a [`Camera3D`] exposes its image.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct ExposureSettings {
     /// Where the exposure value comes from. `None` leaves it to the project's
     /// default exposure mode.
@@ -135,6 +137,100 @@ pub struct ExposureSettings {
 }
 
 impl ExposureSettings {
+    /// These settings with another [`mode`](Self::mode).
+    #[must_use]
+    pub const fn with_mode(mut self, mode: Option<ExposureMode>) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// These settings with another [`ev100`](Self::ev100).
+    #[must_use]
+    pub const fn with_ev100(mut self, ev100: f32) -> Self {
+        self.ev100 = ev100;
+        self
+    }
+
+    /// These settings with another [`compensation`](Self::compensation).
+    #[must_use]
+    pub const fn with_compensation(mut self, compensation: f32) -> Self {
+        self.compensation = compensation;
+        self
+    }
+
+    /// These settings with another [`min_ev100`](Self::min_ev100).
+    #[must_use]
+    pub const fn with_min_ev100(mut self, min_ev100: f32) -> Self {
+        self.min_ev100 = min_ev100;
+        self
+    }
+
+    /// These settings with another [`max_ev100`](Self::max_ev100).
+    #[must_use]
+    pub const fn with_max_ev100(mut self, max_ev100: f32) -> Self {
+        self.max_ev100 = max_ev100;
+        self
+    }
+
+    /// These settings with another [`dark_to_light_speed`](Self::dark_to_light_speed).
+    #[must_use]
+    pub const fn with_dark_to_light_speed(mut self, dark_to_light_speed: f32) -> Self {
+        self.dark_to_light_speed = dark_to_light_speed;
+        self
+    }
+
+    /// These settings with another [`light_to_dark_speed`](Self::light_to_dark_speed).
+    #[must_use]
+    pub const fn with_light_to_dark_speed(mut self, light_to_dark_speed: f32) -> Self {
+        self.light_to_dark_speed = light_to_dark_speed;
+        self
+    }
+
+    /// These settings with another [`metering`](Self::metering).
+    #[must_use]
+    pub const fn with_metering(mut self, metering: ExposureMetering) -> Self {
+        self.metering = metering;
+        self
+    }
+
+    /// These settings with another [`low_percent`](Self::low_percent).
+    #[must_use]
+    pub const fn with_low_percent(mut self, low_percent: f32) -> Self {
+        self.low_percent = low_percent;
+        self
+    }
+
+    /// These settings with another [`high_percent`](Self::high_percent).
+    #[must_use]
+    pub const fn with_high_percent(mut self, high_percent: f32) -> Self {
+        self.high_percent = high_percent;
+        self
+    }
+
+    /// The settings, when a camera can carry them: finite values, speeds that
+    /// are not negative and percentages in 0..=100.
+    pub(crate) fn checked(self) -> Result<Self, Camera3DError> {
+        if ![self.ev100, self.compensation, self.min_ev100, self.max_ev100]
+            .iter()
+            .all(|value| value.is_finite())
+        {
+            return Err(Camera3DError::ExposureValueOutOfRange);
+        }
+        if ![self.dark_to_light_speed, self.light_to_dark_speed]
+            .iter()
+            .all(|speed| speed.is_finite() && *speed >= 0.0)
+        {
+            return Err(Camera3DError::ExposureSpeedOutOfRange);
+        }
+        if ![self.low_percent, self.high_percent]
+            .iter()
+            .all(|percent| (0.0..=100.0).contains(percent))
+        {
+            return Err(Camera3DError::ExposurePercentOutOfRange);
+        }
+        Ok(self)
+    }
+
     pub fn ev100_from_aperture_shutter_iso(aperture: f32, shutter_time: f32, iso: f32) -> f32 {
         (aperture * aperture / shutter_time * 100.0 / iso).log2()
     }
@@ -293,7 +389,7 @@ impl DescriptorFieldGroup for ExposureSettings {
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
         let defaults = Self::default();
         let number = |key: &str, default: f32| group_key(component, &format!("{field}{key}"), table, default);
-        Ok(Self {
+        Self {
             mode: decode_mode(component, &format!("{field}Mode"), table)?,
             ev100: number("Ev100", defaults.ev100)?,
             compensation: number("Compensation", defaults.compensation)?,
@@ -304,7 +400,9 @@ impl DescriptorFieldGroup for ExposureSettings {
             high_percent: number("HighPercent", defaults.high_percent)?,
             dark_to_light_speed: number("DarkToLightSpeed", defaults.dark_to_light_speed)?,
             light_to_dark_speed: number("LightToDarkSpeed", defaults.light_to_dark_speed)?,
-        })
+        }
+        .checked()
+        .map_err(|error| field_error(component, field, error.to_string()))
     }
 }
 
@@ -374,7 +472,7 @@ pub fn adapt_automatic_exposure(world: &mut World, mut metered: impl FnMut(Entit
         let previous = world.get_resource::<AutomaticExposure>();
         for (entity, camera) in cameras {
             let (query, _) = zone::camera_3d_zone_query(world, entity, &camera, None);
-            let settings = camera.exposure_settings(query.as_ref());
+            let settings = camera.resolve_exposure(query.as_ref());
             let current = previous.as_ref().and_then(|previous| previous.ev100(entity));
             let ev100 = match (metered(entity, &settings), dt) {
                 (Some(log2_luminance), Some(dt)) => {
@@ -412,7 +510,7 @@ pub fn camera_3d_exposure_for_query(
     query: Option<&acacia_zone::ZoneQuery>,
 ) -> CameraExposure {
     let mode = camera_3d_exposure_mode(world, camera);
-    let settings = camera.exposure_settings(query);
+    let settings = camera.resolve_exposure(query);
     let ev100 = match mode {
         ExposureMode::Fixed => None,
         ExposureMode::Physical => {

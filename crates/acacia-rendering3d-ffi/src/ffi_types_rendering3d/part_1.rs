@@ -72,7 +72,7 @@ pub struct FfiReflectionProbe {
     pub radius: f32,
     pub blend_distance: f32,
     pub box_projection: u8,
-    pub importance: i32,
+    pub priority: i32,
     pub culling_mask: u32,
 }
 const _: () = {
@@ -90,6 +90,6 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiReflectionProbe, radius) == 28);
     assert!(core::mem::offset_of!(FfiReflectionProbe, blend_distance) == 32);
     assert!(core::mem::offset_of!(FfiReflectionProbe, box_projection) == 36);
-    assert!(core::mem::offset_of!(FfiReflectionProbe, importance) == 40);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, priority) == 40);
     assert!(core::mem::offset_of!(FfiReflectionProbe, culling_mask) == 44);
 };

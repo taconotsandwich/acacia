@@ -66,8 +66,13 @@ internal sealed class ParticleSystemNative3D : ParticleSystemNative
     {
         byte* idBytes = stackalloc byte[16];
         PrepareStep(effect, deltaTime, new Span<byte>(idBytes, 16));
-        RuntimeReferenceGuards.RequireFinite(position, nameof(position));
-        RuntimeReferenceGuards.RequireFinite(rotation, nameof(rotation));
+        ParticleSystemException.RequireFinite(position, ParticleSystemError.PoseOutOfRange, nameof(position));
+        float length = rotation.LengthSquared();
+        if (!float.IsFinite(length) || length <= 0f)
+            throw new ParticleSystemException(
+                ParticleSystemError.PoseOutOfRange,
+                $"{nameof(rotation)} must be finite and not zero."
+            );
         Check(
             NativeMethods.acacia_particle_system3d_simulate_step(
                 Entity,

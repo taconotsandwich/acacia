@@ -205,13 +205,13 @@ fn skeleton_2d_app(gpu: &GpuDevice, extra_registries: &[CrateRegistry], format: 
     (app, output)
 }
 
-fn spawn_camera_2d(app: &mut App, background: [f32; 4], pos: Vector2) {
+fn spawn_camera_2d(app: &mut App, background: acacia_core::Color, pos: Vector2) {
     let cam = app.world.spawn();
     app.world.add_component(
         cam,
         Camera2D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_background_color(background),
+            .with_clear_color(background),
     );
     app.world.add_component(
         cam,
@@ -378,7 +378,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
 
     let sprite_pixels = {
         let (mut app, output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
-        spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
+        spawn_camera_2d(&mut app, acacia_core::Color::BLACK, Vector2::ZERO);
         let atlas = make_atlas_from_rgba(&mut app, &gpu, &quad_rgba, SpriteAlphaEncoding::Premultiplied);
         let sp =
             acacia_render2d::engine::sprite_from_atlas(atlas, Rect::new(32.0, 32.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
@@ -395,7 +395,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
     };
 
     let (mut skel_app, skel_output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
-    spawn_camera_2d(&mut skel_app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
+    spawn_camera_2d(&mut skel_app, acacia_core::Color::BLACK, Vector2::ZERO);
     let atlas = make_atlas_from_rgba(&mut skel_app, &gpu, &quad_rgba, SpriteAlphaEncoding::Premultiplied);
     let sp =
         acacia_render2d::engine::sprite_from_atlas(atlas, Rect::new(32.0, 32.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
@@ -468,7 +468,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
     // 2. Clipping polygon leaves outside pixels untouched.
     {
         let (mut app, output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
-        spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
+        spawn_camera_2d(&mut app, acacia_core::Color::BLACK, Vector2::ZERO);
         let solid = [240u8, 80, 40, 255].repeat((SIZE * SIZE) as usize);
         let atl = make_atlas_from_rgba(&mut app, &gpu, &solid, SpriteAlphaEncoding::Premultiplied);
         let sp =
@@ -505,7 +505,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
     // 3. Two-color dark tint + non-normal blend mode (Additive) produce computed linear->sRGB colours.
     {
         let (mut app, output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
-        spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
+        spawn_camera_2d(&mut app, acacia_core::Color::BLACK, Vector2::ZERO);
 
         // Background sprite on the right half at (12, 0) with sRGB [100, 80, 60, 255].
         let bg_rgba = [100u8, 80, 60, 255].repeat((SIZE * SIZE) as usize);
@@ -693,7 +693,7 @@ fn lit_skeleton_renders_cleanly_between_sprites_before_and_after_it() {
     app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
     acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
 
-    spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
+    spawn_camera_2d(&mut app, acacia_core::Color::BLACK, Vector2::ZERO);
 
     let light = app.world.spawn();
     app.world

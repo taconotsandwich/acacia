@@ -15,7 +15,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
         camera,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([1.0, 0.0, 0.0, 1.0]),
+            .with_clear_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
     );
     renderer.app.world.add_component(camera, WorldTransform3D::default());
     renderer.render_runtime();
@@ -25,7 +25,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
         .world
         .get_component_mut::<Camera3D>(camera)
         .unwrap()
-        .set_clear_color([0.0, 1.0, 0.0, 1.0]);
+        .set_clear_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0));
     let green = renderer
         .capture_frame(
             ViewportSurfaceKind::RuntimeGameView,
@@ -44,7 +44,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
         .world
         .get_component_mut::<Camera3D>(camera)
         .unwrap()
-        .set_clear_color([0.0, 0.0, 1.0, 1.0]);
+        .set_clear_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0));
     let blue = renderer
         .capture_frame(
             ViewportSurfaceKind::RuntimeGameView,
@@ -71,7 +71,7 @@ fn editor_frame_renders_only_the_editor_camera() {
         Camera3D::default()
             .with_priority(2000)
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([1.0, 0.0, 0.0, 1.0]),
+            .with_clear_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
     );
     renderer.app.world.add_component(camera, WorldTransform3D::default());
 

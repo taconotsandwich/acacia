@@ -17,8 +17,7 @@ public readonly struct ParticleCollisionEvent3D
     /// <summary>The node the particle hit, if it still exists.</summary>
     public Node? CollidedNode { get; }
 
-    /// <summary>Create a collision event.</summary>
-    public ParticleCollisionEvent3D(Node? emitter, Vector3 position, Vector3 normal, Node? collidedNode)
+    internal ParticleCollisionEvent3D(Node? emitter, Vector3 position, Vector3 normal, Node? collidedNode)
     {
         Emitter = emitter;
         Position = position;

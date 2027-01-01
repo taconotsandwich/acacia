@@ -44,7 +44,7 @@ fn a_skeleton_in_a_sorting_group_draws_among_its_sprites() {
 
     let (mut app, output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
     app.world.register_component::<Parent>("Parent");
-    spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
+    spawn_camera_2d(&mut app, acacia_core::Color::BLACK, Vector2::ZERO);
 
     // Between the skeleton's own order and the group's.
     let outside = solid_sprite(&mut app, &gpu, [200, 200, 0, 255], 60.0);

@@ -35,17 +35,13 @@ fn the_highest_priority_camera3d_is_described_with_its_projection() {
         orthographic,
         Camera3D::default()
             .with_priority(3)
-            .with_projection_type(ProjectionType::Orthographic {
-                left: -2.0,
-                right: 2.0,
-                bottom: -1.5,
-                top: 1.5,
-            })
-            .with_lens(CameraLens {
-                near_clip: 0.1,
-                far_clip: 100.0,
-                ..CameraLens::default()
-            }),
+            .with_projection_type(ProjectionType::Orthographic)
+            .with_aspect(1.3333333333333333)
+            .unwrap()
+            .with_orthographic_size(3.0)
+            .unwrap()
+            .with_lens(CameraLens::default().with_near_clip(0.1).with_far_clip(100.0))
+            .unwrap(),
     );
     assert_eq!((camera3d().count)(&world), 2);
     assert_eq!(

@@ -1,23 +1,20 @@
 //! The authored shape `Camera3D` needs that no single wire key can carry: a
-//! projection that authors as a type tag plus the keys its variant uses. Its
-//! clear colour uses the four-channel adapter both cameras share, in
-//! `acacia-render`.
+//! projection that authors as a type tag, an aspect and a height. Its clear
+//! colour uses the four-channel adapter both cameras share, in `acacia-render`.
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
 use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 
-use crate::camera3d::{Camera3D, ProjectionType};
+use crate::camera3d::{Camera3D, Projection, ProjectionType};
 
-/// A projection authors as a type tag plus the keys its variants carry.
+/// A projection authors as a type tag, an aspect ratio and a height.
 ///
 /// The tag takes the field's own wire name with a `Type` suffix; the value keys
-/// are named absolutely, because that is how the hand-written descriptor named
-/// them. An orthographic frustum authors as an aspect ratio and a height rather
-/// than as its four sides, so an off-centre orthographic frustum does not
-/// survive a round trip. The field of view and clip planes are the lens's keys.
-impl DescriptorFieldGroup for ProjectionType {
+/// are named absolutely. An aspect or a height that cannot frame a scene loads
+/// as the default. The field of view and clip planes are the lens's keys.
+impl DescriptorFieldGroup for Projection {
     type Value = Self;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
@@ -33,59 +30,38 @@ impl DescriptorFieldGroup for ProjectionType {
     }
 
     fn encode_group(value: &Self, field: &str, table: &mut Table) {
-        match *value {
-            Self::Perspective { aspect } => {
-                table.insert("Aspect".to_string(), aspect.encode_field());
-                table.insert(format!("{field}Type"), Value::String("Perspective".to_string()));
-            }
-            Self::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-            } => {
-                let height = (top - bottom).abs().max(1e-6);
-                let width = (right - left).abs().max(1e-6);
-                table.insert("Aspect".to_string(), (width / height).encode_field());
-                table.insert("OrthographicSize".to_string(), height.encode_field());
-                table.insert(format!("{field}Type"), Value::String("Orthographic".to_string()));
-            }
-        }
+        let projection_type = match value.projection_type {
+            ProjectionType::Perspective => "Perspective",
+            ProjectionType::Orthographic => "Orthographic",
+        };
+        table.insert(format!("{field}Type"), Value::String(projection_type.to_string()));
+        table.insert("Aspect".to_string(), value.aspect.encode_field());
+        table.insert("OrthographicSize".to_string(), value.orthographic_size.encode_field());
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
-        let aspect: f32 = group_key(component, "Aspect", table, 16.0 / 9.0)?;
-        let orthographic_size: f32 = group_key(component, "OrthographicSize", table, 20.0)?;
-        let aspect = if aspect.is_finite() && aspect > 1e-6 {
-            aspect
-        } else {
-            16.0 / 9.0
+        let size = |key: &str, default: f32| {
+            let size: f32 = group_key(component, key, table, default)?;
+            Ok::<_, NodeError>(if size.is_finite() && size > 1e-6 { size } else { default })
         };
-
         let tag = format!("{field}Type");
         let kind: String = group_key(component, &tag, table, "Perspective".to_string())?;
-        match kind.as_str() {
-            "Orthographic" => {
-                let height = if orthographic_size.is_finite() && orthographic_size > 1e-6 {
-                    orthographic_size
-                } else {
-                    20.0
-                };
-                let width = height * aspect;
-                Ok(Self::Orthographic {
-                    left: -width * 0.5,
-                    right: width * 0.5,
-                    bottom: -height * 0.5,
-                    top: height * 0.5,
-                })
+        let projection_type = match kind.as_str() {
+            "Perspective" => ProjectionType::Perspective,
+            "Orthographic" => ProjectionType::Orthographic,
+            other => {
+                return Err(acacia_node::node_component::field_error(
+                    component,
+                    &tag,
+                    format!("has invalid value '{other}'"),
+                ));
             }
-            "Perspective" => Ok(Self::Perspective { aspect }),
-            other => Err(acacia_node::node_component::field_error(
-                component,
-                &tag,
-                format!("has invalid value '{other}'"),
-            )),
-        }
+        };
+        Ok(Self {
+            projection_type,
+            aspect: size("Aspect", Self::DEFAULT_ASPECT)?,
+            orthographic_size: size("OrthographicSize", Self::DEFAULT_ORTHOGRAPHIC_SIZE)?,
+        })
     }
 }
 

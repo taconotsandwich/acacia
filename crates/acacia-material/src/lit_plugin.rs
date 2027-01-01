@@ -67,9 +67,9 @@ fn light_extra(layer_mask: u32, cookie: u32, ies: u32, volumetric_intensity: f32
 
 fn atmosphere_role(role: AtmosphereLight) -> u32 {
     match role {
-        AtmosphereLight::None => 0,
         AtmosphereLight::Primary => 1,
         AtmosphereLight::Secondary => 2,
+        _ => 0,
     }
 }
 

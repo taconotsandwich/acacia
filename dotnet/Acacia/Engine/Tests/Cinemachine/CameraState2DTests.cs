@@ -14,7 +14,7 @@ public class CameraState2DTests
             Position = new Vector2(0f, 0f),
             Rotation = 0f,
             Zoom = 1f,
-            BackgroundColor = Color.Black,
+            ClearColor = Color.Black,
         };
 
     private static CameraState2D SampleB() =>
@@ -23,7 +23,7 @@ public class CameraState2DTests
             Position = new Vector2(10f, -20f),
             Rotation = MathF.PI,
             Zoom = 3f,
-            BackgroundColor = new Color(0.2f, 0.4f, 0.6f, 1f),
+            ClearColor = new Color(0.2f, 0.4f, 0.6f, 1f),
         };
 
     [Fact]
@@ -33,7 +33,9 @@ public class CameraState2DTests
         Assert.Equal(Vector2.Zero, d.Position);
         Assert.Equal(0f, d.Rotation);
         Assert.Equal(1f, d.Zoom);
-        Assert.Equal(Color.Black, d.BackgroundColor);
+        Assert.Equal(Color.Black, d.ClearColor);
+        Assert.Equal(d, default);
+        Assert.Equal(d, new CameraState2D { Zoom = 1f, ClearColor = Color.Black });
     }
 
     [Fact]
@@ -43,7 +45,7 @@ public class CameraState2DTests
 
         Assert.Equal(new Vector2(5f, -10f), r.Position);
         Assert.Equal(2f, r.Zoom, 4);
-        Assert.Equal(new Color(0.1f, 0.2f, 0.3f, 1f), r.BackgroundColor);
+        Assert.Equal(new Color(0.1f, 0.2f, 0.3f, 1f), r.ClearColor);
     }
 
     [Fact]
@@ -73,10 +75,10 @@ public class CameraState2DTests
     }
 
     [Fact]
-    public void Lerp_BackgroundColorHoldsTheEndColorWhenProgressOvershoots()
+    public void Lerp_ClearColorHoldsTheEndColorWhenProgressOvershoots()
     {
-        Assert.Equal(SampleB().BackgroundColor, CameraState2D.Lerp(SampleA(), SampleB(), 1.5f).BackgroundColor);
-        Assert.Equal(SampleA().BackgroundColor, CameraState2D.Lerp(SampleA(), SampleB(), -0.5f).BackgroundColor);
+        Assert.Equal(SampleB().ClearColor, CameraState2D.Lerp(SampleA(), SampleB(), 1.5f).ClearColor);
+        Assert.Equal(SampleA().ClearColor, CameraState2D.Lerp(SampleA(), SampleB(), -0.5f).ClearColor);
     }
 
     [Fact]

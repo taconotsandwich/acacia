@@ -362,7 +362,7 @@ impl ViewportRenderer {
 
     /// The sRGB color behind the 3D world: the background of the authored
     /// 2D camera, or the canvas.
-    fn editor_clear_color(&self) -> [f32; 4] {
+    fn editor_clear_color(&self) -> acacia_core::Color {
         self.view_2d
             .as_ref()
             .and_then(|view| view.runtime_background(&self.app.world))
