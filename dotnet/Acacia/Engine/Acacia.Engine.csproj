@@ -50,6 +50,7 @@
     <InternalsVisibleTo Include="Acacia.Engine.LatencyBenchmarks" />
     <InternalsVisibleTo Include="Acacia.Engine.Tests" />
     <InternalsVisibleTo Include="Acacia.Testing" />
+    <InternalsVisibleTo Include="Acacia.Testing.Tests" />
     <InternalsVisibleTo Include="AudioAcceptance" />
     <InternalsVisibleTo Include="ScriptTestAssembly" />
   </ItemGroup>

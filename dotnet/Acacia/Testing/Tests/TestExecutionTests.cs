@@ -83,13 +83,8 @@ public sealed class TestExecutionTests
     [Fact]
     public void FrameWaitResumesThroughTheProductionContinuationScheduler()
     {
-        Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        var tick = scheduler
-            .GetMethod("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .CreateDelegate<Action>();
-        var clear = scheduler
-            .GetMethod("Clear", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .CreateDelegate<Action>();
+        Action tick = () => Engine.ContinuationScheduler.Tick();
+        Action clear = Engine.ContinuationScheduler.Clear;
         clear();
         try
         {
@@ -150,13 +145,8 @@ public sealed class TestExecutionTests
     [Fact]
     public void CancellationRunsAsynchronousTeardownWithoutWaitingForTheAbandonedBody()
     {
-        Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        var tick = scheduler
-            .GetMethod("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .CreateDelegate<Action>();
-        var clear = scheduler
-            .GetMethod("Clear", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .CreateDelegate<Action>();
+        Action tick = () => Engine.ContinuationScheduler.Tick();
+        Action clear = Engine.ContinuationScheduler.Clear;
         using var cancellation = new CancellationTokenSource();
         int teardownCount = 0;
         var context = new TestContext(_ => throw new InvalidOperationException(), () => (0UL, 0UL), cancellation.Token);
@@ -197,13 +187,8 @@ public sealed class TestExecutionTests
     [Fact]
     public void CancellationStopsTokenlessBodyAwaitersWhileTeardownAdvancesFrames()
     {
-        Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        var tick = scheduler
-            .GetMethod("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .CreateDelegate<Action>();
-        var clear = scheduler
-            .GetMethod("Clear", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .CreateDelegate<Action>();
+        Action tick = () => Engine.ContinuationScheduler.Tick();
+        Action clear = Engine.ContinuationScheduler.Clear;
         int bodyMutations = 0;
         int teardownCount = 0;
         clear();

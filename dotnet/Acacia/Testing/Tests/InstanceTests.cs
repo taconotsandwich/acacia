@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Xunit;
 
@@ -21,13 +20,8 @@ public sealed class InstanceTests
     /// Runs `body` with what runs the continuations of one frame.
     private static void WithFrames(Action<Action> body)
     {
-        Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        Action tick = scheduler
-            .GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Static)!
-            .CreateDelegate<Action>();
-        Action clear = scheduler
-            .GetMethod("Clear", BindingFlags.NonPublic | BindingFlags.Static)!
-            .CreateDelegate<Action>();
+        Action tick = () => Engine.ContinuationScheduler.Tick();
+        Action clear = Engine.ContinuationScheduler.Clear;
         clear();
         try
         {

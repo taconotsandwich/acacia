@@ -118,9 +118,8 @@ public sealed class TestEventProbeTests
 
         public EngineLoop()
         {
-            Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-            _clearScheduler = scheduler.GetMethod("Clear", Flags)!.CreateDelegate<Action>();
-            Tick = scheduler.GetMethod("Tick", Flags)!.CreateDelegate<Action>();
+            _clearScheduler = Engine.ContinuationScheduler.Clear;
+            Tick = () => Engine.ContinuationScheduler.Tick();
             _clearEvents();
             _clearScheduler();
         }
