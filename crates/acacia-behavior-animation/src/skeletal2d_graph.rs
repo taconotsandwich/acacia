@@ -10,8 +10,8 @@ use acacia_animation_core::{
 use acacia_animation2d::graph::AnimationGraph2D;
 use acacia_animation2d::montage::Montage2D;
 use acacia_animation2d::{Animator2D, engine};
+use acacia_behavior::engine::{BehaviorTaskConfigReader, BehaviorTaskField};
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskType};
-use acacia_behavior::script::{BehaviorTaskConfigReader, BehaviorTaskField};
 use acacia_behavior::{ExitCause, LayerStatus};
 use acacia_core::playback::PlaybackStop;
 use acacia_core::{AssetId, AssetState};

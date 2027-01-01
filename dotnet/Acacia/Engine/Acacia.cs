@@ -6,7 +6,10 @@ namespace Acacia.Engine;
 /// </summary>
 public static class Acacia
 {
-    /// <summary>Wait for a specified duration in seconds (using Time.DeltaTime accumulation).</summary>
+    /// <summary>
+    /// Wait for a specified duration in seconds (using Time.DeltaTime accumulation). The wait ends in the
+    /// next frame at the earliest.
+    /// </summary>
     public static AcaciaAwaitable Seconds(float seconds, CancellationToken ct = default)
     {
         seconds = RuntimeReferenceGuards.RequireNonNegative(seconds, nameof(seconds));

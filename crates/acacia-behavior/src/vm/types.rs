@@ -6,11 +6,11 @@ use crate::{BehaviorClock, ExitCause, LayerStatus, LeafKind, RegionId, StateId};
 pub struct ExecutionId(u64);
 
 impl ExecutionId {
-    pub const fn from_bits(bits: u64) -> Self {
+    pub(crate) const fn from_bits(bits: u64) -> Self {
         Self(bits)
     }
 
-    pub const fn value(self) -> u64 {
+    pub(crate) const fn value(self) -> u64 {
         self.0
     }
 }

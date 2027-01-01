@@ -2,8 +2,8 @@
 //! or its finish.
 
 use acacia_animation2d::{SpriteAnimationClip, SpriteAnimator, SpritePlayOptions, SpriteReplacement, engine};
+use acacia_behavior::engine::BehaviorTaskField;
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskType};
-use acacia_behavior::script::BehaviorTaskField;
 use acacia_behavior::{ExitCause, LayerStatus};
 use acacia_core::AssetId;
 use acacia_core::playback::PlaybackStop;

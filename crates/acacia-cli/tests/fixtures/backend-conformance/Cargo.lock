@@ -604,6 +604,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-script-host",
+ "acacia-script-rs-derive",
  "acacia-tree",
  "base64",
  "thiserror 2.0.21",

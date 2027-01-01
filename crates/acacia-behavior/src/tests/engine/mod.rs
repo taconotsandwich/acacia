@@ -10,7 +10,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldAccess};
 
 use super::{NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType, TaskWorld};
-use crate::script::{BehaviorTaskConfigReader, BehaviorTaskField};
+use crate::engine::{BehaviorTaskConfigReader, BehaviorTaskField};
 use crate::{
     AbortPolicy, BehaviorGraph, BehaviorInstance, BehaviorOutcome, BehaviorOwner, BehaviorVm, BtNodeKind, ExecutionId,
     ExitCause, LayerStatus, LeafKind, LeafResult, ParallelPolicy, VmError, VmYield,

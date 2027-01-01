@@ -12,7 +12,7 @@ use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema,
     BehaviorTaskCatalog, behavior_graph_domain,
 };
-use acacia_behavior::script::{AgentBrain, BlackboardKey, LayerStatus, LeafProvider, LeafTable};
+use acacia_behavior::script::{AgentBrain, BlackboardKey, LayerStatus, behavior_leaves};
 use acacia_benchmark_support::{Instructions, criterion_case, criterion_parameterized_cases};
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_graph::{
@@ -80,28 +80,61 @@ impl Agent {
     }
 }
 
-impl LeafProvider for Agent {
-    fn bind_leaves(table: &mut LeafTable<Self>) {
-        table.action("Entered", |brain, _| brain.states_entered += 1);
-        table.condition("SeesTarget", |brain, _| brain.look());
-        table.condition("LostTarget", |brain, _| brain.look());
-        table.condition("IsHurt", |_, _| false);
-        table.condition("InReach", |_, _| true);
-        table.task("Heal", |_, _| LayerStatus::Success);
-        table.task("PickPoint", |_, _| LayerStatus::Success);
-        table.task("Strike", |_, _| LayerStatus::Success);
-        table.task("Walk", |brain, _| {
-            if brain.takes_notes {
-                take_notes(brain);
-            }
-            brain.walked += 1;
-            if brain.walked.is_multiple_of(brain.walk_ticks) {
-                brain.walks_ended += 1;
-                LayerStatus::Success
-            } else {
-                LayerStatus::Running
-            }
-        });
+#[behavior_leaves]
+impl Agent {
+    #[action("Entered")]
+    fn entered(brain: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) {
+        brain.leaves_mut().states_entered += 1;
+    }
+
+    #[condition("SeesTarget")]
+    fn sees_target(brain: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> bool {
+        brain.leaves_mut().look()
+    }
+
+    #[condition("LostTarget")]
+    fn lost_target(brain: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> bool {
+        brain.leaves_mut().look()
+    }
+
+    #[condition("IsHurt")]
+    fn is_hurt(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> bool {
+        false
+    }
+
+    #[condition("InReach")]
+    fn in_reach(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> bool {
+        true
+    }
+
+    #[task("Heal")]
+    fn heal(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> LayerStatus {
+        LayerStatus::Success
+    }
+
+    #[task("PickPoint")]
+    fn pick_point(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> LayerStatus {
+        LayerStatus::Success
+    }
+
+    #[task("Strike")]
+    fn strike(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> LayerStatus {
+        LayerStatus::Success
+    }
+
+    #[task("Walk")]
+    fn walk(brain: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> LayerStatus {
+        if brain.leaves().takes_notes {
+            take_notes(brain);
+        }
+        let agent = brain.leaves_mut();
+        agent.walked += 1;
+        if agent.walked.is_multiple_of(agent.walk_ticks) {
+            agent.walks_ended += 1;
+            LayerStatus::Success
+        } else {
+            LayerStatus::Running
+        }
     }
 }
 
@@ -324,7 +357,7 @@ fn attached(count: usize) -> (ScriptHarness, Vec<Entity>) {
         .map(|index| {
             let node = harness.spawn();
             harness.attach(node, Guard::default());
-            harness.script::<Guard, _>(node, |guard, _| *guard.brain = Agent::usual(index as u32));
+            harness.script::<Guard, _>(node, |guard, _| *guard.brain.leaves_mut() = Agent::usual(index as u32));
             node
         })
         .collect();
@@ -338,7 +371,7 @@ fn playing(count: usize, change: impl Fn(&mut Agent)) -> (ScriptHarness, Vec<Ent
     let (mut harness, agents) = attached(count);
     frames(&mut harness, LIVED);
     for &agent in &agents {
-        harness.script::<Guard, _>(agent, |guard, _| change(&mut guard.brain));
+        harness.script::<Guard, _>(agent, |guard, _| change(guard.brain.leaves_mut()));
     }
     frames(&mut harness, FRAMES);
     (harness, agents)
@@ -377,7 +410,8 @@ fn growth(
 
 /// The looks, walked ticks, ended walks and entered states of an agent.
 fn activity(brain: &AgentBrain<Agent>) -> [u32; 4] {
-    [brain.looks, brain.walked, brain.walks_ended, brain.states_entered]
+    let agent = brain.leaves();
+    [agent.looks, agent.walked, agent.walks_ended, agent.states_entered]
 }
 
 fn benchmark_suite(c: &mut Criterion<Instructions>) {
@@ -443,7 +477,7 @@ fn benchmark_suite(c: &mut Criterion<Instructions>) {
         assert!(idle.iter().all(|&idle| idle), "an agent started before it was measured");
         b.iter(|| harness.update());
         let started = read(&mut harness, &agents, |brain| {
-            brain.states_entered == 1 && brain.current_state() == Some("Patrol")
+            brain.leaves().states_entered == 1 && brain.current_state() == Some("Patrol")
         });
         assert!(
             started.iter().all(|&started| started),

@@ -18,7 +18,7 @@ use super::{AgentBrain, Dispatch, Runner};
 use crate::engine::{Operation, Progress};
 use crate::graph::{RegionBody, RegionId, StateId};
 use crate::{
-    BehaviorGraph, ExitCause, LeafKind, LeafRequest, LeafResult, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
+    BehaviorGraph, ExitCause, LeafKind, LeafRequest, LeafResult, TaskExit, VmFeedback, VmStateChange, VmYield,
 };
 
 /// A panic a notification raised, held until the operation has finished.
@@ -80,9 +80,9 @@ impl<L: LeafProvider> AgentBrain<L> {
         let runner = self.runner_mut()?;
         let progress = runner.execution.run(cx, operation)?;
         if progress.revision != runner.revision {
-            runner.active = runner.candidate.take().ok_or(VmError::RuntimeInvariant(
-                "the VM moved to a graph revision the brain did not bind",
-            ))?;
+            runner.active = runner.candidate.take().ok_or_else(|| {
+                AgentBrainError::runtime("the runtime moved to a graph revision the brain did not bind")
+            })?;
             runner.revision = progress.revision;
         }
         Ok(progress)
@@ -101,9 +101,7 @@ impl<L: LeafProvider> AgentBrain<L> {
             .bindings
             .get(request.index as usize)
             .cloned()
-            .ok_or(VmError::RuntimeInvariant(
-                "the VM asked for a leaf the graph does not have",
-            ))?;
+            .ok_or_else(|| AgentBrainError::runtime("the runtime asked for a leaf the graph does not have"))?;
         self.dispatch.execution = request.execution;
         self.dispatch.delta_time = delta_time;
         self.dispatch.just_entered = request.just_entered;
@@ -123,11 +121,9 @@ impl<L: LeafProvider> AgentBrain<L> {
             (Binding::Task(factory), LeafKind::Task) => {
                 let execution = request
                     .execution
-                    .ok_or(VmError::RuntimeInvariant("a task leaf has no activation"))?;
+                    .ok_or_else(|| AgentBrainError::runtime("a task leaf has no activation"))?;
                 let Self { runner, scratch, .. } = self;
-                let runner = runner
-                    .as_mut()
-                    .ok_or(VmError::RuntimeInvariant("the brain has no execution"))?;
+                let runner = runner.as_mut().ok_or_else(no_execution)?;
                 let mut context = BehaviorTaskContext::new(cx, execution, delta_time, scratch);
                 let (task, entered) = runner.activations.activate(execution, || factory());
                 if entered {
@@ -135,9 +131,12 @@ impl<L: LeafProvider> AgentBrain<L> {
                 }
                 LeafResult::Task(task.tick(&mut context))
             }
-            _ => return Err(VmError::RuntimeInvariant("the VM asked for a leaf of another kind").into()),
+            _ => return Err(AgentBrainError::runtime("the runtime asked for a leaf of another kind")),
         };
-        self.dispatch.just_entered = false;
+        self.dispatch = Dispatch {
+            driving: true,
+            ..Dispatch::default()
+        };
         Ok(result)
     }
 
@@ -235,16 +234,18 @@ impl<L: LeafProvider> AgentBrain<L> {
         }
     }
 
-    pub(super) fn runner(&self) -> Result<&Runner<L>, VmError> {
-        self.runner.as_ref().ok_or(NO_EXECUTION)
+    pub(super) fn runner(&self) -> Result<&Runner<L>, AgentBrainError> {
+        self.runner.as_ref().ok_or_else(no_execution)
     }
 
-    pub(super) fn runner_mut(&mut self) -> Result<&mut Runner<L>, VmError> {
-        self.runner.as_mut().ok_or(NO_EXECUTION)
+    pub(super) fn runner_mut(&mut self) -> Result<&mut Runner<L>, AgentBrainError> {
+        self.runner.as_mut().ok_or_else(no_execution)
     }
 }
 
-const NO_EXECUTION: VmError = VmError::RuntimeInvariant("the brain has no execution");
+fn no_execution() -> AgentBrainError {
+    AgentBrainError::runtime("the brain has no execution")
+}
 
 /// Runs a notification, holding the first panic it raises until the operation ends.
 fn notify(held: &mut HeldPanic, run: impl FnOnce()) {

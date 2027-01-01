@@ -52,11 +52,11 @@ impl<L: LeafProvider> BoundGraph<L> {
     ) -> Result<Self, AgentBrainError> {
         let mut table = LeafTable::new();
         L::bind_leaves(&mut table);
-        if let Some(name) = table.duplicate() {
-            return Err(AgentBrainError::DuplicateLeaf(name.to_string()));
-        }
         let mut registry = BehaviorTaskRegistry::default();
-        L::register_task_types(&mut registry)?;
+        L::register_task_types(&mut registry);
+        if let Some(id) = registry.duplicate() {
+            return Err(AgentBrainError::DuplicateTaskType(id.to_string()));
+        }
         let asset_type = |asset| Assets::get_catalog_type(cx, asset).map_err(|error| error.to_string());
         let mut problems = Vec::new();
         let mut bindings = Vec::with_capacity(asset.required_leaves().len());
@@ -83,8 +83,8 @@ impl<L: LeafProvider> BoundGraph<L> {
                     Some(leaf) => Some(Binding::Leaf(leaf)),
                     None => {
                         let message = format!(
-                            "{:?} '{name}' is not defined; bind a matching leaf in `LeafProvider::bind_leaves`, \
-                             or assign a graph that matches this brain.",
+                            "{:?} '{name}' is not defined; declare it in the `#[behavior_leaves]` impl of the brain's \
+                             leaves, or assign a graph that matches this brain.",
                             requirement.kind()
                         );
                         let kind = BehaviorBindingProblemKind::MissingLeaf;

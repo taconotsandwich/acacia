@@ -12,7 +12,7 @@ use crate::ffi_types::FfiBehaviorState;
 use crate::ffi_types::FfiBehaviorYield;
 use acacia_behavior::{
     ActiveDelayTimer, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet, BehaviorSnapshot, BehaviorVm, BtNodeKind,
-    BtNodeStatus, ExecutionId, ExitCause, LayerStatus, LeafKind, TaskExit, VmYield,
+    BtNodeStatus, ExitCause, LayerStatus, LeafKind, TaskExit, VmYield,
 };
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -58,7 +58,7 @@ fn task_exit_yield_carries_identity_status_and_cause() {
     let exit = |index| {
         VmYield::TaskExited(TaskExit {
             index,
-            execution: ExecutionId::from_bits(9),
+            execution: acacia_behavior::engine::execution_from_bits(9),
             status: LayerStatus::Failure,
             cause: ExitCause::Replaced,
         })

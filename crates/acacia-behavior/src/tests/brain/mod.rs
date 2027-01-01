@@ -8,15 +8,14 @@ use acacia_graph::{GraphAssetValue, GraphValue};
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
 use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
 use acacia_script_host::test_harness::ScriptHarness;
-use acacia_script_rs::script::{FixedUpdate, OnDestroy, OnDisable, OnEnable, ScriptCtx, Update, script};
+use acacia_script_rs::script::{FixedUpdate, OnDestroy, OnDisable, OnEnable, ScriptCtx, Update, script, serializable};
 
 use crate::authoring::BehaviorGraphDescriptorKeys as Keys;
 use crate::graph::authoring::tests::{Author, choice, compile_with, field, load_current_manifest, text, text_list};
 use crate::script::{
-    AgentBrain, AgentBrainError, BehaviorGraph, BehaviorTask, BehaviorTaskConfigReader, BehaviorTaskContext,
-    BehaviorTaskField, BehaviorTaskRegistry, BehaviorTaskType, BehaviorTaskTypeError, BlackboardKey, ExecutionId,
+    AgentBrain, AgentBrainError, BehaviorGraph, BehaviorTask, BehaviorTaskContext, BlackboardKey, ExecutionId,
     ExecutionPhase, ExitCause, FeedbackEventArgs, FeedbackKind, FeedbackResult, GraphChangedEventArgs, LayerStatus,
-    LeafProvider, LeafTable, StateChangedEventArgs, TaskExitEventArgs,
+    StateChangedEventArgs, TaskExitEventArgs, behavior_leaves, behavior_task_type,
 };
 use crate::typed_task::{BehaviorBindingProblem, BehaviorBindingProblemKind as Kind};
 
@@ -25,12 +24,12 @@ const MANIFEST: &str = r#"{
     "id": "test.hold", "fullName": "Test.Hold", "name": "Hold",
     "category": null, "tooltip": null,
     "fields": [
-      {"name": "Graph", "kind": "assetRef",
+      {"name": "graph", "kind": "assetRef",
        "assetType": "acacia.behavior.behaviorgraph", "required": false},
-      {"name": "Label", "kind": "string", "required": true},
-      {"name": "Mode", "kind": "choice", "enumType": "Test.Mode",
+      {"name": "label", "kind": "string", "required": true},
+      {"name": "mode", "kind": "choice", "enumType": "Test.Mode",
        "values": ["Calm", "Busy"], "required": false, "default": "Calm"},
-      {"name": "Speed", "kind": "float", "required": false, "default": 2.0}
+      {"name": "speed", "kind": "float", "required": false, "default": 2.0}
     ]
   }],
   "leaves": []
@@ -58,30 +57,51 @@ struct ExitLog(Vec<String>);
 
 impl acacia_ecs::Resource for ExitLog {}
 
-#[derive(Clone, Debug, PartialEq)]
-struct HoldConfig {
-    graph: AssetRef<BehaviorGraph>,
-    label: String,
-    mode: String,
-    speed: f32,
+/// How a hold holds.
+#[serializable]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Mode {
+    #[default]
+    Calm,
+    Busy,
 }
 
 /// Holds until the outcome `RELEASE` arrives for its activation.
+#[behavior_task_type("test.hold")]
+#[derive(Clone, Debug)]
 struct Hold {
-    config: HoldConfig,
+    #[field]
+    graph: AssetRef<BehaviorGraph>,
+    #[field(required)]
+    label: String,
+    #[field(choice)]
+    mode: Mode,
+    #[field]
+    speed: f32,
     released: Option<u64>,
+}
+
+impl Default for Hold {
+    fn default() -> Self {
+        Self {
+            graph: AssetRef::nil(),
+            label: String::new(),
+            mode: Mode::Calm,
+            speed: 2.0,
+            released: None,
+        }
+    }
 }
 
 impl BehaviorTask for Hold {
     fn enter(&mut self, context: &mut BehaviorTaskContext<'_, '_>) {
         let execution = context.execution();
         context.blackboard_mut().set(HOLDING, execution);
-        let config = &self.config;
-        let graph = match config.graph == AssetRef::nil() {
+        let graph = match self.graph == AssetRef::nil() {
             true => String::new(),
-            false => format!(" after {}", config.graph.id()),
+            false => format!(" after {}", self.graph.id()),
         };
-        let entry = format!("hold enter {} {} {}{graph}", config.label, config.mode, config.speed);
+        let entry = format!("hold enter {} {:?} {}{graph}", self.label, self.mode, self.speed);
         record(context, entry);
     }
 
@@ -108,41 +128,6 @@ impl BehaviorTask for Hold {
     }
 }
 
-fn hold_fields() -> [BehaviorTaskField; 4] {
-    [
-        BehaviorTaskField::asset_ref::<BehaviorGraph>("Graph", false),
-        BehaviorTaskField::string("Label", true, None),
-        BehaviorTaskField::choice("Mode", false, &["Calm", "Busy"], Some("Calm")),
-        BehaviorTaskField::float("Speed", false, 2.0),
-    ]
-}
-
-fn decode_hold(reader: &BehaviorTaskConfigReader<'_>) -> HoldConfig {
-    HoldConfig {
-        graph: reader.asset_ref("Graph"),
-        label: reader.string("Label").unwrap_or_default(),
-        mode: reader.enum_name("Mode"),
-        speed: reader.float("Speed"),
-    }
-}
-
-/// A hold with no configuration, for task types the binding refuses.
-fn idle_hold() -> Hold {
-    create_hold(&HoldConfig {
-        graph: AssetRef::nil(),
-        label: String::new(),
-        mode: String::new(),
-        speed: 0.0,
-    })
-}
-
-fn create_hold(config: &HoldConfig) -> Hold {
-    Hold {
-        config: config.clone(),
-        released: None,
-    }
-}
-
 /// A guard's leaves: it patrols until it sees its target.
 #[derive(Clone, Debug, Default)]
 struct GuardLeaves {
@@ -151,32 +136,33 @@ struct GuardLeaves {
     log: Vec<String>,
 }
 
-impl LeafProvider for GuardLeaves {
-    fn bind_leaves(table: &mut LeafTable<Self>) {
-        table.condition("SeesTarget", |brain, _| brain.sees_target);
-        table.task("Walk", |brain, _| {
-            brain.steps += 1;
-            let entry = format!("walk {} {}", brain.steps, brain.leaf_just_entered());
-            brain.log.push(entry);
-            if brain.steps % 2 == 0 {
-                LayerStatus::Success
-            } else {
-                LayerStatus::Running
-            }
-        });
-        table.action("Announce", |brain, cx| {
-            let owner = cx.entity();
-            brain.log.push(format!("announce {}", owner == cx.entity()));
-        });
+#[behavior_leaves(tasks(Hold))]
+impl GuardLeaves {
+    #[condition("SeesTarget")]
+    fn sees_target(brain: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> bool {
+        brain.leaves().sees_target
     }
 
-    fn register_task_types(registry: &mut BehaviorTaskRegistry) -> Result<(), BehaviorTaskTypeError> {
-        registry.register(BehaviorTaskType::of_configured(
-            "test.hold",
-            &hold_fields(),
-            decode_hold,
-            create_hold,
-        )?)
+    #[task("Walk")]
+    fn walk(brain: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> LayerStatus {
+        let just_entered = brain.leaf_just_entered();
+        let leaves = brain.leaves_mut();
+        leaves.steps += 1;
+        leaves.log.push(format!("walk {} {just_entered}", leaves.steps));
+        if leaves.steps.is_multiple_of(2) {
+            LayerStatus::Success
+        } else {
+            LayerStatus::Running
+        }
+    }
+
+    #[action("Announce")]
+    fn announce(brain: &mut AgentBrain<Self>, cx: &mut ScriptCtx<'_>) {
+        let owner = cx.entity();
+        brain
+            .leaves_mut()
+            .log
+            .push(format!("announce {}", owner == cx.entity()));
     }
 }
 
@@ -188,22 +174,22 @@ fn changed(brain: &mut AgentBrain<GuardLeaves>, _: &mut ScriptCtx<'_>, args: &St
         args.to_state(),
         args.was_forced()
     );
-    brain.log.push(entry);
+    brain.leaves_mut().log.push(entry);
 }
 
 fn exited(brain: &mut AgentBrain<GuardLeaves>, _: &mut ScriptCtx<'_>, args: &TaskExitEventArgs) {
     let entry = format!("exit {} {:?} {:?}", args.task(), args.status(), args.cause());
-    brain.log.push(entry);
+    brain.leaves_mut().log.push(entry);
 }
 
 fn replaced(brain: &mut AgentBrain<GuardLeaves>, _: &mut ScriptCtx<'_>, args: &GraphChangedEventArgs) {
     let entry = format!("graph replaced {}", args.previous_asset().is_some());
-    brain.log.push(entry);
+    brain.leaves_mut().log.push(entry);
 }
 
 fn fed(brain: &mut AgentBrain<GuardLeaves>, _: &mut ScriptCtx<'_>, args: &FeedbackEventArgs) {
     let entry = format!("feedback {} {}", args.kind().value(), args.value());
-    brain.log.push(entry);
+    brain.leaves_mut().log.push(entry);
 }
 
 /// A script that owns a brain and forwards its lifecycle to it.
@@ -247,9 +233,11 @@ impl OnDestroy for Guard {
 #[derive(Clone, Debug, Default)]
 struct StrangerLeaves;
 
-impl LeafProvider for StrangerLeaves {
-    fn bind_leaves(table: &mut LeafTable<Self>) {
-        table.condition("SeesTarget", |_, _| false);
+#[behavior_leaves]
+impl StrangerLeaves {
+    #[condition("SeesTarget")]
+    fn sees_target(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> bool {
+        false
     }
 }
 
@@ -264,28 +252,54 @@ struct Stranger {
 #[derive(Clone, Debug, Default)]
 struct StrictLeaves;
 
-impl LeafProvider for StrictLeaves {
-    fn bind_leaves(table: &mut LeafTable<Self>) {
-        table.condition("SeesTarget", |_, _| false);
-        table.task("Walk", |_, _| LayerStatus::Running);
-        table.action("Announce", |_, _| {});
+#[behavior_leaves(tasks(StrictHold))]
+impl StrictLeaves {
+    #[condition("SeesTarget")]
+    fn sees_target(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> bool {
+        false
     }
 
-    fn register_task_types(registry: &mut BehaviorTaskRegistry) -> Result<(), BehaviorTaskTypeError> {
-        let fields = [
-            BehaviorTaskField::asset_ref::<BehaviorGraph>("Graph", true),
-            BehaviorTaskField::int("Label", true, 0),
-            BehaviorTaskField::choice("Mode", false, &["Calm"], None),
-            BehaviorTaskField::bool("Steady", true, false),
-        ];
-        registry.register(BehaviorTaskType::of_configured(
-            "test.hold",
-            &fields,
-            |_| (),
-            |_| idle_hold(),
-        )?)
+    #[task("Walk")]
+    fn walk(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> LayerStatus {
+        LayerStatus::Running
+    }
+
+    #[action("Announce")]
+    fn announce(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) {}
+}
+
+#[serializable]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum StrictMode {
+    #[default]
+    Calm,
+}
+
+#[behavior_task_type("test.hold")]
+#[derive(Clone, Debug, Default)]
+struct StrictHold {
+    #[field(required)]
+    graph: AssetRef<BehaviorGraph>,
+    #[field(required)]
+    label: i32,
+    #[field(choice)]
+    mode: StrictMode,
+    #[field(required)]
+    steady: bool,
+}
+
+impl BehaviorTask for StrictHold {
+    fn tick(&mut self, _: &mut BehaviorTaskContext<'_, '_>) -> LayerStatus {
+        LayerStatus::Running
     }
 }
+
+/// Leaves whose two task types share an identifier.
+#[derive(Clone, Debug, Default)]
+struct TwiceLeaves;
+
+#[behavior_leaves(tasks(Hold, StrictHold))]
+impl TwiceLeaves {}
 
 #[script]
 #[derive(Clone, Default)]
@@ -309,16 +323,16 @@ fn guard_graph(label: Option<&str>, after: Option<AssetId>) -> Vec<u8> {
     let hold = author.add(HOLD, Some(sequence));
     author.node_mut(hold).order = Some(1);
     if let Some(label) = label {
-        author.set(hold, &field("Label"), text(label));
+        author.set(hold, &field("label"), text(label));
     }
     if let Some(asset) = after {
         let value = GraphValue::Asset(GraphAssetValue { asset, expected: None });
-        author.set(hold, &field("Graph"), value);
+        author.set(hold, &field("graph"), value);
     }
-    author.set(hold, &field("Speed"), GraphValue::F64(3.5));
+    author.set(hold, &field("speed"), GraphValue::F64(3.5));
     author.set(
         hold,
-        &field("Mode"),
+        &field("mode"),
         choice(&format!("{}Test.Mode.Busy", Keys::TASK_ENUM_PREFIX)),
     );
     let alert = author.named(Keys::NODE_STATE, fsm, "Alert");
@@ -380,7 +394,7 @@ fn guard_with_graph() -> (ScriptHarness, acacia_core::Entity) {
 }
 
 fn take_log(harness: &mut ScriptHarness, node: acacia_core::Entity) -> Vec<String> {
-    harness.script::<Guard, _>(node, |guard, _| std::mem::take(&mut guard.brain.log))
+    harness.script::<Guard, _>(node, |guard, _| std::mem::take(&mut guard.brain.leaves_mut().log))
 }
 
 fn take_task_log(harness: &mut ScriptHarness, node: acacia_core::Entity) -> Vec<String> {
@@ -426,7 +440,7 @@ fn a_rust_brain_runs_an_authored_graph_with_rust_leaves_tasks_and_feedback() {
         ["hold feedback 4 7", "hold exit Completed Some(7)"]
     );
 
-    harness.script::<Guard, _>(node, |guard, _| guard.brain.sees_target = true);
+    harness.script::<Guard, _>(node, |guard, _| guard.brain.leaves_mut().sees_target = true);
     harness.update();
     assert_eq!(
         take_log(&mut harness, node),
@@ -597,7 +611,7 @@ fn a_typed_task_missing_a_required_value_fails_the_binding() {
         [(
             Kind::MissingRequiredValue,
             "test.hold".to_string(),
-            Some("Label".to_string())
+            Some("label".to_string())
         )]
     );
 }
@@ -617,11 +631,11 @@ fn a_typed_task_whose_values_disagree_with_its_fields_names_each_field() {
     assert_eq!(
         problems(refused),
         [
-            hold(Kind::MissingRequiredValue, "Graph"),
-            hold(Kind::IncompatibleValue, "Label"),
-            hold(Kind::IncompatibleValue, "Mode"),
-            hold(Kind::UnknownField, "Speed"),
-            hold(Kind::MissingRequiredValue, "Steady"),
+            hold(Kind::MissingRequiredValue, "graph"),
+            hold(Kind::IncompatibleValue, "label"),
+            hold(Kind::IncompatibleValue, "mode"),
+            hold(Kind::UnknownField, "speed"),
+            hold(Kind::MissingRequiredValue, "steady"),
         ]
     );
 }
@@ -667,44 +681,64 @@ fn a_typed_task_referencing_an_asset_of_another_type_fails_the_binding() {
         [(
             Kind::UnresolvedAsset,
             "test.hold".to_string(),
-            Some("Graph".to_string())
+            Some("graph".to_string())
         )]
     );
 }
 
 #[test]
-fn a_task_type_needs_a_valid_identifier_distinct_fields_and_one_registration() {
-    for id in ["", ".hold", "-hold", "hold me"] {
-        assert_eq!(
-            BehaviorTaskType::of(id, idle_hold).map(|_| ()),
-            Err(BehaviorTaskTypeError::InvalidId(id.to_string()))
-        );
-    }
-    assert_eq!(
-        BehaviorTaskType::of("acacia.hold", idle_hold).map(|_| ()),
-        Err(BehaviorTaskTypeError::ReservedId("acacia.hold".to_string()))
-    );
-    assert!(BehaviorTaskType::of("acaciahold", idle_hold).is_ok());
-    let twice = [
-        BehaviorTaskField::int("Count", false, 0),
-        BehaviorTaskField::bool("Count", false, false),
-    ];
-    assert_eq!(
-        BehaviorTaskType::of_configured("test.count", &twice, |_| (), |_| idle_hold()).map(|_| ()),
-        Err(BehaviorTaskTypeError::DuplicateField {
-            task: "test.count".to_string(),
-            field: "Count".to_string(),
-        })
-    );
+fn two_task_types_of_one_identifier_are_refused() {
+    let mut harness = harness_serving(&[(FIRST, guard_graph(Some("post"), None))]);
+    let node = harness.spawn();
+    let mut brain = AgentBrain::<TwiceLeaves>::default();
 
-    let mut registry = BehaviorTaskRegistry::default();
-    registry
-        .register(BehaviorTaskType::of("test.ping_1-a", idle_hold).expect("a valid identifier"))
-        .expect("the first registration");
-    assert_eq!(
-        registry.register(BehaviorTaskType::of("test.ping_1-a", idle_hold).expect("a valid identifier")),
-        Err(BehaviorTaskTypeError::DuplicateTaskType("test.ping_1-a".to_string()))
+    let refused = harness.ctx(node, |cx| brain.set_graph(cx, AssetRef::new(FIRST), false));
+
+    assert!(
+        matches!(&refused, Err(AgentBrainError::DuplicateTaskType(id)) if id == "test.hold"),
+        "{refused:?}"
     );
+}
+
+#[test]
+fn the_time_a_leaf_covers_is_on_the_brains_clock_and_zero_outside_it() {
+    let (mut harness, node) = guard_with_graph();
+    harness.update();
+    let outside = harness.script::<Guard, _>(node, |guard, _| guard.brain.delta_time());
+    assert_eq!(outside, 0.0);
+}
+
+#[test]
+fn a_brain_names_the_state_and_the_clock_it_refuses() {
+    let (mut harness, node) = guard_with_graph();
+    harness.update();
+    harness.script::<Guard, _>(node, |guard, cx| {
+        let forced = guard.brain.force_state(cx, "Nowhere");
+        assert!(
+            matches!(&forced, Err(AgentBrainError::UnknownState { state, .. }) if state == "Nowhere"),
+            "{forced:?}"
+        );
+        let ticked = guard.brain.tick(cx, 0.1);
+        assert!(
+            matches!(
+                ticked,
+                Err(AgentBrainError::WrongClock {
+                    owner: crate::BehaviorClock::Frame
+                })
+            ),
+            "{ticked:?}"
+        );
+        let configured = guard
+            .brain
+            .configure_clock(crate::BehaviorClock::Manual, 2, crate::PausePolicy::Freeze);
+        assert!(
+            matches!(
+                configured,
+                Err(AgentBrainError::InvalidTickInterval { tick_interval: 2, .. })
+            ),
+            "{configured:?}"
+        );
+    });
 }
 
 #[test]

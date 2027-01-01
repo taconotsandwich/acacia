@@ -10,8 +10,9 @@ use acacia_animation2d::{Animator2D, SpriteAnimator};
 #[cfg(feature = "animation3d")]
 use acacia_animation3d::Animator3D;
 use acacia_behavior::LayerStatus;
+use acacia_behavior::engine::{BehaviorTaskConfigReader, BehaviorTaskField};
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType, TaskWorld};
-use acacia_behavior::script::{BehaviorTaskConfigReader, BehaviorTaskField, Blackboard, BlackboardKey};
+use acacia_behavior::script::{Blackboard, BlackboardKey};
 use acacia_core::Entity;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStop};
 use acacia_ecs::Component;

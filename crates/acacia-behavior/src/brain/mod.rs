@@ -11,6 +11,7 @@ mod execution;
 mod leaves;
 mod target;
 mod task;
+mod value;
 
 #[cfg(all(test, feature = "graph-authoring"))]
 #[path = "../tests/brain/mod.rs"]
@@ -18,7 +19,6 @@ mod tests;
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
-use std::ops::{Deref, DerefMut};
 use std::panic::resume_unwind;
 use std::sync::Arc;
 
@@ -33,7 +33,8 @@ pub use events::{
 };
 pub use leaves::{LeafProvider, LeafTable};
 pub use target::TaskTarget;
-pub use task::{BehaviorTask, BehaviorTaskContext, BehaviorTaskRegistry, BehaviorTaskType};
+pub use task::{BehaviorTask, BehaviorTaskContext, BehaviorTaskRegistry, BehaviorTaskType, DeclaredBehaviorTask};
+pub use value::{BehaviorTaskValue, choice_field, read_choice};
 
 use self::asset::load_graph;
 use self::binding::BoundGraph;
@@ -45,7 +46,6 @@ use crate::graph::StateId;
 use crate::typed_task::TaskActivations;
 use crate::{
     BehaviorClock, BehaviorGraph, BehaviorOutcome, ExecutionId, ExecutionPhase, ExitCause, LayerStatus, PausePolicy,
-    VmError,
 };
 
 type Handler<L, A> = fn(&mut AgentBrain<L>, &mut ScriptCtx<'_>, &A);
@@ -53,9 +53,9 @@ type Handler<L, A> = fn(&mut AgentBrain<L>, &mut ScriptCtx<'_>, &A);
 /// A behavior brain a Rust script holds and forwards its lifecycle to.
 ///
 /// The brain runs the graph asset it is given, answering the graph's leaves
-/// with the ones `L` binds in [`LeafProvider::bind_leaves`]. A leaf is a
-/// function of the brain, which derefs to `L`, and of the owner's script
-/// context. The owning script forwards [`Update`], [`FixedUpdate`],
+/// with the ones `L` declares under `#[behavior_leaves]`. A leaf is a function
+/// of the brain, whose [`leaves`](Self::leaves) hold the state it works on, and
+/// of the owner's script context. The owning script forwards [`Update`], [`FixedUpdate`],
 /// [`OnEnable`], [`OnDisable`] and [`OnDestroy`] to the brain, which advances
 /// on the one clock it owns (frame by default). A declared-access owner
 /// declares `resource_read(Time)`, for the frame and fixed-step counters the
@@ -178,21 +178,17 @@ impl<L: Clone> Clone for AgentBrain<L> {
     }
 }
 
-impl<L> Deref for AgentBrain<L> {
-    type Target = L;
-
-    fn deref(&self) -> &L {
+impl<L: LeafProvider> AgentBrain<L> {
+    /// The state the brain's leaves work on.
+    pub fn leaves(&self) -> &L {
         &self.leaves
     }
-}
 
-impl<L> DerefMut for AgentBrain<L> {
-    fn deref_mut(&mut self) -> &mut L {
+    /// The state the brain's leaves work on, to write.
+    pub fn leaves_mut(&mut self) -> &mut L {
         &mut self.leaves
     }
-}
 
-impl<L: LeafProvider> AgentBrain<L> {
     /// The assigned graph asset.
     pub fn graph(&self) -> AssetRef<BehaviorGraph> {
         self.graph
@@ -367,12 +363,7 @@ impl<L: LeafProvider> AgentBrain<L> {
         pause_policy: PausePolicy,
     ) -> Result<(), AgentBrainError> {
         if tick_interval == 0 || (clock == BehaviorClock::Manual && tick_interval != 1) {
-            return Err(VmError::InvalidTickRate {
-                clock,
-                tick_interval,
-                tick_phase: 0,
-            }
-            .into());
+            return Err(AgentBrainError::InvalidTickInterval { clock, tick_interval });
         }
         if let Some(runner) = &self.runner {
             runner.execution.configure_clock(clock, tick_interval, pause_policy)?;
@@ -430,14 +421,14 @@ impl<L: LeafProvider> AgentBrain<L> {
     pub fn pause(&mut self, cx: &mut ScriptCtx<'_>) -> Result<(), AgentBrainError> {
         self.require_idle()?;
         self.ensure_initialized(cx)?;
-        Ok(self.runner()?.execution.set_paused(true)?)
+        self.runner()?.execution.set_paused(true)
     }
 
     /// Continue the execution [`pause`](Self::pause) froze.
     pub fn resume(&mut self, cx: &mut ScriptCtx<'_>) -> Result<(), AgentBrainError> {
         self.require_idle()?;
         self.ensure_initialized(cx)?;
-        Ok(self.runner()?.execution.set_paused(false)?)
+        self.runner()?.execution.set_paused(false)
     }
 
     /// End every activation and stop the execution until [`reset`](Self::reset)
@@ -517,7 +508,9 @@ impl<L: LeafProvider> AgentBrain<L> {
         }
         result?;
         if !activated {
-            return Err(VmError::RuntimeInvariant("the swap finished without activating the new graph").into());
+            return Err(AgentBrainError::runtime(
+                "the swap finished without activating the new graph",
+            ));
         }
         self.raise_graph_changed(cx, Some(previous_asset), new_asset);
         Ok(())

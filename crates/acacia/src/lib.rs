@@ -60,6 +60,8 @@ pub mod curves {
 /// crate but this one. Not an API: its paths change with the macros.
 #[doc(hidden)]
 pub mod __private {
+    #[cfg(all(feature = "acacia-behavior", feature = "script"))]
+    pub use acacia_behavior::__private as behavior;
     #[cfg(feature = "acacia-input")]
     pub use acacia_input::__private as input;
     #[cfg(feature = "acacia-networking")]

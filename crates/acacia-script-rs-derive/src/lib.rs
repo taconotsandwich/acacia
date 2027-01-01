@@ -118,6 +118,7 @@ pub fn custom_field_drawer(attr: TokenStream, item: TokenStream) -> TokenStream 
 pub fn field_drawer(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor_inspectors::field_drawer(attr.into(), item.into()).into()
 }
+mod behavior;
 mod editor_runtime;
 mod editor_types;
 mod editor_windows;
@@ -165,6 +166,29 @@ pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn script_methods(attr: TokenStream, item: TokenStream) -> TokenStream {
     script_methods::expand(attr.into(), item.into()).into()
+}
+
+/// Declare the leaves of a behavior brain: `#[behavior_leaves(tasks(Hold))]` on
+/// an inherent impl of the brain's leaf state. `#[condition]`, `#[task]` and
+/// `#[action]` mark its leaves, functions that take the `AgentBrain` and the
+/// `ScriptCtx` and return `bool`, `LayerStatus` and nothing. A leaf is bound
+/// under the function's name, or under the one its attribute gives:
+/// `#[condition("SeesTarget")]`. `tasks(..)` names the
+/// `#[behavior_task_type]`s the brain's graphs can place.
+#[proc_macro_attribute]
+pub fn behavior_leaves(attr: TokenStream, item: TokenStream) -> TokenStream {
+    behavior::leaves(attr.into(), item.into()).into()
+}
+
+/// Declare a `BehaviorTask` as a task type graphs can place:
+/// `#[behavior_task_type("game.hold")]` on a `Default` and `Clone` struct.
+/// `#[field]` marks the configuration a node sets: a `bool`, `i32`, `f32`,
+/// `String`, `Option<String>`, `AssetRef`, `u32` identifier or `TaskTarget`. A
+/// field a node leaves unset has its `Default` value; `#[field(required)]` must
+/// be set, and `#[field(choice)]` holds a `#[serializable]` unit enum.
+#[proc_macro_attribute]
+pub fn behavior_task_type(attr: TokenStream, item: TokenStream) -> TokenStream {
+    behavior::task_type(attr.into(), item.into()).into()
 }
 
 /// Give a struct or unit enum a value-tree codec with the managed `[Serializable]`

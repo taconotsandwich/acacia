@@ -1,8 +1,8 @@
 //! What a brain's playback key holds, read by a task of the test's own.
 
 use acacia_behavior::LayerStatus;
+use acacia_behavior::engine::BehaviorTaskField;
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType};
-use acacia_behavior::script::BehaviorTaskField;
 use acacia_core::playback::PlaybackResult;
 
 use super::fixture::{Brain, Scene, Task, Value, graph};

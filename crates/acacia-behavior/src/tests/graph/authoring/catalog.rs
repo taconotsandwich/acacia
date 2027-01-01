@@ -6,8 +6,8 @@ use super::super::{
     BehaviorTaskClaim, BehaviorTaskFieldKind, BehaviorTaskManifestStatus,
 };
 use super::{MANIFEST, current_manifest, load_current_manifest, load_manifest};
+use crate::engine::{BehaviorTaskConfigReader, BehaviorTaskField};
 use crate::engine::{NativeTask, NativeTaskContext, NativeTaskType};
-use crate::script::{BehaviorTaskConfigReader, BehaviorTaskField};
 use crate::{BehaviorGraph, LayerStatus};
 
 fn broken_reason(text: &str) -> String {

@@ -15,4 +15,6 @@ internal sealed partial class DetachedBrain : AgentBrain
 {
     protected override ulong WovenScriptLayoutId =>
         typeof(AgentBrain).GetCustomAttribute<AcaciaWovenFieldsAttribute>()!.LayoutId;
+
+    internal float LeafSeconds => DeltaTime;
 }

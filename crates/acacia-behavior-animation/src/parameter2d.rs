@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use acacia_animation_core::{AnimationParameterKind, AnimationParameterName};
 use acacia_animation2d::{Animator2D, engine};
+use acacia_behavior::engine::{BehaviorTaskConfigReader, BehaviorTaskField};
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskType};
-use acacia_behavior::script::{BehaviorTaskConfigReader, BehaviorTaskField};
 use acacia_behavior::{ExitCause, LayerStatus};
 use acacia_core::Entity;
 use acacia_core::playback::{PlaybackOwner, PlaybackStop};

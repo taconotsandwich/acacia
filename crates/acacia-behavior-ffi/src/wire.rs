@@ -1,6 +1,7 @@
 use crate::ffi_types::FfiBehaviorState;
 use crate::ffi_types::FfiBehaviorYield;
-use acacia_behavior::{BehaviorVm, ExecutionId, VmYield};
+use acacia_behavior::engine::execution_bits;
+use acacia_behavior::{BehaviorVm, VmYield};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
@@ -40,7 +41,7 @@ pub(super) fn encode_yield(vm: &BehaviorVm, yielded: VmYield) -> Result<FfiBehav
                 return Err(wire_leaf_kind_error(request.index));
             }
             wire.just_entered = u8::from(request.just_entered);
-            wire.execution = request.execution.map_or(0, ExecutionId::value);
+            wire.execution = request.execution.map_or(0, execution_bits);
             wire.exit_action = u8::from(request.exit_action);
         }
         VmYield::StateChanged(change) => {
@@ -50,19 +51,19 @@ pub(super) fn encode_yield(vm: &BehaviorVm, yielded: VmYield) -> Result<FfiBehav
             wire.to_state = wire_u32_index(change.to.value(), "state")?;
             wire.priority = change.priority;
             wire.forced = u8::from(change.forced);
-            wire.execution = change.execution.value();
+            wire.execution = execution_bits(change.execution);
         }
         VmYield::TaskExited(exit) => {
             wire.kind = YIELD_TASK_EXITED;
             wire.leaf_index = exit.index;
             wire.leaf_kind = wire_leaf_kind(vm, exit.index)?;
-            wire.execution = exit.execution.value();
+            wire.execution = execution_bits(exit.execution);
             wire.status = exit.status as u8;
             wire.cause = exit.cause as u8;
         }
         VmYield::Feedback(feedback) => {
             wire.kind = YIELD_FEEDBACK;
-            wire.execution = feedback.execution.value();
+            wire.execution = execution_bits(feedback.execution);
             wire.outcome_kind = feedback.outcome.kind;
             wire.outcome_value = feedback.outcome.value;
         }

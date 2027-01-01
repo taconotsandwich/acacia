@@ -21,7 +21,18 @@ pub use world::{TaskCommand, TaskWorld};
 /// starts with it is native; game task types cannot use it.
 pub(crate) const NATIVE_TASK_PREFIX: &str = "acacia.";
 
-use crate::{BehaviorGraph, GraphError, GraphSource, LeafRequirement, Region, RegionId};
+pub use crate::typed_task::{BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError};
+use crate::{BehaviorGraph, ExecutionId, GraphError, GraphSource, LeafRequirement, Region, RegionId};
+
+/// The activation a runtime issued as `bits`.
+pub const fn execution_from_bits(bits: u64) -> ExecutionId {
+    ExecutionId::from_bits(bits)
+}
+
+/// The number the runtime issued for `execution`.
+pub const fn execution_bits(execution: ExecutionId) -> u64 {
+    execution.value()
+}
 
 /// Compile a [`BehaviorGraph`] from its runtime binary blob.
 pub fn behavior_graph_from_runtime_bytes(bytes: &[u8]) -> Result<BehaviorGraph, GraphError> {

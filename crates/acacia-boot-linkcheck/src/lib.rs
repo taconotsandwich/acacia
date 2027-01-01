@@ -57,7 +57,7 @@ impl Behavior for Ticker {
                 ctx.resource::<AppExit>()
                     .expect("AppExit should be exposed by the boot host")
                     .request_with_code(code);
-                BehaviorStep::Complete
+                BehaviorStep::COMPLETE
             }
             _ => unreachable!(),
         }
