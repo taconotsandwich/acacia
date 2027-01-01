@@ -93,7 +93,7 @@ namespace Demo
 
             /// <summary>Writes the frame as an RPC argument: the tick, then each action in order.</summary>
             [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-            internal void WriteRpc(ref global::Acacia.Engine.Networking.PostcardWriter __writer)
+            internal void WriteRpc(ref global::Acacia.Engine.CompilerServices.PostcardWriter __writer)
             {
                 __writer.WriteU32(this.Tick);
                 __writer.WriteBool(this.Fixed.IsPressed);
@@ -109,7 +109,7 @@ namespace Demo
 
             /// <summary>Reads a frame that WriteRpc wrote.</summary>
             [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-            internal static GameplayFrame ReadRpc(ref global::Acacia.Engine.Networking.PostcardReader __reader) =>
+            internal static GameplayFrame ReadRpc(ref global::Acacia.Engine.CompilerServices.PostcardReader __reader) =>
                 new GameplayFrame(__reader.ReadU32(), new global::Acacia.Engine.Input.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), __reader.ReadBool()), new global::Acacia.Engine.Input.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), __reader.ReadBool()), new global::System.Numerics.Vector2(__reader.ReadF32(), __reader.ReadF32()), __reader.ReadF32());
         }
 

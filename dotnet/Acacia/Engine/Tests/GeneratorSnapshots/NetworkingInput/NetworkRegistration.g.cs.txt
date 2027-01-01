@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Acacia.Engine;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 
 namespace Acacia.Engine.Generated
@@ -204,8 +205,8 @@ partial class @Pilot : global::Acacia.Engine.CompilerServices.IGeneratedScriptMe
 {
     void global::Acacia.Engine.CompilerServices.IGeneratedScriptMethods.InvokeScriptMethod(ulong methodId, global::System.ReadOnlySpan<byte> arguments)
     {
-        global::Acacia.Engine.Networking.RpcContext __context = global::Acacia.Engine.Networking.RpcContext.Read(ref arguments);
-        var __reader = new global::Acacia.Engine.Networking.PostcardReader(arguments);
+        global::Acacia.Engine.Networking.RpcContext __context = global::Acacia.Engine.CompilerServices.ScriptRpcContext.Read(ref arguments, this);
+        var __reader = new global::Acacia.Engine.CompilerServices.PostcardReader(arguments);
         switch (methodId)
         {
             case 0x2DE4BE2B316D9C11UL:
@@ -231,13 +232,13 @@ partial class @Pilot : global::Acacia.Engine.CompilerServices.IGeneratedScriptMe
     }
     public void SendSubmitInput(global::Demo.PlayerControls.GameplayFrame @frame)
     {
-        var __writer = new global::Acacia.Engine.Networking.PostcardWriter(64);
+        var __writer = new global::Acacia.Engine.CompilerServices.PostcardWriter(64);
         @frame.WriteRpc(ref __writer);
         global::Acacia.Engine.CompilerServices.ScriptRpcSender.Send(this, 0x2DE4BE2B316D9C11UL, null, default, __writer.ToArray());
     }
     public void SendSay(string @text, int @channel)
     {
-        var __writer = new global::Acacia.Engine.Networking.PostcardWriter(64);
+        var __writer = new global::Acacia.Engine.CompilerServices.PostcardWriter(64);
         __writer.WriteString(@text);
         __writer.WriteI32(@channel);
         global::Acacia.Engine.CompilerServices.ScriptRpcSender.Send(this, 0x25F69CA6E4BEC4ACUL, null, default, __writer.ToArray());
