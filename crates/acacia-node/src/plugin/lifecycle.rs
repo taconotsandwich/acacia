@@ -15,7 +15,7 @@ use acacia_loader::{AssetServer, GroupHandle};
 use uuid::Uuid;
 
 use crate::error::NodeError;
-use crate::file::{COMPONENT_FIELDS_FIELD, NodeFile, try_decode_component_payload};
+use crate::file::{COMPONENT_FIELDS_FIELD, NodeFile, StoredFields, try_decode_component_payload};
 use crate::load::validation::NodeLoadResult;
 use crate::operation::NodeLoadOpState;
 #[cfg(feature = "std")]
@@ -380,8 +380,7 @@ fn collect_references(
                 })?;
             collect_asset_refs_from_fields(
                 &descriptor.component_descriptor.key,
-                &descriptor.component_descriptor.fields,
-                Vec::new(),
+                registry.stored_fields(descriptor.name),
                 stable_fields,
                 &NodeAssetSite {
                     node: &node.name,
@@ -398,30 +397,18 @@ fn collect_references(
 
 fn collect_asset_refs_from_fields(
     component_key: &desc::DescriptorKey,
-    fields: &[desc::FieldDescriptor],
-    prefix: Vec<String>,
+    fields: &StoredFields,
     stable_fields: &acacia_binary::Table,
     site: &NodeAssetSite<'_>,
     policy: WalkPolicy,
     refs: &mut Vec<NodeAssetReference>,
 ) -> Result<(), NodeError> {
-    for field in fields {
-        if !field.visibility.serializable {
-            continue;
-        }
-        let mut path = prefix.clone();
-        path.push(field.name.clone());
-        if let desc::FieldType::Table { fields } = &field.ty {
-            collect_asset_refs_from_fields(component_key, fields, path, stable_fields, site, policy, refs)?;
-            continue;
-        }
-        let field_path = path.join(".");
-        let field_id = desc::FieldId::from_component_field(component_key, &field_path);
-        if let Some(value) = stable_fields.get(&field_id.to_string()) {
+    for field in &fields.references {
+        if let Some(value) = stable_fields.get(&field.key) {
             // A field this walk cannot read is a defect in its own right, and
             // one a lenient caller has not been asked to report. Keep whatever
             // the field yielded before the stop and move to the next one.
-            match collect_asset_refs_from_value(&field.ty, value, site, &field_path, refs) {
+            match collect_asset_refs_from_value(&field.ty, value, site, &field.path, refs) {
                 Ok(()) => {}
                 Err(_) if policy == WalkPolicy::SkipUnreadable => continue,
                 Err(message) => {

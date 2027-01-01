@@ -3,6 +3,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use acacia_core::__private::collections::HashMap;
+use acacia_core::__private::sync::Once;
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use acacia_api_desc::{ComponentCategory, ComponentClassification};
@@ -17,6 +18,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::error::NodeError;
+use crate::file::StoredFields;
 
 pub type DeserializeFn = Arc<dyn Fn(&mut World, Entity, &acacia_binary::Value) -> Result<(), NodeError> + Send + Sync>;
 
@@ -123,8 +125,14 @@ impl NodeComponentDescriptor {
     }
 }
 
+struct Registration {
+    descriptor: NodeComponentDescriptor,
+    /// Made when a node file first holds the component.
+    stored_fields: Once<StoredFields>,
+}
+
 pub struct NodeComponentRegistry {
-    by_name: HashMap<&'static str, NodeComponentDescriptor>,
+    by_name: HashMap<&'static str, Registration>,
     declaration_order: Vec<&'static str>,
     by_type_id: HashMap<ComponentTypeId, &'static str>,
     by_descriptor_id: HashMap<DescriptorId, &'static str>,
@@ -258,11 +266,25 @@ impl NodeComponentRegistry {
         self.by_descriptor_key
             .insert(descriptor.descriptor.key.clone(), descriptor.name);
         self.by_type_id.insert(descriptor.type_id, descriptor.name);
-        self.by_name.insert(descriptor.name, descriptor);
+        self.by_name.insert(
+            descriptor.name,
+            Registration {
+                descriptor,
+                stored_fields: Once::new(),
+            },
+        );
     }
 
     pub fn get_by_name(&self, name: &str) -> Option<&NodeComponentDescriptor> {
-        self.by_name.get(name)
+        self.by_name.get(name).map(|registration| &registration.descriptor)
+    }
+
+    /// The stored fields of the component registered as `name`.
+    pub(crate) fn stored_fields(&self, name: &'static str) -> &StoredFields {
+        let registration = &self.by_name[name];
+        registration
+            .stored_fields
+            .get_or_init(|| StoredFields::new(&registration.descriptor.component_descriptor))
     }
 
     pub fn get_name_by_type_id(&self, type_id: ComponentTypeId) -> Option<&'static str> {
@@ -369,7 +391,7 @@ impl NodeComponentRegistry {
     }
 
     pub fn descriptors(&self) -> impl Iterator<Item = &NodeComponentDescriptor> {
-        self.declaration_order.iter().map(|name| &self.by_name[name])
+        self.declaration_order.iter().map(|name| &self.by_name[name].descriptor)
     }
 }
 
