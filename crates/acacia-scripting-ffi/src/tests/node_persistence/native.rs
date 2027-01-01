@@ -184,7 +184,8 @@ fn save_rejects_native_capture_errors_and_duplicate_fields() {
 #[acacia_script_rs::script::script]
 #[derive(Default, Clone)]
 struct RenamedNative {
-    #[field(formerly_named("old_count"))]
+    #[field]
+    #[formerly_named("old_count")]
     count: u32,
 }
 

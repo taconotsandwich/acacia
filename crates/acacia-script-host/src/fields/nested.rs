@@ -120,7 +120,7 @@ pub fn read_enum_list<T: TreeEnum>(
         Some(_) => {
             return Err(AuthoredFieldError::TypeMismatch {
                 field: String::from(key),
-                expected: T::TYPE_NAME,
+                expected: T::SIMPLE_NAME,
                 detail: String::from("expected an array of enum members"),
             });
         }
@@ -137,7 +137,7 @@ pub fn read_enum_list<T: TreeEnum>(
 fn enum_member<T: TreeEnum>(value: &Value, label: impl FnOnce() -> String) -> Result<T, AuthoredFieldError> {
     read_enum(value).map_err(|error| AuthoredFieldError::TypeMismatch {
         field: label(),
-        expected: T::TYPE_NAME,
+        expected: T::SIMPLE_NAME,
         detail: String::from(error.detail()),
     })
 }

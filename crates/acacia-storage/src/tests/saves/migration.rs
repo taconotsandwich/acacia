@@ -65,26 +65,28 @@ impl TreeObject for Hero {
         };
         let mut found = 0;
         reader.upgradable_field(table, &mut found, "health", &[], &mut self.health)?;
-        reader.upgrade(self, stored, table);
-        self.on_after_load();
+        reader.upgrade(self, stored, table)?;
+        self.on_after_load()?;
         Ok(())
     }
 }
 
 impl Upgradable for Hero {
-    fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>) {
+    fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>) -> Result<(), TreeError> {
         self.hooks.push(format!("upgrade from {from_version}"));
         if from_version < 2
             && let Some(hp) = stored.try_get::<i32>("hp")
         {
             self.health = hp;
         }
+        Ok(())
     }
 }
 
 impl SerializationCallbacks for Hero {
-    fn on_after_load(&mut self) {
+    fn on_after_load(&mut self) -> Result<(), TreeError> {
         self.hooks.push(String::from("after load"));
+        Ok(())
     }
 }
 

@@ -13,21 +13,27 @@ use crate::reader::{LoadMode, TreeReader};
 use acacia_binary::{Table, Value};
 use alloc::string::String;
 
-/// Hooks around a write and a read. Both do nothing unless the type overrides them.
+/// Hooks around a write and a read. Both do nothing unless the type overrides them. An error
+/// from one fails the write or the read, at the path of the value the hook ran on.
 pub trait SerializationCallbacks {
     /// Runs before the fields are written, so it may change what they hold.
-    fn on_before_save(&mut self) {}
+    fn on_before_save(&mut self) -> Result<(), TreeError> {
+        Ok(())
+    }
 
     /// Runs after the fields are read and any upgrade has run.
-    fn on_after_load(&mut self) {}
+    fn on_after_load(&mut self) -> Result<(), TreeError> {
+        Ok(())
+    }
 }
 
 /// A type whose stored data changed shape: it reads a tree written at an older version, or
 /// with keys this build no longer has.
 pub trait Upgradable {
     /// Runs after the known fields are read, at every version, with the version the tree
-    /// was written at and every key it holds. The keys no field read are dropped after.
-    fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>);
+    /// was written at and every key it holds. The keys no field read are dropped after. An
+    /// error fails the read, at the path of this value.
+    fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>) -> Result<(), TreeError>;
 }
 
 /// The stored table of one value an upgrade brings up to date: every key the tree holds,
@@ -60,9 +66,9 @@ fn is_reserved(name: &str) -> bool {
 
 impl TreeReader {
     /// Runs the upgrade of `value`, whose known fields are read, with every key of `table`.
-    pub fn upgrade<T: Upgradable>(&mut self, value: &mut T, from_version: i32, table: &Table) {
+    pub fn upgrade<T: Upgradable>(&mut self, value: &mut T, from_version: i32, table: &Table) -> Result<(), TreeError> {
         let mut stored = StoredFields { table, reader: self };
-        value.upgrade(from_version, &mut stored);
+        value.upgrade(from_version, &mut stored)
     }
 
     /// Reads `value` Strict for [`StoredFields::try_get`].

@@ -1,11 +1,10 @@
 use acacia::{
     app::{AppExit, Time},
-    core::AssetId,
+    core::{AssetId, RangeInt},
     ecs::CollisionFilter,
     mathematics::Vec3,
     node::NodeAsset,
     plugin::PluginHost,
-    tree::RangeInt,
 };
 
 fn main() {

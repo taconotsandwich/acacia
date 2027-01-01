@@ -22,30 +22,34 @@ pub struct Probe<T>(pub PhantomData<T>);
 
 /// The before-save and after-load hooks of a type with [`SerializationCallbacks`].
 pub trait CallbacksSlot<T> {
-    fn before_save(&self, value: &mut T);
-    fn after_load(&self, value: &mut T);
+    fn before_save(&self, value: &mut T) -> Result<(), TreeError>;
+    fn after_load(&self, value: &mut T) -> Result<(), TreeError>;
 }
 
 impl<T: SerializationCallbacks> CallbacksSlot<T> for Probe<T> {
-    fn before_save(&self, value: &mut T) {
-        value.on_before_save();
+    fn before_save(&self, value: &mut T) -> Result<(), TreeError> {
+        value.on_before_save()
     }
 
-    fn after_load(&self, value: &mut T) {
-        value.on_after_load();
+    fn after_load(&self, value: &mut T) -> Result<(), TreeError> {
+        value.on_after_load()
     }
 }
 
 /// The hooks of a type without [`SerializationCallbacks`]: none.
 pub trait CallbacksFallback<T> {
-    fn before_save(&self, value: &mut T);
-    fn after_load(&self, value: &mut T);
+    fn before_save(&self, value: &mut T) -> Result<(), TreeError>;
+    fn after_load(&self, value: &mut T) -> Result<(), TreeError>;
 }
 
 impl<T> CallbacksFallback<T> for &Probe<T> {
-    fn before_save(&self, _: &mut T) {}
+    fn before_save(&self, _: &mut T) -> Result<(), TreeError> {
+        Ok(())
+    }
 
-    fn after_load(&self, _: &mut T) {}
+    fn after_load(&self, _: &mut T) -> Result<(), TreeError> {
+        Ok(())
+    }
 }
 
 /// The field reads and table end of an [`Upgradable`] type: a stored enum name that is not
@@ -117,8 +121,7 @@ impl<T: Upgradable> UpgradeSlot<T> for Probe<T> {
         _: usize,
         _: &[&str],
     ) -> Result<(), TreeError> {
-        reader.upgrade(value, from_version, table);
-        Ok(())
+        reader.upgrade(value, from_version, table)
     }
 }
 
@@ -193,3 +196,7 @@ impl<T> UpgradeFallback<T> for &Probe<T> {
         reader.end_table(table, found, known)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/probe.rs"]
+mod tests;

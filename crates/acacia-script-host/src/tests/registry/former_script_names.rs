@@ -1,4 +1,4 @@
-// ---- Former script names (`#[script(formerly_named(..))]`) -----------------
+// ---- Former script names (`#[formerly_named(..)]`) -----------------
 
 /// An update-only Mover record for `name` that lists `former_names`.
 fn renamed_record(name: &'static str, former_names: &'static [&'static str]) -> ScriptRecord {

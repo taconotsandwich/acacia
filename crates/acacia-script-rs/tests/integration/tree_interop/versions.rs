@@ -3,9 +3,10 @@
 
 use crate::support::authored_fixture;
 use acacia_script_rs::script::serializable;
-use acacia_tree::{LoadMode, SerializationCallbacks, StoredFields, Table, TreeObject, Upgradable, Value};
+use acacia_tree::{LoadMode, SerializationCallbacks, StoredFields, Table, TreeError, TreeObject, Upgradable, Value};
 
-#[serializable(name = "Tests.Hero", version = 2, formerly_named("Tests.Champion"))]
+#[serializable(name = "Tests.Hero", version = 2)]
+#[formerly_named("Tests.Champion")]
 #[derive(Debug, Default, PartialEq)]
 struct Hero {
     #[formerly_named("hp")]
@@ -24,7 +25,10 @@ enum Rank {
 }
 
 impl Upgradable for Hero {
-    fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>) {
+    fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>) -> Result<(), TreeError> {
+        if stored.names().any(|name| name == "cursed") {
+            return Err(TreeError::new("a cursed hero has no upgrade."));
+        }
         if from_version < 2 {
             if let Some(mana) = stored.try_get::<i32>("mana") {
                 self.health += mana;
@@ -34,12 +38,14 @@ impl Upgradable for Hero {
             }
         }
         self.log.push(format!("upgrade v{from_version}"));
+        Ok(())
     }
 }
 
 impl SerializationCallbacks for Hero {
-    fn on_after_load(&mut self) {
+    fn on_after_load(&mut self) -> Result<(), TreeError> {
         self.log.push(String::from("load"));
+        Ok(())
     }
 }
 
@@ -50,7 +56,7 @@ fn table(entries: &[(&str, Value)]) -> Table {
         .collect()
 }
 
-fn read(stored: &Table, mode: LoadMode) -> Result<Hero, acacia_tree::TreeError> {
+fn read(stored: &Table, mode: LoadMode) -> Result<Hero, TreeError> {
     let mut hero = Hero::default();
     acacia_tree::read_table_into(stored, &mut hero, mode).map(|()| hero)
 }
@@ -98,6 +104,15 @@ fn a_current_tree_still_runs_the_upgrade_at_its_version() {
     let hero = read(&stored, LoadMode::Strict).expect("reads");
     assert_eq!(hero.health, 3);
     assert_eq!(hero.log, ["upgrade v2", "load"]);
+}
+
+#[test]
+fn an_upgrade_that_fails_fails_the_read_before_after_load() {
+    let mut hero = Hero::default();
+    let stored = table(&[("cursed", Value::Boolean(true))]);
+    let error = acacia_tree::read_table_into(&stored, &mut hero, LoadMode::Strict).expect_err("refused");
+    assert_eq!(error, TreeError::new("a cursed hero has no upgrade."));
+    assert!(hero.log.is_empty());
 }
 
 #[test]

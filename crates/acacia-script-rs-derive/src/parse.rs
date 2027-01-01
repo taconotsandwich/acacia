@@ -13,7 +13,7 @@ mod presentation;
 
 use data_args::parse_data_name;
 use field_args::parse_field_args;
-pub(crate) use field_args::parse_former_names;
+pub(crate) use field_args::strip_former_names;
 pub use field_args::{FieldAttr, InspectorAttr, InspectorLit};
 pub use presentation::Presentation;
 use presentation::PresentationArgs;
@@ -71,7 +71,7 @@ pub struct FieldSpec {
     /// The `#[field(..)]` inspector arguments, in the order written.
     pub attributes: Vec<FieldAttr>,
     /// The keys the field was authored under before, from
-    /// `#[field(formerly_named(..))]`: when its own key is not authored, the
+    /// `#[formerly_named(..)]`: when its own key is not authored, the
     /// first of these that is fills it.
     pub former_names: Vec<syn::LitStr>,
 }
@@ -83,7 +83,6 @@ struct ScriptArgs {
     network_contract: Option<syn::LitStr>,
     presentation: Presentation,
     requires: Vec<Path>,
-    former_names: Vec<syn::LitStr>,
 }
 
 /// A fully parsed, validated `#[script]` application.
@@ -106,7 +105,7 @@ pub struct ScriptInput {
     /// script adds whichever the node lacks.
     pub requires: Vec<Path>,
     /// The script's former `<crate>::<Type>` names, from
-    /// `#[script(formerly_named(..))]`: a scene storing it under one of them
+    /// `#[formerly_named(..)]`: a scene storing it under one of them
     /// attaches this script.
     pub former_names: Vec<syn::LitStr>,
     /// Members marked `#[field]`: the authored fields the attach router reads
@@ -123,6 +122,7 @@ impl ScriptInput {
             "#[script]",
             "a script needs a single concrete type to derive a stable name and a blob column",
         )?;
+        check_former_script_names(&parsed.former_names)?;
 
         Ok(Self {
             ident: parsed.ident,
@@ -132,7 +132,7 @@ impl ScriptInput {
             network_contract: args.network_contract,
             presentation: args.presentation,
             requires: args.requires,
-            former_names: args.former_names,
+            former_names: parsed.former_names,
             fields: parsed.fields,
         })
     }
@@ -161,6 +161,12 @@ impl DataInput {
             "#[data]",
             "a data type needs one concrete layout and a stable derived name",
         )?;
+        if let Some(name) = parsed.former_names.first() {
+            return Err(syn::Error::new_spanned(
+                name,
+                "`formerly_named` on the type requires #[script] or #[serializable]",
+            ));
+        }
         if let Some(field) = parsed.fields.iter().find(|field| field.replicated) {
             return Err(syn::Error::new_spanned(
                 &field.ident,
@@ -180,6 +186,7 @@ impl DataInput {
 /// macro-specific argument parsing.
 struct ParsedStruct {
     ident: syn::Ident,
+    former_names: Vec<syn::LitStr>,
     item: TokenStream,
     fields: Vec<FieldSpec>,
 }
@@ -190,10 +197,12 @@ fn parse_struct(item: TokenStream, attribute: &str, generic_reason: &str) -> syn
     let mut input: DeriveInput = syn::parse2(item)?;
     reject_generics(&input, attribute, generic_reason)?;
     reject_stray_field_attr(&input.attrs, &input.ident)?;
+    let former_names = strip_former_names(&mut input.attrs)?;
     let fields = require_struct_and_strip_fields(&mut input, attribute)?;
 
     Ok(ParsedStruct {
         ident: input.ident.clone(),
+        former_names,
         item: input.to_token_stream(),
         fields,
     })
@@ -229,7 +238,6 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
     let mut network_contract = None;
     let mut presentation = PresentationArgs::default();
     let mut requires: Option<Vec<Path>> = None;
-    let mut former_names = Vec::new();
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
     for meta in metas {
@@ -259,10 +267,6 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                 }
                 requires = Some(parse_requires(&list)?);
             }
-            meta if meta.path().is_ident("formerly_named") => {
-                parse_former_names(&meta, &mut former_names)?;
-                check_former_script_names(&former_names)?;
-            }
             Meta::List(list) if list.path.is_ident("access") => {
                 access = parse_access(list.tokens)?;
             }
@@ -277,8 +281,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                     other,
                     "unknown `#[script]` argument; expected `access(..)`, \
                      `execution_order(..)`, `network_contract`, `menu`, `menu_order`, \
-                     `hide_in_menu`, `help_url`, `icon`, `selection_base`, `requires(..)` or \
-                     `formerly_named(..)`",
+                     `hide_in_menu`, `help_url`, `icon`, `selection_base` or `requires(..)`",
                 ));
             }
         }
@@ -289,7 +292,6 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
         network_contract,
         presentation: presentation.finish()?,
         requires: requires.unwrap_or_default(),
-        former_names,
     })
 }
 
@@ -478,10 +480,10 @@ fn strip_field_markers<'a>(fields: impl Iterator<Item = &'a mut Field>) -> syn::
         let mut predict = false;
         let mut interpolate = false;
         let mut attributes = Vec::new();
-        let mut former_names = Vec::new();
+        let former_names = strip_former_names(&mut field.attrs)?;
         for attr in &field.attrs {
             if attr.path().is_ident("field") {
-                parse_field_args(attr, &mut attributes, &mut former_names)?;
+                parse_field_args(attr, &mut attributes)?;
                 is_field = true;
             }
             if attr.path().is_ident("replicated") {
@@ -518,6 +520,9 @@ fn strip_field_markers<'a>(fields: impl Iterator<Item = &'a mut Field>) -> syn::
         field
             .attrs
             .retain(|attr| !attr.path().is_ident("field") && !attr.path().is_ident("replicated"));
+        if let (false, Some(name)) = (is_field, former_names.first()) {
+            return Err(syn::Error::new_spanned(name, "`formerly_named` requires #[field]"));
+        }
         if is_field {
             // Authored field values are keyed by name, so a `#[field]` needs one.
             let ident = field.ident.clone().ok_or_else(|| {

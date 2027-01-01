@@ -12,7 +12,7 @@ pub enum TreeDamage {
     Ice,
 }
 
-/// The managed `TreeAction`, whose `damageType` key comes from `rename_all`.
+/// The managed `TreeAction`.
 #[serializable(name = "Acacia.Engine.Tests.TreeAction")]
 #[derive(Debug, PartialEq)]
 pub struct TreeAction {

@@ -460,7 +460,7 @@ fn field_former_names_parse() {
     };
     let names = |field: &FieldSpec| field.former_names.iter().map(syn::LitStr::value).collect::<Vec<_>>();
     let renamed = fields(quote! {
-        #[field(formerly_named("speed", "pace"), tooltip = "Run.")] velocity: f32,
+        #[formerly_named("speed", "pace")] #[field(tooltip = "Run.")] velocity: f32,
         #[field] health: i32,
     })
     .unwrap();
@@ -469,26 +469,31 @@ fn field_former_names_parse() {
     assert!(names(&renamed[1]).is_empty());
 
     for (body, message) in [
-        (quote!(#[field(formerly_named)] a: f32), "takes string literals"),
-        (quote!(#[field(formerly_named = "b")] a: f32), "takes string literals"),
-        (quote!(#[field(formerly_named())] a: f32), "takes string literals"),
-        (quote!(#[field(formerly_named(b))] a: f32), "takes string literals"),
-        (quote!(#[field(formerly_named(""))] a: f32), "must not be empty"),
-        (quote!(#[field(formerly_named("b", "b"))] a: f32), "repeats \"b\""),
+        (quote!(#[formerly_named("b")] a: f32), "requires #[field]"),
         (
-            quote!(#[field(formerly_named("b"), formerly_named("c"))] a: f32),
+            quote!(#[field(formerly_named("b"))] a: f32),
+            "unknown `#[field]` argument",
+        ),
+        (quote!(#[field] #[formerly_named] a: f32), "takes string literals"),
+        (quote!(#[field] #[formerly_named = "b"] a: f32), "takes string literals"),
+        (quote!(#[field] #[formerly_named()] a: f32), "takes string literals"),
+        (quote!(#[field] #[formerly_named(b)] a: f32), "takes string literals"),
+        (quote!(#[field] #[formerly_named("")] a: f32), "must not be empty"),
+        (quote!(#[field] #[formerly_named("b", "b")] a: f32), "repeats \"b\""),
+        (
+            quote!(#[field] #[formerly_named("b")] #[formerly_named("c")] a: f32),
             "duplicate `formerly_named`",
         ),
         (
-            quote!(#[field(formerly_named("b"))] a: f32, #[field] b: f32),
+            quote!(#[field] #[formerly_named("b")] a: f32, #[field] b: f32),
             "already a field's own or former key",
         ),
         (
-            quote!(#[field(formerly_named("c"))] a: f32, #[field(formerly_named("c"))] b: f32),
+            quote!(#[field] #[formerly_named("c")] a: f32, #[field] #[formerly_named("c")] b: f32),
             "already a field's own or former key",
         ),
         (
-            quote!(#[field(formerly_named("a"))] a: f32),
+            quote!(#[field] #[formerly_named("a")] a: f32),
             "already a field's own or former key",
         ),
     ] {

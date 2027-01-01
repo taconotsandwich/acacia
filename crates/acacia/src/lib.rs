@@ -10,12 +10,12 @@
 //! plugins name. Audio processor plugins are the one exception: they name the
 //! dependency-free C ABI crate `acacia-audio-plugin-api` instead. Each module
 //! is made of engine crates' `script` modules, the script API those crates
-//! declare. The core tier modules (`app`, `core`, `ecs`, `loader`, `node`,
-//! `plugin`, `tree`) and `script` are one crate's `script` module each;
-//! `curves` lists the items of `acacia-curve`'s and `acacia-spline`'s, which C#
-//! keeps in one namespace. Every other module is one `Acacia.Engine` namespace:
-//! a crate's whole `script` module when it holds that namespace alone, or the
-//! items of several crates' `script` modules that C# keeps in the namespace,
+//! declare. The core tier modules (`app`, `ecs`, `loader`, `node`, `plugin`) and
+//! `script` are one crate's `script` module each; `core` lists the items of
+//! `acacia-core`'s and `acacia-tree`'s, and `curves` those of `acacia-curve`'s
+//! and `acacia-spline`'s, which C# keeps in one namespace each. Every other
+//! module is one `Acacia.Engine` namespace: a crate's whole `script` module when
+//! it holds that namespace alone, or the items of several crates' `script` modules that C# keeps in the namespace,
 //! listed by name. `editor` is the API of importer plugins, its
 //! `Acacia.Editor.Assets` namespace; the editor itself is extended in C# alone.
 //! `script`, behind the feature of that name, is the API every script is
@@ -27,7 +27,6 @@
 extern crate alloc;
 
 pub use acacia_app::script as app;
-pub use acacia_core::script as core;
 pub use acacia_dylib::script as plugin;
 pub use acacia_ecs::script as ecs;
 pub use acacia_loader::script as loader;
@@ -41,7 +40,24 @@ pub use acacia_script_rs::script;
 /// feature alone, so no player build carries it.
 #[cfg(feature = "test-harness")]
 pub use acacia_test::script as testing;
-pub use acacia_tree::script as tree;
+
+/// `Acacia.Engine`: the values, handles and serialization hooks C# keeps in its root
+/// namespace.
+pub mod core {
+    pub use acacia_core::script::{
+        Aabb3D, Asset, AssetId, AssetIdParseError, AssetRef, AssetState, AutoSaveConfig, BodyType, BoundsInt, Capsule,
+        Circle, ClockId, ClockIdError, Color, Color32, CombineMode, CursorLockMode, Entity, FilterMode, Frustum,
+        Geometry2D, Geometry3D, NodePose2D, NodePose3D, Noise, OptionsChangedHandle, OrientedBox, PersistenceError,
+        PhysicsEventPhase, Plane, PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus,
+        PlaybackStop, Random, Ray, Ray2D, Rect, RectInt, Resource, SaveMetadata, SaveReadResult, SaveSlotInfo,
+        SaveStorageAvailability, SaveStorageStatus, SaveTask, SaveThumbnail, SettingBlend, SettingBlock,
+        SettingEnumValue, SettingError, SettingErrorCode, SettingField, SettingOverride, SettingRange, SettingSchema,
+        SettingValue, SettingValueKind, ShadowCastingMode, SkinInfluence, SkinInfluences, SkinInfluencesError, Sphere,
+        Task, TextureKind, TextureRef, TextureWrapMode, Triangle, approximately, delta_angle, inverse_lerp, lerp,
+        lerp_angle, move_towards_angle, ping_pong, remap, smooth_damp, smooth_step,
+    };
+    pub use acacia_tree::script::{RangeInt, SerializationCallbacks, StoredFields, TreeError, Upgradable};
+}
 
 /// `Acacia.Engine.Curves`: easing, keyed curves, the float curve asset and
 /// splines.

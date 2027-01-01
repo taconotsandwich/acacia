@@ -41,7 +41,8 @@ struct Cell {
 #[script]
 #[derive(Default, Clone, Debug)]
 struct Inventory {
-    #[field(formerly_named("stock"))]
+    #[field]
+    #[formerly_named("stock")]
     counts: BTreeMap<String, i32>,
     #[field]
     slots: HashMap<u32, Slot>,

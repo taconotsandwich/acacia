@@ -38,6 +38,10 @@ Package: `acacia-core`. Zone: runtime.
    `const` evaluation; mask bits and thunk slots come from the same probes.
 3. `#[data]` takes only an optional dotted `name`, naming its `TreeObject`
    codec; `Asset::TYPE_NAME` is that codec's `SIMPLE_NAME`.
+   A stored field name is the snake_case form of the field's name, and a
+   script, struct or unit enum is named `<crate>::<Ident>` unless it names
+   itself; `#[formerly_named("..")]` on the type, field or enum member
+   lists the names it had.
 4. Editor attributes append to `EDITOR_DECLARATIONS` and `EDITOR_CALLBACKS`;
    function pointers stay in the binary that links the crate, and the editor
    reads the declarations as JSON.

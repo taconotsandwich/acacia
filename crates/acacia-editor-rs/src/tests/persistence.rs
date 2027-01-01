@@ -13,7 +13,7 @@ use acacia_tree::TreeObject;
 use crate::{OptionsProjectSettings, OptionsSection, SaveBrowser, SaveBrowserEntry};
 
 #[options]
-#[serializable(name = "EditorTest.AudioOptions", rename_all = "camelCase")]
+#[serializable(name = "EditorTest.AudioOptions")]
 #[derive(Clone, Debug, PartialEq)]
 struct EditorAudioOptions {
     master_volume: f32,
@@ -191,7 +191,7 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
             EditorAudioOptions::SIMPLE_NAME,
             Some(EditorAudioOptions::TYPE_ID),
             vec![
-                PersistenceFieldSchema::new("masterVolume", "f32"),
+                PersistenceFieldSchema::new("master_volume", "f32"),
                 PersistenceFieldSchema::new("quality", "String"),
             ],
         );

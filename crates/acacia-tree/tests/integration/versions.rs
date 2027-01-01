@@ -18,7 +18,7 @@ enum TreeWeather {
 }
 
 impl TreeEnum for TreeWeather {
-    const TYPE_NAME: &'static str = "TreeWeather";
+    const NAME: &'static str = "TreeWeather";
     const MEMBERS: &'static [(&'static str, i64, Self)] = &[
         ("Clear", 0, Self::Clear),
         ("Rain", 1, Self::Rain),
@@ -99,7 +99,7 @@ impl Default for TreeHero {
 }
 
 impl Upgradable for TreeHero {
-    fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>) {
+    fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>) -> Result<(), TreeError> {
         self.calls.push(format!("upgrade {from_version} level {}", self.level));
         self.names = stored.names().map(String::from).collect();
         if from_version < 2
@@ -114,12 +114,14 @@ impl Upgradable for TreeHero {
         self.mood_as_enum = stored.try_get::<TreeWeather>("mood").is_some();
         self.level_as_text = stored.try_get::<String>("level").is_some();
         self.quiet = stored.try_get::<TreeQuiet>("quiet");
+        Ok(())
     }
 }
 
 impl SerializationCallbacks for TreeHero {
-    fn on_after_load(&mut self) {
+    fn on_after_load(&mut self) -> Result<(), TreeError> {
         self.calls.push(String::from("load"));
+        Ok(())
     }
 }
 
@@ -139,10 +141,11 @@ struct TreeKeeper {
 }
 
 impl Upgradable for TreeKeeper {
-    fn upgrade(&mut self, _: i32, stored: &mut StoredFields<'_, '_>) {
+    fn upgrade(&mut self, _: i32, stored: &mut StoredFields<'_, '_>) -> Result<(), TreeError> {
         if let Some(old) = stored.try_get::<i32>("old") {
             self.kept = old;
         }
+        Ok(())
     }
 }
 

@@ -68,9 +68,14 @@ pub trait TreeKey: Sized {
 
 /// The last `.`-separated segment of a canonical name: `"Game.Weapon"` gives `"Weapon"`.
 pub const fn simple_name(name: &str) -> &str {
+    last_segment(name, b'.')
+}
+
+/// The part of `name` after its last `separator`, an ASCII byte.
+pub(crate) const fn last_segment(name: &str, separator: u8) -> &str {
     let bytes = name.as_bytes();
     let mut start = bytes.len();
-    while start > 0 && bytes[start - 1] != b'.' {
+    while start > 0 && bytes[start - 1] != separator {
         start -= 1;
     }
     match core::str::from_utf8(bytes.split_at(start).1) {

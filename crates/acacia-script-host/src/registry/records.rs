@@ -103,7 +103,7 @@ pub struct FieldMeta {
     pub container: FieldContainer,
     /// The field's `#[field(..)]` inspector arguments, in the order written.
     pub attributes: &'static [FieldAttribute],
-    /// The keys `#[field(formerly_named(..))]` lists: the field was authored
+    /// The keys `#[formerly_named(..)]` lists: the field was authored
     /// under these before, and an authored read tries them in this order when
     /// [`Self::name`] is not stored.
     pub former_names: &'static [&'static str],
@@ -386,7 +386,7 @@ pub struct ScriptRecord {
     /// column under. Attaching the script adds whichever the entity lacks.
     pub requires: &'static [fn() -> &'static str],
     /// The script's former `<crate>::<Type>` names
-    /// (`#[script(formerly_named(..))]`): a scene storing the script under one
+    /// (`#[formerly_named(..)]`): a scene storing the script under one
     /// of them attaches this script. Empty when it was never renamed.
     pub former_names: &'static [&'static str],
 }

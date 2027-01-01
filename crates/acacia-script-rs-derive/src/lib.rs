@@ -168,10 +168,10 @@ pub fn script_methods(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// Give a struct or unit enum a value-tree codec with the managed `[Serializable]`
-/// rules: `#[serializable(name = "Game.Inventory", version = 2,
-/// formerly_named("Game.Bag"), rename_all = "camelCase")]`. Fields take
-/// `#[formerly_named(..)]`, `#[key = ".."]`, `#[non_serialized]` and
-/// `#[via_serde]`; enum members take `#[formerly_named(..)]`.
+/// rules: `#[serializable(name = "Game.Inventory", version = 2)]`, with the
+/// canonical name `<crate>::<Ident>` when none is given. A field stores under its
+/// own name. Types, fields and enum members take `#[formerly_named(..)]`; fields
+/// also take `#[non_serialized]` and `#[via_serde]`.
 #[proc_macro_attribute]
 pub fn serializable(attr: TokenStream, item: TokenStream) -> TokenStream {
     serializable::expand(attr.into(), item.into()).into()

@@ -1,7 +1,7 @@
 use crate::support::fixture;
 use crate::tree_object;
 use crate::types::TreeQuiet;
-use acacia_tree::{LoadMode, SerializationCallbacks, Table, Value};
+use acacia_tree::{LoadMode, SerializationCallbacks, Table, TreeError, Value};
 
 /// The managed `TreeTally` struct, whose callbacks change the value it writes and reads.
 #[derive(Debug, Default)]
@@ -11,12 +11,14 @@ struct TreeTally {
 }
 
 impl SerializationCallbacks for TreeTally {
-    fn on_before_save(&mut self) {
+    fn on_before_save(&mut self) -> Result<(), TreeError> {
         self.count = self.count.max(1);
+        Ok(())
     }
 
-    fn on_after_load(&mut self) {
+    fn on_after_load(&mut self) -> Result<(), TreeError> {
         self.loaded = true;
+        Ok(())
     }
 }
 
@@ -39,14 +41,16 @@ struct TreeInventory {
 }
 
 impl SerializationCallbacks for TreeInventory {
-    fn on_before_save(&mut self) {
+    fn on_before_save(&mut self) -> Result<(), TreeError> {
         self.packed = self.items.join(",");
         self.calls.push(String::from("save"));
+        Ok(())
     }
 
-    fn on_after_load(&mut self) {
+    fn on_after_load(&mut self) -> Result<(), TreeError> {
         self.calls.push(format!("load {} {}", self.packed, self.tally.count));
         self.items = self.packed.split(',').map(String::from).collect();
+        Ok(())
     }
 }
 

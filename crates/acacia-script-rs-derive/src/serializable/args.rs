@@ -8,13 +8,12 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{Data, DeriveInput, Fields, LitStr, Meta, Token, Type};
 
-use crate::parse::parse_former_names;
+use crate::parse::strip_former_names;
 use crate::syn_ext::i32_literal;
 
 use super::shape::nested_list;
 
-const ARGUMENTS: &str = "`#[serializable]` takes `name = \"..\"`, `version = <int>`, \
-     `formerly_named(\"..\")` and `rename_all = \"camelCase\" | \"PascalCase\"`";
+const ARGUMENTS: &str = "`#[serializable]` takes `name = \"..\"` and `version = <int>`";
 
 /// A parsed `#[serializable]` item.
 pub struct Serializable {
@@ -52,20 +51,10 @@ pub struct Member {
     pub former_names: Vec<LitStr>,
 }
 
-/// How field identifiers become keys.
-#[derive(Clone, Copy)]
-enum Rename {
-    AsWritten,
-    Camel,
-    Pascal,
-}
-
 #[derive(Default)]
 struct TypeArgs {
     name: Option<LitStr>,
     version: Option<(i32, Span)>,
-    former_names: Vec<LitStr>,
-    rename: Option<(Rename, Span)>,
 }
 
 impl Serializable {
@@ -89,11 +78,15 @@ impl Serializable {
             Some((version, _)) => Some(version),
             None => None,
         };
-        let rename = args.rename.map_or(Rename::AsWritten, |(rename, _)| rename);
+        let former_names = strip_former_names(&mut input.attrs)?;
         let shape = match &mut input.data {
-            Data::Struct(data) => Shape::Object(stored_fields(&mut data.fields, rename, &owner)?),
+            Data::Struct(data) => Shape::Object(stored_fields(&mut data.fields, &owner)?),
             Data::Enum(data) => {
-                reject_object_arguments(&args, "an enum takes only `name`: it stores member names, not fields")?;
+                reject_object_arguments(
+                    &args,
+                    &former_names,
+                    "an enum takes only `name`: it stores member names, not fields",
+                )?;
                 Shape::Enum(members(data, &owner)?)
             }
             Data::Union(_) => {
@@ -104,7 +97,7 @@ impl Serializable {
             item: input.to_token_stream(),
             ident: input.ident,
             name: args.name,
-            former_names: args.former_names,
+            former_names,
             version,
             shape,
         })
@@ -128,21 +121,6 @@ fn parse_args(attr: TokenStream) -> syn::Result<TypeArgs> {
                 let usage = "`version` takes an integer, e.g. `version = 2`";
                 let version = (i32_literal(&value.value, usage, "version")?, value.value.span());
                 set_once(&mut args.version, version, entry)?;
-            }
-            ("formerly_named", Meta::List(_)) => parse_former_names(entry, &mut args.former_names)?,
-            ("rename_all", Meta::NameValue(value)) => {
-                let rule = string_value(&value.value, "rename_all")?;
-                let rename = match rule.value().as_str() {
-                    "camelCase" => Rename::Camel,
-                    "PascalCase" => Rename::Pascal,
-                    _ => {
-                        return Err(syn::Error::new_spanned(
-                            &rule,
-                            "`rename_all` takes \"camelCase\" or \"PascalCase\"",
-                        ));
-                    }
-                };
-                set_once(&mut args.rename, (rename, rule.span()), entry)?;
             }
             _ => return Err(syn::Error::new_spanned(entry, ARGUMENTS)),
         }
@@ -172,22 +150,19 @@ fn string_value(expr: &syn::Expr, name: &str) -> syn::Result<LitStr> {
     }
 }
 
-/// An enum stores member names: it has no version, former type names or keys of its own.
-fn reject_object_arguments(args: &TypeArgs, message: &str) -> syn::Result<()> {
+/// An enum stores member names: it has no version or former type names of its own.
+fn reject_object_arguments(args: &TypeArgs, former_names: &[LitStr], message: &str) -> syn::Result<()> {
     if let Some((_, span)) = args.version {
         return Err(syn::Error::new(span, message));
     }
-    if let Some((_, span)) = args.rename {
-        return Err(syn::Error::new(span, message));
-    }
-    if let Some(name) = args.former_names.first() {
+    if let Some(name) = former_names.first() {
         return Err(syn::Error::new_spanned(name, message));
     }
     Ok(())
 }
 
 /// The stored fields in UTF-8 key order, with their markers stripped from the item.
-fn stored_fields(fields: &mut Fields, rename: Rename, owner: &str) -> syn::Result<Vec<StoredField>> {
+fn stored_fields(fields: &mut Fields, owner: &str) -> syn::Result<Vec<StoredField>> {
     if let Fields::Unnamed(unnamed) = fields {
         return Err(unstorable(unnamed, owner, "the fields need names to be stored by key"));
     }
@@ -200,31 +175,20 @@ fn stored_fields(fields: &mut Fields, rename: Rename, owner: &str) -> syn::Resul
         let Some(ident) = field.ident.clone() else {
             continue;
         };
-        let key = match markers.key {
-            Some(key) => key.value(),
-            None => renamed(&ident.unraw().to_string(), rename),
-        };
-        if key.starts_with('$') {
-            return Err(syn::Error::new_spanned(
-                &ident,
-                format!("the key \"{key}\" starts with '$', which is reserved"),
-            ));
-        }
         if !markers.via_serde
             && let Some(list) = nested_list(&field.ty)
         {
             return Err(unsupported(&field.ty, &ident, owner, list));
         }
         stored.push(StoredField {
+            key: ident.unraw().to_string(),
             ident,
-            key,
             ty: field.ty.clone(),
             former_names: markers.former_names,
             via_serde: markers.via_serde,
             order: stored.len(),
         });
     }
-    reject_duplicate_keys(&stored)?;
     check_claims(
         stored.iter().map(|field| (field.key.as_str(), &field.former_names)),
         "field",
@@ -236,43 +200,37 @@ fn stored_fields(fields: &mut Fields, rename: Rename, owner: &str) -> syn::Resul
 #[derive(Default)]
 struct FieldMarkers {
     former_names: Vec<LitStr>,
-    key: Option<LitStr>,
     non_serialized: bool,
     via_serde: bool,
 }
 
 impl FieldMarkers {
-    /// Reads and removes a field's `#[formerly_named(..)]`, `#[key = ".."]`,
-    /// `#[non_serialized]` and `#[via_serde]`.
+    /// Reads and removes a field's `#[formerly_named(..)]`, `#[non_serialized]`
+    /// and `#[via_serde]`.
     fn strip(attrs: &mut Vec<syn::Attribute>) -> syn::Result<Self> {
-        let mut markers = Self::default();
+        let mut markers = Self {
+            former_names: strip_former_names(attrs)?,
+            ..Self::default()
+        };
         let mut marked = None;
         for attr in attrs.iter() {
             let Some(name) = attr.path().get_ident().map(ToString::to_string) else {
                 continue;
             };
             match (name.as_str(), &attr.meta) {
-                ("formerly_named", meta) => parse_former_names(meta, &mut markers.former_names)?,
-                ("key", Meta::NameValue(value)) => {
-                    let key = string_value(&value.value, "key")?;
-                    if key.value().is_empty() {
-                        return Err(syn::Error::new_spanned(&key, "`key` must not be empty"));
-                    }
-                    set_once(&mut markers.key, key, &attr.meta)?;
-                }
                 ("non_serialized", Meta::Path(_)) => flag(&mut markers.non_serialized, attr)?,
                 ("via_serde", Meta::Path(_)) => flag(&mut markers.via_serde, attr)?,
-                ("key" | "non_serialized" | "via_serde", _) => {
+                ("non_serialized" | "via_serde", _) => {
                     return Err(syn::Error::new_spanned(
                         attr,
-                        "expected `#[key = \"..\"]`, `#[non_serialized]` or `#[via_serde]`",
+                        "expected `#[non_serialized]` or `#[via_serde]`",
                     ));
                 }
                 _ => continue,
             }
             marked.get_or_insert(attr.path().clone());
         }
-        let other = !markers.former_names.is_empty() || markers.key.is_some() || markers.via_serde;
+        let other = !markers.former_names.is_empty() || markers.via_serde;
         if markers.non_serialized && other {
             return Err(syn::Error::new_spanned(
                 marked,
@@ -280,7 +238,7 @@ impl FieldMarkers {
             ));
         }
         attrs.retain(|attr| {
-            !["formerly_named", "key", "non_serialized", "via_serde"]
+            !["non_serialized", "via_serde"]
                 .iter()
                 .any(|name| attr.path().is_ident(name))
         });
@@ -293,36 +251,6 @@ fn flag(slot: &mut bool, attr: &syn::Attribute) -> syn::Result<()> {
         return Err(syn::Error::new_spanned(attr, "duplicate attribute"));
     }
     *slot = true;
-    Ok(())
-}
-
-fn renamed(ident: &str, rename: Rename) -> String {
-    let mut key = String::with_capacity(ident.len());
-    let mut upper = matches!(rename, Rename::Pascal);
-    for character in ident.chars() {
-        match (rename, character) {
-            (Rename::AsWritten, _) => key.push(character),
-            (_, '_') if !key.is_empty() => upper = true,
-            (_, '_') => key.push(character),
-            _ if upper => {
-                key.extend(character.to_uppercase());
-                upper = false;
-            }
-            _ => key.push(character),
-        }
-    }
-    key
-}
-
-fn reject_duplicate_keys(fields: &[StoredField]) -> syn::Result<()> {
-    for (index, field) in fields.iter().enumerate() {
-        if fields[..index].iter().any(|earlier| earlier.key == field.key) {
-            return Err(syn::Error::new_spanned(
-                &field.ident,
-                format!("two fields store the key \"{}\"", field.key),
-            ));
-        }
-    }
     Ok(())
 }
 
@@ -361,13 +289,7 @@ fn members(data: &mut syn::DataEnum, owner: &str) -> syn::Result<Vec<Member>> {
                 "an enum stored by value holds unit variants only",
             ));
         }
-        let mut former_names = Vec::new();
-        for attr in &variant.attrs {
-            if attr.path().is_ident("formerly_named") {
-                parse_former_names(&attr.meta, &mut former_names)?;
-            }
-        }
-        variant.attrs.retain(|attr| !attr.path().is_ident("formerly_named"));
+        let former_names = strip_former_names(&mut variant.attrs)?;
         members.push(Member {
             ident: variant.ident.clone(),
             former_names,

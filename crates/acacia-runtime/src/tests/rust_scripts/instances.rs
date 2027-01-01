@@ -10,7 +10,8 @@ use acacia_script_rs::script::script;
 #[script]
 #[derive(Clone, Default)]
 struct RenamedPrefabProbe {
-    #[field(formerly_named("old_level"))]
+    #[field]
+    #[formerly_named("old_level")]
     level: u32,
     #[field]
     title: String,

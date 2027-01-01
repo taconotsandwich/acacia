@@ -34,8 +34,9 @@ Package: none. Zone: runtime.
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks, `AssetHandle`, ...) with `script`;
   `testing` (`acacia-test`'s `script`): `#[acacia_test]` and the SDK its cases use, and `ScriptHarness`, the world a
   game's `cargo test` drives its scripts in, with `test-harness`.
-- Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s
-  `export_plugin!` and `PluginHost`). Curves
+- Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node` and `plugin` (`acacia-dylib`'s
+  `export_plugin!` and `PluginHost`). `core` also holds `acacia-tree`'s serialization hooks, which C# keeps in the
+  root namespace with the rest of it. Curves
   (`Curve`, `Ease`, `FloatCurve`, ...) and splines (`Spline2D`, ...) are only in `curves`, as C# `Acacia.Engine.Curves`.
 - `mathematics`: the `Acacia.Engine.Mathematics` items of `acacia-core`'s script module, `Uuid`, and the `glam`
   types with a C# counterpart or in a script signature, and `EulerRot` for `Quat`'s Euler conversions. `zones`:
