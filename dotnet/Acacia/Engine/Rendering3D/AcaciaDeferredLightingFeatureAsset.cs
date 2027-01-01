@@ -8,5 +8,5 @@ namespace Acacia.Engine.Rendering3D;
 public sealed class AcaciaDeferredLightingFeatureAsset : AcaciaRenderFeature3DAsset
 {
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DeferredLighting;
-    public override string DisplayName => "Deferred Lighting";
+    public override string Name => "Deferred Lighting";
 }

@@ -8,5 +8,5 @@ namespace Acacia.Engine.Rendering3D;
 public sealed class AcaciaOpaqueFeatureAsset : AcaciaRenderFeature3DAsset
 {
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Opaque;
-    public override string DisplayName => "Opaque";
+    public override string Name => "Opaque";
 }

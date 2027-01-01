@@ -31,6 +31,10 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
         internal set => base.Id = value;
     }
 
+    /// <summary>
+    /// Whether the renderer that lists this feature turns it on, which the inspector sets. The feature draws
+    /// while this and <see cref="IsActive"/> are both true.
+    /// </summary>
     [NoRustTwin("Serialized authoring toggle on AcaciaRenderFeatureAsset; IsActive pairs with Rust is_active.")]
     public bool Enabled
     {
@@ -57,14 +61,18 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
 
     internal virtual AcaciaRenderFeatureId FeatureId => new(GetType().FullName ?? GetType().Name);
 
-    [NoRustTwin("Editor display name on AcaciaRenderFeatureAsset; Name pairs with Rust name.")]
-    public virtual string DisplayName => FeatureId.ToString();
-
-    public virtual string Name => DisplayName;
+    /// <summary>The name the editor and the profiler show.</summary>
+    public virtual string Name => FeatureId.ToString();
 
     public virtual string Description => string.Empty;
 
-    public virtual bool IsActive => _enabled;
+    /// <summary>
+    /// Whether the feature has anything to draw, which the feature decides. It draws while this and
+    /// <see cref="Enabled"/> are both true.
+    /// </summary>
+    public virtual bool IsActive => true;
+
+    internal bool IsEnabledAndActive => _enabled && IsActive;
 
     public virtual bool InCapture => true;
 

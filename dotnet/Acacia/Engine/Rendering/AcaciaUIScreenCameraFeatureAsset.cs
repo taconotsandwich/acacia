@@ -7,5 +7,5 @@ namespace Acacia.Engine.Rendering;
 public sealed class AcaciaUIScreenCameraFeatureAsset : AcaciaRenderFeatureAsset
 {
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.UIScreenCamera;
-    public override string DisplayName => "UI Screen Camera";
+    public override string Name => "UI Screen Camera";
 }

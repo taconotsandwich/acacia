@@ -50,7 +50,7 @@ public sealed class AcaciaLightClustersFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.LightClusters;
-    public override string DisplayName => "Light Clusters";
+    public override string Name => "Light Clusters";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

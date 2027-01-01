@@ -47,7 +47,7 @@ public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRenderFeatureAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.AntiAliasing;
-    public override string DisplayName => "Anti-Aliasing";
+    public override string Name => "Anti-Aliasing";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

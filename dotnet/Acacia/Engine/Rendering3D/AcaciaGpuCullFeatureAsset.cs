@@ -30,7 +30,7 @@ internal sealed class AcaciaGpuCullFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.GpuCull;
-    public override string DisplayName => "GPU Culling";
+    public override string Name => "GPU Culling";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(_maxInstances), MaxInstances), Setting(nameof(_occlusionCulling), OcclusionCulling) };

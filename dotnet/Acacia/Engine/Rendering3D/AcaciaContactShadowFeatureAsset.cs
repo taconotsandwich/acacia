@@ -49,7 +49,7 @@ public sealed class AcaciaContactShadowFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ContactShadow;
-    public override string DisplayName => "Contact Shadows";
+    public override string Name => "Contact Shadows";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

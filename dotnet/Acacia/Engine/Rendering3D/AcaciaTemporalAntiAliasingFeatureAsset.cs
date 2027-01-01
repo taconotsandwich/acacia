@@ -72,7 +72,7 @@ public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRenderFeature
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.TemporalAntiAliasing;
-    public override string DisplayName => "Temporal Anti-Aliasing";
+    public override string Name => "Temporal Anti-Aliasing";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

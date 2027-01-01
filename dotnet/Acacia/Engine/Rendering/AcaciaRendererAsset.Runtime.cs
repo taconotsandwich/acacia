@@ -315,7 +315,7 @@ public abstract partial class AcaciaRendererAsset
             : Array.Empty<byte>();
         int order = feature.Order ?? 0;
         uint flags = 0;
-        if (feature.IsActive)
+        if (feature.IsEnabledAndActive)
             flags |= 1u << 0;
         if (feature.InCapture)
             flags |= 1u << 1;

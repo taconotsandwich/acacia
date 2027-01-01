@@ -7,9 +7,12 @@ namespace Acacia.Engine.Tests;
 public sealed class CustomOutlineFeatureAsset : AcaciaRenderFeatureAsset
 {
     public Color Tint { get; set; } = Color.White;
+    public bool Active { get; init; } = true;
     public int AddPassesCallCount { get; private set; }
     public int AddFramePassesCallCount { get; private set; }
     public AcaciaRenderCamera? LastCamera { get; private set; }
+
+    public override bool IsActive => Active;
 
     protected override void AddPasses(RenderGraph graph, RenderGraphContext context)
     {

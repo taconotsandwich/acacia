@@ -38,7 +38,7 @@ internal sealed class AcaciaSkinnedMeshDeformFeatureAsset : AcaciaRenderFeature3
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.SkinnedMeshDeform;
-    public override string DisplayName => "Skinned Mesh Deformation";
+    public override string Name => "Skinned Mesh Deformation";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(_maxBonesPerMesh), MaxBonesPerMesh), Setting(nameof(_gpuSkinning), GpuSkinning) };

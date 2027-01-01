@@ -43,11 +43,28 @@ public sealed class ScriptRenderFeatureTests
 
         bloom.Event = RenderPassEvent.PostProcessing;
         bloom.Order = 50;
+        Assert.True(bloom.IsEnabledAndActive);
         bloom.Enabled = false;
         Assert.Equal(RenderPassEvent.PostProcessing, bloom.Event);
         Assert.Equal(50, bloom.Order);
-        Assert.False(bloom.IsActive);
+        Assert.True(bloom.IsActive);
+        Assert.False(bloom.IsEnabledAndActive);
         Assert.Throws<ArgumentOutOfRangeException>(() => bloom.Event = (RenderPassEvent)999);
+    }
+
+    [Fact]
+    public void AFeature_DrawsWhileItIsBothEnabledAndActive()
+    {
+        foreach (bool enabled in new[] { false, true })
+        foreach (bool active in new[] { false, true })
+        {
+            var feature = new CustomOutlineFeatureAsset { Enabled = enabled, Active = active };
+            Assert.Equal(enabled && active, feature.IsEnabledAndActive);
+        }
+
+        var outline = new CustomOutlineFeatureAsset();
+        Assert.Equal(typeof(CustomOutlineFeatureAsset).FullName, outline.Name);
+        Assert.Equal("Bloom", new AcaciaBloomFeatureAsset().Name);
     }
 
     [Fact]
