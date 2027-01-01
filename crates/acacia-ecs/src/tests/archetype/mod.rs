@@ -1,10 +1,10 @@
 use alloc::vec::Vec;
 use core::alloc::Layout;
 
-use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
+use acacia_core::{ArchetypeId, ComponentTypeId, DropFn, Entity};
 
 use super::{ArchetypeTable, Archetypes};
-use crate::change_detection::RowChange;
+use crate::change_detection::{ChangeClock, ChangeCursor, RowChange};
 use crate::column::{ByteSource, ColumnRegistration, TypedColumn, TypedSource};
 use crate::id_map::IdMap;
 
@@ -210,6 +210,104 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
     assert_eq!(archetypes.get(target).entity_at(new_row), entity);
     let retained = archetypes.get(target).typed_slice::<u32>().expect("retained column");
     assert_eq!(retained[new_row], 99);
+}
+
+#[test]
+fn transfer_keeps_shared_columns_between_dropped_and_added_ones() {
+    let mut archetypes = Archetypes::new();
+    let mut ids = [
+        ComponentTypeId::of::<u8>(),
+        ComponentTypeId::of::<u16>(),
+        ComponentTypeId::of::<u32>(),
+        ComponentTypeId::of::<u64>(),
+        ComponentTypeId::of::<i32>(),
+        ComponentTypeId::of::<i64>(),
+    ];
+    ids.sort_unstable();
+    for id in ids {
+        archetypes.register_column(
+            id,
+            ColumnRegistration::raw(
+                id,
+                Layout::new::<u32>(),
+                Some(DropFn::new(Layout::new::<u32>(), |_| {})),
+                None,
+            ),
+        );
+    }
+    // In id order: dropped, added, shared, dropped, shared, added.
+    let source = archetypes.get_or_insert(&[ids[0], ids[2], ids[3], ids[4]]);
+    let target = archetypes.get_or_insert(&[ids[1], ids[2], ids[4], ids[5]]);
+    let stamped = |id: ComponentTypeId, clock: &ChangeClock| {
+        let added = clock.next();
+        (
+            id,
+            RowChange {
+                added,
+                changed: clock.next(),
+            },
+        )
+    };
+    let clock = ChangeClock::from_cursor(ChangeCursor::START);
+    let row = |archetypes: &mut Archetypes, index: u32| {
+        let values = [0, 2, 3, 4].map(|id: u32| (index * 10 + id).to_le_bytes());
+        let mut sources = [0, 2, 3, 4].map(|id| ids[id]).into_iter().zip(&values);
+        let [mut a, mut b, mut c, mut d] = core::array::from_fn(|_| {
+            let (id, bytes) = sources.next().expect("one value per column");
+            ByteSource::new(id, bytes)
+        });
+        let changes = [0, 2, 3, 4].map(|id| stamped(ids[id], &clock));
+        archetypes.push_row(
+            source,
+            Entity::new(index, 1),
+            &mut [&mut a, &mut b, &mut c, &mut d],
+            &changes,
+        );
+        changes
+    };
+    let moved = row(&mut archetypes, 0);
+    let stays = row(&mut archetypes, 1);
+
+    let (first, last) = (91u32.to_le_bytes(), 95u32.to_le_bytes());
+    let mut first = ByteSource::new(ids[1], &first);
+    let mut last = ByteSource::new(ids[5], &last);
+    let added = clock.next();
+    let mut removed = smallvec::SmallVec::new();
+    let (new_row, swapped) = archetypes.transfer_row(
+        (source, 0),
+        target,
+        Entity::new(0, 1),
+        &mut [&mut last, &mut first],
+        Some(added),
+        &mut removed,
+    );
+
+    assert_eq!((new_row, swapped), (0, Some(Entity::new(1, 1))));
+    assert_eq!(removed.len(), 2);
+    let read = |table: &ArchetypeTable, id| {
+        let bytes = table.byte_slice_by_id(id, 0).expect("the table has the column");
+        u32::from_le_bytes(bytes[..].try_into().expect("four bytes"))
+    };
+    let table = archetypes.get(target);
+    assert_eq!([1, 2, 4, 5].map(|id| read(table, ids[id])), [91, 2, 4, 95]);
+    assert_eq!(table.row_change(ids[2], 0), Some(moved[1].1));
+    assert_eq!(table.row_change(ids[4], 0), Some(moved[3].1));
+    for id in [ids[1], ids[5]] {
+        assert_eq!(
+            table.row_change(id, 0),
+            Some(RowChange {
+                added,
+                changed: ChangeCursor::START
+            })
+        );
+    }
+    let table = archetypes.get(source);
+    assert_eq!(table.len(), 1);
+    for ((index, id), (_, change)) in [0, 2, 3, 4].into_iter().enumerate().zip(stays) {
+        assert_eq!(read(table, ids[id]), 10 + id as u32, "column {index}");
+        assert_eq!(table.row_change(ids[id], 0), Some(change));
+        assert_eq!(table.change_tracker_len(ids[id]), Some(1));
+    }
 }
 
 #[test]

@@ -196,13 +196,11 @@ impl<T: Component> WorldQuery for &mut T {
     }
 
     fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, _policy: ActivityPolicy) -> Self::Guard<'_> {
-        let change_trackers = table
-            .change_trackers(ComponentTypeId::of::<T>())
-            .expect("matches_archetype was true but change tracker not found");
+        let (values, change_trackers) = table
+            .borrow_typed_slice_mut_and_changes::<T>()
+            .expect("typed query resolved to a non-typed component column");
         WriteGuard {
-            values: table
-                .borrow_typed_slice_mut::<T>()
-                .expect("typed query resolved to a non-typed component column"),
+            values,
             change_trackers,
             write_cursor,
         }

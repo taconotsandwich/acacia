@@ -1,7 +1,20 @@
 use smallvec::SmallVec;
 
+use super::table::TableColumn;
 use super::*;
 use crate::change_detection::ColumnRow;
+use crate::owned_value::OwnedValue;
+
+impl TableColumn {
+    /// Take `row` out of a column the row's next table lacks, keeping a value
+    /// that has drop glue in `removed`.
+    fn remove_staged(&mut self, row: usize, removed: &mut SmallVec<[OwnedValue; 8]>) {
+        if let Some(value) = self.cell.get_mut().swap_remove_staged(row) {
+            removed.push(value);
+        }
+        self.changes.swap_remove(row);
+    }
+}
 
 impl Archetypes {
     /// Move one row into another archetype.
@@ -15,7 +28,7 @@ impl Archetypes {
         entity: Entity,
         added_components: &mut [&mut dyn crate::column::ComponentSource],
         added_cursor: Option<ChangeCursor>,
-        removed: &mut SmallVec<[crate::owned_value::OwnedValue; 8]>,
+        removed: &mut SmallVec<[OwnedValue; 8]>,
     ) -> (usize, Option<Entity>) {
         let (source, source_row) = source;
         assert_ne!(source, target, "structural move must change archetype");
@@ -33,49 +46,33 @@ impl Archetypes {
         let added_types: SmallVec<[ComponentTypeId; 16]> =
             added_components.iter().map(|source| source.type_id()).collect();
 
-        let target_types: SmallVec<[ComponentTypeId; 16]> = target_table.component_types.iter().copied().collect();
-        for &type_id in &target_types {
-            if added_types.contains(&type_id) {
-                continue;
-            }
-            let source_type = source_table
-                .columns
-                .get_mut(&type_id)
-                .expect("retained component must exist in source archetype")
-                .get_mut()
-                .as_any()
-                .type_id();
-            let destination_type = target_table
-                .columns
-                .get_mut(&type_id)
-                .expect("retained component must exist in target archetype")
-                .get_mut()
-                .as_any()
-                .type_id();
-            assert_eq!(
-                source_type, destination_type,
-                "matching component id resolved to different column implementations"
-            );
-        }
-
         let new_row = target_table.entities.len();
+        let source_row_active = source_table.row_active(source_row);
         target_table.entities.push(entity);
         target_table.activity.push(
             source_table.activity.inactive(source_row),
             source_table.activity.activation(source_row),
         );
 
-        for type_id in target_types {
-            let column_row = if let Some(source) = added_types
-                .iter()
-                .position(|added_type| *added_type == type_id)
-                .map(|index| &mut added_components[index])
-            {
-                let destination = target_table
-                    .columns
-                    .get_mut(&type_id)
-                    .expect("added component must exist in target archetype");
-                source.push_into(destination.get_mut());
+        // Both tables hold their columns in ascending id order, so one walk
+        // pairs the columns they share and finds the ones the target lacks.
+        let mut source_columns = source_table
+            .component_types
+            .iter()
+            .zip(&mut source_table.columns)
+            .peekable();
+        for (&type_id, destination) in target_table.component_types.iter().zip(&mut target_table.columns) {
+            while let Some((_, dropped)) = source_columns.next_if(|(source_type, _)| **source_type < type_id) {
+                dropped.remove_staged(source_row, removed);
+            }
+            let retained = source_columns.next_if(|(source_type, _)| **source_type == type_id);
+            let added = added_types.iter().position(|added_type| *added_type == type_id);
+            let column_row = if let Some(index) = added {
+                debug_assert!(
+                    retained.is_none(),
+                    "an added component is not one the source table holds"
+                );
+                added_components[index].push_into(destination.cell.get_mut());
                 let added = added_cursor.expect("new components require an addition cursor");
                 ColumnRow {
                     change: RowChange {
@@ -85,43 +82,19 @@ impl Archetypes {
                     disabled: false,
                     activation: RowActivation::default(),
                     // It starts enabled, whatever the one it may replace was.
-                    inactive_flip: if !source_table.row_active(source_row) {
-                        added
-                    } else {
-                        ChangeCursor::START
-                    },
+                    inactive_flip: if source_row_active { ChangeCursor::START } else { added },
                 }
             } else {
-                let column_row = source_table
-                    .change_trackers(type_id)
-                    .expect("retained component must have change state")
-                    .column_row(source_row);
-                let source = source_table
-                    .columns
-                    .get_mut(&type_id)
-                    .expect("retained component must exist in source archetype")
-                    .get_mut();
-                let destination = target_table
-                    .columns
-                    .get_mut(&type_id)
-                    .expect("retained component must exist in target archetype")
-                    .get_mut();
-                source.move_to(source_row, destination);
+                let (_, source) = retained.expect("retained component must exist in source archetype");
+                let column_row = source.changes.column_row(source_row);
+                source.cell.get_mut().move_to(source_row, destination.cell.get_mut());
+                source.changes.swap_remove(source_row);
                 column_row
             };
-            target_table
-                .changes
-                .get_mut(&type_id)
-                .expect("target component must have change state")
-                .push_moved(column_row);
+            destination.changes.push_moved(column_row);
         }
-
-        for (&type_id, column) in &mut source_table.columns {
-            if !target_table.columns.contains_key(&type_id)
-                && let Some(value) = column.get_mut().swap_remove_staged(source_row)
-            {
-                removed.push(value);
-            }
+        for (_, dropped) in source_columns {
+            dropped.remove_staged(source_row, removed);
         }
 
         let last = source_table
@@ -131,9 +104,6 @@ impl Archetypes {
             .expect("source table is empty");
         source_table.entities.swap(source_row, last);
         source_table.entities.pop();
-        for trackers in source_table.changes.values_mut() {
-            trackers.swap_remove(source_row);
-        }
         source_table.activity.swap_remove(source_row);
         let swapped = if source_row == last {
             None
