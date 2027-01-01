@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use acacia_core::ShaderBackend;
 use acacia_material::shader_registry::surface_shader_contract;
 use acacia_material::surface_variants::SurfaceShaderKind;
-use acacia_shader::VariantKey;
+use acacia_shader::{MaterialInputs, VariantKey};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 
 fn source(kind: SurfaceShaderKind) -> ProjectShaderSource {
@@ -36,12 +36,9 @@ fn material_alpha_cutoff(input: VertexOutput) -> f32 { return material._acacia_a
         surface: Some(surface_shader_contract(kind)),
         library_key: format!("project://{kind:?}"),
         virtual_path: "assets/surface.wgsl".into(),
-        source: format!(
-            r#"#import "shared/tint.wgsl"
-struct Params {{ _acacia_alpha_cutoff: f32, _acacia_double_sided: u32 }};
-@group(3) @binding(0) var<uniform> material: Params;
-{body}"#
-        ),
+        source: MaterialInputs::new(3, true, [], [])
+            .unwrap()
+            .declare_after(&format!("#import \"shared/tint.wgsl\"\n{body}")),
     }
 }
 

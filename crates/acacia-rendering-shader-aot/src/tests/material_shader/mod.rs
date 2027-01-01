@@ -13,20 +13,6 @@ fn shader_source() -> String {
     format!(
         r#"#import "{}"
 
-struct MaterialParams {{
-    base_color: vec4<f32>,
-    rim_width: f32,
-    enabled: u32,
-    _padding: vec2<u32>,
-}};
-
-@group(3) @binding(0)
-var<uniform> material: MaterialParams;
-@group(3) @binding(1)
-var albedo_texture: texture_2d<f32>;
-@group(3) @binding(2)
-var main_sampler: sampler;
-
 @vertex
 fn vs_surface(
     input: AcaciaSurfaceVertexInput,
@@ -127,9 +113,9 @@ fn compiler_bakes_uniform_offsets_bindings_and_ordered_passes() {
     assert_eq!(compiled.properties[0].kind, MaterialPropertyKind::Color);
     assert_eq!(compiled.properties[0].offset, 0);
     assert_eq!(compiled.properties[1].kind, MaterialPropertyKind::Float);
-    assert_eq!(compiled.properties[1].offset, 16);
+    assert_eq!(compiled.properties[1].offset, 20);
     assert_eq!(compiled.properties[2].kind, MaterialPropertyKind::Bool);
-    assert_eq!(compiled.properties[2].offset, 20);
+    assert_eq!(compiled.properties[2].offset, 16);
     assert_eq!(compiled.properties[3].kind, MaterialPropertyKind::Texture);
     let texture = compiled.properties[3].texture.unwrap();
     assert_eq!(texture.binding, 1);
@@ -174,35 +160,7 @@ fn descriptor_digest_covers_pass_state_and_shader_interface() {
 }
 
 #[test]
-fn compiler_rejects_invalid_property_binding_and_pass_contracts() {
-    let mut wrong_type = descriptor();
-    wrong_type.properties[0] = MaterialPropertyDescriptor {
-        name: "base_color".to_string(),
-        shader_name: None,
-        kind: MaterialPropertyKind::Float,
-        default: Some(Value::from_f32(1.0)),
-        sampler: None,
-        color_space: None,
-    };
-    let error = compile(&wrong_type, shader_source()).unwrap_err();
-    assert!(
-        matches!(&error, MaterialShaderCompileError::PropertyTypeMismatch { property } if property == "base_color"),
-        "{error:?}"
-    );
-
-    let forbidden_binding = format!(
-        "{}\n@group(0) @binding(1) var<uniform> forbidden: vec4<f32>;\n",
-        shader_source()
-    );
-    let error = compile(&descriptor(), forbidden_binding).unwrap_err();
-    assert!(
-        matches!(
-            &error,
-            MaterialShaderCompileError::BindingOutsideMaterialGroup { group: 0, binding: 1 }
-        ),
-        "{error:?}"
-    );
-
+fn compiler_rejects_a_transparent_pass_without_a_blend_mode() {
     let mut invalid_pass = descriptor();
     let passes = passes_mut(&mut invalid_pass);
     passes[0].tag = MaterialPassTag::TRANSPARENT;
@@ -332,44 +290,71 @@ fn compiler_rejects_material_resources_unused_by_declared_passes() {
 }
 
 #[test]
-fn compiler_rejects_undescribed_material_resources() {
-    let source = format!(
-        "{}\n@group(3) @binding(3) var extra_texture: texture_2d<f32>;\n",
-        shader_source()
-    );
-    let error = compile(&descriptor(), source).unwrap_err();
-    assert!(
-        matches!(
-            &error,
-            MaterialShaderCompileError::UndescribedMaterialResource {
-                material_group: 3,
-                binding: 3,
-                ..
-            }
+fn compiler_rejects_an_input_the_shader_declares_itself() {
+    for (binding, name) in [
+        (
+            "@group(3) @binding(3) var extra_texture: texture_2d<f32>;",
+            "extra_texture",
         ),
+        ("@group(0) @binding(1) var<uniform> forbidden: vec4<f32>;", "forbidden"),
+        ("@binding(0) @group(3)\nvar<uniform> material: vec4<f32>;", "material"),
+    ] {
+        let source = format!("{}{binding}\n", shader_source());
+        let line = shader_source().lines().count() as u32 + 1;
+        let error = compile(&descriptor(), source).unwrap_err();
+        let MaterialShaderCompileError::AuthoredInput(authored) = &error else {
+            panic!("{error:?}");
+        };
+        assert_eq!(authored.name, name);
+        assert_eq!(
+            (authored.file.as_str(), authored.line),
+            ("assets/shaders/material.wgsl", line)
+        );
+        assert!(error.to_string().contains("property list"), "{error}");
+    }
+}
+
+#[test]
+fn compiler_rejects_an_input_a_project_import_declares() {
+    let source = ProjectShaderSource {
+        surface: None,
+        library_key: format!("project://{SHADER_ID}"),
+        virtual_path: "assets/shaders/material.wgsl".into(),
+        source: format!("#import \"extra.wgsl\"\n{}", shader_source()),
+    };
+    let imports = BTreeMap::from([(
+        "assets/shaders/extra.wgsl".to_owned(),
+        "// extra\n@group(3) @binding(9) var extra: sampler;\n".to_owned(),
+    )]);
+    let error = compile_material_shader_descriptor(&descriptor(), &source, &imports).unwrap_err();
+    assert!(
+        matches!(&error, MaterialShaderCompileError::AuthoredInput(authored)
+            if authored.name == "extra" && authored.file == "assets/shaders/extra.wgsl" && authored.line == 2),
         "{error:?}"
     );
+}
+
+#[test]
+fn compiler_rejects_a_property_or_sampler_the_shader_languages_reserve() {
+    for (name, language) in [("fn", "WGSL"), ("sampler2D", "GLSL")] {
+        let mut property = descriptor();
+        property.properties[1].name = name.into();
+        let mut sampler = descriptor();
+        sampler.samplers[0].name = name.into();
+        for descriptor in [property, sampler] {
+            let error = compile(&descriptor, shader_source()).unwrap_err().to_string();
+            assert!(
+                error.contains(&format!("'{name}' is reserved in {language}")),
+                "{error}"
+            );
+        }
+    }
 }
 
 #[test]
 fn ui_material_shader_compiles_with_ui_abi_and_group1_resources() {
     let source = format!(
         r#"#import "{}"
-
-struct UIMaterialParams {{
-    tint: vec4<f32>,
-    mix_amount: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
-}};
-
-@group(1) @binding(0)
-var<uniform> material: UIMaterialParams;
-@group(1) @binding(1)
-var pattern_texture: texture_2d<f32>;
-@group(1) @binding(2)
-var pattern_sampler: sampler;
 
 @vertex
 fn vs_ui(@builtin(vertex_index) vertex_index: u32) -> AcaciaUIVertexOutput {{
@@ -465,12 +450,13 @@ fn fs_ui(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {{
         );
     }
 
-    let wrong_group = source.replace("@group(1)", "@group(3)");
-    let error = compile(&descriptor, wrong_group).unwrap_err();
+    let other_domain = format!("{source}\n#import \"{}\"\n", acacia_shader_aot::SURFACE_SHADER_IMPORT);
+    let error = compile(&descriptor, other_domain).unwrap_err();
     assert!(
         matches!(
             &error,
-            MaterialShaderCompileError::BindingOutsideMaterialGroup { group: 3, .. }
+            MaterialShaderCompileError::BindingOutsideMaterialGroup { .. }
+                | MaterialShaderCompileError::ReservedAbiBindingMismatch { .. }
         ),
         "{error:?}"
     );
@@ -480,21 +466,6 @@ fn fs_ui(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {{
 fn sprite_material_shader_compiles_with_sprite_abi_and_group2_resources() {
     let source = format!(
         r#"#import "{}"
-
-struct SpriteMaterialParams {{
-    outline_color: vec4<f32>,
-    palette_row: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
-}};
-
-@group(2) @binding(0)
-var<uniform> material: SpriteMaterialParams;
-@group(2) @binding(1)
-var palette_lut: texture_2d<f32>;
-@group(2) @binding(2)
-var palette_sampler: sampler;
 
 @vertex
 fn vs_sprite(input: AcaciaSpriteVertexInput) -> AcaciaSpriteVertexOutput {{
@@ -601,12 +572,13 @@ fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {{
         );
     }
 
-    let wrong_group = source.replace("@group(2)", "@group(3)");
-    let error = compile(&descriptor, wrong_group).unwrap_err();
+    let other_domain = format!("{source}\n#import \"{}\"\n", acacia_shader_aot::SURFACE_SHADER_IMPORT);
+    let error = compile(&descriptor, other_domain).unwrap_err();
     assert!(
         matches!(
             &error,
-            MaterialShaderCompileError::BindingOutsideMaterialGroup { group: 3, .. }
+            MaterialShaderCompileError::BindingOutsideMaterialGroup { .. }
+                | MaterialShaderCompileError::ReservedAbiBindingMismatch { .. }
         ),
         "{error:?}"
     );

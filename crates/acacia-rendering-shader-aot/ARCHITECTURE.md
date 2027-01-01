@@ -12,11 +12,10 @@ Package: `acacia-rendering`. Zone: tooling.
   gizmo, depth and packed-colour resolve, keyed sort and filter shaders
   of `acacia-render`'s `SHARED_VARIANT_SETS`) and the crate registry of
   `VARIANT_SETS`.
-- Validates a material shader against its composed WGSL with naga and
-  packs material instance values.
-- Orchestrates project `.wgsl`, `MaterialShader` and `MaterialInstance`
-  compilation across backends with a content-verified per-unit disk cache,
-  assembling the project `ShaderLibrary`.
+- Declares the inputs a material shader lists in its WGSL, validates the
+  result with naga and packs material instance values.
+- Compiles project `.wgsl`, `MaterialShader` and `MaterialInstance` across backends with
+  a content-verified per-unit disk cache into the project `ShaderLibrary`.
 - Composes the WGSL of an authored PBR or unlit surface material with the
   engine pass of the caller's `SurfaceShaderContracts`.
 - Holds no runtime code; `acacia-render` holds the material types.
@@ -26,7 +25,8 @@ Package: `acacia-rendering`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `SHADER_GROUPS`, `register`, `compile_material_shader_descriptor`, `compile_material_instance_descriptor`, `MaterialShaderCompileError`, `MaterialInstanceCompileError`, re-exports from `project` |
-| `material_shader` | Header and schema checks, passes, their tags and entry points (`src/material_shader/passes.rs`), reserved bindings per `MaterialShaderDomain`, surface system fields, public and WGSL property names, samplers, binding visibility and coverage, digests |
+| `material_shader` | Header and schema checks, passes, their tags and entry points (`src/material_shader/passes.rs`), reserved bindings per `MaterialShaderDomain`, public and WGSL property names, samplers, binding visibility and coverage, digests |
+| `declared_inputs` | `declare_material_inputs`: the value struct, textures and samplers a descriptor lists, declared in its `.wgsl` with `acacia_shader`'s `MaterialInputs`; `DeclaredInputsError` for an invalid list or materials of one `.wgsl` whose lists differ |
 | `material_instance` | Surface state and property overrides written into uniform words and texture bindings, and the value digest |
 | `surfaces` | `SurfaceShaderContracts`; which project `.wgsl` a material shader declares as a surface (`SurfaceProviders`); the program, contract and material ABI digests |
 | `project` | Public request, output and state types, `project_material_compiler_stamp`, `compile_project_materials` |

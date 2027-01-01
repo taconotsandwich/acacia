@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+mod declared_inputs;
 mod material_instance;
 mod material_shader;
 mod project;
@@ -25,12 +26,26 @@ pub fn compile_material_instance_descriptor(
     material_instance::compile(descriptor, shader_id, shader)
 }
 
+/// The project source `shader` with the properties and samplers of
+/// `descriptor` declared, as the shader compiler takes it.
+pub fn declare_material_inputs(
+    descriptor: &acacia_render::material::MaterialShaderDescriptor,
+    shader: &acacia_shader_aot::ProjectShaderSource,
+    imports: &std::collections::BTreeMap<String, String>,
+) -> Result<acacia_shader_aot::ProjectShaderSource, MaterialShaderCompileError> {
+    declared_inputs::declare_inputs(shader, &declared_inputs::material_inputs(descriptor)?, imports)
+}
+
+/// Compile `descriptor` against the project source `shader`, which reads its
+/// properties and samplers by name and declares none of them.
 pub fn compile_material_shader_descriptor(
     descriptor: &acacia_render::material::MaterialShaderDescriptor,
     shader: &acacia_shader_aot::ProjectShaderSource,
     imports: &std::collections::BTreeMap<String, String>,
 ) -> Result<acacia_render::material::MaterialShader, MaterialShaderCompileError> {
-    material_shader::compile(descriptor, shader, imports)
+    let inputs = declared_inputs::material_inputs(descriptor)?;
+    let declared = declared_inputs::declare_inputs(shader, &inputs, imports)?;
+    material_shader::compile(descriptor, &declared, &inputs, imports)
 }
 
 #[cfg(test)]

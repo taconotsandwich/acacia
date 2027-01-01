@@ -2,7 +2,9 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use acacia_core::{AssetId, ShaderBackend};
-use acacia_render::material::{MATERIAL_SHADER_SCHEMA, MaterialShader, MaterialShaderDescriptor, MaterialShaderRender};
+use acacia_render::material::{
+    MATERIAL_SHADER_SCHEMA, MaterialPropertyKind, MaterialShader, MaterialShaderDescriptor, MaterialShaderRender,
+};
 use acacia_shader::{ShaderVariantSet, SurfaceShaderContract, VariantKey};
 use acacia_shader_aot::project_shader_abi_digest;
 
@@ -89,13 +91,7 @@ const BRIGHTER_CONTRACTS: SurfaceShaderContracts = SurfaceShaderContracts {
 
 fn surface_wgsl(color: &str) -> String {
     format!(
-        r#"struct MaterialParams {{
-    tint: vec4<f32>,
-    _acacia_alpha_cutoff: f32,
-    _acacia_double_sided: u32,
-}};
-@group(3) @binding(0) var<uniform> material: MaterialParams;
-fn surface_color(uv: vec2<f32>) -> vec4<f32> {{ return {color}; }}
+        r#"fn surface_color(uv: vec2<f32>) -> vec4<f32> {{ return {color}; }}
 "#
     )
 }
@@ -433,20 +429,93 @@ fn explicit_pass_shaders_need_no_contract() {
 }
 
 #[test]
-fn a_variant_that_changes_the_material_layout_fails_before_anything_is_cached() {
-    let cache = TempCacheDir::new("surface-layout");
+fn a_surface_that_declares_an_input_fails_before_anything_is_cached() {
+    let cache = TempCacheDir::new("surface-authored-input");
     let project = Project::new("pbr");
-    let source = surface_wgsl("material.tint").replace(
-        "    tint: vec4<f32>,\n",
-        "    tint: vec4<f32>,\n#ifdef MASKED\n    extra: vec4<f32>,\n#endif\n",
+    let source = format!(
+        "{}#ifdef MASKED\n@group(3) @binding(1) var extra: sampler;\n#endif\n",
+        surface_wgsl("material.tint")
     );
     let output = project.with_source(source).compile_new(&cache, &[ShaderBackend::Wgpu]);
     let (message, _) = failure(&output, project.shader_id);
-    assert!(message.contains("one group 3 material layout"), "{message}");
+    assert!(
+        message.contains("'extra'") && message.contains("[assets/surface.wgsl:3]"),
+        "{message}"
+    );
     assert!(output.shader_library.is_empty());
     let mut files = Vec::new();
     collect_cache_files(cache.path(), &mut files);
     assert!(files.is_empty(), "{files:?}");
+}
+
+/// `tint` and a float named `extra`, listed in either order.
+fn two_property_descriptor(shader: AssetId, extra_first: bool) -> MaterialShaderDescriptor {
+    let mut descriptor = surface_descriptor(shader, "pbr");
+    let mut extra = descriptor.properties[0].clone();
+    extra.name = "extra".into();
+    extra.kind = MaterialPropertyKind::Float;
+    extra.default = None;
+    descriptor.properties.insert(if extra_first { 0 } else { 1 }, extra);
+    descriptor
+}
+
+#[test]
+fn material_shaders_of_one_file_list_the_same_inputs_in_any_order() {
+    let cache = TempCacheDir::new("surface-shared-inputs");
+    let other_id = AssetId::new();
+    let mut project = Project::new("pbr").with_source(surface_wgsl("material.tint * material.extra"));
+    let input = |id, path, extra_first| {
+        material_shader_input(id, path, &two_property_descriptor(project.shader_id, extra_first))
+    };
+    project.materials = vec![
+        input(project.material_id, "assets/surface.acaciadata", false),
+        input(other_id, "assets/other.acaciadata", true),
+    ];
+    let output = project.compile_new(&cache, &[ShaderBackend::Wgpu]);
+    for id in [project.shader_id, project.material_id, other_id] {
+        assert!(
+            matches!(output.outputs[&id], CompiledAssetOutput::Ready { .. }),
+            "{:?}",
+            output.outputs[&id]
+        );
+    }
+
+    project.materials[1] = material_shader_input(
+        other_id,
+        "assets/other.acaciadata",
+        &surface_descriptor(project.shader_id, "pbr"),
+    );
+    let output = project.compile_new(&cache, &[ShaderBackend::Wgpu]);
+    let (message, _) = failure(&output, project.shader_id);
+    assert!(
+        message.contains("'assets/surface.acaciadata'")
+            && message.contains("'assets/other.acaciadata'")
+            && message.contains("list different properties"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_file_a_surface_imports_reads_the_surface_inputs() {
+    let cache = TempCacheDir::new("surface-import-inputs");
+    let include_id = AssetId::new();
+    let mut project =
+        Project::new("pbr").with_source(format!("#import \"tint.wgsl\"\n{}", surface_wgsl("read_tint()")));
+    project.shaders.push(shader_input(
+        include_id,
+        "assets/tint.wgsl",
+        "fn read_tint() -> vec4<f32> { return material.tint; }\n",
+    ));
+    let output = project.compile_new(&cache, &[ShaderBackend::Wgpu]);
+    assert!(
+        matches!(output.outputs[&include_id], CompiledAssetOutput::BuildOnly { .. }),
+        "{:?}",
+        output.outputs[&include_id]
+    );
+    assert!(matches!(
+        output.outputs[&project.shader_id],
+        CompiledAssetOutput::Ready { .. }
+    ));
 }
 
 #[test]

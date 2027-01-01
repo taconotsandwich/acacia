@@ -15,10 +15,9 @@ pub use pass_tag::MaterialPassTag;
 pub use pass_tag::{MaterialPassTagDiagnostic, material_pass_tag_diagnostics};
 pub use sampler::TextureSampler;
 pub use shader::{
-    MATERIAL_ALPHA_CUTOFF_FIELD, MATERIAL_DOUBLE_SIDED_FIELD, MATERIAL_SHADER_SCHEMA, MaterialBlendMode,
-    MaterialCullMode, MaterialPass, MaterialPassDescriptor, MaterialPbrLobes, MaterialProperty,
-    MaterialPropertyDescriptor, MaterialPropertyKind, MaterialPropertyValueError, MaterialSampler,
-    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialShaderRender,
+    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassDescriptor,
+    MaterialPbrLobes, MaterialProperty, MaterialPropertyDescriptor, MaterialPropertyKind, MaterialPropertyValueError,
+    MaterialSampler, MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialShaderRender,
     MaterialShaderRenderDescriptor, MaterialSurfaceError, MaterialSurfaceState, MaterialSystemUniforms,
     MaterialTextureBinding, material_binding_signature, material_property_key,
 };

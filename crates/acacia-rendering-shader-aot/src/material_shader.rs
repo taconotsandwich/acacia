@@ -4,6 +4,7 @@ use acacia_render::material::{
     MATERIAL_SHADER_SCHEMA, MaterialPassTag, MaterialShader, MaterialShaderDescriptor, MaterialShaderRender,
 };
 use acacia_rhi::ShaderStage;
+use acacia_shader::{AuthoredMaterialBinding, MaterialInputError, MaterialInputs};
 use sha2::{Digest, Sha256};
 
 use acacia_shader_aot::{
@@ -15,11 +16,11 @@ use crate::surfaces::material_abi_digest;
 
 mod passes;
 mod properties;
-mod system_uniforms;
 mod visibility;
 
-use passes::{MaterialShaderDomain, compile_passes};
-use properties::{compile_properties, compile_samplers, validate_material_binding_coverage};
+pub(crate) use passes::MaterialShaderDomain;
+use passes::compile_passes;
+use properties::{compile_properties, compile_render, compile_samplers};
 use visibility::{material_binding_visibilities, surface_binding_visibilities};
 
 /// Why compiling a [`MaterialShaderDescriptor`] against its WGSL source failed.
@@ -27,18 +28,16 @@ use visibility::{material_binding_visibilities, surface_binding_visibilities};
 pub enum MaterialShaderCompileError {
     #[error("{0}")]
     Surface(acacia_render::material::MaterialSurfaceError),
+    #[error("{0}")]
+    Input(#[from] MaterialInputError),
+    #[error("{0}")]
+    AuthoredInput(#[from] AuthoredMaterialBinding),
     #[error("UI materials require explicit passes; pbr and unlit surfaces are 3D only")]
     UISurfaceUnsupported,
     #[error("explicit-pass materials require a shader with authored entry points")]
     PassesOnSurfaceShader,
     #[error("authored materials require a surface shader source")]
     SurfaceShaderRequired,
-    #[error("surface materials require a material uniform containing engine-owned system fields")]
-    MissingSurfaceUniform,
-    #[error("surface material uniform is missing engine-owned field '{name}'")]
-    MissingSystemField { name: String },
-    #[error("surface system field '{name}' has the wrong WGSL type")]
-    WrongSystemFieldType { name: String },
     #[error("material shader: unsupported version {actual}; expected {expected}")]
     UnsupportedSchema { actual: u32, expected: u32 },
     #[error("material shader references a nil WGSL asset")]
@@ -97,18 +96,6 @@ pub enum MaterialShaderCompileError {
     InvalidIdentifier { kind: &'static str, name: String },
     #[error("material property '{name}' is declared more than once")]
     DuplicateProperty { name: String },
-    #[error("numeric material properties require @group({material_group}) @binding(0) var<uniform> material")]
-    MissingMaterialUniform { material_group: u32 },
-    #[error("material uniform binding is declared more than once")]
-    DuplicateMaterialUniform,
-    #[error("@group({material_group}) @binding(0) must be var<uniform> material with a struct type")]
-    InvalidMaterialUniformBinding { material_group: u32 },
-    #[error("material uniform layout failed: {0}")]
-    MaterialUniformLayout(#[source] naga::proc::LayoutError),
-    #[error("material uniform binding must use a struct type")]
-    MaterialUniformNotStruct,
-    #[error("material uniform contains an unnamed field")]
-    UnnamedMaterialUniformField,
     #[error("material property '{property}': {detail}")]
     PropertyDefault { property: String, detail: String },
     #[error("material texture '{property}' requires a sampler name")]
@@ -117,43 +104,19 @@ pub enum MaterialShaderCompileError {
     UndeclaredSamplerReference { sampler: String },
     #[error("uniform material property '{property}' cannot declare sampler or color_space")]
     UniformPropertyHasTextureFields { property: String },
-    #[error("material uniform has no field named '{name}'")]
-    MissingUniformField { name: String },
-    #[error("material property '{property}' does not match its WGSL uniform field type")]
-    PropertyTypeMismatch { property: String },
-    #[error("material uniform field '{name}' has no property descriptor")]
-    UndescribedUniformField { name: String },
-    #[error("shader has no @group({material_group}) resource named '{name}'")]
-    MissingMaterialResource { material_group: u32, name: String },
-    #[error(
-        "material texture property '{name}' must name a non-multisampled texture_2d<f32> \
-         in @group({material_group}) above binding 0"
-    )]
-    InvalidTextureBinding { name: String, material_group: u32 },
-    #[error(
-        "material sampler '{name}' must name a non-comparison sampler \
-         in @group({material_group}) above binding 0"
-    )]
-    InvalidSamplerBinding { name: String, material_group: u32 },
-    #[error("material sampler '{name}' is declared more than once")]
-    DuplicateSampler { name: String },
     #[error("material sampler '{name}' is not referenced by a texture property")]
     UnreferencedSampler { name: String },
-    #[error("@group({material_group}) @binding({binding}) resource '{name}' has no property or sampler descriptor")]
-    UndescribedMaterialResource {
-        material_group: u32,
-        binding: u32,
-        name: String,
-    },
     #[error("{label} is not used by any declared material pass")]
     UnusedMaterialResource { label: String },
     #[error("material shader descriptor serialization failed: {0}")]
     SerializeDescriptor(#[source] serde_json::Error),
 }
 
+/// Compile `descriptor` against `shader`, whose source has `inputs` declared.
 pub(super) fn compile(
     descriptor: &MaterialShaderDescriptor,
     shader: &ProjectShaderSource,
+    inputs: &MaterialInputs,
     imports: &BTreeMap<String, String>,
 ) -> Result<MaterialShader, MaterialShaderCompileError> {
     validate_descriptor_header(descriptor, shader)?;
@@ -165,7 +128,8 @@ pub(super) fn compile(
         if shader.surface.is_some() {
             return Err(MaterialShaderCompileError::PassesOnSurfaceShader);
         }
-        let (domain, passes) = compile_passes(declared, &prepared)?;
+        let domain = MaterialShaderDomain::of(declared)?;
+        let passes = compile_passes(declared, &prepared)?;
         let visibility = material_binding_visibilities(&prepared, &passes, domain.material_group());
         (domain, MaterialShaderRender::Passes { passes }, visibility)
     } else {
@@ -179,7 +143,7 @@ pub(super) fn compile(
             return Err(MaterialShaderCompileError::UISurfaceUnsupported);
         }
         let domain = MaterialShaderDomain::Scene3D;
-        let render = system_uniforms::compile_render(&descriptor.render, &prepared, domain.material_group())?;
+        let render = compile_render(&descriptor.render, inputs);
         let visibility = surface_binding_visibilities(&prepared, domain.material_group());
         (domain, render, visibility)
     };
@@ -190,17 +154,8 @@ pub(super) fn compile(
         }
     }
 
-    let material_group = domain.material_group();
-    let (uniform_size, uniform_visibility, properties, claimed_bindings) =
-        compile_properties(descriptor, &prepared, &visibility, material_group)?;
-    let (samplers, sampler_bindings) = compile_samplers(descriptor, &prepared, &visibility, material_group)?;
-    validate_material_binding_coverage(
-        &prepared,
-        &claimed_bindings,
-        &sampler_bindings,
-        &visibility,
-        material_group,
-    )?;
+    let (uniform_visibility, properties) = compile_properties(descriptor, inputs, &visibility)?;
+    let samplers = compile_samplers(descriptor, inputs, &visibility)?;
     let abi_digest = material_abi_digest(shader.surface.as_ref());
     let descriptor_digest = descriptor_digest(descriptor, abi_digest, prepared.interface_digest)?;
 
@@ -210,7 +165,7 @@ pub(super) fn compile(
         abi_digest,
         interface_digest: prepared.interface_digest,
         descriptor_digest,
-        uniform_size,
+        uniform_size: inputs.uniform_size(),
         uniform_visibility,
         properties,
         samplers,

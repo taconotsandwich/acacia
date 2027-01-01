@@ -328,18 +328,11 @@ fn a_2d_only_scene_view_draws_sprite_with_custom_material() {
     };
     use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
     use acacia_rhi::{BackendId, ShaderStages};
-    use acacia_shader::Shader;
+    use acacia_shader::{MaterialInputType, MaterialInputs, Shader};
     use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 
     const RECOLOR_SPRITE_WGSL: &str = r#"
 #import "@acacia/render2d/sprite_material.wgsl"
-
-struct SpriteTint {
-    color: vec4<f32>,
-};
-
-@group(2) @binding(0)
-var<uniform> material: SpriteTint;
 
 @vertex
 fn vs_sprite(input: AcaciaSpriteVertexInput) -> AcaciaSpriteVertexOutput {
@@ -367,7 +360,9 @@ fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {
         surface: None,
         library_key: "project://recolor_sprite".to_string(),
         virtual_path: "assets/shaders/recolor_sprite.wgsl".to_string(),
-        source: RECOLOR_SPRITE_WGSL.to_string(),
+        source: MaterialInputs::new(2, false, [("color", MaterialInputType::Vec4)], [])
+            .unwrap()
+            .declare_after(RECOLOR_SPRITE_WGSL),
     }];
     let (library, built) = build_player_shader_library(&[], &sources, &[], &[backend], None, &|| false)
         .expect("compile custom 2D sprite material shader");

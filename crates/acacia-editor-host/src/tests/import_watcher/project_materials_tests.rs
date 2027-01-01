@@ -25,13 +25,6 @@ fn write_material_project(project_dir: &Path, common_wgsl: &str) {
         r#"#import "@acacia/render/surface.wgsl"
 #import "common.wgsl"
 
-struct MaterialParams {
-    tint: vec4<f32>,
-};
-
-@group(3) @binding(0)
-var<uniform> material: MaterialParams;
-
 @vertex
 fn vs_main(
     input: AcaciaSurfaceVertexInput,

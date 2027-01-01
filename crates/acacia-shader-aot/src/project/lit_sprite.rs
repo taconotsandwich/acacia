@@ -4,7 +4,7 @@
 //! the sort layer of each fragment, which the lights read, so the compiler
 //! adds an entry point that gives them for each way the pass can blend.
 
-use acacia_shader::LitSpriteCoverage;
+use acacia_shader::{LitSpriteCoverage, without_comments};
 
 /// The public struct that carries the sprite's sort layer, in the top byte of
 /// its `flags`.
@@ -256,48 +256,6 @@ fn split_attributes(text: &str) -> (Vec<&str>, &str) {
         rest = after.trim_start();
     }
     (attributes, rest)
-}
-
-/// `wgsl` with a space for each byte of its comments, so every other byte
-/// keeps its place. Block comments nest.
-fn without_comments(wgsl: &str) -> String {
-    let mut code = String::with_capacity(wgsl.len());
-    let mut rest = wgsl;
-    while let Some(c) = rest.chars().next() {
-        let length = if rest.starts_with("//") {
-            rest.find('\n').unwrap_or(rest.len())
-        } else if rest.starts_with("/*") {
-            block_comment_length(rest)
-        } else {
-            code.push(c);
-            rest = &rest[c.len_utf8()..];
-            continue;
-        };
-        code.extend(std::iter::repeat_n(' ', length));
-        rest = &rest[length..];
-    }
-    code
-}
-
-fn block_comment_length(text: &str) -> usize {
-    let mut depth = 0;
-    let mut at = 0;
-    while at < text.len() {
-        let rest = &text.as_bytes()[at..];
-        if rest.starts_with(b"/*") {
-            depth += 1;
-            at += 2;
-        } else if rest.starts_with(b"*/") {
-            depth -= 1;
-            at += 2;
-            if depth == 0 {
-                return at;
-            }
-        } else {
-            at += 1;
-        }
-    }
-    text.len()
 }
 
 #[cfg(test)]

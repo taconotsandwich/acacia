@@ -5,14 +5,32 @@ use acacia_rhi::ShaderStage;
 use acacia_shader_aot::PreparedVariant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum MaterialShaderDomain {
+pub(crate) enum MaterialShaderDomain {
     Scene3D,
     UI,
     Sprite2D,
 }
 
 impl MaterialShaderDomain {
-    pub(super) fn material_group(self) -> u32 {
+    /// What `passes` draw. They all draw the same.
+    pub(crate) fn of(passes: &[MaterialPassDescriptor]) -> Result<Self, MaterialShaderCompileError> {
+        let has = |tag: &MaterialPassTag| passes.iter().any(|pass| pass.tag == *tag);
+        let has_ui = has(&MaterialPassTag::UI);
+        let has_sprite = has(&MaterialPassTag::SPRITE);
+        let has_3d = passes
+            .iter()
+            .any(|pass| pass.tag != MaterialPassTag::UI && pass.tag != MaterialPassTag::SPRITE);
+        match (has_ui, has_sprite, has_3d) {
+            (false, false, false) => Err(MaterialShaderCompileError::NoPasses),
+            (true, false, true) => Err(MaterialShaderCompileError::MixedUIAnd3DPasses),
+            (true, true, _) | (_, true, true) => Err(MaterialShaderCompileError::MixedSpritePasses),
+            (true, false, false) => Ok(Self::UI),
+            (false, true, false) => Ok(Self::Sprite2D),
+            (false, false, true) => Ok(Self::Scene3D),
+        }
+    }
+
+    pub(crate) fn material_group(self) -> u32 {
         match self {
             Self::Scene3D => 3,
             Self::UI => 1,
@@ -26,29 +44,7 @@ use super::MaterialShaderCompileError;
 pub(super) fn compile_passes(
     descriptors: &[MaterialPassDescriptor],
     prepared: &PreparedVariant,
-) -> Result<(MaterialShaderDomain, Vec<MaterialPass>), MaterialShaderCompileError> {
-    if descriptors.is_empty() {
-        return Err(MaterialShaderCompileError::NoPasses);
-    }
-    let has_ui = descriptors.iter().any(|pass| pass.tag == MaterialPassTag::UI);
-    let has_sprite = descriptors.iter().any(|pass| pass.tag == MaterialPassTag::SPRITE);
-    let has_3d = descriptors
-        .iter()
-        .any(|pass| pass.tag != MaterialPassTag::UI && pass.tag != MaterialPassTag::SPRITE);
-    if has_ui && has_3d && !has_sprite {
-        return Err(MaterialShaderCompileError::MixedUIAnd3DPasses);
-    }
-    if has_sprite && (has_ui || has_3d) {
-        return Err(MaterialShaderCompileError::MixedSpritePasses);
-    }
-    let domain = if has_ui {
-        MaterialShaderDomain::UI
-    } else if has_sprite {
-        MaterialShaderDomain::Sprite2D
-    } else {
-        MaterialShaderDomain::Scene3D
-    };
-
+) -> Result<Vec<MaterialPass>, MaterialShaderCompileError> {
     let entries = prepared
         .entries
         .iter()
@@ -103,7 +99,7 @@ pub(super) fn compile_passes(
             blend: pass.blend,
         });
     }
-    Ok((domain, compiled))
+    Ok(compiled)
 }
 
 fn require_entry(

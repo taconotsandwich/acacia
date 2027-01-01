@@ -14,7 +14,7 @@ use acacia_render::material::{
     MaterialShaderLoader, MaterialTextureBinding, TextureSampler,
 };
 use acacia_rhi::{ShaderStages, TextureFormat};
-use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
+use acacia_shader::{MaterialInputType, MaterialInputs, Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 use acacia_ui::UIPlugin;
 use acacia_ui_mount::UIDocumentStore;
@@ -33,23 +33,6 @@ const TINT: [u8; 4] = [230, 120, 60, 255];
 const CUSTOM_SHADER_WGSL: &str = r#"
 #import "@acacia/ui/material.wgsl"
 
-struct CustomParams {
-    tint: vec4<f32>,
-    mix_amount: f32,
-    use_coverage: f32,
-    use_tex: f32,
-    _pad0: f32,
-};
-
-@group(1) @binding(0)
-var<uniform> params: CustomParams;
-
-@group(1) @binding(1)
-var tex: texture_2d<f32>;
-
-@group(1) @binding(2)
-var tex_sampler: sampler;
-
 @vertex
 fn vs_main(@builtin(vertex_index) vertex_index: u32) -> AcaciaUIVertexOutput {
     return acacia_ui_vertex(vertex_index);
@@ -57,11 +40,11 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> AcaciaUIVertexOutput {
 
 @fragment
 fn fs_main(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {
-    var base = mix(params.tint, vec4<f32>(0.0, 1.0, 0.0, 1.0), clamp(params.mix_amount, 0.0, 1.0));
-    if (params.use_tex > 0.5) {
+    var base = mix(material.tint, vec4<f32>(0.0, 1.0, 0.0, 1.0), clamp(material.mix_amount, 0.0, 1.0));
+    if (material.use_tex > 0.5) {
         base = textureSampleLevel(tex, tex_sampler, input.uv, 0.0);
     }
-    if (params.use_coverage > 0.5) {
+    if (material.use_coverage > 0.5) {
         return acacia_ui_masked_output(input, base);
     }
     return acacia_ui_output(input, base);
@@ -104,7 +87,20 @@ fn compile_fixture(gpu: &GpuDevice) -> MaterialFixture {
         surface: None,
         library_key: "project://custom_ui_material".to_string(),
         virtual_path: "assets/shaders/custom_ui_material.wgsl".to_string(),
-        source: CUSTOM_SHADER_WGSL.to_string(),
+        source: MaterialInputs::new(
+            1,
+            false,
+            [
+                ("tint", MaterialInputType::Vec4),
+                ("mix_amount", MaterialInputType::Float),
+                ("use_coverage", MaterialInputType::Float),
+                ("use_tex", MaterialInputType::Float),
+                ("tex", MaterialInputType::Texture2D),
+            ],
+            ["tex_sampler"],
+        )
+        .unwrap()
+        .declare_after(CUSTOM_SHADER_WGSL),
     }];
     let (library, built) = build_player_shader_library(
         &[

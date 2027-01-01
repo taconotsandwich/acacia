@@ -46,14 +46,38 @@ fn uniforms_keep_the_declared_order_and_types() {
 }
 
 #[test]
-fn textures_get_binding_pairs() {
+fn a_texture_is_bound_with_its_own_sampler() {
     use PortType::*;
     let layout = compute_layout(&graph_with(vec![("Albedo", Texture2D), ("Normal", Texture2D)]));
-    assert_eq!(layout.textures[0].texture_binding, 1);
-    assert_eq!(layout.textures[0].sampler_binding, 2);
-    assert_eq!(layout.textures[1].texture_binding, 3);
-    assert_eq!(layout.textures[1].sampler_binding, 4);
+    let inputs = layout.inputs().unwrap();
+    assert_eq!(inputs.texture_binding("Albedo_texture"), Some(1));
+    assert_eq!(inputs.texture_binding("Normal_texture"), Some(2));
+    assert_eq!(inputs.sampler_binding("Albedo_sampler"), Some(3));
+    assert_eq!(inputs.sampler_binding("Normal_sampler"), Some(4));
     assert!(layout.uniforms.is_empty());
+}
+
+#[test]
+fn every_property_name_becomes_an_input_name() {
+    use PortType::*;
+    let names = [
+        "fn",
+        "sampler2D",
+        "material",
+        "AcaciaMaterial",
+        "a -- b",
+        "  ",
+        "é",
+        "gl_Position",
+        "_",
+        "9",
+    ];
+    let uniforms = names.map(|name| (name, Float));
+    let textures = names.map(|name| (name, Texture2D));
+    for properties in [uniforms, textures] {
+        let layout = compute_layout(&graph_with(properties.into()));
+        layout.inputs().unwrap_or_else(|error| panic!("{error}"));
+    }
 }
 
 #[test]

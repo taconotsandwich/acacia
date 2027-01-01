@@ -12,9 +12,9 @@ use crate::{
 
 use super::fixtures::{
     TempCacheDir, build_previous_from_output, common_helper_wgsl, compute_wgsl, importing_surface_wgsl,
-    material_instance_input, material_shader_input, sha256, shader_input, standalone_material_instance_descriptor,
-    standalone_material_shader_descriptor, standalone_surface_wgsl, surface_material_instance_descriptor,
-    surface_material_shader_descriptor,
+    material_instance_input, material_shader_input, plain_surface_wgsl, sha256, shader_input,
+    standalone_material_instance_descriptor, standalone_material_shader_descriptor, standalone_surface_wgsl,
+    surface_material_instance_descriptor, surface_material_shader_descriptor,
 };
 
 #[test]
@@ -300,12 +300,12 @@ fn isolate_failures_drops_last_good_when_upstream_digest_changes() {
     .unwrap();
     let last_good = build_previous_from_output(&baseline, &[common_id, surface_id], &[ms_id], &[mi_id]);
 
-    // Case 1: WGSL compiles validly to a NEW interface_digest (renamed uniform field), breaking MaterialShader.
+    // Case 1: WGSL compiles validly to a NEW interface_digest (renamed entry point), breaking MaterialShader.
     let mut renamed_wgsl = shaders.clone();
     renamed_wgsl[1] = shader_input(
         surface_id,
         "assets/shaders/surface.wgsl",
-        importing_surface_wgsl("common.wgsl", "albedo_color"),
+        importing_surface_wgsl("common.wgsl", "base_color").replace("fs_main", "fs_renamed"),
     );
     let wgsl_break = compile_project_materials(&ProjectMaterialCompileRequest {
         cache_dir: cache.path(),
@@ -342,7 +342,13 @@ fn isolate_failures_drops_last_good_when_upstream_digest_changes() {
     ));
 
     // Case 2: MaterialShader compiles validly to a NEW descriptor_digest
-    // (matching renamed WGSL), breaking MaterialInstance.
+    // (a renamed property, in the WGSL too), breaking MaterialInstance.
+    let mut albedo_wgsl = shaders.clone();
+    albedo_wgsl[1] = shader_input(
+        surface_id,
+        "assets/shaders/surface.wgsl",
+        importing_surface_wgsl("common.wgsl", "albedo_color"),
+    );
     let updated_ms = vec![material_shader_input(
         ms_id,
         "assets/materials/surface.acaciadata",
@@ -355,7 +361,7 @@ fn isolate_failures_drops_last_good_when_upstream_digest_changes() {
         include_editor_only: true,
         isolate_failures: true,
         surface_contracts: None,
-        shaders: &renamed_wgsl,
+        shaders: &albedo_wgsl,
         material_shaders: &updated_ms,
         material_instances: &mi,
         previous: &last_good,
@@ -730,10 +736,10 @@ fn missing_import_recovers_when_file_is_added_and_reserved_namespace_is_isolated
     let missing_root = shader_input(
         root_id,
         "assets/shaders/root.wgsl",
-        importing_surface_wgsl("helper.wgsl", "base_color"),
+        plain_surface_wgsl(Some("helper.wgsl")),
     );
-    let reserved = shader_input(reserved_id, "@acacia/custom.wgsl", standalone_surface_wgsl());
-    let valid = shader_input(valid_id, "assets/shaders/valid.wgsl", standalone_surface_wgsl());
+    let reserved = shader_input(reserved_id, "@acacia/custom.wgsl", plain_surface_wgsl(None));
+    let valid = shader_input(valid_id, "assets/shaders/valid.wgsl", plain_surface_wgsl(None));
 
     let empty_prev = PreviousProjectMaterialState::default();
     let first = compile_project_materials(&ProjectMaterialCompileRequest {
@@ -858,7 +864,7 @@ fn non_macos_metal_allows_include_only_and_rejects_runnable_shaders() {
     let helper_id = AssetId::new();
     let runnable_id = AssetId::new();
     let helper = shader_input(helper_id, "assets/shaders/helper.wgsl", common_helper_wgsl("1.0"));
-    let runnable = shader_input(runnable_id, "assets/shaders/surface.wgsl", standalone_surface_wgsl());
+    let runnable = shader_input(runnable_id, "assets/shaders/surface.wgsl", plain_surface_wgsl(None));
     let previous = PreviousProjectMaterialState::default();
 
     let helper_stamp = project_material_compiler_stamp(

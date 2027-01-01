@@ -11,8 +11,8 @@ use super::{MaterialPassTag, TextureSampler};
 
 mod render;
 pub use render::{
-    MATERIAL_ALPHA_CUTOFF_FIELD, MATERIAL_DOUBLE_SIDED_FIELD, MaterialPbrLobes, MaterialShaderRender,
-    MaterialShaderRenderDescriptor, MaterialSurfaceError, MaterialSurfaceState, MaterialSystemUniforms,
+    MaterialPbrLobes, MaterialShaderRender, MaterialShaderRenderDescriptor, MaterialSurfaceError, MaterialSurfaceState,
+    MaterialSystemUniforms,
 };
 
 pub const MATERIAL_SHADER_SCHEMA: u32 = 0;

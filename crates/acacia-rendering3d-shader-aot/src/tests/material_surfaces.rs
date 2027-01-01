@@ -10,29 +10,15 @@ use acacia_shader_aot::ProjectShaderSource;
 use acacia_value::Value;
 
 fn provider_source(unlit: bool) -> String {
-    let bindings = r#"
-struct SurfaceMaterialParams {
-    base_color: vec4<f32>,
-    rim_width: f32,
-    enabled: u32,
-    _acacia_alpha_cutoff: f32,
-    _acacia_double_sided: u32,
-};
-@group(3) @binding(0) var<uniform> material: SurfaceMaterialParams;
-@group(3) @binding(1) var albedo_texture: texture_2d<f32>;
-@group(3) @binding(2) var main_sampler: sampler;
-"#;
     let color = "textureSample(albedo_texture, main_sampler, input.uv) * material.base_color * f32(material.enabled)";
     if unlit {
         return format!(
-            r#"{bindings}
-fn sample_unlit_surface(input: VertexOutput) -> vec4<f32> {{ return {color}; }}
+            r#"fn sample_unlit_surface(input: VertexOutput) -> vec4<f32> {{ return {color}; }}
 fn material_alpha_cutoff(input: VertexOutput) -> f32 {{ return f32(material._acacia_alpha_cutoff); }}"#
         );
     }
     format!(
-        r#"{bindings}
-fn sample_pbr_surface(input: VertexOutput) -> PbrSurface {{
+        r#"fn sample_pbr_surface(input: VertexOutput) -> PbrSurface {{
     return pbr_surface_base(
         {color}, normalize(input.world_normal), 0.0, 0.5, 1.0, vec3<f32>(0.0), 0.04, input.layer_mask,
     );
@@ -97,7 +83,7 @@ fn compile(
 }
 
 #[test]
-fn reflects_surface_fields_and_retains_public_to_wgsl_name_mapping() {
+fn places_surface_fields_and_retains_public_to_wgsl_name_mapping() {
     let mut descriptor = surface_descriptor();
     descriptor.properties[0].name = "Base colour !".into();
     descriptor.properties[0].shader_name = Some("base_color".into());
@@ -109,8 +95,8 @@ fn reflects_surface_fields_and_retains_public_to_wgsl_name_mapping() {
     assert_eq!(compiled.properties[3].name(), "Albedo texture");
     assert_eq!(compiled.properties[3].shader_name(), "albedo_texture");
     let fields = compiled.render.system_uniforms().unwrap();
-    assert_eq!(fields.alpha_cutoff_offset, 24);
-    assert_eq!(fields.double_sided_offset, 28);
+    assert_eq!(fields.alpha_cutoff_offset, 16);
+    assert_eq!(fields.double_sided_offset, 20);
     assert!(matches!(compiled.render, MaterialShaderRender::Pbr { .. }));
     descriptor.render = MaterialShaderRenderDescriptor::Unlit;
     let unlit = compile(&descriptor, provider_source(true)).unwrap();
@@ -119,19 +105,8 @@ fn reflects_surface_fields_and_retains_public_to_wgsl_name_mapping() {
 }
 
 #[test]
-fn rejects_missing_mistyped_and_claimed_system_fields() {
-    let descriptor = surface_descriptor();
-    for source in [
-        surface_source().replace(
-            "_acacia_alpha_cutoff: f32,\n    _acacia_double_sided: u32",
-            "_padding: vec2<u32>",
-        ),
-        surface_source().replace("_acacia_alpha_cutoff: f32", "_acacia_alpha_cutoff: u32"),
-        surface_source().replace("_acacia_double_sided: u32", "_acacia_double_sided: f32"),
-    ] {
-        assert!(compile(&descriptor, source).unwrap_err().to_string().contains("field"));
-    }
-    let mut claimed = descriptor;
+fn a_property_cannot_claim_a_system_field() {
+    let mut claimed = surface_descriptor();
     claimed.properties.push(MaterialPropertyDescriptor {
         name: "Cutoff".into(),
         shader_name: Some("_acacia_alpha_cutoff".into()),

@@ -15,8 +15,7 @@ Package: `acacia-rendering`. Zone: runtime.
   renderers build per target.
 - Authoring (`authoring`): resolves `#import`, `#ifdef`, `#else`,
   `#endif` and `#define`, composes and validates variant sets with naga,
-  maps diagnostics back to source files, numbers the inputs of project
-  compute shaders, and encodes libraries and assets.
+  maps diagnostics to source files, declares material and compute inputs, encodes libraries and assets.
 - Graph authoring (`graph-authoring`): compiles shader graphs to WGSL.
 - Never compiles WGSL at runtime; `acacia-shader-aot` makes the artifacts.
 
@@ -31,6 +30,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `library_codec`, `lit_sprite` | The `ACSL` library codec and `EMPTY_SHADER_LIBRARY`; `LitSpriteCoverage`, which names the lit 2D entry points `acacia-shader-aot` adds to a sprite shader |
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
 | `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
+| `material_inputs`, `reserved_names`, `wgsl_text` | `MaterialInputs` declares a material's value struct, textures and samplers after a surface or shader source, `MaterialInputError`; the names WGSL and GLSL reserve; reading WGSL as text without its comments (`authoring`) |
 | `compute_inputs` | `number_compute_inputs` gives each input of a project compute shader its `@group` and `@binding` in source order and refuses authored ones (`AuthoredComputeBinding`), clear of those of engine files (`authoring`) |
 | `registry` | `ShaderVariantSet`, `SurfaceShaderContract`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |
 | `graph_authoring`, `graph_reflection` | `compile_shader_graph` and `CompiledShaderGraph` for the `acacia.shader` graph domain; `graph_authoring::subgraphs` inlines the Shader Subgraphs a graph uses, read through the compile context, and `compile_shader_subgraph` and `shader_subgraph_interface` read a subgraph's `ShaderSubgraphInterface`; `ShaderGraphReflection`: a compiled graph's master (with the `ShaderGraphPbrLobes` of a PBR one), uniforms and textures with their WGSL names and wrap modes (`graph-authoring`) |

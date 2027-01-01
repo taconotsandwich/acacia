@@ -13,11 +13,11 @@ use acacia_shader_aot::{ProjectShaderSource, compile_prepared_variant, compose_p
 
 use crate::{
     CompiledAssetOutput, PreviousProjectMaterialState, ProjectMaterialCompileRequest, ProjectMaterialCompileStats,
-    compile_project_materials, project_material_compiler_stamp,
+    compile_project_materials, declare_material_inputs, project_material_compiler_stamp,
 };
 use fixtures::{
     TempCacheDir, collect_cache_files, common_helper_wgsl, importing_surface_wgsl, material_instance_input,
-    material_shader_input, shader_input, standalone_material_instance_descriptor,
+    material_shader_input, plain_surface_wgsl, shader_input, standalone_material_instance_descriptor,
     standalone_material_shader_descriptor, standalone_surface_wgsl, surface_material_instance_descriptor,
     surface_material_shader_descriptor,
 };
@@ -105,19 +105,18 @@ fn end_to_end_compile_populates_cache_and_second_call_compiles_nothing() {
     let mut direct_imports = BTreeMap::new();
     direct_imports.insert("assets/shaders/common.wgsl".to_string(), shaders[0].source.clone());
     direct_imports.insert("assets/shaders/surface.wgsl".to_string(), shaders[1].source.clone());
-    let direct_prepared = prepare_variant(
-        compose_project_shader(
-            &ProjectShaderSource {
-                surface: None,
-                library_key: format!("project://{surface_id}"),
-                virtual_path: "assets/shaders/surface.wgsl".to_string(),
-                source: shaders[1].source.clone(),
-            },
-            &direct_imports,
-        )
-        .unwrap(),
+    let direct_source = declare_material_inputs(
+        &surface_material_shader_descriptor(surface_id, "base_color"),
+        &ProjectShaderSource {
+            surface: None,
+            library_key: format!("project://{surface_id}"),
+            virtual_path: "assets/shaders/surface.wgsl".to_string(),
+            source: shaders[1].source.clone(),
+        },
+        &direct_imports,
     )
     .unwrap();
+    let direct_prepared = prepare_variant(compose_project_shader(&direct_source, &direct_imports).unwrap()).unwrap();
     let direct_package = compile_prepared_variant(&direct_prepared, &backends, None, &|| false).unwrap();
     assert_eq!(package, &direct_package);
 
@@ -697,7 +696,7 @@ fn parallel_compilation_handles_multiple_dirty_shaders_deterministically() {
             shader_input(
                 AssetId::new(),
                 &format!("assets/shaders/parallel_{index}.wgsl"),
-                standalone_surface_wgsl(),
+                plain_surface_wgsl(None),
             )
         })
         .collect();

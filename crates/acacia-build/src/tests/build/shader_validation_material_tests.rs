@@ -18,19 +18,6 @@ fn stylized_surface_wgsl(with_include: bool) -> String {
     format!(
         r#"#import "{}"
 {include_line}
-struct MaterialParams {{
-    tint: vec4<f32>,
-    rim_width: f32,
-    _padding: vec2<f32>,
-}};
-
-@group(3) @binding(0)
-var<uniform> material: MaterialParams;
-@group(3) @binding(1)
-var albedo_texture: texture_2d<f32>;
-@group(3) @binding(2)
-var main_sampler: sampler;
-
 @vertex
 fn vs_main(
     input: AcaciaSurfaceVertexInput,
@@ -579,13 +566,6 @@ enabled = ["acacia-rendering", "acacia-ui"]
     let source = format!(
         r#"#import "{}"
 
-struct UIMaterialParams {{
-    tint: vec4<f32>,
-}};
-
-@group(1) @binding(0)
-var<uniform> material: UIMaterialParams;
-
 @vertex
 fn vs_ui(@builtin(vertex_index) vertex_index: u32) -> AcaciaUIVertexOutput {{
     return acacia_ui_vertex(vertex_index);
@@ -775,11 +755,7 @@ fn write_surface_project(project_dir: &Path, packages: &str, shader_path: &str, 
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     std::fs::write(
         project_dir.join(shader_path),
-        format!(
-            r#"struct Params {{ tint: vec4<f32>, _acacia_alpha_cutoff: f32, _acacia_double_sided: u32 }};
-@group(3) @binding(0) var<uniform> material: Params;
-{provider}"#
-        ),
+        provider,
     )
     .unwrap();
     std::fs::write(

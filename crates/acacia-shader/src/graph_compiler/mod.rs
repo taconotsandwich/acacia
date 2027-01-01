@@ -28,6 +28,7 @@ use std::collections::BTreeSet;
 
 use acacia_rhi::TextureViewDimension;
 
+use crate::material_inputs::MaterialInputError;
 use crate::preprocessor::preprocess;
 use crate::source_provider::InMemorySourceProvider;
 
@@ -48,16 +49,17 @@ const GENERATED_ROOT_PATH: &str = "shaders/__graph__/generated.wgsl";
 /// The output of compiling a shader graph.
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledGraph {
-    /// The surface provider: the material's bindings and the surface functions
-    /// its master's passes call, importing nothing. It validates behind the
-    /// engine sources its surface contract imports ([`Self::compose`]).
+    /// The surface provider: the surface functions its master's passes call,
+    /// importing nothing and reading the material's properties by name. It
+    /// validates with them declared, behind the engine sources its surface
+    /// contract imports ([`Self::compose`]).
     pub wgsl: String,
     /// The master/lighting model this graph targets.
     pub master: MasterType,
     /// The extension lobes a PBR master's fed inputs turn on; none for an
     /// unlit master.
     pub lobes: ShaderGraphPbrLobes,
-    /// Bind-group-3 layout (uniform members + texture slots) naming each
+    /// The material's uniform members and texture slots, naming each
     /// property's WGSL identifiers.
     pub layout: GraphMaterialLayout,
     /// Non-fatal diagnostics (e.g. dead nodes eliminated).
@@ -116,7 +118,7 @@ impl CompiledGraph {
             root.push_str("#import \"../common/material.wgsl\"\n");
             root.push_str("#import \"../pbr/shading/surface.wgsl\"\n");
         }
-        root.push_str(&self.wgsl);
+        root.push_str(&self.layout.inputs()?.declare_after(&self.wgsl));
         preprocess(GENERATED_ROOT_PATH, &root, defines, &common_provider())
             .map(|output| output.wgsl)
             .map_err(|e| CompileError::Preprocess(e.to_string()))
@@ -180,6 +182,8 @@ pub(crate) enum CompileError {
     TypeMismatch { port: u32, got: PortType },
     #[error("shader graph validation failed:\n{}", .0.join("\n"))]
     Validation(Vec<String>),
+    #[error(transparent)]
+    MaterialInputs(#[from] MaterialInputError),
     #[error("WGSL preprocessing failed: {0}")]
     Preprocess(String),
     #[error("naga validation failed: {0}")]
