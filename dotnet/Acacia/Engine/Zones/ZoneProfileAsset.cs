@@ -6,7 +6,7 @@ namespace Acacia.Engine.Zones;
 [AssetCatalogType("acacia.zone.zoneprofile")]
 public sealed class ZoneProfileAsset : Asset, IDisposable
 {
-    public const string TypeName = "acacia.zone.zoneprofile";
+    internal const string TypeName = "acacia.zone.zoneprofile";
     private ulong _handle;
     private readonly ulong _assetHandle;
     private bool _disposed;

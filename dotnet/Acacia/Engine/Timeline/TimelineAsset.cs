@@ -11,7 +11,10 @@ namespace Acacia.Engine.Timeline;
 public sealed class TimelineAsset : AcaciaDataAsset
 {
     /// <summary>The <c>type</c> value of authored timeline <c>.acaciadata</c> documents.</summary>
-    public const string AcaciaDataTypeName = "acacia.timeline.timeline";
+    internal const string AcaciaDataTypeName = "acacia.timeline.timeline";
+
+    /// <summary>Initializes an empty asset, which the data-asset loader populates.</summary>
+    internal TimelineAsset() { }
 
     /// <summary>The timeline built from the loaded document.</summary>
     internal TimelineDefinition? Timeline { get; set; }
