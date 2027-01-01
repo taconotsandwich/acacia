@@ -35,7 +35,7 @@ fn additive_inserts_absent_bloom_before_tonemap() {
 
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 
 [[features]]
 id = "acacia::bloom"
@@ -62,7 +62,7 @@ fn additive_preserves_plugin_features_and_order() {
 
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 
 [[features]]
 id = "acacia::bloom"
@@ -94,7 +94,7 @@ fn additive_replaces_present_feature_in_place_with_authored_config() {
     // authored disable is valid; the merge must replace it in place.
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 
 [[features]]
 id = "acacia::shadow"
@@ -126,7 +126,7 @@ fn additive_replacement_does_not_cross_plugin_only_feature() {
 
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 
 [[features]]
 id = "acacia::deferred_lighting"
@@ -151,7 +151,7 @@ fn additive_unknown_feature_id_is_loud_error() {
 
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 
 [[features]]
 id = "acacia::not_a_real_feature"
@@ -170,7 +170,7 @@ fn additive_inserts_volumetric_after_opaque_before_sky() {
 
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 
 [[features]]
 id = "acacia::volumetric"
@@ -196,7 +196,7 @@ fn additive_inserts_advanced_features_in_canonical_order() {
     // pre-tonemap slot and exercises the identical canonical-order insertion.
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 
 [[features]]
 id = "acacia::depth_copy"
@@ -232,7 +232,7 @@ fn additive_matching_deferred_path_is_accepted() {
 
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 "#,
     );
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");

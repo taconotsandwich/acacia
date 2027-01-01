@@ -44,16 +44,16 @@ impl std::fmt::Display for PipelineSlot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum RenderingPath {
-    Forward = 0,
-    ForwardPlus = 1,
     /// The path a renderer that names none draws with: the one the plugins
     /// build.
     #[default]
-    Deferred = 2,
+    Deferred = 0,
+    Forward = 1,
+    ForwardPlus = 2,
 }
 
-/// A set of [`RenderingPath`]s.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A set of [`RenderingPath`]s, empty by default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RenderingPaths(u8);
 
 impl RenderingPaths {

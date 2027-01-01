@@ -121,7 +121,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             "AcaciaRenderer3DAsset",
             // A new renderer draws deferred, as a project without one does:
             // the managed `RenderingPath.Deferred`.
-            vec![defaulted("rendering_path", FieldType::I32, toml::Value::Integer(2))],
+            vec![defaulted("rendering_path", FieldType::I32, toml::Value::Integer(0))],
         )),
         "AcaciaRenderer2DAsset" => Some(renderer_schema(
             type_header,
@@ -213,7 +213,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             type_header,
             "AcaciaTemporalAntiAliasingFeatureAsset",
             vec![
-                defaulted("quality", FieldType::I32, toml::Value::Integer(1)),
+                defaulted("quality", FieldType::I32, toml::Value::Integer(0)),
                 defaulted("sharpness", FieldType::F32, toml::Value::Float(0.0)),
                 defaulted("current_frame_weight", FieldType::F32, toml::Value::Float(0.1)),
                 defaulted("anti_flicker", FieldType::F32, toml::Value::Float(0.5)),

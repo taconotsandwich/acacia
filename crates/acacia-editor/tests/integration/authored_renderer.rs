@@ -20,5 +20,5 @@ fn editor_default_3d_renderer_document_compiles() {
     })
     .expect("editor-authored default renderer compiles");
 
-    assert_eq!(config.rendering_path, Some(2));
+    assert_eq!(config.rendering_path, Some(0));
 }

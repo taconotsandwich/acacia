@@ -111,8 +111,7 @@ fn create_data_asset_seeds_the_defaults_of_a_built_in_engine_type() {
 
     let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
     assert!(body.starts_with("type = \"acacia.render.renderer3d\"\n"));
-    // The engine's default path, deferred, rather than the zero, forward.
-    assert!(body.contains("rendering_path = 2\n"));
+    assert!(body.contains("rendering_path = 0\n"));
 }
 
 #[test]

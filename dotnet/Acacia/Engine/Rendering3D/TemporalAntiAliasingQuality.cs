@@ -7,12 +7,12 @@ namespace Acacia.Engine.Rendering3D;
 /// </summary>
 public enum TemporalAntiAliasingQuality
 {
-    /// <summary>One bilinear history tap, clamped to the colours around the pixel.</summary>
-    Low,
-
     /// <summary>A bicubic history, clamped to the colours around the pixel.</summary>
-    Medium,
+    Medium = 0,
+
+    /// <summary>One bilinear history tap, clamped to the colours around the pixel.</summary>
+    Low = 1,
 
     /// <summary>A bicubic history, clipped to the spread of the colours around the pixel.</summary>
-    High,
+    High = 2,
 }

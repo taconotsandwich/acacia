@@ -3,9 +3,6 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>Controls how a mesh renderer participates in shadow-map and scene passes.</summary>
 public enum ShadowCastingMode : byte
 {
-    /// <summary>Draws in scene passes only and casts no shadows.</summary>
-    Off = 0,
-
     /// <summary>
     /// Draws in scene passes and casts shadows with front-face culling on single-sided materials, so
     /// back faces write shadow depth. A single-sided surface with a single-sided material whose front
@@ -13,7 +10,10 @@ public enum ShadowCastingMode : byte
     /// shadow casters. A double-sided material disables shadow culling and casts from both sides, as
     /// <see cref="TwoSided"/> does.
     /// </summary>
-    On = 1,
+    On = 0,
+
+    /// <summary>Draws in scene passes only and casts no shadows.</summary>
+    Off = 1,
 
     /// <summary>
     /// Draws in scene passes and casts shadows with face culling disabled so both front and back faces

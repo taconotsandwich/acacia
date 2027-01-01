@@ -344,7 +344,7 @@ fn renderer_asset_uses_builtin_engine_schema_without_script_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/rendering/default_renderer.acaciadata",
-        "type = \"acacia.render.renderer3d\"\nrendering_path = 2\nfeature_assets = []\n",
+        "type = \"acacia.render.renderer3d\"\nrendering_path = 0\nfeature_assets = []\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
 

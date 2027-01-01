@@ -59,7 +59,7 @@ generate_ffi = true
 rust_module = "rendering3d"
 public = true
 skip_csharp = true
-variants = ["Off", "On", "TwoSided", "ShadowsOnly"]
+variants = ["On", "Off", "TwoSided", "ShadowsOnly"]
 
 [[types]]
 name = "InstancedMeshRenderer"

@@ -230,9 +230,9 @@ public partial class ProjectSettingsTests
     }
 
     [Theory]
-    [InlineData(RenderingPath.Forward, 0)]
-    [InlineData(RenderingPath.ForwardPlus, 1)]
-    [InlineData(RenderingPath.Deferred, 2)]
+    [InlineData(RenderingPath.Deferred, 0)]
+    [InlineData(RenderingPath.Forward, 1)]
+    [InlineData(RenderingPath.ForwardPlus, 2)]
     public void AcaciaRenderer3DAsset_PipelineConfigPayloadEmitsRenderingPath(RenderingPath path, int expected)
     {
         var s = new AcaciaRenderer3DAsset { RenderingPath = path };

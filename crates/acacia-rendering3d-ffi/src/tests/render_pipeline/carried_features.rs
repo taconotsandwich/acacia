@@ -31,7 +31,7 @@ const PLUGIN_BASELINE: [&str; 21] = [
 
 /// A deferred renderer naming every builtin feature of `PLUGIN_BASELINE`.
 const BUILTIN_RENDERER: &[u8] = br#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 
 [[features]]
 id = "acacia::shadow"
