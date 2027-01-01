@@ -34,7 +34,12 @@ public sealed class SaveSlotStoreTests : IDisposable
             SaveSystem.WriteAsync(
                 "slot_1",
                 new SlotSave { level = "forest" },
-                new SaveMetadata { Custom = { ["chapter"] = "2" }, Thumbnail = thumbnail },
+                new SaveMetadata
+                {
+                    Custom = { ["chapter"] = "2" },
+                    PlaytimeSeconds = 90_000_000.125,
+                    Thumbnail = thumbnail,
+                },
                 TestToken
             )
         );
@@ -53,12 +58,13 @@ public sealed class SaveSlotStoreTests : IDisposable
         Assert.True(readingOrDefault.IsCompletedSuccessfully);
         Assert.True(checking.IsCompletedSuccessfully);
         Assert.True(listing.IsCompletedSuccessfully);
-        Assert.Equal((true, "forest", 0), (read?.Exists, read?.Data?.level, read?.DataVersion));
+        Assert.Equal(("forest", 0), (read?.Data.level, read?.DataVersion));
         Assert.Equal(string.Empty, readOrDefault?.level);
         Assert.True(exists);
         SaveSlotInfo slot = Assert.Single(slots!);
         Assert.Equal(("slot_1", 0), (slot.Name, slot.DataVersion));
         Assert.Equal("2", slot.CustomMetadata["chapter"]);
+        Assert.Equal(90_000_000.125, slot.PlaytimeSeconds);
         Assert.Equal((1, 2), (slot.Thumbnail?.Width, slot.Thumbnail?.Height));
         Assert.Equal(thumbnail.Pixels.ToArray(), slot.Thumbnail?.Pixels.ToArray());
     }
@@ -89,7 +95,8 @@ public sealed class SaveSlotStoreTests : IDisposable
         Task written = Await(SaveSystem.WriteAsync("slot_0", new SlotSave(), null, TestToken));
         store.FinishFrame();
 
-        var error = Assert.IsType<InvalidOperationException>(written.Exception?.InnerException);
+        var error = Assert.IsType<PersistenceException>(written.Exception?.InnerException);
+        Assert.Equal(PersistenceError.IO, error.Error);
         Assert.Contains("the fixture backend refuses writes", error.Message);
     }
 
@@ -103,7 +110,8 @@ public sealed class SaveSlotStoreTests : IDisposable
         Task reading = Run(async () => _ = await SaveSystem.ReadAsync<SlotSave>("Slot 9", TestToken));
         store.FinishFrame();
 
-        var error = Assert.IsType<InvalidOperationException>(reading.Exception?.InnerException);
+        var error = Assert.IsType<PersistenceException>(reading.Exception?.InnerException);
+        Assert.Equal(PersistenceError.InvalidSlotName, error.Error);
         Assert.Contains("invalid save slot name 'Slot 9'", error.Message);
     }
 
@@ -116,12 +124,13 @@ public sealed class SaveSlotStoreTests : IDisposable
         foreach (string slot in new[] { "a", "b", "c", "d" })
             SaveSystem.Write(slot, new SlotSave { level = slot });
 
-        var error = Assert.Throws<InvalidOperationException>(() => SaveSystem.Write("e", new SlotSave()));
+        var error = Assert.Throws<PersistenceException>(() => SaveSystem.Write("e", new SlotSave()));
+        Assert.Equal(PersistenceError.SlotLimitReached, error.Error);
         SaveSystem.Write("a", new SlotSave { level = "again" });
 
         Assert.Contains("the store already keeps its 4 save slots", error.Message);
         Assert.Equal(new[] { "a", "b", "c", "d" }, SaveSystem.ListSlots().Select(slot => slot.Name));
-        Assert.Equal("again", SaveSystem.Read<SlotSave>("a").Data?.level);
+        Assert.Equal("again", SaveSystem.Read<SlotSave>("a")?.Data.level);
     }
 
     [Fact]
@@ -134,8 +143,8 @@ public sealed class SaveSlotStoreTests : IDisposable
 
         SaveSystem.Write("versioned", new VersionedSlotSave { score = 7 });
 
-        SaveReadResult<VersionedSlotSave> read = SaveSystem.Read<VersionedSlotSave>("versioned");
-        Assert.Equal((7, 2), (read.Data?.score, read.DataVersion));
+        SaveReadResult<VersionedSlotSave>? read = SaveSystem.Read<VersionedSlotSave>("versioned");
+        Assert.Equal((7, 2), (read?.Data.score, read?.DataVersion));
         Assert.Equal(2, Assert.Single(SaveSystem.ListSlots()).DataVersion);
     }
 
@@ -149,14 +158,16 @@ public sealed class SaveSlotStoreTests : IDisposable
         SaveSystem.Register<Hero>();
         SaveSystem.Write("hero", new HeroV1 { hp = 30 });
 
-        SaveReadResult<Hero> read = SaveSystem.Read<Hero>("hero");
-        Assert.Equal((30, 1), (read.Data?.health, read.DataVersion));
-        Assert.Equal(new[] { "upgrade from 1", "after load" }, read.Data!.hooks);
+        SaveReadResult<Hero>? read = SaveSystem.Read<Hero>("hero");
+        Assert.NotNull(read);
+        Assert.Equal((30, 1), (read.Data.health, read.DataVersion));
+        Assert.Equal(new[] { "upgrade from 1", "after load" }, read.Data.hooks);
 
         SaveSystem.Write("hero", read.Data);
-        SaveReadResult<Hero> reread = SaveSystem.Read<Hero>("hero");
-        Assert.Equal((30, 2), (reread.Data?.health, reread.DataVersion));
-        Assert.Equal(new[] { "upgrade from 2", "after load" }, reread.Data!.hooks);
+        SaveReadResult<Hero>? reread = SaveSystem.Read<Hero>("hero");
+        Assert.NotNull(reread);
+        Assert.Equal((30, 2), (reread.Data.health, reread.DataVersion));
+        Assert.Equal(new[] { "upgrade from 2", "after load" }, reread.Data.hooks);
     }
 
     [Fact]
@@ -175,7 +186,7 @@ public sealed class SaveSlotStoreTests : IDisposable
             {
                 SaveSystem.Write("slot_1", new SlotSave { level = "cave" });
                 existed = SaveSystem.Exists("slot_1");
-                readBack = SaveSystem.Read<SlotSave>("slot_1").Data?.level;
+                readBack = SaveSystem.Read<SlotSave>("slot_1")?.Data.level;
             }
             catch (Exception ex)
             {
@@ -187,7 +198,8 @@ public sealed class SaveSlotStoreTests : IDisposable
 
         Assert.Null(failure);
         Assert.Equal((true, "cave"), (existed, readBack));
-        Assert.Equal("cave", SaveSystem.Read<SlotSave>("slot_1").Data?.level);
+        Assert.Equal("cave", SaveSystem.Read<SlotSave>("slot_1")?.Data.level);
+        Assert.Null(SaveSystem.Read<SlotSave>("slot_2"));
     }
 
     [Fact]
@@ -213,7 +225,7 @@ public sealed class SaveSlotStoreTests : IDisposable
             });
             reading = Run(async () =>
             {
-                readBack = (await SaveSystem.ReadAsync<SlotSave>("slot_3", token)).Data?.level;
+                readBack = (await SaveSystem.ReadAsync<SlotSave>("slot_3", token))?.Data.level;
                 readResumedOn = Environment.CurrentManagedThreadId;
             });
         });
@@ -236,10 +248,11 @@ public sealed class SaveSlotStoreTests : IDisposable
         if (!NativePersistenceStore.IsAvailable)
             return;
 
-        var error = Assert.Throws<InvalidOperationException>(() =>
+        var error = Assert.Throws<PersistenceException>(() =>
             SaveSystem.WriteAsync("slot_0", new SlotSave(), null, TestToken)
         );
 
+        Assert.Equal(PersistenceError.Unavailable, error.Error);
         Assert.StartsWith("Failed to start async save slot write", error.Message);
     }
 
@@ -281,7 +294,7 @@ public sealed class SaveSlotStoreTests : IDisposable
 
         Assert.False(resumed);
         Assert.False(written.IsCompleted);
-        Assert.Equal("keep", SaveSystem.Read<SlotSave>("slot_2").Data?.level);
+        Assert.Equal("keep", SaveSystem.Read<SlotSave>("slot_2")?.Data.level);
     }
 
     [Fact]
@@ -308,7 +321,7 @@ public sealed class SaveSlotStoreTests : IDisposable
         Assert.Equal(1, made);
 
         store.FinishFrame();
-        Assert.Equal("auto 1", SaveSystem.Read<SlotSave>("autosave").Data?.level);
+        Assert.Equal("auto 1", SaveSystem.Read<SlotSave>("autosave")?.Data.level);
         SaveSystem.TickAutoSave(0.5f);
         Assert.Equal(1, made);
         SaveSystem.TickAutoSave(0.5f);

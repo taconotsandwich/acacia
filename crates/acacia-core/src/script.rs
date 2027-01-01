@@ -25,6 +25,7 @@ pub use crate::Geometry3D;
 pub use crate::NodePose2D;
 pub use crate::NodePose3D;
 pub use crate::Noise;
+pub use crate::OptionsChangedHandle;
 pub use crate::OrientedBox;
 pub use crate::PersistenceError;
 pub use crate::PhysicsEventPhase;

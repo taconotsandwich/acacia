@@ -1,72 +1,46 @@
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Persistence;
 
+/// <summary>
+/// The stored options of the game, one value for each <see cref="OptionsAttribute"/> type, shared
+/// with Rust scripts. <see cref="Get{T}"/> hands out the caller's own copy, and only
+/// <see cref="Save{T}"/> and the resets change what is stored.
+/// </summary>
 public static class Options
 {
-    private static readonly object RefreshersGate = new();
-    private static readonly Dictionary<ulong, Action> Refreshers = new();
+    private static readonly object ListenersGate = new();
+    private static readonly List<Listener> Listeners = new();
+    private static ulong _nextHandle;
 
+    /// <summary>
+    /// The caller's own copy of the stored options, or a new T when none are stored. A change to it
+    /// reaches the store only through <see cref="Save{T}"/>.
+    /// </summary>
     public static T Get<T>()
         where T : class, new()
     {
-        ulong typeId = PersistenceRegistry.GetOptionsTypeId<T>();
-
-        lock (OptionsSlot<T>.Gate)
-        {
-            if (OptionsSlot<T>.Instance is not null)
-                return OptionsSlot<T>.Instance;
-
-            // A type never saved reads as a new T, and nothing is stored until a save.
-            _ = TryLoad(typeId, out T loaded);
-            OptionsSlot<T>.Instance = loaded;
-            return loaded;
-        }
+        return Load<T>(PersistenceRegistry.GetOptionsTypeId<T>());
     }
 
     /// <summary>
-    /// Save the instance <see cref="Get{T}"/> returns. Reads see it at once; the awaitable finishes
-    /// once the write that carries it reaches storage, and throws if that write fails. A save that
-    /// cannot start throws here.
+    /// Save <paramref name="options"/> in place of the stored ones. Reads see it at once; the
+    /// awaitable finishes once the write that carries it reaches storage, and throws if that write
+    /// fails. A save that cannot start throws here.
     /// </summary>
-    public static AcaciaAwaitable Save<T>()
+    public static AcaciaAwaitable Save<T>(T options)
         where T : class, new()
     {
-        ulong typeId = PersistenceRegistry.GetOptionsTypeId<T>();
-
-        T instance;
-        NativeSaveOperation write;
-        OptionsChangedHandler<T>? changed;
-        lock (OptionsSlot<T>.Gate)
-        {
-            instance = Get<T>();
-            write = SaveCore(typeId, instance);
-            changed = OptionsSlot<T>.Changed;
-        }
-
-        changed?.Invoke(instance);
-        return write.Awaitable(CancellationToken.None);
+        ArgumentNullException.ThrowIfNull(options);
+        return SaveCore(PersistenceRegistry.GetOptionsTypeId<T>(), options).Awaitable(CancellationToken.None);
     }
 
     /// <summary>Save a new T in place of the stored options, finishing as <see cref="Save{T}"/> does.</summary>
     public static AcaciaAwaitable Reset<T>()
         where T : class, new()
     {
-        ulong typeId = PersistenceRegistry.GetOptionsTypeId<T>();
-
-        T defaults;
-        NativeSaveOperation write;
-        OptionsChangedHandler<T>? changed;
-        lock (OptionsSlot<T>.Gate)
-        {
-            defaults = new T();
-            write = SaveCore(typeId, defaults);
-            OptionsSlot<T>.Instance = defaults;
-            changed = OptionsSlot<T>.Changed;
-        }
-
-        changed?.Invoke(defaults);
-        return write.Awaitable(CancellationToken.None);
+        return Save(new T());
     }
 
     /// <summary>
@@ -77,39 +51,38 @@ public static class Options
         where T : class, new()
     {
         global::Acacia.Engine.RuntimeReferenceGuards.RequireName(fieldName, nameof(fieldName));
+        T options = Get<T>();
+        ResetField(options, fieldName);
+        return Save(options);
+    }
+
+    /// <summary>
+    /// Subscribe to the saves of <typeparamref name="T"/>, by C# or Rust, resets among them.
+    /// <paramref name="handler"/> runs on the script thread in the frame after a save, once for all
+    /// the saves of T in one frame, with its own copy of the options as they are when it runs. Keep
+    /// the handle to unsubscribe.
+    /// </summary>
+    public static OptionsChangedHandle OnChanged<T>(OptionsChangedHandler<T> handler)
+        where T : class, new()
+    {
+        ArgumentNullException.ThrowIfNull(handler);
         ulong typeId = PersistenceRegistry.GetOptionsTypeId<T>();
-
-        T instance;
-        NativeSaveOperation write;
-        OptionsChangedHandler<T>? changed;
-        lock (OptionsSlot<T>.Gate)
+        lock (ListenersGate)
         {
-            instance = Get<T>();
-            ResetField(instance, fieldName);
-            write = SaveCore(typeId, instance);
-            changed = OptionsSlot<T>.Changed;
+            var handle = new OptionsChangedHandle(++_nextHandle);
+            Listeners.Add(new Listener(handle, typeId, () => handler(Load<T>(typeId))));
+            return handle;
         }
-
-        changed?.Invoke(instance);
-        return write.Awaitable(CancellationToken.None);
     }
 
-    public static void OnChanged<T>(OptionsChangedHandler<T> handler)
-        where T : class, new()
+    /// <summary>
+    /// Remove the subscription <see cref="OnChanged{T}"/> returned <paramref name="handle"/> for, and
+    /// say whether it was still there. Its handler does not run any more.
+    /// </summary>
+    public static bool RemoveOnChanged(OptionsChangedHandle handle)
     {
-        ArgumentNullException.ThrowIfNull(handler);
-        _ = PersistenceRegistry.GetOptionsTypeId<T>();
-        lock (OptionsSlot<T>.Gate)
-            OptionsSlot<T>.Changed += handler;
-    }
-
-    public static void RemoveOnChanged<T>(OptionsChangedHandler<T> handler)
-        where T : class, new()
-    {
-        ArgumentNullException.ThrowIfNull(handler);
-        _ = PersistenceRegistry.GetOptionsTypeId<T>();
-        lock (OptionsSlot<T>.Gate)
-            OptionsSlot<T>.Changed -= handler;
+        lock (ListenersGate)
+            return Listeners.RemoveAll(listener => listener.Handle == handle) != 0;
     }
 
     internal static ulong TypeId<T>()
@@ -124,7 +97,10 @@ public static class Options
     {
         Dictionary<string, object> defaults = TreeSerializer.WriteTable(new T());
         if (!defaults.TryGetValue(fieldName, out object? value))
-            throw new MissingMemberException(typeof(T).FullName, fieldName);
+            throw new PersistenceException(
+                PersistenceError.InvalidArgument,
+                $"{typeof(T).FullName} stores no field '{fieldName}'."
+            );
         var field = new Dictionary<string, object>(StringComparer.Ordinal) { [fieldName] = value };
         // The current version, so an upgrade does not take the one field for an older tree.
         if (defaults.TryGetValue(TreeWriter.VersionKey, out object? version))
@@ -132,183 +108,101 @@ public static class Options
         TreeSerializer.ReadInto(ref instance, field, TreeLoadMode.Strict);
     }
 
-    internal static void RegisterChangeRefresher<T>(ulong typeId)
-        where T : class, new()
+    /// <summary>Drop the subscriptions to the options type <paramref name="typeId"/> names, for leaving Play.</summary>
+    internal static void ClearListeners(ulong typeId)
     {
-        lock (RefreshersGate)
-            Refreshers[typeId] = () => RefreshFromNative<T>(typeId);
+        lock (ListenersGate)
+            Listeners.RemoveAll(listener => listener.TypeId == typeId);
     }
 
-    internal static void TrackTypeForPlayExit<T>(ulong typeId)
-        where T : class, new()
+    /// <summary>
+    /// Run the handlers of every type saved since the last call. The engine calls it once a frame on
+    /// the script thread, before the frame's scripts. A save a handler makes runs the handlers in the
+    /// next call, and a handler that is removed does not run any more.
+    /// </summary>
+    internal static void DispatchChanges()
     {
-        PersistenceRegistry.RegisterGameplayReset(() => ClearForPlayExit<T>(typeId));
-    }
-
-    internal static unsafe void PollChanges()
-    {
-        lock (RefreshersGate)
+        foreach (ulong typeId in DrainChanges())
         {
-            if (Refreshers.Count == 0)
-                return;
-        }
-
-        const int inlineCapacity = 16;
-        ulong* inlineIds = stackalloc ulong[inlineCapacity];
-        uint count = 0;
-        StatusCode status = global::Acacia.Engine.NativeMethods.acacia_options_poll_changes(
-            (nint)inlineIds,
-            inlineCapacity,
-            (nint)(&count)
-        );
-
-        if (status == StatusCode.MissingRequiredComponent || status == StatusCode.InternalError)
-        {
-            global::Acacia.Engine.NativeMethods.acacia_error_clear();
-            return;
-        }
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                global::Acacia.Engine.NativeErrors.Describe("Failed to poll options changes", status)
-            );
-
-        if (count == 0)
-            return;
-
-        ulong[] drained;
-        if (count <= inlineCapacity)
-        {
-            drained = new ulong[count];
-            for (int i = 0; i < drained.Length; i++)
-                drained[i] = inlineIds[i];
-        }
-        else
-        {
-            while (true)
+            Listener[] listeners;
+            lock (ListenersGate)
+                listeners = Listeners.Where(listener => listener.TypeId == typeId).ToArray();
+            foreach (Listener listener in listeners)
             {
-                drained = new ulong[checked((int)count)];
-                uint capacity = checked((uint)drained.Length);
-                fixed (ulong* ptr = drained)
+                lock (ListenersGate)
                 {
-                    status = global::Acacia.Engine.NativeMethods.acacia_options_poll_changes(
-                        (nint)ptr,
-                        capacity,
-                        (nint)(&count)
-                    );
+                    if (!Listeners.Contains(listener))
+                        continue;
                 }
-                if (status == StatusCode.MissingRequiredComponent || status == StatusCode.InternalError)
+                try
                 {
-                    global::Acacia.Engine.NativeMethods.acacia_error_clear();
-                    return;
+                    listener.Invoke();
                 }
-                if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(
-                        global::Acacia.Engine.NativeErrors.Describe("Failed to poll options changes", status)
-                    );
-                if (count <= capacity)
+                catch (Exception error) when (!ScriptBridge.IsDispatchFatal(error))
                 {
-                    if (count < drained.Length)
-                        Array.Resize(ref drained, checked((int)count));
-                    break;
+                    Console.Error.WriteLine($"[Acacia.Persistence] An options handler failed: {error}");
                 }
             }
         }
-
-        foreach (ulong typeId in drained)
-        {
-            Action? refresher;
-            lock (RefreshersGate)
-                Refreshers.TryGetValue(typeId, out refresher);
-            refresher?.Invoke();
-        }
     }
 
-    private static void RefreshFromNative<T>(ulong typeId)
-        where T : class, new()
+    private static unsafe ReadOnlySpan<ulong> DrainChanges()
     {
-        T? loaded = null;
-        OptionsChangedHandler<T>? changed = null;
-        lock (OptionsSlot<T>.Gate)
-        {
-            if (OptionsSlot<T>.Instance is null && OptionsSlot<T>.Changed is null)
-                return;
-
-            if (!TryLoad(typeId, out T fresh))
-                return;
-
-            OptionsSlot<T>.Instance = fresh;
-            loaded = fresh;
-            changed = OptionsSlot<T>.Changed;
-        }
-
-        if (loaded is not null)
-            changed?.Invoke(loaded);
-    }
-
-    private static void ClearForPlayExit<T>(ulong typeId)
-        where T : class, new()
-    {
-        lock (RefreshersGate)
-            Refreshers.Remove(typeId);
-        lock (OptionsSlot<T>.Gate)
-        {
-            OptionsSlot<T>.Instance = null;
-            OptionsSlot<T>.Changed = null;
-        }
-    }
-
-    private static unsafe bool TryLoad<T>(ulong typeId, out T options)
-        where T : class, new()
-    {
-        uint required = 0;
-        StatusCode status = global::Acacia.Engine.NativeMethods.acacia_options_load(
-            typeId,
-            IntPtr.Zero,
-            0,
-            (IntPtr)(&required)
-        );
-
-        if (status == StatusCode.ComponentNotFound)
-        {
-            global::Acacia.Engine.NativeMethods.acacia_error_clear();
-            options = new T();
-            return false;
-        }
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                global::Acacia.Engine.NativeErrors.Describe("Failed to query options size", status)
-            );
-
+        var pending = new ulong[4];
         while (true)
         {
-            var bytes = new byte[required];
-            fixed (byte* ptr = bytes)
+            uint count = 0;
+            StatusCode status;
+            fixed (ulong* ids = pending)
+                status = NativeMethods.acacia_options_poll_changes((nint)ids, (uint)pending.Length, (nint)(&count));
+            if (status == StatusCode.MissingRequiredComponent)
             {
-                status = global::Acacia.Engine.NativeMethods.acacia_options_load(
-                    typeId,
-                    bytes.Length == 0 ? IntPtr.Zero : (IntPtr)ptr,
-                    required,
-                    (IntPtr)(&required)
-                );
-            }
-
-            if (status == StatusCode.ComponentNotFound)
-            {
-                global::Acacia.Engine.NativeMethods.acacia_error_clear();
-                options = new T();
-                return false;
+                NativeMethods.acacia_error_clear();
+                return default;
             }
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    global::Acacia.Engine.NativeErrors.Describe("Failed to load options", status)
-                );
+                throw PersistenceException.Failure("Failed to poll options changes", status);
+            if (count <= pending.Length)
+                return pending.AsSpan(0, (int)count);
+            pending = new ulong[checked((int)count)];
+        }
+    }
 
-            if (required <= bytes.Length)
+    private static unsafe T Load<T>(ulong typeId)
+        where T : class, new()
+    {
+        var bytes = Array.Empty<byte>();
+        while (true)
+        {
+            uint required = 0;
+            StatusCode status;
+            fixed (byte* data = bytes)
+                status = NativeMethods.acacia_options_load(
+                    typeId,
+                    (IntPtr)data,
+                    (uint)bytes.Length,
+                    (IntPtr)(&required)
+                );
+            if (status == StatusCode.ComponentNotFound)
             {
-                if (required < bytes.Length)
-                    Array.Resize(ref bytes, checked((int)required));
-                options = TreeSerializer.Read<T>(bytes, TreeLoadMode.Strict);
-                return true;
+                // A type never saved reads as a new T, and nothing is stored until a save.
+                NativeMethods.acacia_error_clear();
+                return new T();
+            }
+            if (status != StatusCode.Ok)
+                throw PersistenceException.Failure("Failed to load options", status);
+            if (required > bytes.Length)
+            {
+                bytes = new byte[checked((int)required)];
+                continue;
+            }
+            try
+            {
+                return TreeSerializer.Read<T>(bytes.AsSpan(0, (int)required), TreeLoadMode.Strict);
+            }
+            catch (TreeValueException error)
+            {
+                throw PersistenceException.Serialization(error);
             }
         }
     }
@@ -316,23 +210,21 @@ public static class Options
     private static unsafe NativeSaveOperation SaveCore<T>(ulong typeId, T options)
         where T : class, new()
     {
-        byte[] encoded = TreeSerializer.Write(options);
+        byte[] encoded;
+        try
+        {
+            encoded = TreeSerializer.Write(options);
+        }
+        catch (TreeValueException error)
+        {
+            throw PersistenceException.Serialization(error);
+        }
         fixed (byte* dataPtr = encoded)
         {
-            ulong write = global::Acacia.Engine.NativeMethods.acacia_options_save(
-                typeId,
-                encoded.Length == 0 ? IntPtr.Zero : (IntPtr)dataPtr,
-                (uint)encoded.Length
-            );
+            ulong write = NativeMethods.acacia_options_save(typeId, (IntPtr)dataPtr, (uint)encoded.Length);
             return NativeSaveOperation.Track(write, "Failed to save options");
         }
     }
 
-    private static class OptionsSlot<T>
-        where T : class, new()
-    {
-        internal static readonly object Gate = new();
-        internal static T? Instance;
-        internal static OptionsChangedHandler<T>? Changed;
-    }
+    private sealed record Listener(OptionsChangedHandle Handle, ulong TypeId, Action Invoke);
 }

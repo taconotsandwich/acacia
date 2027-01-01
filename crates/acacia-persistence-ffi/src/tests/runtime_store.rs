@@ -171,7 +171,7 @@ fn blocking_saves_and_options_reach_the_set_store_from_a_thread_with_no_world() 
         let mut changed = 0_u32;
         // SAFETY: `out_type_ids` is null with capacity 0 to query the count.
         let status = unsafe { acacia_options_poll_changes(std::ptr::null_mut(), 0, Out::from(&mut changed)) };
-        assert_eq!((status, changed), (StatusCode::Ok, 0));
+        assert_eq!((status, changed), (StatusCode::Ok, 1));
         flush_store();
         assert_eq!(take_result(write), (StatusCode::Ok, Vec::new(), 0));
     });

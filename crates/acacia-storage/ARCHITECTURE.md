@@ -12,10 +12,10 @@ Package: `acacia-persistence`. Zone: runtime.
   (`ACOP`) and their binary encodings, keyed into a backend as one
   `saves/<name>.bin` file per named slot and one `options.bin`.
 - Owns the backends: the file system, browser `localStorage` on wasm32,
-  a console SDK seam, and a protecting wrapper over any of them.
-- Provides typed value-tree save and options operations via `acacia-tree`,
-  alongside raw byte operations for the C ABI and script seam, synchronous
-  options change notifications, and `PersistenceRegistry`.
+  a console SDK seam, and a protecting wrapper.
+- Provides typed save and options operations via `acacia-tree`, raw byte
+  ones for the C ABI and script seam, options change notifications, and
+  `PersistenceRegistry`.
 - Installs nothing in a world. `acacia-runtime` builds `SaveSystem`,
   `Options`, and `PersistenceRegistry` from the project's persistence
   settings and inserts them as resources.
@@ -27,7 +27,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` (typed, raw, async, and auto-save slot ops), re-exported `acacia-core` persistence types, key validation, shared magic and end checks |
 | `saves` | Slot keys, the save document codec with its data version and thumbnail, slot listing and the slot limit; `SaveDocument`, `SavePayload`, `SaveThumbnail` and `SaveSlotInfo` come from `acacia-core` |
 | `worker` | `Worker`: one store's `acacia-persistence` thread, started by the first async operation, that runs the store's async operations and completes their `SaveTask<T>` handles; where the thread cannot start each runs on the caller, and on wasm32 they wait in the queue until `flush` runs them on its caller. `Outcome` hands a result to one task, or a copy to each of many |
-| `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, read once into a cache and written behind it on the store's worker, synchronous listeners, and managed change queue |
+| `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, read once into a cache and written behind it on the store's worker, change listeners, and the change queues of Rust and C# |
 | `registry` | `PersistenceRegistry`: registered options and save `PersistenceTypeSchema` catalog |
 | `backend_fs` | `FilesystemBackend`: one file per key under a root; `for_app` picks the platform data directory |
 | `backend_local_storage` | `LocalStorageBackend` (wasm32) and `browser_storage_prefix`: base64 values under an `acacia:<app>:` key namespace |
@@ -48,8 +48,8 @@ Package: `acacia-persistence`. Zone: runtime.
   older save. `flush` waits for the async operations started before it.
 - `Options`: the store's options, a `Clone + Resource` that
   `SaveSystem::options` hands out; every clone shares one cache, the
-  unwritten saves, synchronous change listeners, and the managed
-  change-notification queue. `save`, `reset` and `reset_field` return the
+  unwritten saves, the change listeners, and the change queues of Rust
+  and C#. `save`, `reset` and `reset_field` return the
   `SaveTask<()>` of the write that carries them.
 - `PersistenceRegistry`: a `Clone + Resource` holding sorted
   `PersistenceTypeSchema` records for options and save types.
@@ -83,8 +83,10 @@ Package: `acacia-persistence`. Zone: runtime.
    the backend holds it then, so types another process saved stay as it
    left them. A failed write fails every save it carries, keeps them
    unwritten for the next write, and counts once in `take_failed_writes`.
-   Listeners are cloned and invoked after all locks are released so
-   re-entrant calls cannot deadlock.
+   Each save, from Rust or C#, queues its type in both change queues.
+   `dispatch_changes` runs a listener once for a queued type with the
+   options as they are then, with no lock held, so a listener may save or
+   unsubscribe; a save it makes waits for the next call.
 5. `ProtectedBackend` frames each value with a magic tag, flags, a 12-byte
    nonce and the payload, AES-256-GCM encrypted and HMAC-SHA256 tagged as
    configured. A frame whose flags ask for a protection the reader is not

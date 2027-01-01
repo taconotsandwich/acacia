@@ -71,7 +71,7 @@ fn a_payload_refuses_a_negative_version_and_bad_metadata() {
             "a save data version must not be negative, found -1"
         )))
     );
-    for playtime in [-1.0, f32::NAN, f32::INFINITY] {
+    for playtime in [-1.0, f64::NAN, f64::INFINITY] {
         let metadata = SaveMetadata {
             playtime_seconds: Some(playtime),
             ..SaveMetadata::default()
@@ -92,4 +92,35 @@ fn a_payload_refuses_a_negative_version_and_bad_metadata() {
         SavePayload::new(alloc::vec![], 0, Some(&blank)),
         Err(PersistenceError::InvalidArgument(_))
     ));
+}
+
+#[test]
+fn a_slot_lists_what_its_document_holds() {
+    let listed = |timestamp_unix_seconds, playtime: &str| {
+        SaveSlotInfo::from_document(
+            String::from("slot"),
+            SaveDocument {
+                timestamp_unix_seconds,
+                metadata: BTreeMap::from([(String::from("playtime_seconds"), String::from(playtime))]),
+                ..SaveDocument::default()
+            },
+        )
+        .unwrap()
+    };
+    assert_eq!(listed(0, "90000000.125").playtime_seconds, Some(90_000_000.125));
+    for playtime in ["-1", "NaN", "inf", "long"] {
+        assert_eq!(listed(0, playtime).playtime_seconds, None, "{playtime}");
+    }
+    #[cfg(feature = "std")]
+    {
+        let second = core::time::Duration::from_secs(1);
+        assert_eq!(listed(1, "0").timestamp, std::time::UNIX_EPOCH + second);
+        assert_eq!(listed(-1, "0").timestamp, std::time::UNIX_EPOCH - second);
+    }
+}
+
+#[test]
+fn an_unset_storage_status_is_unavailable() {
+    assert!(!SaveStorageStatus::default().is_available());
+    assert!(SaveStorageStatus::available().is_available());
 }

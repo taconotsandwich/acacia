@@ -13,6 +13,7 @@ use crate::Task;
 
 /// Why a persistence operation could not be carried out.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum PersistenceError {
     /// No host installed a persistence seam, so this build cannot reach a store.
     #[error("this build reaches no persistence store")]
@@ -68,6 +69,29 @@ pub enum PersistenceError {
     /// The store's worker panicked while running the operation; the panic message.
     #[error("persistence worker panicked: {0}")]
     WorkerPanicked(String),
+}
+
+impl PersistenceError {
+    /// The byte this error crosses the C ABI as: the value its twin has in C#
+    /// `PersistenceError`. A variant keeps its byte for good, and a variant
+    /// added to the enum takes the next one.
+    pub(crate) fn code(&self) -> u8 {
+        match self {
+            Self::Unavailable => 0,
+            Self::NotConfigured => 1,
+            Self::IO(_) => 2,
+            Self::InvalidKey(_) => 3,
+            Self::InvalidSlotName(_) => 4,
+            Self::SlotLimitReached { .. } => 5,
+            Self::InvalidData(_) => 6,
+            Self::InvalidArgument(_) => 7,
+            Self::Serialization { .. } => 8,
+            Self::NotRegistered(_) => 9,
+            Self::ProtectionUnsupported => 10,
+            Self::FlushTimedOut { .. } => 11,
+            Self::WorkerPanicked(_) => 12,
+        }
+    }
 }
 
 fn format_serialization_error<'a>(path: Option<&'a str>, message: &'a str) -> SerializationDisplay<'a> {
@@ -212,22 +236,58 @@ impl SaveThumbnail {
     }
 }
 
-/// Summary metadata for one occupied save slot.
+/// Summary metadata for one occupied save slot. Only the store builds one.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct SaveSlotInfo {
     /// The slot's name.
     pub name: String,
     /// The version of the save type that wrote the slot.
     pub data_version: i32,
-    /// When the save was written, in seconds since the Unix epoch.
-    pub timestamp: i64,
-    /// The play time recorded with the save, when present.
-    pub playtime_seconds: Option<f32>,
+    /// When the save was written, to the second.
+    #[cfg(feature = "std")]
+    pub timestamp: std::time::SystemTime,
+    /// The play time recorded with the save, in seconds, when present.
+    pub playtime_seconds: Option<f64>,
     /// The thumbnail recorded with the save, when present.
     pub thumbnail: Option<SaveThumbnail>,
     /// The metadata written with the save.
     pub custom_metadata: BTreeMap<String, String>,
 }
+
+impl SaveSlotInfo {
+    /// What the slot named `name` lists of the save `document` it holds.
+    pub(crate) fn from_document(name: String, document: SaveDocument) -> Result<Self, PersistenceError> {
+        Ok(Self {
+            name,
+            data_version: document.data_version,
+            #[cfg(feature = "std")]
+            timestamp: system_time(document.timestamp_unix_seconds)?,
+            playtime_seconds: document
+                .metadata
+                .get(PLAYTIME_KEY)
+                .and_then(|value| value.parse().ok())
+                .filter(|playtime: &f64| playtime.is_finite() && *playtime >= 0.0),
+            thumbnail: document.thumbnail,
+            custom_metadata: document.metadata,
+        })
+    }
+}
+
+/// The time `seconds` after the Unix epoch, or before it when negative.
+#[cfg(feature = "std")]
+fn system_time(seconds: i64) -> Result<std::time::SystemTime, PersistenceError> {
+    let offset = core::time::Duration::from_secs(seconds.unsigned_abs());
+    let time = if seconds < 0 {
+        std::time::UNIX_EPOCH.checked_sub(offset)
+    } else {
+        std::time::UNIX_EPOCH.checked_add(offset)
+    };
+    time.ok_or_else(|| PersistenceError::InvalidData(format!("save timestamp {seconds} is out of range")))
+}
+
+/// The metadata key a save stores its play time under.
+const PLAYTIME_KEY: &str = "playtime_seconds";
 
 /// Validates that a persistence metadata key or field name is not blank,
 /// matching the managed `RequireName` guard.
@@ -241,17 +301,39 @@ pub fn validate_persistence_name(value: &str, what: &str) -> Result<(), Persiste
 /// What a save records beside its value tree: free pairs, plus the play time
 /// and thumbnail a slot listing reads back.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct SaveMetadata {
     /// Free pairs. A key must not be blank.
     pub custom: BTreeMap<String, String>,
     /// The play time, in seconds; stored as `playtime_seconds`, over a custom
     /// pair of that key. Finite and not negative.
-    pub playtime_seconds: Option<f32>,
+    pub playtime_seconds: Option<f64>,
     /// The thumbnail, stored in the slot beside the pairs.
     pub thumbnail: Option<SaveThumbnail>,
 }
 
 impl SaveMetadata {
+    /// This metadata with the free pair `key` and `value`, over one of that key.
+    #[must_use]
+    pub fn with_custom(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.custom.insert(key.into(), value.into());
+        self
+    }
+
+    /// This metadata with the play time `seconds`.
+    #[must_use]
+    pub fn with_playtime_seconds(mut self, seconds: f64) -> Self {
+        self.playtime_seconds = Some(seconds);
+        self
+    }
+
+    /// This metadata with `thumbnail`.
+    #[must_use]
+    pub fn with_thumbnail(mut self, thumbnail: SaveThumbnail) -> Self {
+        self.thumbnail = Some(thumbnail);
+        self
+    }
+
     /// Validate and flatten the pairs and play time into the stored key/value
     /// pairs. The thumbnail is stored apart from them.
     pub fn to_pairs(&self) -> Result<BTreeMap<String, String>, PersistenceError> {
@@ -266,55 +348,43 @@ impl SaveMetadata {
                     "The save play time must be finite and not negative.",
                 )));
             }
-            pairs.insert(String::from("playtime_seconds"), playtime.to_string());
+            pairs.insert(String::from(PLAYTIME_KEY), playtime.to_string());
         }
         Ok(pairs)
     }
 }
 
-/// The outcome of reading a typed save slot.
+/// The save a typed read found in a slot. Only the store builds one.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SaveReadResult<T> {
-    /// Whether the slot held a save.
-    pub exists: bool,
-    /// The decoded save value when `exists` is true.
-    pub data: Option<T>,
-    /// The version of the save type that wrote the slot, before any upgrade,
-    /// when `exists` is true, else `0`.
+    /// The decoded save value.
+    pub data: T,
+    /// The version of the save type that wrote the slot, before any upgrade.
     pub data_version: i32,
 }
 
 impl<T> SaveReadResult<T> {
-    /// An empty save slot result.
-    pub fn missing() -> Self {
-        Self {
-            exists: false,
-            data: None,
-            data_version: 0,
-        }
-    }
-
-    /// A populated save slot result.
-    pub fn found(data: T, data_version: i32) -> Self {
-        Self {
-            exists: true,
-            data: Some(data),
-            data_version,
-        }
+    pub(crate) fn new(data: T, data_version: i32) -> Self {
+        Self { data, data_version }
     }
 }
 
 /// Whether the save storage backend can currently be reached.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+#[repr(u8)]
 pub enum SaveStorageAvailability {
+    /// Storage is not configured or failed its availability check.
+    #[default]
+    Unavailable,
     /// Storage is ready for reads and writes.
     Available,
-    /// Storage is not configured or failed its availability check.
-    Unavailable,
 }
 
 /// Reported availability of save storage.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SaveStorageStatus {
     /// Whether storage is available.
     pub availability: SaveStorageAvailability,
@@ -346,13 +416,15 @@ impl SaveStorageStatus {
 }
 
 /// Configuration for periodic automatic saves of type `T`.
+#[non_exhaustive]
 pub struct AutoSaveConfig<T> {
     /// Save slot written by each auto-save tick.
     pub slot: String,
     /// Seconds between automatic saves (default 300.0).
     pub interval_seconds: f32,
-    /// Produces the save payload on each auto-save tick.
-    pub data_factory: Box<dyn FnMut() -> T + Send + Sync>,
+    /// Produces the save payload on each auto-save tick. Its error fails that
+    /// auto-save, and the next one runs after another interval.
+    pub data_factory: Box<dyn FnMut() -> Result<T, PersistenceError> + Send + Sync>,
     /// Optional metadata factory invoked alongside `data_factory`.
     pub metadata_factory: Option<Box<dyn FnMut() -> Option<SaveMetadata> + Send + Sync>>,
     /// Runs when an auto-save starts, before `data_factory`.
@@ -370,7 +442,10 @@ impl<T> AutoSaveConfig<T> {
     pub const DEFAULT_INTERVAL_SECONDS: f32 = 300.0;
 
     /// Create an auto-save configuration with the default 300-second interval.
-    pub fn new(slot: impl Into<String>, data_factory: impl FnMut() -> T + Send + Sync + 'static) -> Self {
+    pub fn new(
+        slot: impl Into<String>,
+        data_factory: impl FnMut() -> Result<T, PersistenceError> + Send + Sync + 'static,
+    ) -> Self {
         Self {
             slot: slot.into(),
             interval_seconds: Self::DEFAULT_INTERVAL_SECONDS,
@@ -380,6 +455,44 @@ impl<T> AutoSaveConfig<T> {
             on_completed: None,
             on_failed: None,
         }
+    }
+
+    /// This configuration saving every `seconds`.
+    #[must_use]
+    pub fn with_interval_seconds(mut self, seconds: f32) -> Self {
+        self.interval_seconds = seconds;
+        self
+    }
+
+    /// This configuration recording what `factory` returns with each save.
+    #[must_use]
+    pub fn with_metadata_factory(
+        mut self,
+        factory: impl FnMut() -> Option<SaveMetadata> + Send + Sync + 'static,
+    ) -> Self {
+        self.metadata_factory = Some(Box::new(factory));
+        self
+    }
+
+    /// This configuration running `callback` when an auto-save starts.
+    #[must_use]
+    pub fn with_on_started(mut self, callback: impl FnMut() + Send + Sync + 'static) -> Self {
+        self.on_started = Some(Box::new(callback));
+        self
+    }
+
+    /// This configuration running `callback` once an auto-save has written its slot.
+    #[must_use]
+    pub fn with_on_completed(mut self, callback: impl FnMut() + Send + Sync + 'static) -> Self {
+        self.on_completed = Some(Box::new(callback));
+        self
+    }
+
+    /// This configuration running `callback` with the error of a failed auto-save.
+    #[must_use]
+    pub fn with_on_failed(mut self, callback: impl FnMut(&PersistenceError) + Send + Sync + 'static) -> Self {
+        self.on_failed = Some(Box::new(callback));
+        self
     }
 }
 
@@ -405,19 +518,14 @@ pub struct RawAutoSaveConfig {
     pub on_failed: Option<AutoSaveFailedCallback>,
 }
 
-/// Opaque subscription handle returned by `Options::on_changed`.
+/// A subscription to one options type, which `Options::on_changed` returns and
+/// `Options::remove_on_changed` takes. Only the store makes one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct OptionsChangedHandle(u64);
 
 impl OptionsChangedHandle {
-    /// Construct a handle from a non-zero raw identifier.
-    pub const fn new(raw: u64) -> Self {
+    pub(crate) const fn new(raw: u64) -> Self {
         Self(raw)
-    }
-
-    /// The underlying numeric identifier.
-    pub const fn value(self) -> u64 {
-        self.0
     }
 }
 

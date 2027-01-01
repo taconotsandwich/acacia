@@ -94,16 +94,16 @@ fn a_save_read_upgrades_from_the_data_version_its_slot_holds() {
     let saves = SaveSystem::filesystem(dir.path(), 4);
     saves.write("hero", &mut HeroV1 { hp: 30 }, None).unwrap();
 
-    let read = saves.read::<Hero>("hero").unwrap();
+    let read = saves.read::<Hero>("hero").unwrap().expect("a save");
     assert_eq!(read.data_version, 1);
-    let mut hero = read.data.unwrap();
+    let mut hero = read.data;
     assert_eq!(hero.health, 30);
     assert_eq!(hero.hooks, ["upgrade from 1", "after load"]);
 
     saves.write("hero", &mut hero, None).unwrap();
-    let reread = saves.read::<Hero>("hero").unwrap();
+    let reread = saves.read::<Hero>("hero").unwrap().expect("a save");
     assert_eq!(reread.data_version, 2);
-    let reread = reread.data.unwrap();
+    let reread = reread.data;
     assert_eq!(reread.health, 30);
     assert_eq!(reread.hooks, ["upgrade from 2", "after load"]);
 }

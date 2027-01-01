@@ -4,6 +4,7 @@ use acacia_binary::binary_io::{
     checked_u32_len, read_bytes, read_i32, read_i64, read_str32, read_u8, read_u32, write_i64, write_str32, write_u8,
     write_u32,
 };
+use acacia_core::engine::save_slot_info;
 use acacia_core::{SaveDocument, SavePayload, SaveSlotInfo, SaveThumbnail, validate_slot_name};
 
 use super::{
@@ -61,7 +62,7 @@ pub(super) fn write_save(
         data: payload.data,
     };
     system.backend().write(&key, &encode_document(&document)?)?;
-    Ok(info_from_document(slot, document))
+    save_slot_info(slot.to_owned(), document)
 }
 
 pub(super) fn read_save(system: &SaveSystem, slot: &str) -> Result<Option<SaveDocument>, PersistenceError> {
@@ -78,7 +79,7 @@ pub(super) fn list_save_slots(system: &SaveSystem) -> Result<Vec<SaveSlotInfo>, 
         let Some(document) = read_save(system, &name)? else {
             continue;
         };
-        slots.push(info_from_document(&name, document));
+        slots.push(save_slot_info(name, document)?);
     }
     Ok(slots)
 }
@@ -169,20 +170,6 @@ fn decode_thumbnail(input: &[u8], pos: &mut usize) -> Result<SaveThumbnail, Pers
         .ok_or_else(|| invalid(format!("a {width}x{height} save thumbnail is too large")))?;
     let pixels = read_bytes(input, pos, len).map_err(from_binary_error)?.to_vec();
     SaveThumbnail::new(width, height, pixels).map_err(|error| invalid(error.to_string()))
-}
-
-fn info_from_document(slot: &str, document: SaveDocument) -> SaveSlotInfo {
-    SaveSlotInfo {
-        name: slot.to_owned(),
-        data_version: document.data_version,
-        timestamp: document.timestamp_unix_seconds,
-        playtime_seconds: document
-            .metadata
-            .get("playtime_seconds")
-            .and_then(|value| value.parse().ok()),
-        thumbnail: document.thumbnail,
-        custom_metadata: document.metadata,
-    }
 }
 
 #[cfg(test)]

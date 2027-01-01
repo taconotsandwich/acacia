@@ -1,10 +1,9 @@
 //! What a save write carries across the C ABI, and the slot list it hands
 //! back: the slot name, the data version and the thumbnail.
 
-use std::collections::BTreeMap;
-
 use acacia_binary::Value;
-use acacia_core::{SaveSlotInfo, SaveThumbnail};
+use acacia_core::engine::save_slot_info;
+use acacia_core::{SaveDocument, SaveThumbnail};
 use acacia_ffi_abi::out_value;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -112,22 +111,25 @@ fn a_save_write_with_no_thumbnail_stores_none() {
 #[test]
 fn the_slot_list_encodes_each_field_little_endian() {
     let slots = [
-        SaveSlotInfo {
-            name: "a".to_owned(),
-            data_version: 2,
-            timestamp: -3,
-            playtime_seconds: Some(1.5),
-            thumbnail: Some(SaveThumbnail::new(1, 1, vec![1, 2, 3, 4]).unwrap()),
-            custom_metadata: [("k".to_owned(), "vw".to_owned())].into(),
-        },
-        SaveSlotInfo {
-            name: "bc".to_owned(),
-            data_version: 0,
-            timestamp: 7,
-            playtime_seconds: None,
-            thumbnail: None,
-            custom_metadata: BTreeMap::new(),
-        },
+        save_slot_info(
+            "a".to_owned(),
+            SaveDocument {
+                data_version: 2,
+                timestamp_unix_seconds: -3,
+                metadata: [("playtime_seconds".to_owned(), "0.1".to_owned())].into(),
+                thumbnail: Some(SaveThumbnail::new(1, 1, vec![1, 2, 3, 4]).unwrap()),
+                data: Vec::new(),
+            },
+        )
+        .unwrap(),
+        save_slot_info(
+            "bc".to_owned(),
+            SaveDocument {
+                timestamp_unix_seconds: 7,
+                ..SaveDocument::default()
+            },
+        )
+        .unwrap(),
     ];
     let mut expected = Vec::new();
     expected.extend_from_slice(&2_u32.to_le_bytes());
@@ -136,12 +138,12 @@ fn the_slot_list_encodes_each_field_little_endian() {
     expected.extend_from_slice(&2_i32.to_le_bytes());
     expected.extend_from_slice(&(-3_i64).to_le_bytes());
     expected.push(1);
-    expected.extend_from_slice(&1.5_f32.to_le_bytes());
+    expected.extend_from_slice(&0.1_f64.to_le_bytes());
     expected.extend_from_slice(&1_u32.to_le_bytes());
-    expected.extend_from_slice(&1_u32.to_le_bytes());
-    expected.extend_from_slice(b"k");
-    expected.extend_from_slice(&2_u32.to_le_bytes());
-    expected.extend_from_slice(b"vw");
+    expected.extend_from_slice(&16_u32.to_le_bytes());
+    expected.extend_from_slice(b"playtime_seconds");
+    expected.extend_from_slice(&3_u32.to_le_bytes());
+    expected.extend_from_slice(b"0.1");
     expected.push(1);
     expected.extend_from_slice(&1_u32.to_le_bytes());
     expected.extend_from_slice(&1_u32.to_le_bytes());

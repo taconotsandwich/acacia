@@ -20,10 +20,10 @@ public static class OptionsProjectSettings
         return Options.Get<T>();
     }
 
-    public static AcaciaAwaitable Save<T>()
+    public static AcaciaAwaitable Save<T>(T options)
         where T : class, new()
     {
-        return Options.Save<T>();
+        return Options.Save(options);
     }
 
     public static AcaciaAwaitable Reset<T>()

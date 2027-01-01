@@ -4,6 +4,9 @@
 //! seal that engine crates need without exposing them on the game-facing
 //! `script` surface.
 
+use alloc::string::String;
+
+use crate::persistence::{OptionsChangedHandle, PersistenceError, SaveDocument, SaveReadResult, SaveSlotInfo};
 use crate::playback::{PlaybackOwner, PlaybackStop};
 use crate::{
     Asset, AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, ShadowCastingMode, Task, TaskHandle,
@@ -13,6 +16,28 @@ use crate::{
 /// Half-depth around the z = 0 plane covered by 2D orthographic views, so
 /// world z spans `[-VIEW_2D_DEPTH, VIEW_2D_DEPTH]`.
 pub const VIEW_2D_DEPTH: f32 = 1000.0;
+
+/// The save `data` a typed read decoded, which a type at `data_version` wrote.
+pub fn save_read_result<T>(data: T, data_version: i32) -> SaveReadResult<T> {
+    SaveReadResult::new(data, data_version)
+}
+
+/// What the slot named `name` lists of the save `document` it holds. A
+/// timestamp the platform's clock cannot hold is invalid data.
+pub fn save_slot_info(name: String, document: SaveDocument) -> Result<SaveSlotInfo, PersistenceError> {
+    SaveSlotInfo::from_document(name, document)
+}
+
+/// The handle of the options subscription a store numbers `raw`.
+pub const fn options_changed_handle(raw: u64) -> OptionsChangedHandle {
+    OptionsChangedHandle::new(raw)
+}
+
+/// The byte `error` crosses the C ABI as, which C# `PersistenceError` gives
+/// its twin.
+pub fn persistence_error_code(error: &PersistenceError) -> u8 {
+    error.code()
+}
 
 /// The asset types a typed asset reference may turn into a [`TextureRef`],
 /// and the kind each names. Only `acacia_image::Texture` (`Asset`) and

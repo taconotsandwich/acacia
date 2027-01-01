@@ -382,49 +382,82 @@ fn typed_options_get_save_reset_and_reset_field() {
     );
 }
 
-#[test]
-fn options_on_changed_notifies_synchronously_and_supports_reentrant_calls() {
-    let opts = Disk::default().into_store().options();
-    let observed = Arc::new(Mutex::new(Vec::<f64>::new()));
-    let observed_clone = observed.clone();
-    let opts_in_cb = opts.clone();
-    let calls = Arc::new(AtomicUsize::new(0));
-    let calls_clone = calls.clone();
-
+/// The volumes `opts` tells a handler of, as they come.
+fn heard_volumes(opts: &Options) -> (OptionsChangedHandle, Arc<Mutex<Vec<f64>>>) {
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let hears = heard.clone();
     let handle = opts
-        .on_changed::<AudioOptions>(move |value| {
-            observed_clone.lock().unwrap().push(value.master_volume);
-            calls_clone.fetch_add(1, Ordering::Relaxed);
-            let current = opts_in_cb.get::<AudioOptions>().unwrap();
-            assert_eq!(current.master_volume, value.master_volume);
-        })
+        .on_changed::<AudioOptions>(move |value| hears.lock().unwrap().push(value.master_volume))
         .unwrap();
+    (handle, heard)
+}
 
-    let mut edited = AudioOptions {
-        master_volume: 0.25,
-        quality: "medium".to_owned(),
-    };
-    drop(opts.save(&mut edited).unwrap());
-    drop(opts.reset::<AudioOptions>().unwrap());
-
-    assert_eq!(*observed.lock().unwrap(), vec![0.25, 1.0]);
-    assert!(opts.remove_on_changed::<AudioOptions>(handle).unwrap());
-    assert!(!opts.remove_on_changed::<AudioOptions>(handle).unwrap());
-
-    edited.master_volume = 0.8;
-    drop(opts.save(&mut edited).unwrap());
-    assert_eq!(calls.load(Ordering::Relaxed), 2);
+fn volume(master_volume: f64) -> AudioOptions {
+    AudioOptions {
+        master_volume,
+        ..AudioOptions::default()
+    }
 }
 
 #[test]
-fn rust_saves_queue_a_managed_change_and_managed_saves_do_not() {
+fn handlers_hear_the_saves_of_a_frame_once_at_the_next_dispatch() {
     let opts = Disk::default().into_store().options();
-    drop(opts.save_raw(7, options("rust")).unwrap());
-    drop(opts.save_raw_from_managed(8, options("managed")).unwrap());
-    drop(opts.save_raw(7, options("rust again")).unwrap());
+    let (handle, heard) = heard_volumes(&opts);
 
-    assert_eq!(opts.drain_managed_changes(4), (vec![7], true));
-    assert_eq!(opts.load_raw(8).unwrap(), Some(options("managed")));
+    drop(opts.save(&mut volume(0.25)).unwrap());
+    drop(opts.save(&mut volume(0.5)).unwrap());
+    drop(opts.save_raw(7, options("another type")).unwrap());
+    assert!(heard.lock().unwrap().is_empty());
+    opts.dispatch_changes();
+    opts.dispatch_changes();
+    assert_eq!(*heard.lock().unwrap(), vec![0.5]);
+
+    drop(opts.reset::<AudioOptions>().unwrap());
+    opts.dispatch_changes();
+    assert_eq!(*heard.lock().unwrap(), vec![0.5, 1.0]);
+
+    drop(opts.save(&mut volume(0.75)).unwrap());
+    assert!(opts.remove_on_changed(handle));
+    assert!(!opts.remove_on_changed(handle));
+    opts.dispatch_changes();
+    assert_eq!(*heard.lock().unwrap(), vec![0.5, 1.0]);
+}
+
+#[test]
+fn a_handler_may_save_and_unsubscribe_another() {
+    let opts = Disk::default().into_store().options();
+    let later = Arc::new(Mutex::new(None));
+    let (removes, saves) = (later.clone(), opts.clone());
+    opts.on_changed::<AudioOptions>(move |value| {
+        if let Some(handle) = removes.lock().unwrap().take() {
+            assert!(saves.remove_on_changed(handle));
+            drop(saves.save(&mut volume(value.master_volume / 2.0)).unwrap());
+        }
+    })
+    .unwrap();
+    let (removed, unheard) = heard_volumes(&opts);
+    let (_, heard) = heard_volumes(&opts);
+    *later.lock().unwrap() = Some(removed);
+
+    drop(opts.save(&mut volume(0.5)).unwrap());
+    opts.dispatch_changes();
+    opts.dispatch_changes();
+
+    assert!(unheard.lock().unwrap().is_empty());
+    assert_eq!(heard.lock().unwrap().last(), Some(&0.25));
+    assert_eq!(opts.get::<AudioOptions>().unwrap(), volume(0.25));
+}
+
+#[test]
+fn every_save_queues_a_change_for_the_managed_side() {
+    let opts = Disk::default().into_store().options();
+    drop(opts.save_raw(7, options("one")).unwrap());
+    drop(opts.save_raw(8, options("two")).unwrap());
+    drop(opts.save_raw(7, options("one again")).unwrap());
+
+    assert_eq!(opts.drain_managed_changes(1), (vec![7, 8], false));
+    assert_eq!(opts.drain_managed_changes(4), (vec![7, 8], true));
+    assert_eq!(opts.drain_managed_changes(4), (Vec::new(), true));
 }
 
 #[test]

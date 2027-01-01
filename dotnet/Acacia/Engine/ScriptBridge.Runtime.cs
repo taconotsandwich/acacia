@@ -26,7 +26,7 @@ public static partial class ScriptBridge
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
         Persistence.NativeSaveOperation.Tick();
         Persistence.SaveSystem.TickAutoSave(Time.DeltaTime);
-        Persistence.Options.PollChanges();
+        Persistence.Options.DispatchChanges();
 #endif
         ContinuationScheduler.Tick();
     }

@@ -62,7 +62,7 @@ pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data
         let Ok(options) = options() else {
             return 0;
         };
-        match options.save_raw_from_managed(type_id, data.to_vec()) {
+        match options.save_raw(type_id, data.to_vec()) {
             Ok(write) => track_options_write(write),
             Err(error) => {
                 map_error(error);

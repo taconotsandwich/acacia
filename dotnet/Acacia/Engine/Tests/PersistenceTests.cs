@@ -75,10 +75,12 @@ public class PersistenceTests
         Dictionary<string, object> table = TreeSerializer.WriteTable(new TestSave());
         ((Dictionary<string, object>)table["stats"])["mana"] = 5L;
 
-        var error = Assert.Throws<TreeValueException>(() =>
+        var refused = Assert.Throws<PersistenceException>(() =>
             SaveSystem.Decode<TestSave>(BinaryValueWriter.EncodeTable(table))
         );
 
+        Assert.Equal(PersistenceError.Serialization, refused.Error);
+        var error = Assert.IsType<TreeValueException>(refused.InnerException);
         Assert.Equal("stats.mana", error.Path);
         Assert.Equal("stats.mana: unknown key.", error.Message);
     }
@@ -91,7 +93,8 @@ public class PersistenceTests
         Options.ResetField(options, "master_volume");
 
         Assert.Equal((1f, "low"), (options.masterVolume, options.quality));
-        Assert.Throws<MissingMemberException>(() => Options.ResetField(options, "MasterVolume"));
+        var error = Assert.Throws<PersistenceException>(() => Options.ResetField(options, "MasterVolume"));
+        Assert.Equal(PersistenceError.InvalidArgument, error.Error);
     }
 
     [Fact]
@@ -127,17 +130,39 @@ public class PersistenceTests
     public void SaveSystem_Rejects_Invalid_AutoSave_Config()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { Slot = "autosave", IntervalSeconds = 0f })
+            SaveSystem.ConfigureAutoSave(
+                new AutoSaveConfig<TestSave>
+                {
+                    Slot = "autosave",
+                    IntervalSeconds = 0f,
+                    DataFactory = static () => new TestSave(),
+                }
+            )
         );
         Assert.Throws<ArgumentNullException>(() =>
-            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { Slot = "autosave", IntervalSeconds = 1f })
+            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { Slot = "autosave", DataFactory = null! })
         );
         Assert.Throws<ArgumentNullException>(() =>
             SaveSystem.ConfigureAutoSave(
                 new AutoSaveConfig<TestSave> { Slot = null!, DataFactory = static () => new TestSave() }
             )
         );
+        var refused = Assert.Throws<PersistenceException>(() =>
+            SaveSystem.ConfigureAutoSave(
+                new AutoSaveConfig<TestSave> { Slot = "Auto Save", DataFactory = static () => new TestSave() }
+            )
+        );
+        Assert.Equal(PersistenceError.InvalidSlotName, refused.Error);
         SaveSystem.ConfigureAutoSave<TestSave>(null);
+    }
+
+    [Fact]
+    public void SaveStorageStatus_IsUnavailableUntilItIsSet()
+    {
+        Assert.False(default(SaveStorageStatus).IsAvailable);
+        Assert.Equal(string.Empty, default(SaveStorageStatus).Detail);
+        Assert.True(SaveStorageStatus.Available().IsAvailable);
+        Assert.Equal("full", SaveStorageStatus.Unavailable("full").Detail);
     }
 
     [Fact]

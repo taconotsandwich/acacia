@@ -30,7 +30,8 @@ public static partial class SaveSystem
         WriteEncoded(name, Encode(data, out int dataVersion), dataVersion, metadata);
     }
 
-    public static SaveReadResult<T> Read<T>(string slot)
+    /// <summary>Read the save in <paramref name="slot"/>, or null when the slot is empty.</summary>
+    public static SaveReadResult<T>? Read<T>(string slot)
         where T : class, new()
     {
         byte[] name = SlotBytes(slot);
@@ -72,7 +73,7 @@ public static partial class SaveSystem
             _ = ListSlots();
             return SaveStorageStatus.Available();
         }
-        catch (Exception ex) when (IsStorageStatusException(ex))
+        catch (InvalidOperationException ex)
         {
             return SaveStorageStatus.Unavailable(ex.Message);
         }
@@ -109,7 +110,8 @@ public static partial class SaveSystem
         return StartWriteNativeOperation(name, encoded, dataVersion, metadata).Awaitable(cancellationToken);
     }
 
-    public static AcaciaAwaitable<SaveReadResult<T>> ReadAsync<T>(
+    /// <summary>Read the save in <paramref name="slot"/>, or null when the slot is empty.</summary>
+    public static AcaciaAwaitable<SaveReadResult<T>?> ReadAsync<T>(
         string slot,
         CancellationToken cancellationToken = default
     )
@@ -157,7 +159,8 @@ public static partial class SaveSystem
     {
         if (config is not null)
         {
-            _ = SlotBytes(config.Slot);
+            ArgumentNullException.ThrowIfNull(config.Slot);
+            RequireSlotName(config.Slot);
             if (!float.IsFinite(config.IntervalSeconds) || config.IntervalSeconds <= 0f)
                 throw new ArgumentOutOfRangeException(nameof(config.IntervalSeconds));
             ArgumentNullException.ThrowIfNull(config.DataFactory);
@@ -250,7 +253,15 @@ public static partial class SaveSystem
         where T : class, new()
     {
         _ = PersistenceRegistry.GetSave<T>();
-        Dictionary<string, object> table = TreeSerializer.WriteTable(data);
+        Dictionary<string, object> table;
+        try
+        {
+            table = TreeSerializer.WriteTable(data);
+        }
+        catch (TreeValueException error)
+        {
+            throw PersistenceException.Serialization(error);
+        }
         dataVersion = table.TryGetValue(TreeWriter.VersionKey, out object? version)
             ? checked((int)(long)version)
             : TreeReader.DefaultVersion;
@@ -258,12 +269,36 @@ public static partial class SaveSystem
     }
 
     // Strict: a stored key the type no longer has, a value of the wrong type or an unknown enum
-    // name throws a TreeValueException naming its path. A missing key keeps the initializer.
+    // name throws a PersistenceException naming its path. A missing key keeps the initializer.
     internal static T Decode<T>(ReadOnlySpan<byte> bytes)
         where T : class, new()
     {
         _ = PersistenceRegistry.GetSave<T>();
-        return TreeSerializer.Read<T>(bytes, TreeLoadMode.Strict);
+        try
+        {
+            return TreeSerializer.Read<T>(bytes, TreeLoadMode.Strict);
+        }
+        catch (TreeValueException error)
+        {
+            throw PersistenceException.Serialization(error);
+        }
+    }
+
+    /// <summary>
+    /// Refuse a <paramref name="slot"/> the store would refuse, for a configuration that reaches the
+    /// store only when its first save is due.
+    /// </summary>
+    private static void RequireSlotName(string slot)
+    {
+        bool valid = slot.Length is >= 1 and <= 64;
+        foreach (char letter in slot)
+            valid &= char.IsAsciiLetterLower(letter) || char.IsAsciiDigit(letter) || letter is '-' or '_';
+        if (!valid)
+            throw new PersistenceException(
+                PersistenceError.InvalidSlotName,
+                $"invalid save slot name '{slot}': a slot name is 1 to 64 characters of lowercase ASCII letters, "
+                    + "digits, '-' and '_'"
+            );
     }
 
     /// <summary>The UTF-8 bytes of <paramref name="slot"/>, as the store takes a slot name.</summary>
@@ -273,19 +308,16 @@ public static partial class SaveSystem
         return Encoding.UTF8.GetBytes(slot);
     }
 
-    private static SaveReadResult<T> ToReadResult<T>(NativeSaveResult read)
+    private static SaveReadResult<T>? ToReadResult<T>(NativeSaveResult read)
         where T : class, new()
     {
-        if (!read.Exists)
-            return SaveReadResult<T>.Missing;
-
-        return new SaveReadResult<T>(true, Decode<T>(read.Bytes), read.DataVersion);
+        return read.Exists ? new SaveReadResult<T>(Decode<T>(read.Bytes), read.DataVersion) : null;
     }
 
-    private static T DataOrDefault<T>(SaveReadResult<T> result)
+    private static T DataOrDefault<T>(SaveReadResult<T>? result)
         where T : class, new()
     {
-        return result.Exists ? result.Data! : new T();
+        return result?.Data ?? new T();
     }
 
     /// <summary>
@@ -305,12 +337,14 @@ public static partial class SaveSystem
             for (uint i = 0; i < count; i++)
                 slots.Add(ReadSlotInfo(ref reader));
             if (reader.Remaining != 0)
-                throw new InvalidDataException($"The save slot list has {reader.Remaining} trailing bytes.");
+                throw PersistenceException.InvalidData(
+                    $"The save slot list has {reader.Remaining} trailing bytes."
+                );
             return slots;
         }
         catch (ArgumentOutOfRangeException ex)
         {
-            throw new InvalidDataException("The save slot list is truncated.", ex);
+            throw PersistenceException.InvalidData("The save slot list is truncated.", ex);
         }
     }
 
@@ -319,9 +353,7 @@ public static partial class SaveSystem
         string name = reader.ReadString();
         int dataVersion = reader.ReadI32();
         long timestamp = reader.ReadI64();
-        float? playtime = ReadFlag(ref reader, "play time") ? reader.ReadF32() : null;
-        if (playtime is float seconds && (!float.IsFinite(seconds) || seconds < 0f))
-            throw new InvalidDataException("Save slot playtime must be finite and non-negative.");
+        double? playtime = ReadFlag(ref reader, "play time") ? reader.ReadF64() : null;
 
         uint pairs = reader.ReadU32();
         var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -358,7 +390,7 @@ public static partial class SaveSystem
         {
             0 => false,
             1 => true,
-            _ => throw new InvalidDataException($"The save slot {what} flag is {flag}, not 0 or 1."),
+            _ => throw PersistenceException.InvalidData($"The save slot {what} flag is {flag}, not 0 or 1."),
         };
     }
 
@@ -663,16 +695,6 @@ public static partial class SaveSystem
     private static void ThrowIfFailed(StatusCode status, string message)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(global::Acacia.Engine.NativeErrors.Describe(message, status));
-    }
-
-    private static bool IsStorageStatusException(Exception ex)
-    {
-        return ex
-            is InvalidOperationException
-                or IOException
-                or InvalidDataException
-                or NotSupportedException
-                or UnauthorizedAccessException;
+            throw PersistenceException.Failure(message, status);
     }
 }

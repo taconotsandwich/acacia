@@ -32,7 +32,8 @@ public sealed class OptionsStoreTests : IDisposable
         if (!NativePersistenceStore.IsAvailable)
             return;
         using var store = new NativePersistenceStore();
-        Options.Get<SavedOptions>().brightness = 0.75f;
+        SavedOptions options = Options.Get<SavedOptions>();
+        options.brightness = 0.75f;
         int scriptThread = Environment.CurrentManagedThreadId;
         int? resumedOn = null;
 
@@ -51,7 +52,7 @@ public sealed class OptionsStoreTests : IDisposable
 
         async Task SaveThenResume()
         {
-            await Options.Save<SavedOptions>();
+            await Options.Save(options);
             resumedOn = Environment.CurrentManagedThreadId;
         }
     }
@@ -62,12 +63,12 @@ public sealed class OptionsStoreTests : IDisposable
         if (!NativePersistenceStore.IsAvailable)
             return;
         using var store = new NativePersistenceStore(refuseWrites: true);
-        Options.Get<RefusedOptions>().brightness = 0.25f;
 
-        Task saved = Await(Options.Save<RefusedOptions>());
+        Task saved = Await(Options.Save(new RefusedOptions { brightness = 0.25f }));
         store.FinishFrame();
 
-        var error = Assert.IsType<InvalidOperationException>(saved.Exception?.InnerException);
+        var error = Assert.IsType<PersistenceException>(saved.Exception?.InnerException);
+        Assert.Equal(PersistenceError.IO, error.Error);
         Assert.Contains("the fixture backend refuses writes", error.Message);
         Assert.Equal(StatusCode.Ok, LoadStatus<RefusedOptions>());
     }
@@ -81,7 +82,7 @@ public sealed class OptionsStoreTests : IDisposable
         ResetOptions options = Options.Get<ResetOptions>();
         options.brightness = 0.1f;
         options.quality = "low";
-        _ = Options.Save<ResetOptions>();
+        _ = Options.Save(options);
 
         Task field = Await(Options.Reset<ResetOptions>("quality"));
         Assert.Equal((0.1f, "high"), (Options.Get<ResetOptions>().brightness, Options.Get<ResetOptions>().quality));
@@ -93,6 +94,73 @@ public sealed class OptionsStoreTests : IDisposable
 
         Assert.True(field.IsCompletedSuccessfully);
         Assert.True(all.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public void Get_HandsOutACopyThatOnlySaveStores()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        SavedOptions options = Options.Get<SavedOptions>();
+        options.brightness = 0.25f;
+        Assert.Equal(0.5f, Options.Get<SavedOptions>().brightness);
+
+        _ = Options.Save(options);
+        options.brightness = 0.75f;
+
+        Assert.Equal(0.25f, Options.Get<SavedOptions>().brightness);
+        Assert.NotSame(Options.Get<SavedOptions>(), Options.Get<SavedOptions>());
+        Assert.Throws<ArgumentNullException>(() => Options.Save<SavedOptions>(null!));
+    }
+
+    [Fact]
+    public void OnChanged_HearsTheSavesOfAFrameOnceAtTheNextDispatch()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        var heard = new List<float>();
+        OptionsChangedHandle handle = Options.OnChanged<SavedOptions>(options =>
+        {
+            heard.Add(options.brightness);
+            options.brightness = 9f;
+        });
+        OptionsChangedHandle second = Options.OnChanged<SavedOptions>(options => heard.Add(-options.brightness));
+        Assert.NotEqual(handle, second);
+
+        _ = Options.Save(new SavedOptions { brightness = 0.25f });
+        _ = Options.Save(new SavedOptions { brightness = 0.75f });
+        _ = Options.Save(new RefusedOptions());
+        Assert.Empty(heard);
+        Options.DispatchChanges();
+        Options.DispatchChanges();
+        Assert.Equal(new[] { 0.75f, -0.75f }, heard);
+
+        Assert.True(Options.RemoveOnChanged(handle));
+        Assert.False(Options.RemoveOnChanged(handle));
+        _ = Options.Reset<SavedOptions>();
+        Options.DispatchChanges();
+        Assert.Equal(new[] { 0.75f, -0.75f, -0.5f }, heard);
+
+        Assert.True(Options.RemoveOnChanged(second));
+    }
+
+    [Fact]
+    public void OnChanged_AHandlerThatThrowsStopsNoOther()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        int heard = 0;
+        OptionsChangedHandle failing = Options.OnChanged<SavedOptions>(_ => throw new InvalidDataException("no"));
+        OptionsChangedHandle counting = Options.OnChanged<SavedOptions>(_ => heard++);
+
+        _ = Options.Save(new SavedOptions());
+        Options.DispatchChanges();
+
+        Assert.Equal(1, heard);
+        Assert.True(Options.RemoveOnChanged(failing) && Options.RemoveOnChanged(counting));
     }
 
     private static async Task Await(AcaciaAwaitable awaitable) => await awaitable;

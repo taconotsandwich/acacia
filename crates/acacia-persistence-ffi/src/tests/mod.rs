@@ -339,7 +339,7 @@ fn options_ffi_round_trips_type_data() {
         // SAFETY: `out_type_ids` is null with capacity 0 to query the pending count.
         let status = unsafe { acacia_options_poll_changes(std::ptr::null_mut(), 0, Out::from(&mut polled)) };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(polled, 0);
+        assert_eq!(polled, 1);
 
         flush_store();
         assert_eq!(take_result(write), (StatusCode::Ok, Vec::new(), 0));
@@ -672,6 +672,20 @@ fn save_async_start_error_arrives_through_the_handle() {
         );
         assert_eq!(acacia_save_async_dispose(handle), StatusCode::InvalidHandle);
     });
+}
+
+#[test]
+fn the_last_error_names_the_variant_of_the_message_in_the_buffer() {
+    map_error(PersistenceError::SlotLimitReached { max_save_slots: 2 });
+    assert_eq!(acacia_persistence_last_error(), 5);
+    map_error(PersistenceError::IO("disk unplugged".to_owned()));
+    assert_eq!(acacia_persistence_last_error(), 2);
+
+    set_last_error("slot: null pointer");
+    assert_eq!(acacia_persistence_last_error(), u8::MAX);
+
+    assert!(options().is_err(), "no world is bound and the runtime set no store");
+    assert_eq!(acacia_persistence_last_error(), 0);
 }
 
 #[test]

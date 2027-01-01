@@ -5291,6 +5291,7 @@ acacia_status_code acacia_particle_system3d_set_particles(acacia_entity entity, 
 acacia_status_code acacia_options_load(uint64_t type_id, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);
 uint64_t acacia_options_save(uint64_t type_id, const uint8_t* data, uint32_t data_len);
 acacia_status_code acacia_options_poll_changes(uint64_t* out_type_ids, uint32_t capacity, uint32_t* out_count);
+uint8_t acacia_persistence_last_error(void);
 acacia_status_code acacia_save_write(const uint8_t* slot_ptr, uint32_t slot_len, const uint8_t* data, uint32_t data_len, int32_t data_version, const uint8_t* const* metadata_keys, const uint8_t* const* metadata_values, uint32_t metadata_count, uint32_t thumbnail_width, uint32_t thumbnail_height, const uint8_t* thumbnail_pixels, uint32_t thumbnail_len);
 acacia_status_code acacia_save_read(const uint8_t* slot_ptr, uint32_t slot_len, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written, int32_t* out_data_version);
 acacia_status_code acacia_save_list_slots(uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);

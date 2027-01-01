@@ -8,8 +8,8 @@ use acacia_tree::TreeObject;
 
 use super::ReachedStore;
 
-/// The persistence schema registry of the world's persistence store, from
-/// [`ScriptCtx::persistence_registry`](crate::ctx::ScriptCtx::persistence_registry).
+/// The persistence schema registry of the world's persistence store, which
+/// [`PersistenceSeam::with_views`](super::PersistenceSeam::with_views) hands the editor.
 /// It holds the store, not the world, so it may move to any thread.
 #[derive(Clone)]
 pub struct PersistenceRegistry {

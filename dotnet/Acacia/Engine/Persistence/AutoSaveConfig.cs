@@ -7,7 +7,13 @@ public sealed class AutoSaveConfig<T>
     public required string Slot { get; set; }
 
     public float IntervalSeconds { get; set; } = 300f;
-    public Func<T> DataFactory { get; set; } = null!;
+
+    /// <summary>
+    /// Produces the save each auto-save writes. An exception it throws fails that auto-save, and the
+    /// next one runs after another interval.
+    /// </summary>
+    public required Func<T> DataFactory { get; set; }
+
     public Func<SaveMetadata?>? MetadataFactory { get; set; }
 
     /// <summary>Runs on the script thread when an auto-save starts, before <see cref="DataFactory"/>.</summary>

@@ -1630,8 +1630,11 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
     <Compile Include="Persistence/AutoSaveConfig.cs" />
     <Compile Include="Persistence/Options.cs" />
+    <Compile Include="Persistence/OptionsChangedHandle.cs" />
     <Compile Include="Persistence/OptionsChangedHandler.cs" />
     <Compile Include="Persistence/OptionsAttribute.cs" />
+    <Compile Include="Persistence/PersistenceError.cs" />
+    <Compile Include="Persistence/PersistenceException.cs" />
     <Compile Include="CompilerServices/PersistenceRegistry.cs" />
     <Compile Include="CompilerServices/PersistenceFieldSchema.cs" />
     <Compile Include="CompilerServices/PersistenceTypeSchema.cs" />

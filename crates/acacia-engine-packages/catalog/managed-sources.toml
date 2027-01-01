@@ -1728,8 +1728,11 @@ requirements = [["acacia-persistence"]]
 files = [
   "Persistence/AutoSaveConfig.cs",
   "Persistence/Options.cs",
+  "Persistence/OptionsChangedHandle.cs",
   "Persistence/OptionsChangedHandler.cs",
   "Persistence/OptionsAttribute.cs",
+  "Persistence/PersistenceError.cs",
+  "Persistence/PersistenceException.cs",
   "CompilerServices/PersistenceRegistry.cs",
   "CompilerServices/PersistenceFieldSchema.cs",
   "CompilerServices/PersistenceTypeSchema.cs",

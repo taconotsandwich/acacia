@@ -12,13 +12,14 @@ public sealed class ManagedSaveCase
     public async Task WritesSavesAndOptions(TestContext test)
     {
         await SaveSystem.WriteAsync("slot_0", new ManagedProgress { Level = 7 });
-        SaveReadResult<ManagedProgress> saved = await SaveSystem.ReadAsync<ManagedProgress>("slot_0");
-        Expect.IsTrue(saved.Exists);
-        Expect.Equal(7, saved.Data!.Level);
+        SaveReadResult<ManagedProgress>? saved = await SaveSystem.ReadAsync<ManagedProgress>("slot_0");
+        Expect.IsTrue(saved is not null);
+        Expect.Equal(7, saved!.Data.Level);
         test.Observe("saved_level", saved.Data.Level);
 
-        Options.Get<ManagedVolume>().Percent = 35;
-        await Options.Save<ManagedVolume>();
+        ManagedVolume volume = Options.Get<ManagedVolume>();
+        volume.Percent = 35;
+        await Options.Save(volume);
         test.Observe("saved_volume", Options.Get<ManagedVolume>().Percent);
     }
 }

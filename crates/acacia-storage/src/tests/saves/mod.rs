@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+
 use acacia_binary::Value;
 use acacia_binary::binary_value::{decode_table, encode_table};
 use acacia_core::{SaveDocument, SavePayload, SaveThumbnail};
@@ -346,10 +348,7 @@ fn typed_save_write_read_and_read_or_default() {
     let dir = tempfile::tempdir().unwrap();
     let saves = SaveSystem::filesystem(dir.path(), 4);
 
-    let missing = saves.read::<PlayerSave>("slot_0").unwrap();
-    assert!(!missing.exists);
-    assert!(missing.data.is_none());
-    assert_eq!(missing.data_version, 0);
+    assert_eq!(saves.read::<PlayerSave>("slot_0").unwrap(), None);
     assert_eq!(
         saves.read_or_default::<PlayerSave>("slot_0").unwrap(),
         PlayerSave::default()
@@ -365,10 +364,9 @@ fn typed_save_write_read_and_read_or_default() {
     metadata.thumbnail = Some(thumbnail());
 
     saves.write("slot_0", &mut payload, Some(&metadata)).unwrap();
-    let loaded = saves.read::<PlayerSave>("slot_0").unwrap();
-    assert!(loaded.exists);
+    let loaded = saves.read::<PlayerSave>("slot_0").unwrap().expect("a save");
     assert_eq!(loaded.data_version, 0);
-    assert_eq!(loaded.data, Some(payload.clone()));
+    assert_eq!(loaded.data, payload);
     assert_eq!(saves.read_or_default::<PlayerSave>("slot_0").unwrap(), payload);
 
     let slots = saves.list_slots().unwrap();
@@ -389,14 +387,14 @@ fn a_typed_save_records_the_version_of_its_type() {
 
     saves.write("versioned", &mut save, None).unwrap();
 
-    let read = saves.read::<VersionedSave>("versioned").unwrap();
-    assert_eq!((read.data_version, read.data), (4, Some(save.clone())));
+    let read = saves.read::<VersionedSave>("versioned").unwrap().expect("a save");
+    assert_eq!((read.data_version, read.data), (4, save.clone()));
     assert_eq!(saves.list_slots().unwrap()[0].data_version, 4);
 
     saves.write_async("versioned-async", &mut save, None).unwrap();
     let read = saves.read_async::<VersionedSave>("versioned-async").unwrap();
     saves.flush(LONG).unwrap();
-    assert_eq!(finished(read).unwrap().data_version, 4);
+    assert_eq!(finished(read).unwrap().expect("a save").data_version, 4);
 }
 
 #[test]
@@ -421,9 +419,8 @@ fn async_save_operations_round_trip_and_poll() {
 
     finished(write).unwrap();
     assert!(finished(exists).unwrap());
-    let read = finished(read).unwrap();
-    assert!(read.exists);
-    assert_eq!(read.data, Some(payload.clone()));
+    let read = finished(read).unwrap().expect("a save");
+    assert_eq!(read.data, payload);
     assert_eq!(finished(read_or_default).unwrap(), payload);
     let slots = finished(slots).unwrap();
     assert_eq!(slots.len(), 1);
@@ -463,23 +460,25 @@ fn auto_save_validates_and_writes_when_interval_elapses() {
     let dir = tempfile::tempdir().unwrap();
     let saves = SaveSystem::filesystem(dir.path(), 2);
 
-    let invalid_slot = crate::AutoSaveConfig::new("Auto Save", PlayerSave::default);
+    let invalid_slot = crate::AutoSaveConfig::new("Auto Save", || Ok(PlayerSave::default()));
     assert!(matches!(
         saves.configure_auto_save(Some(invalid_slot)),
         Err(PersistenceError::InvalidSlotName(_))
     ));
 
-    let mut invalid_interval = crate::AutoSaveConfig::new("autosave", PlayerSave::default);
-    invalid_interval.interval_seconds = 0.0;
+    let invalid_interval =
+        crate::AutoSaveConfig::new("autosave", || Ok(PlayerSave::default())).with_interval_seconds(0.0);
     assert!(matches!(
         saves.configure_auto_save(Some(invalid_interval)),
         Err(PersistenceError::InvalidArgument(_))
     ));
 
-    let mut config = crate::AutoSaveConfig::new("autosave", || VersionedSave {
-        level: "citadel".to_owned(),
-    });
-    config.interval_seconds = 1.5;
+    let config = crate::AutoSaveConfig::new("autosave", || {
+        Ok(VersionedSave {
+            level: "citadel".to_owned(),
+        })
+    })
+    .with_interval_seconds(1.5);
     saves.configure_auto_save(Some(config)).unwrap();
 
     assert!(!saves.tick_auto_save(1.0).unwrap());
@@ -487,17 +486,39 @@ fn auto_save_validates_and_writes_when_interval_elapses() {
 
     assert!(saves.tick_auto_save(0.5).unwrap());
     saves.flush(LONG).unwrap();
-    let read = saves.read::<VersionedSave>("autosave").unwrap();
+    let read = saves.read::<VersionedSave>("autosave").unwrap().expect("a save");
     assert_eq!(
         (read.data_version, read.data),
         (
             4,
-            Some(VersionedSave {
+            VersionedSave {
                 level: "citadel".to_owned(),
-            })
+            }
         )
     );
 
     saves.configure_auto_save::<PlayerSave>(None).unwrap();
     assert!(!saves.tick_auto_save(10.0).unwrap());
+}
+
+#[test]
+fn a_failed_data_factory_fails_one_auto_save_and_the_next_one_runs() {
+    let dir = tempfile::tempdir().unwrap();
+    let saves = SaveSystem::filesystem(dir.path(), 2);
+    let refused = PersistenceError::InvalidData("the world is loading".to_owned());
+    let failures = Arc::new(Mutex::new(Vec::new()));
+    let failed = failures.clone();
+    let mut outcomes = vec![Ok(PlayerSave::default()), Err(refused.clone())];
+    let config = crate::AutoSaveConfig::new("autosave", move || outcomes.pop().expect("two saves"))
+        .with_interval_seconds(1.0)
+        .with_on_failed(move |error| failed.lock().unwrap().push(error.clone()));
+    saves.configure_auto_save(Some(config)).unwrap();
+
+    assert_eq!(saves.tick_auto_save(1.0), Err(refused.clone()));
+    assert!(!saves.exists("autosave").unwrap());
+    assert!(saves.tick_auto_save(1.0).unwrap());
+    saves.flush(LONG).unwrap();
+
+    assert!(saves.exists("autosave").unwrap());
+    assert_eq!(*failures.lock().unwrap(), vec![refused]);
 }

@@ -40,8 +40,9 @@ impl Options {
         Self { store }
     }
 
-    /// The stored options of `T`, read Strict, or `T::default()` when none
-    /// are stored. Nothing is written.
+    /// The caller's own copy of the stored options of `T`, read Strict, or
+    /// `T::default()` when none are stored. Nothing is written, and a change to
+    /// the copy reaches the store only through [`Self::save`].
     pub fn get<T: OptionsType>(&self) -> Result<T, PersistenceError> {
         match self.store.get()?.load_options(T::TYPE_ID)? {
             Some(bytes) => Ok(acacia_tree::read(&bytes, LoadMode::Strict)?),
@@ -84,9 +85,11 @@ impl Options {
         self.save(&mut current)
     }
 
-    /// Subscribe to synchronous change notifications whenever `T` is saved or
-    /// reset (by Rust or C#). A handler runs at the save, before its write,
-    /// on the thread that saves.
+    /// Subscribe to the saves of `T`, by Rust or C#, resets among them.
+    ///
+    /// `handler` runs on the script thread in the frame after a save, once for
+    /// all the saves of `T` in one frame, with the options as they are when it
+    /// runs. Keep the handle to unsubscribe.
     pub fn on_changed<T: OptionsType + 'static>(
         &self,
         handler: impl Fn(&T) + Send + Sync + 'static,
@@ -99,11 +102,9 @@ impl Options {
         Ok(self.store.get()?.on_options_changed(T::TYPE_ID, raw))
     }
 
-    /// Remove a handler previously registered via [`Self::on_changed`].
-    pub fn remove_on_changed<T: OptionsType + 'static>(
-        &self,
-        handle: OptionsChangedHandle,
-    ) -> Result<bool, PersistenceError> {
-        Ok(self.store.get()?.remove_options_changed(T::TYPE_ID, handle))
+    /// Remove the subscription [`Self::on_changed`] returned `handle` for,
+    /// answering whether it was still there. Its handler does not run any more.
+    pub fn remove_on_changed(&self, handle: OptionsChangedHandle) -> Result<bool, PersistenceError> {
+        Ok(self.store.get()?.remove_options_changed(handle))
     }
 }
