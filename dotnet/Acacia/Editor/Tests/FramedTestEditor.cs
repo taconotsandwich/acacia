@@ -32,7 +32,7 @@ public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
                     ComponentEditorLevel.Project,
                     "Project",
                     [
-                        new("multi", "MultiEdit", () => new MultiEditTestEditor()),
+                        new("multi", "MultiEdit", () => new MultiEditTestEditor(), SupportsMultiEdit: true),
                         new("single", "Single", () => new CameraFollowTestEditor()),
                     ]
                 ),
@@ -43,7 +43,7 @@ public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
                     ComponentEditorLevel.Project,
                     "Project",
                     [
-                        new("multi", "MultiEdit", () => new MultiEditTestDrawer()),
+                        new("multi", "MultiEdit", () => new MultiEditTestDrawer(), SupportsMultiEdit: true),
                         new("single", "Single", () => new SliderTestDrawer()),
                     ]
                 ),
