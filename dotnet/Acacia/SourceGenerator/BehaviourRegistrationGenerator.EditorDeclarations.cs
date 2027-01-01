@@ -636,18 +636,20 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("#nullable enable");
             sb.AppendLine();
             sb.AppendLine(
-                "[assembly: global::Acacia.Editor.CompilerServices.EditorDeclarationTableAttribute(typeof(global::Acacia.Generated."
-                    + "EditorDeclarations))]"
+                "[assembly: global::Acacia.Editor.CompilerServices.EditorDeclarationTableAttribute("
+                    + "typeof(global::Acacia.Generated.EditorDeclarations))]"
             );
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Generated");
             sb.AppendLine("{");
             sb.AppendLine(
-                "    file sealed class EditorDeclarations : global::Acacia.Editor.CompilerServices.EditorDeclarationSource"
+                "    file sealed class EditorDeclarations : "
+                    + "global::Acacia.Editor.CompilerServices.EditorDeclarationSource"
             );
             sb.AppendLine("    {");
             sb.AppendLine(
-                "        public override void Declare(global::Acacia.Editor.CompilerServices.EditorDeclarationTable table)"
+                "        public override void Declare("
+                    + "global::Acacia.Editor.CompilerServices.EditorDeclarationTable table)"
             );
             sb.AppendLine("        {");
             foreach (EditorHookModel hook in scan.Hooks)

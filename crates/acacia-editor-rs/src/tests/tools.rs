@@ -259,7 +259,10 @@ fn tool_drawing_writes_each_shape_and_measures_pixels() {
         json!({
             "shapes": [
                 {"kind": "triangle", "a": [0.0, 0.0, 0.0], "b": [1.0, 0.0, 0.0], "c": [0.0, 1.0, 0.0], "color": red, "depthMode": "depthTested"},
-                {"kind": "wireBox", "center": [0.0, 0.0, 0.0], "size": [2.0, 2.0, 2.0], "color": red, "depthMode": "overlay"},
+                {
+                    "kind": "wireBox", "center": [0.0, 0.0, 0.0], "size": [2.0, 2.0, 2.0],
+                    "color": red, "depthMode": "overlay"
+                },
                 {"kind": "mesh", "mesh": "00000000-0000-0000-0000-000000000007", "world": world, "tint": red},
                 {"kind": "screenSquare", "at": [0.0, 0.0, 0.0], "pixels": 8.0, "color": red},
                 {"kind": "screenDisc", "at": [0.0, 0.0, 0.0], "pixels": 6.0, "color": red},

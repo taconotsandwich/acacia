@@ -68,7 +68,8 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(
             """{"shapes":["""
-                + """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":[1,0,0,1],"depthMode":"depthTested"},"""
+                + """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":"""
+                + """[1,0,0,1],"depthMode":"depthTested"},"""
                 + """{"kind":"wireBox","center":[0,0,0],"size":[1,1,1],"color":[1,0,0,1],"depthMode":"overlay"},"""
                 + """{"kind":"mesh","mesh":"00000000-0000-0000-0000-00000000000"""
                 + """7","world":[1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1],"tint":[1,0,0,1]},"""

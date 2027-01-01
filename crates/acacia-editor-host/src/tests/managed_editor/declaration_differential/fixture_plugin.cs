@@ -46,7 +46,8 @@ public static class FixtureHooks
                 "Fixture",
                 "Clear the fixture notes window"),
             _ => { });
-        EditorCommandRegistry.RegisterMenuItem(new MenuItemDescriptor("Fixture/Clear Notes", "fixture.command.clear", 10));
+        EditorCommandRegistry.RegisterMenuItem(
+            new MenuItemDescriptor("Fixture/Clear Notes", "fixture.command.clear", 10));
         EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("fixture.command.clear", "Ctrl+Shift+K"));
         NodeCreationRegistry.Register(new NodeCreationDescriptor(
             "fixture.create.sprite",
@@ -127,7 +128,8 @@ public sealed class FixturePreviewProvider : AssetPreviewProvider
     protected override AssetPreviewProviderDescriptor Descriptor =>
         new("fixture.preview.png", "Fixture Preview", new[] { ".png" }, 50, new[] { "FixtureData" });
 
-    protected override AssetPreviewAnswer Open(AssetPreviewRequest request) => AssetPreviewAnswer.Ready(request.Request);
+    protected override AssetPreviewAnswer Open(AssetPreviewRequest request) =>
+        AssetPreviewAnswer.Ready(request.Request);
 
     protected override AssetPreviewAnswer Poll(ulong request) => AssetPreviewAnswer.Ready(request);
 

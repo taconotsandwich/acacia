@@ -272,8 +272,14 @@ public sealed class GraphEditorSessionTests
     {
         var transport = new RecordingTransport
         {
-            Handler = (_, _) =>
-                $$"""{"value":null,"error":{"kind":"{{kind}}","message":"No such graph."},"message":"","refreshHints":[]}""",
+            Handler = (_, _) => $$"""
+                {
+                  "value": null,
+                  "error": { "kind": "{{kind}}", "message": "No such graph." },
+                  "message": "",
+                  "refreshHints": []
+                }
+                """,
         };
         using var scope = EditorApi.InstallNativeHost(transport);
 

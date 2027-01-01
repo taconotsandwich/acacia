@@ -490,7 +490,7 @@ public sealed partial class ShippedMetadataTests
             editorModule.Types.Add(editorWindow);
 
             var attrType = new TypeDefinition(
-                "Acacia.Editor",
+                "Acacia.Editor.Windows",
                 "EditorWindowAttribute",
                 TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.Class,
                 editorModule.ImportReference(typeof(Attribute))
