@@ -66,7 +66,7 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
     assert!((output[0] - 0.5).abs() < 1e-6);
     mixer
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: acacia_audio_core::AudioBusId(0),
+            bus_id: acacia_audio_core::AudioBusId::MASTER,
             paused: true,
         })
         .unwrap();
@@ -77,7 +77,7 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
     assert_eq!(output, [0.0; 24]);
     mixer
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: acacia_audio_core::AudioBusId(0),
+            bus_id: acacia_audio_core::AudioBusId::MASTER,
             paused: false,
         })
         .unwrap();

@@ -1,6 +1,7 @@
 use crate::*;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_pcm::engine::pcm_stream_voice;
 
 use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget};
@@ -271,7 +272,7 @@ fn transpose_curves_reject_generators_and_unknown_voices_before_queueing() {
         .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     let queued = f.commands.len();
-    for voice in [oscillator, AudioVoiceId(u32::MAX)] {
+    for voice in [oscillator, AudioVoiceId::from_raw(u32::MAX)] {
         assert!(
             f.audio
                 .schedule_automation(AudioAutomationTarget::VoiceTransposition(voice), &[point(0, 12.0)])

@@ -3,6 +3,7 @@
 //! through before they flush.
 
 use acacia_audio::{AudioSource2D, AudioSource3D, AudioSourceSettings, AudioVoiceId};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::ffi_types::FfiAudioSource;
 use acacia_audio_ffi::{
     acacia_audio_source2d_get, acacia_audio_source2d_set, acacia_audio_source3d_get, acacia_audio_source3d_set,
@@ -137,7 +138,7 @@ fn deferred_source3d_set_reads_through_and_flushes() {
         let e = acacia_core::Entity::from(entity);
         let source = AudioSource3D::from(AudioSourceSettings {
             volume: 0.2,
-            instances: vec![AudioVoiceId(3)],
+            instances: vec![AudioVoiceId::from_raw(3)],
             ..AudioSourceSettings::default()
         });
         scope.with_mut(|world| world.add_component(e, source));
@@ -168,7 +169,7 @@ fn deferred_source3d_set_reads_through_and_flushes() {
                     blend: acacia_audio::AudioListenerBlend::Weighted
                 }
             );
-            assert_eq!(flushed.settings().instances, vec![AudioVoiceId(3)]);
+            assert_eq!(flushed.settings().instances, vec![AudioVoiceId::from_raw(3)]);
         });
 
         reset_dispatch_state();
@@ -185,7 +186,7 @@ fn deferred_source2d_set_reads_through_and_flushes() {
         let e = acacia_core::Entity::from(entity);
         let source = AudioSource2D::from(AudioSourceSettings {
             volume: 0.25,
-            instances: vec![AudioVoiceId(4)],
+            instances: vec![AudioVoiceId::from_raw(4)],
             ..AudioSourceSettings::default()
         });
         scope.with_mut(|world| world.add_component(e, source));
@@ -210,7 +211,7 @@ fn deferred_source2d_set_reads_through_and_flushes() {
         scope.with_mut(|world| {
             let flushed = world.get_component::<AudioSource2D>(e).unwrap();
             assert_eq!(flushed.settings().volume, 0.8);
-            assert_eq!(flushed.settings().instances, vec![AudioVoiceId(4)]);
+            assert_eq!(flushed.settings().instances, vec![AudioVoiceId::from_raw(4)]);
         });
 
         reset_dispatch_state();

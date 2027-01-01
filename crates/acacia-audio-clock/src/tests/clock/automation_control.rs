@@ -1,7 +1,9 @@
 use super::*;
+use crate::AudioEffectInternal as _;
 use crate::FadeShape;
 use crate::clock::AudioAutomationPoint;
 use acacia_audio_core::AudioMemory;
+use acacia_audio_core::engine::RawId as _;
 
 fn points(values: &[f32]) -> Vec<AudioAutomationPoint> {
     values
@@ -49,7 +51,7 @@ fn assert_range(target: AudioAutomationTarget, admitted: &[f32], refused: &[f32]
 
 #[test]
 fn each_target_admits_its_own_value_range() {
-    let (voice, bus) = (AudioVoiceId(1), AudioBusId(2));
+    let (voice, bus) = (AudioVoiceId::from_raw(1), AudioBusId::from_raw(2));
     let gains = [
         AudioAutomationTarget::VoiceGain(voice),
         AudioAutomationTarget::BusGain(bus),
@@ -60,7 +62,7 @@ fn each_target_admits_its_own_value_range() {
         },
         AudioAutomationTarget::BusSend {
             source: bus,
-            destination: AudioBusId(3),
+            destination: AudioBusId::from_raw(3),
             tap: AudioSendTap::PreFader,
         },
     ];
@@ -73,11 +75,7 @@ fn each_target_admits_its_own_value_range() {
         &[-24.0, 0.0, 24.0],
         &[-24.5, 24.5],
     );
-    let effect = AudioEffect {
-        target_kind: AudioEffectTargetKind::Bus(bus),
-        slot: 0,
-        generation: 1,
-    };
+    let effect = AudioEffect::from_parts(AudioEffectTargetKind::Bus(bus), 0, 1);
     assert_range(
         AudioAutomationTarget::EffectParameter { effect, index: 0 },
         &[-1.0e6, 0.0, 1.0e6],

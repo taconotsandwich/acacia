@@ -1,6 +1,7 @@
 use super::mixer;
 use crate::ffi_types::FfiAudioSidechain;
 use acacia_audio_clock::AudioSendTap;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_mixer_control::control::Sidechain;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -25,8 +26,8 @@ pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader
     acacia_ffi_abi::guard(|| {
         let result = crate::read_audio_optional(|state| {
             state.send_level(
-                acacia_audio_core::AudioVoiceId(voice),
-                AudioBusId(target),
+                acacia_audio_core::AudioVoiceId::from_raw(voice),
+                AudioBusId::from_raw(target),
                 tap(pre_fader)?,
             )
         });
@@ -48,7 +49,14 @@ pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_set_send(source: u32, target: u32, level: f32, pre_fader: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        mixer::mutate(|mixer| mixer.set_send(AudioBusId(source), AudioBusId(target), level, tap(pre_fader)?))
+        mixer::mutate(|mixer| {
+            mixer.set_send(
+                AudioBusId::from_raw(source),
+                AudioBusId::from_raw(target),
+                level,
+                tap(pre_fader)?,
+            )
+        })
     })
 }
 
@@ -59,12 +67,12 @@ pub extern "C" fn acacia_audio_bus_get_send(source: u32, target: u32, pre_fader:
         mixer::read(|mixer| {
             let tap = tap(pre_fader)?;
             for id in [source, target] {
-                if mixer.bus(AudioBusId(id)).is_none() {
+                if mixer.bus(AudioBusId::from_raw(id)).is_none() {
                     return Err(AudioError::InvalidBus(id.to_string()));
                 }
             }
             Ok(mixer
-                .send_level(AudioBusId(source), AudioBusId(target), tap)
+                .send_level(AudioBusId::from_raw(source), AudioBusId::from_raw(target), tap)
                 .unwrap_or(0.0))
         })
         .unwrap_or(f32::NAN)
@@ -75,7 +83,13 @@ pub extern "C" fn acacia_audio_bus_get_send(source: u32, target: u32, pre_fader:
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_remove_send(source: u32, target: u32, pre_fader: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        mixer::mutate(|mixer| mixer.remove_send(AudioBusId(source), AudioBusId(target), tap(pre_fader)?))
+        mixer::mutate(|mixer| {
+            mixer.remove_send(
+                AudioBusId::from_raw(source),
+                AudioBusId::from_raw(target),
+                tap(pre_fader)?,
+            )
+        })
     })
 }
 
@@ -93,8 +107,8 @@ pub extern "C" fn acacia_audio_bus_set_sidechain(
         };
         mixer::mutate(|mixer| {
             mixer.set_sidechain(
-                AudioBusId(bus),
-                AudioBusId(key),
+                AudioBusId::from_raw(bus),
+                AudioBusId::from_raw(key),
                 Sidechain {
                     threshold_db: settings.threshold_db,
                     ratio: settings.ratio,
@@ -109,7 +123,7 @@ pub extern "C" fn acacia_audio_bus_set_sidechain(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_clear_sidechain(bus: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.clear_sidechain(AudioBusId(bus))))
+    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.clear_sidechain(AudioBusId::from_raw(bus))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -117,7 +131,7 @@ pub extern "C" fn acacia_audio_bus_clear_sidechain(bus: u32) -> StatusCode {
 pub extern "C" fn acacia_audio_voice_set_reverb_level(voice: u32, level: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|audio| {
-            audio.set_reverb_level(acacia_audio_core::AudioVoiceId(voice), level)
+            audio.set_reverb_level(acacia_audio_core::AudioVoiceId::from_raw(voice), level)
         })
     })
 }
@@ -131,7 +145,7 @@ pub extern "C" fn acacia_audio_voice_get_reverb_level(voice: u32, level: acacia_
         }
         crate::value::write(
             level,
-            crate::read_audio(|audio| audio.voice_reverb_level(acacia_audio_core::AudioVoiceId(voice)))
+            crate::read_audio(|audio| audio.voice_reverb_level(acacia_audio_core::AudioVoiceId::from_raw(voice)))
                 .and_then(|result| result.map_err(super::status_from_audio_error)),
         )
     })

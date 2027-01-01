@@ -4,6 +4,7 @@ use crate::conversions::{FromFfi, IntoFfi};
 use crate::ffi_types::{FfiAudioCpuCost, FfiAudioEffectHandle};
 use crate::value;
 use acacia_audio_clock::AudioEffect;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -43,7 +44,9 @@ pub extern "C" fn acacia_audio_bus_add_effect(bus: u32, kind: u8, out: Out<'_, F
         };
         let result = mixer::change(|mixer| {
             let config = AudioEffectConfig::for_kind(AudioEffectKind::try_from(kind)?)?;
-            mixer.add_effect(AudioBusId(bus), &config).map(IntoFfi::into_ffi)
+            mixer
+                .add_effect(AudioBusId::from_raw(bus), &config)
+                .map(IntoFfi::into_ffi)
         });
         value::write(out, result)
     })
@@ -55,7 +58,7 @@ pub extern "C" fn acacia_audio_bus_get_effect(bus: u32, slot: u32, out: Out<'_, 
     acacia_ffi_abi::guard(|| {
         let result = mixer::read(|mixer| {
             mixer
-                .effect_handle(AudioBusId(bus), slot as usize)
+                .effect_handle(AudioBusId::from_raw(bus), slot as usize)
                 .map(IntoFfi::into_ffi)
                 .ok_or_else(missing_effect)
         });
@@ -140,7 +143,7 @@ pub extern "C" fn acacia_audio_effect_get_bypass(effect: FfiAudioEffectHandle) -
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_count(bus: u32) -> i32 {
     acacia_ffi_abi::guard(|| {
-        mixer::read(|mixer| mixer.effect_count(AudioBusId(bus)).map(|count| count as i32)).unwrap_or(-1)
+        mixer::read(|mixer| mixer.effect_count(AudioBusId::from_raw(bus)).map(|count| count as i32)).unwrap_or(-1)
     })
 }
 
@@ -277,7 +280,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_latency_frames(bus: u32, out: Out<
     acacia_ffi_abi::guard(|| {
         let result = mixer::read(|mixer| {
             mixer
-                .bus_effect_latency_frames(AudioBusId(bus))
+                .bus_effect_latency_frames(AudioBusId::from_raw(bus))
                 .map(|frames| frames as u64)
                 .ok_or_else(|| AudioError::InvalidBus(bus.to_string()))
         });
@@ -292,7 +295,7 @@ pub extern "C" fn acacia_audio_voice_get_effect_latency_frames(voice: u32, out: 
     acacia_ffi_abi::guard(|| {
         let result = voice::read(|state| {
             state
-                .voice_effect_latency_frames(AudioVoiceId(voice))
+                .voice_effect_latency_frames(AudioVoiceId::from_raw(voice))
                 .map(|frames| frames as u64)
                 .ok_or_else(missing_effect)
         });

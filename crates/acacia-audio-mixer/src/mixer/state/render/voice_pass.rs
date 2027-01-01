@@ -1,6 +1,7 @@
 use super::gains::apply_voice_gains;
 use super::*;
 use crate::mixer::compensation::LatencyCompensation;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
 use crate::mixer::graph::hdr::VoiceWindows;
@@ -126,7 +127,7 @@ impl MixerEngine {
                         compensation: voice.physical_slot.and_then(|slot| {
                             self.compensation.as_deref_mut()?.chain(
                                 slot,
-                                voice.id.0,
+                                voice.id.raw(),
                                 voice.routing_epoch,
                                 dispatch_sample,
                             )

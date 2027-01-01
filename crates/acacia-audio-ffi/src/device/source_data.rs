@@ -1,4 +1,5 @@
 use crate::ffi_types::FfiAudioSource;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
@@ -57,7 +58,7 @@ pub fn source_data(source: &AudioSourceSettings) -> FfiAudioSource {
         cone_outer_gain: source.cone.unwrap_or_default().outer_gain,
         occlusion: source.occlusion.occlusion,
         obstruction: source.occlusion.obstruction,
-        bus_id: source.bus.0,
+        bus_id: source.bus.raw(),
         volume: source.volume,
         playback_rate: source.playback_rate,
         tempo: source.time_stretch.tempo,
@@ -81,7 +82,7 @@ pub fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudioSource)
         obstruction: data.obstruction,
     };
     source.volume = data.volume;
-    source.bus = acacia_audio_core::AudioBusId(data.bus_id);
+    source.bus = acacia_audio_core::AudioBusId::from_raw(data.bus_id);
     source.playback_rate = data.playback_rate;
     source.time_stretch = source_time_stretch(data).expect("validated source processing options");
     source.pan = data.pan;

@@ -25,7 +25,7 @@ fn definition(instrument: Instrument, parameters: Vec<AudioEventParameterInfo>) 
         spatializer: None,
         name: "test".into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument,

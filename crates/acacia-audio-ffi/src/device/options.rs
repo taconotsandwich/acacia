@@ -1,4 +1,5 @@
 use crate::conversions::fade::resolve_fade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -187,7 +188,7 @@ pub fn resolve_play_options(
         resolved.looping = defaults.looping;
         if let Some(data) = overlay {
             resolved.listeners = super::listeners::selection(data.listener_mask, data.listener_blend)?;
-            resolved.bus = acacia_audio_core::AudioBusId(data.bus_id);
+            resolved.bus = acacia_audio_core::AudioBusId::from_raw(data.bus_id);
             resolved.volume = data.volume;
             resolved.playback_rate = data.playback_rate;
             resolved.time_stretch = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
@@ -254,7 +255,7 @@ pub fn resolve_play_options(
         resolved.loop_region = Some(ffi.loop_start..ffi.loop_end);
     }
     if ffi.flags & PLAY_OPT_BUS != 0 {
-        resolved.bus = acacia_audio_core::AudioBusId(ffi.bus_id);
+        resolved.bus = acacia_audio_core::AudioBusId::from_raw(ffi.bus_id);
     }
     if ffi.flags & PLAY_OPT_VOLUME != 0 {
         resolved.volume = ffi.volume;
@@ -269,7 +270,7 @@ pub fn resolve_play_options(
         resolved.looping = ffi.looping != 0;
     }
     if ffi.flags & PLAY_OPT_PRIORITY != 0 {
-        resolved.priority = ffi.priority;
+        resolved.priority = acacia_audio_core::AudioPriority::new(ffi.priority);
     }
     if ffi.flags & PLAY_OPT_START_TIME != 0 && ffi.start_time.is_finite() && ffi.start_time > 0.0 {
         resolved.start_time = ffi.start_time;

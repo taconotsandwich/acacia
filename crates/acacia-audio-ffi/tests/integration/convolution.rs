@@ -44,7 +44,9 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
                 gain_db: 0.0,
             };
             let handle = if bus {
-                world.resource_mut::<AudioMixer>().add_effect(AudioBusId(0), &config)
+                world
+                    .resource_mut::<AudioMixer>()
+                    .add_effect(AudioBusId::MASTER, &config)
             } else {
                 AudioState::of_mut(&mut world.resource_mut::<Audio>()).add_effect(voice, &config)
             }

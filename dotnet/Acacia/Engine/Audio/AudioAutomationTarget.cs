@@ -54,32 +54,19 @@ public readonly record struct AudioAutomationTarget
     public static AudioAutomationTarget VoiceTransposition(AudioVoice voice) =>
         new(AudioAutomationTargetKind.VoiceTransposition, voice.Id.NativeValue);
 
-    public static AudioAutomationTarget BusGain(AudioBus bus)
-    {
-        ArgumentNullException.ThrowIfNull(bus);
-        return new(AudioAutomationTargetKind.BusGain, bus.Id.Value);
-    }
+    public static AudioAutomationTarget BusGain(AudioBus bus) => new(AudioAutomationTargetKind.BusGain, bus.Id.Value);
 
     public static AudioAutomationTarget VoiceSend(
         AudioVoice voice,
         AudioBus destination,
         AudioSendTap tap = AudioSendTap.PostFader
-    )
-    {
-        ArgumentNullException.ThrowIfNull(destination);
-        return new(AudioAutomationTargetKind.VoiceSend, voice.Id.NativeValue, destination.Id.Value, tap);
-    }
+    ) => new(AudioAutomationTargetKind.VoiceSend, voice.Id.NativeValue, destination.Id.Value, tap);
 
     public static AudioAutomationTarget BusSend(
         AudioBus source,
         AudioBus destination,
         AudioSendTap tap = AudioSendTap.PostFader
-    )
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(destination);
-        return new(AudioAutomationTargetKind.BusSend, source.Id.Value, destination.Id.Value, tap);
-    }
+    ) => new(AudioAutomationTargetKind.BusSend, source.Id.Value, destination.Id.Value, tap);
 
     /// <summary>
     /// Override the base or snapshot float value, then add modulator offsets. Cancellation reveals the latest

@@ -61,7 +61,7 @@ impl<H: ControlHost> AudioMixer<H> {
         for (index, slot) in order[..self.buses.len()].iter_mut().enumerate() {
             *slot = index;
         }
-        order[..self.buses.len()].sort_unstable_by_key(|index| self.buses[*index].id.0);
+        order[..self.buses.len()].sort_unstable_by_key(|index| self.buses[*index].id.raw());
         for index in &order[..self.buses.len()] {
             let bus = &mut self.buses[*index];
             for (slot, effect) in bus.effects.iter_mut().enumerate() {

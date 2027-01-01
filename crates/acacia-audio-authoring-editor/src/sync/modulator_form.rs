@@ -1,6 +1,7 @@
 //! The fields of one modulator as text, and the spelling of its target: what the
 //! panel shows and what it reads back, held to what the runtime accepts.
 
+use acacia_audio::engine::RawId as _;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::collections::BTreeMap;
 
@@ -93,7 +94,7 @@ pub(super) const COMBINATIONS: [(&str, AudioModulationCombination); 3] = [
 pub(super) const TAPS: [(&str, bool); 2] = [("pre_fader", true), ("post_fader", false)];
 
 /// The implicit root every project has, which the mixer settings do not list.
-pub(super) const MASTER_ID: AudioBusId = AudioBusId(0);
+pub(super) const MASTER_ID: AudioBusId = AudioBusId::MASTER;
 
 /// The name a table gives `value`.
 pub(super) fn name_of<T: PartialEq + Copy>(table: &[(&'static str, T)], value: T) -> &'static str {
@@ -122,8 +123,8 @@ pub(super) fn bus_text(bus: AudioBusId, buses: &[AudioBusEntry]) -> String {
     }
     buses
         .iter()
-        .find(|known| known.id == bus.0)
-        .map_or_else(|| bus.0.to_string(), |known| known.name.clone())
+        .find(|known| known.id == bus.raw())
+        .map_or_else(|| bus.raw().to_string(), |known| known.name.clone())
 }
 
 /// A bus by name, or by number for one the project does not declare yet.
@@ -133,10 +134,10 @@ fn parse_bus(text: &str, buses: &[AudioBusEntry]) -> Result<AudioBusId, String> 
         return Ok(MASTER_ID);
     }
     if let Some(known) = buses.iter().find(|known| known.name == text) {
-        return Ok(AudioBusId(known.id));
+        return Ok(AudioBusId::from_raw(known.id));
     }
     text.parse()
-        .map(AudioBusId)
+        .map(AudioBusId::from_raw)
         .map_err(|_| format!("There is no bus '{text}' in {MIXER_SETTINGS_PATH}."))
 }
 

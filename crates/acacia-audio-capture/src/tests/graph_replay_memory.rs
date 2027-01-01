@@ -2,6 +2,7 @@ use super::*;
 use crate::{MixerCaptureDocument, RecordedGraph, RecordedGraphReplacement};
 use acacia_audio_capture_api::AudioCommandRecord;
 use acacia_audio_core::AudioMemory;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_audio_source_graph::{AudioGraphPin, GraphInputApplication};
@@ -47,7 +48,7 @@ fn fixture() -> AudioCommandCaptureLog<MixerCaptureDocument> {
             application: None,
             command: RecordedAudioCommand::GraphReplacement {
                 replacement: Box::new(RecordedGraphReplacement {
-                    voice_id: acacia_audio_core::AudioVoiceId(0),
+                    voice_id: acacia_audio_core::AudioVoiceId::from_raw(0),
                     at: 0,
                     fade: Default::default(),
                     graph: RecordedGraph {

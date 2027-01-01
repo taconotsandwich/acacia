@@ -25,7 +25,7 @@ fn footstep_event() -> AudioEventDefinition {
         spatializer: None,
         name: "Footstep".to_string(),
         bus: "SFX/Footsteps".to_string(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument: Instrument::Multi {

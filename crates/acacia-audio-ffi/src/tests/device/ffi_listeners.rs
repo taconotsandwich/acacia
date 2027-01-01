@@ -129,25 +129,28 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
     let (mut mask, mut blend) = (0, 0);
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_audio_voice_get_listeners(voice.0, Out::from(&mut mask), Out::from(&mut blend)),
+            acacia_audio_voice_get_listeners(voice.raw(), Out::from(&mut mask), Out::from(&mut blend)),
             StatusCode::Ok
         );
         assert_eq!((mask, blend), (0x80, 1));
-        assert_eq!(acacia_audio_voice_set_listeners(voice.0, 0, 0), StatusCode::PoolFull);
+        assert_eq!(
+            acacia_audio_voice_set_listeners(voice.raw(), 0, 0),
+            StatusCode::PoolFull
+        );
         rx.recv().unwrap();
         assert_eq!(
-            acacia_audio_voice_set_listeners(voice.0, 1, 2),
+            acacia_audio_voice_set_listeners(voice.raw(), 1, 2),
             StatusCode::InvalidArgument
         );
         assert!(rx.is_empty());
-        assert_eq!(acacia_audio_voice_set_listeners(voice.0, 0, 0), StatusCode::Ok);
+        assert_eq!(acacia_audio_voice_set_listeners(voice.raw(), 0, 0), StatusCode::Ok);
         assert_eq!(
-            acacia_audio_voice_get_listeners(voice.0, Out::from(&mut mask), Out::from(&mut blend)),
+            acacia_audio_voice_get_listeners(voice.raw(), Out::from(&mut mask), Out::from(&mut blend)),
             StatusCode::Ok
         );
         assert_eq!((mask, blend), (0, 0));
         assert_eq!(
-            acacia_audio_voice_get_listeners(voice.0, Out::null(), Out::from(&mut blend)),
+            acacia_audio_voice_get_listeners(voice.raw(), Out::null(), Out::from(&mut blend)),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "mask: null pointer");
@@ -157,9 +160,9 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
                 .stop(voice, acacia_audio_clock::AudioFade::IMMEDIATE)
                 .unwrap();
         });
-        assert_ne!(acacia_audio_voice_set_listeners(voice.0, 1, 0), StatusCode::Ok);
+        assert_ne!(acacia_audio_voice_set_listeners(voice.raw(), 1, 0), StatusCode::Ok);
         assert_ne!(
-            acacia_audio_voice_get_listeners(voice.0, Out::from(&mut mask), Out::from(&mut blend)),
+            acacia_audio_voice_get_listeners(voice.raw(), Out::from(&mut mask), Out::from(&mut blend)),
             StatusCode::Ok
         );
     })

@@ -64,7 +64,7 @@ fn low(run: &mut Run, settings: VirtualSettings) -> AudioVoiceId {
             &ramp(),
             &WithVirtual(
                 AudioPlayOptions {
-                    priority: 1,
+                    priority: acacia_audio_core::AudioPriority::new(1),
                     ..Default::default()
                 },
                 settings,
@@ -80,7 +80,7 @@ fn high(run: &mut Run) -> AudioVoiceId {
         .play(
             &clip(),
             &AudioPlayOptions {
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 looping: true,
                 ..Default::default()
             },

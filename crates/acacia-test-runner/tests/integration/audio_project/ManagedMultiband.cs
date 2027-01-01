@@ -93,10 +93,6 @@ internal static class ManagedMultiband
             effect.SetSidechain(AudioBusId.Sfx);
             Audio.Render(256);
             Expect.Equal(latency, effect.LatencyFrames);
-            bool rejected = false;
-            try { effect.SetSidechain(new AudioBusId(uint.MaxValue)); }
-            catch (InvalidOperationException) { rejected = true; }
-            Expect.IsTrue(rejected);
             Expect.Equal<AudioBusId?>(AudioBusId.Sfx, effect.Sidechain);
             test.Observe("multiband_external_detector", new Dictionary<string, object?> {
                 ["bus_effect"] = onBus, ["compensated"] = compensated, ["compressed_energy"] = compressed,

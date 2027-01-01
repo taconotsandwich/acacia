@@ -103,7 +103,7 @@ fn queued_and_render_retired_processors_keep_the_library_loaded_until_reclamatio
     let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
     let id = registry.find("gain").unwrap();
     let effect = mixer
-        .add_native_effect(AudioBusId(0), registry.get(id).unwrap().effect().unwrap())
+        .add_native_effect(AudioBusId::MASTER, registry.get(id).unwrap().effect().unwrap())
         .unwrap();
     assert!(registry.unload_plugin(&mut audio, plugin).is_err());
     mixer.remove_effect(effect).unwrap();

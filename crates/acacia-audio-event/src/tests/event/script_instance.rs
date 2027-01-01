@@ -145,7 +145,7 @@ fn base_event(name: &str, bus: &str, instrument: Instrument) -> AudioEventDefini
         spatializer: None,
         name: name.to_owned(),
         bus: bus.to_owned(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 8,
         stealing: StealingMode::Oldest,
         instrument,
@@ -490,8 +490,13 @@ fn create_play_and_release_lifecycle() {
         assert_eq!(created.volume(ctx).unwrap(), 0.75);
         created.set_playback_rate(ctx, 1.25).unwrap();
         assert_eq!(created.playback_rate(ctx).unwrap(), 1.25);
-        created.set_concurrency_owner(ctx, 99).unwrap();
-        assert_eq!(created.concurrency_owner(ctx).unwrap(), 99);
+        created
+            .set_concurrency_owner(ctx, acacia_audio_core::engine::owner_from_code(99))
+            .unwrap();
+        assert_eq!(
+            created.concurrency_owner(ctx).unwrap(),
+            acacia_audio_core::engine::owner_from_code(99)
+        );
         created.set_timeline_position(ctx, 0.25).unwrap();
         assert_eq!(created.timeline_position(ctx).unwrap(), 0.25);
 
@@ -519,7 +524,7 @@ fn create_play_and_release_lifecycle() {
         let options = AudioEventPlayOptions {
             volume: Some(0.5),
             playback_rate: Some(1.5),
-            concurrency_owner: 7,
+            concurrency_owner: acacia_audio_core::engine::owner_from_code(7),
             ..Default::default()
         };
         let played = Audio::play_event(ctx, &asset, &options).unwrap();
@@ -527,7 +532,10 @@ fn create_play_and_release_lifecycle() {
         assert_eq!(played.state(ctx).unwrap(), EventState::Playing);
         assert_eq!(played.volume(ctx).unwrap(), 0.5);
         assert_eq!(played.playback_rate(ctx).unwrap(), 1.5);
-        assert_eq!(played.concurrency_owner(ctx).unwrap(), 7);
+        assert_eq!(
+            played.concurrency_owner(ctx).unwrap(),
+            acacia_audio_core::engine::owner_from_code(7)
+        );
         played
     });
 

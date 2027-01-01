@@ -107,14 +107,20 @@ fn owner_cooldown_survives_controller_replacement_and_other_owners() {
         )
         .unwrap();
     let first = create(&mut h, "first", &["shared"]);
-    h.events.set_concurrency_owner(first, 7).unwrap();
+    h.events
+        .set_concurrency_owner(first, acacia_audio_core::engine::owner_from_code(7))
+        .unwrap();
     start(&mut h, first);
     h.events = controller(&h);
     let same = create(&mut h, "same", &["shared"]);
-    h.events.set_concurrency_owner(same, 7).unwrap();
+    h.events
+        .set_concurrency_owner(same, acacia_audio_core::engine::owner_from_code(7))
+        .unwrap();
     assert!(h.events.start(same, Quantization::Immediate).is_err());
     let different = create(&mut h, "different", &["shared"]);
-    h.events.set_concurrency_owner(different, 8).unwrap();
+    h.events
+        .set_concurrency_owner(different, acacia_audio_core::engine::owner_from_code(8))
+        .unwrap();
     start(&mut h, different);
     h.engine.advance_clock(47_999);
     assert!(h.events.start(same, Quantization::Immediate).is_err());

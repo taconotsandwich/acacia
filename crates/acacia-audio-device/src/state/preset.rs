@@ -1,4 +1,5 @@
 use super::{AudioState, TrackedVoice};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::effects::chain::EffectChainInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
@@ -44,7 +45,7 @@ impl AudioState {
                 acacia_audio_mixer::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
                     for send in sends {
                         if layout.index(send.bus).is_none() {
-                            return Err(AudioError::InvalidBus(send.bus.0.to_string()));
+                            return Err(AudioError::InvalidBus(send.bus.raw().to_string()));
                         }
                     }
                     Ok(())
@@ -93,7 +94,7 @@ impl AudioState {
         #[cfg(feature = "convolution")]
         {
             tracked.preset_load = Default::default();
-            self.pending_voice_impulses.retain(|(id, _), _| *id != voice.0);
+            self.pending_voice_impulses.retain(|(id, _), _| *id != voice.raw());
         }
         Ok(())
     }

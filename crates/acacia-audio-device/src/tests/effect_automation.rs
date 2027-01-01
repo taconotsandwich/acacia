@@ -80,7 +80,7 @@ impl Harness {
             )
             .unwrap();
         let effect = if bus {
-            mixer.add_effect(AudioBusId(0), &effect)
+            mixer.add_effect(AudioBusId::MASTER, &effect)
         } else {
             audio.add_effect(voice, &effect)
         }
@@ -146,7 +146,7 @@ impl Harness {
         let config = AudioEffectConfig::Gain { gain_db: 2.0 };
         self.effect = if self.target(0).is_bus() {
             self.mixer.remove_effect(self.effect).unwrap();
-            self.mixer.add_effect(AudioBusId(0), &config)
+            self.mixer.add_effect(AudioBusId::MASTER, &config)
         } else {
             self.audio.remove_effect(self.effect).unwrap();
             self.audio.add_effect(self.voice, &config)
@@ -213,7 +213,7 @@ fn effect_curves_override_base_before_modulation_and_keep_time_through_bypass() 
     for bus in [false, true] {
         let mut h = Harness::gain(bus);
         if bus {
-            h.mixer.set_modulator(AudioBusId(0), 0, Some(modulator)).unwrap();
+            h.mixer.set_modulator(AudioBusId::MASTER, 0, Some(modulator)).unwrap();
         } else {
             h.audio
                 .apply_preset(
@@ -232,7 +232,7 @@ fn effect_curves_override_base_before_modulation_and_keep_time_through_bypass() 
         h.set(0, 5.0);
         assert!((h.sample() - 0.1 * db(-9.0)).abs() < 1e-6);
         if bus {
-            h.mixer.set_modulator(AudioBusId(0), 0, None).unwrap();
+            h.mixer.set_modulator(AudioBusId::MASTER, 0, None).unwrap();
             assert!((h.sample() - 0.1 * db(-10.0)).abs() < 1e-6);
         } else {
             assert!((h.sample() - 0.1 * db(-8.0)).abs() < 1e-6);

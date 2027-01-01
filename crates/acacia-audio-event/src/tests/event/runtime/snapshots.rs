@@ -172,7 +172,7 @@ fn snapshot_queue_backpressure_retries_activation_and_release_without_leaking() 
     tone(&mut h);
     let id = begin(&mut h, None);
     h.mixer
-        .set_bus_volume(AudioBusId(0), 0.5, AudioFade::IMMEDIATE)
+        .set_bus_volume(AudioBusId::MASTER, 0.5, AudioFade::IMMEDIATE)
         .unwrap();
     h.tick();
     assert!(h.events.instance(id).unwrap().error().is_none());

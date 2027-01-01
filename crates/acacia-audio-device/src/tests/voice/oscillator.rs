@@ -1,6 +1,7 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioVoiceId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioError, AudioWaveform};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -236,7 +237,7 @@ fn invalid_oscillator_options_never_start_a_voice() {
     );
     assert!(
         audio
-            .set_oscillator(AudioVoiceId(999), AudioOscillatorOptions::default())
+            .set_oscillator(AudioVoiceId::from_raw(999), AudioOscillatorOptions::default())
             .is_err()
     );
     assert!(rx.is_empty());
@@ -314,7 +315,7 @@ fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_comma
     let buffered = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     apply(&mut mixer, &rx);
     assert!(audio.reset_oscillator_phase(buffered, 0.0).is_err());
-    assert!(audio.reset_oscillator_phase(AudioVoiceId(999), 0.0).is_err());
+    assert!(audio.reset_oscillator_phase(AudioVoiceId::from_raw(999), 0.0).is_err());
     assert!(rx.is_empty());
 }
 

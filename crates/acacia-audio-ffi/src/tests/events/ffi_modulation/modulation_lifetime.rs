@@ -31,7 +31,7 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                     if bus {
                         acacia_audio_bus_add_effect(0, AudioEffectKind::Gain as u8, out)
                     } else {
-                        acacia_audio_voice_add_effect(voice.0, AudioEffectKind::Gain as u8, out)
+                        acacia_audio_voice_add_effect(voice.raw(), AudioEffectKind::Gain as u8, out)
                     }
                 })
             };
@@ -40,7 +40,7 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                     if bus {
                         acacia_audio_bus_get_modulator(0, 0, out)
                     } else {
-                        acacia_audio_voice_get_modulator(voice.0, 0, out)
+                        acacia_audio_voice_get_modulator(voice.raw(), 0, out)
                     }
                 })
             };
@@ -85,9 +85,9 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                     modulator_count: 1,
                 };
                 // SAFETY: `effect_preset` and `definition` live for the call.
-                let status = unsafe { acacia_audio_voice_apply_preset(voice.0, Some(&preset)) };
+                let status = unsafe { acacia_audio_voice_apply_preset(voice.raw(), Some(&preset)) };
                 assert_eq!(status, StatusCode::Ok);
-                let (status, effect) = kept(blank, |out| acacia_audio_voice_get_effect(voice.0, 0, out));
+                let (status, effect) = kept(blank, |out| acacia_audio_voice_get_effect(voice.raw(), 0, out));
                 assert_eq!(status, StatusCode::Ok);
                 let (status, handle) = get();
                 assert_eq!(status, StatusCode::Ok);

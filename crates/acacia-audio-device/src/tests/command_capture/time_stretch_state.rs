@@ -45,7 +45,7 @@ fn command_capture_restores_prepared_time_stretch_pcm_and_source_mapping() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(17),
+            voice_id: AudioVoiceId::from_raw(17),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: samples.into(),
             clip_sample_rate: 48000,

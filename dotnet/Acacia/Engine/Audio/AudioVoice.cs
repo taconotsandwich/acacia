@@ -3,7 +3,7 @@ namespace Acacia.Engine.Audio;
 /// <summary>Lightweight handle to one runtime audio voice.</summary>
 public readonly partial struct AudioVoice : IEquatable<AudioVoice>
 {
-    internal AudioVoice(uint voiceId) => Id = AudioVoiceId.FromNative(voiceId);
+    internal AudioVoice(uint voiceId) => Id = new AudioVoiceId(voiceId);
 
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
@@ -287,7 +287,6 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
 
     public float GetSendLevel(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ThrowIfInvalid();
         float level = NativeMethods.acacia_audio_voice_get_send(
             Id.NativeValue,

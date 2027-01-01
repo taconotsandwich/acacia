@@ -14,7 +14,7 @@ public readonly record struct AudioPcmStreamOptions
     public uint LatencyMs { get; init; } = 120;
     public AudioBusId Bus { get; init; } = AudioBusId.Master;
     public float Volume { get; init; } = 1f;
-    public byte Priority { get; init; } = 128;
+    public AudioPriority Priority { get; init; }
     public AudioFade FadeIn { get; init; } = AudioFade.Immediate;
 
     internal FfiAudioPcmStreamOptions ToNative()
@@ -43,7 +43,7 @@ public readonly record struct AudioPcmStreamOptions
             LatencyMs = LatencyMs,
             Bus = Bus.Value,
             Volume = Volume,
-            Priority = Priority,
+            Priority = Priority.Value,
             FadeInSeconds = FadeIn.Seconds,
             FadeShape = (byte)FadeIn.Shape,
         };

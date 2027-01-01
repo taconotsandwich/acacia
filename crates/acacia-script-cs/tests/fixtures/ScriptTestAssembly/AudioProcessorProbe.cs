@@ -131,7 +131,7 @@ public static class AudioProcessorProbe
             ], factory.Create);
             _effect = onVoice != 0
                 ? new AudioVoice(voice).AddEffect(_processor)
-                : new AudioBus(new AudioBusId(0)).AddEffect(_processor);
+                : default(AudioBus).AddEffect(_processor);
             return _processor.Id;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 0; }

@@ -366,10 +366,10 @@ public sealed partial class AudioEventInstance : IDisposable
     }
 
     /// <summary>
-    /// Owner identity for owner-scoped concurrency. Change before Start or after stopping. Referenced events inherit
-    /// it.
+    /// The game object this instance belongs to, which groups that limit per owner count it for, or null. Change before
+    /// Start or after stopping. Referenced events inherit it.
     /// </summary>
-    public unsafe ulong ConcurrencyOwner
+    public unsafe AudioOwnerId? ConcurrencyOwner
     {
         get
         {
@@ -379,13 +379,13 @@ public sealed partial class AudioEventInstance : IDisposable
                 NativeMethods.acacia_audio_event_get_concurrency_owner(Id, (IntPtr)(&owner)),
                 "Concurrency owner read failed"
             );
-            return owner;
+            return AudioOwnerId.FromNative(owner);
         }
         set
         {
             ThrowIfReleased();
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_set_concurrency_owner(Id, value),
+                NativeMethods.acacia_audio_event_set_concurrency_owner(Id, value?.Value ?? 0),
                 "Concurrency owner change failed"
             );
         }
@@ -591,7 +591,6 @@ public sealed partial class AudioEventInstance : IDisposable
 
     public float GetSendLevel(AudioBus bus, AudioSendTap tap = AudioSendTap.PostFader)
     {
-        ArgumentNullException.ThrowIfNull(bus);
         ThrowIfReleased();
         return RequireFinite(
             NativeMethods.acacia_audio_event_get_send(

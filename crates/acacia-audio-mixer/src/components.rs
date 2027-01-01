@@ -40,7 +40,7 @@ impl Default for AudioSourceSettings {
             sound_id: None,
             sound: None,
             instances: Vec::new(),
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             volume: 1.0,
             playback_rate: 1.0,
             time_stretch: Default::default(),

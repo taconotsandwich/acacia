@@ -225,7 +225,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
         .play(
             &*clip,
             &AudioPlayOptions {
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 ..Default::default()
             },
         )
@@ -270,7 +270,7 @@ fn a_cancellation_retries_when_voice_capacity_becomes_available() {
         .play(
             &*clip,
             &AudioPlayOptions {
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 ..Default::default()
             },
         )

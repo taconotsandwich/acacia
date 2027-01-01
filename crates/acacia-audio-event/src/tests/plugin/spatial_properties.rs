@@ -19,12 +19,12 @@ fn spatial_update_sends_component_runtime_properties() {
     acacia_audio_device::state::track_source(
         AudioState::of_mut(&mut app.world.resource_mut::<Audio>()),
         source3d_key(entity),
-        vec![AudioVoiceId(17)],
+        vec![AudioVoiceId::from_raw(17)],
     );
     app.world.add_component(
         entity,
         AudioSource3D::from(AudioSourceSettings {
-            instances: vec![AudioVoiceId(17)],
+            instances: vec![AudioVoiceId::from_raw(17)],
             volume: 0.45,
             playback_rate: 1.35,
             pan: -0.25,
@@ -55,7 +55,7 @@ fn spatial_update_sends_component_runtime_properties() {
     else {
         panic!("expected one coalesced UpdateVoice command");
     };
-    assert_eq!(voice_id, AudioVoiceId(17));
+    assert_eq!(voice_id, AudioVoiceId::from_raw(17));
     assert_eq!(volume, 0.45);
     assert_eq!(playback_rate, 1.35);
     assert_eq!(pan, -0.25);
@@ -87,7 +87,7 @@ fn spatial_update_sends_component_runtime_properties() {
     else {
         panic!("expected one coalesced UpdateVoice command");
     };
-    assert_eq!(voice_id, AudioVoiceId(17));
+    assert_eq!(voice_id, AudioVoiceId::from_raw(17));
     assert_eq!(spatial.position, glam::Vec3::new(6.0, 6.0, 7.0));
     assert!(rx.try_recv().is_err(), "changed source must emit one command");
 }
@@ -97,15 +97,15 @@ fn component_cleanup_frees_voices() {
     let (mut app, rx) = setup_app();
     let entity = app.world.spawn();
 
-    let v1 = AudioVoiceId(10);
-    let v2 = AudioVoiceId(11);
+    let v1 = AudioVoiceId::from_raw(10);
+    let v2 = AudioVoiceId::from_raw(11);
     {
         let mut audio = app.world.resource_mut::<Audio>();
         let state = AudioState::of_mut(&mut audio);
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![v1, v2]);
 
         let voice = acacia_audio_voice::voice::scoring::VirtualVoice {
-            id: AudioVoiceId(0),
+            id: AudioVoiceId::from_raw(0),
             position: glam::Vec3::ZERO,
             velocity: glam::Vec3::ZERO,
             volume: 1.0,
@@ -117,7 +117,7 @@ fn component_cleanup_frees_voices() {
             max_distance: 100.0,
             attenuation_model: linear_attenuation(),
             state: acacia_audio_voice::voice::source::AudioPlaybackState::Playing,
-            bus: acacia_audio_core::AudioBusId(1),
+            bus: acacia_audio_core::AudioBusId::from_raw(1),
             playback_position: 0,
         };
         state.voice_pool.prepare_restore(2).unwrap();

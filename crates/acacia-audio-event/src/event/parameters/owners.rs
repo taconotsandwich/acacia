@@ -1,22 +1,17 @@
 use crate::event::globals::GlobalParameter;
 use crate::event::runtime::AudioEvents;
-use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, AudioMemoryCategory};
+use acacia_audio_core::{AudioEventId, AudioOwnerId};
 use acacia_audio_event_model::parameter_value::{ParameterValue, invalid};
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use serde::{Deserialize, Serialize};
 
 /// Live owners allowed until `set_audio_owner_budget` says otherwise.
 pub const DEFAULT_AUDIO_OWNER_BUDGET: usize = 1024;
-
-/// A game object registered with `AudioEvents`. Ids are never reissued, so a
-/// released id stays stale for good. Zero means unowned and is never issued.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct AudioOwnerId(pub u64);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioOwnerParameterInspection {
@@ -65,7 +60,7 @@ impl AudioEvents {
             return Err(invalid("audio owner budget exhausted"));
         }
         let growth = self.syncs.owners.rows.prepare_growth(1, &self.memory)?;
-        let id = AudioOwnerId(self.syncs.owners.next);
+        let id = AudioOwnerId::from_raw(self.syncs.owners.next);
         self.syncs.owners.next += 1;
         self.syncs.owners.rows.commit_growth(growth);
         self.syncs.owners.rows.insert_reserved(id, OwnerRow::default());
@@ -110,7 +105,7 @@ impl AudioEvents {
         if !self.audio_owner_live(owner) {
             return Err(unknown_owner());
         }
-        self.set_concurrency_owner(id, owner.0)
+        self.set_concurrency_owner(id, Some(owner))
     }
 
     pub fn set_owner_parameter(&mut self, owner: AudioOwnerId, name: &str, value: f32) -> Result<(), AudioError> {
@@ -166,27 +161,25 @@ impl AudioEvents {
     /// every other object would hear it.
     pub(in crate::event) fn set_instance_owner_parameter(
         &mut self,
-        owner: u64,
+        owner: Option<AudioOwnerId>,
         name: &str,
         value: f32,
     ) -> Result<(), AudioError> {
-        if owner == 0 {
-            self.set_global_parameter(name, value)
-        } else {
-            self.set_owner_parameter(AudioOwnerId(owner), name, value)
+        match owner {
+            Some(owner) => self.set_owner_parameter(owner, name, value),
+            None => self.set_global_parameter(name, value),
         }
     }
 
     pub(super) fn set_instance_owner_velocity(
         &mut self,
-        owner: u64,
+        owner: Option<AudioOwnerId>,
         name: &str,
         units_per_second: f32,
     ) -> Result<(), AudioError> {
-        if owner == 0 {
-            self.set_global_parameter_velocity(name, units_per_second)
-        } else {
-            self.set_owner_parameter_velocity(AudioOwnerId(owner), name, units_per_second)
+        match owner {
+            Some(owner) => self.set_owner_parameter_velocity(owner, name, units_per_second),
+            None => self.set_global_parameter_velocity(name, units_per_second),
         }
     }
 

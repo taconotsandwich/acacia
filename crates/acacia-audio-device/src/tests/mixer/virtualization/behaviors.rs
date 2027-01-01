@@ -58,7 +58,7 @@ fn ramp_clip() -> AudioClip {
 
 fn low_priority() -> AudioPlayOptions {
     AudioPlayOptions {
-        priority: 1,
+        priority: acacia_audio_core::AudioPriority::new(1),
         ..Default::default()
     }
 }
@@ -203,7 +203,7 @@ fn kill_ends_a_voice_that_loses_its_slot_for_good() {
 fn kill_spares_a_protected_voice_which_stays_virtual() {
     let mut h = Harness::new(1, 4);
     let options = AudioPlayOptions {
-        priority: 1,
+        priority: acacia_audio_core::AudioPriority::new(1),
         concurrency: AudioConcurrencyOptions {
             protected: true,
             ..Default::default()
@@ -359,7 +359,7 @@ fn default_settings_render_exactly_like_plain_play_through_a_virtual_cycle() {
 fn every_behavior_leaves_and_returns_without_allocating() {
     let mut h = Harness::new(4, 8);
     let looping = AudioPlayOptions {
-        priority: 1,
+        priority: acacia_audio_core::AudioPriority::new(1),
         looping: true,
         ..Default::default()
     };

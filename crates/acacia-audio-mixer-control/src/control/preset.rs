@@ -98,7 +98,7 @@ impl<H: ControlHost> AudioMixer<H> {
         let index = self.bus_index(bus)?;
         let prepared = &mut application.prepared;
         let mut sends = [acacia_audio_voice::voice::routing::VoiceSend {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             level: 0.0,
             tap: acacia_audio_clock::AudioSendTap::PreFader,
         }; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS];
@@ -169,7 +169,7 @@ impl<H: ControlHost> AudioMixer<H> {
     fn complete_preset(&mut self, index: usize) {
         self.buses[index].preset_load = Default::default();
         let bus = self.buses[index].id;
-        self.pending_impulses.retain(|(id, _), _| *id != bus.0);
+        self.pending_impulses.retain(|(id, _), _| *id != bus.raw());
     }
 }
 

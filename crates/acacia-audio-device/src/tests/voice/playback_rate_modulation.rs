@@ -1,5 +1,6 @@
 use crate::AudioState;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 #[cfg(test)]
@@ -70,7 +71,7 @@ fn engine(
         ..Default::default()
     };
     start.modulators[0] = modulator;
-    let voice_id = AudioVoiceId(1);
+    let voice_id = AudioVoiceId::from_raw(1);
     let mut producer = None;
     let command = match source {
         Source::Buffer => AudioCommand::PlayVoice {
@@ -166,7 +167,7 @@ fn source_position_and_markers_follow_integrated_playback_rate_and_pause_preserv
         mixer.advance_clock(24);
         mixer
             .apply_command(AudioCommand::PauseVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
             })
             .unwrap();
         mixer.render(&mut output, 48, 1, 48_000);
@@ -174,18 +175,18 @@ fn source_position_and_markers_follow_integrated_playback_rate_and_pause_preserv
         assert_eq!(output, [0.0; 48]);
         mixer
             .apply_command(AudioCommand::ResumeVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
             })
             .unwrap();
         mixer.render(&mut output, 24, 1, 48_000);
         mixer.advance_clock(24);
-        let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
+        let voice = mixer.active_voices.get(&AudioVoiceId::from_raw(1)).unwrap();
         assert!(((voice.playback_position as f64 + voice.resample_phase) - 71.5).abs() < 1e-5);
         assert!(monitor.read_marker().is_none());
         mixer.render(&mut output, 48, 1, 48_000);
         let marker = monitor.read_marker().unwrap();
         assert_eq!(marker.dsp_sample, 97);
-        let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
+        let voice = mixer.active_voices.get(&AudioVoiceId::from_raw(1)).unwrap();
         assert!(((voice.playback_position as f64 + voice.resample_phase) - 143.0).abs() < 1e-5);
     }
 }
@@ -197,7 +198,7 @@ fn gain_and_playback_rate_slots_advance_independently_and_removing_playback_rate
         .apply_command(AudioCommand::SetVoiceModulator {
             initial_control: None,
             prepared: None,
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             slot: 1,
             modulator: Some(AudioModulator::Random {
                 min: 0.5,
@@ -213,18 +214,32 @@ fn gain_and_playback_rate_slots_advance_independently_and_removing_playback_rate
     mixer.render(&mut output, 32, 1, 48_000);
     let expected = rendered(Source::Buffer, 2.0, None, 32);
     assert!(output.iter().zip(expected).all(|(a, b)| (a - b * 0.5).abs() < 1e-5));
-    assert_eq!(mixer.active_voices.get(&AudioVoiceId(1)).unwrap().playback_position, 64);
+    assert_eq!(
+        mixer
+            .active_voices
+            .get(&AudioVoiceId::from_raw(1))
+            .unwrap()
+            .playback_position,
+        64
+    );
     mixer
         .apply_command(AudioCommand::SetVoiceModulator {
             initial_control: None,
             prepared: None,
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             slot: 0,
             modulator: None,
         })
         .unwrap();
     mixer.render(&mut output, 32, 1, 48_000);
-    assert_eq!(mixer.active_voices.get(&AudioVoiceId(1)).unwrap().playback_position, 96);
+    assert_eq!(
+        mixer
+            .active_voices
+            .get(&AudioVoiceId::from_raw(1))
+            .unwrap()
+            .playback_position,
+        96
+    );
 }
 
 #[test]
@@ -233,7 +248,7 @@ fn variable_playback_rate_wraps_source_loops_without_resetting_modulator_phase()
         let (mut mixer, _, _) = engine(Source::Buffer, 1.0, Some(ramp()));
         mixer
             .apply_command(AudioCommand::SetVoiceLoop {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 looping: true,
                 loop_region: Some(4..11),
             })
@@ -243,7 +258,7 @@ fn variable_playback_rate_wraps_source_loops_without_resetting_modulator_phase()
             mixer.render(block, block.len(), 1, 48_000);
             mixer.advance_clock(block.len() as u64);
         }
-        let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
+        let voice = mixer.active_voices.get(&AudioVoiceId::from_raw(1)).unwrap();
         assert!((voice.playback_position as f64 + voice.resample_phase - 5.0).abs() < 1e-4);
         output
     };
@@ -329,7 +344,7 @@ fn playback_rate_modulation_callbacks_keep_fixed_render_capacity_at_all_voice_co
             });
             mixer
                 .apply_command(AudioCommand::PlayVoice {
-                    voice_id: AudioVoiceId(id),
+                    voice_id: AudioVoiceId::from_raw(id),
                     source: VoiceSource::Buffer,
                     clip_data: data.clone(),
                     clip_sample_rate: 48_000,
@@ -375,7 +390,7 @@ fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
     });
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: vec![0.25; 17 * 8].into(),
             clip_sample_rate: 192_000,
@@ -407,7 +422,7 @@ fn playback_rate_combinations_apply_in_order_to_every_source_type() {
                 .apply_command(AudioCommand::SetVoiceModulator {
                     initial_control: None,
                     prepared: None,
-                    voice_id: AudioVoiceId(1),
+                    voice_id: AudioVoiceId::from_raw(1),
                     slot: 1,
                     modulator: Some(fixed(2.0)),
                 })
@@ -417,7 +432,7 @@ fn playback_rate_combinations_apply_in_order_to_every_source_type() {
                     .apply_command(AudioCommand::SetVoiceModulator {
                         initial_control: None,
                         prepared: None,
-                        voice_id: AudioVoiceId(1),
+                        voice_id: AudioVoiceId::from_raw(1),
                         slot: 2,
                         modulator: Some(fixed(3.0).with_combination(AudioModulationCombination::Replace)),
                     })

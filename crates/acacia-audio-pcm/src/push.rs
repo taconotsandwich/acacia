@@ -16,7 +16,7 @@ pub struct AudioPcmStreamOptions {
     pub latency_ms: u32,
     pub bus: AudioBusId,
     pub volume: f32,
-    pub priority: u8,
+    pub priority: acacia_audio_core::AudioPriority,
     pub fade_in: AudioFade,
 }
 
@@ -28,9 +28,9 @@ impl Default for AudioPcmStreamOptions {
             sample_rate: 48_000,
             channels: 2,
             latency_ms: 120,
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             volume: 1.0,
-            priority: 128,
+            priority: acacia_audio_core::AudioPriority::default(),
             fade_in: AudioFade::IMMEDIATE,
         }
     }

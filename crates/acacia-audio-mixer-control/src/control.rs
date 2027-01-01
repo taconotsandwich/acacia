@@ -2,9 +2,10 @@ use acacia_audio_bank::AudioBanks;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
-use acacia_audio_core::{AudioBusId, AudioError, VcaId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVcaId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectProcessor};
@@ -34,7 +35,7 @@ pub struct BusInfo {
     pub id: AudioBusId,
     pub path: String,
     pub parent: Option<AudioBusId>,
-    pub vca: Option<VcaId>,
+    pub vca: Option<AudioVcaId>,
     pub volume: f32,
     pub muted: bool,
     pub soloed: bool,
@@ -89,7 +90,7 @@ impl BusInfo {
 
 #[derive(Debug)]
 pub struct VcaInfo {
-    pub id: VcaId,
+    pub id: AudioVcaId,
     pub name: String,
     pub volume: f32,
     _name_storage: MemoryReservation,
@@ -173,7 +174,7 @@ impl<H: ControlHost> AudioMixer<H> {
                 id: route.id,
                 path: path.into(),
                 parent: route.parent.map(|p| layout.routes()[p as usize].id),
-                vca: route.vca.map(|vca| VcaId(u32::from(vca))),
+                vca: route.vca.map(|vca| vca_at(usize::from(vca))),
                 volume: db_to_linear(volume),
                 muted: false,
                 soloed: false,
@@ -203,7 +204,7 @@ impl<H: ControlHost> AudioMixer<H> {
             let vca = &config.vcas[index];
             let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, vca.name.len() as u64)?;
             Ok(VcaInfo {
-                id: VcaId(index as u32),
+                id: vca_at(index),
                 name: vca.name.clone(),
                 volume: db_to_linear(vca.volume_db),
                 _name_storage: storage,
@@ -264,14 +265,14 @@ impl<H: ControlHost> AudioMixer<H> {
     pub(crate) fn find_bus(&self, path: &str) -> Option<AudioBusId> {
         self.buses.iter().find(|b| b.path == path).map(|b| b.id)
     }
-    pub(crate) fn find_vca(&self, name: &str) -> Option<VcaId> {
+    pub(crate) fn find_vca(&self, name: &str) -> Option<AudioVcaId> {
         self.vcas.iter().find(|v| v.name == name).map(|v| v.id)
     }
 
-    pub(crate) fn vca(&self, id: VcaId) -> Option<&VcaInfo> {
-        self.vcas.get(id.0 as usize)
+    pub(crate) fn vca(&self, id: AudioVcaId) -> Option<&VcaInfo> {
+        self.vcas.get(vca_index(id)?)
     }
-    pub(crate) fn vca_volume(&self, id: VcaId) -> Option<f32> {
+    pub(crate) fn vca_volume(&self, id: AudioVcaId) -> Option<f32> {
         self.vca(id).map(|vca| vca.volume)
     }
 
@@ -287,7 +288,7 @@ impl<H: ControlHost> AudioMixer<H> {
     fn bus_index(&self, bus: AudioBusId) -> Result<usize, AudioError> {
         self.layout
             .index(bus)
-            .ok_or_else(|| AudioError::InvalidBus(bus.0.to_string()))
+            .ok_or_else(|| AudioError::InvalidBus(bus.raw().to_string()))
     }
 
     pub(crate) fn set_bus_volume(&mut self, bus: AudioBusId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
@@ -323,15 +324,13 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub(crate) fn set_vca_volume(&mut self, vca: VcaId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
+    pub(crate) fn set_vca_volume(&mut self, vca: AudioVcaId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
         validate_gain(volume)?;
         validate_fade(fade)?;
-        let target = self
-            .vcas
-            .get_mut(vca.0 as usize)
-            .ok_or_else(|| invalid("vca", "unknown VCA"))?;
+        let index = vca_index(vca).ok_or_else(|| invalid("vca", "unknown VCA"))?;
+        let target = self.vcas.get_mut(index).ok_or_else(|| invalid("vca", "unknown VCA"))?;
         self.sender.send(AudioCommand::SetVcaVolume {
-            vca: vca.0,
+            vca: index as u32,
             volume,
             fade,
         })?;
@@ -339,6 +338,15 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 }
+/// The id of the VCA at `index` of the settings. Zero is no VCA.
+fn vca_at(index: usize) -> AudioVcaId {
+    AudioVcaId::from_raw(index as u32 + 1)
+}
+
+fn vca_index(id: AudioVcaId) -> Option<usize> {
+    id.raw().checked_sub(1).map(|index| index as usize)
+}
+
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {
     AudioError::InvalidParameter { name, reason }
 }

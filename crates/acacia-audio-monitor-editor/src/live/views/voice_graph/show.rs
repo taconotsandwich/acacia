@@ -2,6 +2,7 @@
 //! However much the game is doing, the text has a fixed most rows and says how
 //! many voices it left out.
 
+use acacia_audio::engine::RawId as _;
 use std::fmt::Write;
 
 use acacia_audio::AudioGeometryDimension;
@@ -33,7 +34,7 @@ fn bus_named(snapshot: &AudioInspection, window: &BusHdrInspection) -> String {
         .buses
         .iter()
         .find(|bus| bus.id == window.bus)
-        .map_or_else(|| format!("Bus {}", window.bus.0), |bus| bus.path.clone())
+        .map_or_else(|| format!("Bus {}", window.bus.raw()), |bus| bus.path.clone())
 }
 
 /// Every window of the game, and what each is doing now.
@@ -63,7 +64,7 @@ fn route_row(path: &VoicePath) -> String {
 fn voice_rows(snapshot: &AudioInspection, mix: &MixInspection, voice: &VoiceContributionInspection) -> Vec<String> {
     let mut rows = vec![format!(
         "Voice {}: gain {}, peak {}, RMS {}",
-        voice.voice.0,
+        voice.voice.raw(),
         level(voice.rendered_gain),
         level(voice.peak),
         level(voice.rms),
@@ -112,7 +113,7 @@ pub fn voices_text(snapshot: &AudioInspection, only: Option<AudioVoiceId>) -> St
         .filter(|voice| only.is_none_or(|only| voice.voice == only))
         .collect();
     if let (Some(only), true) = (only, chosen.is_empty()) {
-        return format!("Voice {} is not sounding.", only.0);
+        return format!("Voice {} is not sounding.", only.raw());
     }
     if chosen.is_empty() {
         return NOT_SOUNDING.to_owned();
@@ -221,7 +222,7 @@ fn reverb_slot_row(slot: &ReverbBusSlotInspection) -> String {
         .bus_name
         .as_deref()
         .map(str::to_owned)
-        .or_else(|| slot.bus.map(|id| format!("Bus {}", id.0)))
+        .or_else(|| slot.bus.map(|id| format!("Bus {}", id.raw())))
         .unwrap_or_else(|| "Unmapped".to_owned());
     let state = if slot.retiring {
         format!(
@@ -270,7 +271,7 @@ pub fn reverb_sends_text(snapshot: &AudioInspection) -> String {
                 "Portal route Voice {} -> Listener {} [{}]: ",
                 "{} -> {} via [{}], open {:.2}, angle {:.1} deg, gain {:.2}",
             ),
-            route.voice.0,
+            route.voice.raw(),
             route.listener,
             dimension_label(route.dimension),
             src,

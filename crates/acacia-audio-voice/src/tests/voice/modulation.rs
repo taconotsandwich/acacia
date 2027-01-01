@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_effects::AudioEffectKind;
 
 const LFO: AudioModulator = AudioModulator::Lfo {
@@ -13,7 +14,7 @@ const LFO: AudioModulator = AudioModulator::Lfo {
 
 fn sidechain(invert: bool) -> AudioModulator {
     AudioModulator::Sidechain {
-        key_bus: acacia_audio_core::AudioBusId(3),
+        key_bus: acacia_audio_core::AudioBusId::from_raw(3),
         attack: 0.0,
         release: 0.0,
         floor_db: -40.0,

@@ -1,5 +1,6 @@
 use crate::conversions::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioListener;
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -178,7 +179,7 @@ pub extern "C" fn acacia_audio_get_listener_zone_filter(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_listeners(voice: u32, mask: u8, blend: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        with_audio_state_mut(|audio| audio.set_voice_listeners(AudioVoiceId(voice), selection(mask, blend)?))
+        with_audio_state_mut(|audio| audio.set_voice_listeners(AudioVoiceId::from_raw(voice), selection(mask, blend)?))
     })
 }
 
@@ -192,7 +193,7 @@ pub extern "C" fn acacia_audio_voice_get_listeners(voice: u32, mask: Out<'_, u8>
         if blend.is_null() {
             return report("blend", ArgError::Null { len: None });
         }
-        match crate::read_audio(|audio| audio.voice_listeners(AudioVoiceId(voice)))
+        match crate::read_audio(|audio| audio.voice_listeners(AudioVoiceId::from_raw(voice)))
             .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(selection) => {

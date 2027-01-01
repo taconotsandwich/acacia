@@ -1,4 +1,5 @@
 use super::AudioState;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::clock::automation::control::{
     AudioAutomationTargetInternal, AudioAutomationValidationInternal,
 };
@@ -113,7 +114,7 @@ impl AutomationHost for AudioState {
             tracked.transpose_automation = track;
             tracked.time_stretch_prepared |= prepared_now;
         } else if let AudioAutomationTarget::EffectParameter { effect, index } = handle.target() {
-            tracked.effects[effect.slot]
+            tracked.effects[effect.slot()]
                 .as_mut()
                 .expect("validated effect")
                 .automation_mut()[index] = track;

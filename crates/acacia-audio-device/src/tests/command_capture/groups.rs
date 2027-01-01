@@ -16,7 +16,7 @@ use std::sync::{
 
 pub(super) fn oscillator(id: u32, pan: f32) -> AudioCommand {
     AudioCommand::PlayOscillator {
-        voice_id: AudioVoiceId(id),
+        voice_id: AudioVoiceId::from_raw(id),
         oscillator: AudioOscillatorOptions::default(),
         start: VoiceStart {
             pan,

@@ -7,6 +7,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioInputPermission;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_io::{
     AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange, AudioDevices, AudioInput, AudioInputSessionId,
@@ -348,15 +349,15 @@ impl EngineQueueNotice for crate::AudioConcurrencyDecision {
     fn publish(&self, queue: &mut EngineEventQueue) -> bool {
         let (playback_kind, playback_id) = match self.playback {
             crate::AudioConcurrencyPlayback::Event(id) => (0u8, id.0),
-            crate::AudioConcurrencyPlayback::Voice(id) => (1u8, id.0),
+            crate::AudioConcurrencyPlayback::Voice(id) => (1u8, id.raw()),
         };
         let (replacement_kind, replacement_id) = match self.replacement {
             Some(crate::AudioConcurrencyPlayback::Event(id)) => (0u8, id.0),
-            Some(crate::AudioConcurrencyPlayback::Voice(id)) => (1u8, id.0),
+            Some(crate::AudioConcurrencyPlayback::Voice(id)) => (1u8, id.raw()),
             None => (255u8, 0),
         };
         let draft = EventDraft {
-            source_id: self.owner,
+            source_id: acacia_audio_core::engine::owner_code(self.owner),
             u64_aux: self.dsp_sample,
             u32_0: self.sample_rate,
             u32_1: playback_id,

@@ -81,7 +81,7 @@ fn setup_latencies(
     let mut run = Run::configured(config.clone());
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let mut program = None;
-    for (bus, gain) in [(AudioBusId(41), 0.4), (AudioBusId(9), key_gain)] {
+    for (bus, gain) in [(AudioBusId::from_raw(41), 0.4), (AudioBusId::from_raw(9), key_gain)] {
         let samples: Vec<_> = (0..4096)
             .flat_map(|frame| {
                 let value = (frame as f32 * 0.17).sin() * gain;
@@ -101,7 +101,7 @@ fn setup_latencies(
                 },
             )
             .unwrap();
-        if bus == AudioBusId(41) {
+        if bus == AudioBusId::from_raw(41) {
             program = Some(voice);
         }
     }
@@ -109,16 +109,18 @@ fn setup_latencies(
         if on_voice {
             run.audio.add_effect(program.unwrap(), &delay(prefix_frames)).unwrap();
         } else {
-            mixer.add_effect(AudioBusId(41), &delay(prefix_frames)).unwrap();
+            mixer
+                .add_effect(AudioBusId::from_raw(41), &delay(prefix_frames))
+                .unwrap();
         }
     }
     let handle = if on_voice {
         run.audio
-            .add_effect(program.unwrap(), &dynamics(Some(AudioBusId(9))))
+            .add_effect(program.unwrap(), &dynamics(Some(AudioBusId::from_raw(9))))
             .unwrap()
     } else {
         mixer
-            .add_effect(AudioBusId(41), &dynamics(Some(AudioBusId(9))))
+            .add_effect(AudioBusId::from_raw(41), &dynamics(Some(AudioBusId::from_raw(9))))
             .unwrap()
     };
     (run, mixer, handle)
@@ -130,7 +132,7 @@ fn program_output(run: &mut Run, chunks: &[usize]) -> Vec<f32> {
     for count in chunks.iter().copied().cycle() {
         let count = count.min(4096 - frames);
         run.render(count);
-        let bus = run.mixer.graph.find_bus_mut(AudioBusId(41)).unwrap();
+        let bus = run.mixer.graph.find_bus_mut(AudioBusId::from_raw(41)).unwrap();
         output.extend_from_slice(&bus.mix_buffer[..count * 2]);
         frames += count;
         if frames == 4096 {
@@ -168,7 +170,12 @@ fn external_sidechain_checkpoint_replays_detector_history_and_live_route_changes
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         run.samples.clear();
         run.render(137);
-        for key in [Some(AudioBusId(41)), None, Some(AudioBusId(9)), Some(AudioBusId(0))] {
+        for key in [
+            Some(AudioBusId::from_raw(41)),
+            None,
+            Some(AudioBusId::from_raw(9)),
+            Some(AudioBusId::MASTER),
+        ] {
             if on_voice {
                 run.audio.set_effect_sidechain(handle, key).unwrap();
                 assert_eq!(run.audio.effect(handle).unwrap().sidechain, key);
@@ -199,7 +206,7 @@ fn external_sidechain_controls_reject_invalid_keys_stale_handles_and_queue_press
                 mixer.set_effect_sidechain(handle, key)
             }
         };
-        assert!(change(&mut run, &mut mixer, handle, Some(AudioBusId(999))).is_err());
+        assert!(change(&mut run, &mut mixer, handle, Some(AudioBusId::from_raw(999))).is_err());
         while run
             .audio
             .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
@@ -215,26 +222,30 @@ fn external_sidechain_controls_reject_invalid_keys_stale_handles_and_queue_press
             mixer.effect(handle)
         }
         .unwrap();
-        assert_eq!(effect.sidechain, Some(AudioBusId(9)));
+        assert_eq!(effect.sidechain, Some(AudioBusId::from_raw(9)));
         assert_eq!(effect.latency_frames, 112);
         run.render(1);
         change(&mut run, &mut mixer, handle, None).unwrap();
         run.render(1);
-        if let AudioEffectTargetKind::Voice(voice) = handle.target_kind {
+        if let AudioEffectTargetKind::Voice(voice) = handle.target_kind() {
             assert_eq!(run.audio.effect_latency_frames(handle), Some(48));
             run.audio.remove_effect(handle).unwrap();
             let gain = run
                 .audio
                 .add_effect(voice, &AudioEffectConfig::Gain { gain_db: 0.0 })
                 .unwrap();
-            assert!(run.audio.set_effect_sidechain(gain, Some(AudioBusId(9))).is_err());
+            assert!(
+                run.audio
+                    .set_effect_sidechain(gain, Some(AudioBusId::from_raw(9)))
+                    .is_err()
+            );
         } else {
             assert_eq!(mixer.effect_latency_frames(handle), Some(48));
             mixer.remove_effect(handle).unwrap();
             let gain = mixer
-                .add_effect(AudioBusId(41), &AudioEffectConfig::Gain { gain_db: 0.0 })
+                .add_effect(AudioBusId::from_raw(41), &AudioEffectConfig::Gain { gain_db: 0.0 })
                 .unwrap();
-            assert!(mixer.set_effect_sidechain(gain, Some(AudioBusId(9))).is_err());
+            assert!(mixer.set_effect_sidechain(gain, Some(AudioBusId::from_raw(9))).is_err());
         }
         assert!(change(&mut run, &mut mixer, handle, None).is_err());
     }
@@ -285,13 +296,15 @@ fn external_sidechain_compensation_preserves_shared_key_history_and_checkpoint_a
         .play(
             &silence,
             &AudioPlayOptions {
-                bus: AudioBusId(41),
+                bus: AudioBusId::from_raw(41),
                 looping: true,
                 ..Default::default()
             },
         )
         .unwrap();
-    run.audio.add_effect(voice, &dynamics(Some(AudioBusId(9)))).unwrap();
+    run.audio
+        .add_effect(voice, &dynamics(Some(AudioBusId::from_raw(9))))
+        .unwrap();
     mixer.set_latency_compensation(512).unwrap();
     program_output(&mut run, &[1, 7, 37, 64, 13]);
     assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Active);

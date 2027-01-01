@@ -191,7 +191,6 @@ public static unsafe partial class Audio
             EnumGuards.ThrowIfUndefined(backend.Value, nameof(backend));
         byte selection = backend.HasValue ? (byte)backend.Value : (byte)255;
         ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(bus);
         AudioGuards.RequireEvent(name.Length > 0, "name: must not be empty");
         AudioGuards.RequireEvent(bus.Length > 0, "bus: must not be empty");
         AudioGuards.RequireEvent(deviceId is not { Length: 0 }, "device: must not be empty");
@@ -264,7 +263,6 @@ public static unsafe partial class Audio
         float releaseMs = 100f
     )
     {
-        ArgumentNullException.ThrowIfNull(bus);
         if (string.IsNullOrWhiteSpace(bus))
             throw AudioException.InvalidBus(bus);
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
@@ -302,7 +300,6 @@ public static unsafe partial class Audio
     /// </summary>
     public static void SetAudioObjects(string bus, uint maxObjects, bool hrtfFallback = false)
     {
-        ArgumentNullException.ThrowIfNull(bus);
         AudioGuards.RequireEvent(bus.Length > 0, "bus: must not be empty");
         if (string.IsNullOrWhiteSpace(bus))
             throw AudioException.InvalidBus(bus);

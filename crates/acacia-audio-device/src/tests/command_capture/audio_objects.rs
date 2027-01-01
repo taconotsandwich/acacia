@@ -9,7 +9,7 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 fn positioned(priority: u8) -> AudioPlayOptions {
     AudioPlayOptions {
         looping: true,
-        priority,
+        priority: acacia_audio_core::AudioPriority::new(priority),
         placement: Some(acacia_audio_mixer::state::options::AudioPlacement::At3D(
             glam::Vec3::new(1.0, 0.0, 1.0),
         )),

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::schema::hdr::AudioHdrConfig;
 
 fn unknown<T: std::fmt::Debug>(result: Result<T, AudioError>) {
@@ -111,7 +112,7 @@ fn a_send_reads_at_its_tap_and_zero_without_one() {
         let (drums, hall) = (find("Drums"), find("Hall"));
         assert_eq!(drums.get_send_level(ctx, hall, AudioSendTap::PreFader).unwrap(), 0.25);
         assert_eq!(drums.get_send_level(ctx, hall, AudioSendTap::PostFader).unwrap(), 0.0);
-        let missing = AudioMixer::get_bus(AudioBusId(99));
+        let missing = AudioMixer::get_bus(AudioBusId::from_raw(99));
         unknown(drums.get_send_level(ctx, missing, AudioSendTap::PreFader));
         unknown(missing.get_send_level(ctx, hall, AudioSendTap::PreFader));
     });
@@ -121,7 +122,7 @@ fn a_send_reads_at_its_tap_and_zero_without_one() {
 fn a_handle_of_no_bus_is_refused() {
     let mut rig = Rig::new();
     rig.ctx(|ctx| {
-        let missing = AudioMixer::get_bus(AudioBusId(99));
+        let missing = AudioMixer::get_bus(AudioBusId::from_raw(99));
         unknown(missing.path(ctx));
         unknown(missing.volume(ctx));
         unknown(missing.muted(ctx));

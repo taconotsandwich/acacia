@@ -28,7 +28,7 @@ fn music_app() -> (App, acacia_audio_core::AudioEventId) {
         spatializer: None,
         name: "music".into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 8,
         stealing: StealingMode::Oldest,
         instrument: Instrument::Single { clip: "tone".into() },

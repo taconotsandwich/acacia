@@ -24,7 +24,7 @@ const RATE: usize = 48_000;
 const BLOCK: usize = 480;
 /// A bin center of a 2048 sample window, and 32 samples to the cycle.
 const TONE_HZ: f32 = 1500.0;
-const MASTER: AudioBusId = AudioBusId(0);
+const MASTER: AudioBusId = AudioBusId::MASTER;
 
 struct Game {
     world: World,

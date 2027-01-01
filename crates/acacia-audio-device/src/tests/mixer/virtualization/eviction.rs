@@ -15,7 +15,7 @@ fn capacity_eviction_retires_the_selected_voice_across_active_and_scheduled_tabl
                 .play_oscillator(
                     AudioOscillatorOptions::default(),
                     &AudioPlayOptions {
-                        priority: 0,
+                        priority: acacia_audio_core::AudioPriority::new(0),
                         start_at: old_scheduled.then(|| 1000.into()),
                         ..Default::default()
                     },
@@ -28,7 +28,7 @@ fn capacity_eviction_retires_the_selected_voice_across_active_and_scheduled_tabl
                 .play_oscillator(
                     AudioOscillatorOptions::default(),
                     &AudioPlayOptions {
-                        priority: 255,
+                        priority: acacia_audio_core::AudioPriority::new(255),
                         start_at: new_scheduled.then(|| 2000.into()),
                         ..Default::default()
                     },
@@ -61,7 +61,7 @@ fn a_pcm_start_retires_its_scheduled_capacity_victim_before_the_future_start() {
         .play_oscillator(
             AudioOscillatorOptions::default(),
             &AudioPlayOptions {
-                priority: 0,
+                priority: acacia_audio_core::AudioPriority::new(0),
                 start_at: Some(1000.into()),
                 ..Default::default()
             },
@@ -74,7 +74,7 @@ fn a_pcm_start_retires_its_scheduled_capacity_victim_before_the_future_start() {
         .play_pcm_stream(AudioPcmStreamOptions {
             latency_ms: 1,
             channels: 1,
-            priority: 255,
+            priority: acacia_audio_core::AudioPriority::new(255),
             ..Default::default()
         })
         .unwrap();

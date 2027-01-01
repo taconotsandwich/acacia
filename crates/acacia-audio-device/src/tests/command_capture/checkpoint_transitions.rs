@@ -98,10 +98,10 @@ fn command_capture_checkpoint_retains_bridge_progress_and_shared_gates() {
             Some(transitions::prepared(91, 0.5, 11)),
         ]
         .into_boxed_slice();
-        transition.old = vec![old, AudioVoiceId(91)].into_boxed_slice();
+        transition.old = vec![old, AudioVoiceId::from_raw(91)].into_boxed_slice();
         transition.bridge = Some(TransitionBridge {
             slot: 1,
-            voice: AudioVoiceId(91),
+            voice: AudioVoiceId::from_raw(91),
             start: gate,
             remaining: 47,
             last_sample: None,
@@ -114,14 +114,14 @@ fn command_capture_checkpoint_retains_bridge_progress_and_shared_gates() {
         run.samples.clear();
         run.audio
             .try_send(AudioCommand::PauseVoice {
-                voice_id: AudioVoiceId(90),
+                voice_id: AudioVoiceId::from_raw(90),
             })
             .unwrap();
         bridge_ready.store(true, Ordering::Release);
         run.render(71);
         run.audio
             .try_send(AudioCommand::ResumeVoice {
-                voice_id: AudioVoiceId(90),
+                voice_id: AudioVoiceId::from_raw(90),
             })
             .unwrap();
         run.render(29);
@@ -132,7 +132,7 @@ fn command_capture_checkpoint_retains_bridge_progress_and_shared_gates() {
         assert_eq!(bridge.last_sample.is_some(), start_bridge);
         if start_bridge {
             assert!(log.checkpoint.as_ref().unwrap().active.iter().flatten().any(|voice| {
-                voice.voice.playback.voice_id == AudioVoiceId(91) && voice.group_start == Some(bridge.start)
+                voice.voice.playback.voice_id == AudioVoiceId::from_raw(91) && voice.group_start == Some(bridge.start)
             }));
         }
     }
@@ -150,7 +150,9 @@ fn command_capture_checkpoint_preserves_transition_cancellation_and_stopping() {
             assert!(progress.try_cancel());
         }
         if mode == 3 {
-            run.audio.stop(AudioVoiceId(90), AudioFade::linear(0.005)).unwrap();
+            run.audio
+                .stop(AudioVoiceId::from_raw(90), AudioFade::linear(0.005))
+                .unwrap();
             run.render(19);
         }
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -158,7 +160,10 @@ fn command_capture_checkpoint_preserves_transition_cancellation_and_stopping() {
         run.render(17);
         match mode {
             1 => assert!(progress.try_cancel()),
-            2 => run.audio.stop(AudioVoiceId(90), AudioFade::linear(0.005)).unwrap(),
+            2 => run
+                .audio
+                .stop(AudioVoiceId::from_raw(90), AudioFade::linear(0.005))
+                .unwrap(),
             _ => (),
         }
         run.render(301);
@@ -223,7 +228,7 @@ fn command_capture_checkpoint_preserves_vacant_transition_slots() {
     let old = transitions::old_voice(&mut run);
     let (first, _, cancel) = transitions::waiting(old, 300, false, AudioTransitionLatePolicy::WaitForReady);
     let (mut second, ready, _) = transitions::waiting(old, 100, false, AudioTransitionLatePolicy::WaitForReady);
-    second.voices[0].as_mut().unwrap().id = AudioVoiceId(91);
+    second.voices[0].as_mut().unwrap().id = AudioVoiceId::from_raw(91);
     run.audio.try_send(AudioCommand::TransitionGroup(first)).unwrap();
     run.audio.try_send(AudioCommand::TransitionGroup(second)).unwrap();
     run.render(31);

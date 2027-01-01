@@ -106,7 +106,7 @@ internal struct FfiAudioPlayOptions
         if (options.Priority is { } priority)
         {
             flags |= FfiAudioPlayOptionFlags.Priority;
-            ffi.Priority = priority;
+            ffi.Priority = priority.Value;
         }
 
         if (options.FadeIn is { } fadeIn)

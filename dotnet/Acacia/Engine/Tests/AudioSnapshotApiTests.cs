@@ -37,7 +37,7 @@ public class AudioSnapshotApiTests
                     .Refused(AudioError.InvalidParameter, () => AudioMixer.MasterBus.FadeVolumeTo(1, fade))
                     .Message
             );
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => new AudioVca(0).FadeVolumeTo(1, fade));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => new AudioVca(new AudioVcaId(1)).FadeVolumeTo(1, fade));
         }
         Assert.Throws<ArgumentException>(() => AudioMixer.IsSnapshotActive(" "));
         Assert.Throws<ArgumentNullException>(() => AudioMixer.RegisterSnapshot(null!));

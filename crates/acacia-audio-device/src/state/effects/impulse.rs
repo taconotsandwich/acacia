@@ -14,14 +14,14 @@ impl AudioState {
         slot: usize,
         config: &AudioEffectConfig,
     ) {
-        self.pending_voice_impulses.remove(&(voice.0, slot));
+        self.pending_voice_impulses.remove(&(voice.raw(), slot));
         if let AudioEffectConfig::ConvolutionReverb { ir, .. } = config {
             let state = if ir.is_empty() {
                 AudioEffectLoadState::NeedsImpulse
             } else {
                 match PendingImpulse::new(config, self.banks()) {
                     Ok(pending) => {
-                        self.pending_voice_impulses.insert((voice.0, slot), pending);
+                        self.pending_voice_impulses.insert((voice.raw(), slot), pending);
                         AudioEffectLoadState::Loading
                     }
                     Err(error) => {
@@ -46,7 +46,7 @@ impl AudioState {
         while let Some(key @ (id, slot)) = next_pending(&self.pending_voice_impulses, after) {
             after = Some(key);
             let mut pending = self.pending_voice_impulses.remove(&key).expect("pending voice impulse");
-            let voice = AudioVoiceId(id);
+            let voice = AudioVoiceId::from_raw(id);
             let Some(handle) = self.effect_handle(voice, slot) else {
                 continue;
             };
@@ -68,7 +68,7 @@ impl AudioState {
 
     pub fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
-        if self.tracked_voices[&voice].effects[handle.slot]
+        if self.tracked_voices[&voice].effects[handle.slot()]
             .as_ref()
             .expect("validated effect")
             .kind
@@ -84,8 +84,8 @@ impl AudioState {
         let effect = prepare_impulse_clip(&config, clip, limits, rate, &layout, &self.memory())?;
         self.submit_voice_impulse(handle, effect)
             .map_err(|_| AudioError::CommandQueueFull)?;
-        self.pending_voice_impulses.remove(&(voice.0, handle.slot));
-        self.set_voice_effect_load_state(voice, handle.slot, AudioEffectLoadState::Ready);
+        self.pending_voice_impulses.remove(&(voice.raw(), handle.slot()));
+        self.set_voice_effect_load_state(voice, handle.slot(), AudioEffectLoadState::Ready);
         Ok(())
     }
 
@@ -94,15 +94,15 @@ impl AudioState {
         handle: AudioEffect,
         mut effect: acacia_audio_mixer::effects::chain::PreparedEffect,
     ) -> Result<(), acacia_audio_mixer::effects::chain::PreparedEffect> {
-        let AudioEffectTargetKind::Voice(voice) = handle.target_kind else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target_kind() else {
             return Err(effect);
         };
         let Some(control) = self
             .tracked_voices
             .get(&voice)
-            .and_then(|voice| voice.effects.get(handle.slot))
+            .and_then(|voice| voice.effects.get(handle.slot()))
             .and_then(Option::as_ref)
-            .filter(|control| control.generation == handle.generation)
+            .filter(|control| control.generation == handle.generation())
         else {
             return Err(effect);
         };
@@ -112,7 +112,7 @@ impl AudioState {
         self.command_sink()
             .try_send(AudioCommand::SetVoiceEffect {
                 voice_id: voice,
-                slot: handle.slot,
+                slot: handle.slot(),
                 effect: Some(acacia_audio_mixer::effects::chain::PreparedEffect::reload(effect)),
                 bypass: control.bypass,
             })

@@ -220,8 +220,8 @@ impl AudioRouting {
             paused: false,
             pending_seek: None,
             natural_end: false,
-            bus: acacia_audio::AudioBusId(0),
-            priority: acacia_audio::AudioPriority(200),
+            bus: acacia_audio::AudioBusId::MASTER,
+            priority: acacia_audio::AudioPriority::new(200),
             volume: 1.0,
         }
     }

@@ -20,7 +20,7 @@ fn modulator_ffi_controls_preserve_identity_and_queue_order() {
         ..modulator(2)
     };
     enter_world(&mut world, |_| {
-        let (status, installed) = set(voice.0, Some(&input));
+        let (status, installed) = set(voice.raw(), Some(&input));
         assert_eq!(status, StatusCode::Ok);
         assert_ne!(acacia_audio_modulator_restart(Some(&installed)), StatusCode::Ok);
         assert_ne!(acacia_audio_modulator_release(Some(&installed)), StatusCode::Ok);
@@ -41,13 +41,13 @@ fn modulator_ffi_controls_preserve_identity_and_queue_order() {
                 ..
             }
         ));
-        assert_eq!(handle(voice.0).map(|current| current.id), Ok(installed.id));
+        assert_eq!(handle(voice.raw()).map(|current| current.id), Ok(installed.id));
         let random = FfiAudioModulator {
             min: 0.5,
             max: 0.5,
             ..modulator(3)
         };
-        let (status, current) = set(voice.0, Some(&random));
+        let (status, current) = set(voice.raw(), Some(&random));
         assert_eq!(status, StatusCode::Ok);
         receiver.recv().unwrap();
         assert_eq!(

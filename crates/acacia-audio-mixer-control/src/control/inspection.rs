@@ -1,5 +1,6 @@
 use super::AudioMixer;
 use crate::inspection::{AudioBusInspection, effect_snapshot};
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
@@ -18,11 +19,8 @@ impl<H: ControlHost> AudioMixer<H> {
                     .copied()
                     .filter_map(|slot| {
                         let effect = bus.effects[slot].as_ref()?;
-                        let handle = AudioEffect {
-                            target_kind: AudioEffectTargetKind::Bus(bus.id),
-                            slot,
-                            generation: effect.generation,
-                        };
+                        let handle =
+                            AudioEffect::from_parts(AudioEffectTargetKind::Bus(bus.id), slot, effect.generation);
                         Some(effect_snapshot(
                             handle,
                             effect,

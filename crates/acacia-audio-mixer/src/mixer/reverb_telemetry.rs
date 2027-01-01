@@ -1,5 +1,6 @@
 //! Lock-free atomic snapshot of live mixer reverb send bus slots (`0..MAX_REVERB_BUSES`).
 
+use acacia_audio_core::engine::RawId as _;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -82,7 +83,7 @@ impl AtomicReverbSlot {
         let flags = self.flags.load(Ordering::Acquire);
         ReverbBusSlotTelemetry {
             slot,
-            bus: (raw_bus != NO_BUS).then_some(AudioBusId(raw_bus)),
+            bus: (raw_bus != NO_BUS).then_some(AudioBusId::from_raw(raw_bus)),
             active: (flags & FLAG_ACTIVE) != 0,
             retiring: (flags & FLAG_RETIRING) != 0,
             target_level: f32::from_bits(self.target_bits.load(Ordering::Acquire)),
@@ -184,7 +185,7 @@ impl ReverbSendTelemetry {
             }
 
             let bus_raw = if active || retiring {
-                observed_bus.map_or(NO_BUS, |bus| bus.0)
+                observed_bus.map_or(NO_BUS, |bus| bus.raw())
             } else {
                 NO_BUS
             };

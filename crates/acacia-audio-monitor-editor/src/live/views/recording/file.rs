@@ -78,7 +78,7 @@ impl ProfileLook {
             master_peak: snapshot
                 .buses
                 .iter()
-                .find(|bus| bus.id == AudioBusId(0))
+                .find(|bus| bus.id == AudioBusId::MASTER)
                 .map_or(0.0, |bus| bus.meter.peak_level()),
         }
     }

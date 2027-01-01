@@ -312,7 +312,7 @@ namespace Acacia.SourceGenerator
                 source
                     .Append("    public static AudioBusId ")
                     .Append(bus.Property)
-                    .Append(" => new(")
+                    .Append(" => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(")
                     .Append(bus.Id.ToString(CultureInfo.InvariantCulture))
                     .AppendLine("u);");
                 source

@@ -23,7 +23,7 @@ pub struct AudioEventPlayOptions {
     pub volume: Option<f32>,
     pub playback_rate: Option<f32>,
     pub time_stretch: Option<acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions>,
-    pub concurrency_owner: u64,
+    pub concurrency_owner: Option<acacia_audio_core::AudioOwnerId>,
     pub quantize: Quantization,
     pub placement: Option<AudioPlacement>,
 }
@@ -35,7 +35,7 @@ impl Default for AudioEventPlayOptions {
             volume: None,
             playback_rate: None,
             time_stretch: None,
-            concurrency_owner: 0,
+            concurrency_owner: None,
             quantize: Quantization::Immediate,
             placement: None,
         }

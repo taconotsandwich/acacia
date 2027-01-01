@@ -101,7 +101,7 @@ fn offline_clips_and_live_bus_taps_use_their_declared_layout() {
         let (sender, receiver) = crossbeam_channel::bounded(4);
         let audio = AudioState::new(sender, &config);
         let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-        mixer.start_loudness(AudioBusId(0)).unwrap();
+        mixer.start_loudness(AudioBusId::MASTER).unwrap();
         let AudioCommand::SetBusAnalyzer {
             analyzer: Some(mut tap),
             ..
@@ -110,7 +110,7 @@ fn offline_clips_and_live_bus_taps_use_their_declared_layout() {
             panic!("expected the bus tap");
         };
         tap.analyze(&samples, channels, RATE, 0);
-        assert_eq!(mixer.loudness(AudioBusId(0)).unwrap(), reference);
+        assert_eq!(mixer.loudness(AudioBusId::MASTER).unwrap(), reference);
 
         let frames = samples.len() / channels;
         let clip = AudioClip::buffered(samples.into(), RATE, channels as u16, frames as u64, 0.5)

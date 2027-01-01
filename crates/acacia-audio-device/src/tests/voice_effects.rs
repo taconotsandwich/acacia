@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
 
@@ -93,7 +94,7 @@ fn voice_inserts_are_isolated_ordered_and_editable() {
         .audio
         .add_effect(wet, &AudioEffectConfig::Gain { gain_db: -6.0206 })
         .unwrap();
-    assert_eq!(gain.target_kind, AudioEffectTargetKind::Voice(wet));
+    assert_eq!(gain.target_kind(), AudioEffectTargetKind::Voice(wet));
     assert_eq!(h.audio.effect_count(dry).unwrap(), 0);
     for sample in h.render::<4>() {
         assert!((sample - 2.5).abs() < 1e-5);
@@ -107,8 +108,8 @@ fn voice_inserts_are_isolated_ordered_and_editable() {
     }
     h.audio.remove_effect(gain).unwrap();
     let replacement = h.audio.add_effect(wet, &delay(2.0)).unwrap();
-    assert_eq!(replacement.slot, gain.slot);
-    assert_ne!(replacement.generation, gain.generation);
+    assert_eq!(replacement.slot(), gain.slot());
+    assert_ne!(replacement.generation(), gain.generation());
     assert!(h.audio.set_effect_param(gain, 0, 0.0).is_err());
     assert_eq!(h.render::<4>(), [2.0, 2.0, 3.0, 3.0]);
 }
@@ -151,9 +152,9 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
                 ambisonic: None,
                 retiring: None,
                 concurrency: Default::default(),
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 volume: 1.0,
-                priority: 128,
+                priority: acacia_audio_core::AudioPriority::new(128),
                 fade_in: AudioFade::IMMEDIATE,
             },
         )

@@ -42,7 +42,7 @@ fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback()
             .play(
                 &*clip,
                 &AudioPlayOptions {
-                    priority: 200,
+                    priority: acacia_audio_core::AudioPriority::new(200),
                     concurrency: AudioConcurrencyOptions {
                         groups: vec!["shared".into()],
                         protected,
@@ -54,7 +54,9 @@ fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback()
             .unwrap();
         h.engine.advance_clock(123);
         let event = create(&mut h, "incoming", &["shared"]);
-        h.events.set_concurrency_owner(event, u64::MAX).unwrap();
+        h.events
+            .set_concurrency_owner(event, acacia_audio_core::engine::owner_from_code(u64::MAX))
+            .unwrap();
         assert!(h.events.start(event, Quantization::Immediate).is_err());
         let notices: Vec<_> = h.audio.drain_concurrency_notices().collect();
         assert_eq!(
@@ -63,7 +65,7 @@ fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback()
                 kind: AudioConcurrencyDecisionKind::Rejected,
                 playback: AudioConcurrencyPlayback::Event(event),
                 replacement: None,
-                owner: u64::MAX,
+                owner: acacia_audio_core::engine::owner_from_code(u64::MAX),
                 scope: AudioConcurrencyScope::Group,
                 name: "shared".into(),
                 reason,
@@ -90,13 +92,15 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
         .configure_concurrency("shared", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     let first = create(&mut h, "first", &["shared"]);
-    h.events.set_concurrency_owner(first, 42).unwrap();
+    h.events
+        .set_concurrency_owner(first, acacia_audio_core::engine::owner_from_code(42))
+        .unwrap();
     start(&mut h, first);
     let clip = h.clips["tone"].get().unwrap();
     let options = AudioPlayOptions {
         concurrency: AudioConcurrencyOptions {
             groups: vec!["shared".into()],
-            owner: 99,
+            owner: acacia_audio_core::engine::owner_from_code(99),
             ..Default::default()
         },
         ..Default::default()
@@ -123,7 +127,7 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
     assert_eq!(notices[0].kind, AudioConcurrencyDecisionKind::Stolen);
     assert_eq!(notices[0].playback, AudioConcurrencyPlayback::Event(first));
     assert_eq!(notices[0].replacement, Some(AudioConcurrencyPlayback::Voice(voice)));
-    assert_eq!(notices[0].owner, 42);
+    assert_eq!(notices[0].owner, acacia_audio_core::engine::owner_from_code(42));
     assert_eq!(h.audio.concurrency_diagnostics().stolen, 1);
     assert_eq!(h.audio.drain_concurrency_notices().count(), 0);
 }

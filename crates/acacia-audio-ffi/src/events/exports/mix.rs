@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_scripting_core::StatusCode;
 
 use crate::device::voice::with_audio_state_mut;
@@ -38,7 +39,7 @@ pub extern "C" fn acacia_audio_mix_set_bus_hdr(
                     },
                 })
             };
-            state.set_bus_hdr(AudioBusId(bus_id), config)
+            state.set_bus_hdr(AudioBusId::from_raw(bus_id), config)
         })
     })
 }

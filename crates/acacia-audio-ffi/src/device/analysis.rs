@@ -1,6 +1,7 @@
 //! The analysis exports: the managed twin of the bus spectrum and loudness
 //! taps on `AudioMixer`.
 
+use acacia_audio_core::engine::RawId as _;
 use std::cell::RefCell;
 
 use crate::ffi_types::{FfiAudioLoudnessSnapshot, FfiAudioSpectrumSnapshot};
@@ -73,7 +74,7 @@ pub extern "C" fn acacia_audio_mixer_start_spectrum(
                 min_hz,
                 max_hz: (max_hz != -1.0).then_some(max_hz),
             };
-            mixer::mutate(|mixer| mixer.start_spectrum(AudioBusId(bus), &options))
+            mixer::mutate(|mixer| mixer.start_spectrum(AudioBusId::from_raw(bus), &options))
         }
         #[cfg(not(feature = "analysis"))]
         {
@@ -89,7 +90,7 @@ pub extern "C" fn acacia_audio_mixer_stop_spectrum(bus: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
-            mixer::mutate(|mixer| mixer.stop_spectrum(AudioBusId(bus)))
+            mixer::mutate(|mixer| mixer.stop_spectrum(AudioBusId::from_raw(bus)))
         }
         #[cfg(not(feature = "analysis"))]
         {
@@ -105,7 +106,8 @@ pub extern "C" fn acacia_audio_mixer_is_spectrum_running(bus: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
-            mixer::read(|mixer| Ok(u8::from(mixer.spectrum_running(AudioBusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
+            mixer::read(|mixer| Ok(u8::from(mixer.spectrum_running(AudioBusId::from_raw(bus)))))
+                .unwrap_or(FFI_ERROR_BOOL)
         }
         #[cfg(not(feature = "analysis"))]
         {
@@ -161,7 +163,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
         #[cfg(feature = "analysis")]
         {
             SCRATCH.with_borrow_mut(|snapshot| {
-                match mixer::read(|mixer| Ok(mixer.read_spectrum(AudioBusId(bus), snapshot))) {
+                match mixer::read(|mixer| Ok(mixer.read_spectrum(AudioBusId::from_raw(bus), snapshot))) {
                     Err(_) => -1,
                     Ok(false) => 0,
                     Ok(true) => {
@@ -199,20 +201,20 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_loudness(bus: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.start_loudness(AudioBusId(bus))))
+    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.start_loudness(AudioBusId::from_raw(bus))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_loudness(bus: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.stop_loudness(AudioBusId(bus))))
+    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.stop_loudness(AudioBusId::from_raw(bus))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_loudness_running(bus: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
-        mixer::read(|mixer| Ok(u8::from(mixer.loudness_running(AudioBusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
+        mixer::read(|mixer| Ok(u8::from(mixer.loudness_running(AudioBusId::from_raw(bus))))).unwrap_or(FFI_ERROR_BOOL)
     })
 }
 
@@ -220,7 +222,7 @@ pub extern "C" fn acacia_audio_mixer_is_loudness_running(bus: u32) -> u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        mixer::read(|mixer| mixer.reset_loudness(AudioBusId(bus)))
+        mixer::read(|mixer| mixer.reset_loudness(AudioBusId::from_raw(bus)))
             .err()
             .unwrap_or(StatusCode::Ok)
     })
@@ -232,7 +234,7 @@ pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_loudness(bus: u32, out: Out<'_, FfiAudioLoudnessSnapshot>) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let reading = mixer::read(|mixer| Ok(mixer.loudness(AudioBusId(bus)).map(ffi_loudness)));
+        let reading = mixer::read(|mixer| Ok(mixer.loudness(AudioBusId::from_raw(bus)).map(ffi_loudness)));
         value::write_optional(out, reading)
     })
 }
@@ -267,7 +269,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_loudness_histogram(
             }
         };
         LOUDNESS_SCRATCH.with_borrow_mut(|histogram| {
-            match mixer::read(|mixer| Ok(mixer.read_loudness_histogram(AudioBusId(bus), histogram))) {
+            match mixer::read(|mixer| Ok(mixer.read_loudness_histogram(AudioBusId::from_raw(bus), histogram))) {
                 Err(_) => -1,
                 Ok(false) => 0,
                 Ok(true) => {

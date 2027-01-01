@@ -37,19 +37,19 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
         .unwrap();
     audio.set_effect_param(effect, 3, &[3, 7][..]).unwrap();
     let first = mixer
-        .add_effect(AudioBusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
+        .add_effect(AudioBusId::MASTER, &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
     let second = mixer
-        .add_effect(AudioBusId(0), &AudioEffectConfig::Pan { pan: 0.0 })
+        .add_effect(AudioBusId::MASTER, &AudioEffectConfig::Pan { pan: 0.0 })
         .unwrap();
     mixer.move_effect(second, 0).unwrap();
     let detector = mixer
         .add_effect(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
-    mixer.set_effect_sidechain(detector, Some(AudioBusId(0))).unwrap();
+    mixer.set_effect_sidechain(detector, Some(AudioBusId::MASTER)).unwrap();
     let bank = audio.banks().create("owned").unwrap();
     let clip_id = "01234567-89ab-cdef-0123-456789abcdef".parse().unwrap();
     let graph_id = "fedcba98-7654-3210-fedc-ba9876543210".parse().unwrap();
@@ -89,7 +89,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
             .collect::<Vec<_>>(),
         [second, first, detector]
     );
-    assert_eq!(snapshot.buses[0].effects[2].sidechain, Some(AudioBusId(0)));
+    assert_eq!(snapshot.buses[0].effects[2].sidechain, Some(AudioBusId::MASTER));
     let parameters = &snapshot.voices[0].effects[0].parameters;
     assert_eq!(parameters[3].value, AudioEffectParameterValue::Data(vec![3, 7].into()));
     assert!(matches!(
@@ -137,7 +137,7 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
         spatializer: None,
         name: "music".into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument: Instrument::Single { clip: "tone".into() },

@@ -9,8 +9,8 @@ fn the_defaults_are_what_the_routing_used_to_hardcode() {
     assert_eq!(settings.volume(), 1.0);
     #[cfg(feature = "audio")]
     {
-        assert_eq!(settings.bus(), acacia_audio::AudioBusId(0));
-        assert_eq!(settings.priority(), acacia_audio::AudioPriority(200));
+        assert_eq!(settings.bus(), acacia_audio::AudioBusId::MASTER);
+        assert_eq!(settings.priority(), acacia_audio::AudioPriority::new(200));
     }
     assert!(!settings.muted());
     assert!(settings.enabled());

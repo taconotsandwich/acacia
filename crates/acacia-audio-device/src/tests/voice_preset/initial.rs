@@ -337,14 +337,14 @@ fn invalid_initial_impulse_references_restore_the_previous_voice_allocation() {
             &super::clip(),
             &AudioPlayOptions {
                 looping: true,
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 ..Default::default()
             },
         )
         .unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();
     let mut invalid = options(&[""]);
-    invalid.options.priority = 200;
+    invalid.options.priority = acacia_audio_core::AudioPriority::new(200);
     assert!(audio.play(&super::clip(), &invalid).is_err());
     assert_eq!(audio.voice_pool.virtual_count(), 1);
     assert!(commands.is_empty());

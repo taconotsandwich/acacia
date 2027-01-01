@@ -91,7 +91,7 @@ fn command_capture_checkpoint_replays_pending_streams_and_release_pcm() {
             }
             run.render(251);
             if prime {
-                run.audio.key_off(AudioVoiceId(90)).unwrap();
+                run.audio.key_off(AudioVoiceId::from_raw(90)).unwrap();
                 run.render(2101);
             }
             capture.stop();
@@ -126,7 +126,7 @@ fn command_capture_checkpoint_restores_pending_graph_history_and_assets() {
     transition.voices[0] = Some(
         ActiveVoice::from_prepared(
             AudioCommand::PlaySourceGraph {
-                voice_id: AudioVoiceId(90),
+                voice_id: AudioVoiceId::from_raw(90),
                 graph,
                 start: VoiceStart {
                     start_at: Some(80.into()),
@@ -236,12 +236,16 @@ fn command_capture_checkpoint_preserves_superseding_transitions_and_capacity_rej
                 .flatten()
                 .next()
                 .unwrap()
-                .contains(AudioVoiceId(90))
+                .contains(AudioVoiceId::from_raw(90))
         );
         assert_eq!(run.mixer.active_voices.get(&old).is_some(), overlap);
-        let (mut next, ready, _) =
-            transitions::waiting(AudioVoiceId(90), 100, overlap, AudioTransitionLatePolicy::WaitForReady);
-        next.voices[0].as_mut().unwrap().id = AudioVoiceId(92);
+        let (mut next, ready, _) = transitions::waiting(
+            AudioVoiceId::from_raw(90),
+            100,
+            overlap,
+            AudioTransitionLatePolicy::WaitForReady,
+        );
+        next.voices[0].as_mut().unwrap().id = AudioVoiceId::from_raw(92);
         ready.store(true, Ordering::Release);
         run.audio.try_send(AudioCommand::TransitionGroup(next)).unwrap();
         run.render(173);

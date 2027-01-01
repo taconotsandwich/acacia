@@ -23,7 +23,7 @@ fn effect_order_dispatches_both_owners_and_reports_stale_handles() {
                     if target_kind == 0 {
                         acacia_audio_bus_add_effect(0, AudioEffectKind::Gain as u8, out)
                     } else {
-                        acacia_audio_voice_add_effect(voice.0, AudioEffectKind::Gain as u8, out)
+                        acacia_audio_voice_add_effect(voice.raw(), AudioEffectKind::Gain as u8, out)
                     }
                 });
                 assert_eq!(status, StatusCode::Ok);

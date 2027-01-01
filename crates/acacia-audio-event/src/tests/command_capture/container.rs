@@ -198,7 +198,7 @@ fn event(instrument: Instrument) -> AudioEventDefinition {
         spatializer: None,
         name: "container".into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument,

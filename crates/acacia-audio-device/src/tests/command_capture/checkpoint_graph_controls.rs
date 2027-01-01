@@ -15,7 +15,7 @@ fn command_capture_checkpoint_orders_graph_inputs_against_concurrent_capture_sta
         let mut control = renderer.control.take().unwrap();
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
-                voice_id: AudioVoiceId(99),
+                voice_id: AudioVoiceId::from_raw(99),
                 graph: GraphVoice::new(renderer).unwrap(),
                 start: VoiceStart::default(),
             })
@@ -60,7 +60,7 @@ fn command_capture_graph_history_skips_recorded_controls_already_applied_before_
     control.send("gain", Some(AudioGraphValue::Float(0.7)), 23).unwrap();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
-            voice_id: AudioVoiceId(99),
+            voice_id: AudioVoiceId::from_raw(99),
             graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart::default(),
         })
@@ -225,7 +225,7 @@ fn command_capture_replays_graph_commands_with_preexisting_pending_controls() {
         control.send("gain", Some(AudioGraphValue::Float(0.3)), 23).unwrap();
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
-                voice_id: AudioVoiceId(99),
+                voice_id: AudioVoiceId::from_raw(99),
                 graph: GraphVoice::new(renderer).unwrap(),
                 start: VoiceStart::default(),
             })

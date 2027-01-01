@@ -66,7 +66,7 @@ public class AudioInputTests
         var monitor = new AudioInputMonitorOptions();
         Assert.Equal(AudioBusId.Master, monitor.Bus);
         Assert.Equal(1f, monitor.Volume);
-        Assert.Equal((byte)128, monitor.Priority);
+        Assert.Equal(new AudioPriority(128), monitor.Priority);
         Assert.Equal(AudioFade.Immediate, monitor.FadeIn);
         Assert.Equal(20u, monitor.LatencyMs);
         Assert.Equal(new AudioInputDriftOptions(), monitor.Drift);

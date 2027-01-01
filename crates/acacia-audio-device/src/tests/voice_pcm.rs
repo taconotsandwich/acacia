@@ -1,5 +1,6 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{
     AudioBusId, AudioVoiceId, channels::AudioSpeaker, channels::AudioSpeakerLayout, clip::AudioClip,
     clip::AudioClipData,
@@ -45,7 +46,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
         let voice = audio.play(&source, &AudioPlayOptions::default()).unwrap();
         let options = AudioRecordingOptions { max_frames: 8 };
         let voice_take = audio.start_voice_recording(voice, options).unwrap();
-        let bus_take = control.start_recording(AudioBusId(0), options).unwrap();
+        let bus_take = control.start_recording(AudioBusId::MASTER, options).unwrap();
         let mut output = vec![0.0; 8 * channels];
         let operations = measure_memory_operations(|| {
             while let Ok(command) = receiver.try_recv() {
@@ -127,10 +128,10 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
     let mut mixer = AudioMixer::new(h.audio.mixer_parts(), &config).unwrap();
     let options = AudioRecordingOptions { max_frames: 8 };
     let voice_take = h.audio.start_voice_recording(voice, options).unwrap();
-    let bus_take = mixer.start_recording(AudioBusId(0), options).unwrap();
+    let bus_take = mixer.start_recording(AudioBusId::MASTER, options).unwrap();
     h.engine
         .apply_command(AudioCommand::SetBusVolume {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             volume: 0.5,
             fade: AudioFade::IMMEDIATE,
         })
@@ -176,7 +177,7 @@ fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
         .unwrap();
     h.engine
         .apply_command(AudioCommand::SetBusVolume {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             volume: 0.1,
             fade: AudioFade::IMMEDIATE,
         })
@@ -259,7 +260,7 @@ fn voice_subscriber_capacity_and_failed_installations_do_not_replace_live_reader
     let voice = h.play(16, AudioPlayOptions::default());
     assert!(
         h.audio
-            .subscribe_pcm(AudioVoiceId(u32::MAX), AudioPcmOptions::default())
+            .subscribe_pcm(AudioVoiceId::from_raw(u32::MAX), AudioPcmOptions::default())
             .is_err()
     );
     assert!(

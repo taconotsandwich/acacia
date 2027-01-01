@@ -33,9 +33,9 @@ fn bus_mute_solo_and_pause_are_sent_then_mirrored() {
     assert_eq!(mixer.bus_muted(music), Some(false));
     assert_eq!(mixer.bus_soloed(music), Some(false));
     assert_eq!(mixer.bus_paused(music), Some(false));
-    assert_eq!(mixer.bus_muted(AudioBusId(99)), None);
-    assert_eq!(mixer.bus_soloed(AudioBusId(99)), None);
-    assert_eq!(mixer.bus_paused(AudioBusId(99)), None);
+    assert_eq!(mixer.bus_muted(AudioBusId::from_raw(99)), None);
+    assert_eq!(mixer.bus_soloed(AudioBusId::from_raw(99)), None);
+    assert_eq!(mixer.bus_paused(AudioBusId::from_raw(99)), None);
     mixer.set_bus_muted(music, true).unwrap();
     mixer.set_bus_soloed(music, true).unwrap();
     mixer.set_bus_paused(music, true).unwrap();
@@ -84,7 +84,7 @@ fn default_bus_id_constants_match_default_mixer_and_csharp() {
     )
     .expect("read C# AudioBusId.cs");
     for (bus_path, csharp_name, constant, raw) in expected {
-        assert_eq!(constant, AudioBusId(raw));
+        assert_eq!(constant, AudioBusId::from_raw(raw));
         assert_eq!(mixer.find_bus(bus_path), Some(constant));
         let needle = format!("public static AudioBusId {csharp_name} => new({raw});");
         assert!(csharp.contains(&needle), "C# AudioBusId.cs is missing `{needle}`");
@@ -94,7 +94,7 @@ fn default_bus_id_constants_match_default_mixer_and_csharp() {
 #[test]
 fn bus_state_setters_refuse_unknown_buses_and_full_queues_without_mirroring() {
     let (mut mixer, receiver, music) = controls(1);
-    let unknown = AudioBusId(99);
+    let unknown = AudioBusId::from_raw(99);
     assert!(matches!(
         mixer.set_bus_muted(unknown, true),
         Err(AudioError::InvalidBus(_))
@@ -108,7 +108,7 @@ fn bus_state_setters_refuse_unknown_buses_and_full_queues_without_mirroring() {
         Err(AudioError::InvalidBus(_))
     ));
     assert!(receiver.is_empty());
-    mixer.set_bus_muted(AudioBusId(0), true).unwrap();
+    mixer.set_bus_muted(AudioBusId::MASTER, true).unwrap();
     assert!(matches!(
         mixer.set_bus_paused(music, true),
         Err(AudioError::CommandQueueFull)

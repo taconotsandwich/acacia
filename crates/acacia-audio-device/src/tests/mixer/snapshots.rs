@@ -1,4 +1,5 @@
 use crate::{AudioMixer, AudioState};
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
@@ -89,7 +90,7 @@ fn snapshot_fade_continues_on_the_audio_clock_and_preserves_base_volume() {
     let mut h = Harness::new(32);
     h.play();
     h.mixer
-        .set_bus_volume(AudioBusId(0), 0.5, AudioFade::IMMEDIATE)
+        .set_bus_volume(AudioBusId::MASTER, 0.5, AudioFade::IMMEDIATE)
         .unwrap();
     h.activate(snapshot("underwater", -12.0, 1.0));
     h.mixer.update_snapshots().unwrap();
@@ -97,7 +98,7 @@ fn snapshot_fade_continues_on_the_audio_clock_and_preserves_base_volume() {
     assert!((output[0] - 0.5).abs() < 1e-6);
     assert!((output[500] - 0.5 * 10.0_f32.powf(-6.0 / 20.0)).abs() < 1e-6);
     assert!((output[1_000] - 0.5 * 10.0_f32.powf(-12.0 / 20.0)).abs() < 1e-6);
-    assert_eq!(h.mixer.bus(AudioBusId(0)).unwrap().volume, 0.5);
+    assert_eq!(h.mixer.bus(AudioBusId::MASTER).unwrap().volume, 0.5);
     h.mixer
         .deactivate_snapshot("underwater", AudioFade::linear(1.0))
         .unwrap();
@@ -125,7 +126,7 @@ fn highest_priority_snapshot_wins_and_removing_it_restores_the_lower_one() {
 fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
     let mut h = Harness::new(32);
     h.mixer
-        .set_effect(AudioBusId(0), 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
+        .set_effect(AudioBusId::MASTER, 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
         .unwrap();
     h.drain();
     let mut snapshot = snapshot("filtered", 0.0, 0.0);
@@ -135,12 +136,15 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
     h.drain();
     assert_eq!(effect_value(&h), -12.0);
     h.mixer
-        .set_effect_param(h.mixer.effect_handle(AudioBusId(0), 0).unwrap(), 0, -3.0)
+        .set_effect_param(h.mixer.effect_handle(AudioBusId::MASTER, 0).unwrap(), 0, -3.0)
         .unwrap();
     h.drain();
     assert_eq!(effect_value(&h), -12.0);
     assert_eq!(
-        h.mixer.bus(AudioBusId(0)).unwrap().effects[0].as_ref().unwrap().values[0]
+        h.mixer.bus(AudioBusId::MASTER).unwrap().effects[0]
+            .as_ref()
+            .unwrap()
+            .values[0]
             .float()
             .unwrap(),
         -3.0
@@ -155,15 +159,15 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
 fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends() {
     let mut h = Harness::new(32);
     let gain = AudioEffectConfig::Gain { gain_db: 0.0 };
-    let slot = h.mixer.add_effect(AudioBusId(0), &gain).unwrap();
+    let slot = h.mixer.add_effect(AudioBusId::MASTER, &gain).unwrap();
     let mut snapshot = snapshot("filtered", 0.0, 0.0);
     snapshot.effect_params.push(("Master".into(), 0, 0, -12.0));
     h.activate(snapshot);
     h.mixer.update_snapshots().unwrap();
     h.mixer.remove_effect(slot).unwrap();
-    let replacement = h.mixer.add_effect(AudioBusId(0), &gain).unwrap();
-    assert_eq!(replacement.slot, slot.slot);
-    assert_ne!(replacement.generation, slot.generation);
+    let replacement = h.mixer.add_effect(AudioBusId::MASTER, &gain).unwrap();
+    assert_eq!(replacement.slot(), slot.slot());
+    assert_ne!(replacement.generation(), slot.generation());
     assert!(h.mixer.effect(slot).is_none());
     h.drain();
     assert_eq!(effect_value(&h), -12.0, "the replacement starts under the snapshot");
@@ -190,16 +194,16 @@ fn snapshots_drive_and_restore_the_last_multiband_parameter() {
     use acacia_audio_effects::effects::MultibandDynamics;
     let mut h = Harness::new(32);
     let config = AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
-    let handle = h.mixer.add_effect(AudioBusId(0), &config).unwrap();
+    let handle = h.mixer.add_effect(AudioBusId::MASTER, &config).unwrap();
     let mut data = snapshot("bright", 0.0, 0.0);
     let index = MultibandDynamics::HIGH_GAIN_DB as u8;
     data.effect_params
-        .push(("Master".into(), handle.slot as u8, index, 6.0));
+        .push(("Master".into(), handle.slot() as u8, index, 6.0));
     h.activate(data);
     h.mixer.update_snapshots().unwrap();
     h.drain();
     let value = |h: &Harness| {
-        h.engine.graph.buses[0].effects.slots[handle.slot]
+        h.engine.graph.buses[0].effects.slots[handle.slot()]
             .as_ref()
             .unwrap()
             .effect()
@@ -222,7 +226,7 @@ fn snapshot_retries_full_queue_and_callback_has_no_memory_operations() {
     let mut h = Harness::new(1);
     h.play();
     h.mixer
-        .set_bus_volume(AudioBusId(0), 0.5, AudioFade::IMMEDIATE)
+        .set_bus_volume(AudioBusId::MASTER, 0.5, AudioFade::IMMEDIATE)
         .unwrap();
     h.activate(snapshot("quiet", -6.0, 0.5));
 
@@ -272,7 +276,7 @@ fn named_snapshot_fade_overrides_drive_the_callback_curve_and_active_query() {
     assert_eq!(output[1_000], 1.0);
     assert!(!h.mixer.snapshot_active("room"));
     h.mixer.update_snapshots().unwrap();
-    assert_eq!(h.mixer.bus_volume(AudioBusId(0)), Some(1.0));
+    assert_eq!(h.mixer.bus_volume(AudioBusId::MASTER), Some(1.0));
     assert_eq!(h.mixer.snapshot("room").unwrap().fade_out_seconds, 3.0);
 }
 
@@ -281,12 +285,12 @@ fn reactivation_uses_the_current_weight_and_registration_revalidates_effect_slot
     let mut h = Harness::new(32);
     let slot = h
         .mixer
-        .add_effect(AudioBusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
+        .add_effect(AudioBusId::MASTER, &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
     h.drain();
     let mut data = snapshot("filter", 0.0, 2.0);
     data.bus_volumes.clear();
-    data.effect_params.push(("Master".into(), slot.slot as u8, 0, -12.0));
+    data.effect_params.push(("Master".into(), slot.slot() as u8, 0, -12.0));
     h.mixer.register_snapshot(&data).unwrap();
     h.mixer.activate_snapshot("filter", AudioFade::ease_in(1.0)).unwrap();
     h.render(500);
@@ -324,13 +328,13 @@ fn cancelling_clock_automation_preserves_snapshot_and_latest_base_gain() {
         .unwrap();
     let bus = h
         .mixer
-        .schedule_automation(AudioAutomationTarget::BusGain(AudioBusId(0)), &[point])
+        .schedule_automation(AudioAutomationTarget::BusGain(AudioBusId::MASTER), &[point])
         .unwrap();
     h.activate(snapshot("quiet", -6.0, 0.0));
     h.mixer.update_snapshots().unwrap();
     h.audio.set_volume(voice, 0.8, AudioFade::IMMEDIATE).unwrap();
     h.mixer
-        .set_bus_volume(AudioBusId(0), 0.4, AudioFade::IMMEDIATE)
+        .set_bus_volume(AudioBusId::MASTER, 0.4, AudioFade::IMMEDIATE)
         .unwrap();
     let expected = 0.8 * 0.4 * 10.0_f32.powf(-6.0 / 20.0);
     assert!((h.render(1)[0] - expected * 0.25).abs() < 1e-6);

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
+use acacia_audio_core::engine::RawId as _;
 #[cfg(test)]
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
@@ -131,17 +132,17 @@ fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
     let curve = AutomationCurve::new(&[point(0, -1.0)], &acacia_audio_core::AudioMemory::default()).unwrap();
     let voice = AudioCommand::SetAutomation {
         prepared: None,
-        target: AudioAutomationTarget::VoiceGain(AudioVoiceId(1)),
+        target: AudioAutomationTarget::VoiceGain(AudioVoiceId::from_raw(1)),
         curve: curve.clone(),
     };
     let bus = AudioCommand::SetAutomation {
         prepared: None,
-        target: AudioAutomationTarget::BusGain(AudioBusId(0)),
+        target: AudioAutomationTarget::BusGain(AudioBusId::MASTER),
         curve,
     };
     let pan = AudioCommand::SetAutomation {
         prepared: None,
-        target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
+        target: AudioAutomationTarget::VoicePan(AudioVoiceId::from_raw(1)),
         curve: AutomationCurve::new(&[point(0, 1.1)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let mut output = [0.0; 8];
@@ -165,7 +166,7 @@ fn constant_voice(start_at: Option<u64>) -> MixerEngine {
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from(vec![0.5; 1024]),
             clip_sample_rate: 48_000,
@@ -204,7 +205,7 @@ fn voice_and_bus_gain_automation_are_sample_accurate_across_render_chunks() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: AudioAutomationTarget::VoiceGain(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoiceGain(AudioVoiceId::from_raw(1)),
             curve: AutomationCurve::new(
                 &[point(3, 0.0), point(13, 1.0)],
                 &acacia_audio_core::AudioMemory::default(),
@@ -215,7 +216,7 @@ fn voice_and_bus_gain_automation_are_sample_accurate_across_render_chunks() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: AudioAutomationTarget::BusGain(AudioBusId(0)),
+            target: AudioAutomationTarget::BusGain(AudioBusId::MASTER),
             curve: AutomationCurve::new(&[point(0, 0.5)], &acacia_audio_core::AudioMemory::default()).unwrap(),
         })
         .unwrap();
@@ -224,7 +225,7 @@ fn voice_and_bus_gain_automation_are_sample_accurate_across_render_chunks() {
         let weight = ((sample as f32 - 3.0) / 10.0).clamp(0.0, 1.0);
         assert_close(*value, 0.125 * weight);
     }
-    assert_eq!(mixer.active_voices.get(&AudioVoiceId(1)).unwrap().volume, 0.5);
+    assert_eq!(mixer.active_voices.get(&AudioVoiceId::from_raw(1)).unwrap().volume, 0.5);
     assert_eq!(mixer.graph.buses[0].volume, 1.0);
 }
 
@@ -234,7 +235,7 @@ fn paused_voice_uses_current_clock_curve_on_resume() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: AudioAutomationTarget::VoiceGain(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoiceGain(AudioVoiceId::from_raw(1)),
             curve: AutomationCurve::new(
                 &[point(0, 0.0), point(20, 1.0)],
                 &acacia_audio_core::AudioMemory::default(),
@@ -245,21 +246,29 @@ fn paused_voice_uses_current_clock_curve_on_resume() {
     render_mono(&mut mixer, 4);
     mixer
         .apply_command(AudioCommand::PauseVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
         })
         .unwrap();
     assert!(render_mono(&mut mixer, 6).iter().all(|value| *value == 0.0));
     mixer
         .apply_command(AudioCommand::ResumeVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
         })
         .unwrap();
     assert_close(render_mono(&mut mixer, 1)[0], 0.125);
     mixer.clock.set_paused(true);
-    let position = mixer.active_voices.get(&AudioVoiceId(1)).unwrap().playback_position;
+    let position = mixer
+        .active_voices
+        .get(&AudioVoiceId::from_raw(1))
+        .unwrap()
+        .playback_position;
     assert!(render_mono(&mut mixer, 32).iter().all(|sample| *sample == 0.0));
     assert_eq!(
-        mixer.active_voices.get(&AudioVoiceId(1)).unwrap().playback_position,
+        mixer
+            .active_voices
+            .get(&AudioVoiceId::from_raw(1))
+            .unwrap()
+            .playback_position,
         position
     );
     mixer.advance_clock(5);
@@ -274,21 +283,21 @@ fn clock_pause_keeps_scheduled_starts_and_stops_pending_across_large_callbacks()
     mixer.clock.set_paused(true);
     assert!(render_mono(&mut mixer, 64).iter().all(|sample| *sample == 0.0));
     assert_eq!(mixer.clock.current_samples(), 0);
-    assert!(mixer.active_voices.get(&AudioVoiceId(1)).is_none());
+    assert!(mixer.active_voices.get(&AudioVoiceId::from_raw(1)).is_none());
     mixer.clock.set_paused(false);
     let output = render_mono(&mut mixer, 12);
     assert!(output[..8].iter().all(|sample| *sample == 0.0));
     assert!(output[8..].iter().all(|sample| *sample > 0.0));
     mixer
         .apply_command(AudioCommand::StopVoiceAt {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             at: acacia_audio_clock::AudioScheduledTime::DspSample(16),
             fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     mixer.clock.set_paused(true);
     assert!(render_mono(&mut mixer, 64).iter().all(|sample| *sample == 0.0));
-    assert!(mixer.active_voices.get(&AudioVoiceId(1)).is_some());
+    assert!(mixer.active_voices.get(&AudioVoiceId::from_raw(1)).is_some());
     assert_eq!(mixer.clock.current_samples(), 12);
     mixer.clock.set_paused(false);
     let output = render_mono(&mut mixer, 8);
@@ -305,7 +314,7 @@ fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
     }
     let voice = AudioCommand::SetAutomation {
         prepared: None,
-        target: AudioAutomationTarget::VoiceGain(AudioVoiceId(1)),
+        target: AudioAutomationTarget::VoiceGain(AudioVoiceId::from_raw(1)),
         curve: AutomationCurve::new(
             &[point(0, 0.1), point(31, 0.9)],
             &acacia_audio_core::AudioMemory::default(),
@@ -314,12 +323,12 @@ fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
     };
     let bus = AudioCommand::SetAutomation {
         prepared: None,
-        target: AudioAutomationTarget::BusGain(AudioBusId(0)),
+        target: AudioAutomationTarget::BusGain(AudioBusId::MASTER),
         curve: AutomationCurve::new(&[point(0, 0.3)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let missing = AudioCommand::SetAutomation {
         prepared: None,
-        target: AudioAutomationTarget::VoiceGain(AudioVoiceId(999)),
+        target: AudioAutomationTarget::VoiceGain(AudioVoiceId::from_raw(999)),
         curve: AutomationCurve::new(&[point(0, 0.4)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let mut output = [0.0; 32];
@@ -348,7 +357,7 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoicePan(AudioVoiceId::from_raw(1)),
             curve: AutomationCurve::new(
                 &[point(3, -1.0), point(19, 1.0)],
                 &acacia_audio_core::AudioMemory::default(),
@@ -374,7 +383,7 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
     mixer.advance_clock(24);
     mixer
         .apply_command(AudioCommand::SetVoicePan {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             pan: -1.0,
         })
         .unwrap();
@@ -383,7 +392,7 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
     assert_close(output[1], 0.25);
     let cancel = AudioCommand::SetAutomation {
         prepared: None,
-        target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
+        target: AudioAutomationTarget::VoicePan(AudioVoiceId::from_raw(1)),
         curve: AutomationCurve::default(),
     };
     let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -404,7 +413,7 @@ fn spatial_pan_automation_balances_each_output_sample() {
         mixer
             .apply_command(AudioCommand::SetVoicePosition {
                 source_rotation: None,
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 position: glam::Vec3::NEG_Z,
             })
             .unwrap();
@@ -412,7 +421,7 @@ fn spatial_pan_automation_balances_each_output_sample() {
     automated
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoicePan(AudioVoiceId::from_raw(1)),
             curve: AutomationCurve::new(
                 &[point(0, -1.0), point(16, 1.0)],
                 &acacia_audio_core::AudioMemory::default(),

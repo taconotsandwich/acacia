@@ -1,5 +1,6 @@
 use crate::ffi_types::{FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint};
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioClip, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioState};
@@ -234,7 +235,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
                 if let Some(mut component) = world.get_component_mut::<D::Component>(e) {
                     component.settings_mut().instances.push(voice_id);
                 }
-                out_voice_id.write(voice_id.0);
+                out_voice_id.write(voice_id.raw());
                 StatusCode::Ok
             }
             Err(error) => status_from_audio_error(error),

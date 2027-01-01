@@ -17,6 +17,7 @@ internal static class AudioInspectionReader
         Converters =
         {
             new AudioInspectionVoiceIdConverter(),
+            new AudioInspectionVcaIdConverter(),
             new JsonStringEnumConverter<AudioRenderState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioListenerBlend>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioEffectKind>(JsonNamingPolicy.SnakeCaseLower, false),
@@ -94,7 +95,7 @@ internal static class AudioInspectionReader
         var status = value.GetProperty("status");
         var loop = value.GetProperty("loop_region");
         return new(
-            AudioVoiceId.FromNative(value.GetProperty("id").GetUInt32()),
+            new AudioVoiceId(value.GetProperty("id").GetUInt32()),
             value.GetProperty("bus").GetUInt32(),
             Float(value, "volume"),
             Float(value, "playback_rate"),
@@ -155,7 +156,7 @@ internal static class AudioInspectionReader
             value.GetProperty("id").GetUInt32(),
             Text(value, "path"),
             OptionalId(value, "parent"),
-            OptionalId(value, "vca"),
+            OptionalId(value, "vca") is { } vca ? new AudioVcaId(vca) : null,
             Float(value, "volume"),
             Bool(value, "muted"),
             Bool(value, "soloed"),
@@ -263,8 +264,8 @@ internal static class AudioInspectionReader
             Bool(value, "paused"),
             Bool(value, "released"),
             value.GetProperty("timeline_position").GetDouble(),
-            List(value, "voices", v => AudioVoiceId.FromNative(v.GetUInt32())),
-            List(value, "retiring_voices", v => AudioVoiceId.FromNative(v.GetUInt32())),
+            List(value, "voices", v => new AudioVoiceId(v.GetUInt32())),
+            List(value, "retiring_voices", v => new AudioVoiceId(v.GetUInt32())),
             List(value, "parameters", EventParameter),
             List(value, "builtins", Read<AudioBuiltinParameterInspection>),
             OptionalText(value, "error")

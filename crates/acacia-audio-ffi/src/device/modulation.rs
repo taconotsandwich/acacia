@@ -1,6 +1,7 @@
 use super::status_from_audio_error;
 use crate::ffi_types::FfiAudioModulator;
 use crate::value;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::AudioState;
 use acacia_audio_voice::voice::modulation::{
     AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget, AudioModulator,
@@ -22,7 +23,7 @@ pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<AudioModulator>
         4 => AudioModulationTarget::Pan,
         5 => AudioModulationTarget::Transposition { amount: value.amount },
         2 => AudioModulationTarget::SendLevel {
-            bus: acacia_audio_core::AudioBusId(value.target_bus),
+            bus: acacia_audio_core::AudioBusId::from_raw(value.target_bus),
             pre_fader: super::routing::tap(value.target_pre_fader).map_err(status_from_audio_error)?
                 == acacia_audio_clock::AudioSendTap::PreFader,
         },
@@ -75,7 +76,7 @@ pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<AudioModulator>
             combination,
         },
         4 if value.source_inverted <= 1 => AudioModulator::Sidechain {
-            key_bus: acacia_audio_core::AudioBusId(value.source_bus),
+            key_bus: acacia_audio_core::AudioBusId::from_raw(value.source_bus),
             floor_db: value.floor_db,
             ceiling_db: value.ceiling_db,
             attack: value.attack,
@@ -100,7 +101,7 @@ pub fn encode(value: Option<AudioModulator>) -> FfiAudioModulator {
         AudioModulationTarget::Pan => (4, 0, 0),
         AudioModulationTarget::Transposition { .. } => (5, 0, 0),
         AudioModulationTarget::EffectParameter { .. } => (3, 0, 0),
-        AudioModulationTarget::SendLevel { bus, pre_fader } => (2, bus.0, u8::from(pre_fader)),
+        AudioModulationTarget::SendLevel { bus, pre_fader } => (2, bus.raw(), u8::from(pre_fader)),
     };
     let encoded = match value {
         AudioModulator::Sidechain {
@@ -115,7 +116,7 @@ pub fn encode(value: Option<AudioModulator>) -> FfiAudioModulator {
             ..
         } => FfiAudioModulator {
             kind: 4,
-            source_bus: key_bus.0,
+            source_bus: key_bus.raw(),
             source_inverted: u8::from(inverted),
             attack,
             release,

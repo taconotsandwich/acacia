@@ -1,5 +1,7 @@
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemory;
+use acacia_audio_core::AudioOwnerId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event_model::Instrument;
@@ -105,7 +107,7 @@ fn stale_ids_never_resolve_again() {
     let mut h = Harness::new();
     let definition = gain_event(AudioEventParameterFlags::OWNER);
     let stale = h.events.register_audio_owner().unwrap();
-    assert_ne!(stale.0, 0);
+    assert_ne!(stale.raw(), 0);
     h.events.release_audio_owner(stale).unwrap();
     let fresh = h.events.register_audio_owner().unwrap();
     assert_ne!(stale, fresh);
@@ -212,7 +214,7 @@ fn inspection_lists_owner_values_and_live_edits_reach_them() {
     h.events.set_audio_owner(id, owner).unwrap();
     let edit: AudioLiveEdit = serde_json::from_value(serde_json::json!({
         "operation": "sync",
-        "edit": { "operation": "owner_parameter", "owner": owner.0, "name": "gain", "value": 0.5 },
+        "edit": { "operation": "owner_parameter", "owner": owner.raw(), "name": "gain", "value": 0.5 },
     }))
     .unwrap();
     let mut context = crate::AudioLiveContext {

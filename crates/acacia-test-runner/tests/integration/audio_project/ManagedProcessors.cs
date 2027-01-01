@@ -230,7 +230,7 @@ internal static class ManagedProcessors
 
     private static async Task Snapshot(TestContext test, AudioSnapshotAsset snapshot, AudioEffect effect)
     {
-        Expect.Equal(0, effect.Slot);
+        Expect.Equal(0u, effect.RequireHandle().Slot);
         AudioMixer.ActivateSnapshot(snapshot, AudioFade.Immediate);
         try {
             // The continuation pump precedes LateUpdate's snapshot evaluation.

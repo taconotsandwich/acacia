@@ -13,7 +13,7 @@ fn definition(name: &str) -> AudioEventDefinition {
         spatializer: None,
         name: name.into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument: Instrument::Programmer { name: "line".into() },
@@ -29,7 +29,7 @@ fn member(source: MemberSource) -> Member {
     Member {
         ducking: [None; 8],
         source,
-        owner: 0,
+        owner: None,
         order: 0,
         priority: 128,
         volume: 1.0,

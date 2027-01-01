@@ -57,7 +57,7 @@ fn configured_asset(configure: impl FnOnce(&mut AudioEventDefinition)) -> u64 {
         spatializer: None,
         name: "dialogue".into(),
         bus: "Master".into(),
-        priority: 100,
+        priority: acacia_audio_core::AudioPriority::new(100),
         max_instances: 4,
         stealing: StealingMode::None,
         instrument: Instrument::Programmer { name: "speech".into() },
@@ -452,12 +452,12 @@ fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
         let definition = configured_asset(|event| {
             event.sends = vec![
                 VoiceSend {
-                    bus: AudioBusId(0),
+                    bus: AudioBusId::MASTER,
                     level: 0.25,
                     tap: AudioSendTap::PostFader,
                 },
                 VoiceSend {
-                    bus: AudioBusId(0),
+                    bus: AudioBusId::MASTER,
                     level: 0.5,
                     tap: AudioSendTap::PreFader,
                 },
@@ -479,7 +479,7 @@ fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
         assert_eq!(
             start.sends[0],
             Some(VoiceSend {
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 level: 0.25,
                 tap: AudioSendTap::PostFader
             })
@@ -487,7 +487,7 @@ fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
         assert_eq!(
             start.sends[1],
             Some(VoiceSend {
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 level: 0.5,
                 tap: AudioSendTap::PreFader
             })

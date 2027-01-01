@@ -1,4 +1,5 @@
 use crate::conversions::{FromFfi, IntoFfi};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
@@ -122,7 +123,7 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
     let mut app = offline_app();
     AudioState::of(&app.world.resource::<Audio>())
         .try_send(acacia_audio_mixer::command::AudioCommand::PlayVoice {
-            voice_id: acacia_audio_core::AudioVoiceId(1),
+            voice_id: acacia_audio_core::AudioVoiceId::from_raw(1),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![0.5; 512].into(),
             clip_sample_rate: 48_000,

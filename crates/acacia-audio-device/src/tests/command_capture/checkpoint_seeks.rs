@@ -13,7 +13,7 @@ use acacia_audio_voice::{
 
 fn replacement(stream: StreamingVoiceConsumer, release: Option<StreamingVoiceConsumer>) -> AudioCommand {
     AudioCommand::ReplaceStream {
-        voice_id: AudioVoiceId(41),
+        voice_id: AudioVoiceId::from_raw(41),
         stream,
         release,
         start_frame: 173,
@@ -79,7 +79,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 if paused {
                     run.audio
                         .try_send(AudioCommand::PauseVoice {
-                            voice_id: AudioVoiceId(41),
+                            voice_id: AudioVoiceId::from_raw(41),
                         })
                         .unwrap();
                 }
@@ -87,7 +87,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 assert!(
                     run.mixer
                         .active_voices
-                        .get(&AudioVoiceId(41))
+                        .get(&AudioVoiceId::from_raw(41))
                         .unwrap()
                         .pending_seek
                         .is_some(),
@@ -99,7 +99,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 if paused {
                     run.audio
                         .try_send(AudioCommand::ResumeVoice {
-                            voice_id: AudioVoiceId(41),
+                            voice_id: AudioVoiceId::from_raw(41),
                         })
                         .unwrap();
                 }
@@ -111,7 +111,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 run.render(313);
                 run.audio
                     .try_send(AudioCommand::KeyOffVoice {
-                        voice_id: AudioVoiceId(41),
+                        voice_id: AudioVoiceId::from_raw(41),
                     })
                     .unwrap();
                 next.finish();
@@ -168,7 +168,7 @@ fn command_capture_checkpoint_retires_pending_stream_traces_across_repeated_capt
     run.render(731);
     run.audio
         .try_send(AudioCommand::KeyOffVoice {
-            voice_id: AudioVoiceId(41),
+            voice_id: AudioVoiceId::from_raw(41),
         })
         .unwrap();
     run.render(2117);

@@ -244,7 +244,7 @@ fn map_effect(
     index: usize,
     value: &AudioEffectParameterValue<'static>,
 ) -> Mapped {
-    let AudioEffectTargetKind::Bus(id) = handle.target_kind else {
+    let AudioEffectTargetKind::Bus(id) = handle.target_kind() else {
         return transient(VOICE);
     };
     let Some(bus) = mix.buses.iter().find(|held| held.id == id) else {

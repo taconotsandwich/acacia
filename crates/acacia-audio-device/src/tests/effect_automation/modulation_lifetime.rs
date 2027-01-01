@@ -20,7 +20,7 @@ fn constant(value: f32) -> AudioModulator {
 
 fn install_bus(h: &mut Harness, slot: usize, definition: AudioModulator) -> AudioModulation {
     h.mixer
-        .set_modulator(AudioBusId(0), slot, Some(definition))
+        .set_modulator(AudioBusId::MASTER, slot, Some(definition))
         .unwrap()
         .unwrap()
 }
@@ -57,7 +57,7 @@ fn remove_effect(h: &mut Harness) -> Result<(), AudioError> {
 
 fn add_effect(h: &mut Harness, config: AudioEffectConfig) {
     h.effect = if h.target(0).is_bus() {
-        h.mixer.add_effect(AudioBusId(0), &config)
+        h.mixer.add_effect(AudioBusId::MASTER, &config)
     } else {
         h.audio.add_effect(h.voice, &config)
     }
@@ -67,7 +67,10 @@ fn add_effect(h: &mut Harness, config: AudioEffectConfig) {
 fn assert_retired(h: &mut Harness, handle: AudioModulation) {
     assert!(definition(h, handle).is_err());
     let results = if h.target(0).is_bus() {
-        assert_eq!(h.mixer.modulator_handle(AudioBusId(0), handle.slot()).unwrap(), None);
+        assert_eq!(
+            h.mixer.modulator_handle(AudioBusId::MASTER, handle.slot()).unwrap(),
+            None
+        );
         [h.mixer.restart_modulator(handle), h.mixer.release_modulator(handle)]
     } else {
         assert_eq!(h.audio.modulator_handle(h.voice, handle.slot()).unwrap(), None);
@@ -161,15 +164,15 @@ fn effect_modulation_lifetime_bus_replacement_retires_only_bound_slots() {
     );
     h.sample();
     h.mixer
-        .set_effect(AudioBusId(0), 0, Some(&AudioEffectConfig::Gain { gain_db: 2.0 }))
+        .set_effect(AudioBusId::MASTER, 0, Some(&AudioEffectConfig::Gain { gain_db: 2.0 }))
         .unwrap();
     assert_retired(&mut h, gain);
     assert!(definition(&h, pan).is_ok());
     assert!((h.sample() - 0.1 * db(2.0)).abs() < 1e-6);
     h.mixer
-        .set_effect(AudioBusId(0), 0, Some(&AudioEffectConfig::Pan { pan: 0.0 }))
+        .set_effect(AudioBusId::MASTER, 0, Some(&AudioEffectConfig::Pan { pan: 0.0 }))
         .unwrap();
-    h.effect = h.mixer.effect_handle(AudioBusId(0), 0).unwrap();
+    h.effect = h.mixer.effect_handle(AudioBusId::MASTER, 0).unwrap();
     assert!(definition(&h, pan).is_ok());
     h.sample();
     remove_effect(&mut h).unwrap();

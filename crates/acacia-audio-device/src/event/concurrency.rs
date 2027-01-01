@@ -44,7 +44,7 @@ pub enum MemberSource {
 pub struct Member {
     pub ducking: acacia_audio_mixer::event::ducking::DuckGains,
     pub source: MemberSource,
-    pub owner: u64,
+    pub owner: Option<acacia_audio_core::AudioOwnerId>,
     pub order: u64,
     pub priority: u8,
     pub volume: f32,
@@ -122,7 +122,7 @@ pub struct Concurrency {
     pub members: Table<AudioConcurrencyPlayback, Member>,
     pub forced_stops: Table<AudioConcurrencyPlayback, AudioFade>,
     pub(super) ducking_scratch: acacia_audio_core::memory::vector::DspVec<super::ducking::DuckCandidate>,
-    history: Table<(u64, u64), u64>,
+    history: Table<(u64, Option<acacia_audio_core::AudioOwnerId>), u64>,
     next_group: u64,
     memory: acacia_audio_core::AudioMemory,
     _storage: acacia_audio_core::memory::MemoryReservation,
@@ -262,7 +262,7 @@ impl Concurrency {
             })?;
             let settings = &group.value;
             let reject = |reason, message| Rejection::group(name, Some(settings.rule), reason, message);
-            let owner = if settings.limit_to_owner { incoming.owner } else { 0 };
+            let owner = if settings.limit_to_owner { incoming.owner } else { None };
             let wait = retrigger_frames(*settings, rate);
             if self
                 .history

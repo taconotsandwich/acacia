@@ -47,14 +47,18 @@ pub use resample::PreparedResampleHistory;
 pub use snapshot_cover::SnapshotCover;
 pub use validation::{validate_clip, validate_render_format};
 
+/// A playing voice, which only the mixer gives out. Its [`Display`](fmt::Display)
+/// text holds the same number as the C# `AudioVoiceId.Value`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub struct AudioVoiceId(pub u32);
+pub struct AudioVoiceId(u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct AudioEventId(pub u32);
 
+/// A bus of the project's mixer. The mixer finds one by its name; the default
+/// buses are the constants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct AudioBusId(pub u32);
+pub struct AudioBusId(u32);
 
 impl AudioBusId {
     /// Root master output bus.
@@ -69,13 +73,36 @@ impl AudioBusId {
     pub const UI: Self = Self(4);
 }
 
+/// A VCA of the project's mixer, which finds one by its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct VcaId(pub u32);
+pub struct AudioVcaId(u32);
+
+/// A game object registered with the audio events. An id is never given out
+/// twice, so a released one stays stale for good.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct AudioOwnerId(u64);
 
 /// What a voice is worth when the mixer runs out of voices; a higher value is
 /// kept longer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct AudioPriority(pub u8);
+pub struct AudioPriority(u8);
+
+impl AudioPriority {
+    pub const fn new(value: u8) -> Self {
+        Self(value)
+    }
+
+    pub const fn value(self) -> u8 {
+        self.0
+    }
+}
+
+impl Default for AudioPriority {
+    fn default() -> Self {
+        Self(128)
+    }
+}
 
 impl fmt::Display for AudioVoiceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -89,17 +116,63 @@ impl fmt::Display for AudioBusId {
     }
 }
 
-/// The C ABI passes a bus by its raw value.
-impl From<u32> for AudioBusId {
-    fn from(value: u32) -> Self {
-        Self(value)
+impl fmt::Display for AudioVcaId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "AudioVcaId({})", self.0)
     }
 }
 
-/// The C ABI passes a priority by its raw value.
-impl From<u8> for AudioPriority {
-    fn from(value: u8) -> Self {
-        Self(value)
+impl fmt::Display for AudioOwnerId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "AudioOwnerId({})", self.0)
+    }
+}
+
+impl engine::RawId for AudioOwnerId {
+    type Raw = u64;
+
+    fn from_raw(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    fn raw(self) -> u64 {
+        self.0
+    }
+}
+
+impl engine::RawId for AudioVoiceId {
+    type Raw = u32;
+
+    fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
+
+    fn raw(self) -> u32 {
+        self.0
+    }
+}
+
+impl engine::RawId for AudioBusId {
+    type Raw = u32;
+
+    fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
+
+    fn raw(self) -> u32 {
+        self.0
+    }
+}
+
+impl engine::RawId for AudioVcaId {
+    type Raw = u32;
+
+    fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
+
+    fn raw(self) -> u32 {
+        self.0
     }
 }
 

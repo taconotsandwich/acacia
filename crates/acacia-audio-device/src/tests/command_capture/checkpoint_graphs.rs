@@ -220,7 +220,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         let mut run = Run::new();
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
-                voice_id: AudioVoiceId(71),
+                voice_id: AudioVoiceId::from_raw(71),
                 graph: GraphVoice::new(renderer).unwrap(),
                 start: VoiceStart {
                     playback_rate: 0.719,
@@ -229,7 +229,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
             })
             .unwrap();
         run.render(211);
-        assert!(run.mixer.active_voices.get(&AudioVoiceId(71)).is_some());
+        assert!(run.mixer.active_voices.get(&AudioVoiceId::from_raw(71)).is_some());
         let capture = run
             .audio
             .capture_commands(AudioCommandCaptureOptions {
@@ -240,7 +240,9 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         run.samples.clear();
         run.render(313);
         assert!(run.samples.iter().any(|sample| sample.abs() > 0.01));
-        run.audio.stop(AudioVoiceId(71), AudioFade::IMMEDIATE).unwrap();
+        run.audio
+            .stop(AudioVoiceId::from_raw(71), AudioFade::IMMEDIATE)
+            .unwrap();
         run.render(17);
         capture.stop();
         let expected = std::mem::take(&mut run.samples);
@@ -307,7 +309,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
     let mut run = Run::new();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
-            voice_id: AudioVoiceId(71),
+            voice_id: AudioVoiceId::from_raw(71),
             graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart {
                 playback_rate: 0.719,
@@ -316,7 +318,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
         })
         .unwrap();
     run.render(211);
-    assert!(run.mixer.active_voices.get(&AudioVoiceId(71)).is_some());
+    assert!(run.mixer.active_voices.get(&AudioVoiceId::from_raw(71)).is_some());
     for _ in 0..3 {
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         run.samples.clear();

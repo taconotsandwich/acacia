@@ -13,7 +13,7 @@ pub mod ports;
 mod session;
 pub mod transport;
 
-pub use audio_effect::{AudioEffect, AudioEffectTargetKind};
+pub use audio_effect::{AudioEffect, AudioEffectInternal, AudioEffectTargetKind};
 pub use audio_send_tap::AudioSendTap;
 pub use clock::{
     AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AudioClock, AudioScheduledTime, AutomationCurve,

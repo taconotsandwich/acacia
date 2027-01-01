@@ -154,7 +154,7 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
                 graph.sample(at, 0.731, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
             }
             let command = AudioCommand::PlaySourceGraph {
-                voice_id: AudioVoiceId(71),
+                voice_id: AudioVoiceId::from_raw(71),
                 graph,
                 start: VoiceStart::default(),
             };
@@ -167,7 +167,7 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
                 capture
             };
             run.render(37);
-            assert!(run.mixer.active_voices.get(&AudioVoiceId(71)).is_some());
+            assert!(run.mixer.active_voices.get(&AudioVoiceId::from_raw(71)).is_some());
             let mut log = checkpoint::finish(run, capture);
             if !checkpoint && before > 5 {
                 let mut broken = log.clone();

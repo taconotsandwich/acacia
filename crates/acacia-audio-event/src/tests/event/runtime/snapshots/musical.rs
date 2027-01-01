@@ -147,7 +147,7 @@ fn musical_snapshot_render_and_retirement_do_not_allocate_or_free() {
 fn effect_only_snapshot_consumes_its_boundary_when_the_polled_override_is_applied() {
     let mut h = Harness::new(16);
     h.mixer
-        .set_effect(AudioBusId(0), 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
+        .set_effect(AudioBusId::MASTER, 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
         .unwrap();
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);

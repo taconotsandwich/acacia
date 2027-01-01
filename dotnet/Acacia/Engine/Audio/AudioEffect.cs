@@ -29,11 +29,6 @@ public readonly partial record struct AudioEffect
         }
     }
 
-    public ulong Generation => RequireHandle().Generation;
-
-    /// <summary>Stable storage slot; use Position for the current processing order.</summary>
-    public int Slot => (int)RequireHandle().Slot;
-
     /// <summary>Zero-based processing position among the occupied effects.</summary>
     public int Position
     {

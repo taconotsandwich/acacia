@@ -140,12 +140,12 @@ fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
 fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base() {
     for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         let send = acacia_audio_voice::voice::routing::VoiceSend {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             level: 0.25,
             tap,
         };
         let multiply = constant(2.0).with_target(AudioModulationTarget::SendLevel {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             pre_fader: tap == AudioSendTap::PreFader,
         });
         let mut h = Harness::new(&[0.1; 4], true, vec![], vec![]);
@@ -158,7 +158,7 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
                         Some(
                             constant(0.25)
                                 .with_target(AudioModulationTarget::SendLevel {
-                                    bus: AudioBusId(0),
+                                    bus: AudioBusId::MASTER,
                                     pre_fader: tap == AudioSendTap::PreFader,
                                 })
                                 .with_combination(Add),
@@ -174,7 +174,7 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
             .schedule_automation(
                 AudioAutomationTarget::VoiceSend {
                     voice: h.voice,
-                    bus: AudioBusId(0),
+                    bus: AudioBusId::MASTER,
                     tap,
                 },
                 &point(0.0),
@@ -192,7 +192,7 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
                         Some(
                             constant(0.125)
                                 .with_target(AudioModulationTarget::SendLevel {
-                                    bus: AudioBusId(0),
+                                    bus: AudioBusId::MASTER,
                                     pre_fader: tap == AudioSendTap::PreFader,
                                 })
                                 .with_combination(Replace),

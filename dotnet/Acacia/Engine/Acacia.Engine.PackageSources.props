@@ -820,6 +820,7 @@
     <Compile Include="AudioInspectionJsonContext.cs" />
     <Compile Include="AudioInspectionReader.cs" />
     <Compile Include="AudioInspectionVoiceIdConverter.cs" />
+    <Compile Include="AudioInspectionVcaIdConverter.cs" />
     <Compile Include="AudioLiveEdit.cs" />
     <Compile Include="AudioLiveTarget.cs" />
     <Compile Include="AudioLiveCodec.cs" />
@@ -1025,6 +1026,8 @@
     <Compile Include="Audio/AudioAttenuationMode.cs" />
     <Compile Include="Audio/AudioAttenuationPoint.cs" />
     <Compile Include="Audio/AudioBusId.cs" />
+    <Compile Include="CompilerServices/AudioBusIds.cs" />
+    <Compile Include="Audio/AudioOwnerId.cs" />
     <Compile Include="Audio/AudioPriority.cs" />
     <Compile Include="Audio/AudioClipLoadType.cs" />
     <Compile Include="Audio/AudioFade.cs" />
@@ -1038,6 +1041,7 @@
     <Compile Include="FfiAudioPlayOptionFlags.cs" />
     <Compile Include="FfiAudioPlayOptions.cs" />
     <Compile Include="Audio/AudioVca.cs" />
+    <Compile Include="Audio/AudioVcaId.cs" />
     <Compile Include="Audio/AudioVoice.cs" />
     <Compile Include="Audio/AudioEffectParameter.cs" />
     <Compile Include="Audio/AudioEffectPreset.cs" />

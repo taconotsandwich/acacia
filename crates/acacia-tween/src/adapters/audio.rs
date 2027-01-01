@@ -1,6 +1,7 @@
 use super::AdapterTarget;
 use crate::{TweenError, TweenOutcome, TweenTarget};
 use acacia_audio::engine::AudioState;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::{Audio, AudioFade, AudioPlaybackState, AudioVoice, AudioVoiceId, AudioVoiceMonitor};
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
@@ -8,12 +9,16 @@ use acacia_value::{Value, ValueShape};
 impl TweenTarget<f32> {
     /// The linear volume of `voice`.
     pub fn audio_volume(voice: AudioVoice) -> Self {
-        Self::adapter(AdapterTarget::AudioVolume { voice: voice.id().0 })
+        Self::adapter(AdapterTarget::AudioVolume {
+            voice: voice.id().raw(),
+        })
     }
 
     /// The playback rate of `voice`, which changes its pitch.
     pub fn audio_pitch(voice: AudioVoice) -> Self {
-        Self::adapter(AdapterTarget::AudioPitch { voice: voice.id().0 })
+        Self::adapter(AdapterTarget::AudioPitch {
+            voice: voice.id().raw(),
+        })
     }
 }
 
@@ -30,8 +35,8 @@ impl AudioTarget {
             return Err(TweenError::TypeMismatch);
         }
         let (voice, pitch) = match *target {
-            AdapterTarget::AudioVolume { voice } => (AudioVoiceId(voice), false),
-            AdapterTarget::AudioPitch { voice } => (AudioVoiceId(voice), true),
+            AdapterTarget::AudioVolume { voice } => (AudioVoiceId::from_raw(voice), false),
+            AdapterTarget::AudioPitch { voice } => (AudioVoiceId::from_raw(voice), true),
             _ => return Err(TweenError::TypeMismatch),
         };
         let audio = world.get_resource::<Audio>().ok_or(TweenError::MissingBinding)?;

@@ -1,6 +1,7 @@
 //! Typed errors for the mixer editor: settings plans, standalone mixer
 //! documents, live console and rack operations, and output host trials.
 
+use acacia_audio::engine::RawId as _;
 use std::num::{ParseFloatError, ParseIntError};
 
 use acacia_app::{SettingsDecodeError, SettingsError};
@@ -290,7 +291,7 @@ pub enum LiveMixError {
     },
     #[error("The game has no bus '{bus}'.")]
     MissingBus { bus: String },
-    #[error("The game has no voice {}.", .voice.0)]
+    #[error("The game has no voice {}.", .voice.raw())]
     MissingVoice { voice: AudioVoiceId },
     #[error("That chain plays no effect {index}.")]
     MissingEffect { index: usize },

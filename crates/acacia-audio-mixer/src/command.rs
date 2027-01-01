@@ -104,7 +104,7 @@ impl Default for VoiceStart {
             monitor: None,
             spatializer: None,
             listeners: Default::default(),
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             priority: 128,
             protected: false,
             virtualization: Default::default(),

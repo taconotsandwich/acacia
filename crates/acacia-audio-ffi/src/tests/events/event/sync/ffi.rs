@@ -34,7 +34,7 @@ fn owner_scope_crosses_the_c_abi() {
         spatializer: None,
         name: "owner".into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 8,
         stealing: StealingMode::Oldest,
         instrument: Instrument::Single { clip: "tone".into() },

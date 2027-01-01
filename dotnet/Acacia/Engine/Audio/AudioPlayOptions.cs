@@ -47,7 +47,7 @@ public readonly record struct AudioPlayOptions
     public bool? UseClipMarkers { get; init; }
 
     /// <summary>Voice priority. Higher values are retained first under voice pressure.</summary>
-    public byte? Priority { get; init; }
+    public AudioPriority? Priority { get; init; }
 
     /// <summary>Fade-in applied when the voice starts.</summary>
     public AudioFade? FadeIn { get; init; }

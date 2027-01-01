@@ -236,7 +236,7 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
     chain.order.move_to(2, 0).unwrap();
     run.audio
         .try_send(AudioCommand::PlayOscillator {
-            voice_id: AudioVoiceId(42),
+            voice_id: AudioVoiceId::from_raw(42),
             oscillator: AudioOscillatorOptions::default(),
             start: VoiceStart {
                 effects: chain,
@@ -337,7 +337,7 @@ fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() 
         .unwrap();
     let bus = buses
         .add_effect(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &AudioEffectConfig::Delay {
                 time_ms: 1.0,
                 feedback: 0.3,

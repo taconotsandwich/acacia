@@ -166,3 +166,21 @@ pub fn video_readiness_code(readiness: VideoReadiness) -> u8 {
 pub fn video_snapshot_selection(snapshot: &VideoSnapshot) -> Option<&Selection> {
     snapshot.selection.as_ref()
 }
+
+/// The mixer bus a C ABI call passes as `raw`.
+#[cfg(feature = "audio")]
+pub fn audio_bus(raw: u32) -> acacia_audio::AudioBusId {
+    acacia_audio::engine::RawId::from_raw(raw)
+}
+
+/// What the C ABI passes for `bus`.
+#[cfg(feature = "audio")]
+pub fn audio_bus_code(bus: acacia_audio::AudioBusId) -> u32 {
+    acacia_audio::engine::RawId::raw(bus)
+}
+
+/// The priority a C ABI call passes as `raw`.
+#[cfg(feature = "audio")]
+pub fn audio_priority(raw: u8) -> acacia_audio::AudioPriority {
+    acacia_audio::AudioPriority::new(raw)
+}

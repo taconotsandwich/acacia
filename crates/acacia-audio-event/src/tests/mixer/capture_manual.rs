@@ -23,7 +23,7 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
     app.world
         .resource_mut::<AudioMixer>()
         .start_capture(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &file.0,
             &AudioCaptureOptions {
                 buffer_ms: 1,
@@ -42,7 +42,7 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
     let status = app
         .world
         .resource_mut::<AudioMixer>()
-        .stop_capture(AudioBusId(0))
+        .stop_capture(AudioBusId::MASTER)
         .unwrap()
         .unwrap();
     assert_eq!(status.frames as usize * 2, expected.len());

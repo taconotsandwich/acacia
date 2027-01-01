@@ -33,7 +33,7 @@ impl AudioEvents {
                         value: if definition.flags.contains(AudioEventParameterFlags::GLOBAL) {
                             self.global_parameter(&definition.name).unwrap_or_default()
                         } else if definition.flags.contains(AudioEventParameterFlags::OWNER) {
-                            self.owner_parameter(super::AudioOwnerId(instance.concurrency_owner), &definition.name)
+                            self.instance_owner_parameter(instance, &definition.name)
                                 .unwrap_or_default()
                         } else {
                             instance.local_parameter(index)

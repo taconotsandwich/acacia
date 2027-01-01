@@ -1,4 +1,5 @@
 use acacia_audio_core::AudioBusId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_core::SettingOverride;
 use acacia_zone::ZoneOverride;
 
@@ -58,7 +59,7 @@ use crate::{AudioReverbSend, PreparedAudioReverbZones, RecordedAudioReverbZones}
 fn level(mix: &ZoneMix, bus: u32, listener: usize) -> f64 {
     mix.buses
         .iter()
-        .position(|value| *value == Some(AudioBusId(bus)))
+        .position(|value| *value == Some(AudioBusId::from_raw(bus)))
         .map_or(0.0, |slot| mix.levels[listener][slot])
 }
 
@@ -66,7 +67,7 @@ fn level(mix: &ZoneMix, bus: u32, listener: usize) -> f64 {
 fn fade(mix: &ZoneMix, bus: u32) -> Option<f32> {
     mix.buses
         .iter()
-        .position(|value| *value == Some(AudioBusId(bus)))
+        .position(|value| *value == Some(AudioBusId::from_raw(bus)))
         .and_then(|slot| mix.fades[slot])
 }
 
@@ -191,7 +192,7 @@ fn reverb_send_schema_validates_bounds_and_playback_requirements() {
     assert!(valid_high_level.validate_for_playback().is_ok());
 
     let mut payload = RecordedAudioSendPayload {
-        bus: AudioBusId(1),
+        bus: AudioBusId::from_raw(1),
         layers: u32::MAX,
         listener_mask: 0xFF,
         weight: 1.0,
@@ -236,9 +237,9 @@ fn normalized_send_scales_above_one_and_preserves_priority_occlusion() {
     add_sphere(1.0, 10, send("b3", 0.5, 0xFF, 0.5));
 
     let bus_map = |name: &str| match name {
-        "b1" => Some(AudioBusId(1)),
-        "b2" => Some(AudioBusId(2)),
-        "b3" => Some(AudioBusId(3)),
+        "b1" => Some(AudioBusId::from_raw(1)),
+        "b2" => Some(AudioBusId::from_raw(2)),
+        "b3" => Some(AudioBusId::from_raw(3)),
         _ => None,
     };
     let mut prepared = compile_world(
@@ -294,7 +295,7 @@ fn zone_weight_scales_its_send_inside_and_across_the_blend() {
         &mut world,
         &PreparedAudioReverbZones::default(),
         &HashMap::new(),
-        |name| (name == "half").then_some(AudioBusId(1)),
+        |name| (name == "half").then_some(AudioBusId::from_raw(1)),
     )
     .unwrap();
 
@@ -349,8 +350,8 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
     );
 
     let resolver = |name: &str| match name {
-        "high" => Some(AudioBusId(10)),
-        "low" => Some(AudioBusId(20)),
+        "high" => Some(AudioBusId::from_raw(10)),
+        "low" => Some(AudioBusId::from_raw(20)),
         _ => None,
     };
     let mut prepared = compile_world(
@@ -409,7 +410,7 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
         &mut world,
         &PreparedAudioReverbZones::default(),
         &HashMap::new(),
-        |name| (name == "box_bus").then_some(AudioBusId(2)),
+        |name| (name == "box_bus").then_some(AudioBusId::from_raw(2)),
     )
     .unwrap();
     let mix = prepared.mix(&listeners);
@@ -422,7 +423,10 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     assert!((level(&prepared.mix(&listeners), 2, 7) - 0.5).abs() < 1e-6);
 
     world.set_component_enabled::<Zone3D>(entity, false);
-    let mut disabled = compile_world(&mut world, &prepared, &HashMap::new(), |_| Some(AudioBusId(2))).unwrap();
+    let mut disabled = compile_world(&mut world, &prepared, &HashMap::new(), |_| {
+        Some(AudioBusId::from_raw(2))
+    })
+    .unwrap();
     assert_eq!(level(&disabled.mix(&listeners), 2, 7), 0.0);
 }
 
@@ -454,12 +458,12 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         &mut world,
         &PreparedAudioReverbZones::default(),
         &HashMap::new(),
-        |name| (name == "shared").then_some(AudioBusId(1)),
+        |name| (name == "shared").then_some(AudioBusId::from_raw(1)),
     )
     .unwrap();
     assert_eq!(
         prepared.buses(),
-        &[Some(AudioBusId(1)), None, None, None, None, None, None, None]
+        &[Some(AudioBusId::from_raw(1)), None, None, None, None, None, None, None]
     );
 
     let mut world8 = World::new();
@@ -480,7 +484,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
     let parse_bus = |name: &str| {
         name.strip_prefix('b')
             .and_then(|s| s.parse::<u32>().ok())
-            .map(AudioBusId)
+            .map(AudioBusId::from_raw)
     };
     let full = compile_world(
         &mut world8,
@@ -502,11 +506,14 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
     let replacement = compile_world(&mut world8, &full, &HashMap::new(), parse_bus).unwrap();
     for bus in 1..8 {
         assert_eq!(
-            full.buses().iter().position(|v| *v == Some(AudioBusId(bus))),
-            replacement.buses().iter().position(|v| *v == Some(AudioBusId(bus))),
+            full.buses().iter().position(|v| *v == Some(AudioBusId::from_raw(bus))),
+            replacement
+                .buses()
+                .iter()
+                .position(|v| *v == Some(AudioBusId::from_raw(bus))),
         );
     }
-    assert!(replacement.buses().contains(&Some(AudioBusId(8))));
+    assert!(replacement.buses().contains(&Some(AudioBusId::from_raw(8))));
 
     let e9 = world8.spawn();
     world8.add_component(e9, WorldTransform3D::default());
@@ -537,7 +544,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
             &mut empty_world,
             &PreparedAudioReverbZones::default(),
             &HashMap::new(),
-            |_| Some(AudioBusId(1))
+            |_| Some(AudioBusId::from_raw(1))
         )
         .is_err()
     );
@@ -601,8 +608,8 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
     room_entities.insert(e_closet, &closet);
 
     let resolver = |name: &str| match name {
-        "hall" => Some(AudioBusId(1)),
-        "outdoors" => Some(AudioBusId(2)),
+        "hall" => Some(AudioBusId::from_raw(1)),
+        "outdoors" => Some(AudioBusId::from_raw(2)),
         _ => None,
     };
     let mut prepared = compile_world(
@@ -661,7 +668,7 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
         &mut world,
         &PreparedAudioReverbZones::default(),
         &HashMap::new(),
-        |_| Some(AudioBusId(1)),
+        |_| Some(AudioBusId::from_raw(1)),
     )
     .unwrap();
 
@@ -689,8 +696,8 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
     };
 
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(AudioBusId(1));
-    buses[1] = Some(AudioBusId(2));
+    buses[0] = Some(AudioBusId::from_raw(1));
+    buses[1] = Some(AudioBusId::from_raw(2));
 
     let payload = |bus| RecordedAudioSendPayload {
         bus,
@@ -707,7 +714,7 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
         soft_2d: vec![RecordedAudioSoftSend2D {
             priority: 1,
             geometry: poly_geom.to_placed(),
-            send: payload(AudioBusId(1)),
+            send: payload(AudioBusId::from_raw(1)),
         }],
         rooms_2d: vec![RecordedAudioRoomSend2D {
             priority: 0,
@@ -718,14 +725,14 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
             },
             send: Some(RecordedAudioSendPayload {
                 blend_distance: 0.0,
-                ..payload(AudioBusId(2))
+                ..payload(AudioBusId::from_raw(2))
             }),
         }],
         #[cfg(feature = "dimension-3d")]
         soft_3d: vec![RecordedAudioSoftSend3D {
             priority: 1,
             geometry: hull_geom.to_placed(),
-            send: payload(AudioBusId(1)),
+            send: payload(AudioBusId::from_raw(1)),
         }],
         #[cfg(feature = "dimension-3d")]
         rooms_3d: vec![RecordedAudioRoomSend3D {
@@ -737,7 +744,7 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
             },
             send: Some(RecordedAudioSendPayload {
                 blend_distance: 0.0,
-                ..payload(AudioBusId(2))
+                ..payload(AudioBusId::from_raw(2))
             }),
         }],
     };

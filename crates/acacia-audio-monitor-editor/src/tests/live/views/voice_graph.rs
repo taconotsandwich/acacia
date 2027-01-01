@@ -1,6 +1,7 @@
 //! The voice graph against a real game over a real socket, set beside the values
 //! the mix's own tests prove in `crates/acacia-audio/src/tests/mixer`.
 
+use acacia_audio::engine::RawId as _;
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
@@ -16,7 +17,7 @@ use super::*;
 use crate::live::views::testing::{Game, Scripted, inspection, observation};
 use acacia_audio_session_editor::live::LiveStatus;
 
-const MASTER: AudioBusId = AudioBusId(0);
+const MASTER: AudioBusId = AudioBusId::MASTER;
 /// Full-scale controls sit 12 dB over this window, so it holds 9 dB.
 const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,
@@ -37,7 +38,7 @@ fn a_voice_under_a_window_reads_what_the_mix_proves() {
     game.state.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
     let voice = game.hold(0.5);
     let mut view = VoiceGraphView::default();
-    let expected_voice = format!("Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB", voice.0);
+    let expected_voice = format!("Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB", voice.raw());
     game.drive(&mut client, "the window to hold and the peak to fall", |client| {
         view.update(&*client);
         view.text().voices.contains(&expected_voice)
@@ -62,7 +63,7 @@ fn a_voice_under_a_window_reads_what_the_mix_proves() {
     );
 
     // The box narrows it to the voice, and says when there is no such voice.
-    view.voice_field = voice.0.to_string();
+    view.voice_field = voice.raw().to_string();
     assert_eq!(view.text().voices, text.voices);
     view.voice_field = "4096".to_owned();
     assert_eq!(view.text().voices, "Voice 4096 is not sounding.");
@@ -88,7 +89,7 @@ fn path() -> serde_json::Value {
 
 fn a_voice(voice: u32, paths: Vec<VoicePathInspection>) -> VoiceContributionInspection {
     VoiceContributionInspection {
-        voice: AudioVoiceId(voice),
+        voice: AudioVoiceId::from_raw(voice),
         rendered_gain: 1.0,
         bus: MASTER,
         bus_path: vec!["Master".to_owned()],
@@ -207,7 +208,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             room_priority: Some(12),
             contributions: vec![ListenerReverbZoneContribution {
                 dimension: AudioGeometryDimension::ThreeD,
-                bus: AudioBusId(9),
+                bus: AudioBusId::from_raw(9),
                 bus_name: "ReverbHall".to_owned(),
                 bus_slot: 0,
                 priority: 12,
@@ -222,7 +223,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             }],
             bus_targets: vec![ListenerReverbBusTarget {
                 slot: 0,
-                bus: AudioBusId(9),
+                bus: AudioBusId::from_raw(9),
                 bus_name: "ReverbHall".to_owned(),
                 target_level: 0.4,
             }],
@@ -230,7 +231,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
         reverb_slots: vec![
             ReverbBusSlotInspection {
                 slot: 0,
-                bus: Some(AudioBusId(9)),
+                bus: Some(AudioBusId::from_raw(9)),
                 bus_name: Some("ReverbHall".to_owned()),
                 active: true,
                 retiring: false,
@@ -246,7 +247,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             },
             ReverbBusSlotInspection {
                 slot: 1,
-                bus: Some(AudioBusId(10)),
+                bus: Some(AudioBusId::from_raw(10)),
                 bus_name: Some("Chamber".to_owned()),
                 active: false,
                 retiring: true,
@@ -270,7 +271,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             active: true,
         }],
         portal_routes: vec![RoomPortalRouteInspection {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             listener: 0,
             dimension: AudioGeometryDimension::ThreeD,
             source_room: None,

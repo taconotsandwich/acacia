@@ -4,6 +4,7 @@ use acacia_audio_capture::host::Rehost;
 use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDisposition};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioVoiceId;
+use acacia_audio_core::engine::RawId as _;
 #[cfg(test)]
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::{config::AudioMixerSettings, mixer::state::MixerEngine};
@@ -125,7 +126,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
         })
         .unwrap();
     let oversized = AudioCommand::SetVoiceEffectParam {
-        voice_id: AudioVoiceId(0),
+        voice_id: AudioVoiceId::from_raw(0),
         slot: 0,
         index: 0,
         value: acacia_audio_effects::PreparedAudioEffectParameterValue::new(
@@ -139,14 +140,14 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
     assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffectParam { .. }));
     audio
         .try_send(AudioCommand::SetVoicePan {
-            voice_id: AudioVoiceId(0),
+            voice_id: AudioVoiceId::from_raw(0),
             pan: f32::NAN,
         })
         .unwrap();
     assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoicePan { pan, .. } if pan.is_nan()));
     audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: acacia_audio_core::AudioBusId(0),
+            bus: acacia_audio_core::AudioBusId::MASTER,
             slot: 0,
             analyzer: None,
         })

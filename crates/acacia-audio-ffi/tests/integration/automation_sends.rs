@@ -1,5 +1,6 @@
 use acacia_audio::engine::AudioState;
 use acacia_audio::*;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::ffi_types::{
     FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioPreset, FfiAudioVoiceSend,
 };
@@ -79,7 +80,7 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
     world.insert_resource(state.into_audio());
     world.insert_resource(mixer);
     enter_world(&mut world, |_| {
-        for (kind, owner) in [(3, voice.0), (4, 11)] {
+        for (kind, owner) in [(3, voice.raw()), (4, 11)] {
             for tap in [0, 1] {
                 let target = FfiAudioAutomationTarget {
                     generation: 0,
@@ -124,13 +125,13 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
                         let expected = if kind == 3 {
                             AudioAutomationTarget::VoiceSend {
                                 voice,
-                                bus: AudioBusId(29),
+                                bus: AudioBusId::from_raw(29),
                                 tap,
                             }
                         } else {
                             AudioAutomationTarget::BusSend {
-                                source: AudioBusId(11),
-                                destination: AudioBusId(29),
+                                source: AudioBusId::from_raw(11),
+                                destination: AudioBusId::from_raw(29),
                                 tap,
                             }
                         };

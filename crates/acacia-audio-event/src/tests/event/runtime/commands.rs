@@ -74,7 +74,7 @@ fn command_launch_survives_source_release_and_retires_at_playback_end() {
     let source = begin(&mut h, launch("sound"));
     h.events.release(source).unwrap();
     h.mixer
-        .set_bus_volume(AudioBusId(0), 1.0, AudioFade::IMMEDIATE)
+        .set_bus_volume(AudioBusId::MASTER, 1.0, AudioFade::IMMEDIATE)
         .unwrap();
     h.tick();
     assert!(h.events.instance(source).is_none());

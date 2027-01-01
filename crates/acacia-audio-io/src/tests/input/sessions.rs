@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::input::types::AudioInputOptions;
 
 use super::*;
@@ -77,7 +78,7 @@ impl crate::input::MonitorHost for StubMonitorHost {
     > {
         self.consumers.push(stream);
         Ok((
-            acacia_audio_core::AudioVoiceId(self.consumers.len() as u32),
+            acacia_audio_core::AudioVoiceId::from_raw(self.consumers.len() as u32),
             Default::default(),
         ))
     }

@@ -1,6 +1,7 @@
 //! The text of the instrument fields: how a row reads, and how it is shown.
 //! Tables are rows of text, one element per line, so an edit stays one field.
 
+use acacia_audio::engine::RawId as _;
 use acacia_audio::{
     AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEventDefinition, AudioFade, AudioSendTap,
     EventLayer, FadeShape, VoiceSend,
@@ -128,7 +129,7 @@ pub(super) fn parse_send(field: &str, row: &str) -> Result<VoiceSend, Diagnostic
         .split_once('=')
         .ok_or_else(|| error(field, format!("'{row}' is not <bus id>=<level>.")))?;
     Ok(VoiceSend {
-        bus: AudioBusId(whole(field, bus)?),
+        bus: AudioBusId::from_raw(whole(field, bus)?),
         level: number(field, level)?,
         tap,
     })
@@ -139,7 +140,7 @@ pub(super) fn send_row(send: &VoiceSend) -> String {
         AudioSendTap::PreFader => ", pre",
         AudioSendTap::PostFader => "",
     };
-    format!("{}={}{tap}", send.bus.0, send.level)
+    format!("{}={}{tap}", send.bus.raw(), send.level)
 }
 
 fn effect_kind(preset: &AudioEffectPreset) -> String {

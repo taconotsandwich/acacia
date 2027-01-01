@@ -119,7 +119,7 @@ A device or clip the hardware backend declines falls through to rav1d.
 - `ui`, `audio` (default): the presenter; mixer routing, the audio clock, and
   the `AudioBusId` and `AudioPriority` a surface's voice takes
   (`VideoAudioSettings::bus`/`priority`, `VideoSurface::set_audio_bus`/
-  `set_audio_priority`). `acacia-runtime` and `acacia` take the defaults;
+  `set_audio_priority`, and the C ABI numbers of both in `engine`). `acacia-runtime` and `acacia` take the defaults;
   among the video crates only `acacia-video-import` and `acacia-video-ffi`
   (`audio`) and `acacia-video-editor`'s `world-view` (both) turn them on.
 - `authoring`: the data-only `authoring` module, for `acacia-video-editor`,

@@ -1,5 +1,6 @@
 use super::*;
 use crate::events::modulator_control::acacia_audio_bus_set_modulator;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_core::AudioBusId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_effects::effects::AudioEffectKind;
@@ -15,7 +16,7 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_bus_owner() {
             .with_mut(|world| {
                 world
                     .resource_mut::<AudioMixer>()
-                    .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(fixture::TypedEffect::new()))
+                    .add_custom_effect(AudioBusId::MASTER, |_, _, _| Box::new(fixture::TypedEffect::new()))
             })
             .unwrap();
         receiver.try_iter().for_each(drop);
@@ -27,7 +28,7 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_bus_owner() {
         let mut definition = FfiAudioModulator {
             kind: 3,
             target: 3,
-            target_slot: effect.slot as u8,
+            target_slot: effect.slot() as u8,
             target_effect: AudioEffectKind::Custom as u8,
             target_parameter: 0,
             amount: 0.5,

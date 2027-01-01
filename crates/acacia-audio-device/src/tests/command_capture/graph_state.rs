@@ -309,7 +309,7 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
-            voice_id: AudioVoiceId(41),
+            voice_id: AudioVoiceId::from_raw(41),
             graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart::default(),
         })
@@ -415,7 +415,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
-            voice_id: AudioVoiceId(41),
+            voice_id: AudioVoiceId::from_raw(41),
             graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart::default(),
         })

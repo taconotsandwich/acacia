@@ -1,7 +1,9 @@
 use crate::*;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::FadeShape;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
@@ -78,7 +80,7 @@ impl Harness {
             engine,
             rx,
         };
-        result.play(AudioBusId(1), &[1.0; 4]);
+        result.play(AudioBusId::from_raw(1), &[1.0; 4]);
         result.drain();
         result
     }
@@ -108,7 +110,7 @@ impl Harness {
     }
     fn install(&mut self, slot: usize, modulator: AudioModulator) -> AudioModulation {
         self.mixer
-            .set_modulator(AudioBusId(1), slot, Some(modulator))
+            .set_modulator(AudioBusId::from_raw(1), slot, Some(modulator))
             .unwrap()
             .unwrap()
     }
@@ -217,11 +219,11 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
     });
     let mut h = Harness::new(config, 64);
     h.mixer
-        .set_bus_volume(AudioBusId(1), 0.8, AudioFade::IMMEDIATE)
+        .set_bus_volume(AudioBusId::from_raw(1), 0.8, AudioFade::IMMEDIATE)
         .unwrap();
     let curve = h
         .mixer
-        .schedule_automation(AudioAutomationTarget::BusGain(AudioBusId(1)), &[point(0.5)])
+        .schedule_automation(AudioAutomationTarget::BusGain(AudioBusId::from_raw(1)), &[point(0.5)])
         .unwrap();
     let multiply = h.install(0, constant(0.5));
     let add = h.install(1, constant(0.1).with_combination(AudioModulationCombination::Add));
@@ -240,15 +242,21 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
     close(h.samples::<1>()[0], 0.075);
     let replace = h.install(2, constant(0.6).with_combination(AudioModulationCombination::Replace));
     close(h.samples::<1>()[0], 0.15);
-    h.mixer.set_modulator(AudioBusId(1), replace.slot(), None).unwrap();
-    h.mixer.set_modulator(AudioBusId(1), add.slot(), None).unwrap();
-    h.mixer.set_modulator(AudioBusId(1), multiply.slot(), None).unwrap();
+    h.mixer
+        .set_modulator(AudioBusId::from_raw(1), replace.slot(), None)
+        .unwrap();
+    h.mixer
+        .set_modulator(AudioBusId::from_raw(1), add.slot(), None)
+        .unwrap();
+    h.mixer
+        .set_modulator(AudioBusId::from_raw(1), multiply.slot(), None)
+        .unwrap();
     close(h.samples::<1>()[0], 0.1);
     h.mixer.cancel_automation(curve).unwrap();
     h.mixer.deactivate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     close(h.samples::<1>()[0], 0.4);
-    assert_eq!(h.mixer.bus_volume(AudioBusId(1)), Some(0.8));
+    assert_eq!(h.mixer.bus_volume(AudioBusId::from_raw(1)), Some(0.8));
 }
 
 #[test]
@@ -256,17 +264,17 @@ fn bus_modulation_pause_freezes_phase_and_mute_and_solo_do_not() {
     let mut h = Harness::new(config(), 64);
     h.install(0, saw());
     assert_eq!(h.samples::<2>(), [0.0, 0.25]);
-    h.mixer.set_bus_paused(AudioBusId(0), true).unwrap();
+    h.mixer.set_bus_paused(AudioBusId::MASTER, true).unwrap();
     assert_eq!(h.samples::<7>(), [0.0; 7]);
-    h.mixer.set_bus_paused(AudioBusId(0), false).unwrap();
+    h.mixer.set_bus_paused(AudioBusId::MASTER, false).unwrap();
     assert_eq!(h.samples::<1>(), [0.5]);
-    h.mixer.set_bus_muted(AudioBusId(1), true).unwrap();
+    h.mixer.set_bus_muted(AudioBusId::from_raw(1), true).unwrap();
     assert_eq!(h.samples::<2>(), [0.0; 2]);
-    h.mixer.set_bus_muted(AudioBusId(1), false).unwrap();
+    h.mixer.set_bus_muted(AudioBusId::from_raw(1), false).unwrap();
     assert_eq!(h.samples::<1>(), [0.25]);
-    h.mixer.set_bus_soloed(AudioBusId(2), true).unwrap();
+    h.mixer.set_bus_soloed(AudioBusId::from_raw(2), true).unwrap();
     assert_eq!(h.samples::<3>(), [0.0; 3]);
-    h.mixer.set_bus_soloed(AudioBusId(2), false).unwrap();
+    h.mixer.set_bus_soloed(AudioBusId::from_raw(2), false).unwrap();
     assert_eq!(h.samples::<1>(), [0.25]);
 }
 
@@ -283,7 +291,8 @@ fn bus_modulation_envelopes_release_from_current_level_and_restart_in_place() {
         combination: AudioModulationCombination::Multiply,
     };
     let handle = h.install(0, definition);
-    assert_eq!((handle.owner(), handle.owner_id()), (AudioModulatorOwner::Bus, 1));
+    assert_eq!(handle.owner(), AudioModulatorOwner::Bus);
+    assert_eq!((handle.bus(), handle.voice()), (Some(AudioBusId::MUSIC), None));
     close_samples(h.samples::<2>(), [0.0, 0.25]);
     h.mixer.release_modulator(handle).unwrap();
     close_samples(h.samples::<2>(), [0.5, 0.375]);
@@ -292,7 +301,10 @@ fn bus_modulation_envelopes_release_from_current_level_and_restart_in_place() {
     h.mixer.restart_modulator(handle).unwrap();
     close_samples(h.samples::<2>(), [0.0, 0.25]);
     assert_eq!(h.mixer.modulator(handle).unwrap(), definition);
-    assert_eq!(h.mixer.modulator_handle(AudioBusId(1), 0).unwrap(), Some(handle));
+    assert_eq!(
+        h.mixer.modulator_handle(AudioBusId::from_raw(1), 0).unwrap(),
+        Some(handle)
+    );
 }
 
 #[test]
@@ -300,10 +312,10 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
     let mut h = Harness::new(config(), 64);
     let gain = h
         .mixer
-        .add_effect(AudioBusId(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
+        .add_effect(AudioBusId::from_raw(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
     h.mixer
-        .add_effect(AudioBusId(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
+        .add_effect(AudioBusId::from_raw(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
     let curve = h
         .mixer
@@ -316,7 +328,7 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
         0,
         saw()
             .with_target(AudioModulationTarget::EffectParameter {
-                slot: gain.slot,
+                slot: gain.slot(),
                 effect: AudioEffectKind::Gain,
                 parameter: 0,
                 amount: 4.0,
@@ -334,7 +346,9 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
     h.mixer.set_effect_bypass(gain, false).unwrap();
     close(h.samples::<1>()[0], 10.0_f32.powf(-5.0 / 20.0));
     h.mixer.set_effect_param(gain, 0, -3.0).unwrap();
-    h.mixer.set_modulator(AudioBusId(1), handle.slot(), None).unwrap();
+    h.mixer
+        .set_modulator(AudioBusId::from_raw(1), handle.slot(), None)
+        .unwrap();
     close(h.samples::<1>()[0], 10.0_f32.powf(-6.0 / 20.0));
     h.mixer.cancel_automation(curve).unwrap();
     close(h.samples::<1>()[0], 10.0_f32.powf(-3.0 / 20.0));
@@ -344,16 +358,18 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
 fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
     let mut h = Harness::new(config(), 64);
     h.mixer
-        .set_bus_volume(AudioBusId(1), 0.5, AudioFade::IMMEDIATE)
+        .set_bus_volume(AudioBusId::from_raw(1), 0.5, AudioFade::IMMEDIATE)
         .unwrap();
     for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
-        h.mixer.set_send(AudioBusId(1), AudioBusId(2), 0.5, tap).unwrap();
+        h.mixer
+            .set_send(AudioBusId::from_raw(1), AudioBusId::from_raw(2), 0.5, tap)
+            .unwrap();
     }
     h.install(
         0,
         constant(0.2)
             .with_target(AudioModulationTarget::SendLevel {
-                bus: AudioBusId(2),
+                bus: AudioBusId::from_raw(2),
                 pre_fader: true,
             })
             .with_combination(AudioModulationCombination::Replace),
@@ -362,7 +378,7 @@ fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
         1,
         constant(0.3)
             .with_target(AudioModulationTarget::SendLevel {
-                bus: AudioBusId(2),
+                bus: AudioBusId::from_raw(2),
                 pre_fader: false,
             })
             .with_combination(AudioModulationCombination::Add),
@@ -371,8 +387,8 @@ fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
         .mixer
         .schedule_automation(
             AudioAutomationTarget::BusSend {
-                source: AudioBusId(1),
-                destination: AudioBusId(2),
+                source: AudioBusId::from_raw(1),
+                destination: AudioBusId::from_raw(2),
                 tap: AudioSendTap::PostFader,
             },
             &[point(0.4)],
@@ -387,17 +403,22 @@ fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
 fn bus_modulation_absent_sends_keep_advancing_without_creating_routes() {
     for chunk in [1, 3, 4, 64] {
         let mut h = Harness::new(config(), 64);
-        h.mixer.set_bus_muted(AudioBusId(1), true).unwrap();
+        h.mixer.set_bus_muted(AudioBusId::from_raw(1), true).unwrap();
         h.install(
             0,
             saw().with_target(AudioModulationTarget::SendLevel {
-                bus: AudioBusId(2),
+                bus: AudioBusId::from_raw(2),
                 pre_fader: true,
             }),
         );
         assert_eq!(h.samples::<3>(), [0.0; 3]);
         h.mixer
-            .set_send(AudioBusId(1), AudioBusId(2), 1.0, AudioSendTap::PreFader)
+            .set_send(
+                AudioBusId::from_raw(1),
+                AudioBusId::from_raw(2),
+                1.0,
+                AudioSendTap::PreFader,
+            )
             .unwrap();
         let mut output = [0.0; 9];
         for block in output.chunks_mut(chunk) {
@@ -407,11 +428,16 @@ fn bus_modulation_absent_sends_keep_advancing_without_creating_routes() {
             close(*value, ((i + 3) % 4) as f32 / 4.0);
         }
         h.mixer
-            .remove_send(AudioBusId(1), AudioBusId(2), AudioSendTap::PreFader)
+            .remove_send(AudioBusId::from_raw(1), AudioBusId::from_raw(2), AudioSendTap::PreFader)
             .unwrap();
         assert_eq!(h.samples::<5>(), [0.0; 5]);
         h.mixer
-            .set_send(AudioBusId(1), AudioBusId(2), 1.0, AudioSendTap::PreFader)
+            .set_send(
+                AudioBusId::from_raw(1),
+                AudioBusId::from_raw(2),
+                1.0,
+                AudioSendTap::PreFader,
+            )
             .unwrap();
         assert_eq!(h.samples::<1>(), [0.25]);
     }
@@ -422,14 +448,17 @@ fn bus_modulation_queue_failure_stale_handles_and_unsupported_targets_are_reject
     let mut h = Harness::new(config(), 1);
     let handle = h.install(0, saw());
     assert!(matches!(
-        h.mixer.set_modulator(AudioBusId(1), 0, None),
+        h.mixer.set_modulator(AudioBusId::from_raw(1), 0, None),
         Err(AudioError::CommandQueueFull)
     ));
     assert!(matches!(
         h.mixer.restart_modulator(handle),
         Err(AudioError::CommandQueueFull)
     ));
-    assert_eq!(h.mixer.modulator_handle(AudioBusId(1), 0).unwrap(), Some(handle));
+    assert_eq!(
+        h.mixer.modulator_handle(AudioBusId::from_raw(1), 0).unwrap(),
+        Some(handle)
+    );
     h.samples::<1>();
     assert!(h.mixer.release_modulator(handle).is_err());
     for definition in [
@@ -441,18 +470,26 @@ fn bus_modulation_queue_failure_stale_handles_and_unsupported_targets_are_reject
             .with_target(AudioModulationTarget::Transposition { amount: 1.0 })
             .with_combination(AudioModulationCombination::Add),
         saw().with_target(AudioModulationTarget::SendLevel {
-            bus: AudioBusId(1),
+            bus: AudioBusId::from_raw(1),
             pre_fader: true,
         }),
         saw().with_target(AudioModulationTarget::SendLevel {
-            bus: AudioBusId(999),
+            bus: AudioBusId::from_raw(999),
             pre_fader: true,
         }),
     ] {
-        assert!(h.mixer.set_modulator(AudioBusId(1), 0, Some(definition)).is_err());
+        assert!(
+            h.mixer
+                .set_modulator(AudioBusId::from_raw(1), 0, Some(definition))
+                .is_err()
+        );
     }
     assert!(h.rx.is_empty());
-    assert!(h.mixer.set_modulator(AudioBusId(1), MAX_MODULATORS, None).is_err());
+    assert!(
+        h.mixer
+            .set_modulator(AudioBusId::from_raw(1), MAX_MODULATORS, None)
+            .is_err()
+    );
     assert!(h.audio.modulator(handle).is_err());
     let replacement = h.install(0, saw());
     assert_ne!(handle, replacement);
@@ -460,7 +497,9 @@ fn bus_modulation_queue_failure_stale_handles_and_unsupported_targets_are_reject
     assert!(h.mixer.restart_modulator(handle).is_err());
     assert!(h.mixer.release_modulator(handle).is_err());
     h.samples::<1>();
-    h.mixer.set_modulator(AudioBusId(1), replacement.slot(), None).unwrap();
+    h.mixer
+        .set_modulator(AudioBusId::from_raw(1), replacement.slot(), None)
+        .unwrap();
     h.samples::<1>();
     assert!(h.mixer.modulator(replacement).is_err());
 }

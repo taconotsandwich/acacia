@@ -3,7 +3,9 @@ namespace Acacia.Engine.Audio;
 public readonly record struct AudioConcurrencyOptions
 {
     public IReadOnlyList<string>? Groups { get; init; }
-    public ulong Owner { get; init; }
+
+    /// <summary>The game object a group that limits per owner counts this playback for.</summary>
+    public AudioOwnerId? Owner { get; init; }
 
     /// <summary>Count toward group limits but exclude this playback from stealing candidates.</summary>
     public bool Protected { get; init; }

@@ -1,5 +1,6 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioSendTap;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -28,7 +29,7 @@ fn saw(bus: u32, tap: AudioSendTap) -> AudioModulator {
         min: 0.0,
         max: 1.0,
         target: AudioModulationTarget::SendLevel {
-            bus: AudioBusId(bus),
+            bus: AudioBusId::from_raw(bus),
             pre_fader: tap == AudioSendTap::PreFader,
         },
         combination: AudioModulationCombination::Multiply,
@@ -69,7 +70,7 @@ impl Harness {
                 &clip,
                 &acacia_audio_mixer_control::preset::PresetPlayOptions {
                     options: AudioPlayOptions {
-                        bus: AudioBusId(41),
+                        bus: AudioBusId::from_raw(41),
                         looping: true,
                         volume: 0.25,
                         ..Default::default()
@@ -113,12 +114,12 @@ fn send_modulation_multiplies_each_tap_without_changing_base_levels() {
             ],
             vec![
                 VoiceSend {
-                    bus: AudioBusId(9),
+                    bus: AudioBusId::from_raw(9),
                     level: 0.5,
                     tap: AudioSendTap::PreFader,
                 },
                 VoiceSend {
-                    bus: AudioBusId(9),
+                    bus: AudioBusId::from_raw(9),
                     level: 0.25,
                     tap: AudioSendTap::PostFader,
                 },
@@ -130,13 +131,13 @@ fn send_modulation_multiplies_each_tap_without_changing_base_levels() {
         }
         assert_eq!(
             h.audio
-                .send_level(h.voice, AudioBusId(9), AudioSendTap::PreFader)
+                .send_level(h.voice, AudioBusId::from_raw(9), AudioSendTap::PreFader)
                 .unwrap(),
             0.5
         );
         assert_eq!(
             h.audio
-                .send_level(h.voice, AudioBusId(9), AudioSendTap::PostFader)
+                .send_level(h.voice, AudioBusId::from_raw(9), AudioSendTap::PostFader)
                 .unwrap(),
             0.25
         );
@@ -167,7 +168,7 @@ fn dormant_send_phase_continues_and_target_does_not_follow_reused_route_slot() {
             .try_send(AudioCommand::SetVoiceSend {
                 voice_id: h.voice,
                 send: VoiceSend {
-                    bus: AudioBusId(bus),
+                    bus: AudioBusId::from_raw(bus),
                     level,
                     tap: AudioSendTap::PreFader,
                 },

@@ -1,4 +1,5 @@
 use crate::ffi_types::FfiAudioMixMatrix;
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -26,7 +27,7 @@ pub unsafe extern "C" fn acacia_audio_voice_set_mix_matrix(
             Ok(matrix) => matrix,
             Err(error) => return status_from_audio_error(error),
         };
-        with_audio_state_mut(|audio| audio.set_voice_mix_matrix(AudioVoiceId(voice), matrix.as_ref()))
+        with_audio_state_mut(|audio| audio.set_voice_mix_matrix(AudioVoiceId::from_raw(voice), matrix.as_ref()))
     })
 }
 
@@ -51,7 +52,7 @@ pub extern "C" fn acacia_audio_voice_get_mix_matrix_info(
         }
         let result = crate::read_audio(|audio| {
             audio
-                .voice_mix_matrix(AudioVoiceId(voice))
+                .voice_mix_matrix(AudioVoiceId::from_raw(voice))
                 .map(|matrix| matrix.map(|matrix| (matrix.input_channels() as u16, matrix.output_channels() as u16)))
         })
         .and_then(|result| result.map_err(status_from_audio_error));
@@ -89,7 +90,7 @@ pub unsafe extern "C" fn acacia_audio_voice_get_mix_matrix_gains(
         };
         let result = crate::read_audio(|audio| {
             let matrix = audio
-                .voice_mix_matrix(AudioVoiceId(voice))
+                .voice_mix_matrix(AudioVoiceId::from_raw(voice))
                 .map_err(status_from_audio_error)?
                 .ok_or_else(|| invalid("voice uses default mixing"))?;
             if slots.len() != matrix.gains().len() {

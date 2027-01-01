@@ -2,6 +2,7 @@
 //! fades, retiring slots, winning room membership, and active portal routes.
 
 use acacia_audio_clock::BeatClock;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -112,7 +113,7 @@ fn bus_name_for(buses: &[AudioBusInspection], id: AudioBusId) -> String {
     buses
         .iter()
         .find(|bus| bus.id == id)
-        .map_or_else(|| format!("Bus {}", id.0), |bus| bus.path.clone())
+        .map_or_else(|| format!("Bus {}", id.raw()), |bus| bus.path.clone())
 }
 
 pub(super) fn capture(

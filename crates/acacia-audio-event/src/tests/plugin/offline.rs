@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_audio_core::engine::RawId as _;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::AudioPlugin;
@@ -30,7 +31,7 @@ fn offline_app() -> App {
 fn play_ramp(app: &App) {
     AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: (0..4800).map(|frame| (frame % 50) as f32 / 100.0).collect(),
             clip_sample_rate: 48_000,
@@ -126,7 +127,7 @@ fn an_offline_render_is_captured_to_a_file() {
     };
     app.world
         .resource_mut::<AudioMixer>()
-        .start_capture(AudioBusId(0), &path, &options)
+        .start_capture(AudioBusId::MASTER, &path, &options)
         .unwrap();
 
     let mut expected = Vec::new();
@@ -136,7 +137,7 @@ fn an_offline_render_is_captured_to_a_file() {
     let status = app
         .world
         .resource_mut::<AudioMixer>()
-        .stop_capture(AudioBusId(0))
+        .stop_capture(AudioBusId::MASTER)
         .unwrap()
         .expect("the capture that ran");
     assert_eq!((status.frames, status.dropped_frames), (3000, 0));

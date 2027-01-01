@@ -2,6 +2,7 @@
 
 use crate::conversions::IntoFfi;
 use acacia_audio_core::AudioInputPermission;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_io::engine::monitor_input;
 use acacia_audio_io::engine::monitor_voice;
 use core::mem::MaybeUninit;
@@ -388,9 +389,9 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
         };
         let options = AudioInputMonitorOptions {
             concurrency,
-            bus: AudioBusId(bus),
+            bus: AudioBusId::from_raw(bus),
             volume,
-            priority,
+            priority: acacia_audio_core::AudioPriority::new(priority),
             fade_in,
             latency_ms,
             drift: if drift_max_ppm == 0.0 && drift_response_seconds == 0.0 {
@@ -409,7 +410,7 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
                 &options,
             )
         });
-        value::write(out, voice.map(|voice| voice.0))
+        value::write(out, voice.map(|voice| voice.raw()))
     })
 }
 
@@ -434,7 +435,7 @@ pub extern "C" fn acacia_audio_input_stop_monitor(session: u64, fade_ms: u32, fa
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_monitor_voice(session: u64, out: Out<'_, u32>) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let voice = read(session, |input| monitor_voice(input).map(|voice| voice.0));
+        let voice = read(session, |input| monitor_voice(input).map(|voice| voice.raw()));
         value::write_optional(out, voice)
     })
 }

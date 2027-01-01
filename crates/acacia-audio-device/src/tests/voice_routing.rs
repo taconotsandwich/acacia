@@ -1,6 +1,7 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
+use acacia_audio_core::engine::RawId as _;
 
 use acacia_audio_core::{AudioBusId, AudioError, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -49,7 +50,7 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     let mut state = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
     let options = AudioPlayOptions {
-        bus: AudioBusId(41),
+        bus: AudioBusId::from_raw(41),
         looping: true,
         volume: 0.25,
         ..Default::default()
@@ -64,12 +65,12 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
                 effects: vec![gain.clone().into()],
                 sends: vec![
                     VoiceSend {
-                        bus: AudioBusId(9),
+                        bus: AudioBusId::from_raw(9),
                         level: 0.5,
                         tap: AudioSendTap::PreFader,
                     },
                     VoiceSend {
-                        bus: AudioBusId(9),
+                        bus: AudioBusId::from_raw(9),
                         level: 0.5,
                         tap: AudioSendTap::PostFader,
                     },
@@ -80,7 +81,7 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
         .unwrap();
     assert_eq!(
         state
-            .send_level(dry_voice, AudioBusId(9), AudioSendTap::PreFader)
+            .send_level(dry_voice, AudioBusId::from_raw(9), AudioSendTap::PreFader)
             .unwrap(),
         0.0
     );
@@ -107,7 +108,7 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
             &AudioPreset {
                 effects: vec![gain.into()],
                 sends: vec![VoiceSend {
-                    bus: AudioBusId(9),
+                    bus: AudioBusId::from_raw(9),
                     level: 0.5,
                     tap: AudioSendTap::PostFader,
                 }],
@@ -119,7 +120,9 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     engine.render(&mut output, 4, 1, 1_000);
     assert_eq!(output, [0.0; 4]);
     assert_eq!(
-        state.send_level(voice, AudioBusId(9), AudioSendTap::PostFader).unwrap(),
+        state
+            .send_level(voice, AudioBusId::from_raw(9), AudioSendTap::PostFader)
+            .unwrap(),
         0.5
     );
 }
@@ -136,7 +139,7 @@ fn send_edits_validate_targets_capacity_and_queue_admission() {
     let mut state = AudioState::new(tx, &config);
     let voice = state.play(&clip(), &AudioPlayOptions::default()).unwrap();
     let send = |bus, level, tap| VoiceSend {
-        bus: AudioBusId(bus),
+        bus: AudioBusId::from_raw(bus),
         level,
         tap,
     };
@@ -149,7 +152,9 @@ fn send_edits_validate_targets_capacity_and_queue_admission() {
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(
-        state.send_level(voice, AudioBusId(9), AudioSendTap::PostFader).unwrap(),
+        state
+            .send_level(voice, AudioBusId::from_raw(9), AudioSendTap::PostFader)
+            .unwrap(),
         0.0
     );
     rx.recv().unwrap();
@@ -207,7 +212,7 @@ fn routing_and_rendering_voice_sends_are_allocation_free() {
             voice,
             &AudioPreset {
                 sends: vec![VoiceSend {
-                    bus: AudioBusId(9),
+                    bus: AudioBusId::from_raw(9),
                     level: 0.5,
                     tap: AudioSendTap::PreFader,
                 }],

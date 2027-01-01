@@ -41,7 +41,8 @@ pub struct AudioConcurrencyDecision {
     /// Rejected playback is an attempted allocation, not an active voice handle.
     pub playback: AudioConcurrencyPlayback,
     pub replacement: Option<AudioConcurrencyPlayback>,
-    pub owner: u64,
+    /// The game object the playback belongs to.
+    pub owner: Option<acacia_audio_core::AudioOwnerId>,
     pub scope: AudioConcurrencyScope,
     pub name: String,
     pub reason: AudioConcurrencyReason,
@@ -168,7 +169,12 @@ impl Concurrency {
         }
     }
 
-    pub fn reject(&mut self, id: AudioConcurrencyPlayback, owner: u64, rejection: Rejection<'_>) -> AudioError {
+    pub fn reject(
+        &mut self,
+        id: AudioConcurrencyPlayback,
+        owner: Option<acacia_audio_core::AudioOwnerId>,
+        rejection: Rejection<'_>,
+    ) -> AudioError {
         self.rejected = self.rejected.saturating_add(1);
         self.decisions.push_concurrency(
             AudioConcurrencyDecision {

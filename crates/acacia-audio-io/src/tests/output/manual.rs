@@ -2,6 +2,7 @@ use super::*;
 use crate::output::prepared::tests::{bridge, play};
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
@@ -149,7 +150,7 @@ fn manual_drain_resets_generation_and_reclaims_stale_commands() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayVoice {
-                voice_id: AudioVoiceId(41),
+                voice_id: AudioVoiceId::from_raw(41),
                 source: VoiceSource::Buffer,
                 clip_data: clip_data.clone(),
                 clip_sample_rate: 48_000,
@@ -207,7 +208,7 @@ fn refused_delivery_storage_preserves_pcm_and_manual_clock_until_retry() {
         producer
             .mixer
             .active_voices
-            .get(&AudioVoiceId(1))
+            .get(&AudioVoiceId::from_raw(1))
             .unwrap()
             .playback_position,
         0
@@ -291,7 +292,7 @@ fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::StopVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 fade: acacia_audio_clock::AudioFade::IMMEDIATE,
             },
         })

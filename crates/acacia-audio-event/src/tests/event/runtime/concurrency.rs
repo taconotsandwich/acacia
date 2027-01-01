@@ -119,7 +119,7 @@ fn priority_rules_reject_lower_priority_and_resolve_equal_priorities() {
             let a = create(&mut h, "a", &["shared"]);
             start(&mut h, a);
             let mut definition = event("b", &["shared"]);
-            definition.priority = priority;
+            definition.priority = acacia_audio_core::AudioPriority::new(priority);
             let b = h.events.create(Arc::new(definition)).unwrap();
             let accepted = priority > 128 || priority == 128 && rule == AudioConcurrencyRule::StopLowestPriority;
             assert_eq!(h.events.start(b, Quantization::Immediate).is_ok(), accepted);
@@ -246,13 +246,24 @@ fn owner_limits_and_cooldowns_use_the_dsp_clock_even_after_stop_and_release() {
     let a = create(&mut h, "a", &["shared"]);
     let b = create(&mut h, "b", &["shared"]);
     let c = create(&mut h, "c", &["shared"]);
-    h.events.set_concurrency_owner(a, u64::MAX).unwrap();
-    h.events.set_concurrency_owner(b, u64::MAX).unwrap();
+    h.events
+        .set_concurrency_owner(a, acacia_audio_core::engine::owner_from_code(u64::MAX))
+        .unwrap();
+    h.events
+        .set_concurrency_owner(b, acacia_audio_core::engine::owner_from_code(u64::MAX))
+        .unwrap();
     h.engine.advance_clock(96_000);
     start(&mut h, a);
     start(&mut h, c);
-    assert_eq!(h.events.instance(a).unwrap().concurrency_owner(), u64::MAX);
-    assert!(h.events.set_concurrency_owner(a, 1).is_err());
+    assert_eq!(
+        h.events.instance(a).unwrap().concurrency_owner(),
+        acacia_audio_core::engine::owner_from_code(u64::MAX)
+    );
+    assert!(
+        h.events
+            .set_concurrency_owner(a, acacia_audio_core::engine::owner_from_code(1))
+            .is_err()
+    );
     assert!(h.events.start(b, Quantization::Immediate).is_err());
     h.events.stop(a, AudioFade::IMMEDIATE).unwrap();
     h.events.release(a).unwrap();

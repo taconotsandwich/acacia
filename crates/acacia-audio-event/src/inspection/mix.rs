@@ -249,7 +249,7 @@ fn spectrum_reading(_mixer: &AudioMixer, _bus: AudioBusId) -> Option<SpectrumIns
 /// The render pass sends a voice on an unknown bus to Master, so this does too.
 fn bus_path(mixer: &AudioMixer, bus: AudioBusId) -> Vec<String> {
     let mut path = Vec::new();
-    let mut next = mixer.bus(bus).or_else(|| mixer.bus(AudioBusId(0)));
+    let mut next = mixer.bus(bus).or_else(|| mixer.bus(AudioBusId::MASTER));
     while let Some(bus) = next {
         path.push(bus.path.clone());
         next = bus.parent.and_then(|parent| mixer.bus(parent));

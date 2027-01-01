@@ -1,5 +1,6 @@
 //! The modulator panel's rules that hold without an editor.
 
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 use acacia_audio::{
     AudioBusId, AudioEffectKind, AudioEventDefinition, AudioLfoWaveform, AudioModulationCombination,
@@ -77,16 +78,16 @@ fn every_target_round_trips_through_its_text() {
             amount: 0.5,
         },
         AudioModulationTarget::SendLevel {
-            bus: AudioBusId(2),
+            bus: AudioBusId::from_raw(2),
             pre_fader: true,
         },
         AudioModulationTarget::SendLevel {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             pre_fader: false,
         },
         // A bus the project does not declare keeps its number.
         AudioModulationTarget::SendLevel {
-            bus: AudioBusId(9),
+            bus: AudioBusId::from_raw(9),
             pre_fader: false,
         },
     ] {
@@ -99,7 +100,7 @@ fn every_target_round_trips_through_its_text() {
     assert_eq!(
         target_text(
             &AudioModulationTarget::SendLevel {
-                bus: AudioBusId(2),
+                bus: AudioBusId::from_raw(2),
                 pre_fader: true
             },
             &buses
@@ -223,7 +224,7 @@ fn every_source_round_trips_through_its_fields() {
         },
         SEEDED,
         AudioModulator::Sidechain {
-            key_bus: AudioBusId(1),
+            key_bus: AudioBusId::from_raw(1),
             attack: 0.1,
             release: 0.2,
             floor_db: -48.0,
@@ -274,9 +275,9 @@ fn sidechain(key_bus: AudioBusId) -> AudioModulator {
 
 #[test]
 fn a_missing_sidechain_is_reported_and_still_saves() {
-    assert!(warnings(sidechain(AudioBusId(1))).is_empty());
-    assert!(warnings(sidechain(AudioBusId(0))).is_empty());
-    let missing = warnings(sidechain(AudioBusId(7)));
+    assert!(warnings(sidechain(AudioBusId::from_raw(1))).is_empty());
+    assert!(warnings(sidechain(AudioBusId::MASTER)).is_empty());
+    let missing = warnings(sidechain(AudioBusId::from_raw(7)));
     assert_eq!(missing.len(), 1);
     assert_eq!(missing[0].field.as_deref(), Some("modulators[0].key_bus"));
     assert!(missing[0].message.contains("Key bus 7"), "{missing:?}");
@@ -300,9 +301,9 @@ fn a_target_with_nothing_to_bind_is_reported() {
             pre_fader: tap == AudioSendTap::PreFader,
         }))
     };
-    let undeclared = send(AudioBusId(7), AudioSendTap::PostFader);
+    let undeclared = send(AudioBusId::from_raw(7), AudioSendTap::PostFader);
     assert!(undeclared[0].message.contains("Send bus 7"), "{undeclared:?}");
-    let unsent = send(AudioBusId(1), AudioSendTap::PreFader);
+    let unsent = send(AudioBusId::from_raw(1), AudioSendTap::PreFader);
     assert!(unsent[0].message.contains("no pre_fader send to Music"), "{unsent:?}");
     let unbound = warnings(
         SEEDED
@@ -318,13 +319,13 @@ fn a_target_with_nothing_to_bind_is_reported() {
 
     let mut sent = event();
     sent.sends.push(VoiceSend {
-        bus: AudioBusId(1),
+        bus: AudioBusId::from_raw(1),
         level: 1.0,
         tap: AudioSendTap::PreFader,
     });
     sent.modulators
         .push(SEEDED.with_target(AudioModulationTarget::SendLevel {
-            bus: AudioBusId(1),
+            bus: AudioBusId::from_raw(1),
             pre_fader: true,
         }));
     assert!(modulator_problems(&sent, &buses()).is_empty());
@@ -370,7 +371,7 @@ fn a_line_names_the_source_and_where_it_goes() {
         modulator_line(
             1,
             &SEEDED.with_target(AudioModulationTarget::SendLevel {
-                bus: AudioBusId(1),
+                bus: AudioBusId::from_raw(1),
                 pre_fader: false
             }),
             &buses
@@ -378,7 +379,7 @@ fn a_line_names_the_source_and_where_it_goes() {
         "1: random 4 Hz, 0.25 to 1, seed 9 -> send_level Music post_fader, multiply"
     );
     assert_eq!(
-        modulator_line(0, &sidechain(AudioBusId(7)), &buses),
+        modulator_line(0, &sidechain(AudioBusId::from_raw(7)), &buses),
         "0: sidechain from 7, 0.25 to 1 -> volume, multiply"
     );
 }
@@ -404,7 +405,7 @@ fn modulators_round_trip_through_the_document() {
             combination: AudioModulationCombination::Add,
         },
         SEEDED.with_target(AudioModulationTarget::SendLevel {
-            bus: AudioBusId(2),
+            bus: AudioBusId::from_raw(2),
             pre_fader: true,
         }),
         AudioModulator::Ahdsr {
@@ -416,7 +417,7 @@ fn modulators_round_trip_through_the_document() {
             target: AudioModulationTarget::Pan,
             combination: AudioModulationCombination::Add,
         },
-        sidechain(AudioBusId(7)),
+        sidechain(AudioBusId::from_raw(7)),
     ];
     let written = merged(EVENT, |event| event.modulators = modulators.clone());
     assert!(written.starts_with("# Footsteps on every surface."), "{written}");

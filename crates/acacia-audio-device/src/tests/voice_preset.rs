@@ -1,5 +1,7 @@
 use crate::*;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioSendTap;
+use acacia_audio_core::engine::RawId as _;
 
 use acacia_audio_core::{AudioBusId, AudioError, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -21,7 +23,7 @@ fn preset(gain: f32) -> AudioPreset {
             bypass: false,
         }],
         sends: vec![VoiceSend {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             level: 0.5,
             tap: AudioSendTap::PostFader,
         }],
@@ -188,7 +190,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
     audio.apply_preset(voice, &preset(-12.0412)).unwrap();
     assert!(audio.effect(old).is_none());
     let replacement = audio.effect_handle(voice, 0).unwrap();
-    assert_ne!(old.generation, replacement.generation);
+    assert_ne!(old.generation(), replacement.generation());
     assert!(matches!(
         audio.apply_preset(voice, &AudioPreset::default()),
         Err(AudioError::CommandQueueFull)
@@ -215,7 +217,9 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
     assert_eq!(output, [1.0; 4]);
     assert_eq!(audio.effect_count(voice).unwrap(), 0);
     assert_eq!(
-        audio.send_level(voice, AudioBusId(0), AudioSendTap::PostFader).unwrap(),
+        audio
+            .send_level(voice, AudioBusId::MASTER, AudioSendTap::PostFader)
+            .unwrap(),
         0.0
     );
 }
@@ -251,7 +255,7 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
         preset(f32::NAN),
         AudioPreset {
             sends: vec![VoiceSend {
-                bus: AudioBusId(999),
+                bus: AudioBusId::from_raw(999),
                 level: 1.0,
                 tap: AudioSendTap::PreFader,
             }],

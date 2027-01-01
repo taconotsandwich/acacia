@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_effects::{
     effects::AudioEffectParameterInfo, effects::AudioEffectParameterValue, effects::AudioEffectProcessor,
@@ -16,7 +17,7 @@ fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {
                 name: "quiet".into(),
                 priority: 1,
                 bus_volumes: vec![],
-                effect_params: vec![("Master".into(), h.effect.slot as u8, 0, -12.0)],
+                effect_params: vec![("Master".into(), h.effect.slot() as u8, 0, -12.0)],
                 fade_in_seconds: 0.0,
                 fade_out_seconds: 0.0,
             })
@@ -179,7 +180,7 @@ fn custom_float_parameters_use_the_same_clock_path_and_reject_discrete_types() {
         h.effect = if bus {
             h.mixer.remove_effect(h.effect).unwrap();
             h.mixer
-                .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(Custom::new()))
+                .add_custom_effect(AudioBusId::MASTER, |_, _, _| Box::new(Custom::new()))
         } else {
             h.audio.remove_effect(h.effect).unwrap();
             h.audio.add_custom_effect(h.voice, |_, _, _| Box::new(Custom::new()))

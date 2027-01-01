@@ -1,4 +1,5 @@
 use crate::ffi_types::{FfiAudioPcmFormat, FfiAudioRecordingStatus};
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{ArgError, IdOut, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -64,7 +65,12 @@ pub extern "C" fn acacia_audio_mixer_start_recording(bus: u32, max_frames: u32, 
     acacia_ffi_abi::guard(|| {
         pcm::register::<acacia_audio_device::AudioMixer, _>(
             out,
-            |source| source.start_recording(acacia_audio_core::AudioBusId(bus), AudioRecordingOptions { max_frames }),
+            |source| {
+                source.start_recording(
+                    acacia_audio_core::AudioBusId::from_raw(bus),
+                    AudioRecordingOptions { max_frames },
+                )
+            },
             ManagedSubscriptions::insert_recording,
         )
     })
@@ -78,7 +84,7 @@ pub extern "C" fn acacia_audio_voice_start_recording(voice: u32, max_frames: u32
             out,
             |source| {
                 acacia_audio_device::AudioState::of_mut(source).start_voice_recording(
-                    acacia_audio_core::AudioVoiceId(voice),
+                    acacia_audio_core::AudioVoiceId::from_raw(voice),
                     AudioRecordingOptions { max_frames },
                 )
             },

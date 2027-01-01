@@ -139,7 +139,7 @@ fn a_voice_that_loses_its_slot_and_comes_back_still_has_its_taps() {
             &steady(),
             &AudioPlayOptions {
                 looping: true,
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 placement: Some(AudioPlacement::At3D(SOURCE)),
                 attenuation: Some(ATTENUATION),
                 ..Default::default()

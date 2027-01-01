@@ -2,6 +2,7 @@ use acacia_audio::{
     AudioBusId, AudioCommand, AudioEffectKind, AudioEffectParameterInfo, AudioEffectProcessor, AudioMixer,
     AudioMixerSettings, engine::AudioState,
 };
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::ffi_types::{FfiAudioBusCpuCost, FfiAudioCpuCost, FfiAudioEffectHandle};
 use acacia_audio_ffi::*;
@@ -49,12 +50,12 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
     let blank = FfiAudioEffectHandle { slot: 0, ..UNSET };
     let effect = enter_world(&mut world, |_| {
         let (status, effect) = kept(blank, |out| {
-            acacia_audio_voice_add_effect(voice.0, AudioEffectKind::Gain as u8, out)
+            acacia_audio_voice_add_effect(voice.raw(), AudioEffectKind::Gain as u8, out)
         });
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(effect.target_kind, 1);
-        assert_eq!(effect.target_id, voice.0);
-        assert_eq!(acacia_audio_voice_get_effect_count(voice.0), 1);
+        assert_eq!(effect.target_id, voice.raw());
+        assert_eq!(acacia_audio_voice_get_effect_count(voice.raw()), 1);
         assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
         assert_eq!(acacia_audio_effect_set_param(effect, 0, -6.0206), StatusCode::Ok);
         assert_eq!(acacia_audio_effect_get_param(effect, 0), -6.0206);
@@ -66,7 +67,8 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         );
         assert_eq!(
             kept(u64::MAX, |out| acacia_audio_voice_get_effect_latency_frames(
-                voice.0, out
+                voice.raw(),
+                out
             )),
             (StatusCode::Ok, 0)
         );
@@ -80,7 +82,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         };
         assert_eq!(acacia_audio_effect_remove(wrong), StatusCode::InvalidArgument);
         assert_eq!(
-            kept(wrong, |out| acacia_audio_voice_get_effect(voice.0, 0, out)),
+            kept(wrong, |out| acacia_audio_voice_get_effect(voice.raw(), 0, out)),
             (StatusCode::Ok, effect)
         );
         effect
@@ -132,7 +134,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         assert_eq!(acacia_audio_effect_remove(effect), StatusCode::Ok);
         assert_eq!(acacia_audio_effect_reset_cost(effect), StatusCode::InvalidArgument);
         let (status, queried) = kept(blank, |out| {
-            acacia_audio_voice_add_effect(voice.0, AudioEffectKind::Gain as u8, out)
+            acacia_audio_voice_add_effect(voice.raw(), AudioEffectKind::Gain as u8, out)
         });
         assert_eq!(status, StatusCode::Ok);
         assert_ne!(queried.generation, effect.generation);
@@ -357,7 +359,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let handle = mixer
         .add_effect(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &acacia_audio::AudioEffectConfig::Limiter {
                 ceiling_db: 0.0,
                 lookahead_ms: 5.0,
@@ -465,7 +467,7 @@ fn managed_code_tunes_a_custom_effect_but_cannot_add_one() {
             .with_mut(|world| {
                 world
                     .resource_mut::<AudioMixer>()
-                    .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(Scale(1.0)))
+                    .add_custom_effect(AudioBusId::MASTER, |_, _, _| Box::new(Scale(1.0)))
                     .unwrap()
             })
             .into_ffi();
@@ -493,13 +495,13 @@ fn convolution_exposes_waiting_loading_and_failed_states() {
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let waiting = mixer
         .add_effect(
-            acacia_audio::AudioBusId(0),
+            acacia_audio::AudioBusId::MASTER,
             &acacia_audio::AudioEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb).unwrap(),
         )
         .unwrap();
     let loading = mixer
         .add_effect(
-            acacia_audio::AudioBusId(0),
+            acacia_audio::AudioBusId::MASTER,
             &acacia_audio::AudioEffectConfig::ConvolutionReverb {
                 ir: "room".into(),
                 mix: 1.0,

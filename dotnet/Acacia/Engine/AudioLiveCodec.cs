@@ -100,7 +100,7 @@ internal static class AudioLiveCodec
                 w.WriteString("tap", v.Tap.ToString());
                 break;
             case AudioLiveEdit.VcaVolume v:
-                w.WriteNumber("vca", v.Vca);
+                w.WriteNumber("vca", v.Vca.Value);
                 w.WriteNumber("volume", v.Volume);
                 Fade(w, v.Fade);
                 break;

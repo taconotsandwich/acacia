@@ -70,7 +70,7 @@ public static unsafe partial class AudioMixer
                 NativeMethods.acacia_audio_vca_find((IntPtr)data, bytes.Length, (IntPtr)(&id)),
                 "Audio VCA lookup failed"
             );
-        return new AudioVca(id);
+        return new AudioVca(new AudioVcaId(id));
     }
 
     public static unsafe IReadOnlyList<AudioBus> GetAllBuses()
@@ -97,8 +97,8 @@ public static unsafe partial class AudioMixer
         if (count < 0)
             throw AudioException.Failure("Audio VCA enumeration failed");
         var vcas = new AudioVca[count];
-        for (uint id = 0; id < count; id++)
-            vcas[id] = new AudioVca(id);
+        for (uint index = 0; index < count; index++)
+            vcas[index] = new AudioVca(new AudioVcaId(index + 1));
         return vcas;
     }
 

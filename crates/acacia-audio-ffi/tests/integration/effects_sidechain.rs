@@ -30,7 +30,7 @@ fn external_sidechain_controls_round_trip_both_owners_and_preserve_failed_output
                 if target_kind == 0 {
                     acacia_audio_bus_add_effect(0, kind, out)
                 } else {
-                    acacia_audio_voice_add_effect(voice.0, kind, out)
+                    acacia_audio_voice_add_effect(voice.raw(), kind, out)
                 }
             });
             assert_eq!(status, StatusCode::Ok);
@@ -69,11 +69,14 @@ fn external_sidechain_controls_round_trip_both_owners_and_preserve_failed_output
         routes,
         vec![
             (
-                acacia_audio::AudioEffectTargetKind::Bus(AudioBusId(0)),
-                Some(AudioBusId(0))
+                acacia_audio::AudioEffectTargetKind::Bus(AudioBusId::MASTER),
+                Some(AudioBusId::MASTER)
             ),
-            (acacia_audio::AudioEffectTargetKind::Bus(AudioBusId(0)), None),
-            (acacia_audio::AudioEffectTargetKind::Voice(voice), Some(AudioBusId(0))),
+            (acacia_audio::AudioEffectTargetKind::Bus(AudioBusId::MASTER), None),
+            (
+                acacia_audio::AudioEffectTargetKind::Voice(voice),
+                Some(AudioBusId::MASTER)
+            ),
             (acacia_audio::AudioEffectTargetKind::Voice(voice), None),
         ]
     );

@@ -1,5 +1,6 @@
 use super::{FFI_ERROR_BOOL, status_from_audio_error};
 use crate::ffi_types::FfiAudioLatencyCompensationStatus;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_device::AudioMixer;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -33,7 +34,7 @@ pub fn read<T>(operation: impl FnOnce(&AudioMixer) -> Result<T, AudioError>) -> 
 }
 
 fn read_bus<T>(bus: u32, read: impl FnOnce(&acacia_audio_mixer_control::control::BusInfo) -> T) -> Option<T> {
-    match read_resource_optional::<AudioMixer, _>(|mixer| mixer.bus(AudioBusId(bus)).map(read)) {
+    match read_resource_optional::<AudioMixer, _>(|mixer| mixer.bus(AudioBusId::from_raw(bus)).map(read)) {
         Some(Some(Some(value))) => Some(value),
         Some(Some(None)) => {
             set_last_error("audio mixer bus not found");
@@ -52,7 +53,7 @@ pub extern "C" fn acacia_audio_mixer_set_bus_volume(bus_id: u32, volume: f32, fa
     acacia_ffi_abi::guard(|| {
         mutate(|mixer| {
             mixer.set_bus_volume(
-                AudioBusId(bus_id),
+                AudioBusId::from_raw(bus_id),
                 volume,
                 crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
             )
@@ -74,7 +75,7 @@ pub extern "C" fn acacia_audio_mixer_set_bus_muted(bus_id: u32, muted: u8) -> St
             set_last_error("muted must be 0 or 1");
             return StatusCode::InvalidArgument;
         }
-        mutate(|mixer| mixer.set_bus_muted(AudioBusId(bus_id), muted != 0))
+        mutate(|mixer| mixer.set_bus_muted(AudioBusId::from_raw(bus_id), muted != 0))
     })
 }
 
@@ -92,7 +93,7 @@ pub extern "C" fn acacia_audio_mixer_set_bus_soloed(bus_id: u32, soloed: u8) -> 
             set_last_error("soloed must be 0 or 1");
             return StatusCode::InvalidArgument;
         }
-        mutate(|mixer| mixer.set_bus_soloed(AudioBusId(bus_id), soloed != 0))
+        mutate(|mixer| mixer.set_bus_soloed(AudioBusId::from_raw(bus_id), soloed != 0))
     })
 }
 
@@ -110,7 +111,7 @@ pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> 
             set_last_error("paused must be 0 or 1");
             return StatusCode::InvalidArgument;
         }
-        mutate(|mixer| mixer.set_bus_paused(AudioBusId(bus_id), paused != 0))
+        mutate(|mixer| mixer.set_bus_paused(AudioBusId::from_raw(bus_id), paused != 0))
     })
 }
 

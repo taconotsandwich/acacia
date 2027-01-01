@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_audio_clock::{AudioFade, AudioSendTap, Quantization};
-use acacia_audio_core::{AudioClip, AudioError, AudioEventId};
+use acacia_audio_core::{AudioClip, AudioError, AudioEventId, AudioOwnerId};
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::engine::access::{read_mixer, resolve_loaded_asset};
 use acacia_audio_device::engine::bus_handle;
@@ -333,14 +333,19 @@ impl AudioEventInstance {
         self.read_instance(ctx, |_, _, instance| Ok(instance.paused()))
     }
 
-    /// Owner identity used for owner-scoped concurrency.
-    pub fn concurrency_owner(&self, ctx: &ScriptCtx<'_>) -> Result<u64, AudioError> {
+    /// The game object this instance belongs to, which groups that limit per
+    /// owner count it for.
+    pub fn concurrency_owner(&self, ctx: &ScriptCtx<'_>) -> Result<Option<AudioOwnerId>, AudioError> {
         self.read_instance(ctx, |_, _, instance| Ok(instance.concurrency_owner()))
     }
 
-    /// Set the owner identity for owner-scoped concurrency before starting or
-    /// after stopping.
-    pub fn set_concurrency_owner(&self, ctx: &mut ScriptCtx<'_>, owner: u64) -> Result<(), AudioError> {
+    /// Set the game object this instance belongs to, before starting or after
+    /// stopping.
+    pub fn set_concurrency_owner(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        owner: Option<AudioOwnerId>,
+    ) -> Result<(), AudioError> {
         self.write_events(ctx, |events, id| events.set_concurrency_owner(id, owner))
     }
 

@@ -1,5 +1,6 @@
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::{AudioFade, FadeShape};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError, AudioEventId, AudioVoiceId};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
@@ -155,10 +156,9 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let handle = mixer
-        .add_custom_effect(
-            AudioBusId(0),
-            |_, _, _| Box::new(crate::test_effect::TypedEffect::new()),
-        )
+        .add_custom_effect(AudioBusId::MASTER, |_, _, _| {
+            Box::new(crate::test_effect::TypedEffect::new())
+        })
         .unwrap();
     let mut context = AudioLiveContext {
         audio: &mut audio,
@@ -213,7 +213,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     );
     assert!(
         AudioLiveEdit::VoiceVolume {
-            voice: AudioVoiceId(999),
+            voice: AudioVoiceId::from_raw(999),
             volume: 0.5,
             fade: AudioFade::IMMEDIATE
         }
@@ -231,7 +231,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     );
     assert!(
         AudioLiveEdit::BusVolume {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             volume: 0.5,
             fade: AudioFade {
                 seconds: -1.0,
@@ -261,7 +261,7 @@ fn an_event_label_edit_selects_that_label_and_refuses_an_unknown_one() {
             spatializer: None,
             name: "footstep".into(),
             bus: "Master".into(),
-            priority: 128,
+            priority: acacia_audio_core::AudioPriority::new(128),
             max_instances: 1,
             stealing: StealingMode::Oldest,
             instrument: Instrument::Programmer { name: "line".into() },

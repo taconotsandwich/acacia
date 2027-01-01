@@ -3,14 +3,14 @@ use super::*;
 #[test]
 fn bus_construction() {
     let bus = Bus::new(
-        AudioBusId(0),
+        AudioBusId::MASTER,
         "Master",
         None,
         1024,
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    assert_eq!(bus.id, AudioBusId(0));
+    assert_eq!(bus.id, AudioBusId::MASTER);
     assert_eq!(bus.name, "Master");
     assert!(bus.parent.is_none());
     assert!(bus.children.is_empty());
@@ -23,7 +23,7 @@ fn bus_construction() {
 #[test]
 fn apply_gain_scales_buffer() {
     let mut bus = Bus::new(
-        AudioBusId(0),
+        AudioBusId::MASTER,
         "Test",
         None,
         4,
@@ -38,7 +38,7 @@ fn apply_gain_scales_buffer() {
 #[test]
 fn apply_gain_zero_silences() {
     let mut bus = Bus::new(
-        AudioBusId(0),
+        AudioBusId::MASTER,
         "Test",
         None,
         4,
@@ -53,7 +53,7 @@ fn apply_gain_zero_silences() {
 #[test]
 fn mix_add_sums_samples() {
     let mut bus = Bus::new(
-        AudioBusId(0),
+        AudioBusId::MASTER,
         "Test",
         None,
         4,
@@ -71,7 +71,7 @@ fn mix_add_sums_samples() {
 #[test]
 fn mix_add_shorter_source() {
     let mut bus = Bus::new(
-        AudioBusId(0),
+        AudioBusId::MASTER,
         "Test",
         None,
         4,
@@ -90,7 +90,7 @@ fn mix_add_shorter_source() {
 #[test]
 fn clear_buffer_zeros() {
     let mut bus = Bus::new(
-        AudioBusId(0),
+        AudioBusId::MASTER,
         "Test",
         None,
         4,

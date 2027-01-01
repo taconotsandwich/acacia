@@ -1,4 +1,5 @@
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::event::virtual_behavior::VirtualBehavior;
 use acacia_audio_voice::{
     voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
@@ -9,7 +10,9 @@ use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 
-const STREAM: AudioVoiceId = AudioVoiceId(9_000);
+fn stream_id() -> AudioVoiceId {
+    AudioVoiceId::from_raw(9_000)
+}
 
 fn ring(samples: &[f32]) -> (StreamingVoiceProducer, StreamingVoiceConsumer) {
     let (mut producer, consumer) = streaming_voice(48_000, 1).expect("valid stream");
@@ -35,7 +38,7 @@ fn play_stream(
     let (producer, stream) = ring(&ramp_samples());
     h.mixer
         .apply_command(AudioCommand::PlayStream {
-            voice_id: STREAM,
+            voice_id: stream_id(),
             stream,
             release: None,
             start: acacia_audio_mixer::command::VoiceStart {
@@ -72,7 +75,7 @@ fn a_stream_freezes_asks_once_and_takes_its_replacement_on_return() {
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.mixer
             .apply_command(AudioCommand::ReplaceStream {
-                voice_id: STREAM,
+                voice_id: stream_id(),
                 stream,
                 release: None,
                 start_frame: 0,
@@ -85,7 +88,7 @@ fn a_stream_freezes_asks_once_and_takes_its_replacement_on_return() {
         h.mixer.advance_clock(128);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert!(h.mixer.active_voices.get(&STREAM).unwrap().pending_seek.is_none());
+    assert!(h.mixer.active_voices.get(&stream_id()).unwrap().pending_seek.is_none());
     assert_eq!(monitor.position_seconds(), 0.0);
     assert!(!old.consumer_released(), "only the reclaimer lets it go");
     assert_eq!(h.mixer.drain_reclaims(), 1);
@@ -109,7 +112,7 @@ fn returning_before_the_replacement_is_primed_waits_in_silence() {
     let (mut new, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     h.mixer
         .apply_command(AudioCommand::ReplaceStream {
-            voice_id: STREAM,
+            voice_id: stream_id(),
             stream,
             release: None,
             start_frame: 0,
@@ -121,7 +124,7 @@ fn returning_before_the_replacement_is_primed_waits_in_silence() {
     h.render(128);
     h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
     assert!(h.render(64).iter().all(|sample| *sample == 0.0));
-    assert!(h.mixer.active_voices.get(&STREAM).unwrap().pending_seek.is_some());
+    assert!(h.mixer.active_voices.get(&stream_id()).unwrap().pending_seek.is_some());
 
     new.write_interleaved(&ramp_samples());
     new.prime();
@@ -161,7 +164,7 @@ fn killing_a_stream_hands_it_back_only_through_the_reclaimer() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(monitor.read().state, AudioRenderState::Evicted);
-    assert!(!h.mixer.active_voices.contains_key(&STREAM));
+    assert!(!h.mixer.active_voices.contains_key(&stream_id()));
     assert!(!monitor.take_rewind());
     assert!(!old.consumer_released());
     assert!(h.mixer.drain_reclaims() > 0);

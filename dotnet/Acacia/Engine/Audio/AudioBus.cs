@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Audio;
 
-/// <summary>Typed handle to an audio mixer bus.</summary>
-public sealed class AudioBus : IEquatable<AudioBus>
+/// <summary>Typed handle to an audio mixer bus. The default handle is the master bus.</summary>
+public readonly record struct AudioBus
 {
     internal AudioBus(AudioBusId id) => Id = id;
 
@@ -107,7 +107,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         get
         {
             FfiAudioBusInfo info = Info;
-            return (info.Flags & 2) != 0 ? new AudioVca(info.Vca) : null;
+            return (info.Flags & 2) != 0 ? new AudioVca(new AudioVcaId(info.Vca)) : null;
         }
     }
 
@@ -316,7 +316,6 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     internal void SetSend(AudioBus target, float level, AudioSendTap tap = AudioSendTap.PostFader)
     {
-        ArgumentNullException.ThrowIfNull(target);
         AudioGuards.RequireParameter(
             float.IsFinite(level) && level >= 0,
             "send",
@@ -361,7 +360,6 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     public float GetSendLevel(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
-        ArgumentNullException.ThrowIfNull(target);
         float level = NativeMethods.acacia_audio_bus_get_send(
             Id.Value,
             target.Id.Value,
@@ -374,7 +372,6 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     internal void RemoveSend(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
-        ArgumentNullException.ThrowIfNull(target);
         AudioInterop.Check(
             NativeMethods.acacia_audio_bus_remove_send(
                 Id.Value,
@@ -397,16 +394,6 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     internal void ClearSidechain() =>
         AudioInterop.Check(NativeMethods.acacia_audio_bus_clear_sidechain(Id.Value), "Audio sidechain removal failed");
-
-    public bool Equals(AudioBus? other) => other is not null && Id == other.Id;
-
-    public override bool Equals(object? obj) => obj is AudioBus other && Equals(other);
-
-    public override int GetHashCode() => Id.GetHashCode();
-
-    public static bool operator ==(AudioBus? left, AudioBus? right) => left?.Equals(right) ?? right is null;
-
-    public static bool operator !=(AudioBus? left, AudioBus? right) => !(left == right);
 
     private static float LinearToDb(float value) => value <= 0.0001f ? -80f : 20f * MathF.Log10(value);
 

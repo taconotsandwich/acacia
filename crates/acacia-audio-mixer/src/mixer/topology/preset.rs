@@ -13,7 +13,7 @@ where
             return false;
         };
         let mut routes = [BusRoute {
-            id: AudioBusId(0),
+            id: AudioBusId::MASTER,
             parent: None,
             vca: None,
             sidechain: None,

@@ -219,7 +219,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     let mut control = renderer.control.take().unwrap();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
-            voice_id: AudioVoiceId(99),
+            voice_id: AudioVoiceId::from_raw(99),
             start: VoiceStart::default(),
             graph: acacia_audio_source_graph::engine::replacement::GraphVoice::new(renderer).unwrap(),
         })

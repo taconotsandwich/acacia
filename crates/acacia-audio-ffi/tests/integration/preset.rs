@@ -1,5 +1,6 @@
 use super::support::{audio_world, kept, make_audio_handle, written};
 use acacia_audio::{AudioCommand, AudioEffectKind};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::ffi_types::{
     FfiAudioEffectHandle, FfiAudioModulator, FfiAudioModulatorHandle, FfiAudioVoiceSend,
 };
@@ -98,7 +99,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             }
         })
         .unwrap();
-        assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { voice_id, .. } if voice_id.0 == voice));
+        assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { voice_id, .. } if voice_id.raw() == voice));
         assert!(rx.is_empty());
         let blank = FfiAudioEffectHandle {
             generation: 0,
@@ -179,7 +180,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) },
             StatusCode::Ok
         );
-        assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoicePreset { voice_id, .. } if voice_id.0 == voice));
+        assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoicePreset { voice_id, .. } if voice_id.raw() == voice));
         assert_eq!(acacia_audio_voice_get_effect_count(voice), 0);
         assert_eq!(acacia_audio_voice_get_send(voice, 0, 1), 0.0);
         assert_eq!(acacia_audio_effect_remove(handle), StatusCode::InvalidArgument);

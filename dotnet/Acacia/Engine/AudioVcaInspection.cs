@@ -1,3 +1,5 @@
+using Acacia.Engine.Audio;
+
 namespace Acacia.Engine;
 
-internal sealed record AudioVcaInspection(uint Id, string Name, float Volume);
+internal sealed record AudioVcaInspection(AudioVcaId Id, string Name, float Volume);

@@ -1,6 +1,7 @@
 //! The console against a real mixer: what a gesture plays comes out in the
 //! PCM, what it writes is one transaction, and the meters read known signals.
 
+use acacia_audio::engine::RawId as _;
 use std::cell::{Cell, RefCell};
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -55,7 +56,7 @@ impl Game {
         let frames = samples.len();
         let clip = AudioClip::buffered(samples.into(), 1_000, 1, frames as u64, frames as f64 / 1_000.0);
         let options = AudioPlayOptions {
-            bus: AudioBusId(1),
+            bus: AudioBusId::from_raw(1),
             volume: 1.0,
             looping: true,
             ..Default::default()

@@ -15,13 +15,13 @@ use acacia_audio_voice::voice::source::VoiceSource;
 fn play(engine: &mut MixerEngine, id: u32, bus: u32, value: f32) {
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(id),
+            voice_id: AudioVoiceId::from_raw(id),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([value; 128]),
             clip_sample_rate: 1000,
             clip_channels: 1,
             start: VoiceStart {
-                bus: AudioBusId(bus),
+                bus: AudioBusId::from_raw(bus),
                 ..Default::default()
             },
         })
@@ -31,7 +31,7 @@ fn play(engine: &mut MixerEngine, id: u32, bus: u32, value: f32) {
 fn solo(engine: &mut MixerEngine, bus: u32, soloed: bool) {
     engine
         .apply_command(AudioCommand::SetBusSolo {
-            bus_id: AudioBusId(bus),
+            bus_id: AudioBusId::from_raw(bus),
             soloed,
         })
         .unwrap();
@@ -70,7 +70,14 @@ fn additive_solo_keeps_subtrees_sends_and_return_inputs_without_leaking_shared_p
     render(&mut engine, 0.33);
     solo(&mut engine, 1, true);
     render(&mut engine, 0.04);
-    assert_eq!(engine.active_voices.get(&AudioVoiceId(3)).unwrap().playback_position, 8);
+    assert_eq!(
+        engine
+            .active_voices
+            .get(&AudioVoiceId::from_raw(3))
+            .unwrap()
+            .playback_position,
+        8
+    );
     solo(&mut engine, 3, true);
     render(&mut engine, 0.09);
     solo(&mut engine, 1, false);
@@ -79,14 +86,14 @@ fn additive_solo_keeps_subtrees_sends_and_return_inputs_without_leaking_shared_p
     render(&mut engine, 0.10);
     engine
         .apply_command(AudioCommand::SetBusMute {
-            bus_id: AudioBusId(4),
+            bus_id: AudioBusId::from_raw(4),
             muted: true,
         })
         .unwrap();
     render(&mut engine, 0.0);
     engine
         .apply_command(AudioCommand::SetBusMute {
-            bus_id: AudioBusId(4),
+            bus_id: AudioBusId::from_raw(4),
             muted: false,
         })
         .unwrap();
@@ -107,9 +114,9 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
     for id in [1, 2] {
         engine
             .apply_command(AudioCommand::SetVoiceSend {
-                voice_id: AudioVoiceId(id),
+                voice_id: AudioVoiceId::from_raw(id),
                 send: acacia_audio_voice::voice::routing::VoiceSend {
-                    bus: AudioBusId(3),
+                    bus: AudioBusId::from_raw(3),
                     level: 0.5,
                     tap: AudioSendTap::PostFader,
                 },
@@ -123,9 +130,9 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
     render(&mut engine, 0.55);
     engine
         .apply_command(AudioCommand::SetVoiceSend {
-            voice_id: AudioVoiceId(2),
+            voice_id: AudioVoiceId::from_raw(2),
             send: acacia_audio_voice::voice::routing::VoiceSend {
-                bus: AudioBusId(3),
+                bus: AudioBusId::from_raw(3),
                 level: 0.0,
                 tap: AudioSendTap::PostFader,
             },
@@ -136,8 +143,8 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
     solo(&mut engine, 1, true);
     engine
         .apply_command(AudioCommand::SetBusSend {
-            source: AudioBusId(1),
-            target: AudioBusId(2),
+            source: AudioBusId::from_raw(1),
+            target: AudioBusId::from_raw(2),
             level: 0.5,
             tap: AudioSendTap::PostFader,
         })
@@ -166,7 +173,14 @@ fn unsoloed_sidechain_keys_keep_processing_and_solo_does_not_pause_sources() {
     play(&mut engine, 2, 2, 1.0);
     solo(&mut engine, 1, true);
     render(&mut engine, 10.0_f32.powf(-0.5));
-    assert_eq!(engine.active_voices.get(&AudioVoiceId(2)).unwrap().playback_position, 4);
+    assert_eq!(
+        engine
+            .active_voices
+            .get(&AudioVoiceId::from_raw(2))
+            .unwrap()
+            .playback_position,
+        4
+    );
 }
 
 #[test]
@@ -213,7 +227,7 @@ fn solo_discards_excluded_delay_history_and_callback_changes_do_not_allocate() {
     impulse[0] = 1.0;
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(2),
+            voice_id: AudioVoiceId::from_raw(2),
             source: VoiceSource::Buffer,
             clip_data: Arc::from(impulse),
             clip_sample_rate: 1000,

@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_spatial::AudioGeometryDimension;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::RoomGraphInternal;
@@ -216,7 +217,7 @@ impl AudioState {
                 updates.push((voice, paths));
             }
         }
-        snapshot.routes.sort_by_key(|route| (route.voice.0, route.listener));
+        snapshot.routes.sort_by_key(|route| (route.voice.raw(), route.listener));
         self.lanes.spatial.snapshot = snapshot;
         for (voice_id, paths) in updates {
             let command = AudioCommand::Spatial(SpatialCommand::SetVoicePaths { voice_id, paths });

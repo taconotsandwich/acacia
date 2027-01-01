@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -132,7 +133,7 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
     );
     assert!(receiver.is_empty());
     assert!(matches!(
-        audio.set_cone(AudioVoiceId(u32::MAX), None),
+        audio.set_cone(AudioVoiceId::from_raw(u32::MAX), None),
         Err(AudioError::NoVoiceSlot)
     ));
 }

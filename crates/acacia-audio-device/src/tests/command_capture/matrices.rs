@@ -41,7 +41,7 @@ fn replay_matrix_commands_admit_transferred_storage_and_release_on_drop() {
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     let make = || RecordedAudioCommand::SetVoiceMixMatrix {
-        voice_id: AudioVoiceId(7),
+        voice_id: AudioVoiceId::from_raw(7),
         matrix: Some(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
     };
     let layout = AudioSpeakerLayout::stereo();

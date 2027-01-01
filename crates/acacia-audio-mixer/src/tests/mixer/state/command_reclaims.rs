@@ -1,6 +1,7 @@
 use super::*;
 use crate::command::{VoiceGroup, VoiceGroupStorageInternal};
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioMemory, AudioVoiceId};
 use std::sync::Arc;
 
@@ -12,11 +13,11 @@ fn engine() -> MixerEngine {
 fn a_scheduled_stop_reclaims_one_more_than_a_stop() {
     let engine = engine();
     let stop = AudioCommand::StopVoice {
-        voice_id: AudioVoiceId(1),
+        voice_id: AudioVoiceId::from_raw(1),
         fade: AudioFade::IMMEDIATE,
     };
     let scheduled = AudioCommand::StopVoiceAt {
-        voice_id: AudioVoiceId(1),
+        voice_id: AudioVoiceId::from_raw(1),
         at: 0.into(),
         fade: AudioFade::IMMEDIATE,
     };

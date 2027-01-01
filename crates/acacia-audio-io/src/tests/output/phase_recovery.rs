@@ -1,4 +1,5 @@
 use acacia_audio_clock::{AudioSessionState, DspClock};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use cpal::traits::{DeviceTrait, HostTrait};
@@ -58,7 +59,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
         .try_send(RuntimeAudioCommand {
             generation,
             command: AudioCommand::PlayVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 source: VoiceSource::Buffer,
                 clip_data: vec![0.0; sample_rate as usize].into(),
                 clip_sample_rate: sample_rate,

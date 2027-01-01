@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioBusId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
@@ -10,6 +11,7 @@ use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_voice::voice::modulation::AudioModulator;
+use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal as _;
 use acacia_audio_voice::voice::modulation::{AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget};
 
 #[path = "modulation/retrigger.rs"]
@@ -22,8 +24,11 @@ fn event_modulator_handles_survive_stop_start_and_reject_release() {
     let id = h.events.create(Arc::new(event(vec![gain(0.5)]))).unwrap();
     let first = h.events.modulator_handle(id, 0).unwrap().unwrap();
     assert_eq!(
-        (first.owner(), first.owner_id()),
-        (acacia_audio_voice::voice::modulation::AudioModulatorOwner::Event, id.0)
+        (first.owner(), first.event()),
+        (
+            acacia_audio_voice::voice::modulation::AudioModulatorOwner::Event,
+            Some(id)
+        )
     );
     assert!(h.audio.modulator(first).is_err());
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -86,12 +91,12 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
     let mut definition = event(vec![
         gain(0.5),
         gain(0.25).with_target(AudioModulationTarget::SendLevel {
-            bus: acacia_audio_core::AudioBusId(42),
+            bus: acacia_audio_core::AudioBusId::from_raw(42),
             pre_fader: true,
         }),
         envelope(0.01, 0.2).with_target(AudioModulationTarget::PlaybackRate),
         AudioModulator::Sidechain {
-            key_bus: AudioBusId(42),
+            key_bus: AudioBusId::from_raw(42),
             attack: 0.01,
             release: 0.2,
             floor_db: -60.0,
@@ -104,7 +109,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
         },
     ]);
     definition.sends = vec![acacia_audio_voice::voice::routing::VoiceSend {
-        bus: acacia_audio_core::AudioBusId(42),
+        bus: acacia_audio_core::AudioBusId::from_raw(42),
         level: 0.5,
         tap: acacia_audio_clock::AudioSendTap::PreFader,
     }];

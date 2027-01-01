@@ -4,6 +4,7 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_clock::ports::ScheduleHost;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
@@ -197,13 +198,13 @@ impl AudioState {
             }
         }
         let voice = VirtualVoice {
-            id: AudioVoiceId(0),
+            id: AudioVoiceId::from_raw(0),
             position: voice_position,
             velocity: Vec3::ZERO,
             volume: options.volume,
             playback_rate,
             pan: options.pan,
-            priority: options.priority,
+            priority: options.priority.value(),
             protected: options.concurrency.protected,
             min_distance,
             max_distance,
@@ -352,7 +353,7 @@ impl AudioState {
             listeners: options.listeners,
             monitor: Some(monitor),
             bus: options.bus,
-            priority: options.priority,
+            priority: options.priority.value(),
             protected: options.concurrency.protected,
             virtualization,
             start_at,

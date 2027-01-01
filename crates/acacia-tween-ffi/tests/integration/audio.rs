@@ -1,3 +1,4 @@
+use acacia_audio::engine::RawId as _;
 use acacia_audio::{AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, AudioVoiceId, engine::AudioState};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
@@ -31,7 +32,7 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
     ] {
         let mut data = base.clone();
         let node = &mut data["nodes"][0];
-        node["target"] = json!({"adapter":{"kind":"audio_volume","voice":voice.0}});
+        node["target"] = json!({"adapter":{"kind":"audio_volume","voice":voice.raw()}});
         match case {
             0 => node["to"] = json!({"vec2": [0.0, 0.0]}),
             1 => node["to"] = json!({"float": -1.0}),

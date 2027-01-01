@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::backend::AudioBackendInternal;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 
@@ -132,7 +133,7 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
         .try_send(RuntimeAudioCommand {
             generation,
             command: acacia_audio_mixer::command::AudioCommand::PlayVoice {
-                voice_id: acacia_audio_core::AudioVoiceId(1),
+                voice_id: acacia_audio_core::AudioVoiceId::from_raw(1),
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: vec![0.0; 96_000].into(),
                 clip_sample_rate: 48_000,

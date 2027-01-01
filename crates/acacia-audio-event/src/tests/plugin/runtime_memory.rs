@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::AudioOutputMode;
@@ -142,7 +143,7 @@ fn refused_process_graph_reset_preserves_generation_output_and_live_commands() {
         .try_send(RuntimeAudioCommand {
             generation: first.generation,
             command: AudioCommand::PlayVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 source: VoiceSource::Buffer,
                 clip_data: Arc::from([0.25; 1024]),
                 clip_sample_rate: config.sample_rate,

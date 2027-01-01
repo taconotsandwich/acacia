@@ -72,7 +72,7 @@ pub fn status() -> String {
     let state = AudioState::of(&state_audio);
         let clock = &app.world.resource::<AudioClock>().0;
         let diagnostics = state.diagnostics();
-        let meter = app.world.resource::<AudioMixer>().bus_meter(AudioBusId(0)).expect("master meter");
+        let meter = app.world.resource::<AudioMixer>().bus_meter(AudioBusId::MASTER).expect("master meter");
         format!(
             r#"{{"alive":true,"resumed":{},"samples":{},"rate":{},"peak":{},"callbackDeadlineMisses":{},"outputStarvations":{},"outputUnderrunFrames":{},"starvations":{},"producerDelays":{},"producerProbes":{},"position":{}}}"#,
             state.web_autoplay_resumed(), clock.current_samples(), clock.sample_rate(),
@@ -115,7 +115,7 @@ fn producer_probe(delayed: bool) -> Result<(), JsValue> {
         .map_err(|error| JsValue::from_str(&error.to_string()))?;
         state
             .try_send(acacia_audio::AudioCommand::SetBusEffect {
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 slot: 0,
                 bypass: false,
                 effect: Some(effect),

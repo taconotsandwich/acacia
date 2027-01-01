@@ -1,3 +1,4 @@
+use acacia_audio::engine::RawId as _;
 use crate::workloads::audio_fixture::{audio_world, settings, voice, wait_for_voice};
 use acacia_audio::{AudioBusId, AudioPriority};
 
@@ -161,7 +162,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
             .lock()
             .unwrap()
             .active_voices
-            .contains_key(&AudioVoiceId(voice_id))
+            .contains_key(&AudioVoiceId::from_raw(voice_id))
     );
 
     let duration = app
@@ -200,7 +201,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
         .prepare_render(RenderLimits::new(RENDER_FRAMES, 1), SAMPLE_RATE)
         .unwrap();
     mixer.render(&mut output, RENDER_FRAMES, 1, SAMPLE_RATE);
-    assert!(!mixer.active_voices.contains_key(&AudioVoiceId(voice_id)));
+    assert!(!mixer.active_voices.contains_key(&AudioVoiceId::from_raw(voice_id)));
     assert_eq!(mixer.drain_reclaims(), 1);
     assert!(
         !app.world
@@ -315,16 +316,16 @@ fn a_bus_or_priority_change_restarts_the_voice_on_the_new_one() {
     let (started_as, gain, bus, priority) = voice(&app.world).expect("voice");
     assert_eq!(
         (gain, bus, priority),
-        (1.0, AudioBusId(0), AudioPriority(200)),
+        (1.0, AudioBusId::MASTER, AudioPriority::new(200)),
         "the defaults are what the routing hardcoded before this existed"
     );
 
-    settings(&mut app, entity).set_audio_bus(AudioBusId(3));
-    settings(&mut app, entity).set_audio_priority(AudioPriority(10));
+    settings(&mut app, entity).set_audio_bus(AudioBusId::from_raw(3));
+    settings(&mut app, entity).set_audio_priority(AudioPriority::new(10));
     wait_for_voice(&mut app);
 
     let (still, _, bus, priority) = voice(&app.world).expect("the voice was restarted, not dropped");
-    assert_eq!((bus, priority), (AudioBusId(3), AudioPriority(10)));
+    assert_eq!((bus, priority), (AudioBusId::from_raw(3), AudioPriority::new(10)));
     assert_eq!(
         still, started_as,
         "the voice id is the surface's, so a restart reuses it"
@@ -415,7 +416,7 @@ fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(matches!(
         command_rx.try_recv(),
-        Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == AudioVoiceId(started_voice)
+        Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == AudioVoiceId::from_raw(started_voice)
     ));
     assert!(
         app.world
@@ -463,7 +464,7 @@ fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(matches!(
         command_rx.try_recv(),
-        Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId(old_voice)
+        Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId::from_raw(old_voice)
     ));
     assert_eq!(
         app.world

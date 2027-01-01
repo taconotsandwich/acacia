@@ -37,7 +37,7 @@ pub unsafe fn resolve_options(
     }
     let resolved = acacia_audio_core::AudioConcurrencyOptions {
         groups: names,
-        owner: options.owner,
+        owner: acacia_audio_core::engine::owner_from_code(options.owner),
         protected: options.protect_from_stealing != 0,
     };
     resolved.validate()?;

@@ -39,7 +39,6 @@ public class AudioRoomSettingsTests
         Assert.Throws<InvalidOperationException>(() => voice.ReverbLevel);
         Assert.Throws<InvalidOperationException>(() => voice.ReverbLevel = 1f);
         var instance = new AudioEventInstance(42);
-        Assert.Throws<ArgumentNullException>(() => instance.GetSendLevel(null!));
         Assert.Throws<InvalidOperationException>(() => instance.GetSendLevel(AudioMixer.MusicBus));
         Assert.Throws<InvalidOperationException>(() => instance.Bus);
     }

@@ -63,7 +63,7 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
                 .unwrap()
         } else {
             mixer
-                .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(TypedEffect::new()))
+                .add_custom_effect(AudioBusId::MASTER, |_, _, _| Box::new(TypedEffect::new()))
                 .unwrap()
         };
         let effect: FfiAudioEffectHandle = effect.into_ffi();

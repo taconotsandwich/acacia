@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio::engine::RawId as _;
 
 use acacia_core::{AssetId, Entity};
 use acacia_loader::Handle;
@@ -182,8 +183,8 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     surface.set_muted(true);
     #[cfg(feature = "audio")]
     {
-        surface.set_audio_bus(acacia_audio::AudioBusId(2));
-        surface.set_audio_priority(acacia_audio::AudioPriority(10));
+        surface.set_audio_bus(acacia_audio::AudioBusId::from_raw(2));
+        surface.set_audio_priority(acacia_audio::AudioPriority::new(10));
     }
 
     let settings = surface.audio();
@@ -191,8 +192,8 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     assert!(settings.muted());
     #[cfg(feature = "audio")]
     {
-        assert_eq!(settings.bus(), acacia_audio::AudioBusId(2));
-        assert_eq!(settings.priority(), acacia_audio::AudioPriority(10));
+        assert_eq!(settings.bus(), acacia_audio::AudioBusId::from_raw(2));
+        assert_eq!(settings.priority(), acacia_audio::AudioPriority::new(10));
     }
     assert_eq!(
         surface.get_snapshot().audio,

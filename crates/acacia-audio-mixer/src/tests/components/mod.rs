@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 use acacia_ecs::Component;
 
 #[test]
@@ -12,7 +13,7 @@ fn component_default_has_playback_properties() {
     let e = AudioSource3D::default();
     assert!(e.settings.sound_id.is_none());
     assert!(e.settings.sound.is_none());
-    assert_eq!(e.settings.bus, AudioBusId(0));
+    assert_eq!(e.settings.bus, AudioBusId::MASTER);
     assert_eq!(e.settings.volume, 1.0);
     assert_eq!(e.settings.playback_rate, 1.0);
     assert_eq!(e.settings.pan, 0.0);
@@ -61,8 +62,8 @@ fn component_spatial_params_with_velocity_carries_velocity() {
 #[test]
 fn component_clone() {
     let mut e = AudioSource3D::default();
-    e.settings.instances.push(AudioVoiceId(1));
-    e.settings.instances.push(AudioVoiceId(2));
+    e.settings.instances.push(AudioVoiceId::from_raw(1));
+    e.settings.instances.push(AudioVoiceId::from_raw(2));
     let e2 = e.settings.clone();
     assert_eq!(e2.instances.len(), 2);
 }
@@ -86,7 +87,7 @@ fn a_source_keeps_what_a_voice_can_play_and_refuses_the_rest() {
     e.set_occlusion(0.25).unwrap();
     e.set_obstruction(0.75).unwrap();
     e.set_looping(true);
-    e.set_bus(AudioBusId(3));
+    e.set_bus(AudioBusId::from_raw(3));
     let stretch = AudioTimeStretchOptions {
         tempo: 2.0,
         ..Default::default()
@@ -142,11 +143,11 @@ fn a_source_keeps_what_a_voice_can_play_and_refuses_the_rest() {
 
     assert_eq!((e.volume(), e.playback_rate(), e.pan()), (0.5, 1.5, -1.0));
     assert_eq!((e.occlusion(), e.obstruction()), (0.25, 0.75));
-    assert_eq!((e.looping(), e.bus()), (true, AudioBusId(3)));
+    assert_eq!((e.looping(), e.bus()), (true, AudioBusId::from_raw(3)));
     assert_eq!((e.time_stretch(), e.cone()), (stretch, Some(cone)));
     assert_eq!((e.attenuation(), e.listeners()), (falloff, listeners));
     assert!(!e.has_sound() && !e.is_playing());
-    e.settings.instances.push(AudioVoiceId(1));
+    e.settings.instances.push(AudioVoiceId::from_raw(1));
     e.settings.sound = Some(Handle::new(AssetId::new()));
     assert!(e.has_sound() && e.is_playing());
     e.set_cone(None).unwrap();

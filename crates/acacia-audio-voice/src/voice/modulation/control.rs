@@ -1,4 +1,5 @@
 use super::{AudioModulator, MAX_MODULATORS};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError, AudioEventId, AudioVoiceId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -26,8 +27,7 @@ struct ControlRequest {
     released: bool,
 }
 
-/// What an installed modulator belongs to; [`AudioModulation::owner_id`] is
-/// that voice's, event's or bus's id.
+/// What an installed modulator belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AudioModulatorOwner {
     Voice,
@@ -52,9 +52,14 @@ impl AudioModulation {
         self.owner
     }
 
-    /// The id of the voice, event or bus the modulator is installed on.
-    pub fn owner_id(&self) -> u32 {
-        self.owner_id
+    /// The voice the modulator is installed on, when a voice owns it.
+    pub fn voice(&self) -> Option<AudioVoiceId> {
+        (self.owner == AudioModulatorOwner::Voice).then(|| AudioVoiceId::from_raw(self.owner_id))
+    }
+
+    /// The bus the modulator is installed on, when a bus owns it.
+    pub fn bus(&self) -> Option<AudioBusId> {
+        (self.owner == AudioModulatorOwner::Bus).then(|| AudioBusId::from_raw(self.owner_id))
     }
 
     /// The modulator slot of its owner.
@@ -146,12 +151,10 @@ pub trait ModulatorHandleInternal: Sized {
     /// The identity of the installation, which a replacement in the same slot
     /// does not share.
     fn id(self) -> u64;
-    /// The voice the modulator is installed on, when a voice owns it.
-    fn voice(self) -> Option<AudioVoiceId>;
+    /// The id of the voice, event or bus the modulator is installed on.
+    fn owner_id(self) -> u32;
     /// The event the modulator is installed on, when an event owns it.
     fn event(self) -> Option<AudioEventId>;
-    /// The bus the modulator is installed on, when a bus owns it.
-    fn bus(self) -> Option<AudioBusId>;
     fn resolve(self, value: Option<ModulatorSlot>) -> Result<AudioModulator, AudioError>;
 }
 
@@ -169,16 +172,12 @@ impl ModulatorHandleInternal for AudioModulation {
         self.id
     }
 
-    fn voice(self) -> Option<AudioVoiceId> {
-        (self.owner == AudioModulatorOwner::Voice).then_some(AudioVoiceId(self.owner_id))
+    fn owner_id(self) -> u32 {
+        self.owner_id
     }
 
     fn event(self) -> Option<AudioEventId> {
         (self.owner == AudioModulatorOwner::Event).then_some(AudioEventId(self.owner_id))
-    }
-
-    fn bus(self) -> Option<AudioBusId> {
-        (self.owner == AudioModulatorOwner::Bus).then_some(AudioBusId(self.owner_id))
     }
 
     fn resolve(self, value: Option<ModulatorSlot>) -> Result<AudioModulator, AudioError> {

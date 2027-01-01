@@ -6,6 +6,7 @@ use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -222,7 +223,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
 fn invalid_default_layout_matrices_are_rejected_even_with_a_valid_override() {
     let (_, mut mixer, _) = engine(8);
     let command = AudioCommand::PlayVoice {
-        voice_id: AudioVoiceId(1),
+        voice_id: AudioVoiceId::from_raw(1),
         source: VoiceSource::Buffer,
         clip_data: vec![0.25; 64].into(),
         clip_sample_rate: 48_000,

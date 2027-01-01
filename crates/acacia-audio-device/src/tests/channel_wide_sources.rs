@@ -2,6 +2,7 @@ use crate::AudioState;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioVoiceId, PreparedResampleHistory};
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -130,7 +131,7 @@ fn wide_pcm_keeps_history_during_virtualization_and_resets_it_on_flush() {
             sample_rate: 44_100,
             channels,
             latency_ms: 30,
-            priority: 1,
+            priority: acacia_audio_core::AudioPriority::new(1),
             ..Default::default()
         };
         let mut writer = actual.audio.play_pcm_stream(options.clone()).unwrap();
@@ -143,7 +144,7 @@ fn wide_pcm_keeps_history_during_virtualization_and_resets_it_on_flush() {
             vec![0.0; usize::from(channels) * 256],
             48_000,
             &AudioPlayOptions {
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 looping: true,
                 ..Default::default()
             },
@@ -203,7 +204,7 @@ fn raw_wide_commands_require_prepared_storage_and_reclaim_it_off_thread() {
         ),
     ] {
         let command = AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(id),
+            voice_id: AudioVoiceId::from_raw(id),
             source: VoiceSource::Buffer,
             clip_data: vec![0.25; 64 * 16].into(),
             clip_sample_rate: 32_000,

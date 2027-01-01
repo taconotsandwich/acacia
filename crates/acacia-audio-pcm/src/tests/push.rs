@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -33,7 +34,7 @@ struct Backend(Arc<Voice>);
 
 impl AudioPcmStreamBackend for Backend {
     fn voice(&self) -> AudioVoiceId {
-        AudioVoiceId(7)
+        AudioVoiceId::from_raw(7)
     }
 
     fn format(&self) -> AudioPcmFormat {

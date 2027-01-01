@@ -1,7 +1,9 @@
 use super::{AudioMixer, MixerParts};
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::AudioEffect;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::ports::ControlHost;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{
     AudioBusId, AudioMemory, AudioSpeakerLayout, AudioVoiceId, PreparedMixMatrix, PreparedResampleHistory,
 };
@@ -123,7 +125,7 @@ impl AudioEffectProcessor for Sleep {
     }
 }
 
-pub const MASTER: AudioBusId = AudioBusId(0);
+pub const MASTER: AudioBusId = AudioBusId::MASTER;
 
 pub fn config() -> AudioMixerSettings {
     AudioMixerSettings {
@@ -164,7 +166,7 @@ impl Harness {
         harness
             .engine
             .apply_command(AudioCommand::PlayVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 source: VoiceSource::Buffer,
                 clip_data: Arc::from([1.0; 4]),
                 clip_sample_rate: 1_000,
@@ -246,7 +248,7 @@ pub fn mix_and_effect_costs(measured: bool) -> EffectMeasurements {
             (unrendered.avg_micros, unrendered.max_micros, unrendered.measurements),
             (0, 0, 0)
         );
-        let empty = AudioEffect { slot: 1, ..slot };
+        let empty = AudioEffect::from_parts(slot.target_kind(), 1, slot.generation());
         assert_eq!(h.mixer.effect_cost(empty), None);
 
         h.render();
@@ -277,7 +279,7 @@ pub fn mix_and_effect_costs(measured: bool) -> EffectMeasurements {
         h.drain();
         let meter = &h.mixer.bus(MASTER).unwrap().meter;
         assert_eq!(
-            meter.effects[slot.slot].cost.read(),
+            meter.effects[slot.slot()].cost.read(),
             CpuCost {
                 window: cost.window + 1,
                 ..Default::default()
@@ -302,7 +304,7 @@ pub fn graph_resets(measured: bool) -> u64 {
             .unwrap();
         h.render();
         let meter = Arc::clone(&h.mixer.bus(MASTER).unwrap().meter);
-        let before_effect = meter.effects[slot.slot].cost.read();
+        let before_effect = meter.effects[slot.slot()].cost.read();
         let before_bus = meter.exclusive_cost.read();
         if !measured {
             assert_eq!(before_effect.max_micros, 2_000);
@@ -314,7 +316,7 @@ pub fn graph_resets(measured: bool) -> u64 {
             AudioMixer::<MixerHost>::reset_graph(&config(), &h.mixer.resources, &AudioMemory::default()).unwrap();
         h.engine.apply_command(AudioCommand::SetBusGraph { graph }).unwrap();
         assert_eq!(
-            meter.effects[slot.slot].cost.read(),
+            meter.effects[slot.slot()].cost.read(),
             CpuCost {
                 window: before_effect.window + 1,
                 ..Default::default()

@@ -2,7 +2,8 @@
 
 pub use acacia_audio_bank::AudioBanksInternal;
 pub use acacia_audio_bank::engine::load_clip_bytes;
-pub use acacia_audio_core::engine::{AssetReferences, Validate, ValidateAt, clip_data, streaming_encoded_clip};
+pub use acacia_audio_clock::AudioEffectInternal;
+pub use acacia_audio_core::engine::{AssetReferences, RawId, Validate, ValidateAt, clip_data, streaming_encoded_clip};
 pub use acacia_audio_device::engine::{AudioState, voice_handle};
 pub use acacia_audio_effects::AudioEffectProcessor;
 pub use acacia_audio_effects::engine::effect_name;

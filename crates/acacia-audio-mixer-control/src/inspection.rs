@@ -1,5 +1,5 @@
 use acacia_audio_clock::AudioEffect;
-use acacia_audio_core::{AudioBusId, AudioVoiceId, VcaId};
+use acacia_audio_core::{AudioBusId, AudioVcaId, AudioVoiceId};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::effects::AudioEffectParameterInfo;
@@ -58,7 +58,7 @@ pub struct AudioBusInspection {
     pub id: AudioBusId,
     pub path: String,
     pub parent: Option<AudioBusId>,
-    pub vca: Option<VcaId>,
+    pub vca: Option<AudioVcaId>,
     pub volume: f32,
     pub muted: bool,
     pub soloed: bool,
@@ -71,7 +71,7 @@ pub struct AudioBusInspection {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioVcaInspection {
-    pub id: VcaId,
+    pub id: AudioVcaId,
     pub name: String,
     pub volume: f32,
 }

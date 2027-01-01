@@ -1,6 +1,7 @@
 use super::bus_path;
 use crate::*;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
@@ -24,7 +25,7 @@ use glam::Vec3;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
-const MASTER: AudioBusId = AudioBusId(0);
+const MASTER: AudioBusId = AudioBusId::MASTER;
 const BLOCK: usize = 480;
 /// The peak of a sine oscillator's own output.
 const OSCILLATOR: f32 = 0.5;
@@ -322,7 +323,7 @@ fn a_spatial_voice_reads_what_the_listener_path_rendered() {
         };
         mix.engine
             .apply_command(AudioCommand::PlayVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 source: VoiceSource::Buffer,
                 clip_data: Arc::from([0.5; 4_800]),
                 clip_sample_rate: 48_000,
@@ -352,7 +353,7 @@ fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
     let low = mix.hold(
         0.5,
         AudioPlayOptions {
-            priority: 1,
+            priority: acacia_audio_core::AudioPriority::new(1),
             ..Default::default()
         },
     );
@@ -363,7 +364,7 @@ fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
     let high = mix.hold(
         0.25,
         AudioPlayOptions {
-            priority: 255,
+            priority: acacia_audio_core::AudioPriority::new(255),
             ..Default::default()
         },
     );
@@ -462,7 +463,7 @@ fn the_bus_path_climbs_from_the_voice_bus_to_master() {
     assert_eq!(reading.bus, stems);
     assert_eq!(reading.bus_path, ["Music/Stems", "Music", "Master"]);
     assert_eq!(mix.reading(duck_voice).bus_path, ["Duck", "Music", "Master"]);
-    assert_eq!(bus_path(&mix.mixer, AudioBusId(99)), ["Master"]);
+    assert_eq!(bus_path(&mix.mixer, AudioBusId::from_raw(99)), ["Master"]);
 }
 
 #[test]
@@ -546,7 +547,7 @@ fn metering_allocates_nothing_on_the_render_path() {
             mix.hold(
                 0.5,
                 AudioPlayOptions {
-                    priority,
+                    priority: acacia_audio_core::AudioPriority::new(priority),
                     ..Default::default()
                 },
             )

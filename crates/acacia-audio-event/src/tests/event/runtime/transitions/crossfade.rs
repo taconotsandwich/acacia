@@ -141,7 +141,7 @@ fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
             &*clip,
             &AudioPlayOptions {
                 volume: 0.0,
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 ..Default::default()
             },
         )

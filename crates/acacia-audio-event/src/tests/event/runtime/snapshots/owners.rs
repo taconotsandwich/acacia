@@ -168,7 +168,7 @@ fn snapshot_owners_retry_intensity_after_queue_backpressure_without_restarting_t
     h.tick();
     level(&h.render(1), -12.0);
     h.mixer
-        .set_bus_volume(AudioBusId(0), 1.0, AudioFade::IMMEDIATE)
+        .set_bus_volume(AudioBusId::MASTER, 1.0, AudioFade::IMMEDIATE)
         .unwrap();
     h.events
         .set_snapshot_intensity(id, 0.0, AudioFade::linear(0.01))

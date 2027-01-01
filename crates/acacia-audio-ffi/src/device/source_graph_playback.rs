@@ -3,6 +3,7 @@ use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioGraphClip,
     FfiAudioMixMatrix,
 };
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{self as abi, In, Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -112,7 +113,7 @@ pub extern "C" fn acacia_audio_graph_replace(
             Ok(fade) => fade,
             Err(error) => return status_from_audio_error(error),
         };
-        super::voice::with_audio_state_mut(|audio| audio.replace_graph(AudioVoiceId(voice), &graph, at, fade))
+        super::voice::with_audio_state_mut(|audio| audio.replace_graph(AudioVoiceId::from_raw(voice), &graph, at, fade))
     })
 }
 
@@ -126,7 +127,7 @@ pub extern "C" fn acacia_audio_graph_replacement_state(voice: u32, out: Out<'_, 
             Err(status) => return status,
         };
         super::voice::with_audio_state_mut(|audio| {
-            let state = audio.graph_replacement_state(AudioVoiceId(voice))?;
+            let state = audio.graph_replacement_state(AudioVoiceId::from_raw(voice))?;
             out.write(state as u32);
             Ok(())
         })
@@ -202,7 +203,7 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph(
                 .expect("playback prepared once")
                 .into_options(placement, &audio.memory())?;
             let voice = audio.play(&graph, &options)?;
-            out.write(voice.0);
+            out.write(voice.raw());
             Ok(())
         })
     })
@@ -221,8 +222,8 @@ unsafe fn control(voice: u32, name: *const u8, length: u32, value: Option<AudioG
         Err(error) => return error,
     };
     super::voice::with_audio_state_mut(|audio| match value {
-        Some(value) => audio.set_graph_value(AudioVoiceId(voice), name, value, at),
-        None => audio.trigger_graph(AudioVoiceId(voice), name, at),
+        Some(value) => audio.set_graph_value(AudioVoiceId::from_raw(voice), name, value, at),
+        None => audio.trigger_graph(AudioVoiceId::from_raw(voice), name, at),
     })
 }
 

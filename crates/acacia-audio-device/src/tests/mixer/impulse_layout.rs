@@ -126,7 +126,7 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
                 )
                 .unwrap();
             let effect = if bus {
-                mixer.add_effect(AudioBusId(0), &convolution())
+                mixer.add_effect(AudioBusId::MASTER, &convolution())
             } else {
                 audio.add_effect(voice, &convolution())
             }
@@ -183,7 +183,7 @@ fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server
         mix: 1.0,
         gain_db: 0.0,
     };
-    let bus_effect = mixer.add_effect(AudioBusId(0), &missing).unwrap();
+    let bus_effect = mixer.add_effect(AudioBusId::MASTER, &missing).unwrap();
     let voice_effect = audio.add_effect(voice, &missing).unwrap();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(mixer);

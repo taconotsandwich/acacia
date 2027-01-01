@@ -61,7 +61,7 @@ impl ConcurrencyForm {
         Self {
             groups: event.concurrency.join("\n"),
             max_instances: event.max_instances.to_string(),
-            priority: event.priority.to_string(),
+            priority: event.priority.value().to_string(),
             stealing: name_of(&STEALING_MODES, event.stealing).to_string(),
         }
     }
@@ -73,7 +73,7 @@ impl ConcurrencyForm {
         let priority = whole("Priority", &self.priority)?;
         event.stealing = named(&STEALING_MODES, "a stealing mode", &self.stealing).map_err(PanelError::InvalidInput)?;
         event.max_instances = max_instances;
-        event.priority = priority;
+        event.priority = acacia_audio::AudioPriority::new(priority);
         event.concurrency = self
             .groups
             .lines()

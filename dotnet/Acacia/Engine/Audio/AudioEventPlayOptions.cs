@@ -6,7 +6,7 @@ public readonly record struct AudioEventPlayOptions
     public float? Volume { get; init; }
     public float? PlaybackRate { get; init; }
     public AudioTimeStretchOptions? TimeStretch { get; init; }
-    public ulong ConcurrencyOwner { get; init; }
+    public AudioOwnerId? ConcurrencyOwner { get; init; }
     public Quantization Quantize { get; init; }
     public AudioPlacement? Placement { get; init; }
 

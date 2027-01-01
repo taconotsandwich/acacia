@@ -73,7 +73,7 @@ internal abstract record AudioLiveEdit
     public sealed record BusSend(uint Source, uint Target, float Level, AudioSendTap Tap = AudioSendTap.PostFader)
         : AudioLiveEdit;
 
-    public sealed record VcaVolume(uint Vca, float Volume, AudioFade Fade = default) : AudioLiveEdit;
+    public sealed record VcaVolume(AudioVcaId Vca, float Volume, AudioFade Fade = default) : AudioLiveEdit;
 
     public sealed record EffectParameter(AudioEffect Effect, uint Index, AudioEffectParameterValue Value)
         : AudioLiveEdit;

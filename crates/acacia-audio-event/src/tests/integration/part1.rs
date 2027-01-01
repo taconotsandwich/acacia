@@ -3,6 +3,7 @@ use crate::MixerEngine;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioClip, AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
@@ -32,7 +33,7 @@ fn start_spatial_voice(
     let monitor = AudioVoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(id),
+            voice_id: AudioVoiceId::from_raw(id),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([0.25; 128]),
             clip_sample_rate: 48_000,
@@ -65,7 +66,7 @@ fn mixer_builds_from_default_config() {
     assert_eq!(names, vec!["Music", "SFX", "Voice", "UI"]);
 
     for bus in &mixer.graph.buses[1..] {
-        assert_eq!(bus.parent, Some(AudioBusId(0)));
+        assert_eq!(bus.parent, Some(AudioBusId::MASTER));
     }
 }
 
@@ -73,7 +74,7 @@ fn mixer_builds_from_default_config() {
 fn command_pipeline_mute_unmute_bus() {
     let config = default_config();
     let mut mixer = MixerEngine::new_from_config(&config);
-    let sfx_id = AudioBusId(2);
+    let sfx_id = AudioBusId::from_raw(2);
 
     mixer
         .apply_command(AudioCommand::SetBusMute {
@@ -276,7 +277,7 @@ fn command_queue_bounded_drain() {
     let mut queue: Vec<AudioCommand> = Vec::with_capacity(512);
     for i in 0..512u32 {
         queue.push(AudioCommand::SetBusMute {
-            bus_id: AudioBusId(i % 4),
+            bus_id: AudioBusId::from_raw(i % 4),
             muted: i % 2 == 0,
         });
     }
@@ -295,7 +296,7 @@ fn command_queue_bounded_drain() {
 fn spatial_commands_emitted_on_transform_change() {
     use acacia_audio_spatial::SpatialParams;
 
-    let voice_id = AudioVoiceId(42);
+    let voice_id = AudioVoiceId::from_raw(42);
     let new_position = Vec3::new(3.0, 0.0, -5.0);
     let velocity = Vec3::new(1.0, 0.0, 0.0);
 
@@ -321,7 +322,7 @@ fn spatial_commands_emitted_on_transform_change() {
         spatial: sp,
     } = cmd
     {
-        assert_eq!(vid, AudioVoiceId(42), "voice id should be preserved");
+        assert_eq!(vid, AudioVoiceId::from_raw(42), "voice id should be preserved");
         assert_eq!(sp.position, new_position, "position should match transform");
         assert_eq!(sp.velocity, velocity, "velocity should be encoded");
     } else {
@@ -494,7 +495,7 @@ fn logarithmic_attenuation_curve_snapshot() {
 #[test]
 fn play_voice_command_snapshot() {
     let cmd = AudioCommand::PlayVoice {
-        voice_id: AudioVoiceId(7),
+        voice_id: AudioVoiceId::from_raw(7),
         source: VoiceSource::OneShot,
         clip_data: std::sync::Arc::from(vec![0.0f32; 64].as_slice()),
         clip_sample_rate: 44100,
@@ -514,7 +515,7 @@ fn play_voice_command_snapshot() {
             spatializer: None,
             listeners: Default::default(),
             monitor: None,
-            bus: AudioBusId(2),
+            bus: AudioBusId::from_raw(2),
             priority: 128,
             protected: false,
             virtualization: Default::default(),

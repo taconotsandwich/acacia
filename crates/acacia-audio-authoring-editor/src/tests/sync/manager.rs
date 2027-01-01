@@ -12,7 +12,7 @@ fn saving_staged_documents_writes_and_counts_each() {
     let (saved, written) = editor.inside(|| {
         let mut document = DocumentSession::open_asset("step", "assets/audio/step.acaciadata").unwrap();
         document
-            .stage(|event: &mut AudioEventDefinition| event.priority = 64)
+            .stage(|event: &mut AudioEventDefinition| event.priority = acacia_audio::AudioPriority::new(64))
             .unwrap();
         let mut written = 0;
         let saved = save_all(&mut [document], "Rename Game Sync", &mut written);
@@ -21,5 +21,5 @@ fn saving_staged_documents_writes_and_counts_each() {
     assert_eq!(saved, Ok(()));
     assert_eq!(written, 1);
     let event: AudioEventDefinition = parse_document(&assets.text("step")).unwrap();
-    assert_eq!(event.priority, 64);
+    assert_eq!(event.priority, acacia_audio::AudioPriority::new(64));
 }

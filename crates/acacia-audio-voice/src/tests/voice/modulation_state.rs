@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 
 fn sources() -> [AudioModulator; 4] {
     [
@@ -29,7 +30,7 @@ fn sources() -> [AudioModulator; 4] {
             combination: AudioModulationCombination::Multiply,
         },
         AudioModulator::Sidechain {
-            key_bus: acacia_audio_core::AudioBusId(9),
+            key_bus: acacia_audio_core::AudioBusId::from_raw(9),
             attack: 0.013,
             release: 0.137,
             floor_db: -40.0,

@@ -855,9 +855,6 @@ acacia-audio	Acacia.Engine	field	AudioDeviceUpdate	previous		script
 acacia-audio	Acacia.Engine	field	AudioDiffractionSettings	max_portals		script
 acacia-audio	Acacia.Engine	field	AudioDiffractionSettings	points		script
 acacia-audio	Acacia.Engine	field	AudioDiffractionSettings	shape		script
-acacia-audio	Acacia.Engine	field	AudioEffect	generation		script
-acacia-audio	Acacia.Engine	field	AudioEffect	slot		script
-acacia-audio	Acacia.Engine	field	AudioEffect	target_kind		script
 acacia-audio	Acacia.Engine	field	AudioEffectParameterInfo	name		script
 acacia-audio	Acacia.Engine	field	AudioEffectParameterInfo	shape		script
 acacia-audio	Acacia.Engine	field	AudioEnvelopeOptions	attack_ms		script
@@ -1578,6 +1575,7 @@ acacia-audio	Acacia.Engine	method	AudioDevices	outputs	self	script
 acacia-audio	Acacia.Engine	method	AudioDevices	refresh	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioDevices	unwatch	self	script
 acacia-audio	Acacia.Engine	method	AudioDevices	watch	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioEffect	target_kind	self	script
 acacia-audio	Acacia.Engine	method	AudioEffectParameterInfo	new	assoc	script
 acacia-audio	Acacia.Engine	method	AudioEffectParameterValue	into_owned	self	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	bus	trait|fallible	script
@@ -1758,9 +1756,10 @@ acacia-audio	Acacia.Engine	method	AudioMixerScriptExt	music_bus	trait	script
 acacia-audio	Acacia.Engine	method	AudioMixerScriptExt	sfx_bus	trait	script
 acacia-audio	Acacia.Engine	method	AudioMixerScriptExt	ui_bus	trait	script
 acacia-audio	Acacia.Engine	method	AudioMixerScriptExt	voice_bus	trait	script
+acacia-audio	Acacia.Engine	method	AudioModulation	bus	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioModulation	owner	self	script
-acacia-audio	Acacia.Engine	method	AudioModulation	owner_id	self	script
 acacia-audio	Acacia.Engine	method	AudioModulation	slot	self	script
+acacia-audio	Acacia.Engine	method	AudioModulation	voice	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioModulationScriptExt	definition	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioModulationScriptExt	release	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioModulationScriptExt	restart	trait|fallible	script
@@ -1780,6 +1779,8 @@ acacia-audio	Acacia.Engine	method	AudioPcmSubscription	read	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	status	self	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	stop	self	script
 acacia-audio	Acacia.Engine	method	AudioPortal	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioPriority	new	assoc	script
+acacia-audio	Acacia.Engine	method	AudioPriority	value	self	script
 acacia-audio	Acacia.Engine	method	AudioRecording	finish	self	script
 acacia-audio	Acacia.Engine	method	AudioRecording	format	self	script
 acacia-audio	Acacia.Engine	method	AudioRecording	set_paused	self|fallible	script
@@ -2070,7 +2071,7 @@ acacia-audio	Acacia.Engine	struct	AudioDeviceListChange		pub_fields=previous_gen
 acacia-audio	Acacia.Engine	struct	AudioDeviceUpdate		pub_fields=previous,current	script
 acacia-audio	Acacia.Engine	struct	AudioDevices			script
 acacia-audio	Acacia.Engine	struct	AudioDiffractionSettings		pub_fields=max_portals,points,shape	script
-acacia-audio	Acacia.Engine	struct	AudioEffect		pub_fields=target_kind,slot,generation	script
+acacia-audio	Acacia.Engine	struct	AudioEffect			script
 acacia-audio	Acacia.Engine	struct	AudioEffectParameterInfo		pub_fields=name,shape	script
 acacia-audio	Acacia.Engine	struct	AudioEnvelopeOptions		pub_fields=attack_ms,release_ms,hop_size,mode	script
 acacia-audio	Acacia.Engine	struct	AudioEnvelopeSnapshot		pub_fields=level,sample_rate,dsp_sample,sequence	script
@@ -2129,6 +2130,7 @@ acacia-audio	Acacia.Engine	struct	AudioOscillatorOptions		pub_fields=waveform,fr
 acacia-audio	Acacia.Engine	struct	AudioOutputDeviceChanged			script
 acacia-audio	Acacia.Engine	struct	AudioOutputDeviceFailed			script
 acacia-audio	Acacia.Engine	struct	AudioOutputFormat		pub_fields=buffering,backend,device_id,device_name,sample_rate,channels	script
+acacia-audio	Acacia.Engine	struct	AudioOwnerId			script
 acacia-audio	Acacia.Engine	struct	AudioPcmFormat		pub_fields=sample_rate,channels	script
 acacia-audio	Acacia.Engine	struct	AudioPcmOptions		pub_fields=capacity_frames	script
 acacia-audio	Acacia.Engine	struct	AudioPcmRead		pub_fields=frames,source_frame,host_time_nanos,dsp_sample,dsp_sample_rate,dropped_frames,discontinuous,timestamp_source	script
@@ -2174,6 +2176,7 @@ acacia-audio	Acacia.Engine	struct	AudioTimeStretchOptions		pub_fields=tempo,tran
 acacia-audio	Acacia.Engine	struct	AudioTransitionStatus		pub_fields=cancellation_requested,phase,late_policy,destination_seconds,start_sample	script
 acacia-audio	Acacia.Engine	struct	AudioVca			script
 acacia-audio	Acacia.Engine	struct	AudioVcaConfig		pub_fields=name,volume_db	script
+acacia-audio	Acacia.Engine	struct	AudioVcaId			script
 acacia-audio	Acacia.Engine	struct	AudioVoice			script
 acacia-audio	Acacia.Engine	struct	AudioVoiceId			script
 acacia-audio	Acacia.Engine	struct	AudioVoiceMarker		pub_fields=index,dsp_sample	script

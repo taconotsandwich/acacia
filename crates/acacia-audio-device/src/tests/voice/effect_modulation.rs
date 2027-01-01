@@ -251,14 +251,14 @@ fn dormant_and_bypassed_effects_keep_phase_while_voice_and_bus_pause_freeze_it()
     assert!((h.sample() - 0.1 * db(5.0)).abs() < 1e-6);
     h.engine
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: AudioBusId(0),
+            bus_id: AudioBusId::MASTER,
             paused: true,
         })
         .unwrap();
     h.render(&mut [0.0; 13]);
     h.engine
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: AudioBusId(0),
+            bus_id: AudioBusId::MASTER,
             paused: false,
         })
         .unwrap();
@@ -388,7 +388,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         AudioModulationTarget::Volume,
         AudioModulationTarget::PlaybackRate,
         AudioModulationTarget::SendLevel {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             pre_fader: false,
         },
     ] {

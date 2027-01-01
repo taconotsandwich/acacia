@@ -65,7 +65,11 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
         1
     );
     assert_eq!(
-        app.world.resource::<AudioMixer>().bus(AudioBusId(0)).unwrap().effects[0]
+        app.world
+            .resource::<AudioMixer>()
+            .bus(AudioBusId::MASTER)
+            .unwrap()
+            .effects[0]
             .as_ref()
             .unwrap()
             .values[0]

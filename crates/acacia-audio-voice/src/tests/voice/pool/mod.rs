@@ -6,7 +6,7 @@ mod storage;
 
 fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
     VirtualVoice {
-        id: AudioVoiceId(0), // will be overwritten by allocate
+        id: AudioVoiceId::from_raw(0), // will be overwritten by allocate
         position,
         velocity: Vec3::ZERO,
         volume: 1.0,
@@ -18,7 +18,7 @@ fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
         max_distance: 100.0,
         attenuation_model: acacia_audio_spatial::PreparedAttenuation::default(),
         state: AudioPlaybackState::Playing,
-        bus: AudioBusId(1),
+        bus: AudioBusId::from_raw(1),
         playback_position: 0,
     }
 }

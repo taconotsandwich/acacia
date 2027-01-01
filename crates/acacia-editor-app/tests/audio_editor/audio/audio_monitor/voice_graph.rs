@@ -20,7 +20,7 @@ fn the_window_reads_a_voice_through_its_hdr_window() {
 
     let game = Game::start(editor.project.path());
     game.borrow_mut().set_bus_hdr(
-        AudioBusId(0),
+        AudioBusId::MASTER,
         Some(AudioHdrConfig {
             threshold_db: -12.0,
             ratio: 4.0,

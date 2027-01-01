@@ -36,7 +36,7 @@ fn delayed_voice(h: &mut Harness, frames: usize) -> AudioVoiceId {
         .play(
             &impulse_clip(frames),
             &AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 ..Default::default()
             },
         )
@@ -132,7 +132,7 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
         .play(
             &impulse_clip(128),
             &AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 spatializer: Some("delayed".into()),
                 ..Default::default()
             },
@@ -179,7 +179,7 @@ fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves()
         .play(
             &impulse_clip(128),
             &AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 ..Default::default()
             },
         )
@@ -188,7 +188,7 @@ fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves()
     let high = h
         .audio
         .play_pcm_stream(AudioPcmStreamOptions {
-            priority: 255,
+            priority: acacia_audio_core::AudioPriority::new(255),
             ..Default::default()
         })
         .unwrap();

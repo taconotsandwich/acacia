@@ -47,7 +47,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
     let state = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     mixer
-        .start_spectrum(AudioBusId(0), &AudioSpectrumOptions::default())
+        .start_spectrum(AudioBusId::MASTER, &AudioSpectrumOptions::default())
         .unwrap();
     receiver.try_recv().unwrap();
     let mut world = acacia_ecs::world::World::new();
@@ -81,7 +81,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
         assert_eq!(magnitudes, [-1.0; 26]);
         assert_eq!(phases, [-1.0; 26]);
         assert_eq!(read(&mut out, &mut magnitudes, &mut phases, 26), 24);
-        let snapshot = scope.with_mut(|world| world.resource::<AudioMixer>().constant_q(AudioBusId(0)).unwrap());
+        let snapshot = scope.with_mut(|world| world.resource::<AudioMixer>().constant_q(AudioBusId::MASTER).unwrap());
         assert_eq!(magnitudes[..24], snapshot.magnitudes);
         assert_eq!(phases[..24], snapshot.phases);
         assert_eq!(magnitudes[24..], [-1.0; 2]);
@@ -101,7 +101,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
             StatusCode::InvalidArgument
         );
         assert!(receiver.is_empty());
-        assert!(scope.with_mut(|world| world.resource::<AudioMixer>().spectrum_running(AudioBusId(0))));
+        assert!(scope.with_mut(|world| world.resource::<AudioMixer>().spectrum_running(AudioBusId::MASTER)));
         assert_eq!(acacia_audio_mixer_stop_constant_q(0), StatusCode::Ok);
         assert_eq!(acacia_audio_mixer_is_constant_q_running(0), 0);
         assert_eq!(acacia_audio_mixer_stop_constant_q(0), StatusCode::Ok);

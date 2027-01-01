@@ -20,7 +20,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     let mut recorded = Vec::new();
     for bytes in [&[0x90, 60, 127][..], &[0xf0, 0x7f, 127, 4, 1, 0, 64, 0xf7]] {
         let command = AudioCommand::SendMidi {
-            voice_id: AudioVoiceId(3),
+            voice_id: AudioVoiceId::from_raw(3),
             packet: acacia_audio_midi::sampler::queue::Packet::new(
                 acacia_audio_midi::message::MidiMessage::new(bytes).unwrap(),
                 at.clone(),
@@ -36,7 +36,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
         else {
             panic!("MIDI command")
         };
-        assert_eq!(voice_id, AudioVoiceId(3));
+        assert_eq!(voice_id, AudioVoiceId::from_raw(3));
         assert_eq!(packet.message.bytes(), bytes);
         assert_eq!(packet.at.dsp_sample(), 24000);
         recorded.push(packet.at);
@@ -156,7 +156,7 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
     .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             mix: mix.clone(),
         })
         .unwrap();
@@ -174,7 +174,7 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
     disabled.disable();
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             mix: disabled,
         })
         .unwrap();
@@ -197,7 +197,7 @@ fn command_capture_replay_rejects_invalid_musical_identity_and_snapshot_weights(
     play_at(&mut run, at.clone(), 1.0);
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             mix: SnapshotMix::new(
                 std::iter::once_with(|| {
                     SnapshotLayer::new(

@@ -1,5 +1,6 @@
 use super::*;
 use crate::VoiceStart;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
 use acacia_audio_source_graph::playback::SourceGraphInternal as _;
@@ -92,7 +93,7 @@ impl MixerGraphClip {
         let source = source()?;
         let looping = looping && matches!(source, VoiceSampleSource::Buffer(_));
         let voice = ActiveVoice::new(
-            AudioVoiceId(0),
+            AudioVoiceId::from_raw(0),
             source,
             clip.sample_rate,
             clip.channels,

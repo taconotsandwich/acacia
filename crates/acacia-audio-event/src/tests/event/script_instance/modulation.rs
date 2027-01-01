@@ -76,7 +76,7 @@ fn a_script_reads_the_definition_each_owner_installed_until_it_is_gone() {
         let on_bus = ctx
             .resource_mut::<AudioMixer>()
             .unwrap()
-            .set_modulator(AudioBusId(0), 0, Some(random()))
+            .set_modulator(AudioBusId::MASTER, 0, Some(random()))
             .unwrap()
             .expect("bus modulator");
         assert_eq!(on_bus.definition(ctx).unwrap(), random());
@@ -90,7 +90,7 @@ fn a_script_reads_the_definition_each_owner_installed_until_it_is_gone() {
         assert!(on_voice.definition(ctx).is_err());
         ctx.resource_mut::<AudioMixer>()
             .unwrap()
-            .set_modulator(AudioBusId(0), 0, None)
+            .set_modulator(AudioBusId::MASTER, 0, None)
             .unwrap();
         assert!(on_bus.definition(ctx).is_err());
         assert_eq!(on_event.definition(ctx).unwrap(), lfo());
@@ -106,7 +106,7 @@ fn a_definition_needs_the_resource_of_its_owner() {
         let on_bus = ctx
             .resource_mut::<AudioMixer>()
             .unwrap()
-            .set_modulator(AudioBusId(0), 0, Some(random()))
+            .set_modulator(AudioBusId::MASTER, 0, Some(random()))
             .unwrap()
             .expect("bus modulator");
         let mut audio = ctx.resource_mut::<Audio>().unwrap();

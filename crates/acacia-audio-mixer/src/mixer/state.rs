@@ -222,7 +222,7 @@ impl MixerEngine {
         let mix_layout = crate::state::prepared_layout::PreparedLayout::from_config(config, memory)?;
         let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
         let render_scratch = RenderScratch::new(limits, memory)?;
-        let master_id = AudioBusId(0);
+        let master_id = AudioBusId::MASTER;
         let graph = BusGraph::from_config(config, &limits, memory)?;
         let physical_voices = config.physical_voices as usize;
         let virtual_voices = (config.virtual_voices as usize)

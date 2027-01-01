@@ -81,7 +81,7 @@ fn bus_id_out_of_range_no_panic() {
 
     mixer
         .apply_command(AudioCommand::SetBusMute {
-            bus_id: AudioBusId(999),
+            bus_id: AudioBusId::from_raw(999),
             muted: true,
         })
         .unwrap();

@@ -13,7 +13,7 @@ const WINDOW: AudioHdrConfig = AudioHdrConfig {
     release_seconds: 0.02,
     release_mode: AudioHdrReleaseMode::Exponential,
 };
-const MASTER: AudioBusId = AudioBusId(0);
+const MASTER: AudioBusId = AudioBusId::MASTER;
 
 fn voice(run: &mut Run, volume: f32) -> AudioVoiceId {
     run.audio

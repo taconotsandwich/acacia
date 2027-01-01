@@ -1,5 +1,7 @@
 use crate::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget};
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::clock::automation::control::AudioAutomationTargetInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
@@ -41,18 +43,18 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<AudioAutom
         return Err(invalid("voice controls and bus gain do not accept send routing fields"));
     }
     match target.kind {
-        0 => Ok(AudioAutomationTarget::VoiceGain(AudioVoiceId(owner))),
-        1 => Ok(AudioAutomationTarget::VoicePan(AudioVoiceId(owner))),
-        2 => Ok(AudioAutomationTarget::BusGain(AudioBusId(owner))),
-        7 => Ok(AudioAutomationTarget::VoiceTransposition(AudioVoiceId(owner))),
+        0 => Ok(AudioAutomationTarget::VoiceGain(AudioVoiceId::from_raw(owner))),
+        1 => Ok(AudioAutomationTarget::VoicePan(AudioVoiceId::from_raw(owner))),
+        2 => Ok(AudioAutomationTarget::BusGain(AudioBusId::from_raw(owner))),
+        7 => Ok(AudioAutomationTarget::VoiceTransposition(AudioVoiceId::from_raw(owner))),
         3 => Ok(AudioAutomationTarget::VoiceSend {
-            voice: AudioVoiceId(owner),
-            bus: AudioBusId(target.destination),
+            voice: AudioVoiceId::from_raw(owner),
+            bus: AudioBusId::from_raw(target.destination),
             tap: super::routing::tap(target.tap).map_err(status_from_audio_error)?,
         }),
         4 => Ok(AudioAutomationTarget::BusSend {
-            source: AudioBusId(owner),
-            destination: AudioBusId(target.destination),
+            source: AudioBusId::from_raw(owner),
+            destination: AudioBusId::from_raw(target.destination),
             tap: super::routing::tap(target.tap).map_err(status_from_audio_error)?,
         }),
         5 | 6 => {
@@ -65,15 +67,15 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<AudioAutom
                 return Err(invalid("invalid effect automation target"));
             }
             Ok(AudioAutomationTarget::EffectParameter {
-                effect: acacia_audio_clock::AudioEffect {
-                    target_kind: if target.kind == 5 {
-                        acacia_audio_clock::AudioEffectTargetKind::Voice(AudioVoiceId(owner))
+                effect: acacia_audio_clock::AudioEffect::from_parts(
+                    if target.kind == 5 {
+                        acacia_audio_clock::AudioEffectTargetKind::Voice(AudioVoiceId::from_raw(owner))
                     } else {
-                        acacia_audio_clock::AudioEffectTargetKind::Bus(AudioBusId(owner))
+                        acacia_audio_clock::AudioEffectTargetKind::Bus(AudioBusId::from_raw(owner))
                     },
-                    slot: target.slot as usize,
-                    generation: target.generation,
-                },
+                    target.slot as usize,
+                    target.generation,
+                ),
                 index: target.index as usize,
             })
         }

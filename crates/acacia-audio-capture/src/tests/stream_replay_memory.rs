@@ -1,5 +1,6 @@
 use super::*;
 use crate::MixerCaptureDocument;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -22,7 +23,7 @@ fn commands() -> Vec<AudioCommandRecord<MixerCaptureDocument>> {
         application: None,
         command: RecordedAudioCommand::StreamReplacement {
             replacement: Box::new(acacia_audio_capture_api::RecordedStreamReplacement {
-                voice_id: acacia_audio_core::AudioVoiceId(0),
+                voice_id: acacia_audio_core::AudioVoiceId::from_raw(0),
                 stream: format(),
                 release: None,
                 start_frame: 0,

@@ -152,8 +152,6 @@ public class AudioAutomationTests
                 );
             }
         }
-        Assert.Throws<ArgumentNullException>(() => AudioAutomationTarget.VoiceSend(new AudioVoice(1), null!));
-        Assert.Throws<ArgumentNullException>(() => AudioAutomationTarget.BusSend(null!, destination));
     }
 
     [Theory]

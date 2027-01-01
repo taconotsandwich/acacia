@@ -3,6 +3,7 @@
 //! as it does in a running game.
 
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -23,7 +24,7 @@ use std::sync::Arc;
 
 use crate::*;
 
-const MASTER: AudioBusId = AudioBusId(0);
+const MASTER: AudioBusId = AudioBusId::MASTER;
 const BLOCK: usize = 480;
 /// Full-scale controls sit 12 dB over this window, so it holds 9 dB.
 const WINDOW: AudioHdrConfig = AudioHdrConfig {
@@ -157,7 +158,7 @@ fn a_cleared_window_reads_nothing() {
 #[test]
 fn a_bus_the_game_does_not_have_reads_nothing() {
     let mix = Mix::new();
-    assert_eq!(mix.mixer.bus_hdr(AudioBusId(u32::MAX)), None);
+    assert_eq!(mix.mixer.bus_hdr(AudioBusId::from_raw(u32::MAX)), None);
 }
 
 #[test]

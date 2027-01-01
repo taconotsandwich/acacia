@@ -29,7 +29,7 @@ fn compensation_delays_clock_send_automation_with_its_audio() {
                         voice,
                         &acacia_audio_voice::voice::preset::AudioPreset {
                             sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
-                                bus: AudioBusId(29),
+                                bus: AudioBusId::from_raw(29),
                                 level: 1.0,
                                 tap,
                             }],
@@ -41,19 +41,21 @@ fn compensation_delays_clock_send_automation_with_its_audio() {
                     .schedule_automation(
                         AudioAutomationTarget::VoiceSend {
                             voice,
-                            bus: AudioBusId(29),
+                            bus: AudioBusId::from_raw(29),
                             tap,
                         },
                         &points,
                     )
                     .unwrap();
             } else {
-                h.mixer.set_send(AudioBusId(11), AudioBusId(29), 1.0, tap).unwrap();
+                h.mixer
+                    .set_send(AudioBusId::from_raw(11), AudioBusId::from_raw(29), 1.0, tap)
+                    .unwrap();
                 h.mixer
                     .schedule_automation(
                         AudioAutomationTarget::BusSend {
-                            source: AudioBusId(11),
-                            destination: AudioBusId(29),
+                            source: AudioBusId::from_raw(11),
+                            destination: AudioBusId::from_raw(29),
                             tap,
                         },
                         &points,

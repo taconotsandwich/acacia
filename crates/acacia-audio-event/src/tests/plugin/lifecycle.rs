@@ -146,7 +146,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
     let mixer = app.world.resource::<AudioMixer>();
     assert_eq!(mixer.sample_rate(), runtime_config.sample_rate);
     assert_eq!(
-        mixer.bus(acacia_audio_core::AudioBusId(0)).unwrap().volume,
+        mixer.bus(acacia_audio_core::AudioBusId::MASTER).unwrap().volume,
         acacia_audio_mixer::config::db_to_linear(runtime_config.master.volume_db)
     );
 }
@@ -175,7 +175,7 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
 
     let mixer = app.world.resource::<AudioMixer>();
     assert_eq!(
-        mixer.bus(acacia_audio_core::AudioBusId(0)).unwrap().volume,
+        mixer.bus(acacia_audio_core::AudioBusId::MASTER).unwrap().volume,
         acacia_audio_mixer::config::db_to_linear(mutable_config.master.volume_db)
     );
 }
@@ -188,7 +188,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
     app.add_resource(AudioState::new(command_tx, &config).into_audio());
     let entity = app.world.spawn();
-    let voice_id = AudioVoiceId(23);
+    let voice_id = AudioVoiceId::from_raw(23);
     app.world.add_component(entity, AudioSource3D::default());
     app.world
         .get_component_mut::<AudioSource3D>(entity)
@@ -249,7 +249,7 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
     let removed_source = app.world.spawn();
     let key = source3d_key(removed_source);
-    let voice_id = AudioVoiceId(29);
+    let voice_id = AudioVoiceId::from_raw(29);
     acacia_audio_device::state::track_source(
         AudioState::of_mut(&mut app.world.resource_mut::<Audio>()),
         key,

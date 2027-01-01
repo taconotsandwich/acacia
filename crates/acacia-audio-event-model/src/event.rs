@@ -45,7 +45,7 @@ pub struct AudioEventDefinition {
     pub spatializer: Option<String>,
     pub name: String,
     pub bus: String,
-    pub priority: u8,
+    pub priority: acacia_audio_core::AudioPriority,
     pub max_instances: u8,
     pub stealing: StealingMode,
     #[serde(deserialize_with = "deserialize_instrument")]

@@ -35,7 +35,8 @@ public class AudioModulationTests
             )!
             .Value;
         Assert.Equal(AudioModulatorOwner.Bus, handle.Owner);
-        Assert.Equal(0u, handle.OwnerId);
+        Assert.Equal(AudioBusId.Master, handle.Bus);
+        Assert.Null(handle.Voice);
         Assert.Throws<InvalidOperationException>(() => handle.Definition);
         Assert.Throws<InvalidOperationException>(() => handle.Restart());
         Assert.Throws<InvalidOperationException>(() => handle.Release());
@@ -82,7 +83,8 @@ public class AudioModulationTests
             )!
             .Value;
         Assert.Equal(AudioModulatorOwner.Event, first.Owner);
-        Assert.Equal(42u, first.OwnerId);
+        Assert.Null(first.Voice);
+        Assert.Null(first.Bus);
         Assert.Equal(7, first.Slot);
         Assert.Equal(first, same);
         Assert.Equal(first.GetHashCode(), same.GetHashCode());

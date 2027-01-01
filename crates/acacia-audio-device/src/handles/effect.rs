@@ -31,7 +31,7 @@ fn mismatch() -> AudioError {
 /// Reads through whichever resource holds the effect.
 macro_rules! read_owner {
     ($effect:expr, $ctx:expr, |$owner:ident| $read:expr) => {
-        match $effect.target_kind {
+        match $effect.target_kind() {
             AudioEffectTargetKind::Bus(_) => read_mixer($ctx, |$owner| $read),
             AudioEffectTargetKind::Voice(_) => read_audio($ctx, |$owner| $read),
         }
@@ -41,7 +41,7 @@ macro_rules! read_owner {
 /// Writes through whichever resource holds the effect.
 macro_rules! write_owner {
     ($effect:expr, $ctx:expr, |$owner:ident| $write:expr) => {
-        match $effect.target_kind {
+        match $effect.target_kind() {
             AudioEffectTargetKind::Bus(_) => write_mixer($ctx, |$owner| $write),
             AudioEffectTargetKind::Voice(_) => write_audio($ctx, |$owner| $write),
         }
@@ -165,7 +165,7 @@ pub trait AudioEffectScriptExt: Sealed {
 
 impl AudioEffectScriptExt for AudioEffect {
     fn bus(&self) -> Result<AudioBus, AudioError> {
-        match self.target_kind {
+        match self.target_kind() {
             AudioEffectTargetKind::Bus(id) => Ok(AudioBus::of(id)),
             AudioEffectTargetKind::Voice(_) => Err(AudioError::InvalidParameter {
                 name: "effect",
@@ -175,7 +175,7 @@ impl AudioEffectScriptExt for AudioEffect {
     }
 
     fn voice(&self) -> Result<AudioVoice, AudioError> {
-        match self.target_kind {
+        match self.target_kind() {
             AudioEffectTargetKind::Voice(id) => Ok(AudioVoice::of(id)),
             AudioEffectTargetKind::Bus(_) => Err(AudioError::InvalidParameter {
                 name: "effect",

@@ -29,7 +29,7 @@ use std::sync::{
 pub(super) fn prepared(id: u32, value: f32, at: u64) -> ActiveVoice {
     ActiveVoice::from_prepared(
         AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(id),
+            voice_id: AudioVoiceId::from_raw(id),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![value; 1024].into(),
             clip_sample_rate: 48000,
@@ -252,10 +252,10 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
     );
     transition._storage = VoiceTransition::reserve(2, 2, &run.audio.memory()).unwrap();
     transition.voices = vec![Some(prepared(90, 0.75, 11)), Some(prepared(91, 0.5, 11))].into_boxed_slice();
-    transition.old = vec![old, AudioVoiceId(91)].into_boxed_slice();
+    transition.old = vec![old, AudioVoiceId::from_raw(91)].into_boxed_slice();
     transition.bridge = Some(TransitionBridge {
         slot: 1,
-        voice: AudioVoiceId(91),
+        voice: AudioVoiceId::from_raw(91),
         start: instrument,
         remaining: 47,
         last_sample: None,
@@ -269,13 +269,13 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
     run.render(23);
     run.audio
         .try_send(AudioCommand::PauseVoice {
-            voice_id: AudioVoiceId(90),
+            voice_id: AudioVoiceId::from_raw(90),
         })
         .unwrap();
     run.render(71);
     run.audio
         .try_send(AudioCommand::ResumeVoice {
-            voice_id: AudioVoiceId(90),
+            voice_id: AudioVoiceId::from_raw(90),
         })
         .unwrap();
     run.render(193);

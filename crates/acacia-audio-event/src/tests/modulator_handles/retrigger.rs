@@ -147,7 +147,7 @@ fn modulator_release_uses_current_level_and_restart_reopens_only_its_envelope() 
 #[test]
 fn modulator_restart_clears_sidechain_history() {
     let definition = AudioModulator::Sidechain {
-        key_bus: acacia_audio_core::AudioBusId(0),
+        key_bus: acacia_audio_core::AudioBusId::MASTER,
         attack: 0.0,
         release: 1.0,
         floor_db: -60.0,

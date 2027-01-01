@@ -43,7 +43,7 @@ public sealed class AudioInspectionTests
         Assert.Equal(AudioEffectKind.Custom, effect.Kind);
         Assert.Equal(AudioEffectTargetKind.Voice, effect.Handle.TargetKind);
         Assert.Equal(voice.Id, effect.Handle.Voice!.Id);
-        Assert.True(effect.Handle.Generation > 0);
+        Assert.True(effect.Handle.RequireHandle().Generation > 0);
         Assert.Equal(AudioEffectLoadState.Ready, effect.LoadState);
         Assert.Null(effect.LoadError);
         Assert.Equal(4, effect.Parameters.Count);

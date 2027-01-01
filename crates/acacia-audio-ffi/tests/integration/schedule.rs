@@ -2,6 +2,7 @@ use acacia_app::App;
 use acacia_audio::{
     Audio, AudioEventDefinition, AudioMixerSettings, AudioPlugin, AudioRenderState, AudioVoiceId, engine::AudioState,
 };
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
 use acacia_ffi_abi::Out;
@@ -74,7 +75,7 @@ fn retained_schedule_handles_drive_play_and_stop_after_release() {
         let voice = play(asset, Some(&options)).unwrap();
         let monitor = scope.with_mut(|world| {
             AudioState::of(&world.resource::<Audio>())
-                .voice_monitor(AudioVoiceId(voice))
+                .voice_monitor(AudioVoiceId::from_raw(voice))
                 .unwrap()
         });
         assert_eq!(acacia_audio_voice_stop_at(voice, 1, stop, 0, 0), StatusCode::Ok);
@@ -164,7 +165,7 @@ fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
         let voice = play(make_audio_handle(), Some(&options)).unwrap();
         let monitor = scope.with_mut(|world| {
             AudioState::of(&world.resource::<Audio>())
-                .voice_monitor(AudioVoiceId(voice))
+                .voice_monitor(AudioVoiceId::from_raw(voice))
                 .unwrap()
         });
         assert_eq!(acacia_audio_schedule_release(handle), StatusCode::Ok);

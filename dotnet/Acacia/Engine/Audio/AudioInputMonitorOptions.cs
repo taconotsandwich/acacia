@@ -10,7 +10,7 @@ public readonly record struct AudioInputMonitorOptions
     /// <summary>The bus the voice plays on, with its effects and meters.</summary>
     public AudioBusId Bus { get; init; } = AudioBusId.Master;
     public float Volume { get; init; } = 1f;
-    public byte Priority { get; init; } = 128;
+    public AudioPriority Priority { get; init; }
     public AudioFade FadeIn { get; init; } = AudioFade.Immediate;
 
     /// <summary>

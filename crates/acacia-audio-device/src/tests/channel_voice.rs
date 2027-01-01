@@ -432,9 +432,9 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
                 ambisonic: None,
                 retiring: None,
                 concurrency: Default::default(),
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 volume: 1.0,
-                priority: u8::MAX,
+                priority: acacia_audio_core::AudioPriority::new(u8::MAX),
                 fade_in: AudioFade::IMMEDIATE,
             }
         ),
@@ -447,7 +447,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
     memory.set_limit(None, u64::MAX).unwrap();
     let stream = audio
         .play_pcm_stream(AudioPcmStreamOptions {
-            priority: u8::MAX,
+            priority: acacia_audio_core::AudioPriority::new(u8::MAX),
             ..Default::default()
         })
         .unwrap();

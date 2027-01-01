@@ -11,7 +11,8 @@ Package: `acacia-audio`. Zone: runtime.
 ## Responsibilities
 
 - Owns the value types every audio crate agrees on: `AudioVoiceId`,
-  `AudioEventId`, `AudioBusId`, `VcaId`, `AudioPriority`, `AudioClip`,
+  `AudioEventId`, `AudioBusId`, `AudioVcaId`, `AudioOwnerId`,
+  `AudioPriority`, `AudioClip`,
   `AudioCodec`, `AudioSpeakerLayout`, `AudioRenderState`, `RenderLimits`,
   `AudioConcurrencyOptions`, `AudioError` and `GraphError`.
 - Owns `AudioMemory`, the per-runtime allocation budget, and the
@@ -25,7 +26,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The id newtypes (`AudioBusId` default bus constants `MASTER`, `MUSIC`, `SFX`, `VOICE`, `UI`), `AudioPriority` and the re-exported surface |
+| `src/lib.rs` | The id newtypes (`AudioBusId` default bus constants `MASTER`, `MUSIC`, `SFX`, `VOICE`, `UI`), whose numbers are private, `AudioPriority` and the re-exported surface |
 | `error` | `AudioError` (script API; `InvalidGraph` holds the text of a `GraphError`, which is not script API), `GraphError`, `AudioInputPermission` (its `code` matches C#) |
 | `memory` | `AudioMemory`, `AudioMemoryCategory`, `AudioMemoryUsage`, `MemoryReservation` and `AudioMemoryInternal`; `buffer`, `vector` and `table` hold `DspBuffer`, `DspVec` and `Table`; `fft` sizes FFT plans; `samples` is the shared sample registry (`AudioSampleMemory`, path and clip admission, the KEMAR HRTF cache under `hrtf`) |
 | `channels` | `AudioSpeaker`, `AudioSpeakerLayout`, `MAX_AUDIO_CHANNELS`, `AudioChannelMixMatrix`, the admitted `PreparedMixMatrix`, first-order `AudioAmbisonicFormat` |
@@ -33,7 +34,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `resample` | The windowed-sinc filter bank (`PreparedBank`), per-voice `ResampleHistory`, `SourceRates`, `convert_source_format_into`, `step_source_frame` (the one step of a source position), `remix_frame`; NEON and x86 kernels in `src/resample/filter/` |
 | `render_limits`, `render_state`, `concurrency`, `snapshot_cover`, `units`, `validation` | Render block bounds; voice and stream lifecycle; concurrency groups; layered snapshot mixing (`SnapshotCover`); dB helpers; `validate_clip` and `validate_render_format` |
 | `wav_format`, `wav_metadata` | `WavFormat` header parsing; with `wav`, `AudioClipMetadata::from_wav` reads cue, label and `smpl` loop chunks |
-| `engine` | What engine crates need and scripts do not: the `Validate`, `ValidateAt` and `AssetReferences` traits, `clip_data`, `clip_metadata` and the clip constructors, and the ids of permissions, speakers, ambisonic formats and render states |
+| `engine` | What engine crates need and scripts do not: `RawId` (an id from and to its number), `owner_from_code` and `owner_code`, the `Validate`, `ValidateAt` and `AssetReferences` traits, `clip_data`, `clip_metadata` and the clip constructors, and the ids of permissions, speakers, ambisonic formats and render states |
 
 ## Key types
 

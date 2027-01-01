@@ -158,9 +158,9 @@ pub extern "C" fn acacia_video_read_snapshot(
                 error_retryable: u8::from(error.is_some_and(VideoPlaybackError::is_retryable)),
                 audio_muted: u8::from(snapshot.audio.muted()),
                 audio_enabled: u8::from(snapshot.audio.enabled()),
-                audio_priority: snapshot.audio.priority().0,
+                audio_priority: snapshot.audio.priority().value(),
                 audio_volume: snapshot.audio.volume(),
-                audio_bus: snapshot.audio.bus().0,
+                audio_bus: acacia_video::engine::audio_bus_code(snapshot.audio.bus()),
                 abi_version: VIDEO_ABI_VERSION,
                 audio_underrun_frames: snapshot.audio_underrun_frames,
             };
@@ -304,7 +304,11 @@ pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> S
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_bus(bus.into())))
+    acacia_ffi_abi::guard(|| {
+        with_surface(surface, |mut surface| {
+            surface.set_audio_bus(acacia_video::engine::audio_bus(bus))
+        })
+    })
 }
 
 /// Set what the surface's voice is worth when the mixer runs out of them, by
@@ -312,7 +316,11 @@ pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_priority(priority.into())))
+    acacia_ffi_abi::guard(|| {
+        with_surface(surface, |mut surface| {
+            surface.set_audio_priority(acacia_video::engine::audio_priority(priority))
+        })
+    })
 }
 
 /// Play the clip whose asset id `asset_id_ptr` holds, as 16 big-endian bytes,

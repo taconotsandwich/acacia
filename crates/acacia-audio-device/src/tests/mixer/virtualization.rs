@@ -74,7 +74,7 @@ impl Harness {
                     ..Default::default()
                 },
                 &AudioPlayOptions {
-                    priority,
+                    priority: acacia_audio_core::AudioPriority::new(priority),
                     ..Default::default()
                 },
             )
@@ -115,7 +115,7 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
         .play(
             &clip,
             &AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 looping: true,
                 loop_region: Some(2..6),
                 marker_positions: vec![3.0 / 48_000.0],
@@ -214,7 +214,7 @@ fn virtual_voices_finish_and_retire_without_render_thread_memory_operations() {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    priority,
+                    priority: acacia_audio_core::AudioPriority::new(priority),
                     ..Default::default()
                 },
             )
@@ -252,7 +252,7 @@ fn scheduled_voice_uses_no_physical_slot_until_its_start() {
         .play_oscillator(
             AudioOscillatorOptions::default(),
             &AudioPlayOptions {
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 start_at: Some(12.into()),
                 ..Default::default()
             },
@@ -290,7 +290,7 @@ fn virtual_pcm_stream_consumes_input_and_finishes_after_its_writer() {
             sample_rate: 48_000,
             channels: 1,
             latency_ms: 1,
-            priority: 1,
+            priority: acacia_audio_core::AudioPriority::new(1),
             ..Default::default()
         })
         .unwrap();
@@ -339,7 +339,7 @@ fn virtual_resampling_keeps_fractional_phase_and_loop_history_for_promotion() {
             let pcm: Arc<[f32]> = (0..4096).map(|frame| (frame as f32 * 0.17).sin()).collect();
             let clip = AudioClip::buffered(pcm, rate, 1, 4096, 4096.0 / f64::from(rate));
             let options = AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 playback_rate,
                 looping,
                 loop_region: looping.then_some(37..199),
@@ -370,7 +370,7 @@ fn virtual_stream_resampling_preserves_history_when_it_becomes_physical() {
         sample_rate: 44_100,
         channels: 1,
         latency_ms: 8,
-        priority: 1,
+        priority: acacia_audio_core::AudioPriority::new(1),
         ..Default::default()
     };
     let pcm: Vec<_> = (0..350).map(|frame| (frame as f32 * 0.23).sin()).collect();

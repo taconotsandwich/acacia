@@ -21,7 +21,7 @@ fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioComman
 fn take_analyzer(receiver: &crossbeam_channel::Receiver<AudioCommand>) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
         AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => {
-            assert_eq!((bus, slot), (AudioBusId(0), SLOT));
+            assert_eq!((bus, slot), (AudioBusId::MASTER, SLOT));
             analyzer
         }
         other => panic!("unexpected {other:?}"),
@@ -37,13 +37,13 @@ fn the_game_reads_the_envelope_the_tap_published_and_can_reset_it() {
         hop_size: 4,
         ..Default::default()
     };
-    mixer.start_envelope(AudioBusId(0), &options).unwrap();
-    assert!(mixer.envelope_running(AudioBusId(0)));
-    assert!(mixer.envelope(AudioBusId(0)).is_none(), "nothing analyzed yet");
+    mixer.start_envelope(AudioBusId::MASTER, &options).unwrap();
+    assert!(mixer.envelope_running(AudioBusId::MASTER));
+    assert!(mixer.envelope(AudioBusId::MASTER).is_none(), "nothing analyzed yet");
     let mut analyzer = take_analyzer(&receiver).expect("an analyzer to install");
     analyzer.analyze(&[0.5; 4], 1, RATE, 0);
     assert_eq!(
-        mixer.envelope(AudioBusId(0)),
+        mixer.envelope(AudioBusId::MASTER),
         Some(AudioEnvelopeSnapshot {
             level: 0.5,
             sample_rate: RATE,
@@ -51,11 +51,11 @@ fn the_game_reads_the_envelope_the_tap_published_and_can_reset_it() {
             sequence: 1,
         })
     );
-    assert!(mixer.envelope(AudioBusId(9)).is_none());
-    mixer.reset_envelope(AudioBusId(0)).unwrap();
+    assert!(mixer.envelope(AudioBusId::from_raw(9)).is_none());
+    mixer.reset_envelope(AudioBusId::MASTER).unwrap();
     analyzer.analyze(&[0.0; 4], 1, RATE, 4);
     assert_eq!(
-        mixer.envelope(AudioBusId(0)),
+        mixer.envelope(AudioBusId::MASTER),
         Some(AudioEnvelopeSnapshot {
             level: 0.0,
             sample_rate: RATE,
@@ -64,12 +64,12 @@ fn the_game_reads_the_envelope_the_tap_published_and_can_reset_it() {
         })
     );
     assert!(matches!(
-        mixer.reset_envelope(AudioBusId(9)),
+        mixer.reset_envelope(AudioBusId::from_raw(9)),
         Err(AudioError::InvalidBus(_))
     ));
-    mixer.stop_envelope(AudioBusId(0)).unwrap();
+    mixer.stop_envelope(AudioBusId::MASTER).unwrap();
     assert!(take_analyzer(&receiver).is_none());
-    assert!(!mixer.envelope_running(AudioBusId(0)));
-    assert!(mixer.envelope(AudioBusId(0)).is_none());
+    assert!(!mixer.envelope_running(AudioBusId::MASTER));
+    assert!(mixer.envelope(AudioBusId::MASTER).is_none());
     assert!(receiver.is_empty());
 }

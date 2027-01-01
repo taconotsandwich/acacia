@@ -6,7 +6,7 @@ internal sealed record AudioBusInspection(
     uint Id,
     string Path,
     uint? Parent,
-    uint? Vca,
+    AudioVcaId? Vca,
     float Volume,
     bool Muted,
     bool Soloed,

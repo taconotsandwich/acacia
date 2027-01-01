@@ -33,7 +33,7 @@ fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_sou
         .play_oscillator(
             AudioOscillatorOptions::default(),
             &AudioPlayOptions {
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 ..Default::default()
             },
         )
@@ -100,7 +100,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                 .play(
                     &*clip,
                     &AudioPlayOptions {
-                        priority: 255,
+                        priority: acacia_audio_core::AudioPriority::new(255),
                         volume: 0.25,
                         looping: true,
                         ..Default::default()

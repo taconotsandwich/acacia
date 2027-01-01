@@ -1,5 +1,6 @@
 use acacia_app::App;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_core::{AudioError, AudioVoiceId};
@@ -94,7 +95,7 @@ impl Engine {
                 &voice.clip,
                 &AudioPlayOptions {
                     looping: true,
-                    priority: voice.priority,
+                    priority: acacia_audio_core::AudioPriority::new(voice.priority),
                     spatializer: spatializer.map(str::to_owned),
                     placement: Some(AudioPlacement::At3D(voice.position)),
                     ..Default::default()
@@ -293,7 +294,7 @@ fn only_positioned_voices_on_the_exact_bus_count() {
             &voices[0].clip,
             &AudioPlayOptions {
                 looping: true,
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 ..Default::default()
             },
         )
@@ -306,7 +307,7 @@ fn only_positioned_voices_on_the_exact_bus_count() {
             &voices[2].clip,
             &AudioPlayOptions {
                 looping: true,
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 bus: music,
                 placement: Some(AudioPlacement::At3D(Vec3::X)),
                 ..Default::default()
@@ -455,7 +456,7 @@ fn a_fold_for_a_missing_voice_retires_its_payload_without_allocating() {
     let spatializer = engine.audio.prepare_fallback(AudioSpatializer::Panning).unwrap();
     engine
         .audio
-        .send_voice_spatializer(AudioVoiceId(u32::MAX), spatializer)
+        .send_voice_spatializer(AudioVoiceId::from_raw(u32::MAX), spatializer)
         .unwrap();
     engine.render(64, 64);
 }
@@ -476,7 +477,7 @@ fn place(app: &mut App, tone: f32, priority: u8) -> AudioVoiceId {
             &clip,
             &AudioPlayOptions {
                 looping: true,
-                priority,
+                priority: acacia_audio_core::AudioPriority::new(priority),
                 bus,
                 placement: Some(AudioPlacement::At3D(Vec3::new(1.0, 0.0, 1.0))),
                 ..Default::default()

@@ -1,10 +1,11 @@
-use crate::AudioError;
 use crate::engine::Validate;
+use crate::{AudioError, AudioOwnerId};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AudioConcurrencyOptions {
     pub groups: Vec<String>,
-    pub owner: u64,
+    /// The game object a group that limits per owner counts this playback for.
+    pub owner: Option<AudioOwnerId>,
     /// Exclude this voice from group and engine-capacity stealing. It still
     /// counts toward limits, may become virtual, and can be stopped explicitly.
     pub protected: bool,

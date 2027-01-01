@@ -49,7 +49,7 @@ public class AudioConcurrencyTests
             decision.Playback
         );
         Assert.Equal(new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Event, 42), decision.Replacement);
-        Assert.Equal(ulong.MaxValue, decision.Owner);
+        Assert.Equal(new AudioOwnerId(ulong.MaxValue), decision.Owner);
         Assert.Equal(ulong.MaxValue - 1, decision.DspSample);
         Assert.Equal("對話", decision.Name);
         Assert.Equal(24, Marshal.SizeOf<FfiAudioConcurrencyDiagnostics>());
@@ -110,7 +110,7 @@ public class AudioConcurrencyTests
                 Concurrency = new AudioConcurrencyOptions
                 {
                     Groups = names,
-                    Owner = ulong.MaxValue,
+                    Owner = new AudioOwnerId(ulong.MaxValue),
                     Protected = true,
                 },
             }
@@ -263,6 +263,6 @@ public class AudioConcurrencyTests
         Assert.Throws<InvalidOperationException>(() => Audio.Audio.RemoveConcurrency("dialogue"));
         var instance = new AudioEventInstance(1);
         Assert.Throws<InvalidOperationException>(() => instance.ConcurrencyOwner);
-        Assert.Throws<InvalidOperationException>(() => instance.ConcurrencyOwner = ulong.MaxValue);
+        Assert.Throws<InvalidOperationException>(() => instance.ConcurrencyOwner = new AudioOwnerId(ulong.MaxValue));
     }
 }

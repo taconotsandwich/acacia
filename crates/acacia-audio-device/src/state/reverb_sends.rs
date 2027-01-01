@@ -1,4 +1,5 @@
 use super::AudioState;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
@@ -56,7 +57,7 @@ impl AudioState {
         acacia_audio_mixer::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
             for bus in prepared.recorded().buses.iter().flatten() {
                 if layout.index(*bus).is_none() {
-                    return Err(AudioError::InvalidBus(format!("unknown audio bus id {}", bus.0)));
+                    return Err(AudioError::InvalidBus(format!("unknown audio bus id {}", bus.raw())));
                 }
             }
             Ok(())

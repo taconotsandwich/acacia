@@ -2,7 +2,8 @@ use crate::events::event::{change, mutate, read};
 use crate::value;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event::AudioOwnerId;
+use acacia_audio_core::AudioOwnerId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
 
@@ -16,20 +17,20 @@ pub extern "C" fn acacia_audio_sync_register_owner(out: Out<'_, u64>) -> StatusC
             Ok(out) => out,
             Err(status) => return status,
         };
-        value::write(out, change(|events| Ok(events.register_audio_owner()?.0)))
+        value::write(out, change(|events| Ok(events.register_audio_owner()?.raw())))
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_release_owner(owner: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| mutate(|events| events.release_audio_owner(AudioOwnerId(owner))))
+    acacia_ffi_abi::guard(|| mutate(|events| events.release_audio_owner(AudioOwnerId::from_raw(owner))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_owner_live(owner: u64) -> bool {
-    acacia_ffi_abi::guard(|| read(|events| Ok(events.audio_owner_live(AudioOwnerId(owner)))).unwrap_or(false))
+    acacia_ffi_abi::guard(|| read(|events| Ok(events.audio_owner_live(AudioOwnerId::from_raw(owner)))).unwrap_or(false))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -41,7 +42,9 @@ pub extern "C" fn acacia_audio_sync_set_owner_budget(budget: u32) -> StatusCode 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_set_event_owner(event: u32, owner: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| mutate(|events| events.set_audio_owner(AudioEventId(event), AudioOwnerId(owner))))
+    acacia_ffi_abi::guard(|| {
+        mutate(|events| events.set_audio_owner(AudioEventId(event), AudioOwnerId::from_raw(owner)))
+    })
 }
 
 /// # Safety
@@ -61,7 +64,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_owner_parameter(
             Ok(name) => name,
             Err(status) => return status,
         };
-        mutate(|events| events.set_owner_parameter(AudioOwnerId(owner), name, value))
+        mutate(|events| events.set_owner_parameter(AudioOwnerId::from_raw(owner), name, value))
     })
 }
 
@@ -79,7 +82,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_owner_parameter(owner: u64, name:
         };
         read(|events| {
             events
-                .owner_parameter(AudioOwnerId(owner), name)
+                .owner_parameter(AudioOwnerId::from_raw(owner), name)
                 .ok_or_else(|| AudioError::InvalidEvent("unknown owner parameter".into()))
         })
         .unwrap_or(f32::NAN)
@@ -98,7 +101,7 @@ pub unsafe extern "C" fn acacia_audio_sync_clear_owner_parameter(owner: u64, nam
             Ok(name) => name,
             Err(status) => return status,
         };
-        mutate(|events| events.clear_owner_parameter(AudioOwnerId(owner), name))
+        mutate(|events| events.clear_owner_parameter(AudioOwnerId::from_raw(owner), name))
     })
 }
 

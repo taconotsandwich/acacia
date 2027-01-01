@@ -44,6 +44,17 @@ public class AudioApiTests
         Assert.Equal(AudioBusId.Voice, AudioMixer.VoiceBus.Id);
         Assert.Equal(AudioBusId.UI, AudioMixer.UIBus.Id);
         Assert.Equal(AudioMixer.SfxBus, AudioMixer.GetBus(AudioBusId.Sfx));
+        Assert.Equal(AudioMixer.MasterBus, default);
+    }
+
+    [Fact]
+    public void Priority_UnsetIsTheDefaultOne()
+    {
+        Assert.Equal((byte)128, default(AudioPriority).Value);
+        Assert.Equal(default, new AudioPriority(128));
+        Assert.Equal((byte)0, new AudioPriority(0).Value);
+        Assert.Equal((byte)255, new AudioPriority(255).Value);
+        Assert.Equal("AudioPriority { Value = 10 }", new AudioPriority(10).ToString());
     }
 
     [Fact]
@@ -219,12 +230,13 @@ public class AudioApiTests
     }
 
     [Fact]
-    public void AudioVoice_NativeZeroVoiceIdEncodesAsNonEmptyHandle()
+    public void AudioVoice_KeepsTheNativeIdAndZeroIsEmpty()
     {
-        var voice = new AudioVoice(0);
+        var voice = new AudioVoice(7);
 
         Assert.False(voice.Id.IsEmpty);
-        Assert.Equal(1u, voice.Id.Value);
+        Assert.Equal(7u, voice.Id.Value);
+        Assert.True(new AudioVoice(0).Id.IsEmpty);
     }
 
     [Fact]
@@ -235,11 +247,10 @@ public class AudioApiTests
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SpeedOfSound = 0f);
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SpeedOfSound = float.NaN);
         AudioExceptionTests.Refused(AudioError.InvalidEvent, () => Audio.Audio.RemoveConcurrency(" "));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            AudioMixer.MasterBus.Volume = float.PositiveInfinity
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioMixer.MasterBus.Volume = -0.01f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.VolumeDb = float.NaN);
+        AudioBus master = AudioMixer.MasterBus;
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => master.Volume = float.PositiveInfinity);
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => master.Volume = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => master.VolumeDb = float.NaN);
     }
 
     [Fact]
@@ -251,7 +262,8 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => Audio.Audio.ResetCosts());
         Assert.Throws<InvalidOperationException>(() => AudioMixer.ResetCosts());
         Assert.Throws<InvalidOperationException>(() => default(AudioEffect).ResetCost());
-        Assert.Throws<InvalidOperationException>(() => AudioMixer.MusicBus.Soloed = true);
+        AudioBus music = AudioMixer.MusicBus;
+        Assert.Throws<InvalidOperationException>(() => music.Soloed = true);
     }
 
     [Fact]
@@ -405,7 +417,7 @@ public class AudioApiTests
     {
         Assert.Throws<ArgumentException>(() => AudioMixer.GetBus(" "));
         Assert.Throws<ArgumentException>(() => AudioMixer.GetVca(""));
-        var vca = new AudioVca(0);
+        var vca = new AudioVca(new AudioVcaId(1));
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () => vca.Volume = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             vca.FadeVolumeTo(1f, new AudioFade { Shape = (FadeShape)255 })
@@ -480,10 +492,8 @@ public class AudioApiTests
         );
         var effect = new AudioEffect(new FfiAudioEffectHandle { Generation = 1, TargetId = AudioBusId.Master.Value });
         Assert.Throws<InvalidOperationException>(() => effect.Position);
-        Assert.Equal(0, effect.Slot);
         Assert.Equal(AudioMixer.MasterBus, effect.Bus);
         Assert.Equal(AudioEffectTargetKind.Bus, effect.TargetKind);
-        Assert.Equal(1UL, effect.Generation);
         Assert.Throws<InvalidOperationException>(() => effect.Voice);
         Assert.Throws<ArgumentException>(() => new AudioEffect(default));
         Assert.Throws<ArgumentException>(() =>
@@ -525,8 +535,6 @@ public class AudioApiTests
         Assert.Equal(AudioEffectTargetKind.Voice, effect.TargetKind);
         Assert.Equal(new AudioVoice(42), effect.Voice);
         Assert.Throws<InvalidOperationException>(() => effect.Bus);
-        Assert.Equal(2, effect.Slot);
-        Assert.Throws<ArgumentNullException>(() => voice.GetSendLevel(null!));
         Assert.Throws<InvalidOperationException>(() => voice.GetSendLevel(AudioMixer.MasterBus));
     }
 
@@ -549,9 +557,6 @@ public class AudioApiTests
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioMixer.MusicBus.SetSend(AudioMixer.SfxBus, -0.1f)
         );
-        Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.GetSendLevel(null!));
-        Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.RemoveSend(null!));
-        Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.SetSidechain(null!, AudioSidechain.Default));
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioMixer.MusicBus.SetSidechain(AudioMixer.SfxBus, new AudioSidechain { Ratio = 0.5f })
         );

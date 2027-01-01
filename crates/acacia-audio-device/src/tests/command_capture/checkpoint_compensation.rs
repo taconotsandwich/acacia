@@ -53,7 +53,12 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         mixer.set_latency_compensation(73).unwrap();
         mixer
-            .set_send(AudioBusId(41), AudioBusId(9), 0.31, AudioSendTap::PostFader)
+            .set_send(
+                AudioBusId::from_raw(41),
+                AudioBusId::from_raw(9),
+                0.31,
+                AudioSendTap::PostFader,
+            )
             .unwrap();
         let voice_limiter = AudioEffectConfig::Limiter {
             ceiling_db: -6.0,
@@ -66,14 +71,14 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
                 &clip(),
                 &acacia_audio_mixer_control::preset::PresetPlayOptions {
                     options: AudioPlayOptions {
-                        bus: AudioBusId(41),
+                        bus: AudioBusId::from_raw(41),
                         looping: true,
                         ..Default::default()
                     },
                     preset: Some(AudioPreset {
                         effects: vec![voice_limiter.clone().into()],
                         sends: vec![VoiceSend {
-                            bus: AudioBusId(9),
+                            bus: AudioBusId::from_raw(9),
                             level: 0.29,
                             tap: AudioSendTap::PreFader,
                         }],
@@ -86,7 +91,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
             .play(
                 &clip(),
                 &AudioPlayOptions {
-                    bus: AudioBusId(9),
+                    bus: AudioBusId::from_raw(9),
                     looping: true,
                     ..Default::default()
                 },
@@ -109,10 +114,19 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
             .unwrap();
         run.render(113);
         mixer
-            .remove_send(AudioBusId(41), AudioBusId(9), AudioSendTap::PostFader)
+            .remove_send(
+                AudioBusId::from_raw(41),
+                AudioBusId::from_raw(9),
+                AudioSendTap::PostFader,
+            )
             .unwrap();
         mixer
-            .set_send(AudioBusId(41), AudioBusId(9), 0.41, AudioSendTap::PreFader)
+            .set_send(
+                AudioBusId::from_raw(41),
+                AudioBusId::from_raw(9),
+                0.41,
+                AudioSendTap::PreFader,
+            )
             .unwrap();
         run.render(29);
         run.audio.stop(voice, AudioFade::linear(0.0007)).unwrap();
@@ -180,7 +194,7 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
             .play(
                 &clip(),
                 &AudioPlayOptions {
-                    bus: AudioBusId(41),
+                    bus: AudioBusId::from_raw(41),
                     looping: true,
                     ..Default::default()
                 },
@@ -241,7 +255,7 @@ fn command_capture_checkpoint_rejects_oversized_delay_history_without_disturbing
     mixer.set_latency_compensation(20000).unwrap();
     run.audio
         .try_send(AudioCommand::PlayOscillator {
-            voice_id: AudioVoiceId(41),
+            voice_id: AudioVoiceId::from_raw(41),
             oscillator: AudioOscillatorOptions::default(),
             start: VoiceStart::default(),
         })

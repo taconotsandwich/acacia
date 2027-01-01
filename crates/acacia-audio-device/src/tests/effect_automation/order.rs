@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::AudioEffect;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::automation::control::AudioAutomationTargetInternal;
@@ -11,7 +12,7 @@ use acacia_audio_voice::{
 
 fn add(h: &mut Harness, config: AudioEffectConfig) -> AudioEffect {
     if h.target(0).is_bus() {
-        h.mixer.add_effect(AudioBusId(0), &config)
+        h.mixer.add_effect(AudioBusId::MASTER, &config)
     } else {
         h.audio.add_effect(h.voice, &config)
     }
@@ -19,7 +20,7 @@ fn add(h: &mut Harness, config: AudioEffectConfig) -> AudioEffect {
 }
 
 fn position(h: &Harness, effect: AudioEffect) -> Option<usize> {
-    if matches!(effect.target_kind, AudioEffectTargetKind::Bus(_)) {
+    if matches!(effect.target_kind(), AudioEffectTargetKind::Bus(_)) {
         h.mixer.effect_position(effect)
     } else {
         h.audio.effect_position(effect)
@@ -27,7 +28,7 @@ fn position(h: &Harness, effect: AudioEffect) -> Option<usize> {
 }
 
 fn move_to(h: &mut Harness, effect: AudioEffect, position: usize) -> Result<(), AudioError> {
-    if matches!(effect.target_kind, AudioEffectTargetKind::Bus(_)) {
+    if matches!(effect.target_kind(), AudioEffectTargetKind::Bus(_)) {
         h.mixer.move_effect(effect, position)
     } else {
         h.audio.move_effect(effect, position)
@@ -35,7 +36,7 @@ fn move_to(h: &mut Harness, effect: AudioEffect, position: usize) -> Result<(), 
 }
 
 fn remove(h: &mut Harness, effect: AudioEffect) {
-    if matches!(effect.target_kind, AudioEffectTargetKind::Bus(_)) {
+    if matches!(effect.target_kind(), AudioEffectTargetKind::Bus(_)) {
         h.mixer.remove_effect(effect)
     } else {
         h.audio.remove_effect(effect)
@@ -65,9 +66,9 @@ fn effect_order_changes_audio_without_changing_handle_or_bypass() {
         assert_eq!(position(&h, gain), Some(1));
         assert_eq!(position(&h, distortion), Some(0));
         let queried = if bus {
-            h.mixer.effect_handle(AudioBusId(0), gain.slot)
+            h.mixer.effect_handle(AudioBusId::MASTER, gain.slot())
         } else {
-            h.audio.effect_handle(h.voice, gain.slot)
+            h.audio.effect_handle(h.voice, gain.slot())
         };
         assert_eq!(queried, Some(gain));
         h.bypass(true);
@@ -126,8 +127,8 @@ fn effect_order_reuses_storage_by_appending_and_rejects_stale_or_invalid_moves()
         assert!(move_to(&mut h, first, usize::MAX).is_err());
         remove(&mut h, first);
         let replacement = add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
-        assert_eq!(replacement.slot, first.slot);
-        assert_ne!(replacement.generation, first.generation);
+        assert_eq!(replacement.slot(), first.slot());
+        assert_ne!(replacement.generation(), first.generation());
         assert_eq!(position(&h, first), None);
         assert!(move_to(&mut h, first, 0).is_err());
         assert_eq!(
@@ -177,7 +178,7 @@ fn effect_order_keeps_clock_automation_and_modulator_phase_on_the_original_effec
         if bus {
             add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
             h.mixer
-                .set_modulator(AudioBusId(0), 0, Some(modulator(h.effect.slot)))
+                .set_modulator(AudioBusId::MASTER, 0, Some(modulator(h.effect.slot())))
                 .unwrap();
         } else {
             h.audio
@@ -211,7 +212,7 @@ fn effect_order_keeps_clock_automation_and_modulator_phase_on_the_original_effec
         assert_eq!(h.points(curve).unwrap(), &points);
         h.cancel(curve).unwrap();
         if bus {
-            h.mixer.set_modulator(AudioBusId(0), 0, None).unwrap();
+            h.mixer.set_modulator(AudioBusId::MASTER, 0, None).unwrap();
             assert!((h.sample() - 0.1 * db(3.0)).abs() < 1e-6);
         } else {
             assert!((h.sample() - 0.1 * db(4.0)).abs() < 1e-6);
@@ -229,7 +230,7 @@ fn effect_order_preserves_snapshot_restore_and_replacement_position() {
             name: "quiet".into(),
             priority: 1,
             bus_volumes: vec![],
-            effect_params: vec![("Master".into(), gain.slot as u8, 0, -12.0)],
+            effect_params: vec![("Master".into(), gain.slot() as u8, 0, -12.0)],
             fade_in_seconds: 0.0,
             fade_out_seconds: 0.0,
         })
@@ -244,12 +245,12 @@ fn effect_order_preserves_snapshot_restore_and_replacement_position() {
     assert!((h.sample() - 0.1 * db(-3.0)).abs() < 1e-6);
     h.mixer
         .set_effect(
-            AudioBusId(0),
-            gain.slot,
+            AudioBusId::MASTER,
+            gain.slot(),
             Some(&AudioEffectConfig::Gain { gain_db: -6.0 }),
         )
         .unwrap();
-    let replacement = h.mixer.effect_handle(AudioBusId(0), gain.slot).unwrap();
+    let replacement = h.mixer.effect_handle(AudioBusId::MASTER, gain.slot()).unwrap();
     assert_eq!(position(&h, replacement), Some(1));
     assert_eq!(position(&h, gain), None);
     assert!((h.sample() - 0.1 * db(-6.0)).abs() < 1e-6);
