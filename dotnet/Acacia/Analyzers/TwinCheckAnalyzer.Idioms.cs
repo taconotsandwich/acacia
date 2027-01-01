@@ -180,15 +180,13 @@ namespace Acacia.Analyzers
             return idx >= 0 ? snake.Substring(idx + 1) : snake;
         }
 
-        private static bool IsMathematicsGlamTwin(INamedTypeSymbol csType, RustApiCatalog.RustTypeInfo rustType)
-        {
-            return string.Equals(rustType.CrateName, "glam", StringComparison.Ordinal)
-                && string.Equals(
-                    csType.ContainingNamespace?.ToDisplayString(),
-                    "Acacia.Engine.Mathematics",
-                    StringComparison.Ordinal
-                );
-        }
+        /// <summary>
+        /// Whether <paramref name="rustType"/> is a maths type whose C# twin is the
+        /// <c>System.Numerics</c> type of the same name, which declares its own members.
+        /// </summary>
+        private static bool HasNumericsTwin(Compilation compilation, RustApiCatalog.RustTypeInfo rustType) =>
+            string.Equals(rustType.CrateName, "acacia-core", StringComparison.Ordinal)
+            && compilation.GetTypesByMetadataName("System.Numerics." + rustType.Name).Length > 0;
 
         /// <summary>
         /// Whether <paramref name="caseName"/> is the union's name with the variant's words put in

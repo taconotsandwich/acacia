@@ -3285,6 +3285,10 @@ acacia-core	Acacia.Engine	const	Aabb3D	ZERO		script
 acacia-core	Acacia.Engine	const	Asset	TYPE_NAME		script
 acacia-core	Acacia.Engine	const	AssetId	NIL		script
 acacia-core	Acacia.Engine	const	AutoSaveConfig	DEFAULT_INTERVAL_SECONDS		script
+acacia-core	Acacia.Engine	const	BVec2	FALSE		script
+acacia-core	Acacia.Engine	const	BVec2	TRUE		script
+acacia-core	Acacia.Engine	const	BVec3	FALSE		script
+acacia-core	Acacia.Engine	const	BVec3	TRUE		script
 acacia-core	Acacia.Engine	const	ClockId	GAME		script
 acacia-core	Acacia.Engine	const	ClockId	REAL		script
 acacia-core	Acacia.Engine	const	Color	BLACK		script
@@ -3297,14 +3301,41 @@ acacia-core	Acacia.Engine	const	Color	RED		script
 acacia-core	Acacia.Engine	const	Color	WHITE		script
 acacia-core	Acacia.Engine	const	Color	YELLOW		script
 acacia-core	Acacia.Engine	const	Entity	PLACEHOLDER		script
+acacia-core	Acacia.Engine	const	Matrix3x2	IDENTITY		script
+acacia-core	Acacia.Engine	const	Matrix4x4	IDENTITY		script
 acacia-core	Acacia.Engine	const	NodePose2D	IDENTITY		script
 acacia-core	Acacia.Engine	const	NodePose3D	IDENTITY		script
 acacia-core	Acacia.Engine	const	PlaybackHandle	INVALID		script
 acacia-core	Acacia.Engine	const	PlaybackOwner	NONE		script
 acacia-core	Acacia.Engine	const	PlaybackStatus	TARGET_LOST		script
 acacia-core	Acacia.Engine	const	PlaybackStatus	UNKNOWN		script
+acacia-core	Acacia.Engine	const	Quaternion	IDENTITY		script
 acacia-core	Acacia.Engine	const	Rect	ZERO		script
 acacia-core	Acacia.Engine	const	ShadowCastingMode	ALL		script
+acacia-core	Acacia.Engine	const	Vector2	ONE		script
+acacia-core	Acacia.Engine	const	Vector2	UNIT_X		script
+acacia-core	Acacia.Engine	const	Vector2	UNIT_Y		script
+acacia-core	Acacia.Engine	const	Vector2	ZERO		script
+acacia-core	Acacia.Engine	const	Vector2Int	ONE		script
+acacia-core	Acacia.Engine	const	Vector2Int	RIGHT		script
+acacia-core	Acacia.Engine	const	Vector2Int	UP		script
+acacia-core	Acacia.Engine	const	Vector2Int	ZERO		script
+acacia-core	Acacia.Engine	const	Vector3	ONE		script
+acacia-core	Acacia.Engine	const	Vector3	UNIT_X		script
+acacia-core	Acacia.Engine	const	Vector3	UNIT_Y		script
+acacia-core	Acacia.Engine	const	Vector3	UNIT_Z		script
+acacia-core	Acacia.Engine	const	Vector3	ZERO		script
+acacia-core	Acacia.Engine	const	Vector3Int	FORWARD		script
+acacia-core	Acacia.Engine	const	Vector3Int	ONE		script
+acacia-core	Acacia.Engine	const	Vector3Int	RIGHT		script
+acacia-core	Acacia.Engine	const	Vector3Int	UP		script
+acacia-core	Acacia.Engine	const	Vector3Int	ZERO		script
+acacia-core	Acacia.Engine	const	Vector4	ONE		script
+acacia-core	Acacia.Engine	const	Vector4	UNIT_W		script
+acacia-core	Acacia.Engine	const	Vector4	UNIT_X		script
+acacia-core	Acacia.Engine	const	Vector4	UNIT_Y		script
+acacia-core	Acacia.Engine	const	Vector4	UNIT_Z		script
+acacia-core	Acacia.Engine	const	Vector4	ZERO		script
 acacia-core	Acacia.Engine	data_enum	AssetIdParseError			script
 acacia-core	Acacia.Engine	data_enum	ClockIdError			script
 acacia-core	Acacia.Engine	data_enum	PersistenceError			script
@@ -3326,8 +3357,6 @@ acacia-core	Acacia.Engine	enum	SettingValueKind			script
 acacia-core	Acacia.Engine	enum	ShadowCastingMode			script
 acacia-core	Acacia.Engine	enum	TextureKind			script
 acacia-core	Acacia.Engine	enum	TextureWrapMode			script
-acacia-core	Acacia.Engine	field	Aabb3D	max		script
-acacia-core	Acacia.Engine	field	Aabb3D	min		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	data_factory		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	interval_seconds		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	metadata_factory		script
@@ -3335,41 +3364,53 @@ acacia-core	Acacia.Engine	field	AutoSaveConfig	on_completed		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	on_failed		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	on_started		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	slot		script
-acacia-core	Acacia.Engine	field	Capsule	end		script
-acacia-core	Acacia.Engine	field	Capsule	radius		script
-acacia-core	Acacia.Engine	field	Capsule	start		script
-acacia-core	Acacia.Engine	field	Circle	center		script
-acacia-core	Acacia.Engine	field	Circle	radius		script
-acacia-core	Acacia.Engine	field	Color	a		script
-acacia-core	Acacia.Engine	field	Color	b		script
-acacia-core	Acacia.Engine	field	Color	g		script
-acacia-core	Acacia.Engine	field	Color	r		script
+acacia-core	Acacia.Engine	field	BVec2	x		script
+acacia-core	Acacia.Engine	field	BVec2	y		script
+acacia-core	Acacia.Engine	field	BVec3	x		script
+acacia-core	Acacia.Engine	field	BVec3	y		script
+acacia-core	Acacia.Engine	field	BVec3	z		script
 acacia-core	Acacia.Engine	field	Color32	a		script
 acacia-core	Acacia.Engine	field	Color32	b		script
 acacia-core	Acacia.Engine	field	Color32	g		script
 acacia-core	Acacia.Engine	field	Color32	r		script
-acacia-core	Acacia.Engine	field	Frustum	planes		script
+acacia-core	Acacia.Engine	field	Matrix3x2	m11		script
+acacia-core	Acacia.Engine	field	Matrix3x2	m12		script
+acacia-core	Acacia.Engine	field	Matrix3x2	m21		script
+acacia-core	Acacia.Engine	field	Matrix3x2	m22		script
+acacia-core	Acacia.Engine	field	Matrix3x2	m31		script
+acacia-core	Acacia.Engine	field	Matrix3x2	m32		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m11		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m12		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m13		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m14		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m21		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m22		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m23		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m24		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m31		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m32		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m33		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m34		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m41		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m42		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m43		script
+acacia-core	Acacia.Engine	field	Matrix4x4	m44		script
 acacia-core	Acacia.Engine	field	NodePose2D	position		script
 acacia-core	Acacia.Engine	field	NodePose2D	rotation		script
 acacia-core	Acacia.Engine	field	NodePose2D	scale		script
 acacia-core	Acacia.Engine	field	NodePose3D	position		script
 acacia-core	Acacia.Engine	field	NodePose3D	rotation		script
 acacia-core	Acacia.Engine	field	NodePose3D	scale		script
-acacia-core	Acacia.Engine	field	OrientedBox	center		script
-acacia-core	Acacia.Engine	field	OrientedBox	half_extents		script
-acacia-core	Acacia.Engine	field	OrientedBox	rotation		script
 acacia-core	Acacia.Engine	field	Plane	d		script
 acacia-core	Acacia.Engine	field	Plane	normal		script
 acacia-core	Acacia.Engine	field	PlaybackStatus	contribution		script
 acacia-core	Acacia.Engine	field	PlaybackStatus	result		script
-acacia-core	Acacia.Engine	field	Ray	direction		script
-acacia-core	Acacia.Engine	field	Ray	origin		script
-acacia-core	Acacia.Engine	field	Ray2D	direction		script
-acacia-core	Acacia.Engine	field	Ray2D	origin		script
-acacia-core	Acacia.Engine	field	Rect	height		script
-acacia-core	Acacia.Engine	field	Rect	width		script
-acacia-core	Acacia.Engine	field	Rect	x		script
-acacia-core	Acacia.Engine	field	Rect	y		script
+acacia-core	Acacia.Engine	field	Quaternion	w		script
+acacia-core	Acacia.Engine	field	Quaternion	x		script
+acacia-core	Acacia.Engine	field	Quaternion	y		script
+acacia-core	Acacia.Engine	field	Quaternion	z		script
+acacia-core	Acacia.Engine	field	RangeInt	length		script
+acacia-core	Acacia.Engine	field	RangeInt	start		script
 acacia-core	Acacia.Engine	field	SaveMetadata	custom		script
 acacia-core	Acacia.Engine	field	SaveMetadata	playtime_seconds		script
 acacia-core	Acacia.Engine	field	SaveMetadata	thumbnail		script
@@ -3409,19 +3450,34 @@ acacia-core	Acacia.Engine	field	SettingSchema	fields		script
 acacia-core	Acacia.Engine	field	SettingSchema	type_name		script
 acacia-core	Acacia.Engine	field	SkinInfluence	joint		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight		script
-acacia-core	Acacia.Engine	field	Sphere	center		script
-acacia-core	Acacia.Engine	field	Sphere	radius		script
 acacia-core	Acacia.Engine	field	Triangle	a		script
 acacia-core	Acacia.Engine	field	Triangle	b		script
 acacia-core	Acacia.Engine	field	Triangle	c		script
+acacia-core	Acacia.Engine	field	Vector2	x		script
+acacia-core	Acacia.Engine	field	Vector2	y		script
+acacia-core	Acacia.Engine	field	Vector2Int	x		script
+acacia-core	Acacia.Engine	field	Vector2Int	y		script
+acacia-core	Acacia.Engine	field	Vector3	x		script
+acacia-core	Acacia.Engine	field	Vector3	y		script
+acacia-core	Acacia.Engine	field	Vector3	z		script
+acacia-core	Acacia.Engine	field	Vector3Int	x		script
+acacia-core	Acacia.Engine	field	Vector3Int	y		script
+acacia-core	Acacia.Engine	field	Vector3Int	z		script
+acacia-core	Acacia.Engine	field	Vector4	w		script
+acacia-core	Acacia.Engine	field	Vector4	x		script
+acacia-core	Acacia.Engine	field	Vector4	y		script
+acacia-core	Acacia.Engine	field	Vector4	z		script
 acacia-core	Acacia.Engine	fn		approximately	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	fn		delta_angle	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	fn		inverse_lerp	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	fn		lerp	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	fn		lerp_angle	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		lerp_unclamped	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		move_towards	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	fn		move_towards_angle	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	fn		ping_pong	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	fn		remap	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		repeat	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	fn		smooth_damp	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	fn		smooth_step	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	method	Aabb3D	center	self	script
@@ -3435,7 +3491,9 @@ acacia-core	Acacia.Engine	method	Aabb3D	half_extents	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	intersects	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	intersects_sphere	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	is_empty	self	script
+acacia-core	Acacia.Engine	method	Aabb3D	max	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	merged_with_point	self	script
+acacia-core	Acacia.Engine	method	Aabb3D	min	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	new	assoc	script
 acacia-core	Acacia.Engine	method	Aabb3D	size	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	surface_area	self	script
@@ -3452,11 +3510,21 @@ acacia-core	Acacia.Engine	method	AssetRef	is_nil	self	script
 acacia-core	Acacia.Engine	method	AssetRef	new	assoc	script
 acacia-core	Acacia.Engine	method	AssetRef	nil	assoc	script
 acacia-core	Acacia.Engine	method	AutoSaveConfig	new	assoc	script
+acacia-core	Acacia.Engine	method	BVec2	all	self	script
+acacia-core	Acacia.Engine	method	BVec2	any	self	script
+acacia-core	Acacia.Engine	method	BVec2	from_array	assoc	script
+acacia-core	Acacia.Engine	method	BVec2	new	assoc	script
+acacia-core	Acacia.Engine	method	BVec2	to_array	self	script
+acacia-core	Acacia.Engine	method	BVec3	all	self	script
+acacia-core	Acacia.Engine	method	BVec3	any	self	script
+acacia-core	Acacia.Engine	method	BVec3	from_array	assoc	script
+acacia-core	Acacia.Engine	method	BVec3	new	assoc	script
+acacia-core	Acacia.Engine	method	BVec3	to_array	self	script
 acacia-core	Acacia.Engine	method	BoundsInt	cell_count	self	script
 acacia-core	Acacia.Engine	method	BoundsInt	cells	self	script
 acacia-core	Acacia.Engine	method	BoundsInt	contains	self	script
 acacia-core	Acacia.Engine	method	BoundsInt	encapsulate	self|fallible	script
-acacia-core	Acacia.Engine	method	BoundsInt	from_min_max	assoc|fallible	script
+acacia-core	Acacia.Engine	method	BoundsInt	from_min_max	assoc	script
 acacia-core	Acacia.Engine	method	BoundsInt	index_of	self|fallible	script
 acacia-core	Acacia.Engine	method	BoundsInt	intersect	self	script
 acacia-core	Acacia.Engine	method	BoundsInt	is_empty	self	script
@@ -3465,26 +3533,37 @@ acacia-core	Acacia.Engine	method	BoundsInt	min	self	script
 acacia-core	Acacia.Engine	method	BoundsInt	new	assoc	script
 acacia-core	Acacia.Engine	method	BoundsInt	position	self	script
 acacia-core	Acacia.Engine	method	BoundsInt	size	self	script
+acacia-core	Acacia.Engine	method	BoundsInt	try_from_min_max	assoc|fallible	script
 acacia-core	Acacia.Engine	method	BoundsInt	try_new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	Capsule	closest_point	self	script
 acacia-core	Acacia.Engine	method	Capsule	contains_point	self	script
+acacia-core	Acacia.Engine	method	Capsule	end	self	script
 acacia-core	Acacia.Engine	method	Capsule	new	assoc	script
+acacia-core	Acacia.Engine	method	Capsule	radius	self	script
+acacia-core	Acacia.Engine	method	Capsule	start	self	script
+acacia-core	Acacia.Engine	method	Circle	center	self	script
 acacia-core	Acacia.Engine	method	Circle	closest_point	self	script
 acacia-core	Acacia.Engine	method	Circle	contains_point	self	script
 acacia-core	Acacia.Engine	method	Circle	new	assoc	script
+acacia-core	Acacia.Engine	method	Circle	radius	self	script
 acacia-core	Acacia.Engine	method	ClockId	as_bytes	self	script
 acacia-core	Acacia.Engine	method	ClockId	as_str	self	script
 acacia-core	Acacia.Engine	method	ClockId	from_static	assoc	script
 acacia-core	Acacia.Engine	method	ClockId	is_game	self	script
 acacia-core	Acacia.Engine	method	ClockId	is_real	self	script
 acacia-core	Acacia.Engine	method	ClockId	new	assoc|fallible	script
+acacia-core	Acacia.Engine	method	Color	a	self	script
+acacia-core	Acacia.Engine	method	Color	b	self	script
 acacia-core	Acacia.Engine	method	Color	from_hsv	assoc	script
 acacia-core	Acacia.Engine	method	Color	from_linear	assoc	script
+acacia-core	Acacia.Engine	method	Color	g	self	script
 acacia-core	Acacia.Engine	method	Color	lerp	assoc	script
 acacia-core	Acacia.Engine	method	Color	new	assoc	script
+acacia-core	Acacia.Engine	method	Color	r	self	script
 acacia-core	Acacia.Engine	method	Color	to_color32	self	script
 acacia-core	Acacia.Engine	method	Color	to_hsv	self	script
 acacia-core	Acacia.Engine	method	Color	to_linear	self	script
+acacia-core	Acacia.Engine	method	Color	try_new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	Color32	from_hex	assoc|fallible	script
 acacia-core	Acacia.Engine	method	Color32	new	assoc	script
 acacia-core	Acacia.Engine	method	Color32	to_color	self	script
@@ -3495,10 +3574,16 @@ acacia-core	Acacia.Engine	method	Entity	generation	self	script
 acacia-core	Acacia.Engine	method	Entity	index	self	script
 acacia-core	Acacia.Engine	method	Entity	new	assoc	script
 acacia-core	Acacia.Engine	method	FilterMode	as_str	self	script
+acacia-core	Acacia.Engine	method	Frustum	bottom	self	script
 acacia-core	Acacia.Engine	method	Frustum	contains_sphere	self	script
+acacia-core	Acacia.Engine	method	Frustum	far	self	script
 acacia-core	Acacia.Engine	method	Frustum	from_view_proj	assoc	script
 acacia-core	Acacia.Engine	method	Frustum	intersects_aabb	self	script
+acacia-core	Acacia.Engine	method	Frustum	left	self	script
+acacia-core	Acacia.Engine	method	Frustum	near	self	script
 acacia-core	Acacia.Engine	method	Frustum	new	assoc	script
+acacia-core	Acacia.Engine	method	Frustum	right	self	script
+acacia-core	Acacia.Engine	method	Frustum	top	self	script
 acacia-core	Acacia.Engine	method	Geometry2D	closest_point_on_segment	assoc	script
 acacia-core	Acacia.Engine	method	Geometry2D	convex_hull	assoc	script
 acacia-core	Acacia.Engine	method	Geometry2D	is_polygon_clockwise	assoc	script
@@ -3506,19 +3591,49 @@ acacia-core	Acacia.Engine	method	Geometry2D	polygon_contains_point	assoc	script
 acacia-core	Acacia.Engine	method	Geometry2D	polygon_signed_area	assoc	script
 acacia-core	Acacia.Engine	method	Geometry3D	closest_point_on_segment	assoc	script
 acacia-core	Acacia.Engine	method	Geometry3D	closest_points_between_segments	assoc	script
+acacia-core	Acacia.Engine	method	Matrix3x2	create_rotation	assoc	script
+acacia-core	Acacia.Engine	method	Matrix3x2	create_scale	assoc	script
+acacia-core	Acacia.Engine	method	Matrix3x2	create_translation	assoc	script
+acacia-core	Acacia.Engine	method	Matrix3x2	from_array	assoc	script
+acacia-core	Acacia.Engine	method	Matrix3x2	get_determinant	self	script
+acacia-core	Acacia.Engine	method	Matrix3x2	invert	self|fallible	script
+acacia-core	Acacia.Engine	method	Matrix3x2	is_finite	self	script
+acacia-core	Acacia.Engine	method	Matrix3x2	is_identity	self	script
+acacia-core	Acacia.Engine	method	Matrix3x2	to_array	self	script
+acacia-core	Acacia.Engine	method	Matrix3x2	translation	self	script
+acacia-core	Acacia.Engine	method	Matrix4x4	create_from_axis_angle	assoc	script
+acacia-core	Acacia.Engine	method	Matrix4x4	create_from_quaternion	assoc	script
+acacia-core	Acacia.Engine	method	Matrix4x4	create_from_yaw_pitch_roll	assoc	script
+acacia-core	Acacia.Engine	method	Matrix4x4	create_rotation_x	assoc	script
+acacia-core	Acacia.Engine	method	Matrix4x4	create_rotation_y	assoc	script
+acacia-core	Acacia.Engine	method	Matrix4x4	create_rotation_z	assoc	script
+acacia-core	Acacia.Engine	method	Matrix4x4	create_scale	assoc	script
+acacia-core	Acacia.Engine	method	Matrix4x4	create_translation	assoc	script
+acacia-core	Acacia.Engine	method	Matrix4x4	decompose	self|fallible	script
+acacia-core	Acacia.Engine	method	Matrix4x4	from_array	assoc	script
+acacia-core	Acacia.Engine	method	Matrix4x4	get_determinant	self	script
+acacia-core	Acacia.Engine	method	Matrix4x4	invert	self|fallible	script
+acacia-core	Acacia.Engine	method	Matrix4x4	is_finite	self	script
+acacia-core	Acacia.Engine	method	Matrix4x4	is_identity	self	script
+acacia-core	Acacia.Engine	method	Matrix4x4	to_array	self	script
+acacia-core	Acacia.Engine	method	Matrix4x4	translation	self	script
+acacia-core	Acacia.Engine	method	Matrix4x4	transpose	self	script
 acacia-core	Acacia.Engine	method	NodePose2D	new	assoc	script
-acacia-core	Acacia.Engine	method	NodePose2D	to_affine	self	script
-acacia-core	Acacia.Engine	method	NodePose3D	from_mat4	assoc	script
+acacia-core	Acacia.Engine	method	NodePose2D	to_matrix	self	script
+acacia-core	Acacia.Engine	method	NodePose3D	from_matrix	assoc|fallible	script
 acacia-core	Acacia.Engine	method	NodePose3D	new	assoc	script
-acacia-core	Acacia.Engine	method	NodePose3D	to_mat4	self	script
+acacia-core	Acacia.Engine	method	NodePose3D	to_matrix	self	script
 acacia-core	Acacia.Engine	method	Noise	fbm_2d	assoc	script
 acacia-core	Acacia.Engine	method	Noise	fbm_3d	assoc	script
 acacia-core	Acacia.Engine	method	Noise	value_2d	assoc	script
 acacia-core	Acacia.Engine	method	Noise	value_3d	assoc	script
+acacia-core	Acacia.Engine	method	OrientedBox	center	self	script
 acacia-core	Acacia.Engine	method	OrientedBox	closest_point	self	script
 acacia-core	Acacia.Engine	method	OrientedBox	contains_point	self	script
 acacia-core	Acacia.Engine	method	OrientedBox	corners	self	script
+acacia-core	Acacia.Engine	method	OrientedBox	half_extents	self	script
 acacia-core	Acacia.Engine	method	OrientedBox	new	assoc	script
+acacia-core	Acacia.Engine	method	OrientedBox	rotation	self	script
 acacia-core	Acacia.Engine	method	Plane	from_normal_and_point	assoc	script
 acacia-core	Acacia.Engine	method	Plane	new	assoc	script
 acacia-core	Acacia.Engine	method	Plane	normalized	self	script
@@ -3526,20 +3641,26 @@ acacia-core	Acacia.Engine	method	Plane	signed_distance	self	script
 acacia-core	Acacia.Engine	method	PlaybackHandle	is_valid	self	script
 acacia-core	Acacia.Engine	method	PlaybackOwner	value	self	script
 acacia-core	Acacia.Engine	method	PlaybackResult	is_terminal	self	script
-acacia-core	Acacia.Engine	method	Random	inside_unit_circle	self	script
-acacia-core	Acacia.Engine	method	Random	inside_unit_sphere	self	script
-acacia-core	Acacia.Engine	method	Random	new	assoc	script
-acacia-core	Acacia.Engine	method	Random	next_u32	self	script
-acacia-core	Acacia.Engine	method	Random	next_u64	self	script
-acacia-core	Acacia.Engine	method	Random	on_unit_circle	self	script
-acacia-core	Acacia.Engine	method	Random	on_unit_sphere	self	script
-acacia-core	Acacia.Engine	method	Random	range	self	script
-acacia-core	Acacia.Engine	method	Random	range_int	self	script
-acacia-core	Acacia.Engine	method	Random	rotation	self	script
-acacia-core	Acacia.Engine	method	Random	set_state	self	script
-acacia-core	Acacia.Engine	method	Random	state	self	script
-acacia-core	Acacia.Engine	method	Random	value	self	script
+acacia-core	Acacia.Engine	method	Quaternion	conjugate	self	script
+acacia-core	Acacia.Engine	method	Quaternion	create_from_axis_angle	assoc	script
+acacia-core	Acacia.Engine	method	Quaternion	create_from_rotation_matrix	assoc	script
+acacia-core	Acacia.Engine	method	Quaternion	create_from_yaw_pitch_roll	assoc	script
+acacia-core	Acacia.Engine	method	Quaternion	dot	self	script
+acacia-core	Acacia.Engine	method	Quaternion	from_array	assoc	script
+acacia-core	Acacia.Engine	method	Quaternion	inverse	self	script
+acacia-core	Acacia.Engine	method	Quaternion	is_finite	self	script
+acacia-core	Acacia.Engine	method	Quaternion	is_identity	self	script
+acacia-core	Acacia.Engine	method	Quaternion	length	self	script
+acacia-core	Acacia.Engine	method	Quaternion	length_squared	self	script
+acacia-core	Acacia.Engine	method	Quaternion	lerp	self	script
+acacia-core	Acacia.Engine	method	Quaternion	new	assoc	script
+acacia-core	Acacia.Engine	method	Quaternion	normalize	self	script
+acacia-core	Acacia.Engine	method	Quaternion	slerp	self	script
+acacia-core	Acacia.Engine	method	Quaternion	to_array	self	script
+acacia-core	Acacia.Engine	method	RangeInt	end	self	script
+acacia-core	Acacia.Engine	method	RangeInt	new	assoc	script
 acacia-core	Acacia.Engine	method	Ray	closest_point	self	script
+acacia-core	Acacia.Engine	method	Ray	direction	self	script
 acacia-core	Acacia.Engine	method	Ray	get_point	self	script
 acacia-core	Acacia.Engine	method	Ray	intersect_aabb	self|fallible	script
 acacia-core	Acacia.Engine	method	Ray	intersect_oriented_box	self|fallible	script
@@ -3547,12 +3668,17 @@ acacia-core	Acacia.Engine	method	Ray	intersect_plane	self|fallible	script
 acacia-core	Acacia.Engine	method	Ray	intersect_sphere	self|fallible	script
 acacia-core	Acacia.Engine	method	Ray	intersect_triangle	self|fallible	script
 acacia-core	Acacia.Engine	method	Ray	new	assoc	script
+acacia-core	Acacia.Engine	method	Ray	origin	self	script
+acacia-core	Acacia.Engine	method	Ray	try_new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	Ray2D	closest_point	self	script
+acacia-core	Acacia.Engine	method	Ray2D	direction	self	script
 acacia-core	Acacia.Engine	method	Ray2D	get_point	self	script
 acacia-core	Acacia.Engine	method	Ray2D	intersect_circle	self|fallible	script
 acacia-core	Acacia.Engine	method	Ray2D	intersect_rect	self|fallible	script
 acacia-core	Acacia.Engine	method	Ray2D	intersect_segment	self|fallible	script
 acacia-core	Acacia.Engine	method	Ray2D	new	assoc	script
+acacia-core	Acacia.Engine	method	Ray2D	origin	self	script
+acacia-core	Acacia.Engine	method	Ray2D	try_new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	Rect	area	self	script
 acacia-core	Acacia.Engine	method	Rect	center	self	script
 acacia-core	Acacia.Engine	method	Rect	closest_point	self	script
@@ -3562,6 +3688,7 @@ acacia-core	Acacia.Engine	method	Rect	from_center_half_extents	assoc	script
 acacia-core	Acacia.Engine	method	Rect	from_center_size	assoc	script
 acacia-core	Acacia.Engine	method	Rect	from_min_max	assoc	script
 acacia-core	Acacia.Engine	method	Rect	half_extents	self	script
+acacia-core	Acacia.Engine	method	Rect	height	self	script
 acacia-core	Acacia.Engine	method	Rect	intersects	self	script
 acacia-core	Acacia.Engine	method	Rect	intersects_circle	self	script
 acacia-core	Acacia.Engine	method	Rect	intersects_open	self	script
@@ -3573,11 +3700,14 @@ acacia-core	Acacia.Engine	method	Rect	new	assoc	script
 acacia-core	Acacia.Engine	method	Rect	position	self	script
 acacia-core	Acacia.Engine	method	Rect	size	self	script
 acacia-core	Acacia.Engine	method	Rect	union	self	script
+acacia-core	Acacia.Engine	method	Rect	width	self	script
+acacia-core	Acacia.Engine	method	Rect	x	self	script
+acacia-core	Acacia.Engine	method	Rect	y	self	script
 acacia-core	Acacia.Engine	method	RectInt	cell_count	self	script
 acacia-core	Acacia.Engine	method	RectInt	cells	self	script
 acacia-core	Acacia.Engine	method	RectInt	contains	self	script
 acacia-core	Acacia.Engine	method	RectInt	encapsulate	self|fallible	script
-acacia-core	Acacia.Engine	method	RectInt	from_min_max	assoc|fallible	script
+acacia-core	Acacia.Engine	method	RectInt	from_min_max	assoc	script
 acacia-core	Acacia.Engine	method	RectInt	index_of	self|fallible	script
 acacia-core	Acacia.Engine	method	RectInt	intersect	self	script
 acacia-core	Acacia.Engine	method	RectInt	is_empty	self	script
@@ -3586,6 +3716,7 @@ acacia-core	Acacia.Engine	method	RectInt	min	self	script
 acacia-core	Acacia.Engine	method	RectInt	new	assoc	script
 acacia-core	Acacia.Engine	method	RectInt	position	self	script
 acacia-core	Acacia.Engine	method	RectInt	size	self	script
+acacia-core	Acacia.Engine	method	RectInt	try_from_min_max	assoc|fallible	script
 acacia-core	Acacia.Engine	method	RectInt	try_new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	SaveMetadata	to_pairs	self|fallible	script
 acacia-core	Acacia.Engine	method	SaveReadResult	found	assoc	script
@@ -3601,6 +3732,19 @@ acacia-core	Acacia.Engine	method	SaveThumbnail	height	self	script
 acacia-core	Acacia.Engine	method	SaveThumbnail	new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	SaveThumbnail	pixels	self	script
 acacia-core	Acacia.Engine	method	SaveThumbnail	width	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	inside_unit_circle	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	inside_unit_sphere	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	new	assoc	script
+acacia-core	Acacia.Engine	method	SeededRandom	next_u32	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	next_u64	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	on_unit_circle	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	on_unit_sphere	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	range	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	range_int	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	rotation	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	set_state	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	state	self	script
+acacia-core	Acacia.Engine	method	SeededRandom	value	self	script
 acacia-core	Acacia.Engine	method	SettingBlock	get	self|fallible	script
 acacia-core	Acacia.Engine	method	SettingBlock	new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	SettingBlock	schema	self	script
@@ -3626,9 +3770,11 @@ acacia-core	Acacia.Engine	method	SkinInfluences	max_per_vertex	self	script
 acacia-core	Acacia.Engine	method	SkinInfluences	new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	SkinInfluences	vertex	self|fallible	script
 acacia-core	Acacia.Engine	method	SkinInfluences	vertex_count	self	script
+acacia-core	Acacia.Engine	method	Sphere	center	self	script
 acacia-core	Acacia.Engine	method	Sphere	closest_point	self	script
 acacia-core	Acacia.Engine	method	Sphere	contains_point	self	script
 acacia-core	Acacia.Engine	method	Sphere	new	assoc	script
+acacia-core	Acacia.Engine	method	Sphere	radius	self	script
 acacia-core	Acacia.Engine	method	Task	is_done	self	script
 acacia-core	Acacia.Engine	method	Task	map	self	script
 acacia-core	Acacia.Engine	method	Task	ready	assoc	script
@@ -3641,38 +3787,122 @@ acacia-core	Acacia.Engine	method	Triangle	area	self	script
 acacia-core	Acacia.Engine	method	Triangle	closest_point	self	script
 acacia-core	Acacia.Engine	method	Triangle	new	assoc	script
 acacia-core	Acacia.Engine	method	Triangle	normal	self	script
-acacia-core	Acacia.Engine	struct	Aabb3D		pub_fields=min,max	script
+acacia-core	Acacia.Engine	method	Vector2	abs	self	script
+acacia-core	Acacia.Engine	method	Vector2	clamp	self	script
+acacia-core	Acacia.Engine	method	Vector2	cross	self	script
+acacia-core	Acacia.Engine	method	Vector2	distance	self	script
+acacia-core	Acacia.Engine	method	Vector2	distance_squared	self	script
+acacia-core	Acacia.Engine	method	Vector2	dot	self	script
+acacia-core	Acacia.Engine	method	Vector2	from_array	assoc	script
+acacia-core	Acacia.Engine	method	Vector2	is_finite	self	script
+acacia-core	Acacia.Engine	method	Vector2	length	self	script
+acacia-core	Acacia.Engine	method	Vector2	length_squared	self	script
+acacia-core	Acacia.Engine	method	Vector2	lerp	self	script
+acacia-core	Acacia.Engine	method	Vector2	max	self	script
+acacia-core	Acacia.Engine	method	Vector2	min	self	script
+acacia-core	Acacia.Engine	method	Vector2	new	assoc	script
+acacia-core	Acacia.Engine	method	Vector2	normalize	self	script
+acacia-core	Acacia.Engine	method	Vector2	reflect	self	script
+acacia-core	Acacia.Engine	method	Vector2	splat	assoc	script
+acacia-core	Acacia.Engine	method	Vector2	square_root	self	script
+acacia-core	Acacia.Engine	method	Vector2	to_array	self	script
+acacia-core	Acacia.Engine	method	Vector2	transform	self	script
+acacia-core	Acacia.Engine	method	Vector2	transform_normal	self	script
+acacia-core	Acacia.Engine	method	Vector2Int	floor_to_int	assoc	script
+acacia-core	Acacia.Engine	method	Vector2Int	from_array	assoc	script
+acacia-core	Acacia.Engine	method	Vector2Int	max	self	script
+acacia-core	Acacia.Engine	method	Vector2Int	min	self	script
+acacia-core	Acacia.Engine	method	Vector2Int	new	assoc	script
+acacia-core	Acacia.Engine	method	Vector2Int	to_array	self	script
+acacia-core	Acacia.Engine	method	Vector2Int	to_vector2	self	script
+acacia-core	Acacia.Engine	method	Vector3	abs	self	script
+acacia-core	Acacia.Engine	method	Vector3	as_vector2	self	script
+acacia-core	Acacia.Engine	method	Vector3	clamp	self	script
+acacia-core	Acacia.Engine	method	Vector3	cross	self	script
+acacia-core	Acacia.Engine	method	Vector3	distance	self	script
+acacia-core	Acacia.Engine	method	Vector3	distance_squared	self	script
+acacia-core	Acacia.Engine	method	Vector3	dot	self	script
+acacia-core	Acacia.Engine	method	Vector3	from_array	assoc	script
+acacia-core	Acacia.Engine	method	Vector3	from_xy	assoc	script
+acacia-core	Acacia.Engine	method	Vector3	is_finite	self	script
+acacia-core	Acacia.Engine	method	Vector3	length	self	script
+acacia-core	Acacia.Engine	method	Vector3	length_squared	self	script
+acacia-core	Acacia.Engine	method	Vector3	lerp	self	script
+acacia-core	Acacia.Engine	method	Vector3	max	self	script
+acacia-core	Acacia.Engine	method	Vector3	min	self	script
+acacia-core	Acacia.Engine	method	Vector3	new	assoc	script
+acacia-core	Acacia.Engine	method	Vector3	normalize	self	script
+acacia-core	Acacia.Engine	method	Vector3	reflect	self	script
+acacia-core	Acacia.Engine	method	Vector3	splat	assoc	script
+acacia-core	Acacia.Engine	method	Vector3	square_root	self	script
+acacia-core	Acacia.Engine	method	Vector3	to_array	self	script
+acacia-core	Acacia.Engine	method	Vector3	transform	self	script
+acacia-core	Acacia.Engine	method	Vector3	transform_by_quaternion	self	script
+acacia-core	Acacia.Engine	method	Vector3	transform_normal	self	script
+acacia-core	Acacia.Engine	method	Vector3Int	floor_to_int	assoc	script
+acacia-core	Acacia.Engine	method	Vector3Int	from_array	assoc	script
+acacia-core	Acacia.Engine	method	Vector3Int	max	self	script
+acacia-core	Acacia.Engine	method	Vector3Int	min	self	script
+acacia-core	Acacia.Engine	method	Vector3Int	new	assoc	script
+acacia-core	Acacia.Engine	method	Vector3Int	to_array	self	script
+acacia-core	Acacia.Engine	method	Vector3Int	to_vector3	self	script
+acacia-core	Acacia.Engine	method	Vector4	abs	self	script
+acacia-core	Acacia.Engine	method	Vector4	as_vector3	self	script
+acacia-core	Acacia.Engine	method	Vector4	clamp	self	script
+acacia-core	Acacia.Engine	method	Vector4	distance	self	script
+acacia-core	Acacia.Engine	method	Vector4	distance_squared	self	script
+acacia-core	Acacia.Engine	method	Vector4	dot	self	script
+acacia-core	Acacia.Engine	method	Vector4	from_array	assoc	script
+acacia-core	Acacia.Engine	method	Vector4	from_xyz	assoc	script
+acacia-core	Acacia.Engine	method	Vector4	is_finite	self	script
+acacia-core	Acacia.Engine	method	Vector4	length	self	script
+acacia-core	Acacia.Engine	method	Vector4	length_squared	self	script
+acacia-core	Acacia.Engine	method	Vector4	lerp	self	script
+acacia-core	Acacia.Engine	method	Vector4	max	self	script
+acacia-core	Acacia.Engine	method	Vector4	min	self	script
+acacia-core	Acacia.Engine	method	Vector4	new	assoc	script
+acacia-core	Acacia.Engine	method	Vector4	normalize	self	script
+acacia-core	Acacia.Engine	method	Vector4	splat	assoc	script
+acacia-core	Acacia.Engine	method	Vector4	square_root	self	script
+acacia-core	Acacia.Engine	method	Vector4	to_array	self	script
+acacia-core	Acacia.Engine	struct	Aabb3D			script
 acacia-core	Acacia.Engine	struct	AssetId			script
 acacia-core	Acacia.Engine	struct	AssetRef			script
 acacia-core	Acacia.Engine	struct	AutoSaveConfig		pub_fields=slot,interval_seconds,data_factory,metadata_factory,on_started,on_completed,on_failed	script
+acacia-core	Acacia.Engine	struct	BVec2		pub_fields=x,y	script
+acacia-core	Acacia.Engine	struct	BVec3		pub_fields=x,y,z	script
 acacia-core	Acacia.Engine	struct	BoundsInt			script
-acacia-core	Acacia.Engine	struct	Capsule		pub_fields=start,end,radius	script
-acacia-core	Acacia.Engine	struct	Circle		pub_fields=center,radius	script
+acacia-core	Acacia.Engine	struct	Capsule			script
+acacia-core	Acacia.Engine	struct	Circle			script
 acacia-core	Acacia.Engine	struct	ClockId			script
-acacia-core	Acacia.Engine	struct	Color		pub_fields=r,g,b,a	script
+acacia-core	Acacia.Engine	struct	Color			script
 acacia-core	Acacia.Engine	struct	Color32		pub_fields=r,g,b,a	script
 acacia-core	Acacia.Engine	struct	Entity			script
-acacia-core	Acacia.Engine	struct	Frustum		pub_fields=planes	script
+acacia-core	Acacia.Engine	struct	Frustum			script
 acacia-core	Acacia.Engine	struct	Geometry2D			script
 acacia-core	Acacia.Engine	struct	Geometry3D			script
+acacia-core	Acacia.Engine	struct	Matrix3x2		pub_fields=m11,m12,m21,m22,m31,m32	script
+acacia-core	Acacia.Engine	struct	Matrix4x4		pub_fields=m11,m12,m13,m14,m21,m22,m23,m24,m31,m32,m33,m34,m41,m42,m43,m44	script
 acacia-core	Acacia.Engine	struct	NodePose2D		pub_fields=position,rotation,scale	script
 acacia-core	Acacia.Engine	struct	NodePose3D		pub_fields=position,rotation,scale	script
 acacia-core	Acacia.Engine	struct	Noise			script
-acacia-core	Acacia.Engine	struct	OrientedBox		pub_fields=center,half_extents,rotation	script
+acacia-core	Acacia.Engine	struct	OrientedBox			script
 acacia-core	Acacia.Engine	struct	Plane		pub_fields=normal,d	script
 acacia-core	Acacia.Engine	struct	PlaybackHandle			script
 acacia-core	Acacia.Engine	struct	PlaybackOwner			script
 acacia-core	Acacia.Engine	struct	PlaybackStatus		pub_fields=result,contribution	script
-acacia-core	Acacia.Engine	struct	Random			script
-acacia-core	Acacia.Engine	struct	Ray		pub_fields=origin,direction	script
-acacia-core	Acacia.Engine	struct	Ray2D		pub_fields=origin,direction	script
-acacia-core	Acacia.Engine	struct	Rect		pub_fields=x,y,width,height	script
+acacia-core	Acacia.Engine	struct	Quaternion		pub_fields=x,y,z,w	script
+acacia-core	Acacia.Engine	struct	RangeInt		pub_fields=start,length	script
+acacia-core	Acacia.Engine	struct	Ray			script
+acacia-core	Acacia.Engine	struct	Ray2D			script
+acacia-core	Acacia.Engine	struct	Rect			script
 acacia-core	Acacia.Engine	struct	RectInt			script
 acacia-core	Acacia.Engine	struct	SaveMetadata		pub_fields=custom,playtime_seconds,thumbnail	script
 acacia-core	Acacia.Engine	struct	SaveReadResult		pub_fields=exists,data,data_version	script
 acacia-core	Acacia.Engine	struct	SaveSlotInfo		pub_fields=name,data_version,timestamp,playtime_seconds,thumbnail,custom_metadata	script
 acacia-core	Acacia.Engine	struct	SaveStorageStatus		pub_fields=availability,detail	script
 acacia-core	Acacia.Engine	struct	SaveThumbnail			script
+acacia-core	Acacia.Engine	struct	SeededRandom			script
 acacia-core	Acacia.Engine	struct	SettingBlock			script
 acacia-core	Acacia.Engine	struct	SettingEnumValue		pub_fields=name,value	script
 acacia-core	Acacia.Engine	struct	SettingError		pub_fields=code,message,type_name,field	script
@@ -3682,10 +3912,15 @@ acacia-core	Acacia.Engine	struct	SettingRange		pub_fields=min,max	script
 acacia-core	Acacia.Engine	struct	SettingSchema		pub_fields=type_name,fields	script
 acacia-core	Acacia.Engine	struct	SkinInfluence		pub_fields=joint,weight	script
 acacia-core	Acacia.Engine	struct	SkinInfluences			script
-acacia-core	Acacia.Engine	struct	Sphere		pub_fields=center,radius	script
+acacia-core	Acacia.Engine	struct	Sphere			script
 acacia-core	Acacia.Engine	struct	Task			script
 acacia-core	Acacia.Engine	struct	TextureRef			script
 acacia-core	Acacia.Engine	struct	Triangle		pub_fields=a,b,c	script
+acacia-core	Acacia.Engine	struct	Vector2		pub_fields=x,y	script
+acacia-core	Acacia.Engine	struct	Vector2Int		pub_fields=x,y	script
+acacia-core	Acacia.Engine	struct	Vector3		pub_fields=x,y,z	script
+acacia-core	Acacia.Engine	struct	Vector3Int		pub_fields=x,y,z	script
+acacia-core	Acacia.Engine	struct	Vector4		pub_fields=x,y,z,w	script
 acacia-core	Acacia.Engine	trait	Asset			script
 acacia-core	Acacia.Engine	trait	Resource			script
 acacia-core	Acacia.Engine	type_alias	SaveTask		alias_of=acacia-core::Task|alias_kind=struct	script
@@ -3994,7 +4229,6 @@ acacia-ecs	Acacia.Engine	method	Tags	has_tag_or_descendant	self	script
 acacia-ecs	Acacia.Engine	method	Tags	insert	self	script
 acacia-ecs	Acacia.Engine	method	Tags	iter	self	script
 acacia-ecs	Acacia.Engine	method	Tags	remove	self	script
-acacia-ecs	Acacia.Engine	method	Transform2D	affine	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	identity	assoc	script
 acacia-ecs	Acacia.Engine	method	Transform2D	local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	local_rotation	self	script
@@ -4011,6 +4245,7 @@ acacia-ecs	Acacia.Engine	method	Transform2D	set_world_pose	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	set_world_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	set_world_rotation	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	set_world_scale	self	script
+acacia-ecs	Acacia.Engine	method	Transform2D	to_matrix	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	to_world	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	with_local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	with_local_rotation	self	script
@@ -4035,7 +4270,6 @@ acacia-ecs	Acacia.Engine	method	Transform3D	to_world	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	with_local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	with_local_rotation	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	with_local_scale	self	script
-acacia-ecs	Acacia.Engine	method	WorldTransform2D	affine	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	combined_with_local	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	identity	assoc	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	inverse_transform_direction	self	script
@@ -4044,6 +4278,7 @@ acacia-ecs	Acacia.Engine	method	WorldTransform2D	position	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	right	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	rotation	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	scale	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform2D	to_matrix	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	transform_direction	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	transform_point	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	up	self	script
@@ -9799,7 +10034,7 @@ acacia-tilemap3d	Acacia.Engine	method	CellOrientation	rotate_x	self	script
 acacia-tilemap3d	Acacia.Engine	method	CellOrientation	rotate_y	self	script
 acacia-tilemap3d	Acacia.Engine	method	CellOrientation	rotate_z	self	script
 acacia-tilemap3d	Acacia.Engine	method	CellOrientation	rows	self	script
-acacia-tilemap3d	Acacia.Engine	method	CellOrientation	to_mat3	self	script
+acacia-tilemap3d	Acacia.Engine	method	CellOrientation	to_matrix	self	script
 acacia-tilemap3d	Acacia.Engine	method	CellOrientation	to_quat	self	script
 acacia-tilemap3d	Acacia.Engine	method	CellOrientation	up	self	script
 acacia-tilemap3d	Acacia.Engine	method	TileCell3D	is_empty	self	script
@@ -9884,15 +10119,11 @@ acacia-tilemap3d	Acacia.Engine	variant	TilemapCellLayout	Square	unit	script
 acacia-tilemap3d	Acacia.Engine	variant_field	TilemapBoundsError3D::Allocation	area		script
 acacia-tilemap3d	Acacia.Engine	variant_field	TilemapBoundsError3D::Overflow	bounds		script
 acacia-tilemap3d	Acacia.Engine	variant_field	TilemapBoundsError3D::Overflow	cell		script
-acacia-tree	Acacia.Engine	field	RangeInt	length		script
-acacia-tree	Acacia.Engine	field	RangeInt	start		script
-acacia-tree	Acacia.Engine	method	RangeInt	new	assoc	script
 acacia-tree	Acacia.Engine	method	SerializationCallbacks	on_after_load	trait	script
 acacia-tree	Acacia.Engine	method	SerializationCallbacks	on_before_save	trait	script
 acacia-tree	Acacia.Engine	method	StoredFields	names	self	script
 acacia-tree	Acacia.Engine	method	StoredFields	try_get	self|fallible	script
 acacia-tree	Acacia.Engine	method	Upgradable	upgrade	trait	script
-acacia-tree	Acacia.Engine	struct	RangeInt		pub_fields=start,length	script
 acacia-tree	Acacia.Engine	struct	StoredFields			script
 acacia-tree	Acacia.Engine	trait	SerializationCallbacks			script
 acacia-tree	Acacia.Engine	trait	Upgradable			script
@@ -11873,16 +12104,3 @@ acacia-zone	Acacia.Engine	variant_field	ZoneShape3D::ConvexHull	points		script
 acacia-zone	Acacia.Engine	variant_field	ZoneShape3D::Cylinder	half_height		script
 acacia-zone	Acacia.Engine	variant_field	ZoneShape3D::Cylinder	radius		script
 acacia-zone	Acacia.Engine	variant_field	ZoneShape3D::Sphere	radius		script
-glam	Acacia.Engine	struct	Affine2			script
-glam	Acacia.Engine	struct	Affine3A			script
-glam	Acacia.Engine	struct	BVec2			script
-glam	Acacia.Engine	struct	BVec3			script
-glam	Acacia.Engine	struct	IVec2			script
-glam	Acacia.Engine	struct	IVec3			script
-glam	Acacia.Engine	struct	Mat3			script
-glam	Acacia.Engine	struct	Mat4			script
-glam	Acacia.Engine	struct	Quat			script
-glam	Acacia.Engine	struct	UVec2			script
-glam	Acacia.Engine	struct	Vec2			script
-glam	Acacia.Engine	struct	Vec3			script
-glam	Acacia.Engine	struct	Vec4			script

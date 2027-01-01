@@ -420,34 +420,6 @@ public sealed class TwinPairingRuleTests
     }
 
     [Fact]
-    public async Task MathematicsTypesPairWithTypeOnlyGlamEntries()
-    {
-        ImmutableArray<Diagnostic> diags = await RunAsync(
-            Tsv("glam\tAcacia.Engine\tstruct\tBVec2\t\t\tscript", "glam\tAcacia.Engine\tstruct\tBVec3\t\t\tscript"),
-            """
-            namespace Acacia.Engine.Mathematics
-            {
-                public readonly struct BVec2
-                {
-                    public bool X { get; }
-                    public bool Y { get; }
-                    public BVec2(bool x, bool y) { X = x; Y = y; }
-                }
-            }
-            namespace Acacia.Engine.Other
-            {
-                public readonly struct BVec3 { }
-            }
-            """
-        );
-
-        Assert.DoesNotContain(diags, d => d.GetMessage().Contains("BVec2"));
-        Diagnostic only = Assert.Single(diags);
-        Assert.Equal("ACAAPI010", only.Id);
-        Assert.Contains("BVec3", only.GetMessage());
-    }
-
-    [Fact]
     public async Task ImplicitParameterlessConstructorPairsWithNewForObjectInitializerAndEmptyDataTypes()
     {
         ImmutableArray<Diagnostic> diags = await RunAsync(
@@ -628,27 +600,22 @@ public sealed class TwinPairingRuleTests
     }
 
     [Fact]
-    public async Task UnmatchedGlamTypesDoNotEmitMissingCSharpTwin()
+    public async Task MathsTypesPairWithTheSystemNumericsTypeOfTheirName()
     {
         ImmutableArray<Diagnostic> diags = await RunAsync(
             Tsv(
-                "glam\tAcacia.Engine\tstruct\tBVec2\t\t\tscript",
-                "glam\tAcacia.Engine\tstruct\tVec3\t\t\tscript",
-                "glam\tAcacia.Engine\tstruct\tQuat\t\t\tscript"
+                "acacia-core\tAcacia.Engine\tstruct\tVector3\t\tpub_fields=x,y,z\tscript",
+                "acacia-core\tAcacia.Engine\tmethod\tVector3\tnormalized\tself\tscript",
+                "acacia-core\tAcacia.Engine\tstruct\tVector5\t\t\tscript",
+                "acacia-mesh\tAcacia.Engine\tstruct\tQuaternion\t\t\tscript"
             ),
-            """
-            namespace Acacia.Engine.Mathematics
-            {
-                public readonly struct BVec2
-                {
-                    public bool X { get; }
-                    public bool Y { get; }
-                }
-            }
-            """
+            "namespace Acacia.Engine.Mathematics;"
         );
 
-        Assert.Empty(diags);
+        Assert.Equal(2, diags.Length);
+        Assert.All(diags, d => Assert.Equal("ACAAPI008", d.Id));
+        Assert.Contains(diags, d => d.GetMessage().Contains("Vector5"));
+        Assert.Contains(diags, d => d.GetMessage().Contains("Quaternion"));
     }
 
     [Fact]

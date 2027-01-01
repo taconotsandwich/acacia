@@ -74,8 +74,7 @@ pub mod __private {
 
 /// `Acacia.Engine.Mathematics`: the vectors, quaternion and matrices, the
 /// scalar helpers, bounds, shapes, rays and their intersection tests, colors,
-/// [`SeededRandom`] and [`Noise`]; and the glam types a script signature
-/// names.
+/// [`SeededRandom`] and [`Noise`].
 pub mod mathematics {
     pub use acacia_core::script::{
         Aabb3D, BVec2, BVec3, BoundsInt, Capsule, Circle, Color, Color32, Frustum, Geometry2D, Geometry3D, Matrix3x2,
@@ -84,7 +83,6 @@ pub mod mathematics {
         lerp_angle, lerp_unclamped, move_towards, move_towards_angle, ping_pong, remap, repeat, smooth_damp,
         smooth_step,
     };
-    pub use glam::{Affine2, Affine3A, EulerRot, IVec2, IVec3, Mat3, Mat4, Quat, UVec2, Vec2, Vec3, Vec4};
 }
 
 /// `Acacia.Engine.Animation`: the playback handles, graph parameter and slot

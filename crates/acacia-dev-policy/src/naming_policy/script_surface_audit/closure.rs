@@ -1,5 +1,5 @@
 //! Rule 4 (`rust.script-closure`): every type mentioned by a script item must
-//! itself be a script item or come from `std`, `core`, `alloc`, `glam`, or
+//! itself be a script item or come from `std`, `core`, `alloc` or
 //! `uuid`, with a seal trait in `<crate>::engine` used as a supertrait or a
 //! bound, `Self` projections, and `bitflags::iter::*` iterator types as
 //! explicit exceptions.
@@ -10,7 +10,7 @@ use syn::visit::{self, Visit};
 use syn::{Path as SynPath, Type, WhereClause};
 
 use super::super::Violation;
-use super::super::rust_public_api::glam_types::{impl_self_type_ident, inherent_impl_type_ident};
+use super::super::rust_public_api::impl_headers::{impl_self_type_ident, inherent_impl_type_ident};
 use super::super::rust_public_api::{
     find_single_colon, find_top_level_paren, is_excluded_type, is_script_decl_path, is_script_module_path,
     is_trait_impl_header, last_ident, last_type_ident, split_fn_signature, split_owner_and_member, split_path_segments,
@@ -18,11 +18,11 @@ use super::super::rust_public_api::{
 };
 use super::{CrateScriptApi, RULE_CLOSURE, impl_trait_path_head, is_type_like_ident};
 
-const ALLOWED_EXTERNAL_CRATES: &[&str] = &["std", "core", "alloc", "glam", "uuid"];
+const ALLOWED_EXTERNAL_CRATES: &[&str] = &["std", "core", "alloc", "uuid"];
 
 /// Rule 4: check that every type mentioned in a script item's signatures,
 /// public fields, `Deref` targets, trait bounds, and associated types is
-/// itself a script item or comes from `std`, `core`, `alloc`, `glam`, or
+/// itself a script item or comes from `std`, `core`, `alloc` or
 /// `uuid`. The sole exception is a seal trait in `<crate>::engine` named as a
 /// bound: a supertrait, a generic or `impl` bound, a where-clause bound, or an
 /// associated type bound. Games can name neither the seal nor `engine`.
@@ -484,7 +484,7 @@ fn check_fragment_types(
                 rule: RULE_CLOSURE,
                 location: package.to_owned(),
                 subject: subject.to_owned(),
-                message: format!("{context_label} mentions non-script type `{path}` outside std/core/alloc/glam/uuid"),
+                message: format!("{context_label} mentions non-script type `{path}` outside std/core/alloc/uuid"),
             });
         }
     }

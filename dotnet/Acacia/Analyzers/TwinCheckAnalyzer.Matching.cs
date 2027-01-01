@@ -863,13 +863,7 @@ namespace Acacia.Analyzers
         {
             if (catalog.TypesByName.TryGetValue(csType.Name, out RustApiCatalog.RustTypeInfo? direct))
             {
-                if (
-                    !string.Equals(direct.CrateName, "glam", StringComparison.Ordinal)
-                    || IsMathematicsGlamTwin(csType, direct)
-                )
-                {
-                    return direct;
-                }
+                return direct;
             }
 
             // Asset handle rule: <Name>Asset <-> <Name>.

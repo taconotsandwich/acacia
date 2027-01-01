@@ -12,10 +12,9 @@ use super::script_module;
 use super::type_alias;
 
 /// Checked-in Rust public API list consumed by `Acacia.Analyzers`.
-pub mod glam_types;
+pub mod impl_headers;
 mod parser;
 
-use glam_types::{collect_mentioned_glam_types, glam_type_entries};
 use parser::PublicApiParser;
 
 pub const RUST_PUBLIC_API_PATH: &str = ".config/rust-public-api.tsv";
@@ -105,8 +104,6 @@ pub fn generate_tsv(root: &Path) -> Result<String, String> {
     let target_dir = root.join("target/acacia-dev/public-api");
     let mut entries = BTreeSet::new();
     let mut crate_cache: BTreeMap<String, Vec<RustApiEntry>> = BTreeMap::new();
-    let mut raw_cache: BTreeMap<String, String> = BTreeMap::new();
-    let mut mentioned_glam_types = BTreeSet::new();
     let total = script_crates.len();
 
     for (idx, info) in script_crates.iter().enumerate() {
@@ -126,28 +123,19 @@ pub fn generate_tsv(root: &Path) -> Result<String, String> {
             &info.exported_names,
             &attr_catalog,
         );
-        let script_type_names: BTreeSet<String> = script_entries
-            .iter()
-            .filter(|e| !e.type_name.is_empty())
-            .map(|e| e.type_name.split("::").next().unwrap_or(&e.type_name).to_owned())
-            .collect();
-        mentioned_glam_types.extend(collect_mentioned_glam_types(&raw, &script_type_names));
-        raw_cache.insert(info.package.clone(), raw);
         entries.extend(script_entries);
     }
 
     for info in &script_crates {
-        let foreign_glam = expand_foreign_exports(
+        expand_foreign_exports(
             root,
             &target_dir,
             &pins.miri_toolchain,
             &derived_features,
             info,
             &mut crate_cache,
-            &mut raw_cache,
             &mut entries,
         )?;
-        mentioned_glam_types.extend(foreign_glam);
     }
 
     expand_workspace_type_aliases(
@@ -156,14 +144,8 @@ pub fn generate_tsv(root: &Path) -> Result<String, String> {
         &pins.miri_toolchain,
         &derived_features,
         &mut crate_cache,
-        &mut raw_cache,
         &mut entries,
     )?;
-
-    if !mentioned_glam_types.is_empty() {
-        eprintln!("rust-public-api: [glam] {} types", mentioned_glam_types.len());
-        entries.extend(glam_type_entries(&mentioned_glam_types));
-    }
 
     Ok(render_tsv(&pins, &entries))
 }
@@ -178,7 +160,6 @@ pub fn generate_all_public_seed_tsv(root: &Path, packages: &[&str]) -> Result<St
     let target_dir = root.join("target/acacia-dev/public-api");
     let mut entries = BTreeSet::new();
     let mut crate_cache: BTreeMap<String, Vec<RustApiEntry>> = BTreeMap::new();
-    let mut raw_cache: BTreeMap<String, String> = BTreeMap::new();
     let total = packages.len();
 
     for (idx, &package) in packages.iter().enumerate() {
@@ -189,7 +170,6 @@ pub fn generate_all_public_seed_tsv(root: &Path, packages: &[&str]) -> Result<St
         let pub_structs = derive_attributes::collect_pub_struct_field_order(root, package)?;
         let all_crate_entries = parse_public_api_output_with_structs(package, target_assembly, &raw, &pub_structs);
         crate_cache.insert(package.to_owned(), all_crate_entries.clone());
-        raw_cache.insert(package.to_owned(), raw);
         for mut item in all_crate_entries {
             item.is_script_api = true;
             entries.insert(item);
@@ -202,7 +182,6 @@ pub fn generate_all_public_seed_tsv(root: &Path, packages: &[&str]) -> Result<St
         &pins.miri_toolchain,
         &derived_features,
         &mut crate_cache,
-        &mut raw_cache,
         &mut entries,
     )?;
 
@@ -216,7 +195,6 @@ pub fn generate_all_public_seed_tsv(root: &Path, packages: &[&str]) -> Result<St
 /// Adds the members of every script export that another workspace crate
 /// defines, read from that crate's own listing and filed under the exporting
 /// crate, so a thin crate that re-exports a runtime still lists its API.
-#[expect(clippy::too_many_arguments)]
 fn expand_foreign_exports(
     root: &Path,
     target_dir: &Path,
@@ -224,11 +202,9 @@ fn expand_foreign_exports(
     derived_features: &BTreeMap<String, Vec<String>>,
     info: &script_module::ScriptModuleInfo,
     crate_cache: &mut BTreeMap<String, Vec<RustApiEntry>>,
-    raw_cache: &mut BTreeMap<String, String>,
     entries: &mut BTreeSet<RustApiEntry>,
-) -> Result<BTreeSet<String>, String> {
+) -> Result<(), String> {
     let target_assembly = target_assembly_for_crate(&info.package);
-    let mut glam_types = BTreeSet::new();
     for (name, source) in &info.foreign_sources {
         if !root.join("crates").join(source).join("src/lib.rs").is_file() {
             continue;
@@ -241,11 +217,6 @@ fn expand_foreign_exports(
             let parsed =
                 parse_public_api_output_with_structs(source, target_assembly_for_crate(source), &raw, &pub_structs);
             crate_cache.insert(source.clone(), parsed);
-            raw_cache.insert(source.clone(), raw);
-        }
-        let exported_set = BTreeSet::from([name.clone()]);
-        if let Some(raw) = raw_cache.get(source) {
-            glam_types.extend(collect_mentioned_glam_types(raw, &exported_set));
         }
         let variant_prefix = format!("{name}::");
         for member in &crate_cache[source] {
@@ -258,7 +229,7 @@ fn expand_foreign_exports(
             }
         }
     }
-    Ok(glam_types)
+    Ok(())
 }
 
 fn expand_workspace_type_aliases(
@@ -267,7 +238,6 @@ fn expand_workspace_type_aliases(
     toolchain: &str,
     derived_features: &BTreeMap<String, Vec<String>>,
     crate_cache: &mut BTreeMap<String, Vec<RustApiEntry>>,
-    raw_cache: &mut BTreeMap<String, String>,
     entries: &mut BTreeSet<RustApiEntry>,
 ) -> Result<(), String> {
     type_alias::expand_type_aliases_with_provider(entries, |pkg| {
@@ -284,7 +254,6 @@ fn expand_workspace_type_aliases(
         let pub_structs = derive_attributes::collect_pub_struct_field_order(root, pkg)?;
         let parsed = parse_public_api_output_with_structs(pkg, target_assembly, &raw, &pub_structs);
         crate_cache.insert(pkg.to_owned(), parsed.clone());
-        raw_cache.insert(pkg.to_owned(), raw);
         Ok(Some(parsed))
     })
 }

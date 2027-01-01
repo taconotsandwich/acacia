@@ -3,7 +3,7 @@
 //! Covers three rules:
 //! - Closure (`rust.script-closure`, in `closure`): every type mentioned by a
 //!   script item must itself be a script item or come from `std`, `core`,
-//!   `alloc`, `glam`, or `uuid`, with a seal trait in `<crate>::engine`,
+//!   `alloc` or `uuid`, with a seal trait in `<crate>::engine`,
 //!   as a supertrait or as a bound, as the sole exception.
 //! - World type privacy (`rust.script-world-pub-fields`): every `Component` or
 //!   `Resource` exported by `pub mod script` has zero `pub` fields.
@@ -16,7 +16,7 @@ pub mod doc_hidden;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::rust_public_api::glam_types::{split_top_level_for, strip_impl_header_prefix};
+use super::rust_public_api::impl_headers::{split_top_level_for, strip_impl_header_prefix};
 use super::rust_public_api::{
     self, find_single_colon, is_excluded_type, is_trait_impl_header, last_type_ident, split_owner_and_member,
     split_path_segments, strip_fn_prefix, strip_generics, strip_leading_attrs,

@@ -37,9 +37,8 @@ Package: none. Zone: runtime.
 - Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s
   `export_plugin!` and `PluginHost`). Curves
   (`Curve`, `Ease`, `FloatCurve`, ...) and splines (`Spline2D`, ...) are only in `curves`, as C# `Acacia.Engine.Curves`.
-- `mathematics`: the `Acacia.Engine.Mathematics` items of `acacia-core`'s script module and the `glam` types a
-  script signature names; `Uuid` is in `core`. `zones`:
-  `acacia-zone`'s script module, on with `std`, which the crate needs; C# gates Zones on the core.
+- `mathematics`: the `Acacia.Engine.Mathematics` items of `acacia-core`'s script module; `Uuid` is in
+  `core`. `zones`: `acacia-zone`'s script module, on with `std`, which the crate needs; C# gates Zones on the core.
 - Optional modules take the names of their C# namespaces, not of their crates: `networking` is `acacia-net`,
   `tweening` `acacia-tween`, `lighting2d` and `lighting3d` `acacia-light2d` and `acacia-light3d`, `environments`
   `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).
@@ -70,7 +69,7 @@ Package: none. Zone: runtime.
    such as the window backend, is not named here: its defaults would turn on what a project turned off.
 5. `tween_targets` compiles through the facade because tests of `acacia-tween` alone cannot see a missing feature
    forwarding edge.
-6. A module re-exports `script` modules or their items and nothing else, `glam` aside: what
+6. A module re-exports `script` modules or their items and nothing else: what
    a game needs from a crate goes into that crate's `script` module, so the twin check sees it. Past the core tier a
    module is one `Acacia.Engine` namespace, missing twins aside; one fed by several crates or by part of one lists its
    items by name, never by glob, and lists every item of a script module it draws from that no module re-exports
