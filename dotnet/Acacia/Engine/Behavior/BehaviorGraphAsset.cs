@@ -14,20 +14,19 @@ namespace Acacia.Engine.Behavior;
 /// <para>
 /// The asset is pure data: graph topology and leaf references are serializable, while the executable
 /// logic is bound at runtime through a <see cref="LeafTable"/>. Graphs come from the editor; scripts
-/// load them and never build one in code. The asset round-trips to and from a compact binary blob via
-/// <see cref="ToRuntimeBytes"/> / <see cref="FromRuntimeBytes"/>.
+/// load them and never build one in code.
 /// </para>
 /// </remarks>
 [AssetCatalogType("acacia.behavior.behaviorgraph")]
 public sealed class BehaviorGraphAsset : AcaciaDataAsset
 {
     /// <summary>The <c>type</c> value used by runtime behavior graph <c>.acaciadata</c> envelopes.</summary>
-    public const string AcaciaDataTypeName = "acacia.behavior.behaviorgraph";
+    internal const string AcaciaDataTypeName = "acacia.behavior.behaviorgraph";
 
     /// <summary>
     /// The <c>.acaciadata</c> field that stores the base64 encoded <see cref="ToRuntimeBytes"/> payload.
     /// </summary>
-    public const string AcaciaDataRuntimeBytesBase64Field = "runtime_bytes_base64";
+    internal const string AcaciaDataRuntimeBytesBase64Field = "runtime_bytes_base64";
 
     private string? _targetBrain;
     private BehaviorGraphDescriptor? _descriptor;
@@ -35,7 +34,7 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
     private IReadOnlyList<LeafRequirement> _requiredLeaves = Array.Empty<LeafRequirement>();
 
     /// <summary>Initializes an empty asset, which the data-asset loader populates.</summary>
-    public BehaviorGraphAsset() { }
+    internal BehaviorGraphAsset() { }
 
     /// <summary>Initializes a new asset from an in-memory descriptor.</summary>
     /// <param name="descriptor">The graph descriptor the asset carries.</param>
@@ -61,11 +60,11 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
         }
     }
 
-    /// <summary>Gets or sets the brain type name this graph is authored for (informational metadata).</summary>
+    /// <summary>Gets the brain type name this graph is authored for (informational metadata).</summary>
     public string? TargetBrain
     {
         get => _targetBrain;
-        set
+        internal set
         {
             BehaviorGuards.RequireOptionalName(value, nameof(value));
             _targetBrain = value;
