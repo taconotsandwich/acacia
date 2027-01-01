@@ -3,7 +3,8 @@ use acacia_ecs::World;
 
 use super::*;
 use crate::engine::{report_monitors, write_window};
-use crate::{MonitorInfo, PRIMARY_WINDOW_ID, WindowCommands, WindowId, Windows};
+use crate::{MonitorInfo, PRIMARY_WINDOW_ID, WindowCommands, Windows};
+use acacia_core::WindowId;
 
 const ID: WindowId = PRIMARY_WINDOW_ID;
 

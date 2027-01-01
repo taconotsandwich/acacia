@@ -2,6 +2,7 @@
 use std::time::Instant;
 
 use acacia_app::{FrameExecution, Time};
+use acacia_core::WindowId as AcaciaWindowId;
 use acacia_ecs::FixedTimestep;
 use acacia_gpu::TextureStore;
 use acacia_gpu::device::GpuDevice;
@@ -10,8 +11,8 @@ use acacia_render::FrameTarget;
 #[cfg(target_os = "macos")]
 use acacia_window::WindowTheme;
 use acacia_window::{
-    CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands,
-    WindowId as AcaciaWindowId, WindowState, Windows,
+    CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowState,
+    Windows,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
@@ -284,7 +285,7 @@ impl AcaciaApp {
                         && let Some(surface) = self.surfaces.get_mut(&id)
                         && let Err(err) = surface.set_present_mode(&gpu, mode)
                     {
-                        eprintln!("failed to update present mode for window {}: {err}", id.0);
+                        eprintln!("failed to update present mode for window {}: {err}", id.value());
                     }
                     self.update_window_state(id, |state| state.present_mode = mode);
                     self.surface_work.entry(id).or_default().reconfigured();
@@ -366,7 +367,8 @@ impl AcaciaApp {
                                 match winit::window::Icon::from_rgba(image.rgba.to_vec(), image.width, image.height) {
                                     Ok(native_icon) => window.set_window_icon(Some(native_icon)),
                                     Err(error) => {
-                                        tracing::warn!(window = id.0, %error, "failed to create native window icon");
+                                        let window = id.value();
+                                        tracing::warn!(window, %error, "failed to create native window icon");
                                     }
                                 }
                             }
@@ -395,7 +397,7 @@ impl AcaciaApp {
                 if !self.warned_window_icon_unsupported {
                     self.warned_window_icon_unsupported = true;
                     tracing::warn!(
-                        window = id.0,
+                        window = id.value(),
                         %reason,
                         "runtime window icon is not supported on this platform"
                     );
@@ -438,7 +440,7 @@ impl AcaciaApp {
         } else {
             work.surface_gone();
         }
-        tracing::trace!(target: "acacia_winit::frame", window = id.0, ?recovery,
+        tracing::trace!(target: "acacia_winit::frame", window = id.value(), ?recovery,
             retry = work.runnable(), "surface recovered after a failed acquire");
     }
 
@@ -492,7 +494,7 @@ impl AcaciaApp {
         let _ = event_loop;
 
         if let Err(err) = Surface::present(frame) {
-            eprintln!("failed to present surface frame for window {}: {err}", id.0);
+            eprintln!("failed to present surface frame for window {}: {err}", id.value());
         } else {
             self.complete_window_present(id);
         }

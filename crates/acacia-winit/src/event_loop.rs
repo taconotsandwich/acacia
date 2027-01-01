@@ -48,6 +48,7 @@ use std::time::Instant;
 use acacia_app::AppExit;
 use acacia_app::{App, FrameExecution, FrameWork, ShutdownError};
 use acacia_core::Rect;
+use acacia_core::WindowId as AcaciaWindowId;
 use acacia_gpu::surface::Surface;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
@@ -55,7 +56,7 @@ use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_window::WindowClipboardResult;
 #[cfg(target_arch = "wasm32")]
 use acacia_window::WindowEventKind;
-use acacia_window::{WindowCommand, WindowCommands, WindowEvent as AcaciaWindowEvent, WindowId as AcaciaWindowId};
+use acacia_window::{WindowCommand, WindowCommands, WindowEvent as AcaciaWindowEvent};
 #[cfg(feature = "accessibility")]
 use accesskit_winit::Event as AccessKitEvent;
 #[cfg(not(target_arch = "wasm32"))]

@@ -8,7 +8,7 @@ fn raised(world: &World) -> Vec<(u32, VideoEventKind)> {
         .resource::<VideoState>()
         .events
         .iter()
-        .map(|event| (event.generation, event.kind.clone()))
+        .map(|event| (event.generation, event.kind))
         .collect()
 }
 
@@ -129,5 +129,5 @@ fn a_source_that_never_loaded_replaces_nothing() {
     );
     assert!(events
         .iter()
-        .any(|(generation, kind)| *generation == 0 && matches!(kind, VideoEventKind::Error(_))));
+        .any(|(generation, kind)| *generation == 0 && matches!(kind, VideoEventKind::Error)));
 }

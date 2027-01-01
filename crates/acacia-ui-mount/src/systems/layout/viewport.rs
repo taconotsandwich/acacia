@@ -7,13 +7,14 @@
 
 use std::collections::HashMap;
 
+use acacia_core::WindowId;
 use acacia_ecs::World;
 use acacia_gpu::RuntimeRenderTextureRegistry;
 use acacia_render::CameraViewport;
 use acacia_rhi::Handle;
 use acacia_ui_paint::{UIScreenCameraAuthoringPreview, UIScreenCameraAuthoringTarget};
 use acacia_ui_style::{ColorScheme, SafeArea};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, WindowTheme, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState, WindowTheme, Windows};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 use crate::mounted::MountedUIInstance;

@@ -6,13 +6,12 @@
 
 use std::collections::HashMap;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::{ClipId, ClipShape, ClipTree, UIScreenCameraAuthoringPreview};
 use acacia_ui_style::{Display, PointerEvents, PseudoElement, Visibility};
-use acacia_window::WindowId;
 use glam::{Mat4, Vec3, Vec4};
 
 use super::geometry::stacking::{

@@ -8,7 +8,7 @@ pub(super) fn keys(app: &mut App, edges: &[(&str, bool)]) {
 
 /// Send key edges to `window`, routing its menu shortcuts as the host does
 /// before the update that reads them.
-pub(super) fn keys_in(app: &mut App, window: acacia_window::WindowId, edges: &[(&str, bool)]) {
+pub(super) fn keys_in(app: &mut App, window: acacia_core::WindowId, edges: &[(&str, bool)]) {
     let mut frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     for (key, pressed) in edges {

@@ -5,8 +5,9 @@
 //! frame is done, as for the editor's own text fields.
 
 use acacia_app::App;
+use acacia_core::WindowId;
 use acacia_ecs::{Phase, Resource, World};
-use acacia_window::{TextInputClaim, TextInputOwner, WindowId, claim_text_input};
+use acacia_window::{TextInputClaim, TextInputOwner, claim_text_input};
 
 /// The window of the Game View that has the keyboard while the game takes
 /// text, and where the game composes in it.

@@ -180,7 +180,7 @@ fn app_preparation_uses_the_authored_frame_policy() {
 
 /// Focus a window that `Windows` already holds, the way `WindowEvent::Focused`
 /// does, and re-derive the application-level aggregate from it.
-fn set_window_focus(world: &mut World, id: acacia_window::WindowId, focused: bool) {
+fn set_window_focus(world: &mut World, id: acacia_core::WindowId, focused: bool) {
     world
         .resource_mut::<Windows>()
         .get_mut(id)
@@ -197,7 +197,7 @@ fn application_focused(world: &World) -> bool {
 /// application focus resource already derived from them. Windows are born
 /// focused, so the fixture clears both the way the platform does when the app
 /// starts in the background.
-fn world_with_two_windows() -> (World, acacia_window::WindowId, acacia_window::WindowId) {
+fn world_with_two_windows() -> (World, acacia_core::WindowId, acacia_core::WindowId) {
     let mut world = World::new();
     let mut windows = Windows::default();
     windows.insert(WindowState::from_descriptor_for(

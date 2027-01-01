@@ -63,6 +63,7 @@ pub use crate::TextureKind;
 pub use crate::TextureRef;
 pub use crate::TextureWrapMode;
 pub use crate::Triangle;
+pub use crate::WindowId;
 pub use crate::acacia_math::approximately;
 pub use crate::acacia_math::delta_angle;
 pub use crate::acacia_math::inverse_lerp;

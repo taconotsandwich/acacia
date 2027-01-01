@@ -1,11 +1,12 @@
 use super::*;
-use crate::{PRIMARY_WINDOW_ID, PointerButton, WindowClipboardOutcome, WindowEvent, WindowEventKind, WindowId};
+use crate::{PRIMARY_WINDOW_ID, PointerButton, WindowClipboardOutcome, WindowEvent, WindowEventKind};
+use acacia_core::WindowId;
 
 mod feed;
 mod leave_and_wheel;
 mod text_and_clipboard;
 
-const SECONDARY: WindowId = WindowId(1);
+const SECONDARY: WindowId = acacia_core::engine::window_id_from_raw(1);
 const TOUCH: PointerId = PointerId(7);
 
 fn moved(id: WindowId, x: f32, y: f32) -> WindowEvent {

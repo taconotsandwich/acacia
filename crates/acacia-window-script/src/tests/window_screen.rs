@@ -87,7 +87,7 @@ fn a_desktop_window_reads_defined_values_and_its_shape_as_its_orientation() {
         assert_eq!(main.orientation(ctx), Some(ScreenOrientation::LandscapeLeft));
         assert_eq!(main.allowed_orientations(ctx), Some(ScreenOrientations::ALL));
 
-        main.set_size(ctx, glam::UVec2::new(600, 800)).unwrap();
+        main.set_size(ctx, acacia_window::WindowSize::new(600, 800)).unwrap();
         assert_eq!(main.orientation(ctx), Some(ScreenOrientation::Portrait));
     });
 }

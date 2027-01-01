@@ -4,7 +4,7 @@ use crate::{
     WindowState,
 };
 
-const GONE: WindowId = WindowId(9);
+const GONE: WindowId = acacia_core::engine::window_id_from_raw(9);
 
 fn windows() -> Windows {
     Windows::from_primary(WindowState::default())

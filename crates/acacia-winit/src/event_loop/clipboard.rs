@@ -1,7 +1,5 @@
-use acacia_window::{
-    WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult, WindowEventKind,
-    WindowId as AcaciaWindowId,
-};
+use acacia_core::WindowId as AcaciaWindowId;
+use acacia_window::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult, WindowEventKind};
 
 use super::AcaciaApp;
 

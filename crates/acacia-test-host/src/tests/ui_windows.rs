@@ -1,7 +1,8 @@
 use super::*;
+use acacia_core::engine::window_id_from_raw;
 use acacia_input::injection::PendingInput;
 use acacia_test::{TestWindow, UITestItem, WindowTestAction};
-use acacia_window::{WindowId, Windows};
+use acacia_window::Windows;
 use {
     acacia_ui_api::UICollectionId,
     acacia_ui_mount::{UICollectionRecord, UISelectionKey},
@@ -54,10 +55,10 @@ fn two_windows() -> (World, BTreeMap<String, NodeId>) {
         .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .unwrap()
-        .target_window = WindowId(7);
+        .target_window = window_id_from_raw(7);
     let mut windows = Windows::from_primary(world.resource::<WindowState>().clone());
     windows.insert(WindowState {
-        id: WindowId(7),
+        id: window_id_from_raw(7),
         title: "Inspector".into(),
         width: 400,
         height: 400,
@@ -92,7 +93,10 @@ fn same_authored_id_in_two_windows_routes_using_the_destination_scale() {
     )
     .unwrap();
     let frames = world.resource::<WindowInputFrames>();
-    assert_eq!(frames.get(WindowId(7)).unwrap().cursor_position(), Some([48.0, 48.0]));
+    assert_eq!(
+        frames.get(window_id_from_raw(7)).unwrap().cursor_position(),
+        Some([48.0, 48.0])
+    );
     assert!(
         frames
             .get(PRIMARY_WINDOW_ID)
@@ -110,10 +114,10 @@ fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
     window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: false });
     frame(&mut world, &mut pending);
     let frames = world.resource::<WindowInputFrames>();
-    assert!(frames.get(WindowId(7)).unwrap().focus_lost());
+    assert!(frames.get(window_id_from_raw(7)).unwrap().focus_lost());
     assert!(
         !frames
-            .get(WindowId(7))
+            .get(window_id_from_raw(7))
             .unwrap()
             .buttons()
             .contains(acacia_window::PointerButton::Left)
@@ -129,7 +133,11 @@ fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
 #[test]
 fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_another_control() {
     let (mut world, aliases) = two_windows();
-    world.resource_mut::<Windows>().get_mut(WindowId(7)).unwrap().title = "Acacia".into();
+    world
+        .resource_mut::<Windows>()
+        .get_mut(window_id_from_raw(7))
+        .unwrap()
+        .title = "Acacia".into();
     assert!(
         resolve(
             &world,
@@ -243,7 +251,7 @@ fn input_before_and_after_focus_change_keeps_its_order_in_one_frame() {
     .unwrap();
     crate::input::report_frame(&mut world, &pending);
     let frames = world.resource::<WindowInputFrames>();
-    let transitions = frames.get(WindowId(7)).unwrap().key_transitions();
+    let transitions = frames.get(window_id_from_raw(7)).unwrap().key_transitions();
     assert_eq!(
         transitions.iter().map(|key| key.pressed).collect::<Vec<_>>(),
         [true, false, true]

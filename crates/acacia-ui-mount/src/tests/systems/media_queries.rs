@@ -179,7 +179,7 @@ fn each_window_answers_prefers_color_scheme_from_its_own_theme() {
         @media (prefers-color-scheme: dark) { #panel { width: 50px; } }
         </style></head><body><div id="panel"></div></body></html>"#;
     let (mut world, primary_entity) = input_canvas(markup, 400, 400);
-    let second_window = acacia_window::WindowId(7);
+    let second_window = acacia_core::engine::window_id_from_raw(7);
     let doc = crate::test_support::document(markup);
     let mut config = UICanvasBuildConfig::from_state(world.resource::<UIDocumentStore>().get(primary_entity).unwrap());
     config.target_window = second_window;

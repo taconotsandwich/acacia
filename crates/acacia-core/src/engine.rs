@@ -7,7 +7,7 @@
 use crate::playback::{PlaybackOwner, PlaybackStop};
 use crate::{
     Asset, AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, ShadowCastingMode, Task, TaskHandle,
-    TextureKind, TextureRef, TextureWrapMode,
+    TextureKind, TextureRef, TextureWrapMode, WindowId,
 };
 
 /// Half-depth around the z = 0 plane covered by 2D orthographic views, so
@@ -143,6 +143,13 @@ pub const fn asset_id_as_bytes(id: &AssetId) -> &[u8; 16] {
 #[inline]
 pub const fn asset_state_from_u8(value: u8) -> AssetState {
     AssetState::from_u8(value)
+}
+
+/// The [`WindowId`] whose number is `raw`, as the window list gives one out
+/// and the C ABI and saved canvases carry it.
+#[must_use]
+pub const fn window_id_from_raw(raw: u64) -> WindowId {
+    WindowId::from_raw(raw)
 }
 
 /// Encode a [`CursorLockMode`] to its raw `u8` ABI value.

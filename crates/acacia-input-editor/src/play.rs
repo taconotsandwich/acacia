@@ -102,7 +102,7 @@ impl PlaySessionExtension for Input {
 }
 
 /// The window whose pointer a session's scripts shape.
-const GAME_WINDOW: u64 = acacia_window::PRIMARY_WINDOW_ID.0;
+const GAME_WINDOW: u64 = acacia_window::PRIMARY_WINDOW_ID.value();
 
 /// Drop a script's request that hides the pointer. It stands until it is
 /// dropped, so the input system would hide the freed cursor again. Any other

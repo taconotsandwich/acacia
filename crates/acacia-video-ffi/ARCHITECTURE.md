@@ -1,17 +1,16 @@
 # acacia-video-ffi
 
 The C ABI that C# scripts use for video: `extern "C"` exports that read
-and drive the `<video>` surfaces of `acacia-video` through a surface
-token.
+and drive the `<video>` surfaces of `acacia-video` through the value of a
+`VideoSurface`.
 
 Package: `acacia-video`. Zone: runtime.
 
 ## Responsibilities
 
 - Exports the element-to-surface lookup, the one-instant snapshot read,
-  transport, audio routing and source overrides. Every command goes
-  through the typed `VideoSurface` control, reached with
-  `acacia_video::engine::video_surface`; the crate holds no playback
+  transport, audio routing and source overrides. Every command is
+  the `VideoState` method of the same name; the crate holds no playback
   state of its own.
 - Video lifecycle events reach C# through the engine event queue, which
   `acacia-video` publishes to; this crate exports no event function.
@@ -20,7 +19,7 @@ Package: `acacia-video`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `video_control` | Every export, `with_surface`, and the parked snapshot message |
+| `video_control` | Every export, `command`, and the parked snapshot message |
 | `video_abi` | `VIDEO_ABI_VERSION` and `require_video_abi` |
 | `ffi_types` | Includes `src/ffi_types_video.rs`, written by `acacia-bindgen` from `api/video.toml` |
 
@@ -33,10 +32,10 @@ Package: `acacia-video`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. A surface is named by a `VideoSurfaceToken`. `acacia_video_surface_of`
-   finds it from the UI element presenting it, the same token the
-   surface's events carry. An element presenting none, or a token that
-   resolves to no surface, is `InvalidHandle`, never a quiet no-op.
+1. A surface is named by the value of a `VideoSurface`.
+   `acacia_video_surface_of` finds it from the UI element presenting it,
+   the same value the surface's events carry. An element presenting none,
+   or a value that resolves to no surface, is `InvalidHandle`, never a quiet no-op.
 2. `acacia_video_read_snapshot` reads every field at once, so a position
    is never paired with a state from another instant. The failure text
    cannot fit the record: each read parks it, empty when there is none,
@@ -44,7 +43,7 @@ Package: `acacia-video`. Zone: runtime.
 3. The snapshot checks the caller's ABI version against
    `VIDEO_MANAGED_ABI_VERSION` before touching the output, and a compile-time
    block in `src/video_control.rs` holds every field offset and the
-   72-byte size.
+   80-byte size.
 4. Malformed arguments are refused: a null or nil clip id, a null
    output slot or a negative buffer length.
 

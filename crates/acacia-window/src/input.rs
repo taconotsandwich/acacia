@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_core::Task;
+use acacia_core::{Task, WindowId};
 use acacia_ecs::Resource;
 
 use crate::clipboard::task::WindowClipboardPromise;
@@ -22,7 +22,7 @@ use crate::clipboard::{
     WindowClipboardExchange, WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult,
 };
 use crate::text::{WindowComposition, WindowTextEvent, WindowTextInput};
-use crate::{PointerButton, WindowCommand, WindowCommands, WindowError, WindowEvent, WindowEventKind, WindowId};
+use crate::{PointerButton, WindowCommand, WindowCommands, WindowError, WindowEvent, WindowEventKind};
 
 mod pointer;
 
@@ -820,7 +820,7 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
     let out_windows: Vec<WindowFeedFrame> = frames
         .iter()
         .map(|(window_id, frame)| WindowFeedFrame {
-            window: window_id.0,
+            window: window_id.value(),
             scale_factor: scale_of(window_id),
             focused: frame.focused(),
             focus_lost: frame.focus_lost(),

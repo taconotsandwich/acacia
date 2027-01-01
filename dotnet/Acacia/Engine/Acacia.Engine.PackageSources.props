@@ -1407,6 +1407,9 @@
     <Compile Include="Input/Touchscreen.cs" />
     <Compile Include="Input/TouchscreenDevice.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
+    <Compile Include="Window/WindowId.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
     <Compile Include="Input/InputButtonState.cs" />
     <Compile Include="Input/InputPose.cs" />
@@ -2266,6 +2269,8 @@
     <Compile Include="Video/VideoEvent.cs" />
     <Compile Include="Video/VideoEvents.cs" />
     <Compile Include="Video/VideoPlaybackError.cs" />
+    <Compile Include="Video/VideoSurfaceError.cs" />
+    <Compile Include="Video/VideoSurfaceException.cs" />
     <Compile Include="Video/VideoSurface.cs" />
     <Compile Include="Video/VideoSnapshot.cs" />
   </ItemGroup>
@@ -2299,7 +2304,8 @@
     <Compile Include="Window/Window.Monitor.cs" />
     <Compile Include="Window/Window.Screen.cs" />
     <Compile Include="Window/WindowDescriptor.cs" />
-    <Compile Include="Window/WindowId.cs" />
+    <Compile Include="Window/WindowError.cs" />
+    <Compile Include="Window/WindowException.cs" />
     <Compile Include="Window/WindowSafeArea.cs" />
     <Compile Include="Window/WindowSize.cs" />
     <Compile Include="Window/WindowTheme.cs" />

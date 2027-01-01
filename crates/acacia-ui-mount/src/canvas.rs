@@ -1,9 +1,8 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, ClockId, Entity, RemovalPolicy};
+use acacia_core::{AssetId, ClockId, Entity, RemovalPolicy, WindowId};
 use acacia_ecs::{Component, World};
 use acacia_loader::Handle;
 use acacia_node::{DescriptorField, NodeAsset};
-use acacia_window::WindowId;
 
 macro_rules! ui_enum_field {
     ($ty:ty, $default:expr, [$($variant:ident),+ $(,)?]) => {

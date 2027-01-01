@@ -106,7 +106,7 @@ pub fn resolve(
             "UI element {locator:?} must be visible and enabled before input"
         )));
     }
-    let window = document.target_window.0;
+    let window = document.target_window.value();
     if matches!(action, UITestAction::TypeText { .. } | UITestAction::Key { .. }) {
         let window_focused = world
             .get_resource::<acacia_window::WindowInputFrames>()

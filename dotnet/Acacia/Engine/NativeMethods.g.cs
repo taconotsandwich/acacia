@@ -57963,7 +57963,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-    /// <summary>Write the token of the surface this UI element presents.</summary>
+    /// <summary>Write the value of the surface this UI element presents.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_video_surface_of")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_video_surface_of_native(Entity element, IntPtr out_surface);
@@ -58462,6 +58462,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.SnapshotRead, "acacia_water_sample", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Take the WindowError a window call on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_last_error_native();
+
+    internal static byte acacia_window_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_last_error", __ffiStart);
         }
     }
 

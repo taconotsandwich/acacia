@@ -123,6 +123,42 @@ public sealed class WindowDesktopNativeTests : IDisposable
     }
 
     [Fact]
+    public void WindowsAreEqualByIdAndAClosedWindowsIdIsNotGivenAgain()
+    {
+        if (!NativeFfiFixture.IsAvailable("window.identity", [.. DesktopExports, "acacia_window_exists"]))
+            return;
+
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_window_backend_install());
+            var tools = Window.Window.Create(new WindowDescriptor { Title = "Tools" });
+            var map = Window.Window.Create(new WindowDescriptor { Title = "Map" });
+            Window.Window? found = Window.Window.TryGet(tools.Id);
+
+            Assert.NotSame(tools, found);
+            Assert.True(tools == found);
+            Assert.Equal(tools.GetHashCode(), found!.GetHashCode());
+            Assert.Contains(tools, Window.Window.All);
+            Assert.True(tools != map);
+            Assert.False(tools == null);
+            Assert.True(map.Id.Value > tools.Id.Value);
+        }
+        finally
+        {
+            Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
+    }
+
+    private static WindowException AssertRefused(WindowError reason, Func<object?> call)
+    {
+        var refused = Assert.Throws<WindowException>(() => _ = call());
+        Assert.Equal(reason, refused.Error);
+        return refused;
+    }
+
+    [Fact]
     public void FileDialogRefusesBadFiltersBusyWindowsAndUnavailableHosts()
     {
         if (!NativeFfiFixture.IsAvailable("window.desktop.file-dialog.refusals", DesktopExports))
@@ -135,9 +171,8 @@ public sealed class WindowDesktopNativeTests : IDisposable
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_window_backend_install());
             var main = Window.Window.Main;
 
-            // Unavailable host throws PlatformNotSupportedException.
-            Assert.Throws<PlatformNotSupportedException>(() => main.OpenFileDialogAsync(null, TestToken));
-            Assert.Throws<PlatformNotSupportedException>(() => main.SaveFileDialogAsync(null, TestToken));
+            AssertRefused(WindowError.FileDialogUnavailable, () => main.OpenFileDialogAsync(null, TestToken));
+            AssertRefused(WindowError.FileDialogUnavailable, () => main.SaveFileDialogAsync(null, TestToken));
 
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_window_backend_enable_file_dialogs(1));
 
@@ -152,7 +187,7 @@ public sealed class WindowDesktopNativeTests : IDisposable
             ];
             foreach (FileDialogFilter bad in badFilters)
             {
-                Assert.Throws<InvalidOperationException>(() =>
+                AssertRefused(WindowError.InvalidFileDialogFilter, () =>
                     main.OpenFileDialogAsync(new FileDialogOptions { Filters = [bad] }, TestToken)
                 );
             }
@@ -160,8 +195,8 @@ public sealed class WindowDesktopNativeTests : IDisposable
             // Busy covers both open and save on the same window.
             IReadOnlyList<string>? dismissed = ["sentinel"];
             Task first = Run(async () => dismissed = await main.OpenFileDialogAsync(null, TestToken));
-            Assert.Throws<InvalidOperationException>(() => main.OpenFileDialogAsync(null, TestToken));
-            Assert.Throws<InvalidOperationException>(() => main.SaveFileDialogAsync(null, TestToken));
+            AssertRefused(WindowError.FileDialogBusy, () => main.OpenFileDialogAsync(null, TestToken));
+            AssertRefused(WindowError.FileDialogBusy, () => main.SaveFileDialogAsync(null, TestToken));
             Assert.Equal(
                 1,
                 NativeTestFixtures.acacia_test_window_backend_answer_file_dialog(
@@ -207,7 +242,7 @@ public sealed class WindowDesktopNativeTests : IDisposable
             );
             ContinuationScheduler.Tick();
             Assert.True(closingAwaiter.IsCompleted);
-            var closedErr = Assert.Throws<InvalidOperationException>(() => closingAwaiter.GetResult());
+            var closedErr = AssertRefused(WindowError.UnknownWindow, () => closingAwaiter.GetResult());
             Assert.Contains("window id not found", closedErr.Message);
 
             var main = Window.Window.Main;
@@ -224,7 +259,7 @@ public sealed class WindowDesktopNativeTests : IDisposable
             );
             ContinuationScheduler.Tick();
             Assert.True(utf8Awaiter.IsCompleted);
-            var utf8Err = Assert.Throws<InvalidOperationException>(() => utf8Awaiter.GetResult());
+            var utf8Err = AssertRefused(WindowError.InvalidFileDialogPath, () => utf8Awaiter.GetResult());
             Assert.Contains("UTF-8", utf8Err.Message);
 
             var unavailAwaiter = main.SaveFileDialogAsync(null, TestToken).GetAwaiter();
@@ -239,7 +274,7 @@ public sealed class WindowDesktopNativeTests : IDisposable
             );
             ContinuationScheduler.Tick();
             Assert.True(unavailAwaiter.IsCompleted);
-            Assert.Throws<PlatformNotSupportedException>(() => unavailAwaiter.GetResult());
+            AssertRefused(WindowError.FileDialogUnavailable, () => unavailAwaiter.GetResult());
         }
         finally
         {

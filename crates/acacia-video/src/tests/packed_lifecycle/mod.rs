@@ -16,8 +16,8 @@ use acacia_ui_mount::{RenderMode, UIDocumentStore};
 use crossbeam_channel::Receiver;
 
 use crate::{
-    VideoClip, VideoEvent, VideoEventKind, VideoPlaybackState, VideoPlugin, VideoSnapshot, VideoState, VideoSurfaceId,
-    VideoSurfaceToken,
+    VideoClip, VideoEvent, VideoEventKind, VideoPlaybackState, VideoPlugin, VideoSnapshot, VideoState, VideoSurface,
+    VideoSurfaceId,
 };
 
 mod build;
@@ -267,7 +267,7 @@ struct FrameInterval {
 
 struct PlayerHarness {
     app: App,
-    surface: VideoSurfaceToken,
+    surface: VideoSurface,
     mixer: MixerEngine,
     commands: Receiver<AudioCommand>,
     output: Vec<f32>,
@@ -303,7 +303,7 @@ impl PlayerHarness {
         let markup = format!("<div><Video id=\"{ELEMENT_ID}\" src=\"{CATALOG_KEY}\" autoplay=\"true\" /></div>");
         let mounted = build_canvas(&mut app.world, canvas, &markup);
         app.world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
-        let surface = VideoSurfaceId::authored(canvas, ELEMENT_ID).token();
+        let surface = VideoSurfaceId::authored(canvas, ELEMENT_ID).surface();
         let output = vec![0.0; AUDIO_FRAMES_PER_PUMP * AUDIO_CHANNELS];
 
         Self {
@@ -340,7 +340,7 @@ impl PlayerHarness {
         if let Some(error) = self
             .events
             .iter()
-            .find(|event| matches!(event.kind, VideoEventKind::Error(_)))
+            .find(|event| matches!(event.kind, VideoEventKind::Error))
         {
             panic!("packed video player emitted an error event: {error:?}");
         }
@@ -394,28 +394,24 @@ impl PlayerHarness {
     }
 
     fn pause(&mut self) {
-        self.surface_mut().pause();
+        self.command(|video, surface| video.pause(surface));
     }
 
     fn play(&mut self) {
-        self.surface_mut().play();
+        self.command(|video, surface| video.play(surface));
     }
 
     fn seek(&mut self, seconds: f64) {
-        self.surface_mut().seek(seconds);
+        self.command(|video, surface| video.seek(surface, seconds));
     }
 
     fn set_looping(&mut self, looping: bool) {
-        self.surface_mut().set_looping(looping);
+        self.command(|video, surface| video.set_looping(surface, looping));
     }
 
-    fn surface_mut(&mut self) -> crate::VideoSurface<'_> {
-        self.app
-            .world
-            .resource_mut::<VideoState>()
-            .into_inner()
-            .surface(self.surface)
-            .expect("packed video surface remains addressable")
+    fn command(&mut self, command: impl FnOnce(&mut VideoState, VideoSurface) -> Result<(), crate::VideoSurfaceError>) {
+        command(&mut self.app.world.resource_mut::<VideoState>(), self.surface)
+            .expect("packed video surface remains addressable");
     }
 
     fn shutdown_app(&mut self) {
@@ -482,7 +478,7 @@ fn build_canvas(
         UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::WindowId::PRIMARY,
+            target_window: acacia_core::WindowId::PRIMARY,
             sort_layer: SortLayer::new(1),
             sort_order: SortOrder::new(0),
             target_camera: None,

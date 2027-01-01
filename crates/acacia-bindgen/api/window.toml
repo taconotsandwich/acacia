@@ -33,6 +33,12 @@ fields = [
 doc = "Descriptor for creating a runtime window. mode, present_mode, cursor_lock_mode and theme use the same encoding as the window getter/setter APIs."
 
 [[functions]]
+name = "acacia_window_last_error"
+returns = "u8"
+params = []
+doc = "Take the WindowError a window call on this thread failed with, or 255 when there is none."
+
+[[functions]]
 name = "acacia_window_primary_id"
 returns = "u64"
 params = []

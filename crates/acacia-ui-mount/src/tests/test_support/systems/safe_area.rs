@@ -58,7 +58,7 @@ pub fn canvas_on_window(
     world: &mut World,
     canvas: acacia_core::Entity,
     doc: &acacia_node::NodeAsset,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
 ) -> MountedUIInstance {
     let mut state = build_test_state_on(world, canvas, doc, None);
     state.target_window = window;

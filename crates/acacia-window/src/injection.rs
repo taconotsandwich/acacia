@@ -1,7 +1,7 @@
 use acacia_input::injection::PendingInputEvent;
 
 pub fn window_events(
-    window: crate::WindowId,
+    window: acacia_core::WindowId,
     events: &[PendingInputEvent],
 ) -> impl Iterator<Item = crate::WindowEvent> + '_ {
     use crate::{

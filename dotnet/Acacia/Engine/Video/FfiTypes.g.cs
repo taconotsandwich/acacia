@@ -6,20 +6,20 @@ namespace Acacia.Engine.Video;
 
 public enum VideoErrorCategory : byte
 {
-    None = 0,
-    Source = 1,
-    Unsupported = 2,
-    Decode = 3,
-    Empty = 4,
-    Presentation = 5,
-    Capacity = 6,
+    Source = 0,
+    Unsupported = 1,
+    Decode = 2,
+    Empty = 3,
+    Presentation = 4,
+    Capacity = 5,
 }
 
 public enum VideoReadiness : byte
 {
-    Loading = 0,
-    Ready = 1,
-    Failed = 2,
+    NoSource = 0,
+    Loading = 1,
+    Ready = 2,
+    Failed = 3,
 }
 
 public enum VideoPlaybackState : byte

@@ -160,7 +160,7 @@ mod input {
         let mut input = ctx.resource_mut::<Input>().unwrap();
         InputState::of_mut(&mut input).resolve_window_cursors(&mut cursor, false);
         cursor
-            .window_appearance(WindowId::PRIMARY.0)
+            .window_appearance(WindowId::PRIMARY.value())
             .map(|state| state.icon)
             .expect("the main window has a cursor")
     }
@@ -170,7 +170,7 @@ mod input {
     fn ui_claims(ctx: &mut ScriptCtx<'_>, icon: Option<CursorIcon>) {
         let mut input = ctx.resource_mut::<Input>().unwrap();
         InputState::of_mut(&mut input).apply_ui_context_claims(&[UIWindowContextClaim {
-            window: WindowId::PRIMARY.0,
+            window: WindowId::PRIMARY.value(),
             owns_pointer: icon.is_some(),
             cursor_request: icon.map(acacia_input::cursor::CursorRequest::Icon),
             ..Default::default()
@@ -276,7 +276,7 @@ mod input {
                 assert_eq!(
                     cursor.pending_picture(),
                     Some(PendingCursorPicture {
-                        window: WindowId::PRIMARY.0,
+                        window: WindowId::PRIMARY.value(),
                         texture: asset,
                         hotspot: [4.0, 5.0],
                     })
@@ -293,7 +293,7 @@ mod input {
                 assert_eq!(
                     cursor.pending_picture(),
                     Some(PendingCursorPicture {
-                        window: WindowId::PRIMARY.0,
+                        window: WindowId::PRIMARY.value(),
                         texture: runtime,
                         hotspot: [1.0, 2.0],
                     })
@@ -344,23 +344,23 @@ mod input {
         harness.ctx(node, |ctx| {
             assert_eq!(
                 Cursor::set_cursor(ctx, asset, Vec2::new(f32::NAN, 0.0), CursorMode::Auto),
-                Err(CursorError::NonFiniteHotspot)
+                Err(WindowError::NonFiniteHotspot)
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, asset, Vec2::new(0.0, f32::NEG_INFINITY), CursorMode::Auto),
-                Err(CursorError::NonFiniteHotspot)
+                Err(WindowError::NonFiniteHotspot)
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::ForceSoftware),
-                Err(CursorError::SoftwareCursorUnsupported)
+                Err(WindowError::UnsupportedSoftwareCursor)
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, render, Vec2::ZERO, CursorMode::Auto),
-                Err(CursorError::NoCpuPixels(TextureKind::RuntimeRenderTexture))
+                Err(WindowError::NoCpuPixels(TextureKind::RuntimeRenderTexture))
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, render_asset, Vec2::ZERO, CursorMode::Auto),
-                Err(CursorError::NoCpuPixels(TextureKind::RenderTexture))
+                Err(WindowError::NoCpuPixels(TextureKind::RenderTexture))
             );
             assert!(ctx.resource::<CursorState>().unwrap().texture.is_nil());
         });
@@ -370,11 +370,11 @@ mod input {
         no_rendering.ctx(no_rendering_node, |ctx| {
             assert_eq!(
                 Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),
-                Err(CursorError::RenderingUnavailable)
+                Err(WindowError::RenderingUnavailable)
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, runtime, Vec2::ZERO, CursorMode::Auto),
-                Err(CursorError::RenderingUnavailable)
+                Err(WindowError::RenderingUnavailable)
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, TextureRef::nil(), Vec2::ZERO, CursorMode::Auto),
@@ -389,11 +389,15 @@ mod input {
         no_images.ctx(no_images_node, |ctx| {
             assert_eq!(
                 Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),
-                Err(CursorError::CustomImagesUnsupported)
+                Err(WindowError::UnsupportedPointer(
+                    "this window backend does not support custom cursor images".to_string()
+                ))
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, runtime, Vec2::ZERO, CursorMode::Auto),
-                Err(CursorError::CustomImagesUnsupported)
+                Err(WindowError::UnsupportedPointer(
+                    "this window backend does not support custom cursor images".to_string()
+                ))
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, TextureRef::nil(), Vec2::ZERO, CursorMode::Auto),
@@ -405,7 +409,7 @@ mod input {
         no_state.ctx(no_state_node, |ctx| {
             assert_eq!(
                 Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),
-                Err(CursorError::MissingResource("CursorState"))
+                Err(WindowError::MissingResource("CursorState"))
             );
         });
     }

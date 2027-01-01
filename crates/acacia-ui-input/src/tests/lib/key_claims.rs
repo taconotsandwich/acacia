@@ -76,7 +76,7 @@ fn reported_claims(world: &mut World) -> (bool, Vec<String>) {
     publish_ui_context_claims(world);
     let input_res = world.resource::<acacia_input::Input>();
     let input = acacia_input::engine::InputState::of(&input_res);
-    let name = format!("ui.focus.{}", PRIMARY_WINDOW_ID.0);
+    let name = format!("ui.focus.{}", PRIMARY_WINDOW_ID.value());
     input
         .primary()
         .context_stack

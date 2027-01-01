@@ -13,7 +13,7 @@ internal static class VideoEvents
             new VideoEvent(
                 kind,
                 new Entity(evt.SourceEntity),
-                new VideoSurface(evt.SourceId),
+                VideoSurface.FromRaw(evt.SourceId),
                 evt.Flags != 0,
                 evt.U320,
                 error
@@ -38,12 +38,9 @@ internal static class VideoEvents
             _ => throw new InvalidOperationException($"Unknown video engine event id 0x{eventId:X4}."),
         };
 
-    private static VideoPlaybackError? DecodeError(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
+    private static VideoPlaybackError DecodeError(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
         var category = (VideoErrorCategory)checked((byte)evt.U321);
-        if (category == VideoErrorCategory.None)
-            return null;
-
         var backend = (VideoBackend)checked((byte)evt.U322);
         EnumGuards.ThrowIfUndefined(category, nameof(VideoPlaybackError.Category));
         EnumGuards.ThrowIfUndefined(backend, nameof(VideoPlaybackError.Backend));

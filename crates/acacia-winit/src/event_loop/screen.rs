@@ -11,9 +11,8 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Rect;
-use acacia_window::{
-    ScreenOrientation, ScreenOrientations, WindowEventKind, WindowId as AcaciaWindowId, WindowSafeArea, Windows,
-};
+use acacia_core::WindowId as AcaciaWindowId;
+use acacia_window::{ScreenOrientation, ScreenOrientations, WindowEventKind, WindowSafeArea, Windows};
 use winit::window::Window;
 
 use super::AcaciaApp;
@@ -77,7 +76,7 @@ impl ScreenTracker {
         if !self.warned_cannot_hold {
             self.warned_cannot_hold = true;
             tracing::warn!(
-                window = id.0,
+                window = id.value(),
                 "allowed orientations cannot be applied on this platform; the screen turns as the platform decides"
             );
         }

@@ -52,6 +52,7 @@ mod sphere;
 mod task;
 mod texture_ref;
 mod triangle;
+mod window_id;
 #[cfg(feature = "std")]
 mod worker_pool;
 
@@ -108,6 +109,7 @@ pub use sphere::Sphere;
 pub use task::{Task, TaskHandle};
 pub use texture_ref::{TextureKind, TextureRef};
 pub use triangle::Triangle;
+pub use window_id::WindowId;
 #[cfg(feature = "std")]
 pub use worker_pool::{JobHandle, JobPanicked, WorkerPool};
 

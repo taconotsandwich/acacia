@@ -6,11 +6,10 @@
 //! focus, so they are settled here: before each frame's input is routed, and
 //! again once layout has placed what the frame opened.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_ui_api::UIActionModifiers;
 use acacia_ui_layout::DirtyFlags;
-use acacia_window::WindowId;
 
 use crate::action_events::{UIActionSink, UIActionSource};
 use crate::ecs_dom::UIWorldViews;

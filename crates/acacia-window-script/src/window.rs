@@ -1,5 +1,5 @@
 use acacia_app::{PresentMode, WindowMode};
-use acacia_core::{CursorLockMode, TextureRef};
+use acacia_core::{CursorLockMode, TextureRef, WindowId};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_window::engine::{
     CheckedWindowCommand, apply_create_window_queue, apply_create_window_state, apply_set_window_icon,
@@ -7,10 +7,10 @@ use acacia_window::engine::{
     check_set_window_icon_values, check_window_command, read_dropped_files, read_window_state, window_ids,
 };
 use acacia_window::{
-    Monitors, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowIcons, WindowId,
-    WindowInputFrames, WindowState, WindowTheme, Windows,
+    Monitors, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowIcons,
+    WindowInputFrames, WindowSize, WindowState, WindowTheme, Windows,
 };
-use glam::{IVec2, UVec2, Vec2};
+use glam::{IVec2, Vec2};
 
 mod clipboard;
 mod file_dialog;
@@ -104,18 +104,18 @@ impl Window {
     }
 
     /// The size of the window's client area in physical pixels.
-    pub fn size(&self, ctx: &ScriptCtx<'_>) -> Option<UVec2> {
-        self.read(ctx, |state| UVec2::new(state.width, state.height))
+    pub fn size(&self, ctx: &ScriptCtx<'_>) -> Option<WindowSize> {
+        self.read(ctx, |state| WindowSize::new(state.width, state.height))
     }
 
     /// Resize the client area to `size` physical pixels, neither of them zero.
-    pub fn set_size(&self, ctx: &mut ScriptCtx<'_>, size: UVec2) -> Result<(), WindowError> {
+    pub fn set_size(&self, ctx: &mut ScriptCtx<'_>, size: WindowSize) -> Result<(), WindowError> {
         self.write(
             ctx,
             WindowCommand::SetSize {
                 id: self.id,
-                width: size.x,
-                height: size.y,
+                width: size.width,
+                height: size.height,
             },
         )
     }
@@ -128,7 +128,7 @@ impl Window {
     /// Resize the client area to `width` physical pixels, keeping its height.
     pub fn set_width(&self, ctx: &mut ScriptCtx<'_>, width: u32) -> Result<(), WindowError> {
         let height = self.height(ctx).ok_or(WindowError::UnknownWindow(self.id))?;
-        self.set_size(ctx, UVec2::new(width, height))
+        self.set_size(ctx, WindowSize::new(width, height))
     }
 
     /// The client area's height in physical pixels.
@@ -139,7 +139,7 @@ impl Window {
     /// Resize the client area to `height` physical pixels, keeping its width.
     pub fn set_height(&self, ctx: &mut ScriptCtx<'_>, height: u32) -> Result<(), WindowError> {
         let width = self.width(ctx).ok_or(WindowError::UnknownWindow(self.id))?;
-        self.set_size(ctx, UVec2::new(width, height))
+        self.set_size(ctx, WindowSize::new(width, height))
     }
 
     /// The client area's size in logical points: its physical size divided by
@@ -199,19 +199,22 @@ impl Window {
 
     /// The smallest client area the user can resize the window to, in
     /// physical pixels, or `None` when it has no minimum or is gone.
-    pub fn min_size(&self, ctx: &ScriptCtx<'_>) -> Option<UVec2> {
-        self.read(ctx, |state| state.min_size.map(UVec2::from_array)).flatten()
+    pub fn min_size(&self, ctx: &ScriptCtx<'_>) -> Option<WindowSize> {
+        self.read(ctx, |state| {
+            state.min_size.map(|[width, height]| WindowSize::new(width, height))
+        })
+        .flatten()
     }
 
     /// Keep the user from resizing the client area below `size` physical
     /// pixels, neither of them zero, or with `None` let them make it as
     /// small as the platform allows.
-    pub fn set_min_size(&self, ctx: &mut ScriptCtx<'_>, size: Option<UVec2>) -> Result<(), WindowError> {
+    pub fn set_min_size(&self, ctx: &mut ScriptCtx<'_>, size: Option<WindowSize>) -> Result<(), WindowError> {
         self.write(
             ctx,
             WindowCommand::SetMinSize {
                 id: self.id,
-                size: size.map(|size| size.to_array()),
+                size: size.map(|size| [size.width, size.height]),
             },
         )
     }

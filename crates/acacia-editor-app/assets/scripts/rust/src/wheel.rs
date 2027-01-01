@@ -1,6 +1,7 @@
 //! The wheel as the editor's own panels read it.
 
-use acacia_window::{WindowId, WindowInputFrame, Windows};
+use acacia_core::WindowId;
+use acacia_window::{WindowInputFrame, Windows};
 
 /// How far the wheel carries content in `window` this frame, in logical
 /// pixels, signed the way the platform reports it: positive carries content

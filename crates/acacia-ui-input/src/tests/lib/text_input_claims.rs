@@ -1,10 +1,10 @@
 //! The UI's claim on a window's text input follows the focused field in every
 //! frame a script changes it, whether or not the window reports any input.
 
-use acacia_core::Rect;
+use acacia_core::{Rect, WindowId};
 use acacia_input_core::raw::TextInputPurpose;
 use acacia_ui_mount::test_support::systems::keyed::{fill, focus_key};
-use acacia_window::{TextInputClaim, TextInputClaims, TextInputOwner, WindowCommand, WindowCommands, WindowId};
+use acacia_window::{TextInputClaim, TextInputClaims, TextInputOwner, WindowCommand, WindowCommands};
 
 use super::*;
 

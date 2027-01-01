@@ -1,8 +1,9 @@
 use crate::session::GraphEditing;
+use acacia_core::WindowId;
 use acacia_editor::session::EditorCommandStatus;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_mount::dom::Document;
-use acacia_window::{WindowId, WindowInputFrames, WindowWheelUnit, Windows};
+use acacia_window::{WindowInputFrames, WindowWheelUnit, Windows};
 
 use super::Graph;
 use crate::graph_surface::GraphSurfaceState;
@@ -19,7 +20,7 @@ impl Graph {
             return Some(result);
         }
         if let Some((window, _)) = self.input.hovered {
-            let window = WindowId(window);
+            let window = acacia_core::engine::window_id_from_raw(window);
             if let (Some(frame), Some(_)) = (frames.get(window), self.panel.as_ref()) {
                 let travel = acacia_editor_ui::wheel::travel(frame, windows, window)[1];
                 // Slint's context menu holds every pointer event, the wheel
@@ -42,7 +43,7 @@ impl Graph {
         if doc.active_element().map(|el| el.entity()) != Some(focus.element) {
             return None;
         }
-        let frame = frames.get(WindowId(focus.window))?;
+        let frame = frames.get(acacia_core::engine::window_id_from_raw(focus.window))?;
         if !frame.focused() || frame.focus_lost() {
             return None;
         }

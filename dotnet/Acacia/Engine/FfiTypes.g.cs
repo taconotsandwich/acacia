@@ -3164,6 +3164,7 @@ internal struct FfiVideoSnapshot
     public VideoErrorCategory ErrorCategory;
     public VideoBackend ErrorBackend;
     public byte ErrorRetryable;
+    public byte HasError;
     public byte AudioMuted;
     public byte AudioEnabled;
     public byte AudioPriority;

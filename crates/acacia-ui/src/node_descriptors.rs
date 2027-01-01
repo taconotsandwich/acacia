@@ -3,12 +3,11 @@
 use std::sync::Arc;
 
 use acacia_core::AssetState;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, WindowId};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::expect_table;
 use acacia_node::{NodeAsset, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeDimension, NodeError};
 use acacia_ui_mount::{CanvasFrameMode, RenderMode, UICanvas};
-use acacia_window::WindowId;
 
 fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
     NodeError::ComponentDeserialize {

@@ -95,7 +95,7 @@ fn open_and_save_file_dialog_exports_encode_length_prefixed_utf8_and_busy() {
         // SAFETY: `options` holds readable bytes for its length.
         let status = unsafe {
             acacia_window_open_file_dialog_async_by_id(
-                PRIMARY_WINDOW_ID.0,
+                PRIMARY_WINDOW_ID.value(),
                 options.as_ptr(),
                 options.len() as i32,
                 Out::from(&mut handle),
@@ -111,7 +111,7 @@ fn open_and_save_file_dialog_exports_encode_length_prefixed_utf8_and_busy() {
             // SAFETY: empty options slice.
             unsafe {
                 acacia_window_save_file_dialog_async_by_id(
-                    PRIMARY_WINDOW_ID.0,
+                    PRIMARY_WINDOW_ID.value(),
                     std::ptr::null(),
                     0,
                     Out::from(&mut second),
@@ -169,7 +169,7 @@ fn open_and_save_file_dialog_exports_encode_length_prefixed_utf8_and_busy() {
             // SAFETY: empty options.
             unsafe {
                 acacia_window_save_file_dialog_async_by_id(
-                    PRIMARY_WINDOW_ID.0,
+                    PRIMARY_WINDOW_ID.value(),
                     std::ptr::null(),
                     0,
                     Out::from(&mut save_handle),
@@ -208,7 +208,7 @@ fn file_dialog_dispose_works_off_thread_without_bound_world() {
             // SAFETY: empty options.
             unsafe {
                 acacia_window_open_file_dialog_async_by_id(
-                    PRIMARY_WINDOW_ID.0,
+                    PRIMARY_WINDOW_ID.value(),
                     std::ptr::null(),
                     0,
                     Out::from(&mut handle),
@@ -247,7 +247,7 @@ fn file_dialog_refuses_dot_extension_unavailable_host_and_non_utf8_paths() {
         // SAFETY: `bad` holds readable bytes.
         unsafe {
             acacia_window_open_file_dialog_async_by_id(
-                PRIMARY_WINDOW_ID.0,
+                PRIMARY_WINDOW_ID.value(),
                 bad.as_ptr(),
                 bad.len() as i32,
                 Out::from(&mut handle),
@@ -263,7 +263,7 @@ fn file_dialog_refuses_dot_extension_unavailable_host_and_non_utf8_paths() {
             // SAFETY: empty options.
             unsafe {
                 acacia_window_open_file_dialog_async_by_id(
-                    PRIMARY_WINDOW_ID.0,
+                    PRIMARY_WINDOW_ID.value(),
                     std::ptr::null(),
                     0,
                     Out::from(&mut handle),
@@ -286,7 +286,7 @@ fn file_dialog_refuses_dot_extension_unavailable_host_and_non_utf8_paths() {
                 // SAFETY: empty options.
                 unsafe {
                     acacia_window_open_file_dialog_async_by_id(
-                        PRIMARY_WINDOW_ID.0,
+                        PRIMARY_WINDOW_ID.value(),
                         std::ptr::null(),
                         0,
                         Out::from(&mut h),
@@ -319,18 +319,18 @@ fn file_dialog_refuses_dot_extension_unavailable_host_and_non_utf8_paths() {
 fn keep_screen_awake_and_set_icon_exports_match_engine_rules() {
     let mut world = dialog_world(false);
     enter_world(&mut world, |scope| {
-        assert_eq!(acacia_window_get_keep_screen_awake_by_id(PRIMARY_WINDOW_ID.0), 0);
+        assert_eq!(acacia_window_get_keep_screen_awake_by_id(PRIMARY_WINDOW_ID.value()), 0);
         assert_eq!(acacia_window_get_keep_screen_awake_by_id(999), FFI_ERROR_BOOL);
         assert_eq!(
-            acacia_window_set_keep_screen_awake_by_id(PRIMARY_WINDOW_ID.0, 2),
+            acacia_window_set_keep_screen_awake_by_id(PRIMARY_WINDOW_ID.value(), 2),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_window_set_keep_screen_awake_by_id(PRIMARY_WINDOW_ID.0, 1),
+            acacia_window_set_keep_screen_awake_by_id(PRIMARY_WINDOW_ID.value(), 1),
             StatusCode::Ok
         );
         // Applied state stays 0 until backend applies it.
-        assert_eq!(acacia_window_get_keep_screen_awake_by_id(PRIMARY_WINDOW_ID.0), 0);
+        assert_eq!(acacia_window_get_keep_screen_awake_by_id(PRIMARY_WINDOW_ID.value()), 0);
         scope.with_mut(|world| {
             assert_eq!(
                 world.resource::<WindowCommands>().queue,
@@ -346,17 +346,17 @@ fn keep_screen_awake_and_set_icon_exports_match_engine_rules() {
         // runtime texture -> Unsupported, nil -> Ok.
         let render_ffi = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(1)));
         assert_eq!(
-            acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.0, In::from(&render_ffi)),
+            acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.value(), In::from(&render_ffi)),
             StatusCode::InvalidArgument
         );
         let runtime_ffi = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(7)));
         assert_eq!(
-            acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.0, In::from(&runtime_ffi)),
+            acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.value(), In::from(&runtime_ffi)),
             StatusCode::Unsupported
         );
         let nil_ffi = FfiTextureRef::from(acacia_core::TextureRef::nil());
         assert_eq!(
-            acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.0, In::from(&nil_ffi)),
+            acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.value(), In::from(&nil_ffi)),
             StatusCode::Ok
         );
         scope.with_mut(|world| {
@@ -372,7 +372,7 @@ fn keep_screen_awake_and_set_icon_exports_match_engine_rules() {
             world.insert_resource(icons);
         });
         assert_eq!(
-            acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.0, In::from(&runtime_ffi)),
+            acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.value(), In::from(&runtime_ffi)),
             StatusCode::Ok
         );
         scope.with_mut(|world| {
@@ -424,7 +424,7 @@ fn full_handle_table_cancels_request_instead_of_orphaning_dialog() {
         // SAFETY: empty options slice.
         let next_status = unsafe {
             acacia_window_open_file_dialog_async_by_id(
-                PRIMARY_WINDOW_ID.0,
+                PRIMARY_WINDOW_ID.value(),
                 std::ptr::null(),
                 0,
                 Out::from(&mut next_handle),

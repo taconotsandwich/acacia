@@ -1,4 +1,4 @@
-use crate::workloads::audio_fixture::{audio_world, settings, voice, wait_for_voice};
+use crate::workloads::audio_fixture::{audio_world, control_surface, voice, wait_for_voice};
 use acacia_audio::{AudioBusId, AudioPriority};
 
 struct TestAudioRenderer(std::sync::Mutex<acacia_audio_mixer::mixer::state::MixerEngine>);
@@ -100,19 +100,19 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
     let clock = position(&app.world);
     assert!((clock - 0.05).abs() < 1e-3);
 
-    control(&mut app.world, entity, |surface| surface.pause());
+    control(&mut app.world, entity, |video, surface| video.pause(surface));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     app.world.resource::<AudioClock>().0.advance(u64::from(rate) / 10);
     acacia_ui_mount::ui_extension_system(&mut app.world);
     let paused_clock = position(&app.world);
     assert!((paused_clock - 0.05).abs() < 1e-3);
 
-    control(&mut app.world, entity, |surface| surface.play());
+    control(&mut app.world, entity, |video, surface| video.play(surface));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     let resumed_clock = position(&app.world);
     assert!((resumed_clock - paused_clock).abs() < 1e-3);
 
-    control(&mut app.world, entity, |surface| surface.seek(0.01));
+    control(&mut app.world, entity, |video, surface| video.seek(surface, 0.01));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
@@ -172,7 +172,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
         .next()
         .expect("session")
         .duration();
-    settings(&mut app, entity).seek((duration - 0.01).max(0.0));
+    control_surface(&mut app, entity, |video, surface| video.seek(surface, (duration - 0.01).max(0.0)));
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
@@ -216,7 +216,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
             .is_active()
     );
 
-    settings(&mut app, entity).seek(0.0);
+    control_surface(&mut app, entity, |video, surface| video.seek(surface, 0.0));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     apply_audio_commands(&mut app, &command_rx);
     assert_eq!(position(&app.world), 0.0);
@@ -269,11 +269,11 @@ fn playing_with_audio(tag: &str) -> (std::path::PathBuf, acacia_app::App, acacia
 fn disabling_audio_releases_the_voice_and_enabling_it_takes_one_back() {
     let (video, mut app, entity) = playing_with_audio("audio-enabled");
 
-    settings(&mut app, entity).set_audio_enabled(false);
+    control_surface(&mut app, entity, |video, surface| video.set_audio_enabled(surface, false));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(voice(&app.world).is_none(), "the voice went back");
 
-    settings(&mut app, entity).set_audio_enabled(true);
+    control_surface(&mut app, entity, |video, surface| video.set_audio_enabled(surface, true));
     wait_for_voice(&mut app);
     assert!(voice(&app.world).is_some(), "and came back");
 
@@ -287,16 +287,16 @@ fn disabling_audio_releases_the_voice_and_enabling_it_takes_one_back() {
 fn muting_keeps_the_voice_and_sets_its_gain_to_zero() {
     let (video, mut app, entity) = playing_with_audio("audio-mute");
 
-    settings(&mut app, entity).set_volume(0.25);
+    control_surface(&mut app, entity, |video, surface| video.set_volume(surface, 0.25));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(voice(&app.world).expect("voice").1, 0.25);
 
-    settings(&mut app, entity).set_muted(true);
+    control_surface(&mut app, entity, |video, surface| video.set_muted(surface, true));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     let (_, gain, _, _) = voice(&app.world).expect("a muted surface still holds its voice");
     assert_eq!(gain, 0.0);
 
-    settings(&mut app, entity).set_muted(false);
+    control_surface(&mut app, entity, |video, surface| video.set_muted(surface, false));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(
         voice(&app.world).expect("voice").1,
@@ -319,8 +319,8 @@ fn a_bus_or_priority_change_restarts_the_voice_on_the_new_one() {
         "the defaults are what the routing hardcoded before this existed"
     );
 
-    settings(&mut app, entity).set_audio_bus(AudioBusId(3));
-    settings(&mut app, entity).set_audio_priority(AudioPriority(10));
+    control_surface(&mut app, entity, |video, surface| video.set_audio_bus(surface, AudioBusId(3)));
+    control_surface(&mut app, entity, |video, surface| video.set_audio_priority(surface, AudioPriority(10)));
     wait_for_voice(&mut app);
 
     let (still, _, bus, priority) = voice(&app.world).expect("the voice was restarted, not dropped");
@@ -339,7 +339,7 @@ fn a_bus_or_priority_change_restarts_the_voice_on_the_new_one() {
 fn the_audio_settings_outlive_the_source_they_were_set_on() {
     let (first, mut app, entity) = playing_with_audio("audio-outlives-first");
 
-    settings(&mut app, entity).set_volume(0.5);
+    control_surface(&mut app, entity, |video, surface| video.set_volume(surface, 0.5));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(voice(&app.world).expect("voice").1, 0.5);
 
@@ -350,7 +350,7 @@ fn the_audio_settings_outlive_the_source_they_were_set_on() {
         second,
         WEBM,
     );
-    settings(&mut app, entity).set_source(acacia_core::AssetRef::new(second));
+    control_surface(&mut app, entity, |video, surface| video.set_source(surface, acacia_core::AssetRef::new(second)));
     update_until(&mut app.world, |world| {
         world
             .resource::<VideoState>()
@@ -361,12 +361,12 @@ fn the_audio_settings_outlive_the_source_they_were_set_on() {
     });
     wait_for_voice(&mut app);
 
-    let token = VideoSurfaceId::authored(entity, "clip").token();
+    let token = VideoSurfaceId::authored(entity, "clip").surface();
     let state = app.world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
     assert_eq!(session.clip().id(), second);
     assert_eq!(
-        state.snapshot(token).expect("snapshot").audio.volume(),
+        state.snapshot(token).expect("snapshot").volume,
         0.5,
         "the surface was turned down, not the clip"
     );
@@ -399,7 +399,7 @@ fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("fill the one-command queue");
 
-    settings(&mut app, entity).seek(0.01);
+    control_surface(&mut app, entity, |video, surface| video.seek(surface, 0.01));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     {
         let state = app.world.resource::<VideoState>();
@@ -451,7 +451,7 @@ fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
         WEBM,
     );
 
-    settings(&mut app, entity).set_source(acacia_core::AssetRef::new(second));
+    control_surface(&mut app, entity, |video, surface| video.set_source(surface, acacia_core::AssetRef::new(second)));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     let state = app.world.resource::<VideoState>();
     let retained = state.sessions.values().next().expect("old session retained");
@@ -489,7 +489,7 @@ fn missing_audio_state_preserves_a_voice_until_it_can_be_stopped() {
         .remove_resource::<acacia_audio::Audio>()
         .expect("audio state");
 
-    settings(&mut app, entity).set_audio_enabled(false);
+    control_surface(&mut app, entity, |video, surface| video.set_audio_enabled(surface, false));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(voice(&app.world).expect("voice ownership retained").0, voice_id);
 

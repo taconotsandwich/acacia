@@ -22,7 +22,7 @@ const PAST_FIELD: [f32; 2] = [20.0, 80.0];
 
 /// Report that `window` now holds keyboard focus and every other window has
 /// lost it, the way a backend reports a focus change.
-fn focus_window(world: &mut World, window: acacia_window::WindowId) {
+fn focus_window(world: &mut World, window: acacia_core::WindowId) {
     let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     for reported in [PRIMARY_WINDOW_ID, SECOND_WINDOW] {
         frames.ingest(&acacia_window::WindowEvent {
@@ -33,7 +33,7 @@ fn focus_window(world: &mut World, window: acacia_window::WindowId) {
 }
 
 /// The pointer shapes asked of each window so far, in order.
-fn cursor_asks(world: &World) -> Vec<(acacia_window::WindowId, acacia_window::CursorIcon)> {
+fn cursor_asks(world: &World) -> Vec<(acacia_core::WindowId, acacia_window::CursorIcon)> {
     world
         .resource::<acacia_window::WindowCommands>()
         .queue
@@ -46,7 +46,7 @@ fn cursor_asks(world: &World) -> Vec<(acacia_window::WindowId, acacia_window::Cu
 }
 
 /// Which windows have been asked to let an input method capture their keys.
-fn text_input_asks(world: &World) -> Vec<(acacia_window::WindowId, bool)> {
+fn text_input_asks(world: &World) -> Vec<(acacia_core::WindowId, bool)> {
     world
         .resource::<acacia_window::WindowCommands>()
         .queue

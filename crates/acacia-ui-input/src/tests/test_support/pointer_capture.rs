@@ -8,7 +8,7 @@
 /// this frame decided.
 pub fn report_pointer(
     world: &mut World,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     position: [f32; 2],
     buttons: &[&str],
 ) {

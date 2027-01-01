@@ -10,7 +10,7 @@ pub use crate::ScreenOrientations;
 pub use crate::VideoMode;
 pub use crate::WindowDescriptor;
 pub use crate::WindowError;
-pub use crate::WindowId;
 pub use crate::WindowSafeArea;
+pub use crate::WindowSize;
 pub use crate::WindowTheme;
 pub use acacia_input_core::script::{CursorIcon, CursorMode};

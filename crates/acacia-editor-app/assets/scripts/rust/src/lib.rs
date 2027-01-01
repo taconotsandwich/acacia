@@ -227,7 +227,7 @@ impl Update for EditorShell {
             self.authoring = authoring.clone();
         }
         let metrics = cx.resource::<EditorSurfaces>().map(|surfaces| surfaces.metrics);
-        let window = dock_bounds.map(|(window, _)| acacia_window::WindowId(window));
+        let window = dock_bounds.map(|(window, _)| acacia_core::engine::window_id_from_raw(window));
         let native_menus = cx
             .resource::<acacia_window::WindowMenus>()
             .is_some_and(|menus| menus.native());
@@ -334,7 +334,7 @@ impl Update for EditorShell {
                 continue;
             }
             let menu_handled = self.menus.handle(event, &doc, text_focused, now);
-            self.run_menu_item(cx, &session, acacia_window::WindowId(event.window()));
+            self.run_menu_item(cx, &session, acacia_core::engine::window_id_from_raw(event.window()));
             if menu_handled {
                 changed = true;
                 continue;

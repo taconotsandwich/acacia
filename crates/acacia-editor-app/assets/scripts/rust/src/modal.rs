@@ -61,7 +61,7 @@ impl EditorShell {
                     target,
                     cx,
                     session,
-                    Some(acacia_window::WindowId(event.window())),
+                    Some(acacia_core::engine::window_id_from_raw(event.window())),
                     metrics,
                 );
             }

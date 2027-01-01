@@ -64,7 +64,7 @@ fn a_press_asking_for_a_menu_keeps_asking_while_it_stays_within_the_drag_slop() 
 fn only_the_pressing_canvas_window_and_pointer_hear_the_press_ask() {
     let mut captures = pressed([0.0, 0.0], Some(UIPointerButton::Secondary));
     // Another window's pointer of the same number travels without moving it.
-    let other = acacia_window::WindowId(PRIMARY_WINDOW_ID.0 + 1);
+    let other = acacia_core::engine::window_id_from_raw(PRIMARY_WINDOW_ID.value() + 1);
     captures.travel(other, &[at([40.0, 0.0])]);
     assert_eq!(
         captures.menu_on(PRIMARY_WINDOW_ID, POINTER, canvas()),

@@ -6,26 +6,25 @@ use acacia_core::CursorLockMode;
 use acacia_ecs::World;
 
 use crate::{
-    CursorIcon, PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, WindowCommand, WindowDescriptor, WindowState,
-    WindowTheme, Windows,
+    CursorIcon, PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, WindowCommand, WindowDescriptor, WindowSize,
+    WindowState, WindowTheme, Windows,
 };
 
 /// The window `settings` describe. They say nothing of its title or theme.
 pub fn player_window_descriptor(settings: &PlayerSettings, title: String, theme: WindowTheme) -> WindowDescriptor {
     WindowDescriptor {
         title,
-        width: settings.default_width,
-        height: settings.default_height,
+        size: WindowSize::new(settings.default_width, settings.default_height),
         resizable: settings.resizable,
         transparent: settings.transparent,
         decorations: settings.decorations,
         click_through: settings.click_through,
         fit_primary_monitor: settings.fit_primary_monitor,
         always_on_top: settings.always_on_top,
-        fullscreen: settings.fullscreen_mode,
+        mode: settings.fullscreen_mode,
         present_mode: settings.present_mode,
         cursor_visible: settings.default_cursor_visible,
-        cursor_grab: settings.default_cursor_lock_mode,
+        cursor_lock_mode: settings.default_cursor_lock_mode,
         theme,
     }
 }

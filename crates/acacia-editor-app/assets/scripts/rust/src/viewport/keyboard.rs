@@ -1,7 +1,8 @@
 use super::*;
+use acacia_core::engine::window_id_from_raw;
 use acacia_editor_host::viewport_input::{GameKey, ViewportKeyAction, frame_selection};
 use acacia_editor_protocol::viewport::ToolModifiers;
-use acacia_window::{PointerId, WindowId, WindowInputFrames, WindowKeyPress, WindowTextEvent, Windows};
+use acacia_window::{PointerId, WindowInputFrames, WindowKeyPress, WindowTextEvent, Windows};
 
 use crate::presentation::SHOWN;
 
@@ -22,7 +23,7 @@ impl Viewport {
         }
         let mut panning_wheel = false;
         if let Some((View::Game, window, _)) = self.hovered {
-            let window = WindowId(window);
+            let window = window_id_from_raw(window);
             if let Some(frame) = frames.get(window).filter(|frame| !frame.focus_lost())
                 && frame.modifiers().shift
             {
@@ -34,7 +35,7 @@ impl Viewport {
             }
         }
         if let Some((View::World, window, _)) = self.hovered {
-            let window = WindowId(window);
+            let window = window_id_from_raw(window);
             if let Some(frame) = frames.get(window).filter(|frame| !frame.focus_lost()) {
                 // The host zooms by the logical pixels the wheel carries, which
                 // is what Slint's viewport hands it, whether or not the window
@@ -52,7 +53,7 @@ impl Viewport {
             return;
         };
         let alive = is_live(doc, focus.element);
-        let frame = frames.get(WindowId(focus.window));
+        let frame = frames.get(window_id_from_raw(focus.window));
         let game_stopped = focus.view == View::Game && !session.read().snapshot.play_session_state.is_active();
         if !alive || game_stopped || frame.is_some_and(|frame| !frame.focused() || frame.focus_lost()) {
             self.release(session);

@@ -66,49 +66,44 @@ pub use clock::{ClockSource, ClockStep, Motion, PlaybackClock};
 pub(crate) const MIN_PLAYBACK_SPEED: f32 = 0.01;
 
 /// What the transport is doing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[repr(u8)]
+#[non_exhaustive]
 pub enum VideoPlaybackState {
     #[default]
-    Stopped,
-    Playing,
-    Paused,
+    Stopped = 0,
+    Playing = 1,
+    Paused = 2,
 }
 
 impl VideoPlaybackState {
     /// The value this state travels as across the ABI.
-    ///
-    /// Written out rather than derived from the discriminant so that reordering
-    /// the variants cannot silently renumber a contract, which is the same
-    /// reason `VideoErrorCategory`'s ABI code exists.
     pub(crate) fn code_internal(self) -> u8 {
-        match self {
-            Self::Stopped => 0,
-            Self::Playing => 1,
-            Self::Paused => 2,
-        }
+        self as u8
     }
 }
 
 /// How far along a session is, as a presenter sees it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[repr(u8)]
+#[non_exhaustive]
 pub enum VideoReadiness {
+    /// The surface has no source: its markup names none, or it was cleared.
+    /// A session always has one, so only a surface without a session says this.
+    #[default]
+    NoSource = 0,
     /// The clip has not finished loading. There is nothing to present.
-    Loading,
+    Loading = 1,
     /// The clip is loaded and the session is decoding.
-    Ready,
+    Ready = 2,
     /// The session stopped on an error and holds no decoder.
-    Failed,
+    Failed = 3,
 }
 
 impl VideoReadiness {
-    /// The value this readiness travels as across the ABI. Written out for the
-    /// reason `VideoPlaybackState`'s ABI code is.
+    /// The value this readiness travels as across the ABI.
     pub(crate) fn code_internal(self) -> u8 {
-        match self {
-            Self::Loading => 0,
-            Self::Ready => 1,
-            Self::Failed => 2,
-        }
+        self as u8
     }
 }
 
@@ -307,7 +302,7 @@ impl PlaybackSession {
     }
 
     /// What this session was opened from: the markup's `src`, or for a clip
-    /// handed to [`crate::VideoSurface::set_source`] its catalog key, or its
+    /// handed to [`crate::VideoState::set_source`] its catalog key, or its
     /// asset id where the catalog has no key for it.
     pub fn src(&self) -> &str {
         &self.src

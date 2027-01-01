@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::window_id_from_raw;
 
 #[test]
 fn ui_canvas_default_builders_and_setters_round_trip() {
@@ -32,7 +33,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
         .with_mode(RenderMode::WorldSpace)
         .with_frame_mode(CanvasFrameMode::CameraFrame)
         .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
-        .with_target_window(WindowId(2))
+        .with_target_window(window_id_from_raw(2))
         .with_sort_layer(SortLayer::new(3))
         .with_sort_order(SortOrder::new(-4))
         .with_target_camera(Some(cam))
@@ -50,7 +51,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     assert_eq!(built.mode(), RenderMode::WorldSpace);
     assert_eq!(built.frame_mode(), CanvasFrameMode::CameraFrame);
     assert_eq!(built.scale_mode(), CanvasScaleMode::ScaleWithScreenSize);
-    assert_eq!(built.target_window(), WindowId(2));
+    assert_eq!(built.target_window(), window_id_from_raw(2));
     assert_eq!(built.sort_layer(), SortLayer::new(3));
     assert_eq!(built.sort_order(), SortOrder::new(-4));
     assert_eq!(built.target_camera(), Some(cam));
@@ -70,7 +71,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     mutated.set_mode(RenderMode::ScreenSpaceCamera);
     mutated.set_frame_mode(CanvasFrameMode::Window);
     mutated.set_scale_mode(CanvasScaleMode::ConstantPhysicalSize);
-    mutated.set_target_window(WindowId(5));
+    mutated.set_target_window(window_id_from_raw(5));
     mutated.set_sort_layer(SortLayer::new(7));
     mutated.set_sort_order(SortOrder::new(9));
     mutated.set_target_camera(None);
@@ -88,7 +89,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     assert_eq!(mutated.mode(), RenderMode::ScreenSpaceCamera);
     assert_eq!(mutated.frame_mode(), CanvasFrameMode::Window);
     assert_eq!(mutated.scale_mode(), CanvasScaleMode::ConstantPhysicalSize);
-    assert_eq!(mutated.target_window(), WindowId(5));
+    assert_eq!(mutated.target_window(), window_id_from_raw(5));
     assert_eq!(mutated.sort_layer(), SortLayer::new(7));
     assert_eq!(mutated.sort_order(), SortOrder::new(9));
     assert_eq!(mutated.target_camera(), None);

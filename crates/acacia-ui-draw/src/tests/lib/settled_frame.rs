@@ -440,7 +440,7 @@ fn canvas_on_each_window() -> (World, [Entity; 2]) {
 }
 
 /// The windows the passes before a paint leave changed, and the paint.
-fn windows_of_the_next_frame(world: &mut World) -> Vec<acacia_window::WindowId> {
+fn windows_of_the_next_frame(world: &mut World) -> Vec<acacia_core::WindowId> {
     ui_canvas_sync_system(world);
     update(world);
     let changed = changed_windows(world).into_iter().collect();
@@ -504,7 +504,7 @@ fn hand(world: &mut World, canvas: Entity, parts: TextureRefParts) {
 }
 
 /// The windows named right after a frame drew every change.
-fn windows_named_after_a_frame(world: &mut World) -> Vec<acacia_window::WindowId> {
+fn windows_named_after_a_frame(world: &mut World) -> Vec<acacia_core::WindowId> {
     update(world);
     ui_paint_system(world);
     changed_windows(world).into_iter().collect()

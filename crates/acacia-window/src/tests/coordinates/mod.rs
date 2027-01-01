@@ -1,10 +1,9 @@
 use super::*;
-use crate::WindowId;
 
 #[test]
 fn translates_across_window_origins_and_display_scales() {
     let source = WindowState {
-        id: WindowId(1),
+        id: acacia_core::engine::window_id_from_raw(1),
         desktop_origin: Some([-800, 400]),
         scale_factor: 2.0,
         ..Default::default()
@@ -21,7 +20,7 @@ fn translates_across_window_origins_and_display_scales() {
 #[test]
 fn unavailable_desktop_coordinates_never_become_zero_offsets() {
     let source = WindowState {
-        id: WindowId(1),
+        id: acacia_core::engine::window_id_from_raw(1),
         ..Default::default()
     };
     let target = WindowState::default();

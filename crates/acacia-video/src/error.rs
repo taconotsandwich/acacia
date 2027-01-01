@@ -19,40 +19,31 @@ use crate::decode::registry::BackendId;
 /// because later categories are additions -- a seek that cannot be satisfied is
 /// still coming, and has no producer yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
 #[non_exhaustive]
 pub enum VideoErrorCategory {
     /// The clip could not be loaded: the path did not resolve, the catalog had
     /// no such asset, or reading it failed.
-    Source,
+    Source = 0,
     /// Nothing compiled into this build decodes that container or codec on
     /// this device.
-    Unsupported,
+    Unsupported = 1,
     /// A decoder rejected the bitstream.
-    Decode,
+    Decode = 2,
     /// The source opened and carried no frames.
-    Empty,
+    Empty = 3,
     /// A frame decoded and could not be put on the GPU, so the surface shows
     /// nothing while the playback behind it is healthy.
-    Presentation,
+    Presentation = 4,
     /// The engine is already decoding as much video as it will, so this surface
     /// was not given a decoder. Nothing is wrong with the media or the device.
-    Capacity,
+    Capacity = 5,
 }
 
 impl VideoErrorCategory {
     /// The value that crosses the ABI. Stable for the life of the contract.
-    ///
-    /// Zero is deliberately unused so a zeroed struct cannot read as a real
-    /// category.
     pub(crate) fn code_internal(self) -> u8 {
-        match self {
-            Self::Source => 1,
-            Self::Unsupported => 2,
-            Self::Decode => 3,
-            Self::Empty => 4,
-            Self::Presentation => 5,
-            Self::Capacity => 6,
-        }
+        self as u8
     }
 
     /// The name used in logs and reports.

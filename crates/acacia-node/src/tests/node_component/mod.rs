@@ -655,3 +655,19 @@ fn registration_report_includes_default_and_absent_sections() {
         "expected absent default section in report:\n{absent_report}"
     );
 }
+
+#[test]
+fn a_window_id_field_is_saved_as_its_number() {
+    use acacia_core::WindowId;
+    use acacia_core::engine::window_id_from_raw;
+
+    assert_eq!(WindowId::descriptor_field_type(), desc::FieldType::U64);
+    assert_eq!(WindowId::descriptor_default(), WindowId::PRIMARY);
+
+    let encoded = window_id_from_raw(7).encode_field();
+    assert_eq!(
+        WindowId::decode_field("UICanvas", "TargetWindow", &encoded).unwrap(),
+        window_id_from_raw(7)
+    );
+    assert!(WindowId::decode_field("UICanvas", "TargetWindow", &acacia_binary::Value::Integer(-1)).is_err());
+}

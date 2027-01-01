@@ -1,6 +1,7 @@
 #nullable enable
 using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
+using static Acacia.Engine.Window.WindowException;
 
 namespace Acacia.Engine.Window;
 
@@ -13,7 +14,7 @@ public sealed partial class Window
     /// <remarks>
     /// Each filter extension in <see cref="FileDialogOptions.Filters"/> must be given without its leading dot
     /// (for example <c>"png"</c>); <c>"*"</c> alone matches every file. Only one file dialog (open, save, or UI
-    /// file input) may be open per window at a time. Throws <see cref="PlatformNotSupportedException"/> on
+    /// file input) may be open per window at a time. Throws <see cref="WindowException"/> on
     /// platforms or hosts without native file dialogs. The await throws if the window closes while the dialog is
     /// open or a selected path is not valid Unicode.
     /// </remarks>
@@ -36,7 +37,7 @@ public sealed partial class Window
     /// <remarks>
     /// Each filter extension in <see cref="FileDialogOptions.Filters"/> must be given without its leading dot
     /// (for example <c>"sav"</c>); <c>"*"</c> alone matches every file. Only one file dialog (open, save, or UI
-    /// file input) may be open per window at a time. Throws <see cref="PlatformNotSupportedException"/> on
+    /// file input) may be open per window at a time. Throws <see cref="WindowException"/> on
     /// platforms or hosts without native file dialogs. The await throws if the window closes while the dialog is
     /// open or the selected path is not valid Unicode.
     /// </remarks>
@@ -74,9 +75,9 @@ public sealed partial class Window
                     (IntPtr)(&handle)
                 );
         }
-        NativeErrors.ThrowIfFailed(status, failure);
+        ThrowIfFailed(status, failure);
         if (handle == 0)
-            throw new InvalidOperationException(NativeErrors.Describe(failure));
+            throw LastFailure(failure);
         return handle;
     }
 
@@ -267,7 +268,7 @@ public sealed partial class Window
             );
             if (status != StatusCode.Ok || required == 0)
                 Interlocked.Exchange(ref _handle, 0);
-            NativeErrors.ThrowIfFailed(status, _failure);
+            ThrowIfFailed(status, _failure);
             if (required == 0)
                 return null;
 
@@ -284,7 +285,7 @@ public sealed partial class Window
             }
             if (status != StatusCode.Ok || written == required)
                 Interlocked.Exchange(ref _handle, 0);
-            NativeErrors.ThrowIfFailed(status, _failure);
+            ThrowIfFailed(status, _failure);
             if (written != required)
                 throw new InvalidOperationException("Native window file dialog buffer contract was violated.");
             return DecodeFileDialogPaths(bytes);

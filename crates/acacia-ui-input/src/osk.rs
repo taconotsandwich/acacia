@@ -18,7 +18,7 @@
 use std::collections::HashMap;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, WindowId};
 use acacia_ecs::{Resource, World};
 use acacia_events::EngineEventQueue;
 use acacia_input::Input;
@@ -42,7 +42,7 @@ use acacia_ui_mount::systems::focus::{
     UIFocusModality, flush_field_commit, is_focusable, may_take, order::focus_step, push_focus_change, seat_focus,
 };
 use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
 use super::{text_edit, with_optional_resource};
 

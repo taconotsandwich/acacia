@@ -3,7 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
 use acacia_window::engine::{check_window_descriptor_values, create_window};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowDescriptor, WindowId, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowDescriptor, WindowSize, Windows};
 
 use super::{
     FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, present_mode_from_u8,
@@ -12,7 +12,7 @@ use super::{
 use crate::ffi_types::FfiWindowDescriptor;
 
 fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowDescriptor, StatusCode> {
-    let Some(fullscreen) = window_mode_from_u8(ffi.mode) else {
+    let Some(mode) = window_mode_from_u8(ffi.mode) else {
         set_last_error("invalid window mode");
         return Err(StatusCode::InvalidArgument);
     };
@@ -31,7 +31,7 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
         set_last_error("invalid window theme");
         return Err(StatusCode::InvalidArgument);
     };
-    let Some(cursor_grab) = cursor_lock_from_u8(ffi.cursor_lock_mode) else {
+    let Some(cursor_lock_mode) = cursor_lock_from_u8(ffi.cursor_lock_mode) else {
         set_last_error("invalid cursor lock mode");
         return Err(StatusCode::InvalidArgument);
     };
@@ -39,18 +39,20 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
     Ok(WindowDescriptor {
         title: title.to_owned(),
         // A negative side is as empty as a zero one, and the engine refuses both.
-        width: u32::try_from(ffi.width).unwrap_or(0),
-        height: u32::try_from(ffi.height).unwrap_or(0),
+        size: WindowSize::new(
+            u32::try_from(ffi.width).unwrap_or(0),
+            u32::try_from(ffi.height).unwrap_or(0),
+        ),
         resizable,
         transparent,
         decorations,
         click_through,
         fit_primary_monitor,
         always_on_top,
-        fullscreen,
+        mode,
         present_mode,
         cursor_visible,
-        cursor_grab,
+        cursor_lock_mode,
         theme,
     })
 }
@@ -58,14 +60,14 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_primary_id() -> u64 {
-    acacia_ffi_abi::guard(|| PRIMARY_WINDOW_ID.0)
+    acacia_ffi_abi::guard(|| PRIMARY_WINDOW_ID.value())
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
     acacia_ffi_abi::guard(|| {
-        let id = WindowId(window_id);
+        let id = acacia_core::engine::window_id_from_raw(window_id);
         match read_resource_optional::<Windows, _>(|windows| u8::from(windows.contains(id))) {
             Some(Some(exists)) => exists,
             Some(None) => u8::from(id == PRIMARY_WINDOW_ID),
@@ -109,10 +111,11 @@ pub unsafe extern "C" fn acacia_window_get_ids(out_ids: *mut u64, out_len: i32) 
             }
         };
 
-        let ids = match read_resource_optional::<Windows, _>(|windows| windows.ids().map(|id| id.0).collect::<Vec<_>>())
-        {
+        let ids = match read_resource_optional::<Windows, _>(|windows| {
+            windows.ids().map(|id| id.value()).collect::<Vec<_>>()
+        }) {
             Some(Some(ids)) => ids,
-            Some(None) => vec![PRIMARY_WINDOW_ID.0],
+            Some(None) => vec![PRIMARY_WINDOW_ID.value()],
             None => {
                 set_last_error("no world pointer set");
                 return i32::MIN;
@@ -166,7 +169,7 @@ pub unsafe extern "C" fn acacia_window_create(
             ensure_window_resources(world);
             match create_window(world, descriptor) {
                 Ok(id) => {
-                    out_window_id.write(id.0);
+                    out_window_id.write(id.value());
                     StatusCode::Ok
                 }
                 Err(error) => window_error_status(&error),

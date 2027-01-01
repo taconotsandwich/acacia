@@ -26,7 +26,7 @@ Package: `acacia-video`. Zone: runtime.
 | `decode::av1`, `decode::container` | `Av1Backend` over rav1d (`native` wraps its dav1d API); `Demuxer` over Symphonia, a bounded Matroska header reader, MP4 `av1C` recovery, OBU helpers |
 | `session`, `stream`, `worker` | `PlaybackSession` (transport, `PlaybackClock`, hot reload); `StreamState`, one decode worker thread per surface; reaping detached workers |
 | `audio_route`, `audio_stream`, `audio_settings` | The mixer voice and Opus soundtrack worker (`audio`); per-surface `VideoAudioSettings` |
-| `instance`, `control`, `snapshot`, `filesystem` | `VideoState`, `VideoSurfaceId`, `VideoSurfaceToken`; the typed `VideoSurface` control; `VideoSnapshot`; `FilesystemSources`, `VideoFilesystemSettings` |
+| `instance`, `control`, `snapshot`, `filesystem` | `VideoState`, `VideoSurfaceId`, the `VideoSurface` handle; the commands on `VideoState`, `VideoSurfaceError`; `VideoSnapshot`; `FilesystemSources`, `VideoFilesystemSettings` |
 | `events`, `error` | `VideoEvent`, `VideoEventQueue`, `flush_video_events`; `VideoPlaybackError`, `VideoErrorCategory`, `VideoPresentationError` |
 | `ui`, `authoring` | `VideoUIExtension` and `video_ui_bind_pump` (`ui`); `video_authoring_fragment` |
 | `contract`, `workloads` | The media contract, docs only; benchmark workloads (`benchmarks`, tests) |
@@ -118,7 +118,7 @@ A device or clip the hardware backend declines falls through to rav1d.
 
 - `ui`, `audio` (default): the presenter; mixer routing, the audio clock, and
   the `AudioBusId` and `AudioPriority` a surface's voice takes
-  (`VideoAudioSettings::bus`/`priority`, `VideoSurface::set_audio_bus`/
+  (`VideoAudioSettings::bus`/`priority`, `VideoState::set_audio_bus`/
   `set_audio_priority`). `acacia-runtime` and `acacia` take the defaults;
   among the video crates only `acacia-video-import` and `acacia-video-ffi`
   (`audio`) and `acacia-video-editor`'s `world-view` (both) turn them on.
@@ -147,4 +147,4 @@ A device or clip the hardware backend declines falls through to rav1d.
 ## Entry points
 
 - `VideoPlugin` (`VideoUIExtension`, `video_ui_bind_pump`, `video-playback` shutdown), `install_backends`; benchmark examples.
-- `script`: opt-in script surface re-exporting `VideoState` (no public fields or methods; `VideoSurface::of` takes it with the UI element presenting a surface), `VideoClip`, `VideoSurface`, `VideoSnapshot`, `VideoEvent`, settings and enums; `engine`: clip loading, ABI codes, selection helpers and the `VideoState` operations other engine crates perform (`video_surface`, `video_snapshot`, `video_open`, `video_allow_filesystem_root`, ...).
+- `script`: opt-in script surface re-exporting `VideoState` (the commands and `snapshot`, each taking the `VideoSurface` handle `surface_of` finds from a UI element), `VideoClip`, `VideoSnapshot`, `VideoEvent`, errors and enums; `engine`: clip loading, ABI codes, selection helpers and the `VideoState` operations other engine crates perform (`video_open`, `video_observe`, `video_allow_filesystem_root`, ...).

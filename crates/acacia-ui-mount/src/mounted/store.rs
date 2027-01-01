@@ -16,7 +16,7 @@ pub(crate) struct UISettledMark {
     pub(crate) box_moves: u64,
     pub(crate) focused: Option<Entity>,
     pub(crate) mount: Option<crate::UICanvasMount>,
-    pub(crate) window: acacia_window::WindowId,
+    pub(crate) window: acacia_core::WindowId,
     pub(crate) frame: Option<([f32; 4], (f32, f32))>,
 }
 

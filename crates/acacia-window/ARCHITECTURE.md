@@ -24,7 +24,7 @@ Package: `acacia-window`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `WindowId`, `WindowTheme`, `WindowDescriptor`, `WindowState`, `WindowSafeArea`, `Windows`, `WindowEvent`, `WindowEventKind`, `WindowEvents`, `CurrentRenderWindow`, `IS_HEADLESS_BUILD` |
+| `src/lib.rs` | `WindowTheme`, `WindowSize`, `WindowDescriptor`, `WindowState`, `WindowSafeArea`, `Windows`, `WindowEvent`, `WindowEventKind`, `WindowEvents`, `CurrentRenderWindow`, `IS_HEADLESS_BUILD` |
 | `commands` | `WindowCommand` and the `WindowCommands` queue, with per-window helpers such as `create_for` |
 | `input`, `src/input/pointer.rs` | `WindowInputFrame` per window: pointers, held keys and buttons, edges, wheel, text, clipboard results; `sync_window_input_feed`; `advance_window_input_frames`, which begins a frame for a host with no platform event loop |
 | `text`, `text_claims` | `WindowTextEvent` and `WindowComposition`; `TextInputClaims` between UI fields and the game, each claim asking for an `acacia-input-core` `TextInputPurpose` |
@@ -42,12 +42,12 @@ Package: `acacia-window`. Zone: runtime.
 | `orientation` | `ScreenOrientation`, named by where the device's top edge points; the `ScreenOrientations` bit set a window allows; `orientation_of_size`, the orientation of a window whose platform reports none, and `orientations_of` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs` for open and save `WindowFileDialogs` requests (feature `native-dialogs`, desktop targets) |
-| `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and `*_values` checks; `write_window` and `create_window` |
+| `writes` | `WindowError`, the one error of windows, the cursor, the clipboard and file dialogs, and `window_error_code`, its C ABI number; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and `*_values` checks; `write_window` and `create_window` |
 | `engine`, `script` | `engine`: writes, clipboard, file-dialog and icon helpers, `install_native_file_dialogs`, `advance_window_input_frames`, `report_monitors`, `PendingOpenFiles`, `validate_window_descriptor_pointer`, `player`, `logical_sizes`, the `orientation` helpers; `script`: `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `WindowSafeArea`, `ScreenOrientation`, `ScreenOrientations`, `CursorIcon`, `CursorMode`, `FileDialogFilter`, `FileDialogOptions`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent`, `VideoMode` |
 
 ## Key types
 
-- `Windows`: every window's `WindowState`, keyed by `WindowId`;
+- `Windows`: every window's `WindowState`, keyed by `acacia-core`'s `WindowId`;
   `WindowId::PRIMARY` is 0. `WindowState` is also kept as its own
   resource for the primary window; `sync_primary_state` copies it in.
 - `WindowCommands`: what the game asks of a window (create, title, size,
@@ -96,7 +96,8 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
    request ids are unique across windows. A script's task ends with the answer, on focus loss, when the frame goes,
    or by itself after `ANSWER_TIMEOUT` of real time, since a host may never answer, nor begin another frame.
 6. `Windows::remove` refuses the primary window, and `Windows::create`
-   allocates an id above every existing one, never 0.
+   allocates an id above every one it has given out or lists, never 0, so
+   a closed window's id names no other window.
 7. `CursorIcon::Hidden` is a shape. `WindowState::shows_cursor` alone says
    whether a cursor shows: the window is asked to, and its shape is another.
 8. A focused UI field's caret area and purpose win over the game's claim
@@ -118,8 +119,7 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 ## Dependencies
 
 - `acacia-input-core` (cursor, pointer capabilities, `WindowFramesFeed`),
-  `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-node` (`WindowId` is a
-  `DescriptorField`), `acacia-api-desc`, `acacia-binary`,
+  `acacia-app`, `acacia-ecs`, `acacia-core` (`WindowId`),
   `acacia-events`, `raw-window-handle`, `thiserror`, `tracing`, `web-time`; optional `acacia-input` and `rfd`.
 - Must not depend on `acacia-winit`, `acacia-runtime` or any of its
   dependents: they depend on it, so that would be a cycle.

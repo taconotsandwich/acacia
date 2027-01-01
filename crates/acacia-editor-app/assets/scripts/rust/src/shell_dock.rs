@@ -8,7 +8,7 @@ impl EditorShell {
         let rect = element_layout_rect(&doc.get_element_by_id("dock-area")?)?;
         let root = element_layout_rect(&doc.get_element_by_id("editor")?)?;
         let windows = cx.resource::<Windows>()?;
-        let window = windows.get(acacia_window::WindowId(window_id))?;
+        let window = windows.get(acacia_core::engine::window_id_from_raw(window_id))?;
         let scale = window.scale_factor as f32;
         // The workspace fills the window between fixed chrome edges.
         // Apply a resize before the next layout publishes its bounds.

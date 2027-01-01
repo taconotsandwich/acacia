@@ -5,7 +5,7 @@ impl EditorShell {
         &mut self,
         cx: &mut ScriptCtx,
         session: &SessionHandle,
-        window: Option<acacia_window::WindowId>,
+        window: Option<acacia_core::WindowId>,
         text_focused: bool,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
     ) -> (bool, crate::key_claims::KeyClaims) {
@@ -30,7 +30,7 @@ impl EditorShell {
         action: &str,
         cx: &mut ScriptCtx,
         session: &SessionHandle,
-        window: Option<acacia_window::WindowId>,
+        window: Option<acacia_core::WindowId>,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
     ) -> bool {
         if let Some(result) = authoring::execute(action, session) {
@@ -48,7 +48,7 @@ impl EditorShell {
             return true;
         }
         if action == "command-palette" {
-            self.open_command_palette(cx, session, window.map_or(0, |id| id.0));
+            self.open_command_palette(cx, session, window.map_or(0, |id| id.value()));
             return true;
         }
         if let Some(window) = window {
@@ -59,7 +59,7 @@ impl EditorShell {
             if let Some(action) = dock_action {
                 if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                     dock.requests.push(dock::DockRequest {
-                        window: window.0,
+                        window: window.value(),
                         action,
                     });
                 }
@@ -83,7 +83,7 @@ impl EditorShell {
         target: crate::command_palette::PaletteTarget,
         cx: &mut ScriptCtx,
         session: &SessionHandle,
-        window: Option<acacia_window::WindowId>,
+        window: Option<acacia_core::WindowId>,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
     ) {
         match target {
@@ -93,7 +93,7 @@ impl EditorShell {
             crate::command_palette::PaletteTarget::Panel(panel) => {
                 if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                     dock.requests.push(dock::DockRequest {
-                        window: window.map_or(0, |id| id.0),
+                        window: window.map_or(0, |id| id.value()),
                         action: dock::DockAction::Select(panel),
                     });
                 }

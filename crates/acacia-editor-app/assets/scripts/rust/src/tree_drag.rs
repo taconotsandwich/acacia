@@ -12,7 +12,7 @@ use acacia_ui_controls::{
 };
 use acacia_ui_mount::dom::Document;
 use acacia_ui_mount::engine::element_layout_rect;
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 use crate::{actions, asset_structure, presentation::SHOWN, ui_event};
 
@@ -100,7 +100,9 @@ impl TreeDrag {
         // tree drops its drag on Escape. Neither drops it when its window loses
         // focus: Slint keeps the press, and the platform still reports the
         // release to this window.
-        let cancelled = frames.get(WindowId(capture.window)).is_none()
+        let cancelled = frames
+            .get(acacia_core::engine::window_id_from_raw(capture.window))
+            .is_none()
             || (capture.tree == Tree::Structure && crate::presentation::escape_pressed(frames, capture.window, true));
         // A press outlives a filter that forbids dragging, because its
         // release still selects the row.

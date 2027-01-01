@@ -54,26 +54,23 @@ fn surfaces_on_different_canvases_stay_distinct() {
 fn a_token_names_exactly_what_the_identity_names() {
     let entity = Entity::new(1, 0);
     assert_eq!(
-        VideoSurfaceId::authored(entity, "intro").token(),
-        VideoSurfaceId::authored(entity, "intro").token(),
+        VideoSurfaceId::authored(entity, "intro").surface(),
+        VideoSurfaceId::authored(entity, "intro").surface(),
     );
     assert_ne!(
-        VideoSurfaceId::authored(entity, "intro").token(),
-        VideoSurfaceId::authored(entity, "outro").token(),
+        VideoSurfaceId::authored(entity, "intro").surface(),
+        VideoSurfaceId::authored(entity, "outro").surface(),
     );
     assert_ne!(
-        VideoSurfaceId::authored(entity, "intro").token(),
-        VideoSurfaceId::authored(Entity::new(2, 0), "intro").token(),
+        VideoSurfaceId::authored(entity, "intro").surface(),
+        VideoSurfaceId::authored(Entity::new(2, 0), "intro").surface(),
     );
     assert_ne!(
-        VideoSurfaceId::authored(entity, "7").token(),
-        VideoSurfaceId::positional(entity, 7).token(),
+        VideoSurfaceId::authored(entity, "7").surface(),
+        VideoSurfaceId::positional(entity, 7).surface(),
         "the tag is what keeps an id from colliding with the position it spells",
     );
-    assert_ne!(
-        VideoSurfaceId::authored(entity, "intro").token(),
-        VideoSurfaceToken::NONE
-    );
+    assert_ne!(VideoSurfaceId::authored(entity, "intro").surface(), VideoSurface::NONE);
 }
 
 /// A game may store a token, so changing how one is derived breaks saved data.
@@ -83,11 +80,11 @@ fn a_token_names_exactly_what_the_identity_names() {
 fn tokens_are_the_same_values_on_every_run() {
     let entity = Entity::new(1, 0);
     assert_eq!(
-        VideoSurfaceId::authored(entity, "intro").token().value(),
+        VideoSurfaceId::authored(entity, "intro").surface().value(),
         0xf564_7eb2_33b5_416b,
     );
     assert_eq!(
-        VideoSurfaceId::positional(entity, 3).token().value(),
+        VideoSurfaceId::positional(entity, 3).surface().value(),
         0x6607_d771_bad9_aca1,
     );
 }
@@ -101,7 +98,7 @@ fn session() -> PlaybackSession {
 }
 
 fn generation(state: &VideoState, id: &VideoSurfaceId) -> u32 {
-    state.snapshot(id.token()).expect("the surface is known").generation
+    state.snapshot(id.surface()).expect("the surface is known").generation
 }
 
 /// A source change replaces the session, so a count kept inside one would
@@ -164,7 +161,7 @@ fn forgetting_a_surface_ends_its_count() {
     state.open(id.clone(), session());
     state.forget(&id);
     assert!(state.sessions.is_empty());
-    assert_eq!(state.snapshot(id.token()), None);
+    assert_eq!(state.snapshot(id.surface()), None);
 
     state.open(id.clone(), session());
     assert_eq!(generation(&state, &id), 1);
@@ -181,8 +178,8 @@ fn a_failure_survives_the_session_that_carried_it() {
     state.fail(&id, VideoPlaybackError::source("boom"));
     state.sessions.remove(&id);
 
-    let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(snapshot.last_error, Some(VideoPlaybackError::source("boom")));
+    let snapshot = state.snapshot(id.surface()).expect("the surface is known");
+    assert_eq!(snapshot.error, Some(VideoPlaybackError::source("boom")));
     assert_eq!(snapshot.readiness, crate::session::VideoReadiness::Failed);
     assert_eq!(snapshot.generation, 1, "the source that failed still counted");
 }
@@ -196,8 +193,8 @@ fn a_source_that_never_loaded_still_answers() {
 
     state.fail(&id, VideoPlaybackError::source("no such file"));
 
-    let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(snapshot.last_error, Some(VideoPlaybackError::source("no such file")));
+    let snapshot = state.snapshot(id.surface()).expect("the surface is known");
+    assert_eq!(snapshot.error, Some(VideoPlaybackError::source("no such file")));
     assert_eq!(snapshot.generation, 0, "no source ever opened");
     assert!(state.sessions.is_empty());
 }
@@ -220,7 +217,7 @@ fn a_refused_frame_is_reported_once_however_often_it_is_refused() {
     let errors = state
         .events
         .iter()
-        .filter(|event| matches!(event.kind, VideoEventKind::Error(_)))
+        .filter(|event| matches!(event.kind, VideoEventKind::Error))
         .count();
     assert_eq!(errors, 1, "one failure, one event");
 }
@@ -238,8 +235,8 @@ fn a_refused_frame_is_readable_while_the_clip_is_still_playing() {
     state.record_presentation(&id, Err(crate::error::VideoPresentationError::FrameRefused));
 
     assert!(state.sessions.contains_key(&id), "nothing was torn down");
-    let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    let error = snapshot.last_error.expect("the failure is readable");
+    let snapshot = state.snapshot(id.surface()).expect("the surface is known");
+    let error = snapshot.error.expect("the failure is readable");
     assert_eq!(error.category(), crate::error::VideoErrorCategory::Presentation);
     assert!(error.is_retryable(), "the next frame's upload tries again");
     assert_eq!(error.backend_internal(), None);
@@ -257,8 +254,8 @@ fn a_frame_reaching_the_gpu_ends_the_failure_and_says_so() {
     state.record_presentation(&id, Err(crate::error::VideoPresentationError::FrameRefused));
     state.record_presentation(&id, Ok(()));
 
-    let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(snapshot.last_error, None);
+    let snapshot = state.snapshot(id.surface()).expect("the surface is known");
+    assert_eq!(snapshot.error, None);
     assert_eq!(
         state.events.iter().last().map(|event| &event.kind),
         Some(&VideoEventKind::Ready),
@@ -284,8 +281,8 @@ fn a_frame_reaching_the_gpu_leaves_every_other_failure_alone() {
     state.fail(&id, VideoPlaybackError::source("no such file"));
     state.record_presentation(&id, Ok(()));
 
-    let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(snapshot.last_error, Some(VideoPlaybackError::source("no such file")));
+    let snapshot = state.snapshot(id.surface()).expect("the surface is known");
+    assert_eq!(snapshot.error, Some(VideoPlaybackError::source("no such file")));
     assert_eq!(snapshot.readiness, crate::session::VideoReadiness::Failed);
 }
 
@@ -298,8 +295,8 @@ fn opening_a_new_source_clears_the_last_failure() {
     state.fail(&id, VideoPlaybackError::source("boom"));
     state.open(id.clone(), session());
 
-    let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(snapshot.last_error, None);
+    let snapshot = state.snapshot(id.surface()).expect("the surface is known");
+    assert_eq!(snapshot.error, None);
     assert_eq!(snapshot.generation, 1);
 }
 
@@ -310,13 +307,13 @@ fn a_token_finds_the_surface_that_answers_to_it() {
     let id = VideoSurfaceId::authored(entity, "intro");
     state.open(id.clone(), session());
 
-    assert_eq!(state.find(id.token()), Some(&id));
+    assert_eq!(state.find(id.surface()), Some(&id));
     assert_eq!(
-        state.find(VideoSurfaceId::authored(entity, "outro").token()),
+        state.find(VideoSurfaceId::authored(entity, "outro").surface()),
         None,
         "a token for no live surface names none"
     );
-    assert_eq!(state.find(VideoSurfaceToken::NONE), None);
+    assert_eq!(state.find(VideoSurface::NONE), None);
 }
 
 /// The point of reading them together: one call, one moment.
@@ -328,19 +325,19 @@ fn a_snapshot_reads_a_surface_in_one_go() {
     state.sessions.get_mut(&id).unwrap().play();
     state.sessions.get_mut(&id).unwrap().set_looping(true);
 
-    let snapshot = state.snapshot(id.token()).expect("the surface is live");
-    assert_eq!(snapshot.surface, id.token());
+    let snapshot = state.snapshot(id.surface()).expect("the surface is live");
+    assert_eq!(snapshot.surface, id.surface());
     assert!(snapshot.surface_is_stable);
     assert_eq!(snapshot.generation, 1);
     assert_eq!(snapshot.state, crate::session::VideoPlaybackState::Playing);
-    assert!(snapshot.looping);
+    assert!(snapshot.is_looping);
     assert_eq!(snapshot.speed, 1.0);
     assert_eq!(snapshot.position, 0.0);
     assert!(!snapshot.has_audio, "an unloaded clip carries no audio");
     assert_eq!((snapshot.width, snapshot.height), (0, 0));
     assert_eq!(snapshot.selection, None, "no decoder is open yet");
-    assert_eq!(snapshot.last_error, None);
-    assert_eq!(state.snapshot(VideoSurfaceToken::NONE), None);
+    assert_eq!(snapshot.error, None);
+    assert_eq!(state.snapshot(VideoSurface::NONE), None);
 }
 
 #[cfg(feature = "audio")]
@@ -358,7 +355,7 @@ fn a_snapshot_surfaces_cumulative_audio_underruns() {
 
     assert_eq!(
         state
-            .snapshot(id.token())
+            .snapshot(id.surface())
             .expect("the surface is live")
             .audio_underrun_frames,
         37
@@ -371,6 +368,6 @@ fn a_positional_surface_says_its_token_will_move() {
     let id = VideoSurfaceId::positional(Entity::new(1, 0), 3);
     state.open(id.clone(), session());
 
-    let snapshot = state.snapshot(id.token()).expect("the surface is live");
+    let snapshot = state.snapshot(id.surface()).expect("the surface is live");
     assert!(!snapshot.surface_is_stable);
 }

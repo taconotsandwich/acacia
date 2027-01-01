@@ -9,12 +9,12 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::status::StatusCode;
 use acacia_scripting_core::{FfiEntity, report};
-use acacia_video::{VideoPlaybackError, VideoState, VideoSurface, VideoSurfaceToken};
+use acacia_video::{VideoPlaybackError, VideoState, VideoSurface, VideoSurfaceError};
 
 use super::video_abi::{VIDEO_ABI_VERSION, require_video_abi};
 
 const _: () = {
-    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 72);
+    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 80);
     assert!(std::mem::align_of::<FfiVideoSnapshot>() == 8);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);
@@ -32,17 +32,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_category) == 46);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_backend) == 47);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_retryable) == 48);
-    // The mixer settings: three bytes in the space after `error_retryable`,
-    // then the two four-byte fields.
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_muted) == 49);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_enabled) == 50);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_priority) == 51);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_volume) == 52);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_bus) == 56);
-    // The record is 8-aligned: the ABI version fills the four bytes before the
-    // underrun count, which starts at 64 where a u64 has to.
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, abi_version) == 60);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 64);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, has_error) == 49);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_muted) == 50);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_enabled) == 51);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_priority) == 52);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_volume) == 56);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_bus) == 60);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, abi_version) == 64);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 72);
 };
 
 thread_local! {
@@ -56,37 +53,28 @@ thread_local! {
     static SNAPSHOT_MESSAGE: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
-/// Run `f` against the surface a token names.
+/// Run one command on a surface.
 ///
-/// Resolving is the check: a token for a surface the document no longer holds
-/// reports `InvalidHandle` rather than doing nothing quietly, because a game
-/// holding a stale token has a bug and should hear about it.
-fn with_surface(surface: u64, f: impl FnOnce(VideoSurface<'_>)) -> StatusCode {
-    let token = VideoSurfaceToken::from_raw(surface);
-    if token == VideoSurfaceToken::NONE {
-        set_last_error("video surface token names no surface");
-        return StatusCode::InvalidArgument;
-    }
-
-    let found =
-        write_resource_optional::<VideoState, _>(|state| match acacia_video::engine::video_surface(state, token) {
-            Some(surface) => {
-                f(surface);
-                true
-            }
-            None => false,
-        });
-
-    match found {
-        Some(Some(true)) => StatusCode::Ok,
-        Some(Some(false)) | Some(None) => {
-            set_last_error("no video surface answers to this token");
-            StatusCode::InvalidHandle
-        }
+/// A surface the document no longer holds reports `InvalidHandle` rather than
+/// doing nothing quietly, because a game holding a stale one has a bug and
+/// should hear about it.
+fn command(f: impl FnOnce(&mut VideoState) -> Result<(), VideoSurfaceError>) -> StatusCode {
+    match write_resource_optional::<VideoState, _>(f) {
+        Some(Some(Ok(()))) => StatusCode::Ok,
+        Some(Some(Err(error))) => refused(error),
+        Some(None) => refused(VideoSurfaceError::UnknownSurface),
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
         }
+    }
+}
+
+fn refused(error: VideoSurfaceError) -> StatusCode {
+    set_last_error(&error.to_string());
+    match error {
+        VideoSurfaceError::UnknownSurface => StatusCode::InvalidHandle,
+        _ => StatusCode::InvalidArgument,
     }
 }
 
@@ -115,16 +103,9 @@ pub extern "C" fn acacia_video_read_snapshot(
             park_message(String::new());
             return report("out_snapshot", ArgError::Null { len: None });
         }
-        let token = VideoSurfaceToken::from_raw(surface);
-        if token == VideoSurfaceToken::NONE {
-            set_last_error("video surface token names no surface");
-            park_message(String::new());
-            return StatusCode::InvalidArgument;
-        }
-
-        let read = write_resource_optional::<VideoState, _>(|state| {
-            let snapshot = acacia_video::engine::video_snapshot(state, token)?;
-            let error = snapshot.last_error.as_ref();
+        let read = read_resource_optional::<VideoState, _>(|state| {
+            let snapshot = state.snapshot(VideoSurface::from_raw(surface))?;
+            let error = snapshot.error.as_ref();
             let message = error.map_or_else(String::new, |error| error.message().to_owned());
             let ffi = FfiVideoSnapshot {
                 surface: snapshot.surface.value(),
@@ -136,7 +117,7 @@ pub extern "C" fn acacia_video_read_snapshot(
                 generation: snapshot.generation,
                 readiness: FfiVideoReadiness(acacia_video::engine::video_readiness_code(snapshot.readiness)),
                 state: FfiVideoPlaybackState(acacia_video::engine::video_playback_state_code(snapshot.state)),
-                looping: u8::from(snapshot.looping),
+                looping: u8::from(snapshot.is_looping),
                 has_audio: u8::from(snapshot.has_audio),
                 surface_stable: u8::from(snapshot.surface_is_stable),
                 // The backend that is decoding, which a surface with no clip does
@@ -156,11 +137,12 @@ pub extern "C" fn acacia_video_read_snapshot(
                         .map_or(0, |backend| backend.code()),
                 ),
                 error_retryable: u8::from(error.is_some_and(VideoPlaybackError::is_retryable)),
-                audio_muted: u8::from(snapshot.audio.muted()),
-                audio_enabled: u8::from(snapshot.audio.enabled()),
-                audio_priority: snapshot.audio.priority().0,
-                audio_volume: snapshot.audio.volume(),
-                audio_bus: snapshot.audio.bus().0,
+                has_error: u8::from(error.is_some()),
+                audio_muted: u8::from(snapshot.is_muted),
+                audio_enabled: u8::from(snapshot.audio_enabled),
+                audio_priority: snapshot.audio_priority.0,
+                audio_volume: snapshot.volume,
+                audio_bus: snapshot.audio_bus.0,
                 abi_version: VIDEO_ABI_VERSION,
                 audio_underrun_frames: snapshot.audio_underrun_frames,
             };
@@ -170,9 +152,8 @@ pub extern "C" fn acacia_video_read_snapshot(
         let (ffi, message) = match read {
             Some(Some(Some(read))) => read,
             Some(Some(None)) | Some(None) => {
-                set_last_error("no video surface answers to this token");
                 park_message(String::new());
-                return StatusCode::InvalidHandle;
+                return refused(VideoSurfaceError::UnknownSurface);
             }
             None => {
                 set_last_error("no world pointer set");
@@ -230,21 +211,21 @@ pub unsafe extern "C" fn acacia_video_snapshot_message(buf: *mut u8, buf_len: i3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_play(surface: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.play()))
+    acacia_ffi_abi::guard(|| command(|video| video.play(VideoSurface::from_raw(surface))))
 }
 
 /// Hold the surface on the frame it is showing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_pause(surface: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.pause()))
+    acacia_ffi_abi::guard(|| command(|video| video.pause(VideoSurface::from_raw(surface))))
 }
 
 /// Stop the surface and reset its position to zero.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_stop(surface: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.stop()))
+    acacia_ffi_abi::guard(|| command(|video| video.stop(VideoSurface::from_raw(surface))))
 }
 
 /// Ask the surface to move to `seconds`.
@@ -254,21 +235,21 @@ pub extern "C" fn acacia_video_stop(surface: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_seek(surface: u64, seconds: f64) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.seek(seconds)))
+    acacia_ffi_abi::guard(|| command(|video| video.seek(VideoSurface::from_raw(surface), seconds)))
 }
 
 /// Set whether the surface restarts when it reaches the end.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_looping(surface: u64, looping: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_looping(looping != 0)))
+    acacia_ffi_abi::guard(|| command(|video| video.set_looping(VideoSurface::from_raw(surface), looping != 0)))
 }
 
 /// Set the rate the surface plays at.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_speed(surface: u64, speed: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_speed(speed)))
+    acacia_ffi_abi::guard(|| command(|video| video.set_speed(VideoSurface::from_raw(surface), speed)))
 }
 
 /// Set the surface's linear gain. One is the clip as authored, and it is not
@@ -276,7 +257,7 @@ pub extern "C" fn acacia_video_set_speed(surface: u64, speed: f32) -> StatusCode
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_volume(surface: u64, volume: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_volume(volume)))
+    acacia_ffi_abi::guard(|| command(|video| video.set_volume(VideoSurface::from_raw(surface), volume)))
 }
 
 /// Silence the surface without giving up its mixer voice.
@@ -287,14 +268,14 @@ pub extern "C" fn acacia_video_set_volume(surface: u64, volume: f32) -> StatusCo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_muted(surface: u64, muted: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_muted(muted != 0)))
+    acacia_ffi_abi::guard(|| command(|video| video.set_muted(VideoSurface::from_raw(surface), muted != 0)))
 }
 
 /// Set whether the surface routes audio to the mixer at all.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_enabled(enabled != 0)))
+    acacia_ffi_abi::guard(|| command(|video| video.set_audio_enabled(VideoSurface::from_raw(surface), enabled != 0)))
 }
 
 /// Set the mixer bus the surface's voice plays on, by its `AudioBusId` value.
@@ -304,7 +285,7 @@ pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> S
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_bus(bus.into())))
+    acacia_ffi_abi::guard(|| command(|video| video.set_audio_bus(VideoSurface::from_raw(surface), bus.into())))
 }
 
 /// Set what the surface's voice is worth when the mixer runs out of them, by
@@ -312,7 +293,9 @@ pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_priority(priority.into())))
+    acacia_ffi_abi::guard(|| {
+        command(|video| video.set_audio_priority(VideoSurface::from_raw(surface), priority.into()))
+    })
 }
 
 /// Play the clip whose asset id `asset_id_ptr` holds, as 16 big-endian bytes,
@@ -330,11 +313,7 @@ pub extern "C" fn acacia_video_set_source(surface: u64, asset_id_ptr: IdIn<'_>) 
             Ok(bytes) => acacia_video::engine::video_clip_ref(*bytes),
             Err(err) => return report("asset_id_ptr", err),
         };
-        if clip.is_nil() {
-            set_last_error("video source names no clip");
-            return StatusCode::InvalidArgument;
-        }
-        with_surface(surface, |mut surface| surface.set_source(clip))
+        command(|video| video.set_source(VideoSurface::from_raw(surface), clip))
     })
 }
 
@@ -345,7 +324,7 @@ pub extern "C" fn acacia_video_set_source(surface: u64, asset_id_ptr: IdIn<'_>) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_clear_source(surface: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.clear_source()))
+    acacia_ffi_abi::guard(|| command(|video| video.clear_source(VideoSurface::from_raw(surface))))
 }
 
 #[cfg(test)]
@@ -359,8 +338,8 @@ fn copy_terminated(buf: &mut [MaybeUninit<u8>], message: &str) -> i32 {
     copy_exact(buf, &terminated).required as i32
 }
 
-/// Write the token of the surface the UI element `element` presents to
-/// `out_surface`: the token every other export here and every video event
+/// Write the surface the UI element `element` presents to `out_surface`: the
+/// value every other export here and every video event
 /// takes.
 ///
 /// An element presenting no surface -- not a `<video>`, or one the video
@@ -377,8 +356,8 @@ pub extern "C" fn acacia_video_surface_of(element: FfiEntity, out_surface: Out<'
             acacia_video::engine::video_surface_of_element(state, element.into())
         });
         match found {
-            Some(Some(Some(token))) => {
-                out_surface.write(token.value());
+            Some(Some(Some(surface))) => {
+                out_surface.write(surface.value());
                 StatusCode::Ok
             }
             Some(Some(None)) | Some(None) => {

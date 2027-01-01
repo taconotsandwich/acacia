@@ -196,7 +196,7 @@ fn playing_file_hot_reload_16_times_replaces_the_live_clip() {
         (
             id.clone(),
             session.clip().clone(),
-            state.snapshot(id.token()).expect("initial snapshot").generation,
+            state.snapshot(id.surface()).expect("initial snapshot").generation,
         )
     };
     let decode_budget = world.resource::<VideoState>().budget();
@@ -237,7 +237,7 @@ fn playing_file_hot_reload_16_times_replaces_the_live_clip() {
         }
         let generation = world
             .resource::<VideoState>()
-            .snapshot(id.token())
+            .snapshot(id.surface())
             .expect("reloaded snapshot")
             .generation;
         assert_eq!(generation, initial_generation + reload as u32 + 1);
@@ -245,7 +245,7 @@ fn playing_file_hot_reload_16_times_replaces_the_live_clip() {
 
     let final_generation = world
         .resource::<VideoState>()
-        .snapshot(id.token())
+        .snapshot(id.surface())
         .expect("final snapshot")
         .generation;
     println!(

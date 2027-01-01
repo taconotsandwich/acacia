@@ -168,7 +168,8 @@ public class WindowMonitorTests : IDisposable
             Assert.Null(main.VideoMode);
             Assert.Equal("DP-1", main.Monitor);
 
-            Assert.Throws<InvalidOperationException>(() => main.SetVideoMode(new VideoMode(0, 1080, 60_000)));
+            var empty = Assert.Throws<WindowException>(() => main.SetVideoMode(new VideoMode(0, 1080, 60_000)));
+            Assert.Equal(WindowError.EmptySize, empty.Error);
             Assert.Throws<ArgumentException>(() => main.SetMonitor(" "));
             Assert.Throws<ArgumentNullException>(() => main.SetMonitor(null!));
             Assert.Throws<ArgumentException>(() => Monitors.Find(""));

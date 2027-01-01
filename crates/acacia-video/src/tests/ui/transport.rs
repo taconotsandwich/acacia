@@ -28,7 +28,7 @@ fn seek_repositions_stream_and_publishes_status() {
         .expect("session")
         .duration();
     let target = duration * 0.5;
-    control(&mut world, entity, |surface| surface.seek(target));
+    control(&mut world, entity, |video, surface| video.seek(surface, target));
 
     // The frame has to *cover* the target rather than merely precede it: the
     // picture from before a seek is held while the seek decodes, and it
@@ -53,7 +53,7 @@ fn seek_repositions_stream_and_publishes_status() {
     assert!(presented.frame.pts <= target + 1e-6);
     assert!(presented.frame.pts + presented.frame.duration > target);
 
-    let token = state.surface_ids().next().expect("surface").token();
+    let token = state.surface_ids().next().expect("surface").surface();
     let snapshot = state.snapshot(token).expect("snapshot");
     assert!((snapshot.position - target).abs() < 1e-6);
     assert_eq!(snapshot.duration, duration);
@@ -78,7 +78,7 @@ fn playing_again_after_end_restarts_from_zero() {
         .next()
         .expect("session")
         .park_ended();
-    control(&mut world, entity, |surface| surface.play());
+    control(&mut world, entity, |video, surface| video.play(surface));
 
     acacia_ui_mount::ui_extension_system(&mut world);
     let state = world.resource::<VideoState>();
@@ -168,11 +168,11 @@ fn a_source_set_through_the_api_replaces_the_markup() {
 
     let token = {
         let mut state = world.resource_mut::<VideoState>();
-        let mut surface = state
-            .surface(VideoSurfaceId::authored(entity, "clip").token())
+        let surface = VideoSurfaceId::authored(entity, "clip").surface();
+        state
+            .set_source(surface, acacia_core::AssetRef::new(asked))
             .expect("the markup named it");
-        surface.set_source(acacia_core::AssetRef::new(asked));
-        surface.token()
+        surface
     };
 
     acacia_ui_mount::ui_extension_system(&mut world);
@@ -213,11 +213,11 @@ fn a_clip_the_server_cannot_find_fails_the_surface() {
     let missing = acacia_core::AssetId::new();
     let token = {
         let mut state = world.resource_mut::<VideoState>();
-        let mut surface = state
-            .surface(VideoSurfaceId::authored(entity, "clip").token())
+        let surface = VideoSurfaceId::authored(entity, "clip").surface();
+        state
+            .set_source(surface, acacia_core::AssetRef::new(missing))
             .expect("the markup named it");
-        surface.set_source(acacia_core::AssetRef::new(missing));
-        surface.token()
+        surface
     };
     acacia_ui_mount::ui_extension_system(&mut world);
 
@@ -226,7 +226,7 @@ fn a_clip_the_server_cannot_find_fails_the_surface() {
         .snapshot(token)
         .expect("the surface outlives its failure");
     assert_eq!(snapshot.readiness, VideoReadiness::Failed);
-    let error = snapshot.last_error.expect("a failure says why");
+    let error = snapshot.error.expect("a failure says why");
     assert!(error.message().contains(&missing.to_string()), "{error:?}");
 }
 
@@ -246,9 +246,8 @@ fn changed_markup_takes_the_source_back() {
     acacia_ui_mount::ui_extension_system(&mut world);
     world
         .resource_mut::<VideoState>()
-        .surface(VideoSurfaceId::authored(entity, "clip").token())
-        .expect("the markup named it")
-        .set_source(acacia_core::AssetRef::new(asked));
+        .set_source(VideoSurfaceId::authored(entity, "clip").surface(), acacia_core::AssetRef::new(asked))
+        .expect("the markup named it");
     acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         world
@@ -294,11 +293,11 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
 
     let token = {
         let mut state = world.resource_mut::<VideoState>();
-        let mut surface = state
-            .surface(VideoSurfaceId::authored(entity, "clip").token())
+        let surface = VideoSurfaceId::authored(entity, "clip").surface();
+        state
+            .clear_source(surface)
             .expect("the markup named it");
-        surface.clear_source();
-        surface.token()
+        surface
     };
     acacia_ui_mount::ui_extension_system(&mut world);
 
@@ -346,9 +345,8 @@ fn a_seek_issued_while_the_source_is_loading_still_lands() {
     );
     world
         .resource_mut::<VideoState>()
-        .surface(VideoSurfaceId::authored(entity, "clip").token())
-        .expect("surface")
-        .seek(1.0e6);
+        .seek(VideoSurfaceId::authored(entity, "clip").surface(), 1.0e6)
+        .expect("surface");
     assert_eq!(
         world
             .resource::<VideoState>()
@@ -422,9 +420,8 @@ let session = video_state
 
     world
         .resource_mut::<VideoState>()
-        .surface(VideoSurfaceId::authored(entity, "clip").token())
-        .expect("surface")
-        .set_source(acacia_core::AssetRef::new(second));
+        .set_source(VideoSurfaceId::authored(entity, "clip").surface(), acacia_core::AssetRef::new(second))
+        .expect("surface");
     update_until(&mut world, |world| {
         world
             .resource::<VideoState>()
@@ -482,7 +479,7 @@ fn a_seek_moves_the_clock_before_it_moves_the_picture() {
         )
     };
     let target = duration * 0.5;
-    control(&mut world, entity, |surface| surface.seek(target));
+    control(&mut world, entity, |video, surface| video.seek(surface, target));
 
     acacia_ui_mount::ui_extension_system(&mut world);
 

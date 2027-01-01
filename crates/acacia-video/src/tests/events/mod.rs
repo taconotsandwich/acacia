@@ -1,5 +1,6 @@
 use super::*;
 use crate::error::VideoPlaybackError;
+use crate::instance::VideoSurfaceId;
 
 fn event(dom_index: u32, kind: VideoEventKind) -> VideoEvent {
     surface_event(VideoSurfaceId::positional(Entity::new(1, 0), dom_index), kind)
@@ -7,14 +8,32 @@ fn event(dom_index: u32, kind: VideoEventKind) -> VideoEvent {
 
 fn surface_event(surface: VideoSurfaceId, kind: VideoEventKind) -> VideoEvent {
     VideoEvent {
-        surface,
-        generation: 1,
         kind,
+        owner: surface.entity(),
+        surface: surface.surface(),
+        surface_is_stable: surface.is_stable(),
+        generation: 1,
+        error: None,
+    }
+}
+
+fn error_event(message: &str) -> VideoEvent {
+    VideoEvent {
+        error: Some(VideoPlaybackError::source(message)),
+        ..event(0, VideoEventKind::Error)
     }
 }
 
 fn kinds(queue: &VideoEventQueue) -> Vec<VideoEventKind> {
-    queue.iter().map(|event| event.kind.clone()).collect()
+    queue.iter().map(|event| event.kind).collect()
+}
+
+fn errors(queue: &VideoEventQueue) -> Vec<&str> {
+    queue
+        .iter()
+        .filter_map(|event| event.error.as_ref())
+        .map(VideoPlaybackError::message)
+        .collect()
 }
 
 #[test]
@@ -23,7 +42,7 @@ fn event_discriminants_are_exact() {
         (VideoEventKind::Started, 0),
         (VideoEventKind::Ended, 1),
         (VideoEventKind::Looped, 2),
-        (VideoEventKind::Error(VideoPlaybackError::source("error")), 3),
+        (VideoEventKind::Error, 3),
         (VideoEventKind::SourceLoading, 4),
         (VideoEventKind::SourceReplaced, 5),
         (VideoEventKind::Ready, 6),
@@ -69,15 +88,10 @@ fn repeated_transport_states_collapse_per_surface() {
 fn a_repeat_about_a_different_source_is_not_a_repeat() {
     let surface = VideoSurfaceId::positional(Entity::new(1, 0), 0);
     let mut queue = VideoEventQueue::new();
+    queue.push(surface_event(surface.clone(), VideoEventKind::SourceLoading));
     queue.push(VideoEvent {
-        surface: surface.clone(),
-        generation: 1,
-        kind: VideoEventKind::SourceLoading,
-    });
-    queue.push(VideoEvent {
-        surface,
         generation: 2,
-        kind: VideoEventKind::SourceLoading,
+        ..surface_event(surface, VideoEventKind::SourceLoading)
     });
     assert_eq!(queue.len(), 2);
 }
@@ -87,8 +101,8 @@ fn loops_and_errors_never_collapse() {
     let mut queue = VideoEventQueue::new();
     queue.push(event(0, VideoEventKind::Looped));
     queue.push(event(0, VideoEventKind::Looped));
-    queue.push(event(0, VideoEventKind::Error(VideoPlaybackError::source("boom"))));
-    queue.push(event(0, VideoEventKind::Error(VideoPlaybackError::source("boom"))));
+    queue.push(error_event("boom"));
+    queue.push(error_event("boom"));
     assert_eq!(queue.len(), 4, "wrap counts and error text are not redundant");
 }
 
@@ -108,18 +122,14 @@ fn a_transport_state_returns_after_an_intervening_change() {
 #[test]
 fn routine_events_never_evict_a_terminal_error() {
     let mut queue = VideoEventQueue::with_capacity(3);
-    queue.push(event(
-        0,
-        VideoEventKind::Error(VideoPlaybackError::source("decode failed")),
-    ));
+    queue.push(error_event("decode failed"));
     for index in 0..32 {
         queue.push(event(index % 2, VideoEventKind::Looped));
     }
     assert_eq!(queue.len(), 3);
-    assert!(
-        queue
-            .iter()
-            .any(|queued| queued.kind == VideoEventKind::Error(VideoPlaybackError::source("decode failed"))),
+    assert_eq!(
+        errors(&queue),
+        vec!["decode failed"],
         "the error outlives a burst of transport events"
     );
 }
@@ -127,15 +137,12 @@ fn routine_events_never_evict_a_terminal_error() {
 #[test]
 fn an_all_error_queue_still_admits_the_newest_error() {
     let mut queue = VideoEventQueue::with_capacity(2);
-    queue.push(event(0, VideoEventKind::Error(VideoPlaybackError::source("first"))));
-    queue.push(event(0, VideoEventKind::Error(VideoPlaybackError::source("second"))));
-    queue.push(event(0, VideoEventKind::Error(VideoPlaybackError::source("third"))));
+    queue.push(error_event("first"));
+    queue.push(error_event("second"));
+    queue.push(error_event("third"));
     assert_eq!(
-        kinds(&queue),
-        vec![
-            VideoEventKind::Error(VideoPlaybackError::source("second")),
-            VideoEventKind::Error(VideoPlaybackError::source("third"))
-        ],
+        errors(&queue),
+        vec!["second", "third"],
         "the oldest error yields so the latest is always observable"
     );
     assert_eq!(queue.dropped(), 1);
@@ -145,12 +152,9 @@ fn an_all_error_queue_still_admits_the_newest_error() {
 fn zero_capacity_still_holds_the_latest_event() {
     let mut queue = VideoEventQueue::with_capacity(0);
     queue.push(event(0, VideoEventKind::Started));
-    queue.push(event(0, VideoEventKind::Error(VideoPlaybackError::source("late"))));
+    queue.push(error_event("late"));
     assert_eq!(queue.capacity(), 1);
-    assert_eq!(
-        kinds(&queue),
-        vec![VideoEventKind::Error(VideoPlaybackError::source("late"))]
-    );
+    assert_eq!(errors(&queue), vec!["late"]);
 }
 
 #[test]

@@ -10,6 +10,7 @@ use crate::audio_settings::VideoAudioSettings;
 use crate::clip::VideoClip;
 use crate::decode::budget::DecodeBudget;
 use crate::error::VideoPlaybackError;
+use crate::events::{VideoEvent, VideoEventKind};
 use crate::filesystem::FilesystemSources;
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
@@ -67,8 +68,8 @@ impl VideoSurfaceId {
         matches!(self.element, ElementIdentity::Authored(_))
     }
 
-    /// The fixed-width value that names this surface outside the engine.
-    pub fn token(&self) -> VideoSurfaceToken {
+    /// The handle that names this surface outside the crate.
+    pub fn surface(&self) -> VideoSurface {
         let mut hasher = acacia_core::Fnv1a64::new();
         hasher.update_u32_le(self.entity.index());
         hasher.update_u32_le(self.entity.generation());
@@ -83,37 +84,41 @@ impl VideoSurfaceId {
             }
         }
         let hash = hasher.finish();
-        VideoSurfaceToken(if hash == 0 { 1 } else { hash })
+        VideoSurface(if hash == 0 { 1 } else { hash })
     }
 }
 
-/// The name one video surface answers to outside the engine.
+/// Names one video surface: a canvas and the element on it.
 ///
-/// [`VideoSurfaceId`] holds a string, and the event record that carries a
-/// surface across the ABI is fixed-layout, so what crosses is a 64-bit digest
-/// of the identity rather than the identity itself. Two surfaces are the same
-/// surface exactly when their tokens match, and a token computed on one run
-/// matches the same surface on the next, so a game may store one.
+/// A plain value a script may copy and store. It is a 64-bit digest of the
+/// surface's identity rather than its position, so it survives a document
+/// reorder and a hot reload, and the same surface answers to the same value on
+/// the next run. [`VideoState`] carries the commands and the snapshot of the
+/// surface it names.
 ///
-/// Zero is [`VideoSurfaceToken::NONE`] and never names a surface, so a zeroed
+/// Zero is [`VideoSurface::NONE`] and never names a surface, so a zeroed
 /// record reads as naming none rather than as naming the first one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct VideoSurfaceToken(u64);
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct VideoSurface(u64);
 
-impl VideoSurfaceToken {
+impl VideoSurface {
     /// Names no surface.
     pub const NONE: Self = Self(0);
 
-    /// The value as it crosses the ABI.
+    /// Whether this names no surface.
+    pub fn is_none(self) -> bool {
+        self == Self::NONE
+    }
+
+    /// The value a script stores.
     pub fn value(self) -> u64 {
         self.0
     }
 
-    /// A token read back from outside the engine.
+    /// The handle a stored [`Self::value`] names.
     ///
     /// No validation, and none is possible: the digest carries no structure to
-    /// check against. A value that names nothing simply resolves to no surface,
-    /// which is what [`crate::engine::video_surface`] reports.
+    /// check against. A value that names nothing simply resolves to no surface.
     pub fn from_raw(value: u64) -> Self {
         Self(value)
     }
@@ -132,9 +137,9 @@ const POSITION_TAG: u8 = 2;
 /// several presenters from one session later is a change to this map and to
 /// nothing inside the session.
 ///
-/// A script names this resource only to hand it to `VideoSurface::of`, which
-/// is all a C# script can do with it too; what the presenter, the C ABI and
-/// the editor do to it is in [`crate::engine`].
+/// A script drives a surface through this resource: the commands are in
+/// [`crate::control`]. What the presenter and the editor do to it is in
+/// [`crate::engine`].
 pub struct VideoState {
     pub(crate) sessions: HashMap<VideoSurfaceId, PlaybackSession>,
     /// How much decoding this world may do at once. See
@@ -306,6 +311,7 @@ impl VideoState {
 
     /// What this surface asks of the mixer, or the defaults for one the
     /// document does not hold.
+    #[cfg(any(feature = "audio", test))]
     pub(crate) fn audio_settings(&self, id: &VideoSurfaceId) -> VideoAudioSettings {
         self.surfaces
             .get(id)
@@ -323,16 +329,29 @@ impl VideoState {
 
     /// Queue an event for a surface, stamped with the source it is about.
     ///
-    /// The only way events are made. The generation is read from the surface's
-    /// own record rather than passed in, because a caller that had to supply it
-    /// would be the second owner of a number that already has one -- and two
-    /// owners of one number is how they come to differ.
-    pub(crate) fn raise(&mut self, id: &VideoSurfaceId, kind: crate::events::VideoEventKind) {
+    /// Events are made here and in [`Self::raise_error`] only. The generation
+    /// is read from the surface's own record rather than passed in, because a
+    /// caller that had to supply it would be the second owner of a number that
+    /// already has one -- and two owners of one number is how they come to
+    /// differ.
+    pub(crate) fn raise(&mut self, id: &VideoSurfaceId, kind: VideoEventKind) {
+        self.push_event(id, kind, None);
+    }
+
+    /// Queue a [`VideoEventKind::Error`] event for a surface with its reason.
+    pub(crate) fn raise_error(&mut self, id: &VideoSurfaceId, error: VideoPlaybackError) {
+        self.push_event(id, VideoEventKind::Error, Some(error));
+    }
+
+    fn push_event(&mut self, id: &VideoSurfaceId, kind: VideoEventKind, error: Option<VideoPlaybackError>) {
         let generation = self.surfaces.get(id).map_or(0, |record| record.generation);
-        self.events.push(crate::events::VideoEvent {
-            surface: id.clone(),
-            generation,
+        self.events.push(VideoEvent {
             kind,
+            owner: id.entity(),
+            surface: id.surface(),
+            surface_is_stable: id.is_stable(),
+            generation,
+            error,
         });
     }
 
@@ -388,12 +407,12 @@ impl VideoState {
             // about a surface nothing was ever wrong with.
             Ok(()) if failing => {
                 self.surfaces.entry(id.clone()).or_default().last_error = None;
-                self.raise(id, crate::events::VideoEventKind::Ready);
+                self.raise(id, VideoEventKind::Ready);
             }
             Err(error) if !failing => {
                 let error = VideoPlaybackError::presentation(error.to_string());
                 self.surfaces.entry(id.clone()).or_default().last_error = Some(error.clone());
-                self.raise(id, crate::events::VideoEventKind::Error(error));
+                self.raise_error(id, error);
             }
             Ok(()) | Err(_) => {}
         }
@@ -420,22 +439,28 @@ impl VideoState {
         self.surfaces.keys()
     }
 
-    /// The surface a token names, if the document still holds one.
+    /// The surface a handle names, if the document still holds one.
     ///
-    /// A scan rather than a reverse map: a token is a digest, so the map would
+    /// A scan rather than a reverse map: a handle is a digest, so the map would
     /// have to be maintained alongside the surfaces for a lookup over the
     /// handful of them one document shows at once.
-    pub(crate) fn find(&self, token: VideoSurfaceToken) -> Option<&VideoSurfaceId> {
-        self.surfaces.keys().find(|id| id.token() == token)
+    pub(crate) fn find(&self, surface: VideoSurface) -> Option<&VideoSurfaceId> {
+        self.surfaces.keys().find(|id| id.surface() == surface)
     }
 
-    /// Read one surface's transport, source, and failure together.
+    /// Everything about a surface, read at one instant.
+    ///
+    /// This is the read side in full: position, duration, state, readiness,
+    /// rate, looping, audio, dimensions, and the last failure. There are no
+    /// per-field accessors, because reading fields one at a time is the thing
+    /// [`VideoSnapshot`] exists to stop.
     ///
     /// Answers for a surface with no session as well as one with, because the
     /// case a game most wants to poll -- a source that failed to load -- is
-    /// exactly the case where there is no session to read.
-    pub(crate) fn snapshot(&self, token: VideoSurfaceToken) -> Option<VideoSnapshot> {
-        let id = self.find(token)?;
+    /// exactly the case where there is no session to read. `None` when the
+    /// document holds no surface `surface` names.
+    pub fn snapshot(&self, surface: VideoSurface) -> Option<VideoSnapshot> {
+        let id = self.find(surface)?;
         let record = self.surfaces.get(id)?;
         Some(match self.sessions.get(id) {
             Some(session) => VideoSnapshot::of(
@@ -450,7 +475,13 @@ impl VideoState {
                 // session never had: a frame the GPU refused.
                 record.last_error.clone().or_else(|| session.last_error().cloned()),
             ),
-            None => VideoSnapshot::without_session(id, record.generation, record.audio, record.last_error.clone()),
+            None => VideoSnapshot::without_session(
+                id,
+                record.generation,
+                record.audio,
+                matches!(record.source, Some(SourceRequest::Set(_))),
+                record.last_error.clone(),
+            ),
         })
     }
 }

@@ -16,7 +16,7 @@ use crate::{
     acacia_window_set_allowed_orientations_by_id, acacia_window_set_size_by_id, window_error_status,
 };
 
-const ID: u64 = PRIMARY_WINDOW_ID.0;
+const ID: u64 = PRIMARY_WINDOW_ID.value();
 const GONE: u64 = 999;
 
 const UNWRITTEN_CUTOUT: FfiWindowDisplayCutout = FfiWindowDisplayCutout {

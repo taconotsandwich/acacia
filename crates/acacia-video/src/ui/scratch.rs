@@ -1,11 +1,10 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Mutex;
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, WindowId};
 use acacia_ecs::Resource;
 use acacia_ui_mount::UIExtensionElement;
 use acacia_ui_paint::{UIDynamicSourceFormat, UIDynamicSourceId};
-use acacia_window::WindowId;
 
 use super::resolve::{FailedSource, WatchedSource};
 use crate::instance::{VideoState, VideoSurfaceId};
@@ -78,7 +77,7 @@ impl VideoUIScratch {
         let mut windows = BTreeSet::new();
         for (id, source) in &self.showing_picture {
             let presented = state.sessions.get(id).and_then(|session| session.presented());
-            let Some((presented, snapshot)) = presented.zip(state.snapshot(id.token())) else {
+            let Some((presented, snapshot)) = presented.zip(state.snapshot(id.surface())) else {
                 continue;
             };
             let picture = (snapshot.generation, presented.revision);
@@ -96,7 +95,7 @@ impl VideoUIScratch {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         for (id, generation, outcome) in uploads.outcomes.drain(..) {
             if state
-                .snapshot(id.token())
+                .snapshot(id.surface())
                 .is_some_and(|snapshot| snapshot.generation == generation)
             {
                 state.record_presentation(&id, outcome);

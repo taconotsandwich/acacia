@@ -317,7 +317,7 @@ fn take_window_commands(world: &mut World) {
 /// mode, and exclusive fullscreen fell back to borderless, as a windowed
 /// player's backend falls back where the platform has no exclusive.
 #[cfg(feature = "internal-window")]
-fn leave_monitor_request(world: &mut World, id: acacia_window::WindowId) {
+fn leave_monitor_request(world: &mut World, id: acacia_core::WindowId) {
     use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
     fn settle(state: &mut WindowState) {
@@ -343,7 +343,7 @@ fn leave_monitor_request(world: &mut World, id: acacia_window::WindowId) {
 /// keeps what it applied. What the host's windows cannot do is refused, as
 /// it is there.
 #[cfg(feature = "internal-window")]
-fn hold_pointer(world: &mut World, id: acacia_window::WindowId, command: &acacia_window::WindowCommand) {
+fn hold_pointer(world: &mut World, id: acacia_core::WindowId, command: &acacia_window::WindowCommand) {
     use acacia_window::{PRIMARY_WINDOW_ID, PointerCapabilities, WindowState, Windows};
 
     let Some(operation) = command.pointer_operation() else {
@@ -354,7 +354,7 @@ fn hold_pointer(world: &mut World, id: acacia_window::WindowId, command: &acacia
         .map(|capabilities| *capabilities)
         .unwrap_or_default();
     if let Err(error) = capabilities.action(operation) {
-        tracing::error!(window = id.0, ?operation, %error, "pointer command failed");
+        tracing::error!(window = id.value(), ?operation, %error, "pointer command failed");
         return;
     }
     if let Some(state) = world

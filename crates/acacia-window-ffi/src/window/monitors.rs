@@ -5,7 +5,7 @@ use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{StatusCode, report};
-use acacia_window::{MonitorInfo, Monitors, VideoMode, WindowCommand, WindowId};
+use acacia_window::{MonitorInfo, Monitors, VideoMode, WindowCommand};
 
 use super::{FFI_ERROR_BOOL, with_window_state_by_id, write_window_command};
 use crate::ffi_types::FfiMonitorInfo;
@@ -260,7 +260,7 @@ pub unsafe extern "C" fn acacia_window_set_monitor_by_id(window_id: u64, ptr: *c
             Err(err) => return report("ptr", err),
         };
         write_window_command(WindowCommand::SetMonitor {
-            id: WindowId(window_id),
+            id: acacia_core::engine::window_id_from_raw(window_id),
             name,
         })
     })
@@ -304,7 +304,7 @@ pub extern "C" fn acacia_window_set_video_mode_by_id(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_window_command(WindowCommand::SetVideoMode {
-            id: WindowId(window_id),
+            id: acacia_core::engine::window_id_from_raw(window_id),
             mode: VideoMode {
                 width: from_i32(width),
                 height: from_i32(height),

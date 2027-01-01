@@ -1,17 +1,13 @@
-#[cfg(feature = "input")]
-use acacia_core::TextureRef;
+use acacia_core::{TextureRef, WindowId};
 #[cfg(feature = "input")]
 use acacia_input::engine::{
     apply_set_cursor, apply_set_cursor_icon, check_set_cursor, check_set_cursor_icon, clear_cursor_request,
     withdraw_cursor_picture,
 };
 #[cfg(feature = "input")]
-use acacia_input::{CursorError, CursorState, Input};
+use acacia_input::{CursorState, Input};
 use acacia_script_host::ctx::ScriptCtx;
-#[cfg(feature = "input")]
-use acacia_window::CursorMode;
-use acacia_window::{CursorIcon, WindowCommand, WindowError, WindowId};
-#[cfg(feature = "input")]
+use acacia_window::{CursorIcon, CursorMode, WindowCommand, WindowError};
 use glam::Vec2;
 
 use crate::Window;
@@ -39,16 +35,34 @@ impl Cursor {
     /// [`Self::set_icon`] replace each other, with the last call winning.
     ///
     /// Render textures hold no CPU pixels and are refused with
-    /// [`CursorError::NoCpuPixels`]; [`CursorMode::ForceSoftware`] is refused
-    /// with [`CursorError::SoftwareCursorUnsupported`]; a game without
-    /// `acacia-rendering` is refused with [`CursorError::RenderingUnavailable`].
-    #[cfg(feature = "input")]
+    /// [`WindowError::NoCpuPixels`]; [`CursorMode::ForceSoftware`] is refused
+    /// with [`WindowError::UnsupportedSoftwareCursor`]; a pointer that shows
+    /// no pictures is [`WindowError::UnsupportedPointer`]; a game without
+    /// `acacia-rendering` is refused with [`WindowError::RenderingUnavailable`],
+    /// and one without the input package, which places the picture, with
+    /// [`WindowError::MissingResource`].
     pub fn set_cursor(
         ctx: &mut ScriptCtx<'_>,
         texture: TextureRef,
         hotspot: Vec2,
         mode: CursorMode,
-    ) -> Result<(), CursorError> {
+    ) -> Result<(), WindowError> {
+        #[cfg(feature = "input")]
+        return Self::place_picture(ctx, texture, hotspot, mode);
+        #[cfg(not(feature = "input"))]
+        {
+            let _ = (ctx, texture, hotspot, mode);
+            Err(WindowError::MissingResource("CursorState"))
+        }
+    }
+
+    #[cfg(feature = "input")]
+    fn place_picture(
+        ctx: &mut ScriptCtx<'_>,
+        texture: TextureRef,
+        hotspot: Vec2,
+        mode: CursorMode,
+    ) -> Result<(), WindowError> {
         let capabilities = crate::window::pointer_capabilities(ctx);
         let resolver_installed = ctx
             .resource::<CursorState>()
@@ -59,11 +73,11 @@ impl Cursor {
         {
             let mut cursor = ctx
                 .resource_mut::<CursorState>()
-                .ok_or(CursorError::MissingResource("CursorState"))?;
-            apply_set_cursor(&mut cursor, WindowId::PRIMARY.0, checked);
+                .ok_or(WindowError::MissingResource("CursorState"))?;
+            apply_set_cursor(&mut cursor, WindowId::PRIMARY.value(), checked);
         }
         if is_clear && let Some(mut input) = ctx.resource_mut::<Input>() {
-            clear_cursor_request(&mut input, WindowId::PRIMARY.0);
+            clear_cursor_request(&mut input, WindowId::PRIMARY.value());
         }
         Ok(())
     }
@@ -110,18 +124,18 @@ impl Cursor {
         let capabilities = crate::window::pointer_capabilities(ctx);
         let checked = match check_set_cursor_icon(capabilities, icon) {
             Ok(checked) => checked,
-            Err(error) => return Some(Err(WindowError::UnsupportedPointer(error.to_string()))),
+            Err(error) => return Some(Err(error.into())),
         };
         {
             let mut input = ctx.resource_mut::<Input>()?;
-            apply_set_cursor_icon(&mut input, WindowId::PRIMARY.0, checked);
+            apply_set_cursor_icon(&mut input, WindowId::PRIMARY.value(), checked);
         }
         if ctx
             .resource::<CursorState>()
             .is_some_and(|cursor| !cursor.texture.is_nil() || cursor.is_picture_pending())
             && let Some(mut cursor) = ctx.resource_mut::<CursorState>()
         {
-            withdraw_cursor_picture(&mut cursor, WindowId::PRIMARY.0);
+            withdraw_cursor_picture(&mut cursor, WindowId::PRIMARY.value());
         }
         Some(Ok(()))
     }

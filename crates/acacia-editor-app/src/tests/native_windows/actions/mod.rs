@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::window_id_from_raw;
 use acacia_editor::dock::controller::{DockState, ManagedPanelDescriptor};
 use acacia_editor::dock::registry::Region;
 use acacia_editor::panels::PanelRole;
@@ -44,9 +45,9 @@ fn windows() -> BTreeMap<WindowId, WindowState> {
             },
         ),
         (
-            WindowId(7),
+            window_id_from_raw(7),
             WindowState {
-                id: WindowId(7),
+                id: window_id_from_raw(7),
                 desktop_origin: Some([-600, 300]),
                 scale_factor: 2.0,
                 ..Default::default()
@@ -102,7 +103,7 @@ fn a_missing_window_origin_cancels_instead_of_docking_at_a_wrong_position() {
     let owner = DockWindow::Floating("assets".into());
     assert!(services.dock().borrow_mut().begin_panel_drag(owner.clone(), "assets"));
     let mut windows = windows();
-    windows.get_mut(&WindowId(7)).unwrap().desktop_origin = None;
+    windows.get_mut(&window_id_from_raw(7)).unwrap().desktop_origin = None;
     let mut finish = DockAction::FinishPanelDrag([320.0, 240.0]);
     translate(&mut finish, 7, &windows);
     assert!(matches!(finish, DockAction::CancelPanelDrag));

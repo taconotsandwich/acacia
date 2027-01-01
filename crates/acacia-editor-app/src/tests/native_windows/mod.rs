@@ -100,8 +100,7 @@ fn a_floating_panel_opens_at_its_own_size_below_and_right_of_the_main_window() {
     assert_eq!(state.desktop_origin, Some([244, 184]));
     let descriptor = WindowDescriptor {
         title: "Inspector".into(),
-        width: 1040,
-        height: 1240,
+        size: acacia_window::WindowSize::new(1040, 1240),
         decorations: true,
         theme: acacia_window::WindowTheme::Dark,
         ..Default::default()

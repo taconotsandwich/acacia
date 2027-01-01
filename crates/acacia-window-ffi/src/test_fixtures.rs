@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use acacia_core::Rect;
+use acacia_core::{Rect, WindowId};
 use acacia_ecs::{Resource, World};
 use acacia_ffi_abi::{ArgError, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -15,7 +15,7 @@ use acacia_scripting_core::report;
 use acacia_window::{
     PRIMARY_WINDOW_ID, ScreenOrientation, ScreenOrientations, WindowClipboardOutcome, WindowClipboardResult,
     WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowFileDialogError, WindowFileDialogId,
-    WindowFileDialogs, WindowIcons, WindowId, WindowInputFrames, WindowSafeArea, WindowState, Windows,
+    WindowFileDialogs, WindowIcons, WindowInputFrames, WindowSafeArea, WindowState, Windows,
 };
 
 use super::ensure_window_resources;
@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_test_window_backend_answer_file_dialog(
                 return -1;
             }
         };
-        let target = WindowId(window_id);
+        let target = acacia_core::engine::window_id_from_raw(window_id);
         match write_world(|world| answer_file_dialog(world, target, kind, payload)) {
             Some(Ok(answered)) => i32::from(answered),
             Some(Err(message)) => {
@@ -372,7 +372,7 @@ pub unsafe extern "C" fn acacia_test_window_backend_report_screen(
             .collect();
         let reported = write_world(|world| {
             ensure_window_resources(world);
-            update_window_state(world, WindowId(window_id), |state| {
+            update_window_state(world, acacia_core::engine::window_id_from_raw(window_id), |state| {
                 state.safe_area = WindowSafeArea {
                     top: safe_area.top,
                     right: safe_area.right,

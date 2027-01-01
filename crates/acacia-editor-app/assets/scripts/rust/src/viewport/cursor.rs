@@ -4,10 +4,10 @@
 //! Shift+Escape frees it and tells the game so, and a Game View that loses
 //! the keyboard, a paused game, or a Play that ends frees it.
 
-use acacia_core::CursorLockMode;
+use acacia_core::{CursorLockMode, WindowId};
 use acacia_editor::play::PlayCursor;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_window::{WindowCommands, WindowId};
+use acacia_window::WindowCommands;
 
 use super::{View, Viewport};
 
@@ -58,7 +58,7 @@ impl Viewport {
     /// Bring the cursor in line with the Game View's keyboard and the game.
     pub fn hold_cursor(&mut self, session: &SessionHandle, commands: &mut WindowCommands) {
         let focus = self.focus.as_ref().filter(|focus| focus.view == View::Game);
-        let window = focus.map(|focus| WindowId(focus.window));
+        let window = focus.map(|focus| acacia_core::engine::window_id_from_raw(focus.window));
         let over_frame = focus.is_some_and(|focus| self.hovered == Some((View::Game, focus.window, focus.element)));
         let request = window.and_then(|_| session.read().snapshot.play_cursor);
         self.cursor.hold(window, request, over_frame, commands);

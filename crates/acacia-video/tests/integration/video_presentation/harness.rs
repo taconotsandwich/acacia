@@ -51,7 +51,7 @@ pub(crate) fn ui_shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
 }
 
 fn surface() -> UIDynamicSourceId {
-    UIDynamicSourceId::new(acacia_window::WindowId::PRIMARY, acacia_core::Entity::new(1, 1))
+    UIDynamicSourceId::new(acacia_core::WindowId::PRIMARY, acacia_core::Entity::new(1, 1))
 }
 
 /// The Apple M4 wgpu/Metal fixture run measured a maximum one-level channel

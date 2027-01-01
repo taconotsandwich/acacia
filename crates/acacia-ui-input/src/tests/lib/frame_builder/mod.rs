@@ -298,7 +298,10 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
     let dialog = node_index(&world, entity, "#dialog");
 
     let mut input = InputState::new();
-    input.set_script_cursor_request(PRIMARY_WINDOW_ID.0, Some(CursorRequest::Icon(CursorIcon::Crosshair)));
+    input.set_script_cursor_request(
+        PRIMARY_WINDOW_ID.value(),
+        Some(CursorRequest::Icon(CursorIcon::Crosshair)),
+    );
     world.insert_resource(input.into_input());
 
     let settle = |world: &mut World| -> Vec<CursorIcon> {

@@ -7,8 +7,8 @@ use acacia_ffi_abi::{ArgError, Out, SyncHandleTable, copy_exact, query_out_slice
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::{StatusCode, report};
+use acacia_window::WindowError;
 use acacia_window::engine::{read_window_clipboard_text, write_window_clipboard_text};
-use acacia_window::{WindowError, WindowId};
 
 use super::{FFI_ERROR_BOOL, window_error_status};
 
@@ -68,7 +68,11 @@ fn start_clipboard_async_op(begin: impl FnOnce(&mut World) -> Result<Task<String
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_read_clipboard_text_async_by_id(window_id: u64) -> u64 {
-    acacia_ffi_abi::guard(|| start_clipboard_async_op(|world| read_window_clipboard_text(world, WindowId(window_id))))
+    acacia_ffi_abi::guard(|| {
+        start_clipboard_async_op(|world| {
+            read_window_clipboard_text(world, acacia_core::engine::window_id_from_raw(window_id))
+        })
+    })
 }
 
 /// Begin putting UTF-8 text on the window's clipboard. Returns the handle of
@@ -94,7 +98,7 @@ pub unsafe extern "C" fn acacia_window_write_clipboard_text_async_by_id(
             }
         };
         start_clipboard_async_op(|world| {
-            let written = write_window_clipboard_text(world, WindowId(window_id), text)?;
+            let written = write_window_clipboard_text(world, acacia_core::engine::window_id_from_raw(window_id), text)?;
             Ok(written.map(|()| Ok(String::new())))
         })
     })

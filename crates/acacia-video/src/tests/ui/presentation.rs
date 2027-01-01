@@ -160,16 +160,16 @@ fn a_new_picture_asks_for_the_window_that_shows_it_once() {
 
     update_until(&mut world, |world| revision(world).is_some());
     let first = revision(&world);
-    assert_eq!(asked_for(&world), [acacia_window::WindowId::PRIMARY.0]);
+    assert_eq!(asked_for(&world), [acacia_core::WindowId::PRIMARY.value()]);
 
     acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(revision(&world), first, "nothing moved the picture on");
     assert!(asked_for(&world).is_empty());
 
     let duration = world.resource::<VideoState>().sessions.values().next().expect("session").duration();
-    control(&mut world, entity, |surface| surface.seek(duration * 0.5));
+    control(&mut world, entity, |video, surface| video.seek(surface, duration * 0.5));
     update_until(&mut world, |world| revision(world) != first);
-    assert_eq!(asked_for(&world), [acacia_window::WindowId::PRIMARY.0]);
+    assert_eq!(asked_for(&world), [acacia_core::WindowId::PRIMARY.value()]);
 }
 
 /// A source that will not open is the one moment the author may want a
@@ -325,9 +325,8 @@ fn the_element_keeps_the_background_its_author_wrote() {
 
     world
         .resource_mut::<VideoState>()
-        .surface(VideoSurfaceId::authored(entity, "clip").token())
-        .expect("surface")
-        .clear_source();
+        .clear_source(VideoSurfaceId::authored(entity, "clip").surface())
+        .expect("surface");
     acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         content(&world, entity),

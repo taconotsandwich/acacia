@@ -1,9 +1,7 @@
 use acacia_core::CursorLockMode;
+use acacia_core::WindowId as AcaciaWindowId;
 use acacia_input_core::pointer::PointerOperation;
-use acacia_window::{
-    CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowDescriptor, WindowId as AcaciaWindowId,
-    Windows,
-};
+use acacia_window::{CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowDescriptor, Windows};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{CursorGrabMode, Window};
 
@@ -31,14 +29,14 @@ pub(super) fn initialize_pointer(window: &Window, descriptor: &WindowDescriptor)
             window.set_cursor_hittest(false)
         })?;
     }
-    let applied = if descriptor.cursor_grab == CursorLockMode::None {
+    let applied = if descriptor.cursor_lock_mode == CursorLockMode::None {
         CursorLockMode::None
     } else {
-        crate::pointer::apply_grab(capabilities, descriptor.cursor_grab, |mode| {
+        crate::pointer::apply_grab(capabilities, descriptor.cursor_lock_mode, |mode| {
             window.set_cursor_grab(native_cursor_grab(mode))
         })
     };
-    if descriptor.cursor_grab == CursorLockMode::Locked && applied == CursorLockMode::Confined {
+    if descriptor.cursor_lock_mode == CursorLockMode::Locked && applied == CursorLockMode::Confined {
         window.set_cursor_visible(false);
     }
     Ok(applied)
@@ -84,7 +82,7 @@ impl AcaciaApp {
             WindowCommand::SetCursorImage { image, .. } => match crate::pointer::cursor_source(image) {
                 Ok(source) => Some(source),
                 Err(error) => {
-                    tracing::error!(window = id.0, ?operation, %error, "pointer command failed");
+                    tracing::error!(window = id.value(), ?operation, %error, "pointer command failed");
                     return;
                 }
             },
@@ -109,7 +107,7 @@ impl AcaciaApp {
             Ok(())
         });
         if let Err(error) = result {
-            tracing::error!(window = id.0, ?operation, %error, "pointer command failed");
+            tracing::error!(window = id.value(), ?operation, %error, "pointer command failed");
             return;
         }
         self.update_window_state(id, |state| state.record_pointer_command(command));

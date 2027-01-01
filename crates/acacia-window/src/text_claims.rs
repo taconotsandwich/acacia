@@ -7,11 +7,11 @@
 
 use std::collections::BTreeMap;
 
-use acacia_core::Rect;
+use acacia_core::{Rect, WindowId};
 use acacia_ecs::{Resource, World};
 use acacia_input_core::raw::TextInputPurpose;
 
-use crate::{WindowCommands, WindowId, WindowState, Windows};
+use crate::{WindowCommands, WindowState, Windows};
 
 /// Who claims a window's text input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

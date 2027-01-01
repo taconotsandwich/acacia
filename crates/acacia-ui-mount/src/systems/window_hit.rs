@@ -26,10 +26,9 @@
 
 use std::collections::HashMap;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_ui_api::UIPointerId;
-use acacia_window::WindowId;
 
 use super::focus;
 use super::hit_test::{

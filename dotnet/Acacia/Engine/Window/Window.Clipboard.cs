@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using static Acacia.Engine.Window.WindowException;
 
 namespace Acacia.Engine.Window;
 
@@ -80,7 +81,7 @@ public sealed partial class Window
         internal static ClipboardOperation Track(ulong handle, string failure, CancellationToken cancellationToken)
         {
             if (handle == 0)
-                throw new InvalidOperationException(NativeErrors.Describe(failure));
+                throw LastFailure(failure);
             var operation = new ClipboardOperation(handle, failure, cancellationToken);
             ContinuationScheduler.Add(operation._pending);
             return operation;
@@ -138,7 +139,7 @@ public sealed partial class Window
             );
             if (status != StatusCode.Ok || required == 0)
                 _handle = 0;
-            NativeErrors.ThrowIfFailed(status, _failure);
+            ThrowIfFailed(status, _failure);
             if (required == 0)
                 return string.Empty;
 
@@ -155,7 +156,7 @@ public sealed partial class Window
             }
             if (status != StatusCode.Ok || written == required)
                 _handle = 0;
-            NativeErrors.ThrowIfFailed(status, _failure);
+            ThrowIfFailed(status, _failure);
             if (written != required)
                 throw new InvalidOperationException("Native window clipboard buffer contract was violated.");
             return RuntimeReferenceGuards.GetUtf8String(bytes);

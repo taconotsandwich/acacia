@@ -1,8 +1,9 @@
 use super::{PendingInput, TestCommand, TestInputError, queue_pending, window_id};
+use acacia_core::WindowId;
 use acacia_ecs::{Resource, World};
 use acacia_input::injection::PendingInputEvent;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerId, WindowEvent, WindowEventKind, WindowId, WindowInputFrames, Windows,
+    PRIMARY_WINDOW_ID, PointerId, WindowEvent, WindowEventKind, WindowInputFrames, Windows,
     engine::advance_window_input_frames, injection::window_events,
 };
 use std::collections::BTreeMap;
@@ -109,16 +110,16 @@ fn queue_inner(
         }
         return Ok(());
     }
-    let id = WindowId(window_id(command));
+    let id = acacia_core::engine::window_id_from_raw(window_id(command));
     match world.get_resource::<Windows>() {
         Some(windows) => {
             if windows.get(id).is_none_or(|state| state.close_requested) {
-                return Err(TestInputError::WindowNotOpen { window: id.0 });
+                return Err(TestInputError::WindowNotOpen { window: id.value() });
             }
         }
         _ => {
             if !id.is_primary() {
-                return Err(TestInputError::WindowNotOpen { window: id.0 });
+                return Err(TestInputError::WindowNotOpen { window: id.value() });
             }
         }
     }

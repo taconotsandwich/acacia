@@ -4,7 +4,7 @@
 use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
-use acacia_window::{ScreenOrientation, ScreenOrientations, WindowCommand, WindowId, WindowState};
+use acacia_window::{ScreenOrientation, ScreenOrientations, WindowCommand, WindowState};
 
 use super::{with_window_state_by_id, write_window_command};
 use crate::ffi_types::{FfiWindowDisplayCutout, FfiWindowSafeArea};
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_window_set_allowed_orientations_by_id(window_id: u64, m
             return StatusCode::InvalidArgument;
         };
         write_window_command(WindowCommand::SetAllowedOrientations {
-            id: WindowId(window_id),
+            id: acacia_core::engine::window_id_from_raw(window_id),
             allowed,
         })
     })

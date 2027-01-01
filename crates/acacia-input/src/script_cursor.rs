@@ -3,28 +3,10 @@
 //! from, so the C ABI and the Rust script API take one path.
 
 use acacia_core::{TextureKind, TextureRef};
-use acacia_input_core::cursor::{CursorIcon, CursorMode, CursorRequest, CursorState};
+use acacia_input_core::cursor::{CursorError, CursorIcon, CursorMode, CursorRequest, CursorState};
 use acacia_input_core::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
 
 use crate::Input;
-
-/// Why setting a custom cursor picture was refused.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum CursorError {
-    #[error("cursor hotspot coordinates must be finite")]
-    NonFiniteHotspot,
-    #[error("the engine has no software cursor; use CursorMode::Auto")]
-    SoftwareCursorUnsupported,
-    #[error("a {0:?} texture holds no CPU pixels and cannot be a cursor")]
-    NoCpuPixels(TextureKind),
-    #[error("this window backend does not support custom cursor images")]
-    CustomImagesUnsupported,
-    #[error("custom cursor textures require the acacia-rendering package")]
-    RenderingUnavailable,
-    #[error("setting a cursor picture needs the {0} resource")]
-    MissingResource(&'static str),
-}
 
 /// A cursor picture request that [`check_set_cursor`] accepted.
 #[derive(Debug, Clone, Copy, PartialEq)]

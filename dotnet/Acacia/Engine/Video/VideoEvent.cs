@@ -6,7 +6,7 @@ public readonly struct VideoEvent
 {
     internal VideoEvent(
         VideoEventKind kind,
-        Entity entity,
+        Entity owner,
         VideoSurface surface,
         bool surfaceIsStable,
         uint generation,
@@ -14,7 +14,7 @@ public readonly struct VideoEvent
     )
     {
         Kind = kind;
-        Entity = entity;
+        Owner = owner;
         Surface = surface;
         SurfaceIsStable = surfaceIsStable;
         Generation = generation;
@@ -23,8 +23,11 @@ public readonly struct VideoEvent
 
     public VideoEventKind Kind { get; }
 
-    /// <summary>The canvas the surface lives on.</summary>
-    public Entity Entity { get; }
+    /// <summary>
+    /// The entity that holds the surface: the canvas its <c>&lt;video&gt;</c>
+    /// element is on.
+    /// </summary>
+    public Entity Owner { get; }
 
     /// <summary>Which video surface this is about.</summary>
     public VideoSurface Surface { get; }
@@ -49,6 +52,4 @@ public readonly struct VideoEvent
     /// Null for every other event.
     /// </summary>
     public VideoPlaybackError? Error { get; }
-
-    public Node? Node => Entity.Node;
 }

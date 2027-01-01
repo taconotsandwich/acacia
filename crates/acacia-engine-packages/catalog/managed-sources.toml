@@ -1477,6 +1477,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-input", "acacia-window"]]
+files = [
+  "Window/WindowId.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-input", "acacia-networking"]]
 files = [
   "Input/InputButtonState.cs",
@@ -2430,6 +2436,8 @@ files = [
   "Video/VideoEvent.cs",
   "Video/VideoEvents.cs",
   "Video/VideoPlaybackError.cs",
+  "Video/VideoSurfaceError.cs",
+  "Video/VideoSurfaceException.cs",
   "Video/VideoSurface.cs",
   "Video/VideoSnapshot.cs",
 ]
@@ -2469,7 +2477,8 @@ files = [
   "Window/Window.Monitor.cs",
   "Window/Window.Screen.cs",
   "Window/WindowDescriptor.cs",
-  "Window/WindowId.cs",
+  "Window/WindowError.cs",
+  "Window/WindowException.cs",
   "Window/WindowSafeArea.cs",
   "Window/WindowSize.cs",
   "Window/WindowTheme.cs",

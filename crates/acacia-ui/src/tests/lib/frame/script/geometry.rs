@@ -127,7 +127,7 @@ fn a_canvas_command_naming_no_mounted_canvas_is_refused() {
         acacia_ui_mount::presentation_hit_test_window(
             &world,
             &world.resource::<UIDocumentStore>(),
-            acacia_window::WindowId(WINDOW + 9),
+            acacia_core::engine::window_id_from_raw(WINDOW + 9),
             [0.0, 0.0],
         )
         .is_none()

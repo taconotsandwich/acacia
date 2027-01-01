@@ -1,6 +1,7 @@
 use super::*;
+use acacia_core::WindowId;
 use acacia_editor_ui::dock::{DockAction, EditorDock};
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 fn tab_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
@@ -116,7 +117,7 @@ fn dock_drags_outlive_their_window_focus() {
 #[test]
 fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
     let (mut app, thread, entity) = fixture();
-    let window = WindowId(7);
+    let window = acacia_core::engine::window_id_from_raw(7);
     app.world.resource_mut::<Windows>().states.insert(
         window,
         WindowState {
@@ -139,7 +140,7 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
     frame.leaves[0].tabs.retain(|tab| tab.panel_id == "log");
     frame.leaves[0].selected_panel = "log".into();
     frame.splitters.clear();
-    app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
+    app.world.resource_mut::<EditorDock>().frames.insert(window.value(), frame);
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     let point = tab_point(&app, entity);
@@ -158,7 +159,7 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
     run_until_idle(&mut app);
     let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
     assert_eq!(requests.len(), 2);
-    assert!(requests.iter().all(|request| request.window == window.0));
+    assert!(requests.iter().all(|request| request.window == window.value()));
     assert!(
         matches!(&requests[0].action, DockAction::BeginPanelDrag { panel, position } if panel == "log" && *position == outside)
     );

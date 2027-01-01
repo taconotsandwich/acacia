@@ -325,13 +325,7 @@ fn a_failure_is_reported_before_the_stop_it_caused() {
 
     let mut events = session.fail(VideoPlaybackError::source("boom"), no_audio!()).events;
     session.note_transport(&mut events);
-    assert_eq!(
-        events,
-        [
-            VideoEventKind::Error(VideoPlaybackError::source("boom")),
-            VideoEventKind::Stopped
-        ]
-    );
+    assert_eq!(events, [VideoEventKind::Error, VideoEventKind::Stopped]);
 }
 
 /// A frame where there was none is a picture appearing, whatever put it there.

@@ -13,7 +13,7 @@ use acacia_node::{
     EditorIcons, NodeAsset, NodeComponent, NodeComponentRegistry, NodePlugin, load_node, save_world_node,
 };
 use acacia_ui_mount::{CanvasFrameMode, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowId, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, Windows};
 use std::path::Path;
 
 use crate::{UIPlugin, register_ui_canvas_descriptor};
@@ -208,7 +208,10 @@ fn ui_canvas_validation_rejects_invalid_values_without_mutating_existing() {
     mutate("ScaleMode", Value::String("InvalidScale".to_string()));
     mutate("ScreenMatchMode", Value::String("InvalidMatch".to_string()));
     mutate("TargetWindow", Value::Integer(-1));
-    mutate("TargetWindow", Value::Integer(WindowId(99).0 as i64));
+    mutate(
+        "TargetWindow",
+        Value::Integer(acacia_core::engine::window_id_from_raw(99).value() as i64),
+    );
     mutate("TargetCamera", Value::String("bad-uuid".to_string()));
     mutate("TargetCamera", Value::String(uuid::Uuid::new_v4().to_string()));
     mutate("WorldPlacement", Value::String("bad-uuid".to_string()));

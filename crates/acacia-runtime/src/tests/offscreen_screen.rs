@@ -278,7 +278,7 @@ fn offscreen_player_holds_the_cursor_shape_the_input_api_asks_for() {
     ] {
         app.world
             .resource_mut::<acacia_input::CursorState>()
-            .set_window_appearance(PRIMARY_WINDOW_ID.0, Some(&CursorRequest::Icon(icon)), false);
+            .set_window_appearance(PRIMARY_WINDOW_ID.value(), Some(&CursorRequest::Icon(icon)), false);
         app.update();
         let state = app.world.resource::<WindowState>().clone();
         assert_eq!((state.cursor_icon, state.shows_cursor()), (icon, shows));

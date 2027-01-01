@@ -66,14 +66,18 @@ fn set_video_src(world: &mut World, entity: acacia_core::Entity, src: &str) {
     set_video_value(world, entity, "src", src);
 }
 
-fn control(world: &mut World, entity: acacia_core::Entity, action: impl FnOnce(&mut crate::VideoSurface<'_>)) {
+fn control(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    action: impl FnOnce(&mut VideoState, crate::VideoSurface) -> Result<(), crate::VideoSurfaceError>,
+) {
     let mut state = world.resource_mut::<VideoState>();
-    let token = state
+    let surface = state
         .surface_ids()
         .find(|id| id.entity() == entity)
         .expect("surface")
-        .token();
-    action(&mut state.surface(token).expect("observed surface"));
+        .surface();
+    action(&mut state, surface).expect("the surface is observed");
 }
 
 /// Swap the canvas under an entity, the way a hot reload does.
@@ -97,7 +101,7 @@ fn build_canvas(world: &mut World, entity: acacia_core::Entity, markup: &str) ->
         UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::WindowId::PRIMARY,
+            target_window: acacia_core::WindowId::PRIMARY,
             sort_layer: SortLayer::new(1),
             sort_order: SortOrder::new(0),
             target_camera: None,
@@ -399,7 +403,7 @@ fn missing_source_reports_error() {
     let error_count = state
         .events
         .iter()
-        .filter(|event| matches!(event.kind, VideoEventKind::Error(_)))
+        .filter(|event| matches!(event.kind, VideoEventKind::Error))
         .count();
     assert_eq!(error_count, 1);
     drop(state);
@@ -410,7 +414,7 @@ fn missing_source_reports_error() {
         state
             .events
             .iter()
-            .filter(|event| matches!(event.kind, VideoEventKind::Error(_)))
+            .filter(|event| matches!(event.kind, VideoEventKind::Error))
             .count()
     };
     assert_eq!(repeated_count, 1, "unchanged failed sources stay latched");
@@ -669,9 +673,11 @@ fn dynamic_source_action_and_backing_transform_handle_nv12_format_and_padding() 
     use crate::ui::bind::upload_extent_and_transform;
     use crate::ui::presentation::{DynamicSourceAction, dynamic_source_action};
     use acacia_ui_paint::{UIDynamicSourceFormat, UIDynamicSourceId};
-    use acacia_window::WindowId;
 
-    let id = UIDynamicSourceId::new(WindowId(1), acacia_core::Entity::new(1, 1));
+    let id = UIDynamicSourceId::new(
+        acacia_core::engine::window_id_from_raw(1),
+        acacia_core::Entity::new(1, 1),
+    );
     assert_eq!(
         dynamic_source_action(None, None, UIDynamicSourceFormat::Nv12),
         DynamicSourceAction::Attach

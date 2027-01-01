@@ -1,7 +1,8 @@
+use acacia_core::WindowId;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_ui::dock::DockAction;
-use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 #[cfg(test)]
 #[path = "../tests/native_windows/actions/mod.rs"]
@@ -19,7 +20,7 @@ pub(super) fn translate(
         _ => return,
     };
     let translated = windows
-        .get(&WindowId(source))
+        .get(&acacia_core::engine::window_id_from_raw(source))
         .and_then(|source| source.point_to(windows.get(&PRIMARY_WINDOW_ID)?, *position));
     if let Some(translated) = translated {
         *position = translated;

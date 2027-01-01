@@ -90,7 +90,6 @@ pub use plugin::{INPUT_POLL_SET, Input, InputPlugin, InputPollError, InputValueL
 pub use provider::{
     InputProvider, InputProviderRegistry, InputResolution, ProviderActionEvent, QueuedInputEvent, RawInputEvent,
 };
-pub use script_cursor::CursorError;
 #[cfg(feature = "action-maps")]
 pub use snapshot::{FrameActionState, FrameInput};
 pub use text_session::{TextInputError, TextInputOptions, TextInputSession};

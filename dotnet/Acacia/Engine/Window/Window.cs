@@ -1,11 +1,13 @@
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
-using static Acacia.Engine.NativeErrors;
+using static Acacia.Engine.Window.WindowException;
 
 namespace Acacia.Engine.Window;
 
-/// <summary>Runtime native window.</summary>
-public sealed partial class Window
+/// <summary>
+/// One of the game's windows. Two <see cref="Window"/> objects are equal when they stand for the same window.
+/// </summary>
+public sealed partial class Window : IEquatable<Window>
 {
     /// <summary>The main runtime window.</summary>
     public static Window Main { get; } = new(WindowId.Primary);
@@ -68,6 +70,21 @@ public sealed partial class Window
 
     /// <summary>Whether this is the primary runtime window.</summary>
     public bool IsPrimary => Id == WindowId.Primary;
+
+    /// <summary>Whether <paramref name="other"/> stands for the same window.</summary>
+    public bool Equals(Window? other) => other is not null && Id == other.Id;
+
+    /// <inheritdoc/>
+    public override bool Equals(object? obj) => Equals(obj as Window);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => Id.GetHashCode();
+
+    /// <summary>Whether both stand for the same window, or both are null.</summary>
+    public static bool operator ==(Window? left, Window? right) => left is null ? right is null : left.Equals(right);
+
+    /// <summary>Whether the two stand for different windows, or only one is null.</summary>
+    public static bool operator !=(Window? left, Window? right) => !(left == right);
 
     /// <summary>The window title shown by the operating system.</summary>
     public string Title
@@ -427,7 +444,7 @@ public sealed partial class Window
     /// the next frame starts. Render textures hold no CPU pixels and are refused. Runtime window icons apply on
     /// Windows and Linux X11; macOS, Wayland, web, and mobile platforms ignore the request and log a warning once.
     /// </remarks>
-    /// <exception cref="PlatformNotSupportedException">
+    /// <exception cref="WindowException">
     /// The game does not include the <c>acacia-rendering</c> package.
     /// </exception>
     public unsafe void SetIcon(TextureRef icon)

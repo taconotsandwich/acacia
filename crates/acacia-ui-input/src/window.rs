@@ -10,12 +10,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, AssetRef, TextureRef};
+use acacia_core::{AssetId, AssetRef, TextureRef, WindowId};
 use acacia_image::Texture;
 use acacia_input_core::cursor::{CursorIcon, CursorRequest, WindowCursorImage};
 use acacia_loader::AssetServer;
 use acacia_ui_style::Cursor;
-use acacia_window::WindowId;
 
 use super::*;
 

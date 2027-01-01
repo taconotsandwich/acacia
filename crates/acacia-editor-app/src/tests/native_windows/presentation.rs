@@ -86,7 +86,7 @@ fn a_new_canvas_paints_within_four_frames_while_the_session_is_busy() {
     let leaf = &mut frame.leaves[0];
     (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
-    app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
+    app.world.resource_mut::<EditorDock>().frames.insert(window.value(), frame);
     acacia_runtime::NativeScriptHost::attach_authored(&mut app).unwrap();
     let (release, held) = mpsc::channel();
     let (entered, busy) = mpsc::channel();

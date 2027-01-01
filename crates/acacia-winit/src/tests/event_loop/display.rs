@@ -1,5 +1,6 @@
 use acacia_app::WindowMode;
-use acacia_window::{MonitorInfo, VideoMode, WindowCommand, WindowId};
+use acacia_core::engine::window_id_from_raw;
+use acacia_window::{MonitorInfo, VideoMode, WindowCommand};
 
 use crate::event_loop::display::{
     AskedDisplay, MonitorMove, asked_displays, centred_on, current_video_mode, deepest_mode, monitor_move,
@@ -102,7 +103,7 @@ fn a_window_larger_than_the_monitor_starts_at_its_corner() {
 
 #[test]
 fn a_batch_asks_one_display_of_each_window_whatever_the_order() {
-    let (main, map) = (WindowId(0), WindowId(3));
+    let (main, map) = (window_id_from_raw(0), window_id_from_raw(3));
     let to = |id, name: &str| WindowCommand::SetMonitor {
         id,
         name: name.to_string(),
@@ -122,7 +123,9 @@ fn a_batch_asks_one_display_of_each_window_whatever_the_order() {
         to(main, "DP-1"),
         to(map, "HDMI-1"),
         fullscreen(main, WindowMode::Windowed),
-        WindowCommand::Focus { id: WindowId(7) },
+        WindowCommand::Focus {
+            id: window_id_from_raw(7),
+        },
         fullscreen(main, WindowMode::Borderless),
         WindowCommand::SetVideoMode {
             id: map,
@@ -143,7 +146,7 @@ fn a_batch_asks_one_display_of_each_window_whatever_the_order() {
 
 #[test]
 fn a_batch_that_asks_nothing_of_a_display_names_no_window() {
-    let id = WindowId(0);
+    let id = window_id_from_raw(0);
     let commands = [
         WindowCommand::Focus { id },
         WindowCommand::SetMaximized { id, maximized: true },

@@ -9,7 +9,5 @@ mod cursor;
 pub mod script;
 mod window;
 
-#[cfg(feature = "input")]
-pub use acacia_input::CursorError;
 pub use cursor::Cursor;
 pub use window::Window;

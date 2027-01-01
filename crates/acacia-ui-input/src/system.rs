@@ -51,7 +51,7 @@ pub fn ui_input_system(world: &mut World) {
     let order = acacia_ui_mount::systems::mount::routing_order(world);
     let mut answers: Vec<WindowAnswer> = Vec::new();
     for (window, canvases) in &order {
-        let Some(frame) = frames.iter().find(|frame| frame.window == window.0) else {
+        let Some(frame) = frames.iter().find(|frame| frame.window == window.value()) else {
             continue;
         };
         if let Some(answer) = route_window(world, *window, canvases, frame) {
@@ -203,7 +203,7 @@ pub(crate) fn build_window_claims(world: &World, order: &[(WindowId, Vec<Entity>
             let (claims_all_keys, claimed_keys) = focused_key_claims(world, answering);
             let (owns_pointer, cursor_request) = cursors.as_deref().map_or((false, None), |map| map.get(*window));
             UIWindowContextClaim {
-                window: window.0,
+                window: window.value(),
                 focused,
                 modal_active,
                 text_input_claimed,

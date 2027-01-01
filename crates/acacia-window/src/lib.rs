@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use acacia_app::{PresentMode, WindowMode};
-use acacia_core::{CursorLockMode, Rect};
+use acacia_core::engine::window_id_from_raw;
+use acacia_core::{CursorLockMode, Rect, WindowId};
 use acacia_ecs::Resource;
 use acacia_input_core::raw::TextInputPurpose;
 
@@ -84,40 +86,6 @@ pub use writes::WindowError;
 pub const IS_HEADLESS_BUILD: bool = false;
 #[cfg(feature = "server")]
 pub const IS_HEADLESS_BUILD: bool = true;
-
-#[repr(transparent)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct WindowId(pub u64);
-
-impl WindowId {
-    pub const PRIMARY: Self = Self(0);
-
-    pub fn is_primary(self) -> bool {
-        self == Self::PRIMARY
-    }
-}
-
-impl acacia_node::DescriptorField for WindowId {
-    fn descriptor_field_type() -> acacia_api_desc::FieldType {
-        acacia_api_desc::FieldType::U64
-    }
-
-    fn descriptor_default() -> Self {
-        Self::PRIMARY
-    }
-
-    fn encode_field(&self) -> acacia_binary::Value {
-        self.0.encode_field()
-    }
-
-    fn decode_field(
-        component: &str,
-        field: &str,
-        value: &acacia_binary::Value,
-    ) -> Result<Self, acacia_node::NodeError> {
-        u64::decode_field(component, field, value).map(Self)
-    }
-}
 
 pub const PRIMARY_WINDOW_ID: WindowId = WindowId::PRIMARY;
 
@@ -287,24 +255,47 @@ pub enum WindowTheme {
     Dark,
 }
 
+/// The size of a window's client area in physical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WindowSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl WindowSize {
+    /// A size of `width` by `height` physical pixels.
+    pub const fn new(width: u32, height: u32) -> Self {
+        Self { width, height }
+    }
+}
+
+/// Written as `1920x1080`.
+impl fmt::Display for WindowSize {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}x{}", self.width, self.height)
+    }
+}
+
 /// Descriptor for creating a window. Built from PlayerSettings at startup.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowDescriptor {
     pub title: String,
-    pub width: u32,
-    pub height: u32,
+    /// How large the client area is asked to be.
+    pub size: WindowSize,
     pub resizable: bool,
     pub transparent: bool,
     pub decorations: bool,
     pub click_through: bool,
     pub fit_primary_monitor: bool,
     pub always_on_top: bool,
-    pub fullscreen: WindowMode,
+    /// How the window fills its monitor.
+    pub mode: WindowMode,
     /// How the window's frames reach the display. A surface that lacks this
     /// mode presents in the next one [`PresentMode`] lists for it.
     pub present_mode: PresentMode,
     pub cursor_visible: bool,
-    pub cursor_grab: CursorLockMode,
+    /// How the cursor starts constrained relative to the window.
+    pub cursor_lock_mode: CursorLockMode,
     pub theme: WindowTheme,
 }
 
@@ -312,18 +303,17 @@ impl Default for WindowDescriptor {
     fn default() -> Self {
         Self {
             title: "Acacia".to_string(),
-            width: 1920,
-            height: 1080,
+            size: WindowSize::new(1920, 1080),
             resizable: true,
             transparent: false,
             decorations: true,
             click_through: false,
             fit_primary_monitor: false,
             always_on_top: false,
-            fullscreen: WindowMode::Windowed,
+            mode: WindowMode::Windowed,
             present_mode: PresentMode::On,
             cursor_visible: true,
-            cursor_grab: CursorLockMode::None,
+            cursor_lock_mode: CursorLockMode::None,
             theme: WindowTheme::System,
         }
     }
@@ -530,9 +520,9 @@ impl WindowState {
     /// once a window has applied it, so it is not taken here.
     pub(crate) fn describe(&mut self, descriptor: &WindowDescriptor) {
         self.title.clone_from(&descriptor.title);
-        self.width = descriptor.width;
-        self.height = descriptor.height;
-        self.fullscreen = descriptor.fullscreen;
+        self.width = descriptor.size.width;
+        self.height = descriptor.size.height;
+        self.fullscreen = descriptor.mode;
         self.resizable = descriptor.resizable;
         self.transparent = descriptor.transparent;
         self.decorations = descriptor.decorations;
@@ -550,6 +540,8 @@ impl WindowState {
 pub struct Windows {
     pub primary: WindowId,
     pub states: BTreeMap<WindowId, WindowState>,
+    /// The number of the last id [`Self::create`] gave out.
+    last_created: u64,
 }
 
 impl Resource for Windows {}
@@ -566,7 +558,11 @@ impl Windows {
         state.id = primary;
         let mut states = BTreeMap::new();
         states.insert(primary, state);
-        Self { primary, states }
+        Self {
+            primary,
+            states,
+            last_created: primary.value(),
+        }
     }
 
     pub fn primary(&self) -> Option<&WindowState> {
@@ -634,22 +630,16 @@ impl Windows {
         self.states.insert(self.primary, state);
     }
 
-    fn allocate_id(&self) -> WindowId {
-        let mut next = self
-            .states
-            .keys()
-            .map(|id| id.0)
-            .max()
-            .unwrap_or(PRIMARY_WINDOW_ID.0)
-            .saturating_add(1)
-            .max(1);
-        while self.states.contains_key(&WindowId(next)) {
-            next = next.saturating_add(1);
-            if next == u64::MAX {
-                next = 1;
-            }
-        }
-        WindowId(next)
+    /// An id above every one given out and every one listed, so the id of a
+    /// closed window never names another.
+    fn allocate_id(&mut self) -> WindowId {
+        let listed = self.states.keys().next_back().map_or(0, |id| id.value());
+        self.last_created = self
+            .last_created
+            .max(listed)
+            .checked_add(1)
+            .expect("a game opens fewer than 2^64 windows");
+        window_id_from_raw(self.last_created)
     }
 }
 

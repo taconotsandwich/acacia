@@ -5,12 +5,12 @@ use crate::{
     graph_projection::{MinimapTransform, minimap_fit_region},
     graph_surface::gesture::{GraphGesture, GraphGesturePreview, GraphPress, zoom_graph_at},
 };
-use acacia_core::{Entity, Rect};
+use acacia_core::{Entity, Rect, WindowId};
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_ui_api::{UIActionModifiers, UIEvent, UIPointerButton, UIPropertyId};
 use acacia_ui_mount::dom::Document;
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 use super::Graph;
 
@@ -109,7 +109,7 @@ impl Input {
                 || element_hidden(doc, capture.source)
                 // The drag outlives its window's focus, as Slint's press does:
                 // the platform still reports the release to this window.
-                || frames.get(WindowId(capture.window)).is_some_and(|frame| {
+                || frames.get(acacia_core::engine::window_id_from_raw(capture.window)).is_some_and(|frame| {
                     frame
                         .key_transitions()
                         .iter()
@@ -126,7 +126,7 @@ impl Input {
                 // loses focus (`clear_window_input`); a press in a window
                 // without focus keeps it for when the window gets focus.
                 || frames
-                    .get(WindowId(focus.window))
+                    .get(acacia_core::engine::window_id_from_raw(focus.window))
                     .is_some_and(|frame| frame.focus_lost())
         });
         if lost {

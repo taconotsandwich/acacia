@@ -6,7 +6,7 @@ use acacia_ui_controls::{
 };
 use acacia_ui_mount::dom::Document;
 use acacia_ui_mount::engine::{element_layout_rect, set_element_number};
-use acacia_window::{PointerButton, WindowId, WindowInputFrames};
+use acacia_window::{PointerButton, WindowInputFrames};
 
 use crate::{
     presentation::{self, SHOWN},
@@ -81,7 +81,7 @@ impl Slider {
     ) -> Option<ValueEffect> {
         self.measure(doc, &element);
         let (source, window) = self.capture?;
-        let frame = frames.get(WindowId(window));
+        let frame = frames.get(acacia_core::engine::window_id_from_raw(window));
         if self.cancelled && frame.is_none_or(|frame| !frame.buttons().contains(PointerButton::Left)) {
             self.cancelled = false;
         }

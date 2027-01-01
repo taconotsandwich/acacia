@@ -31,7 +31,7 @@ fn exchanges_preserve_order_window_identity_and_platform_failure() {
         .enumerate()
     {
         assert!(clipboard.request(
-            AcaciaWindowId(index as u64 % 2),
+            acacia_core::engine::window_id_from_raw(index as u64 % 2),
             WindowClipboardRequestId(index as u64),
             text.map(str::to_owned)
         ));
@@ -41,7 +41,7 @@ fn exchanges_preserve_order_window_identity_and_platform_failure() {
     let results: Vec<_> = receiver.into_iter().collect();
     assert_eq!(results.len(), 5);
     for (index, (id, result)) in results.iter().enumerate() {
-        assert_eq!(*id, AcaciaWindowId(index as u64 % 2));
+        assert_eq!(*id, acacia_core::engine::window_id_from_raw(index as u64 % 2));
         assert_eq!(result.request, WindowClipboardRequestId(index as u64));
     }
     assert_eq!(

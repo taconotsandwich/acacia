@@ -27,7 +27,7 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
         let Some(presented) = state.sessions.get(id).and_then(|session| session.presented()) else {
             continue;
         };
-        let Some(snapshot) = state.snapshot(id.token()) else {
+        let Some(snapshot) = state.snapshot(id.surface()) else {
             continue;
         };
         let frame = presented.frame;

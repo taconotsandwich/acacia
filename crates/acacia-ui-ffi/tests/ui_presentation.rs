@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, WindowId};
 use acacia_events::EngineEventQueue;
 use acacia_input::InputPlugin;
 use acacia_loader::{
@@ -25,9 +25,9 @@ use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UIActionSource, UICanvas, UIDocumentStore,
     UISelectionKey, presentation_collection, presentation_element_rect, presentation_text,
 };
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowState, Windows};
 
-const SECONDARY: WindowId = WindowId(27);
+const SECONDARY: WindowId = acacia_core::engine::window_id_from_raw(27);
 const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #title, #note { display: block; width: 180px; height: 24px; }
@@ -139,7 +139,14 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
             if changed { "managed café 樹" } else { "authored note" }
         );
         let rect = presentation_element_rect(&app.world, state, note).unwrap();
-        assert_eq!(rect.window, if changed { SECONDARY.0 } else { PRIMARY_WINDOW_ID.0 });
+        assert_eq!(
+            rect.window,
+            if changed {
+                SECONDARY.value()
+            } else {
+                PRIMARY_WINDOW_ID.value()
+            }
+        );
         assert_eq!(rect.width.get(), if changed && stage < 2 { 137.0 } else { 180.0 });
         let records = presentation_collection(state, UICollectionId::from_name("rows")).unwrap();
         assert_eq!(
@@ -237,7 +244,7 @@ fn click(app: &mut App, canvas: Entity, element: Entity) {
             node: element,
             ..Default::default()
         },
-        SECONDARY.0,
+        SECONDARY.value(),
         UIEventId::Click.at(UIEventPhase::End),
         UIActionModifiers::EMPTY,
         UIActionPayload::new(UIActionPayloadData::Pointer(facts)),

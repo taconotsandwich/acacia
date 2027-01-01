@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use acacia_ecs::Resource;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
-use crate::WindowId;
+use acacia_core::WindowId;
 
 /// A platform-owned window that can parent native dialogs and other OS UI.
 pub trait NativeWindow: HasWindowHandle + HasDisplayHandle + Send + Sync {}

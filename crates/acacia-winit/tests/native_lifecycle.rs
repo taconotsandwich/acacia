@@ -7,13 +7,14 @@ mod native {
     use std::time::{Duration, Instant};
 
     use acacia_app::{App, AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerSettings, SettingsProvider};
+    use acacia_core::WindowId;
     use acacia_ecs::{Phase, Resource, World};
     use acacia_gpu::GpuPlugin;
     use acacia_render::FrameTarget;
     use acacia_window::engine::write_window;
     use acacia_window::{
-        PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowInputFrames,
-        WindowPreparation, Windows,
+        PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowDescriptor, WindowInputFrames, WindowPreparation,
+        Windows,
     };
     use acacia_winit::{WinitPlugin, run_winit};
 
@@ -129,8 +130,7 @@ mod native {
                 Action::CreateSecondary => {
                     let descriptor = WindowDescriptor {
                         title: "Acacia lifecycle secondary".into(),
-                        width: 320,
-                        height: 240,
+                        size: acacia_window::WindowSize::new(320, 240),
                         click_through: true,
                         ..WindowDescriptor::default()
                     };

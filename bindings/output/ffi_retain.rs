@@ -4855,6 +4855,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_is_resized_this_frame_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_last_error();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_monitors_count();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_monitors_get();
@@ -9876,6 +9878,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_is_resizable_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_resized_this_frame_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_last_error as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_monitors_count as *const () as usize);
     #[cfg(feature = "acacia-window")]

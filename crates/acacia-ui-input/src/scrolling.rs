@@ -19,11 +19,10 @@
 
 use std::collections::HashMap;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_ui_api::{UIActionModifiers, UIPointerButton, UIPointerId};
 use acacia_ui_controls::StepOp;
-use acacia_window::WindowId;
 
 use acacia_ui_mount::action_events::UIActionSink;
 use acacia_ui_mount::ecs_dom::UIWorldViews;

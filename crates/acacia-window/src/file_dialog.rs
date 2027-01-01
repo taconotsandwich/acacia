@@ -11,10 +11,10 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use acacia_core::{Task, TaskHandle};
+use acacia_core::{Task, TaskHandle, WindowId};
 use acacia_ecs::{Resource, World};
 
-use crate::{WindowError, WindowId, Windows};
+use crate::{WindowError, Windows};
 
 /// Names one file dialog request, unique across windows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -294,7 +294,7 @@ impl WindowFileDialogs {
                 Ok(None) => Ok(None),
                 Ok(Some(paths)) => paths_to_utf8(paths).map(Some),
                 Err(WindowFileDialogError::Unavailable(reason)) => {
-                    tracing::warn!(window = window.0, dialog = id.0, %reason, "file dialog unavailable");
+                    tracing::warn!(window = window.value(), dialog = id.0, %reason, "file dialog unavailable");
                     Err(WindowError::FileDialogUnavailable)
                 }
             };

@@ -1,9 +1,10 @@
 use crate::ik_authoring::{IKHandle, IKPanelView};
 use crate::session::IKEditing;
+use acacia_core::WindowId;
 use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
 use acacia_graph::VariableId;
 use acacia_ui_api::{UIEvent, UIPointerButton};
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 use glam::Vec3;
 
 use super::{IKPanel, run};
@@ -59,12 +60,14 @@ impl IKPanel {
 
     pub(super) fn cancel_grab_on_escape(&mut self, frames: &WindowInputFrames, session: &SessionHandle) {
         let escaped = self.grab.as_ref().is_some_and(|grab| {
-            frames.get(WindowId(grab.window)).is_some_and(|frame| {
-                frame
-                    .key_transitions()
-                    .iter()
-                    .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
-            })
+            frames
+                .get(acacia_core::engine::window_id_from_raw(grab.window))
+                .is_some_and(|frame| {
+                    frame
+                        .key_transitions()
+                        .iter()
+                        .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
+                })
         });
         if escaped && let Some(grab) = self.grab.take() {
             restore(grab, session);

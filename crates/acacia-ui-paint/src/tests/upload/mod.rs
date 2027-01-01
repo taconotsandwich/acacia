@@ -95,7 +95,7 @@ fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: Some(UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
-            acacia_window::WindowId(1),
+            acacia_core::engine::window_id_from_raw(1),
             acacia_core::Entity::new(4, 1),
         ))),
         image_sampler: UIImageSampler::default(),
@@ -177,7 +177,7 @@ fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: Some(UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
-            acacia_window::WindowId(1),
+            acacia_core::engine::window_id_from_raw(1),
             acacia_core::Entity::new(4, 1),
         ))),
         image_sampler: UIImageSampler::default(),

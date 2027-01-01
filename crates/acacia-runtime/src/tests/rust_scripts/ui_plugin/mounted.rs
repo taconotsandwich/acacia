@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
 use acacia_app::{Plugin, SortLayer, SortOrder};
+use acacia_core::WindowId;
 use acacia_events::{EngineEventQueue, entity_to_u64, u64_to_entity};
 use acacia_loader::{
     Handle,
@@ -11,7 +12,7 @@ use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton,
     UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
 };
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowState, Windows};
 use {
     acacia_node::NodeAssetLoader,
     acacia_ui::UIPlugin,
@@ -216,7 +217,7 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
         ..WindowState::default()
     };
     let mut windows = Windows::from_primary(primary.clone());
-    let secondary = WindowId(27);
+    let secondary = acacia_core::engine::window_id_from_raw(27);
     windows.insert(WindowState {
         id: secondary,
         width: 640,
@@ -375,7 +376,7 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
             mounted,
             canvas,
             mounted.resolve(&app.world, title).unwrap(),
-            PRIMARY_WINDOW_ID.0,
+            PRIMARY_WINDOW_ID.value(),
             UIEventId::Click.at(UIEventPhase::End),
             UIActionModifiers::EMPTY,
             UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
@@ -507,7 +508,7 @@ fn push_click(app: &mut App, canvas_entity: Entity, element: Entity) {
         mounted,
         canvas_entity,
         mounted.resolve(&app.world, element).unwrap(),
-        PRIMARY_WINDOW_ID.0,
+        PRIMARY_WINDOW_ID.value(),
         UIEventId::Click.at(UIEventPhase::End),
         UIActionModifiers::EMPTY,
         UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {

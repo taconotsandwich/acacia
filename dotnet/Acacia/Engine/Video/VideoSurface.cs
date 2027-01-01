@@ -16,22 +16,27 @@ namespace Acacia.Engine.Video;
 /// </remarks>
 public readonly partial struct VideoSurface : IEquatable<VideoSurface>
 {
-    internal VideoSurface(ulong id) => Id = id;
+    private VideoSurface(ulong value) => Value = value;
 
     /// <summary>Names no surface. This is what a default value is.</summary>
     public static VideoSurface None => default;
 
-    /// <summary>The value as the engine and the ABI spell it.</summary>
-    public ulong Id { get; }
+    /// <summary>The value a script stores.</summary>
+    public ulong Value { get; }
 
-    public bool IsNone => Id == 0;
+    /// <summary>Whether this names no surface.</summary>
+    public bool IsNone => Value == 0;
+
+    /// <summary>The handle a stored <see cref="Value"/> names.</summary>
+    /// <remarks>A value that names nothing simply resolves to no surface.</remarks>
+    public static VideoSurface FromRaw(ulong value) => new(value);
 
     /// <summary>The surface <paramref name="element"/> presents.</summary>
     /// <remarks>
     /// The element is the one the script already holds from its document;
     /// video adapts it to its playback controls.
     /// </remarks>
-    /// <exception cref="InvalidOperationException">
+    /// <exception cref="VideoSurfaceException">
     /// The element presents no video surface: it is not a <c>&lt;video&gt;</c>
     /// element, or the video system has not run since it was mounted.
     /// </exception>
@@ -41,18 +46,17 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
 
         ulong surface;
         StatusCode status = NativeMethods.acacia_video_surface_of(element.Entity, (nint)(&surface));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Video surface lookup failed", status));
+        VideoSurfaceException.ThrowIfFailed(status, "Video surface lookup failed");
         return new VideoSurface(surface);
     }
 
-    public bool Equals(VideoSurface other) => Id == other.Id;
+    public bool Equals(VideoSurface other) => Value == other.Value;
 
     public override bool Equals(object? obj) => obj is VideoSurface other && Equals(other);
 
-    public override int GetHashCode() => Id.GetHashCode();
+    public override int GetHashCode() => Value.GetHashCode();
 
-    public override string ToString() => $"VideoSurface({Id:X16})";
+    public override string ToString() => $"VideoSurface({Value:X16})";
 
     public static bool operator ==(VideoSurface left, VideoSurface right) => left.Equals(right);
 
@@ -61,40 +65,42 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// <summary>
     /// Read everything about this surface at one instant.
     /// </summary>
-    /// <exception cref="InvalidOperationException">
-    /// The document holds no surface answering to this token. An element
-    /// removed from its document takes its surface with it, so a token held
+    /// <exception cref="VideoSurfaceException">
+    /// The document holds no surface this names. An element removed from its
+    /// document takes its surface with it, so a handle held
     /// past removal throws here.
     /// </exception>
-    public VideoSnapshot GetSnapshot()
+    public unsafe VideoSnapshot GetSnapshot()
     {
-        if (!TryReadSnapshot(out var snapshot, out var status))
-            throw new InvalidOperationException(NativeErrors.Describe("Video snapshot failed", status));
-        return snapshot;
+        FfiVideoSnapshot native;
+        StatusCode status = NativeMethods.acacia_video_read_snapshot(VideoAbi.Version, Value, (nint)(&native));
+        VideoSurfaceException.ThrowIfFailed(status, "Video snapshot failed");
+        VideoSnapshot.ValidateNative(native);
+        return new VideoSnapshot(native, ReadError(native));
     }
 
     /// <summary>Play, restarting from zero when the clip had reached its end.</summary>
-    public void Play() => Command(NativeMethods.acacia_video_play(Id), "Video play failed");
+    public void Play() => Command(NativeMethods.acacia_video_play(Value), "Video play failed");
 
     /// <summary>Hold on the frame being shown.</summary>
-    public void Pause() => Command(NativeMethods.acacia_video_pause(Id), "Video pause failed");
+    public void Pause() => Command(NativeMethods.acacia_video_pause(Value), "Video pause failed");
 
     /// <summary>Stop and reset the position to zero.</summary>
-    public void Stop() => Command(NativeMethods.acacia_video_stop(Id), "Video stop failed");
+    public void Stop() => Command(NativeMethods.acacia_video_stop(Value), "Video stop failed");
 
     /// <summary>
     /// Ask to move to <paramref name="seconds"/>. The move lands on the next
     /// update, and successive asks before then collapse to the last one.
     /// </summary>
-    public void Seek(double seconds) => Command(NativeMethods.acacia_video_seek(Id, seconds), "Video seek failed");
+    public void Seek(double seconds) => Command(NativeMethods.acacia_video_seek(Value, seconds), "Video seek failed");
 
     /// <summary>Set whether the clip restarts when it reaches the end.</summary>
     public void SetLooping(bool looping) =>
-        Command(NativeMethods.acacia_video_set_looping(Id, looping ? (byte)1 : (byte)0), "Video set looping failed");
+        Command(NativeMethods.acacia_video_set_looping(Value, looping ? (byte)1 : (byte)0), "Video set looping failed");
 
     /// <summary>Set the rate the clip plays at.</summary>
     public void SetSpeed(float speed) =>
-        Command(NativeMethods.acacia_video_set_speed(Id, speed), "Video set speed failed");
+        Command(NativeMethods.acacia_video_set_speed(Value, speed), "Video set speed failed");
 
     /// <summary>
     /// Set the linear gain, where one is the clip as authored. Not capped
@@ -106,7 +112,7 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// survive a source change. They reach the mixer on the next update.
     /// </remarks>
     public void SetVolume(float volume) =>
-        Command(NativeMethods.acacia_video_set_volume(Id, volume), "Video set volume failed");
+        Command(NativeMethods.acacia_video_set_volume(Value, volume), "Video set volume failed");
 
     /// <summary>
     /// Silence the surface without giving up its mixer voice, so the clock it
@@ -114,7 +120,7 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// again. <see cref="SetAudioEnabled"/> is the one that releases the voice.
     /// </summary>
     public void SetMuted(bool muted) =>
-        Command(NativeMethods.acacia_video_set_muted(Id, muted ? (byte)1 : (byte)0), "Video set muted failed");
+        Command(NativeMethods.acacia_video_set_muted(Value, muted ? (byte)1 : (byte)0), "Video set muted failed");
 
     /// <summary>
     /// Set whether the surface routes audio to the mixer at all. Switching it
@@ -122,7 +128,7 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// </summary>
     public void SetAudioEnabled(bool enabled) =>
         Command(
-            NativeMethods.acacia_video_set_audio_enabled(Id, enabled ? (byte)1 : (byte)0),
+            NativeMethods.acacia_video_set_audio_enabled(Value, enabled ? (byte)1 : (byte)0),
             "Video set audio enabled failed"
         );
 
@@ -131,14 +137,17 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// starts, so this restarts a running one.
     /// </summary>
     public void SetAudioBus(AudioBusId bus) =>
-        Command(NativeMethods.acacia_video_set_audio_bus(Id, bus.Value), "Video set audio bus failed");
+        Command(NativeMethods.acacia_video_set_audio_bus(Value, bus.Value), "Video set audio bus failed");
 
     /// <summary>
     /// Set what the voice is worth when the mixer runs out of them. Restarts a
     /// running voice the way the bus does.
     /// </summary>
     public void SetAudioPriority(AudioPriority priority) =>
-        Command(NativeMethods.acacia_video_set_audio_priority(Id, priority.Value), "Video set audio priority failed");
+        Command(
+            NativeMethods.acacia_video_set_audio_priority(Value, priority.Value),
+            "Video set audio priority failed"
+        );
 
     /// <summary>
     /// Play <paramref name="clip"/> here instead of the source the element's
@@ -157,33 +166,18 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
 
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
-        Command(NativeMethods.acacia_video_set_source(Id, (nint)idBytes), "Video set source failed");
+        Command(NativeMethods.acacia_video_set_source(Value, (nint)idBytes), "Video set source failed");
     }
 
     /// <summary>
     /// Show nothing here, whatever the markup says. The surface stays
     /// addressable and keeps its history, so it can be given another source.
     /// </summary>
-    public void ClearSource() => Command(NativeMethods.acacia_video_clear_source(Id), "Video clear source failed");
-
-    private unsafe bool TryReadSnapshot(out VideoSnapshot snapshot, out StatusCode status)
-    {
-        FfiVideoSnapshot native;
-        status = NativeMethods.acacia_video_read_snapshot(VideoAbi.Version, Id, (nint)(&native));
-        if (status != StatusCode.Ok)
-        {
-            snapshot = default;
-            return false;
-        }
-
-        VideoSnapshot.ValidateNative(native);
-        snapshot = new VideoSnapshot(native, ReadError(native));
-        return true;
-    }
+    public void ClearSource() => Command(NativeMethods.acacia_video_clear_source(Value), "Video clear source failed");
 
     private static VideoPlaybackError? ReadError(in FfiVideoSnapshot native)
     {
-        if (native.ErrorCategory == VideoErrorCategory.None)
+        if (native.HasError == 0)
             return null;
 
         EnumGuards.ThrowIfUndefined(native.ErrorCategory, nameof(VideoPlaybackError.Category));
@@ -219,15 +213,12 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
 
     /// <summary>
     /// A command on a surface with no clip is accepted and does nothing: the
-    /// snapshot already says why it is not playing. Only a token the document
-    /// answers to nothing for is a failure.
+    /// snapshot already says why it is not playing. Only a handle the document
+    /// answers nothing for is a failure.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void Command(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
-    }
+    private static void Command(StatusCode status, string message) =>
+        VideoSurfaceException.ThrowIfFailed(status, message);
 
     /// Long enough for the paths and decoder messages that make up nearly every
     /// failure text.

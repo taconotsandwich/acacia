@@ -774,7 +774,7 @@ pub fn dispatch_event(
             .get::<UIElement>(target)
             .and_then(|el| el.authored_id().map(str::to_owned))
             .unwrap_or_default();
-        (target, authored_id, state.target_window.0)
+        (target, authored_id, state.target_window.value())
     };
     let outcome = crate::action_events::dispatch::dispatch_synthetic(world, canvas, target, window, authored_id, event);
     Ok(!outcome.default_prevented)

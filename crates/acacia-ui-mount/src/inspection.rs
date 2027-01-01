@@ -294,7 +294,7 @@ pub fn snapshot_mounted_canvas(
         scale_mode: instance.scale_mode.into(),
         sort_layer: context.sort_layer,
         sort_order: context.sort_order,
-        target_window: instance.target_window.0,
+        target_window: instance.target_window.value(),
         document_asset: context.document_asset,
         document_path: context.document_path.clone().or_else(|| instance.document_key.clone()),
         reference_resolution: instance.reference_resolution,

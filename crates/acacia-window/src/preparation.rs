@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::{Resource, World};
 
-use crate::WindowId;
+use acacia_core::WindowId;
 
 /// Native hosts defer a window's first frame until its content owner has
 /// prepared it. Checks only inspect published state; they must never wait.

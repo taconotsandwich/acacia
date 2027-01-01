@@ -20,40 +20,43 @@ impl Window {
     /// platform refuses, has no clipboard for the window or never answers,
     /// with [`WindowError::ClipboardFocusLost`] when the window loses focus
     /// before the answer, and with [`WindowError::UnknownWindow`] when the
-    /// window closes before it.
+    /// window closes before it. A request that is refused returns a task that
+    /// is already done.
     ///
     /// A script that declares its access declares `Windows` to read, and
     /// `WindowInputFrames` and `WindowCommands` to write.
-    pub fn read_clipboard_text_async(&self, ctx: &mut ScriptCtx<'_>) -> Result<Task<String, WindowError>, WindowError> {
-        let window = self.check_clipboard(ctx)?;
-        let (command, task) = {
-            let mut frames = ctx
-                .resource_mut::<WindowInputFrames>()
-                .ok_or(WindowError::MissingResource("WindowInputFrames"))?;
-            apply_read_clipboard_text(&mut frames, window)
-        };
-        queue_clipboard_command(ctx, command)?;
-        Ok(task)
+    pub fn read_clipboard_text_async(&self, ctx: &mut ScriptCtx<'_>) -> Task<String, WindowError> {
+        self.begin_clipboard(ctx, apply_read_clipboard_text)
     }
 
     /// Begin putting `text` on the window's clipboard, the twin of C#
     /// `WriteClipboardTextAsync`. The task ends once the platform has taken
     /// the text, or with the errors [`Self::read_clipboard_text_async`] ends
     /// with. Dropping the task leaves the write running.
-    pub fn write_clipboard_text_async(
-        &self,
-        ctx: &mut ScriptCtx<'_>,
-        text: &str,
-    ) -> Result<Task<(), WindowError>, WindowError> {
-        let window = self.check_clipboard(ctx)?;
-        let (command, task) = {
-            let mut frames = ctx
-                .resource_mut::<WindowInputFrames>()
-                .ok_or(WindowError::MissingResource("WindowInputFrames"))?;
-            apply_write_clipboard_text(&mut frames, window, text.to_owned())
-        };
-        queue_clipboard_command(ctx, command)?;
-        Ok(task)
+    pub fn write_clipboard_text_async(&self, ctx: &mut ScriptCtx<'_>, text: &str) -> Task<(), WindowError> {
+        self.begin_clipboard(ctx, |frames, window| {
+            apply_write_clipboard_text(frames, window, text.to_owned())
+        })
+    }
+
+    /// Check the exchange and begin it, or return a task that is already done
+    /// with why it was refused.
+    fn begin_clipboard<T: Send + 'static, F>(&self, ctx: &mut ScriptCtx<'_>, begin: F) -> Task<T, WindowError>
+    where
+        F: FnOnce(&mut WindowInputFrames, CheckedClipboardWindow) -> (CheckedWindowCommand, Task<T, WindowError>),
+    {
+        self.check_clipboard(ctx)
+            .and_then(|window| {
+                let (command, task) = {
+                    let mut frames = ctx
+                        .resource_mut::<WindowInputFrames>()
+                        .ok_or(WindowError::MissingResource("WindowInputFrames"))?;
+                    begin(&mut frames, window)
+                };
+                queue_clipboard_command(ctx, command)?;
+                Ok(task)
+            })
+            .unwrap_or_else(|error| Task::ready(Err(error)))
     }
 
     /// Check that the game has the window and the world what an exchange

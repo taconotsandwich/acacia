@@ -25,7 +25,7 @@ pub use crate::writes::{
     CheckedWindowCommand, CheckedWindowDescriptor, apply_create_window_queue, apply_create_window_state,
     apply_window_command_queue, apply_window_command_state, check_create_window, check_window_command,
     check_window_command_values, check_window_descriptor_values, create_window, read_dropped_files, read_window_state,
-    window_ids, write_window,
+    window_error_code, window_ids, write_window,
 };
 
 /// Validate pointer-related window descriptor flags against platform capabilities.

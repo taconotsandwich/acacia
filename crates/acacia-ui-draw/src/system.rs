@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
+use acacia_core::WindowId;
 use acacia_ecs::{ComponentView, Resource};
 use acacia_ui_mount::canvas::{RenderMode, UICanvasMount};
 use acacia_ui_mount::components::UILayoutState;
@@ -9,7 +10,6 @@ use acacia_ui_mount::presentation::{UIPlacementMark, presentation_placement_mark
 use acacia_ui_mount::systems::UIFrameContext;
 use acacia_ui_mount::systems::mount::MountPlacement;
 use acacia_ui_mount::{UIComputedStyle, UIElementImages};
-use acacia_window::WindowId;
 
 // ---------------------------------------------------------------------------
 // Paint: depth-first traversal with borders and overflow clipping

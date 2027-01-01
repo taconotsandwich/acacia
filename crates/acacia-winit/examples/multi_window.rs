@@ -37,8 +37,7 @@ fn queue_secondary_window_once(world: &mut acacia_ecs::World) {
 
     let descriptor = WindowDescriptor {
         title: "Acacia Secondary Window QA".to_string(),
-        width: 520,
-        height: 320,
+        size: acacia_window::WindowSize::new(520, 320),
         ..WindowDescriptor::default()
     };
     let id = world.resource_mut::<Windows>().create(&descriptor);

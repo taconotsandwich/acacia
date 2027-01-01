@@ -63,5 +63,6 @@ public class AppRuntimeApiValidationTests
         Assert.Equal(0UL, WindowId.Primary.Value);
         Assert.True(WindowId.Primary == new WindowId(0));
         Assert.False(WindowId.Primary == new WindowId(1));
+        Assert.Equal(WindowId.Primary, default);
     }
 }

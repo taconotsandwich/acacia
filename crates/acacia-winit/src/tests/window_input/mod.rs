@@ -1,11 +1,12 @@
 use super::*;
 
+use acacia_core::WindowId;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowId,
-    WindowInputFrames, WindowWheelPhase, WindowWheelUnit,
+    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames,
+    WindowWheelPhase, WindowWheelUnit,
 };
 
-const SECONDARY: WindowId = WindowId(1);
+const SECONDARY: WindowId = acacia_core::engine::window_id_from_raw(1);
 
 fn moved(id: WindowId, x: f32, y: f32) -> WindowEvent {
     WindowEvent {

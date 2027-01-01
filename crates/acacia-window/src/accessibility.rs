@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::Resource;
 
-use crate::WindowId;
+use acacia_core::WindowId;
 
 /// One node's identity inside a window's accessibility tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

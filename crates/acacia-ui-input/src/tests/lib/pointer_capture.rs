@@ -3,7 +3,7 @@
 
 /// What every pointer bound on `window` is holding: the canvas it pressed on
 /// and the element it is bound to there, in pointer order.
-fn held_on(world: &World, window: acacia_window::WindowId) -> Vec<(acacia_core::Entity, Entity)> {
+fn held_on(world: &World, window: acacia_core::WindowId) -> Vec<(acacia_core::Entity, Entity)> {
     world
         .resource::<crate::UIPointerCapture>()
         .bound_on(window)

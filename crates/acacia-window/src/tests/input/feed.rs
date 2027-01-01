@@ -98,7 +98,7 @@ fn the_feed_carries_each_window_frame_with_its_scale_and_held_buttons() {
         let feed = world.resource::<WindowFramesFeed>();
         assert_eq!(feed.windows.len(), 1);
         let frame = &feed.windows[0];
-        assert_eq!(frame.window, SECONDARY.0);
+        assert_eq!(frame.window, SECONDARY.value());
         assert_eq!(frame.scale_factor, 2.0);
         assert_eq!(frame.pointers.len(), 1);
         assert_eq!(frame.pointers[0].sample.position, [4.0, 6.0]);

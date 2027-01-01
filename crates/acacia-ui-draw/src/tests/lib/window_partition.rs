@@ -53,7 +53,7 @@ fn two_window_world() -> World {
 fn mount_canvas(
     world: &mut World,
     mode: acacia_ui_mount::canvas::RenderMode,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     sort_order: i16,
 ) -> acacia_core::Entity {
     let document = acacia_ui_mount::test_support::document(PARTITION_DOC);
@@ -102,7 +102,7 @@ fn paint_frame(world: &mut World) {
 /// The overlay entries a render pass for `window` would draw, in order. A pass
 /// walks the list it is given and skips every entry naming another window, so
 /// this is the same walk with the same test.
-fn overlay_drawn_for(world: &World, window: acacia_window::WindowId) -> Vec<acacia_core::Entity> {
+fn overlay_drawn_for(world: &World, window: acacia_core::WindowId) -> Vec<acacia_core::Entity> {
     world
         .resource::<UIOverlayDrawList>()
         .entries

@@ -4,12 +4,13 @@ use acacia_app::ColorSpace;
 #[cfg(target_arch = "wasm32")]
 use acacia_app::WebCanvasResizePolicy;
 use acacia_core::CursorLockMode;
+use acacia_core::WindowId as AcaciaWindowId;
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::{Surface, SurfaceAlpha};
 use acacia_rhi::TextureUsages;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowAccessibility, WindowDescriptor, WindowId as AcaciaWindowId, WindowInputFrames,
-    WindowPreparation, WindowTheme, Windows,
+    PRIMARY_WINDOW_ID, WindowAccessibility, WindowDescriptor, WindowInputFrames, WindowPreparation, WindowTheme,
+    Windows,
 };
 #[cfg(target_arch = "wasm32")]
 use acacia_window::{WindowEventKind, WindowState};
@@ -68,11 +69,11 @@ impl AcaciaApp {
         if let Err(error) =
             acacia_window::engine::validate_window_descriptor_pointer(descriptor, crate::pointer::capabilities())
         {
-            tracing::error!(window = id.0, %error, "unsupported window configuration");
+            tracing::error!(window = id.value(), %error, "unsupported window configuration");
             return false;
         }
 
-        let fullscreen = self.opening_fullscreen(event_loop, descriptor.fullscreen);
+        let fullscreen = self.opening_fullscreen(event_loop, descriptor.mode);
         #[cfg(target_arch = "wasm32")]
         let config = self.player_config();
 
@@ -127,7 +128,7 @@ impl AcaciaApp {
         }
         #[cfg(target_arch = "wasm32")]
         if matches!(config.web_canvas_resize_policy, WebCanvasResizePolicy::Project) {
-            attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+            attrs = attrs.with_inner_size(LogicalSize::new(descriptor.size.width, descriptor.size.height));
         }
 
         // AccessKit attaches to a window before it is first shown, and refuses
@@ -154,7 +155,7 @@ impl AcaciaApp {
         let applied_grab = match initialize_pointer(&window, descriptor) {
             Ok(mode) => mode,
             Err(error) => {
-                tracing::error!(window = id.0, %error, "failed to configure window pointer");
+                tracing::error!(window = id.value(), %error, "failed to configure window pointer");
                 return false;
             }
         };
@@ -211,7 +212,7 @@ impl AcaciaApp {
             {
                 surface.resize(&gpu, size.width.max(1), size.height.max(1));
                 if let Err(error) = surface.set_present_mode(&gpu, descriptor.present_mode) {
-                    eprintln!("failed to set the present mode of window {}: {error}", id.0);
+                    eprintln!("failed to set the present mode of window {}: {error}", id.value());
                 }
                 self.surfaces.insert(id, surface);
                 true
@@ -234,7 +235,7 @@ impl AcaciaApp {
                     Ok(surface) => {
                         self.surfaces.insert(id, surface);
                     }
-                    Err(e) => eprintln!("failed to create surface for window {}: {e}", id.0),
+                    Err(e) => eprintln!("failed to create surface for window {}: {e}", id.value()),
                 }
             };
         }
@@ -301,7 +302,7 @@ impl AcaciaApp {
             state.always_on_top = descriptor.always_on_top;
             state.present_mode = descriptor.present_mode;
             state.cursor_visible = descriptor.cursor_visible
-                && !(descriptor.cursor_grab == CursorLockMode::Locked && applied_grab == CursorLockMode::Confined);
+                && !(descriptor.cursor_lock_mode == CursorLockMode::Locked && applied_grab == CursorLockMode::Confined);
             state.cursor_grab = applied_grab;
             state.text_input_enabled = false;
             state.theme = resolved_theme;
@@ -488,7 +489,7 @@ impl AcaciaApp {
                 Ok(surface) => {
                     self.surfaces.insert(id, surface);
                 }
-                Err(e) => eprintln!("failed to create surface for window {}: {e}", id.0),
+                Err(e) => eprintln!("failed to create surface for window {}: {e}", id.value()),
             }
         }
     }
@@ -562,7 +563,7 @@ impl AcaciaApp {
 /// like every other size of a window, whatever the scale of its monitor.
 #[cfg(all(not(any(target_os = "ios", target_os = "android")), not(target_arch = "wasm32")))]
 pub(super) fn opening_size(descriptor: &WindowDescriptor) -> winit::dpi::Size {
-    PhysicalSize::new(descriptor.width, descriptor.height).into()
+    PhysicalSize::new(descriptor.size.width, descriptor.size.height).into()
 }
 
 /// The resize a platform does not report for a size request it answered at

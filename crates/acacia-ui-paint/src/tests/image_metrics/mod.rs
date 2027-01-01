@@ -1,7 +1,10 @@
 use super::*;
 #[test]
 fn frame_replacement_releases_missing_sources_and_tracks_new_dimensions() {
-    let id = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_core::Entity::new(10, 1));
+    let id = UIDynamicSourceId::new(
+        acacia_core::engine::window_id_from_raw(1),
+        acacia_core::Entity::new(10, 1),
+    );
     let dynamic = UIImageSource::Dynamic(id);
     let asset = UIImageSource::Key("atlas/icon".into());
     let resolved = |size_px| ResolvedUIImage {

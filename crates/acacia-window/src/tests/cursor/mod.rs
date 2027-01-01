@@ -46,7 +46,7 @@ fn a_hotspot_stays_on_its_picture() {
 
 #[test]
 fn a_cursor_picture_is_asked_of_one_window() {
-    let id = crate::WindowId(7);
+    let id = acacia_core::engine::window_id_from_raw(7);
     let mut cmds = WindowCommands::default();
     cmds.set_cursor_image_for(id, image(2, 2, [0, 0]));
     assert_eq!(
@@ -145,7 +145,7 @@ fn showing_the_pointer_does_not_undo_a_standing_hidden_request() {
     let frame = |world: &mut World, request: Option<&CursorRequest>| {
         world
             .resource_mut::<CursorState>()
-            .set_window_appearance(PRIMARY_WINDOW_ID.0, request, false);
+            .set_window_appearance(PRIMARY_WINDOW_ID.value(), request, false);
         world.resource_mut::<WindowCommands>().set_cursor_visible(true);
         sync_input_cursor_commands(world);
         let asked = std::mem::take(&mut world.resource_mut::<WindowCommands>().queue);
@@ -212,7 +212,7 @@ fn a_window_without_state_gets_a_shape_only_when_the_input_api_changed_it() {
     assert_eq!(
         world.resource::<WindowCommands>().queue,
         vec![WindowCommand::SetCursorIcon {
-            id: crate::WindowId(5),
+            id: acacia_core::engine::window_id_from_raw(5),
             icon: CursorIcon::Text,
         }]
     );
@@ -242,8 +242,8 @@ fn the_input_api_learns_the_cursor_each_window_holds() {
     assert!(!cursor.visible);
     assert_eq!(cursor.lock_mode, acacia_core::CursorLockMode::Locked);
     let icon = |window: u64| cursor.window_appearance(window).map(|state| state.icon);
-    assert_eq!(icon(PRIMARY_WINDOW_ID.0), Some(CursorIcon::Text));
-    assert_eq!(icon(tool.0), Some(CursorIcon::Pointer));
+    assert_eq!(icon(PRIMARY_WINDOW_ID.value()), Some(CursorIcon::Text));
+    assert_eq!(icon(tool.value()), Some(CursorIcon::Pointer));
 }
 
 /// A cursor lock counts once the window applies it, in each mode: queued
@@ -307,7 +307,7 @@ fn window_without_state_emits_command_immediately_when_dirty_and_skips_when_clea
     assert_eq!(
         world.resource::<WindowCommands>().queue,
         vec![WindowCommand::SetCursorIcon {
-            id: crate::WindowId(5),
+            id: acacia_core::engine::window_id_from_raw(5),
             icon: CursorIcon::Text,
         }]
     );

@@ -3,7 +3,7 @@
 //! on the plane adds an element there; a dragged point commits where it lands, as
 //! one edit, and Escape or a document that moved on drops the drag.
 
-use acacia_core::{Entity, Rect};
+use acacia_core::{Entity, Rect, WindowId};
 
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
@@ -18,7 +18,7 @@ use acacia_ui_mount::{
     dom::{Document, UICollectionRow},
     engine::element_layout_rect,
 };
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 use super::{
     Graph, SHOWN,
@@ -148,12 +148,14 @@ impl Plane {
                     .graph_editor
                     .as_ref()
                     .is_some_and(|graph| drag.target.current(graph))
-                || frames.get(WindowId(drag.window)).is_some_and(|frame| {
-                    frame
-                        .key_transitions()
-                        .iter()
-                        .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
-                })
+                || frames
+                    .get(acacia_core::engine::window_id_from_raw(drag.window))
+                    .is_some_and(|frame| {
+                        frame
+                            .key_transitions()
+                            .iter()
+                            .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
+                    })
         });
         if cancelled {
             self.cancel();

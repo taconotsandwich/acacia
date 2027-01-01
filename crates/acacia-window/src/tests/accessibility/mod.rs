@@ -1,5 +1,6 @@
 use super::*;
 use crate::PRIMARY_WINDOW_ID;
+use acacia_core::engine::window_id_from_raw;
 
 fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
     WindowAccessibilityNode {
@@ -212,7 +213,7 @@ fn unread_reparenting_and_removal_only_publish_the_final_tree() {
 
 #[test]
 fn each_window_keeps_its_own_meaning() {
-    let second = WindowId(1);
+    let second = window_id_from_raw(1);
     let mut exchange = WindowAccessibility::default();
     exchange.publish(PRIMARY_WINDOW_ID, tree(vec![node(1, WindowAccessibilityRole::Window)]));
     exchange.publish(second, tree(vec![node(2, WindowAccessibilityRole::Window)]));
@@ -228,7 +229,7 @@ fn each_window_keeps_its_own_meaning() {
         exchange.take_update(second).expect("the second published").changed,
         vec![node(2, WindowAccessibilityRole::Window)]
     );
-    assert_eq!(exchange.take_update(WindowId(9)), None);
+    assert_eq!(exchange.take_update(window_id_from_raw(9)), None);
 }
 
 #[test]
@@ -284,7 +285,7 @@ fn a_window_is_held_from_its_first_statement_until_it_is_forgotten() {
         exchange.holds(PRIMARY_WINDOW_ID),
         "a window that means nothing was stated too"
     );
-    assert!(!exchange.holds(WindowId(7)), "each window is held on its own");
+    assert!(!exchange.holds(window_id_from_raw(7)), "each window is held on its own");
     exchange.take_update(PRIMARY_WINDOW_ID);
     assert!(exchange.holds(PRIMARY_WINDOW_ID), "reading an update drops nothing");
 

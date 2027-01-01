@@ -2,7 +2,7 @@
 //! made on the device the UI draws with, in a format it takes, and drawn
 //! again into the textures the UI is done with.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::Presentation;
 use acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS;
@@ -10,7 +10,6 @@ use acacia_ui_paint::{
     UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicSourceId,
     UIDynamicTextureFrame,
 };
-use acacia_window::WindowId;
 
 use super::*;
 
@@ -21,7 +20,7 @@ fn every_presented_frame_is_a_texture_the_ui_samples() {
         eprintln!("skipping viewport texture source test: no GPU adapter available");
         return;
     };
-    let source = UIDynamicSourceId::new(WindowId(1), Entity::new(1, 1));
+    let source = UIDynamicSourceId::new(acacia_core::engine::window_id_from_raw(1), Entity::new(1, 1));
     let mut sources = UIDynamicImageSources::new();
     sources.register(source, UIDynamicSourceFormat::Texture);
     for surface in [ViewportSurfaceKind::EditorWorld, ViewportSurfaceKind::RuntimeGameView] {

@@ -38,7 +38,7 @@ pub fn document_generation(document: &Document<'_>) -> Option<u32> {
 
 /// Target window id of `document`, or `None` when unmounted.
 pub fn document_window(document: &Document<'_>) -> Option<u64> {
-    document.with_instance(|_, state| state.target_window.0)
+    document.with_instance(|_, state| state.target_window.value())
 }
 
 /// Bounding rectangle in logical window coordinates, or `None` before layout.

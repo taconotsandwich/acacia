@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
-use acacia_window::{
-    PointerId, PointerKind, WindowEventKind, WindowId as AcaciaWindowId, WindowInputFrames, WindowMenus,
-};
+use acacia_core::WindowId as AcaciaWindowId;
+#[cfg(target_os = "macos")]
+use acacia_window::{PointerId, PointerKind, WindowEventKind, WindowInputFrames, WindowMenus};
 
 use super::super::AcaciaApp;
 #[cfg(target_os = "macos")]

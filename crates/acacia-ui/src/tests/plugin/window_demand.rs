@@ -3,9 +3,10 @@
 
 use super::*;
 use acacia_app::FrameUpdateMode;
-use acacia_window::{WindowId, Windows};
+use acacia_core::WindowId;
+use acacia_window::Windows;
 
-const SECOND: WindowId = WindowId(1);
+const SECOND: WindowId = acacia_core::engine::window_id_from_raw(1);
 const NONE: [u64; 0] = [];
 const PANEL_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 #panel { width: 40px; height: 20px; background-color: #ff0000; }
@@ -70,7 +71,7 @@ fn a_change_the_host_has_not_drawn_is_asked_for_again() {
     for _ in 0..2 {
         app.run_frame(FrameExecution::UpdateOnly);
         let asked = app.world.resource::<FrameDemand>().take_window_renders();
-        assert_eq!(asked.into_iter().collect::<Vec<_>>(), [SECOND.0]);
+        assert_eq!(asked.into_iter().collect::<Vec<_>>(), [SECOND.value()]);
     }
 }
 

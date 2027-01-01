@@ -1,13 +1,15 @@
+use std::cell::Cell;
+
 use acacia_app::{PresentMode, WindowMode};
 use acacia_core::CursorLockMode;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
-use acacia_window::engine::{check_window_command_values, read_dropped_files, read_window_state, write_window};
-use acacia_window::{
-    WindowCommand, WindowCommands, WindowError, WindowId, WindowInputFrames, WindowState, WindowTheme, Windows,
+use acacia_window::engine::{
+    check_window_command_values, read_dropped_files, read_window_state, window_error_code, write_window,
 };
+use acacia_window::{WindowCommand, WindowCommands, WindowError, WindowInputFrames, WindowState, WindowTheme, Windows};
 
 pub const FFI_ERROR_BOOL: u8 = 255;
 pub const FFI_ERROR_ENUM: u8 = 255;
@@ -35,7 +37,7 @@ pub fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F) -> Op
         read_window_state(
             world.get_resource::<Windows>().as_deref(),
             world.get_resource::<WindowState>().as_deref(),
-            WindowId(id),
+            acacia_core::engine::window_id_from_raw(id),
             f,
         )
     })
@@ -54,7 +56,7 @@ pub fn with_dropped_files_by_id<T, F: FnOnce(&[String]) -> T>(id: u64, f: F) -> 
             world.get_resource::<Windows>().as_deref(),
             world.get_resource::<WindowState>().as_deref(),
             world.get_resource::<WindowInputFrames>().as_deref(),
-            WindowId(id),
+            acacia_core::engine::window_id_from_raw(id),
         )
         .map(f)
     })
@@ -86,8 +88,28 @@ pub fn write_window_command(command: WindowCommand) -> StatusCode {
     })
 }
 
-/// Record `error` as the last error and return its status.
+/// What [`acacia_window_last_error`] answers when no `WindowError` is kept.
+const NO_ERROR: u8 = u8::MAX;
+
+thread_local! {
+    /// The `WindowError` the last refused window call on this thread failed
+    /// with, by its number, until it is read.
+    static REFUSED: Cell<u8> = const { Cell::new(NO_ERROR) };
+}
+
+/// Take the number of the `WindowError` a window call on this thread failed
+/// with, and forget it. 255 when there is none, as after a call that failed
+/// for another reason.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_last_error() -> u8 {
+    acacia_ffi_abi::guard_or(|| NO_ERROR, || REFUSED.replace(NO_ERROR))
+}
+
+/// Keep `error` for [`acacia_window_last_error`] and its message as the last
+/// error, and return its status.
 pub fn window_error_status(error: &WindowError) -> StatusCode {
+    REFUSED.set(window_error_code(error));
     set_last_error(&error.to_string());
     match error {
         WindowError::UnknownWindow(_) => StatusCode::InvalidHandle,
@@ -98,10 +120,13 @@ pub fn window_error_status(error: &WindowError) -> StatusCode {
         | WindowError::InvalidFileDialogFilter(_)
         | WindowError::InvalidFileDialogPath
         | WindowError::UnsupportedWindowIcon(_)
+        | WindowError::NonFiniteHotspot
+        | WindowError::NoCpuPixels(_)
         | WindowError::EmptyOrientations => StatusCode::InvalidArgument,
         WindowError::UnsupportedPointer(_)
         | WindowError::UnknownMonitorPosition(_)
         | WindowError::UnsupportedExclusiveFullscreen
+        | WindowError::UnsupportedSoftwareCursor
         | WindowError::FileDialogUnavailable
         | WindowError::RenderingUnavailable => StatusCode::Unsupported,
         WindowError::ClipboardUnavailable | WindowError::ClipboardFocusLost | WindowError::FileDialogBusy => {
@@ -287,6 +312,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_is_minimized_by_id,
         acacia_window_is_resizable_by_id,
         acacia_window_is_resized_this_frame_by_id,
+        acacia_window_last_error,
         acacia_window_monitors_count,
         acacia_window_monitors_get,
         acacia_window_monitors_get_generation,

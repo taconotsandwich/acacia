@@ -13,7 +13,7 @@ fn begin(world: &mut World) {
     world.resource_mut::<WindowInputFrames>().begin_frame();
 }
 
-fn report(world: &mut World, window: acacia_window::WindowId, kind: WindowEventKind) {
+fn report(world: &mut World, window: acacia_core::WindowId, kind: WindowEventKind) {
     world
         .resource_mut::<WindowInputFrames>()
         .ingest(&WindowEvent { id: window, kind });
@@ -27,7 +27,7 @@ fn pointer_id(kind: PointerKind) -> PointerId {
     }
 }
 
-fn pointer(world: &mut World, window: acacia_window::WindowId, kind: PointerKind, pressed: bool) {
+fn pointer(world: &mut World, window: acacia_core::WindowId, kind: PointerKind, pressed: bool) {
     let pointer = pointer_id(kind);
     report(
         world,
@@ -70,7 +70,7 @@ fn button_doc() -> String {
     )
 }
 
-fn bound(world: &World, window: acacia_window::WindowId) -> usize {
+fn bound(world: &World, window: acacia_core::WindowId) -> usize {
     world.resource::<crate::UIPointerCapture>().bound_on(window).count()
 }
 

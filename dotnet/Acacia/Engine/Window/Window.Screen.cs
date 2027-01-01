@@ -1,5 +1,5 @@
 using Acacia.Engine.Mathematics;
-using static Acacia.Engine.NativeErrors;
+using static Acacia.Engine.Window.WindowException;
 
 namespace Acacia.Engine.Window;
 

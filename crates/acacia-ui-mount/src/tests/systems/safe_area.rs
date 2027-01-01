@@ -110,7 +110,7 @@ fn a_rule_under_a_safe_area_condition_reaches_the_document() {
 
 #[test]
 fn only_the_canvases_on_the_window_that_moved_are_restyled() {
-    let second = acacia_window::WindowId(1);
+    let second = acacia_core::engine::window_id_from_raw(1);
     let doc = inset_document();
     let mut world = World::new();
     let mut windows = acacia_window::Windows::from_primary(WindowState {
@@ -182,7 +182,7 @@ fn keyboard_inset_restyle_only_touches_windows_whose_inset_changed() {
         </style></head><body><div id="kb"></div><div id="fixed"></div></body></html>"#,
     );
     let mut world = World::new();
-    let second = WindowId(99);
+    let second = acacia_core::engine::window_id_from_raw(99);
     let mut windows = acacia_window::Windows::from_primary(WindowState {
         id: PRIMARY_WINDOW_ID,
         width: 800,

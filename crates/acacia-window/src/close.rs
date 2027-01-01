@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use acacia_ecs::Resource;
 
-use crate::WindowId;
+use acacia_core::WindowId;
 
 /// Windows whose native close gesture must be answered by the application.
 /// After consuming a request, an application either keeps the window open or

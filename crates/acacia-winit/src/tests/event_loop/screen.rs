@@ -1,10 +1,11 @@
+use acacia_core::engine::window_id_from_raw;
 use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
-use acacia_core::Rect;
+use acacia_core::{Rect, WindowId};
 use acacia_window::{
     PRIMARY_WINDOW_ID, ScreenOrientation, ScreenOrientations, WindowDescriptor, WindowEventKind, WindowEvents,
-    WindowId, WindowSafeArea, WindowState, Windows,
+    WindowSafeArea, WindowState, Windows,
 };
 
 use super::*;
@@ -86,7 +87,7 @@ fn host_on_this_platform() -> AcaciaApp {
     AcaciaApp::new_for_test(app, NoKeepAwake)
 }
 
-const SECOND: WindowId = WindowId(1);
+const SECOND: WindowId = window_id_from_raw(1);
 
 fn state(host: &AcaciaApp, id: WindowId) -> WindowState {
     host.app.world.resource::<Windows>().get(id).unwrap().clone()
@@ -210,8 +211,14 @@ fn a_platform_with_nothing_to_say_leaves_the_window_as_it_is() {
     assert_eq!(state(&host, PRIMARY_WINDOW_ID).safe_area, portrait_phone().safe_area);
     assert!(screen_changes(&mut host).is_empty());
 
-    host.refresh_window_screen(WindowId(9));
-    assert!(host.app.world.resource::<Windows>().get(WindowId(9)).is_none());
+    host.refresh_window_screen(window_id_from_raw(9));
+    assert!(
+        host.app
+            .world
+            .resource::<Windows>()
+            .get(window_id_from_raw(9))
+            .is_none()
+    );
     assert!(screen_changes(&mut host).is_empty());
 }
 

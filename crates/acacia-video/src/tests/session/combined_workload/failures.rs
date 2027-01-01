@@ -79,12 +79,7 @@ fn workload_rejects_a_decoder_failure_after_successful_playback() {
         VideoReadiness::Ready,
         "asset itself is still loaded"
     );
-    assert!(
-        failed
-            .events
-            .iter()
-            .any(|event| matches!(event, VideoEventKind::Error(_)))
-    );
+    assert!(failed.events.iter().any(|event| matches!(event, VideoEventKind::Error)));
     assert!(
         session
             .last_error()

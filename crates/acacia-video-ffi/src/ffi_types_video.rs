@@ -5,13 +5,12 @@
 pub struct FfiVideoErrorCategory(pub u8);
 
 impl FfiVideoErrorCategory {
-    pub const NONE: Self = Self(0);
-    pub const SOURCE: Self = Self(1);
-    pub const UNSUPPORTED: Self = Self(2);
-    pub const DECODE: Self = Self(3);
-    pub const EMPTY: Self = Self(4);
-    pub const PRESENTATION: Self = Self(5);
-    pub const CAPACITY: Self = Self(6);
+    pub const SOURCE: Self = Self(0);
+    pub const UNSUPPORTED: Self = Self(1);
+    pub const DECODE: Self = Self(2);
+    pub const EMPTY: Self = Self(3);
+    pub const PRESENTATION: Self = Self(4);
+    pub const CAPACITY: Self = Self(5);
 }
 
 #[repr(C)]
@@ -31,9 +30,10 @@ impl FfiVideoBackend {
 pub struct FfiVideoReadiness(pub u8);
 
 impl FfiVideoReadiness {
-    pub const LOADING: Self = Self(0);
-    pub const READY: Self = Self(1);
-    pub const FAILED: Self = Self(2);
+    pub const NO_SOURCE: Self = Self(0);
+    pub const LOADING: Self = Self(1);
+    pub const READY: Self = Self(2);
+    pub const FAILED: Self = Self(3);
 }
 
 #[repr(C)]
@@ -65,6 +65,7 @@ pub struct FfiVideoSnapshot {
     pub error_category: FfiVideoErrorCategory,
     pub error_backend: FfiVideoBackend,
     pub error_retryable: u8,
+    pub has_error: u8,
     pub audio_muted: u8,
     pub audio_enabled: u8,
     pub audio_priority: u8,
@@ -74,7 +75,7 @@ pub struct FfiVideoSnapshot {
     pub audio_underrun_frames: u64,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiVideoSnapshot>() == 72);
+    assert!(core::mem::size_of::<FfiVideoSnapshot>() == 80);
     assert!(core::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(core::mem::offset_of!(FfiVideoSnapshot, position) == 8);
     assert!(core::mem::offset_of!(FfiVideoSnapshot, duration) == 16);
@@ -91,13 +92,14 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiVideoSnapshot, error_category) == 46);
     assert!(core::mem::offset_of!(FfiVideoSnapshot, error_backend) == 47);
     assert!(core::mem::offset_of!(FfiVideoSnapshot, error_retryable) == 48);
-    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_muted) == 49);
-    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_enabled) == 50);
-    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_priority) == 51);
-    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_volume) == 52);
-    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_bus) == 56);
-    assert!(core::mem::offset_of!(FfiVideoSnapshot, abi_version) == 60);
-    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 64);
+    assert!(core::mem::offset_of!(FfiVideoSnapshot, has_error) == 49);
+    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_muted) == 50);
+    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_enabled) == 51);
+    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_priority) == 52);
+    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_volume) == 56);
+    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_bus) == 60);
+    assert!(core::mem::offset_of!(FfiVideoSnapshot, abi_version) == 64);
+    assert!(core::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 72);
 };
 
 #[repr(C)]

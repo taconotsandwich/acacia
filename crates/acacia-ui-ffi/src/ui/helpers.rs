@@ -230,8 +230,8 @@ pub(crate) fn validate_world_space_placement(
 pub(crate) fn validate_target_window(
     world: &acacia_ecs::World,
     target_window: u64,
-) -> Result<acacia_window::WindowId, StatusCode> {
-    let id = acacia_window::WindowId(target_window);
+) -> Result<acacia_core::WindowId, StatusCode> {
+    let id = acacia_core::engine::window_id_from_raw(target_window);
     if let Some(windows) = world.get_resource::<acacia_window::Windows>() {
         if !windows.contains(id) {
             set_last_error("target window does not exist");
