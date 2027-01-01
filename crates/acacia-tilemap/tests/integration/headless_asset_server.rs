@@ -9,13 +9,12 @@ use std::time::{Duration, Instant};
 
 use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::AssetState;
-use acacia_core::{AssetId, BodyType, FilterMode};
+use acacia_core::{AssetId, BodyType, FilterMode, Vector2, Vector2Int};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_physics2d::Rigidbody2D;
 use acacia_render2d::{SpriteAlphaEncoding, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas};
 use acacia_tilemap::{TileCell2D, TileData2D, Tilemap2D, TilemapColliderChild, TilemapPlugin2D, Tileset2D};
-use glam::{IVec2, Vec2};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -81,7 +80,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         sprites: vec![StoredAtlasEntry {
             name: "solid".to_string(),
             sprite_id,
-            rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             pivot: [0.5, 0.5],
         }],
         filter_mode: FilterMode::Nearest,
@@ -91,7 +90,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         atlas: atlas_id,
         tile_size: [16, 16],
         tiles: vec![FixtureTile {
-            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             anchor: None,
             collision: Some(FixtureCollision::Full),
             properties: HashMap::new(),
@@ -174,7 +173,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
 
     let tile_data = Handle::<TileData2D>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&tile_data);
-    let one_cell = RectInt::new(IVec2::ZERO, IVec2::ONE);
+    let one_cell = RectInt::new(Vector2Int::ZERO, Vector2Int::ONE);
     acacia_loader::engine::handle_set_loaded(&tile_data, TileData2D::new(one_cell, vec![TileCell2D::new(0)]).unwrap());
     let entity = app.world.spawn();
     app.world.add_component(
