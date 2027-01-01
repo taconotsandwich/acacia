@@ -114,7 +114,10 @@ fn a_build_waits_while_another_build_of_its_product_runs_and_a_cancel_ends_the_w
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("lock-game.acaprj"),
-        "[project]\n[engine.packages]\nenabled = []\n",
+        format!(
+            "[project]\n[engine.packages]\nenabled = ['acacia-platform-build', '{}']\n",
+            acacia_engine_packages::host_platform_package_id()
+        ),
     )
     .unwrap();
     let host = TargetPlatform::detect_host();

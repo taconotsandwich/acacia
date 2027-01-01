@@ -77,6 +77,17 @@ coreclr-project-tests-managed-editor: import-fixture-worker
 coreclr-project-tests-audio-managed: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,scripting-rs,acacia-audio,acacia-rendering2d,acacia-rendering3d --test integration audio_project::managed::managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup -- --ignored --exact
 
+# audio ABI results read back by C# in the production script host
+[private, group("test-framework")]
+[metadata("id=coreclr.project-tests-audio-abi", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet", "packages=every")]
+[env("CARGO_INCREMENTAL", "0")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker")]
+coreclr-project-tests-audio-abi: import-fixture-worker
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,scripting-rs,acacia-audio,acacia-input,acacia-rendering2d,acacia-rendering3d --test integration audio_project::managed::managed_abi::managed_audio_abi_reads_back_through_the_production_runtime -- --ignored --exact
+
 # managed timeline audio through the engine's own TimelinePlayer and the real binder
 [private, group("test-framework")]
 [metadata("id=coreclr.project-tests-audio-timeline", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet", "packages=every")]
