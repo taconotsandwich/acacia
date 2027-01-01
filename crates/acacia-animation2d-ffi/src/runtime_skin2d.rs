@@ -25,6 +25,7 @@ pub(crate) fn map_runtime_skin_err(err: RuntimeSkin2DError) -> StatusCode {
         | RuntimeSkin2DError::SkinNotFound
         | RuntimeSkin2DError::SlotEntryNotFound
         | RuntimeSkin2DError::CapacityExceeded => StatusCode::InvalidArgument,
+        _ => StatusCode::InternalError,
     }
 }
 

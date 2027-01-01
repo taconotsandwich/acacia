@@ -215,7 +215,7 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
         custom
             .copy_slot_entry(ctx, SlotIndex { value: 0 }, "muzzle", AssetRef::new(skin_id))
             .expect("copy slot entry");
-        Animator2D::of(ctx, node).expect("animator").set_runtime_skin(&custom);
+        Animator2D::set_runtime_skin(ctx, node, Some(&custom)).expect("bind runtime skin");
 
         let hit = Animator2D::hit_test_bounding_box(ctx, node, Vec2::new(100.0, 50.0));
 
@@ -351,6 +351,70 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
             .is_some()
     });
     assert!(!remaining, "RuntimeSkin2D Drop must release its host table entry");
+}
+
+#[test]
+fn clearing_the_runtime_skin_keeps_the_authored_skin() {
+    let mut harness = ScriptHarness::new();
+    let (skel_id, skin_id, ..) = serve_skeletal_assets(&mut harness);
+    let node = harness.spawn();
+    harness.add_component(node, Animator2D::new(Handle::new(AssetId::NIL)));
+    harness.ctx(node, |ctx| {
+        Animator2D::set_skin(ctx, node, Some(AssetRef::new(skin_id))).expect("bind skin");
+        let skin = RuntimeSkin2D::new(ctx, AssetRef::new(skel_id)).expect("runtime skin");
+        Animator2D::set_runtime_skin(ctx, node, Some(&skin)).expect("bind runtime skin");
+        assert!(Animator2D::of(ctx, node).expect("animator").runtime_skin().is_valid());
+
+        Animator2D::set_runtime_skin(ctx, node, None).expect("clear runtime skin");
+        let animator = Animator2D::of(ctx, node).expect("animator");
+        assert!(!animator.runtime_skin().is_valid());
+        assert_eq!(animator.skin().id(), skin_id);
+    });
+}
+
+#[test]
+fn a_runtime_skin_of_another_world_is_refused_and_the_bound_one_stays() {
+    let mut other = ScriptHarness::new();
+    let (other_skel, ..) = serve_skeletal_assets(&mut other);
+    let other_node = other.spawn();
+    let foreign = other.ctx(other_node, |ctx| {
+        RuntimeSkin2D::new(ctx, AssetRef::new(other_skel)).expect("foreign skin")
+    });
+
+    let mut harness = ScriptHarness::new();
+    let (skel_id, ..) = serve_skeletal_assets(&mut harness);
+    let node = harness.spawn();
+    let bare = harness.spawn();
+    harness.add_component(node, Animator2D::new(Handle::new(AssetId::NIL)));
+    let own = harness.ctx(node, |ctx| {
+        // Two skins, so the bound handle is not the one the foreign skin has.
+        let _first = RuntimeSkin2D::new(ctx, AssetRef::new(skel_id)).expect("first skin");
+        let own = RuntimeSkin2D::new(ctx, AssetRef::new(skel_id)).expect("own skin");
+        Animator2D::set_runtime_skin(ctx, node, Some(&own)).expect("bind own skin");
+        let bound = Animator2D::of(ctx, node).expect("animator").runtime_skin();
+
+        assert_eq!(
+            Animator2D::set_runtime_skin(ctx, node, Some(&foreign)),
+            Err(Animator2DError::InvalidRuntimeSkin)
+        );
+        assert_eq!(Animator2D::of(ctx, node).expect("animator").runtime_skin(), bound);
+        assert_eq!(
+            Animator2D::set_runtime_skin(ctx, bare, Some(&own)),
+            Err(Animator2DError::MissingAnimator)
+        );
+        own
+    });
+
+    drop(other);
+    harness.ctx(node, |ctx| {
+        let bound = Animator2D::of(ctx, node).expect("animator").runtime_skin();
+        assert_eq!(
+            Animator2D::set_runtime_skin(ctx, node, Some(&foreign)),
+            Err(Animator2DError::InvalidRuntimeSkin)
+        );
+        assert_eq!(Animator2D::of(ctx, node).expect("animator").runtime_skin(), bound);
+    });
+    drop(own);
 }
 
 #[test]
