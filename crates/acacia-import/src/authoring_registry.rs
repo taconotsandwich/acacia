@@ -125,6 +125,7 @@ pub fn authoring_components() -> AuthoringComponents {
     register_owned(&mut registry, &mut owners, &["acacia-rendering"], |registry| {
         acacia_render::register_text_renderer_descriptor(registry);
         acacia_render::register_camera_render_overrides_descriptor(registry);
+        acacia_gizmos::register_gizmo_renderer_descriptors(registry);
     });
 
     #[cfg(feature = "acacia-rendering3d")]

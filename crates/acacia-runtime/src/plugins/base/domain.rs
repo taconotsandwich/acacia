@@ -99,7 +99,7 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-water") {
         app.add_plugin(acacia_water::WaterPlugin);
     }
-    #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+    #[cfg(feature = "acacia-rendering")]
     if config.has_package("acacia-rendering") {
         app.add_plugin(acacia_gizmos::GizmosPlugin);
     }

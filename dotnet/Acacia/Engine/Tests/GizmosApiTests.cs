@@ -266,54 +266,86 @@ public class GizmosApiTests
     }
 
     [Fact]
-    public void RetainedGizmosAndRenderers_StampCleanlyWithoutNestedHeaders()
+    public void Stamp_WritesThePoseAndTheRecordedCommandsWithoutTheirHeader()
     {
         Gizmos2D.ResetForTests();
-        Gizmos3D.ResetForTests();
         try
         {
-            var gizmo2 = new RetainedGizmo2D();
-            Assert.True(gizmo2.IsEmpty);
-            gizmo2.Circle(Vector2.Zero, 2f, Color.White);
-            Assert.False(gizmo2.IsEmpty);
-
-            var renderer2 = new GizmoRenderer2D { Gizmo = gizmo2, Enabled = false };
-            renderer2.Draw(NodePose2D.Identity);
+            var gizmo = new RetainedGizmo2D();
+            Gizmos2D.Stamp(NodePose2D.Identity, gizmo);
             Assert.Equal(8, Gizmos2D.CaptureAndResetForTests().Length);
 
-            renderer2.Enabled = true;
-            renderer2.Tint = Color.Red;
-            renderer2.Draw(new NodePose2D(new Vector2(5f, 1f), 0f, Vector2.One));
-            byte[] bytes2 = Gizmos2D.CaptureAndResetForTests();
-            AssertHeader(bytes2, expectedIs2D: true);
-            int off2 = 8;
-            Assert.Equal(0x01, bytes2[off2]);
-            off2 += 1 + 42;
-            Assert.Equal(0x03, bytes2[off2]);
-            off2 += 1 + 64;
-            Assert.Equal(0x13, bytes2[off2]);
-            off2 += 1 + 8 + 4 + 16;
-            Assert.Equal(0x04, bytes2[off2++]);
-            Assert.Equal(0x02, bytes2[off2++]);
-            Assert.Equal(bytes2.Length, off2);
-
-            gizmo2.Clear();
-            Assert.True(gizmo2.IsEmpty);
-
-            var gizmo3 = new RetainedGizmo3D();
-            using (gizmo3.WithColor(Color.Green))
-            {
-                gizmo3.WireSphere(Vector3.Zero, 1.5f, Color.White);
-            }
-            var renderer3 = new GizmoRenderer3D { Gizmo = gizmo3, Group = GizmoGroup.Navigation };
-            renderer3.Draw(NodePose3D.Identity);
-            byte[] bytes3 = Gizmos3D.CaptureAndResetForTests();
-            AssertHeader(bytes3, expectedIs2D: false);
-            Assert.True(bytes3.Length > 8 + 43 + 65 + 29);
+            gizmo.Circle(Vector2.Zero, 2f, Color.White);
+            Gizmos2D.Stamp(new NodePose2D(new Vector2(5f, 1f), 0f, Vector2.One), gizmo);
+            byte[] bytes = Gizmos2D.CaptureAndResetForTests();
+            AssertHeader(bytes, expectedIs2D: true);
+            // 0x05 Stamp: matrix(64) + length(4) + commands
+            int offset = 8;
+            Assert.Equal(0x05, bytes[offset++]);
+            Assert.Equal(5f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 48, 4)));
+            Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 52, 4)));
+            offset += 64;
+            uint length = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset, 4));
+            offset += 4;
+            Assert.Equal(1u + 8 + 4 + 16, length);
+            Assert.True(gizmo.GetBodySpan().SequenceEqual(bytes.AsSpan(offset)));
+            Assert.Equal(bytes.Length, offset + (int)length);
         }
         finally
         {
             Gizmos2D.ResetForTests();
+        }
+    }
+
+    [Fact]
+    public void Recording_CarriesItsHeaderAndIsEmptyWhenNothingIsDrawn()
+    {
+        var gizmo = new RetainedGizmo3D();
+        using (gizmo.WithColor(Color.Green))
+            Assert.Throws<InvalidOperationException>(() => gizmo.GetRecording().Length);
+        Assert.Equal(0, gizmo.GetRecording().Length);
+
+        gizmo.WireSphere(Vector3.Zero, 1.5f, Color.White);
+        byte[] recording = gizmo.GetRecording().ToArray();
+        AssertHeader(recording, expectedIs2D: false);
+        Assert.True(gizmo.GetBodySpan().SequenceEqual(recording.AsSpan(8)));
+    }
+
+    [Fact]
+    public void Style_UnsetReadsAsTheDefaultsAndDepthModeCarriesTheOccludedAlpha()
+    {
+        GizmoStyle unset = default;
+        Assert.Equal(GizmoStyle.Default, unset);
+        Assert.Equal(Color.White, unset.Color);
+        Assert.Equal(1.5f, unset.LineWidthPx);
+        Assert.Equal(12f, unset.DashPeriodPx);
+        Assert.Equal(RenderLayerMask.All, unset.LayerMask);
+        Assert.Equal(GizmoDepthMode.DepthTested, unset.DepthMode);
+        GizmoStyle spelled = new() { Color = Color.White, LineWidthPx = 1.5f };
+        Assert.Equal(unset, spelled);
+        Assert.Equal(unset.GetHashCode(), spelled.GetHashCode());
+        Assert.NotEqual(unset, unset.WithLayerMask(RenderLayerMask.None));
+
+        GizmoDepthMode occluded = GizmoDepthMode.Occluded(0.4f);
+        Assert.Equal(0.4f, occluded.OccludedAlpha);
+        Assert.NotEqual(occluded, GizmoDepthMode.Occluded(0.5f));
+        Assert.Null(GizmoDepthMode.Overlay.OccludedAlpha);
+        Assert.Equal(default, GizmoDepthMode.DepthTested);
+        Assert.Throws<ArgumentOutOfRangeException>(() => GizmoDepthMode.Occluded(1.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => GizmoDepthMode.Occluded(float.NaN));
+        Assert.Equal(GizmoGroup.User(0), GizmoGroup.UserStart);
+
+        Gizmos3D.ResetForTests();
+        try
+        {
+            using (Gizmos3D.WithDepthMode(occluded)) { }
+            byte[] bytes = Gizmos3D.CaptureAndResetForTests();
+            // 0x01 PushStyle: color(16) + width(4) + depth(1) + line(1) + join(1) + cap(1) + dash(4) + seconds(4)
+            Assert.Equal(1, bytes[8 + 1 + 20]);
+            Assert.Equal(0.4f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(8 + 1 + 32, 4)));
+        }
+        finally
+        {
             Gizmos3D.ResetForTests();
         }
     }
@@ -358,6 +390,12 @@ public class GizmosApiTests
                 Gizmos2D.Line(new Vector2(float.NaN, 0f), Vector2.One, Color.White)
             );
             Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos3D.WithDuration(-0.5f));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                Gizmos2D.Grid(Vector2.Zero, Vector2.One, -1, 1, Color.White)
+            );
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                Gizmos3D.Bezier(Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, -1, Color.White)
+            );
             Assert.Throws<ArgumentNullException>(() => Gizmos3D.Label(Vector3.Zero, null!, Color.White));
             Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos3D.Label(Vector3.Zero, "x", Color.White, 0f));
             Assert.Throws<EncoderFallbackException>(() => Gizmos3D.Label(Vector3.Zero, "\uD800", Color.White));

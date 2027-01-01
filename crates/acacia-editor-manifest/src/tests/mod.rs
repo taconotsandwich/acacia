@@ -120,6 +120,8 @@ fn builtin_manifest_contains_new_subsystem_components() {
         "OffMeshLink",
         "WaterSurface",
         "Buoyancy",
+        "GizmoRenderer2D",
+        "GizmoRenderer3D",
     ] {
         assert!(
             names.contains(&expected),

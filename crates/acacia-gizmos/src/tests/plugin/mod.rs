@@ -75,9 +75,12 @@ fn plugin_collects_3d_renderer_components() {
     );
 
     app.add_exclusive_system(Phase::Render, |world| {
-        let count = world
-            .get_resource::<GizmoRenderFrame>()
-            .map(|f| (f.batch_3d.segments.len(), f.batch_3d.segments[0].a[0]));
+        let count = world.get_resource::<GizmoRenderFrame>().map(|f| {
+            (
+                f.batch_3d.segments.len(),
+                f.batch_3d.segments.first().map_or(0.0, |s| s.a[0]),
+            )
+        });
         world.get_resource_mut::<Observed>().unwrap().0 = count;
     });
 
@@ -85,6 +88,12 @@ fn plugin_collects_3d_renderer_components() {
     let observed = app.world.get_resource::<Observed>().unwrap().0.expect("observed");
     assert_eq!(observed.0, 1);
     assert!((observed.1 - 2.0).abs() < 1e-5);
+
+    assert!(app.world.set_component_enabled::<GizmoRenderer3D>(entity, false));
+    app.world.resource_mut::<Observed>().0 = None;
+    app.schedule.run_once(&mut app.world);
+    let drawn = app.world.get_resource::<Observed>().unwrap().0;
+    assert_eq!(drawn, Some((0, 0.0)), "a disabled renderer draws nothing");
 }
 
 #[test]
@@ -224,4 +233,33 @@ fn a_release_configuration_collects_nothing_the_resources_hold() {
 
     app.schedule.run_once(&mut app.world);
     assert_eq!(app.world.get_resource::<Observed>().unwrap().0, Some(true));
+}
+
+#[test]
+fn every_build_registers_the_renderers_and_describes_them_once() {
+    use acacia_node::NodeComponentRegistry;
+
+    use crate::{GizmoRenderer2D, GizmoRenderer3D};
+
+    let mut app = App::new();
+    app.add_resource(NodeComponentRegistry::new());
+    app.add_plugin(GizmosPlugin);
+    app.add_plugin(GizmosPlugin);
+    for renderer in [
+        acacia_core::ComponentTypeId::of::<GizmoRenderer2D>(),
+        acacia_core::ComponentTypeId::of::<GizmoRenderer3D>(),
+    ] {
+        assert!(app.world.component_is_enableable(renderer));
+    }
+    let registry = app.world.resource::<NodeComponentRegistry>();
+    for name in ["GizmoRenderer2D", "GizmoRenderer3D"] {
+        assert_eq!(
+            registry
+                .descriptors()
+                .filter(|descriptor| descriptor.name == name)
+                .count(),
+            1,
+            "{name}"
+        );
+    }
 }

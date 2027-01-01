@@ -330,7 +330,7 @@ fn unpack_cap_and_depth_mode_decode_all_variants() {
 
     assert_eq!(GizmoDepthMode::from_raw(0, 1.0), Some(GizmoDepthMode::DepthTested));
     assert_eq!(GizmoDepthMode::from_raw(1, 0.35), Some(GizmoDepthMode::Occluded(0.35)));
-    assert_eq!(GizmoDepthMode::from_raw(1, 2.5), Some(GizmoDepthMode::Occluded(1.0)));
+    assert_eq!(GizmoDepthMode::from_raw(1, 2.5), None);
     assert_eq!(GizmoDepthMode::from_raw(2, 1.0), Some(GizmoDepthMode::Overlay));
     assert_eq!(GizmoDepthMode::from_raw(1, -0.1), None);
     assert_eq!(GizmoDepthMode::from_raw(3, 0.5), None);

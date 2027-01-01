@@ -11,6 +11,8 @@ use glam::{Vec2, Vec3};
 
 use super::*;
 
+mod renderer;
+
 #[test]
 fn submit_batch_decodes_2d_and_3d_streams_into_world() {
     let mut world = World::new();
@@ -116,4 +118,29 @@ fn submit_batch_rejects_malformed_bytes_and_missing_world() {
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("world scope");
+}
+
+#[test]
+fn raw_depth_overrides_decode_or_name_what_is_wrong() {
+    assert_eq!(depth_override_from_raw(-1, f32::NAN), Ok(None));
+    assert_eq!(depth_override_from_raw(0, 0.0), Ok(Some(GizmoDepthMode::DepthTested)));
+    assert_eq!(
+        depth_override_from_raw(1, 0.25),
+        Ok(Some(GizmoDepthMode::Occluded(0.25)))
+    );
+    assert_eq!(depth_override_from_raw(2, 0.0), Ok(Some(GizmoDepthMode::Overlay)));
+    for tag in [-2, 3, 256] {
+        assert_eq!(
+            depth_override_from_raw(tag, 0.5),
+            Err("gizmo depth_override must be -1 or 0..=2"),
+            "{tag}"
+        );
+    }
+    for alpha in [-0.5, 4.0, f32::NAN] {
+        assert_eq!(
+            depth_override_from_raw(1, alpha),
+            Err("gizmo occluded_alpha must be in 0..=1"),
+            "{alpha}"
+        );
+    }
 }

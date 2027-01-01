@@ -55,6 +55,13 @@ impl GizmoScopeTarget2D for RetainedGizmo2D {
 }
 
 impl RetainedGizmo2D {
+    pub(crate) fn from_batch(batch: GizmoPrimitiveBatch) -> Self {
+        Self {
+            batch,
+            ..Self::default()
+        }
+    }
+
     /// Create an empty retained 2D gizmo with default styling.
     #[must_use]
     #[cfg(test)]
@@ -95,110 +102,89 @@ impl RetainedGizmo2D {
         self.batch.is_empty()
     }
 
-    fn target(&mut self) -> TessellateTarget<'_> {
-        TessellateTarget {
-            batch: &mut self.batch,
-            style: self.style,
-            matrix: self.matrix,
-            is_2d: true,
-        }
+    fn record(&mut self, draw: impl FnOnce(&mut TessellateTarget<'_>)) {
+        tessellate::record(&mut self.batch, self.style, self.matrix, true, draw);
     }
 
     /// Record a 2D line segment into this retained gizmo.
     pub fn line(&mut self, a: Vector2, b: Vector2, color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::polyline(&mut ctx, &[a.to_glam(), b.to_glam()], false, color);
+        self.record(|ctx| draw2d_primitive::polyline(ctx, &[a.to_glam(), b.to_glam()], false, color));
     }
 
     /// Record a 2D ray from `origin` along `dir` into this retained gizmo.
     pub fn ray(&mut self, origin: Vector2, dir: Vector2, color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::polyline(&mut ctx, &[origin.to_glam(), (origin + dir).to_glam()], false, color);
+        self.record(|ctx| draw2d_primitive::polyline(ctx, &[origin.to_glam(), (origin + dir).to_glam()], false, color));
     }
 
     /// Record a 2D open or closed polyline through `points` into this retained gizmo.
     pub fn polyline(&mut self, points: &[Vector2], closed: bool, color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::polyline(&mut ctx, glam_slice(points), closed, color);
+        self.record(|ctx| draw2d_primitive::polyline(ctx, glam_slice(points), closed, color));
     }
 
     /// Record a 2D wireframe circle into this retained gizmo.
     pub fn circle(&mut self, center: Vector2, radius: f32, color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::circle(&mut ctx, center.to_glam(), radius, false, color);
+        self.record(|ctx| draw2d_primitive::circle(ctx, center.to_glam(), radius, false, color));
     }
 
     /// Record a 2D filled circle into this retained gizmo.
     pub fn circle_filled(&mut self, center: Vector2, radius: f32, color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::circle(&mut ctx, center.to_glam(), radius, true, color);
+        self.record(|ctx| draw2d_primitive::circle(ctx, center.to_glam(), radius, true, color));
     }
 
     /// Record a 2D wireframe rectangle into this retained gizmo.
     pub fn rect(&mut self, center: Vector2, size: Vector2, angle_rad: f32, color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::rect(&mut ctx, center.to_glam(), size.to_glam(), angle_rad, false, color);
+        self.record(|ctx| draw2d_primitive::rect(ctx, center.to_glam(), size.to_glam(), angle_rad, false, color));
     }
 
     /// Record a 2D filled rectangle into this retained gizmo.
     pub fn rect_filled(&mut self, center: Vector2, size: Vector2, angle_rad: f32, color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::rect(&mut ctx, center.to_glam(), size.to_glam(), angle_rad, true, color);
+        self.record(|ctx| draw2d_primitive::rect(ctx, center.to_glam(), size.to_glam(), angle_rad, true, color));
     }
 
     /// Record a closed 2D polygon outline into this retained gizmo.
     pub fn polygon(&mut self, points: &[Vector2], color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::polygon(&mut ctx, glam_slice(points), false, color);
+        self.record(|ctx| draw2d_primitive::polygon(ctx, glam_slice(points), false, color));
     }
 
     /// Record a filled convex/fan 2D polygon into this retained gizmo.
     pub fn polygon_filled(&mut self, points: &[Vector2], color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::polygon(&mut ctx, glam_slice(points), true, color);
+        self.record(|ctx| draw2d_primitive::polygon(ctx, glam_slice(points), true, color));
     }
 
     /// Record a 2D arrow with chevron head from `start` to `end` into this retained gizmo.
     pub fn arrow(&mut self, start: Vector2, end: Vector2, head_size: f32, color: Color) {
-        let mut ctx = self.target();
-        tessellate::push_arrow(
-            &mut ctx,
-            start.to_glam().extend(0.0),
-            end.to_glam().extend(0.0),
-            head_size,
-            color,
-        );
+        self.record(|ctx| {
+            tessellate::push_arrow(
+                ctx,
+                start.to_glam().extend(0.0),
+                end.to_glam().extend(0.0),
+                head_size,
+                color,
+            )
+        });
     }
 
     /// Record a 2D cross hair centered at `center` into this retained gizmo.
     pub fn cross(&mut self, center: Vector2, size: f32, color: Color) {
-        let mut ctx = self.target();
-        draw2d_primitive::cross(&mut ctx, center.to_glam(), size, color);
+        self.record(|ctx| draw2d_primitive::cross(ctx, center.to_glam(), size, color));
     }
 
     /// Record a screen-sized billboarded 2D marker glyph at `position` into this retained gizmo.
     pub fn marker(&mut self, position: Vector2, size_px: f32, shape: GizmoMarkerShape, color: Color) {
-        let mut ctx = self.target();
-        tessellate::push_marker(&mut ctx, position.to_glam().extend(0.0), size_px, shape, color);
+        self.record(|ctx| tessellate::push_marker(ctx, position.to_glam().extend(0.0), size_px, shape, color));
     }
 
     /// Record a deferred world-space 2D icon billboard of `texture` into this retained gizmo; a nil
     /// texture records nothing.
     pub fn icon(&mut self, position: Vector2, texture: TextureRef, size_px: f32, tint: Color) {
-        let mut ctx = self.target();
-        tessellate::push_icon(&mut ctx, position.to_glam().extend(0.0), texture, size_px, tint);
+        self.record(|ctx| tessellate::push_icon(ctx, position.to_glam().extend(0.0), texture, size_px, tint));
     }
 
     /// Record a deferred world-space 2D label with an explicit pixel font size into this retained gizmo.
     pub fn label(&mut self, position: Vector2, text: impl Into<String>, color: Color, font_size_px: f32) {
-        let mut ctx = self.target();
-        tessellate::push_label(
-            &mut ctx,
-            position.to_glam().extend(0.0),
-            text.into(),
-            color,
-            font_size_px.max(1.0),
-        );
+        self.record(|ctx| {
+            tessellate::push_label(ctx, position.to_glam().extend(0.0), text.into(), color, font_size_px)
+        });
     }
 }
 
@@ -244,6 +230,13 @@ impl GizmoScopeTarget3D for RetainedGizmo3D {
 }
 
 impl RetainedGizmo3D {
+    pub(crate) fn from_batch(batch: GizmoPrimitiveBatch) -> Self {
+        Self {
+            batch,
+            ..Self::default()
+        }
+    }
+
     /// Create an empty retained 3D gizmo with default styling.
     #[must_use]
     #[cfg(test)]
@@ -284,123 +277,122 @@ impl RetainedGizmo3D {
         self.batch.is_empty()
     }
 
-    fn target(&mut self) -> TessellateTarget<'_> {
-        TessellateTarget {
-            batch: &mut self.batch,
-            style: self.style,
-            matrix: self.matrix,
-            is_2d: false,
-        }
+    fn record(&mut self, draw: impl FnOnce(&mut TessellateTarget<'_>)) {
+        tessellate::record(&mut self.batch, self.style, self.matrix, false, draw);
     }
 
     /// Record a 3D line segment into this retained gizmo.
     pub fn line(&mut self, a: Vector3, b: Vector3, color: Color) {
-        let mut ctx = self.target();
-        draw3d_primitive::polyline(&mut ctx, &[a.to_glam(), b.to_glam()], false, color);
+        self.record(|ctx| draw3d_primitive::polyline(ctx, &[a.to_glam(), b.to_glam()], false, color));
     }
 
     /// Record a 3D ray from `origin` along `dir` into this retained gizmo.
     pub fn ray(&mut self, origin: Vector3, dir: Vector3, color: Color) {
-        let mut ctx = self.target();
-        draw3d_primitive::polyline(&mut ctx, &[origin.to_glam(), (origin + dir).to_glam()], false, color);
+        self.record(|ctx| draw3d_primitive::polyline(ctx, &[origin.to_glam(), (origin + dir).to_glam()], false, color));
     }
 
     /// Record a 3D open or closed polyline through `points` into this retained gizmo.
     pub fn polyline(&mut self, points: &[Vector3], closed: bool, color: Color) {
-        let mut ctx = self.target();
-        draw3d_primitive::polyline(&mut ctx, glam_slice(points), closed, color);
+        self.record(|ctx| draw3d_primitive::polyline(ctx, glam_slice(points), closed, color));
     }
 
     /// Record an oriented wireframe 3D box at `pose` with full `size` into this retained gizmo.
     pub fn wire_box(&mut self, pose: NodePose3D, size: Vector3, color: Color) {
-        let mut ctx = self.target();
-        tessellate::push_box_3d(
-            &mut ctx,
-            pose.position.to_glam(),
-            pose.rotation.to_glam(),
-            size.to_glam() * pose.scale.to_glam(),
-            false,
-            color,
-        );
+        self.record(|ctx| {
+            tessellate::push_box_3d(
+                ctx,
+                pose.position.to_glam(),
+                pose.rotation.to_glam(),
+                size.to_glam() * pose.scale.to_glam().abs(),
+                false,
+                color,
+            )
+        });
     }
 
     /// Record an oriented filled 3D box at `pose` with full `size` into this retained gizmo.
     pub fn box_filled(&mut self, pose: NodePose3D, size: Vector3, color: Color) {
-        let mut ctx = self.target();
-        tessellate::push_box_3d(
-            &mut ctx,
-            pose.position.to_glam(),
-            pose.rotation.to_glam(),
-            size.to_glam() * pose.scale.to_glam(),
-            true,
-            color,
-        );
+        self.record(|ctx| {
+            tessellate::push_box_3d(
+                ctx,
+                pose.position.to_glam(),
+                pose.rotation.to_glam(),
+                size.to_glam() * pose.scale.to_glam().abs(),
+                true,
+                color,
+            )
+        });
     }
 
     /// Record a 3D wireframe sphere into this retained gizmo.
     pub fn wire_sphere(&mut self, center: Vector3, radius: f32, color: Color) {
-        let mut ctx = self.target();
-        tessellate::push_sphere_3d(&mut ctx, center.to_glam(), radius, false, color);
+        self.record(|ctx| tessellate::push_sphere_3d(ctx, center.to_glam(), radius, false, color));
     }
 
     /// Record a 3D filled sphere into this retained gizmo.
     pub fn sphere_filled(&mut self, center: Vector3, radius: f32, color: Color) {
-        let mut ctx = self.target();
-        tessellate::push_sphere_3d(&mut ctx, center.to_glam(), radius, true, color);
+        self.record(|ctx| tessellate::push_sphere_3d(ctx, center.to_glam(), radius, true, color));
     }
 
     /// Record a 3D wireframe circle in the plane perpendicular to `normal` into this retained gizmo.
     pub fn circle(&mut self, center: Vector3, normal: Vector3, radius: f32, color: Color) {
-        let mut ctx = self.target();
-        draw3d_primitive::circle(&mut ctx, center.to_glam(), normal.to_glam(), radius, false, color);
+        self.record(|ctx| draw3d_primitive::circle(ctx, center.to_glam(), normal.to_glam(), radius, false, color));
     }
 
     /// Record a 3D filled disc in the plane perpendicular to `normal` into this retained gizmo.
     pub fn circle_filled(&mut self, center: Vector3, normal: Vector3, radius: f32, color: Color) {
-        let mut ctx = self.target();
-        draw3d_primitive::circle(&mut ctx, center.to_glam(), normal.to_glam(), radius, true, color);
+        self.record(|ctx| draw3d_primitive::circle(ctx, center.to_glam(), normal.to_glam(), radius, true, color));
     }
 
     /// Record a 3D arrow with pyramidal prongs from `start` to `end` into this retained gizmo.
     pub fn arrow(&mut self, start: Vector3, end: Vector3, head_size: f32, color: Color) {
-        let mut ctx = self.target();
-        tessellate::push_arrow(&mut ctx, start.to_glam(), end.to_glam(), head_size, color);
+        self.record(|ctx| tessellate::push_arrow(ctx, start.to_glam(), end.to_glam(), head_size, color));
     }
 
     /// Record a 3D axis cross hair centered at `center` into this retained gizmo.
     pub fn cross(&mut self, center: Vector3, size: f32, color: Color) {
-        let mut ctx = self.target();
-        draw3d_primitive::cross(&mut ctx, center.to_glam(), size, color);
+        self.record(|ctx| draw3d_primitive::cross(ctx, center.to_glam(), size, color));
     }
 
     /// Record a screen-sized billboarded 3D marker glyph at `position` into this retained gizmo.
     pub fn marker(&mut self, position: Vector3, size_px: f32, shape: GizmoMarkerShape, color: Color) {
-        let mut ctx = self.target();
-        tessellate::push_marker(&mut ctx, position.to_glam(), size_px, shape, color);
+        self.record(|ctx| tessellate::push_marker(ctx, position.to_glam(), size_px, shape, color));
     }
 
     /// Record a deferred world-space 3D icon billboard of `texture` into this retained gizmo; a nil
     /// texture records nothing.
     pub fn icon(&mut self, position: Vector3, texture: TextureRef, size_px: f32, tint: Color) {
-        let mut ctx = self.target();
-        tessellate::push_icon(&mut ctx, position.to_glam(), texture, size_px, tint);
+        self.record(|ctx| tessellate::push_icon(ctx, position.to_glam(), texture, size_px, tint));
     }
 
     /// Record a deferred world-space 3D label with an explicit pixel font size into this retained gizmo.
     pub fn label(&mut self, position: Vector3, text: impl Into<String>, color: Color, font_size_px: f32) {
-        let mut ctx = self.target();
-        tessellate::push_label(&mut ctx, position.to_glam(), text.into(), color, font_size_px.max(1.0));
+        self.record(|ctx| tessellate::push_label(ctx, position.to_glam(), text.into(), color, font_size_px));
     }
 }
 
-/// Component rendering a [`RetainedGizmo2D`] anchored at the entity's transform.
-#[derive(Clone, Debug, PartialEq, Component)]
+/// Component drawing a [`RetainedGizmo2D`] at the entity's transform each
+/// frame. Its tint multiplies the recorded colors and its layers replace the
+/// recorded ones; the rest of each shape's recorded style stays. The gizmo is
+/// recorded at run time and is not saved with the node.
+#[derive(Clone, Debug, PartialEq, Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.gizmos.GizmoRenderer2D",
+    display = "Gizmo Renderer 2D",
+    category = Rendering,
+    dimension = Requires2D,
+    icon = acacia_node::EditorIcons::PENCIL_SQUARE
+)]
+#[component(enableable)]
 pub struct GizmoRenderer2D {
+    #[node_component(skip)]
     pub(crate) gizmo: RetainedGizmo2D,
+    #[node_component(rename = "Tint")]
     pub(crate) tint: Color,
-    pub(crate) enabled: bool,
-    pub(crate) group: GizmoGroup,
-    pub(crate) layer_mask: RenderLayerMask,
+    #[node_component(rename = "Group")]
+    pub(crate) group: u16,
+    #[node_component(rename = "LayerMask", default = u32::MAX, attribute = "RenderLayers")]
+    pub(crate) layer_mask: u32,
 }
 
 impl Default for GizmoRenderer2D {
@@ -408,9 +400,8 @@ impl Default for GizmoRenderer2D {
         Self {
             gizmo: RetainedGizmo2D::default(),
             tint: Color::WHITE,
-            enabled: true,
-            group: GizmoGroup::GENERAL,
-            layer_mask: RenderLayerMask::ALL,
+            group: GizmoGroup::GENERAL.0,
+            layer_mask: RenderLayerMask::ALL.value(),
         }
     }
 }
@@ -448,57 +439,57 @@ impl GizmoRenderer2D {
         self
     }
 
-    pub fn enabled(&self) -> bool {
-        self.enabled
-    }
-
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
-    #[must_use]
-    pub fn with_enabled(mut self, enabled: bool) -> Self {
-        self.enabled = enabled;
-        self
-    }
-
     pub fn group(&self) -> GizmoGroup {
-        self.group
+        GizmoGroup(self.group)
     }
 
     pub fn set_group(&mut self, group: GizmoGroup) {
-        self.group = group;
+        self.group = group.0;
     }
 
     #[must_use]
     pub fn with_group(mut self, group: GizmoGroup) -> Self {
-        self.group = group;
+        self.group = group.0;
         self
     }
 
     pub fn layer_mask(&self) -> RenderLayerMask {
-        self.layer_mask
+        RenderLayerMask::new(self.layer_mask)
     }
 
     pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
-        self.layer_mask = layer_mask;
+        self.layer_mask = layer_mask.value();
     }
 
     #[must_use]
     pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
-        self.layer_mask = layer_mask;
+        self.layer_mask = layer_mask.value();
         self
     }
 }
 
-/// Component rendering a [`RetainedGizmo3D`] anchored at the entity's transform.
-#[derive(Clone, Debug, PartialEq, Component)]
+/// Component drawing a [`RetainedGizmo3D`] at the entity's transform each
+/// frame. Its tint multiplies the recorded colors and its layers replace the
+/// recorded ones; the rest of each shape's recorded style stays. The gizmo is
+/// recorded at run time and is not saved with the node.
+#[derive(Clone, Debug, PartialEq, Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.gizmos.GizmoRenderer3D",
+    display = "Gizmo Renderer 3D",
+    category = Rendering,
+    dimension = Requires3D,
+    icon = acacia_node::EditorIcons::PENCIL_SQUARE
+)]
+#[component(enableable)]
 pub struct GizmoRenderer3D {
+    #[node_component(skip)]
     pub(crate) gizmo: RetainedGizmo3D,
+    #[node_component(rename = "Tint")]
     pub(crate) tint: Color,
-    pub(crate) enabled: bool,
-    pub(crate) group: GizmoGroup,
-    pub(crate) layer_mask: RenderLayerMask,
+    #[node_component(rename = "Group")]
+    pub(crate) group: u16,
+    #[node_component(rename = "LayerMask", default = u32::MAX, attribute = "RenderLayers")]
+    pub(crate) layer_mask: u32,
 }
 
 impl Default for GizmoRenderer3D {
@@ -506,9 +497,8 @@ impl Default for GizmoRenderer3D {
         Self {
             gizmo: RetainedGizmo3D::default(),
             tint: Color::WHITE,
-            enabled: true,
-            group: GizmoGroup::GENERAL,
-            layer_mask: RenderLayerMask::ALL,
+            group: GizmoGroup::GENERAL.0,
+            layer_mask: RenderLayerMask::ALL.value(),
         }
     }
 }
@@ -546,45 +536,31 @@ impl GizmoRenderer3D {
         self
     }
 
-    pub fn enabled(&self) -> bool {
-        self.enabled
-    }
-
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
-    #[must_use]
-    pub fn with_enabled(mut self, enabled: bool) -> Self {
-        self.enabled = enabled;
-        self
-    }
-
     pub fn group(&self) -> GizmoGroup {
-        self.group
+        GizmoGroup(self.group)
     }
 
     pub fn set_group(&mut self, group: GizmoGroup) {
-        self.group = group;
+        self.group = group.0;
     }
 
     #[must_use]
     pub fn with_group(mut self, group: GizmoGroup) -> Self {
-        self.group = group;
+        self.group = group.0;
         self
     }
 
     pub fn layer_mask(&self) -> RenderLayerMask {
-        self.layer_mask
+        RenderLayerMask::new(self.layer_mask)
     }
 
     pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
-        self.layer_mask = layer_mask;
+        self.layer_mask = layer_mask.value();
     }
 
     #[must_use]
     pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
-        self.layer_mask = layer_mask;
+        self.layer_mask = layer_mask.value();
         self
     }
 }

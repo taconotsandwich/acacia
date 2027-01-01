@@ -9,6 +9,9 @@ use super::{
 };
 use crate::gizmos2d::Gizmos2D;
 use crate::gizmos3d::Gizmos3D;
+use crate::recorder::GizmoRecorder;
+use crate::retained::{RetainedGizmo2D, RetainedGizmo3D};
+use crate::stream::GizmoPrimitiveBatch;
 use crate::style::{GizmoCap, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
 
 impl<'a> GizmoCommandDecoder<'a> {
@@ -55,6 +58,27 @@ impl<'a> GizmoCommandDecoder<'a> {
         Ok((flags & 1) != 0)
     }
 
+    /// Parse header and decode commands into a [`RetainedGizmo2D`].
+    pub fn decode_retained_2d(bytes: &'a [u8]) -> Result<RetainedGizmo2D, GizmoCodecError> {
+        let mut reader = Self { bytes, offset: 0 };
+        if !reader.read_header()? {
+            return Err(GizmoCodecError::DimensionMismatch {
+                expected_2d: true,
+                actual_2d: false,
+            });
+        }
+        reader.decode_2d_recording(true).map(RetainedGizmo2D::from_batch)
+    }
+
+    /// Decode the commands of a retained gizmo into one batch.
+    fn decode_2d_recording(&mut self, draws: bool) -> Result<GizmoPrimitiveBatch, GizmoCodecError> {
+        let mut recording = Gizmos2D {
+            recorder: GizmoRecorder::retaining(true, draws),
+        };
+        self.decode_2d_body(&mut recording)?;
+        Ok(recording.recorder.retained.unwrap_or_default())
+    }
+
     fn decode_2d_body(&mut self, gizmos: &mut Gizmos2D) -> Result<(), GizmoCodecError> {
         let mut style_depth = 0usize;
         let mut matrix_depth = 0usize;
@@ -62,6 +86,17 @@ impl<'a> GizmoCommandDecoder<'a> {
             let raw_op = self.read_u8()?;
             let op = GizmoOpcode::from_u8(raw_op).ok_or(GizmoCodecError::UnknownOpcode(raw_op))?;
             if self.try_handle_stack_op(op, &mut gizmos.recorder, &mut style_depth, &mut matrix_depth)? {
+                continue;
+            }
+            if op == GizmoOpcode::Stamp {
+                if gizmos.recorder.retained.is_some() {
+                    return Err(GizmoCodecError::NestedStamp);
+                }
+                let pose = self.read_matrix()?;
+                let len = self.read_u32()? as usize;
+                let bytes = self.read_bytes(len)?;
+                let recorded = Self { bytes, offset: 0 }.decode_2d_recording(gizmos.recorder.draws)?;
+                gizmos.recorder.stamp(pose, &recorded);
                 continue;
             }
             self.decode_2d_op(op, gizmos)?;
@@ -225,6 +260,27 @@ impl<'a> GizmoCommandDecoder<'a> {
         Ok(true)
     }
 
+    /// Parse header and decode commands into a [`RetainedGizmo3D`].
+    pub fn decode_retained_3d(bytes: &'a [u8]) -> Result<RetainedGizmo3D, GizmoCodecError> {
+        let mut reader = Self { bytes, offset: 0 };
+        if reader.read_header()? {
+            return Err(GizmoCodecError::DimensionMismatch {
+                expected_2d: false,
+                actual_2d: true,
+            });
+        }
+        reader.decode_3d_recording(true).map(RetainedGizmo3D::from_batch)
+    }
+
+    /// Decode the commands of a retained gizmo into one batch.
+    fn decode_3d_recording(&mut self, draws: bool) -> Result<GizmoPrimitiveBatch, GizmoCodecError> {
+        let mut recording = Gizmos3D {
+            recorder: GizmoRecorder::retaining(false, draws),
+        };
+        self.decode_3d_body(&mut recording)?;
+        Ok(recording.recorder.retained.unwrap_or_default())
+    }
+
     fn decode_3d_body(&mut self, gizmos: &mut Gizmos3D) -> Result<(), GizmoCodecError> {
         let mut style_depth = 0usize;
         let mut matrix_depth = 0usize;
@@ -232,6 +288,17 @@ impl<'a> GizmoCommandDecoder<'a> {
             let raw_op = self.read_u8()?;
             let op = GizmoOpcode::from_u8(raw_op).ok_or(GizmoCodecError::UnknownOpcode(raw_op))?;
             if self.try_handle_stack_op(op, &mut gizmos.recorder, &mut style_depth, &mut matrix_depth)? {
+                continue;
+            }
+            if op == GizmoOpcode::Stamp {
+                if gizmos.recorder.retained.is_some() {
+                    return Err(GizmoCodecError::NestedStamp);
+                }
+                let pose = self.read_matrix()?;
+                let len = self.read_u32()? as usize;
+                let bytes = self.read_bytes(len)?;
+                let recorded = Self { bytes, offset: 0 }.decode_3d_recording(gizmos.recorder.draws)?;
+                gizmos.recorder.stamp(pose, &recorded);
                 continue;
             }
             self.decode_3d_op(op, gizmos)?;
@@ -317,7 +384,7 @@ impl<'a> GizmoCommandDecoder<'a> {
                 let (pos, rot, size, c) = (
                     self.read_vec3()?,
                     self.read_quat()?,
-                    self.read_vec3()?,
+                    self.read_vec3()?.abs(),
                     self.read_color()?,
                 );
                 let pose = NodePose3D::new(pos.to_script(), rot.to_script(), Vector3::ONE);
@@ -483,11 +550,8 @@ impl<'a> GizmoCommandDecoder<'a> {
                 if *matrix_depth >= MAX_STACK_DEPTH {
                     return Err(GizmoCodecError::StackOverflow);
                 }
-                let mut cols = [0.0f32; 16];
-                for c in &mut cols {
-                    *c = self.read_f32()?;
-                }
-                recorder.push_matrix(Mat4::from_cols_array(&cols));
+                let matrix = self.read_matrix()?;
+                recorder.push_matrix(matrix);
                 *matrix_depth += 1;
                 Ok(true)
             }
@@ -601,6 +665,14 @@ impl<'a> GizmoCommandDecoder<'a> {
             return Err(GizmoCodecError::NonFiniteFloat);
         }
         Ok(val)
+    }
+
+    fn read_matrix(&mut self) -> Result<Mat4, GizmoCodecError> {
+        let mut cols = [0.0f32; 16];
+        for c in &mut cols {
+            *c = self.read_f32()?;
+        }
+        Ok(Mat4::from_cols_array(&cols))
     }
 
     fn read_vec2(&mut self) -> Result<Vec2, GizmoCodecError> {

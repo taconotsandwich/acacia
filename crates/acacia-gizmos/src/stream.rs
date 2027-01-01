@@ -222,6 +222,45 @@ impl GizmoPrimitiveBatch {
         self.labels.clear();
     }
 
+    /// How many primitives of each kind the batch holds.
+    pub(crate) fn mark(&self) -> [usize; 5] {
+        [
+            self.segments.len(),
+            self.triangles.len(),
+            self.markers.len(),
+            self.icons.len(),
+            self.labels.len(),
+        ]
+    }
+
+    /// Drop every primitive recorded after `mark`.
+    pub(crate) fn truncate(&mut self, mark: [usize; 5]) {
+        let [segments, triangles, markers, icons, labels] = mark;
+        self.segments.truncate(segments);
+        self.triangles.truncate(triangles);
+        self.markers.truncate(markers);
+        self.icons.truncate(icons);
+        self.labels.truncate(labels);
+    }
+
+    /// Whether every number of the primitives recorded after `mark` is finite.
+    pub(crate) fn is_finite_from(&self, mark: [usize; 5]) -> bool {
+        let [segments, triangles, markers, icons, labels] = mark;
+        let finite = |values: &[f32]| values.iter().all(|value| value.is_finite());
+        self.segments[segments..].iter().all(|segment| {
+            finite(&segment.a) && finite(&segment.b) && finite(&[segment.width_px, segment.dash_period_px])
+        }) && self.triangles[triangles..]
+            .iter()
+            .all(|triangle| finite(&triangle.p0) && finite(&triangle.p1) && finite(&triangle.p2))
+            && self.markers[markers..].iter().all(|marker| finite(&marker.pos_size))
+            && self.icons[icons..]
+                .iter()
+                .all(|icon| icon.position.is_finite() && icon.size_px.is_finite())
+            && self.labels[labels..]
+                .iter()
+                .all(|label| label.position.is_finite() && label.font_size_px.is_finite())
+    }
+
     /// Append a clone of `other` verbatim.
     pub fn extend(&mut self, other: &Self) {
         self.segments.extend_from_slice(&other.segments);

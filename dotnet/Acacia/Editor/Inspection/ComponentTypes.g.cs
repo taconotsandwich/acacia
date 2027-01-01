@@ -64,6 +64,12 @@ public static class ComponentTypes
     public const string CameraRenderOverridesKey = "acacia.render.CameraRenderOverrides";
     public static ComponentTypeRef CameraRenderOverrides => new(CameraRenderOverridesKey, "CameraRenderOverrides");
 
+    public const string GizmoRenderer2DKey = "acacia.gizmos.GizmoRenderer2D";
+    public static ComponentTypeRef GizmoRenderer2D => new(GizmoRenderer2DKey, "GizmoRenderer2D");
+
+    public const string GizmoRenderer3DKey = "acacia.gizmos.GizmoRenderer3D";
+    public static ComponentTypeRef GizmoRenderer3D => new(GizmoRenderer3DKey, "GizmoRenderer3D");
+
     public const string DecalKey = "acacia.render3d.Decal";
     public static ComponentTypeRef Decal => new(DecalKey, "Decal");
 

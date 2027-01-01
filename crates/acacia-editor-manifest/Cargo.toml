@@ -157,6 +157,8 @@ editor-package-acacia-post = [
     "dep:acacia-post",
 ]
 editor-package-acacia-rendering = [
+    "dep:acacia-gizmos",
+    "acacia-gizmos/authoring",
     "dep:acacia-render",
     "acacia-render/authoring",
 ]
@@ -239,6 +241,7 @@ acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-post = { path = "../acacia-post", default-features = false, optional = true }
+acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }

@@ -83,6 +83,8 @@ fn engine_app() -> App {
         not(feature = "editor-package-acacia-rendering3d")
     ))]
     app.add_plugin(acacia_render::RenderCorePlugin);
+    #[cfg(feature = "editor-package-acacia-rendering")]
+    app.add_plugin(acacia_gizmos::GizmosPlugin);
     #[cfg(feature = "editor-package-acacia-post")]
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
@@ -308,7 +310,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",
         "WaterSurface" | "Buoyancy" => "acacia-water",
 
-        "TextRenderer" | "CameraRenderOverrides" => "acacia-rendering",
+        "TextRenderer" | "CameraRenderOverrides" | "GizmoRenderer2D" | "GizmoRenderer3D" => "acacia-rendering",
         "UICanvas" => "acacia-ui",
         // `RenderLayers`, `Tags`, `Disabled`, `NodeRole`, `Spline2D`,
         // `Spline3D`, `Zone2D`, and `Zone3D` are the authoring components owned

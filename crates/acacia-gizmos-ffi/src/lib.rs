@@ -1,12 +1,20 @@
 //! C ABI exports submitting encoded 2D/3D gizmo command streams and group config.
 
 use acacia_ffi_abi::{self as abi, Out};
-use acacia_gizmos::{GizmoCommandDecoder, GizmoConfig, GizmoGroup, Gizmos2D, Gizmos3D};
+use acacia_gizmos::{GizmoCommandDecoder, GizmoConfig, GizmoDepthMode, GizmoGroup, Gizmos2D, Gizmos3D};
 use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{StatusCode, report};
+
+mod component_probe;
+mod renderer;
+
+pub use renderer::{
+    FfiGizmoRenderer, acacia_gizmos_renderer2d_get, acacia_gizmos_renderer2d_set, acacia_gizmos_renderer2d_set_gizmo,
+    acacia_gizmos_renderer3d_get, acacia_gizmos_renderer3d_set, acacia_gizmos_renderer3d_set_gizmo,
+};
 
 const GIZMO_CONFIG_OVERLAY_KEY: &str = "gizmo_config_store";
 const MISSING_GIZMO_CONFIG: &str = "GizmoConfig resource not found";
@@ -26,6 +34,21 @@ fn ensure_gizmos_resources(world: &mut acacia_ecs::World) {
     if world.get_resource::<Gizmos3D>().is_none() {
         world.insert_resource(Gizmos3D::default());
     }
+}
+
+/// The depth override the C ABI form names: `-1` for none, otherwise a depth
+/// mode tag, with `occluded_alpha` read by `1 = Occluded`.
+fn depth_override_from_raw(tag: i32, occluded_alpha: f32) -> Result<Option<GizmoDepthMode>, &'static str> {
+    if tag == -1 {
+        return Ok(None);
+    }
+    let mode = u8::try_from(tag)
+        .ok()
+        .filter(|tag| *tag <= 2)
+        .ok_or("gizmo depth_override must be -1 or 0..=2")?;
+    acacia_gizmos::engine::depth_mode_from_raw(mode, occluded_alpha)
+        .map(Some)
+        .ok_or("gizmo occluded_alpha must be in 0..=1")
 }
 
 /// Decode and submit a binary 2D gizmo command stream into [`Gizmos2D`].
@@ -194,11 +217,17 @@ pub extern "C" fn acacia_gizmos_set_group_style(
         if !script_commands::is_deferred() && write_world(ensure_gizmos_resources).is_none() {
             return no_world();
         }
+        let depth_override = match depth_override_from_raw(depth_override, occluded_alpha) {
+            Ok(depth_override) => depth_override,
+            Err(refusal) => {
+                set_last_error(refusal);
+                return StatusCode::InvalidArgument;
+            }
+        };
         write_resource(
             GIZMO_CONFIG_OVERLAY_KEY,
             MISSING_GIZMO_CONFIG,
             |current| {
-                let depth_override = acacia_gizmos::engine::depth_override_from_raw(depth_override, occluded_alpha)?;
                 acacia_gizmos::engine::check_set_group_style(
                     current,
                     GizmoGroup(group),
@@ -273,10 +302,18 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_gizmos2d_clear,
         acacia_gizmos3d_clear,
         acacia_gizmos_clear,
+        acacia_gizmos_renderer2d_get,
+        acacia_gizmos_renderer2d_set,
+        acacia_gizmos_renderer2d_set_gizmo,
+        acacia_gizmos_renderer3d_get,
+        acacia_gizmos_renderer3d_set,
+        acacia_gizmos_renderer3d_set_gizmo,
     ],
 }
 
 pub fn register() {
+    struct Package;
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
     retain_domain_ffi_exports();
 }
 

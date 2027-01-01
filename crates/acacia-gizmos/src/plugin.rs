@@ -15,9 +15,11 @@ use crate::gizmos2d::Gizmos2D;
 #[cfg(not(feature = "server"))]
 use crate::gizmos3d::Gizmos3D;
 #[cfg(all(not(feature = "server"), feature = "dimension-2d"))]
+use crate::retained::GizmoRenderer2D;
+#[cfg(all(not(feature = "server"), feature = "dimension-3d"))]
+use crate::retained::GizmoRenderer3D;
+#[cfg(all(not(feature = "server"), feature = "dimension-2d"))]
 use crate::retained::affine2_to_mat4;
-#[cfg(not(feature = "server"))]
-use crate::retained::{GizmoRenderer2D, GizmoRenderer3D};
 #[cfg(not(feature = "server"))]
 use crate::stream::GizmoRenderFrame;
 
@@ -39,7 +41,8 @@ impl acacia_ecs::Resource for GizmosPluginInstalled {}
 /// Installs [`GizmoConfig`], [`Gizmos2D`], [`Gizmos3D`], and [`GizmoRenderFrame`],
 /// collecting primitives in `Phase::PreRender` and ticking timed draws in `Phase::PostRender`.
 ///
-/// Installation is idempotent and becomes a zero-overhead no-op under the `server` feature.
+/// Installation is idempotent. Under the `server` feature it only registers the
+/// renderer components, so that a scene holding one loads.
 /// A release player installs the same resources and systems, and they draw nothing.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GizmosPlugin;
@@ -47,7 +50,7 @@ pub struct GizmosPlugin;
 impl Plugin for GizmosPlugin {
     fn build(&self, app: &mut App) {
         #[cfg(feature = "server")]
-        let _ = app;
+        crate::descriptor::register_gizmo_renderers(&mut app.world);
 
         #[cfg(not(feature = "server"))]
         install(app, crate::recorder::BUILD_DRAWS_GIZMOS);
@@ -79,8 +82,7 @@ pub(crate) fn install(app: &mut App, draws: bool) {
     if app.world.get_resource::<GizmoRenderFrame>().is_none() {
         app.add_resource(GizmoRenderFrame::default());
     }
-    app.world.register_component::<GizmoRenderer2D>("GizmoRenderer2D");
-    app.world.register_component::<GizmoRenderer3D>("GizmoRenderer3D");
+    crate::descriptor::register_gizmo_renderers(&mut app.world);
     app.add_exclusive_system_to_set(Phase::PreRender, COLLECT_GIZMOS_SET, collect_gizmos_system);
     app.add_exclusive_system_to_set(Phase::PostRender, ADVANCE_GIZMOS_SET, advance_gizmos_system);
     app.schedule
@@ -122,7 +124,7 @@ fn collect_gizmos_system(world: &mut World) {
 #[cfg(all(not(feature = "server"), feature = "dimension-2d"))]
 fn collect_renderers_2d(world: &mut World, config: &GizmoConfigStore, out: &mut crate::stream::GizmoPrimitiveBatch) {
     world.query_each::<(&acacia_ecs::transform2d::WorldTransform2D, &GizmoRenderer2D), Active, ()>(|(tf, renderer)| {
-        if !renderer.enabled || renderer.gizmo.is_empty() {
+        if renderer.gizmo.is_empty() {
             return;
         }
         out.extend_filtered(
@@ -131,8 +133,8 @@ fn collect_renderers_2d(world: &mut World, config: &GizmoConfigStore, out: &mut 
                 matrix: affine2_to_mat4(tf.to_matrix().to_glam()),
                 tint: Some(renderer.tint),
                 line_width_scale: config.global_line_width_scale,
-                group: config.group(renderer.group),
-                layer_override: Some(renderer.layer_mask.value()),
+                group: config.group(renderer.group()),
+                layer_override: Some(renderer.layer_mask),
                 is_2d_override: Some(true),
             },
         );
@@ -142,7 +144,7 @@ fn collect_renderers_2d(world: &mut World, config: &GizmoConfigStore, out: &mut 
 #[cfg(all(not(feature = "server"), feature = "dimension-3d"))]
 fn collect_renderers_3d(world: &mut World, config: &GizmoConfigStore, out: &mut crate::stream::GizmoPrimitiveBatch) {
     world.query_each::<(&acacia_ecs::transform3d::WorldTransform3D, &GizmoRenderer3D), Active, ()>(|(tf, renderer)| {
-        if !renderer.enabled || renderer.gizmo.is_empty() {
+        if renderer.gizmo.is_empty() {
             return;
         }
         let matrix = glam::Mat4::from_scale_rotation_translation(
@@ -156,8 +158,8 @@ fn collect_renderers_3d(world: &mut World, config: &GizmoConfigStore, out: &mut 
                 matrix,
                 tint: Some(renderer.tint),
                 line_width_scale: config.global_line_width_scale,
-                group: config.group(renderer.group),
-                layer_override: Some(renderer.layer_mask.value()),
+                group: config.group(renderer.group()),
+                layer_override: Some(renderer.layer_mask),
                 is_2d_override: Some(false),
             },
         );

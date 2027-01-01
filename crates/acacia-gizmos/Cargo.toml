@@ -7,21 +7,28 @@ publish = false
 
 [features]
 default = []
-# Gizmo calls draw in an editor build even when it is compiled for release.
-authoring = []
+# Gizmo calls draw in an editor build even when it is compiled for release,
+# and the renderer components can be saved.
+authoring = ["acacia-api-desc/authoring", "acacia-node/authoring"]
 server = []
-dimension-2d = ["acacia-ecs/dimension-2d"]
-dimension-3d = ["acacia-ecs/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d", "acacia-node/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
 
 [dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-curve = { path = "../acacia-curve" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 bytemuck = { workspace = true }
 glam = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
 
 [lints]
 workspace = true

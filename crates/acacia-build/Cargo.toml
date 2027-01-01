@@ -70,6 +70,7 @@ acacia-input = [
 acacia-rendering = [
     "acacia-core",
     "acacia-import/acacia-rendering",
+    "dep:acacia-gizmos",
     "dep:acacia-render",
     "dep:acacia-shader",
     "acacia-import/shader-compiler",
@@ -315,6 +316,7 @@ acacia-spline = { path = "../acacia-spline", features = ["authoring"] }
 # Build-tool side only: compiles the project's authored camera renderer into the
 # binary pipeline payload baked into runtime.bin. The `authoring` feature enables
 # the config codec (`AcaciaRendererConfig::to_binary`); no GPU device is created here.
+acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-render = { path = "../acacia-render", features = ["authoring"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", features = ["authoring"], optional = true }
 acacia-post = { path = "../acacia-post", optional = true }

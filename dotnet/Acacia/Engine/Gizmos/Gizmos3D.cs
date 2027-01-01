@@ -38,8 +38,8 @@ public static class Gizmos3D
     public static GizmoScope3D WithLineWidth(float lineWidthPx) =>
         WithStyle(Writer.CurrentStyle.WithLineWidth(lineWidthPx));
 
-    public static GizmoScope3D WithDepthMode(GizmoDepthMode depthMode, float? occludedAlpha = null) =>
-        WithStyle(Writer.CurrentStyle.WithDepthMode(depthMode, occludedAlpha));
+    public static GizmoScope3D WithDepthMode(GizmoDepthMode depthMode) =>
+        WithStyle(Writer.CurrentStyle.WithDepthMode(depthMode));
 
     public static GizmoScope3D WithLineStyle(GizmoLineStyle lineStyle) =>
         WithStyle(Writer.CurrentStyle.WithLineStyle(lineStyle));
@@ -150,10 +150,10 @@ public static class Gizmos3D
     public static void Marker(Vector3 position, float sizePx, GizmoMarkerShape shape, Color color) =>
         Writer.WriteMarker3D(position, sizePx, shape, color);
 
-    public static void Grid(Vector3 origin, Vector3 normal, Vector2 cellSize, uint cellsX, uint cellsY, Color color) =>
+    public static void Grid(Vector3 origin, Vector3 normal, Vector2 cellSize, int cellsX, int cellsY, Color color) =>
         Writer.WriteGrid3D(origin, normal, cellSize, cellsX, cellsY, color);
 
-    public static void Bezier(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, uint segments, Color color) =>
+    public static void Bezier(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, int segments, Color color) =>
         Writer.WriteBezier3D(p0, p1, p2, p3, segments, color);
 
     public static void Axes(NodePose3D pose, float size) => Writer.WriteAxes3D(pose, size);
@@ -171,15 +171,15 @@ public static class Gizmos3D
     public static void Label(Vector3 position, string text, Color color, float fontSizePx = 12f) =>
         Writer.WriteLabel(position, text, fontSizePx, color);
 
-    /// <summary>Stamp a <see cref="RetainedGizmo3D"/> at <paramref name="pose"/>.</summary>
+    /// <summary>
+    /// Stamp a <see cref="RetainedGizmo3D"/> at <paramref name="pose"/>. Each shape keeps the style it
+    /// was recorded with; the current style gives the group and duration, multiplies the color and
+    /// sets the layers.
+    /// </summary>
     public static void Stamp(NodePose3D pose, RetainedGizmo3D gizmo)
     {
         ArgumentNullException.ThrowIfNull(gizmo);
-        ReadOnlySpan<byte> body = gizmo.GetBodySpan();
-        if (gizmo.IsEmpty || body.IsEmpty)
-            return;
-        using GizmoScope3D _ = WithPose(pose);
-        Writer.AppendRawBody(body);
+        Writer.WriteStamp(GizmoCommandWriter.Pose3DToMatrix(pose), gizmo.Recording);
     }
 
     /// <summary>Clear all buffered, immediate, and timed 3D gizmos.</summary>

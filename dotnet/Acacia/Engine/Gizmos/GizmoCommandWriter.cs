@@ -58,13 +58,13 @@ internal sealed partial class GizmoCommandWriter
         WriteByte((byte)GizmoOpcode.PushStyle);
         WriteColor(style.Color);
         WriteSingle(MathF.Max(style.LineWidthPx, 0.25f));
-        WriteByte((byte)style.DepthMode);
+        WriteByte(style.DepthMode.Tag);
         WriteByte((byte)style.LineStyle);
         WriteByte((byte)style.Join);
         WriteByte((byte)style.Cap);
         WriteSingle(MathF.Max(style.DashPeriodPx, 1f));
         WriteSingle(style.DurationSeconds);
-        WriteSingle(style.OccludedAlpha);
+        WriteSingle(style.DepthMode.OccludedAlpha ?? 1f);
         WriteUInt16(style.Group.Value);
         WriteUInt32(style.LayerMask.Value);
         _styleStack.Add(style);
@@ -142,14 +142,26 @@ internal sealed partial class GizmoCommandWriter
         return new ReadOnlySpan<byte>(_buffer, HeaderSize, _length - HeaderSize);
     }
 
-    internal void AppendRawBody(ReadOnlySpan<byte> body)
+    internal void WriteStamp(Matrix4x4 pose, GizmoCommandWriter recorded)
     {
-        if (body.IsEmpty)
+        RequireFinite(pose, nameof(pose));
+        ReadOnlySpan<byte> body = recorded.GetBodySpan();
+        if (recorded.IsEmpty)
             return;
+        WriteByte((byte)GizmoOpcode.Stamp);
+        WriteMatrix(pose);
+        WriteUInt32((uint)body.Length);
         EnsureCapacity(body.Length);
         body.CopyTo(_buffer.AsSpan(_length));
         _length += body.Length;
         _hasPrimitives = true;
+    }
+
+    /// <summary>The whole stream of a recording with every scope closed; empty when it draws nothing.</summary>
+    internal ReadOnlySpan<byte> GetRecording()
+    {
+        ReadOnlySpan<byte> body = GetBodySpan();
+        return IsEmpty ? default : new ReadOnlySpan<byte>(_buffer, 0, HeaderSize + body.Length);
     }
 
     internal byte[] CopyStreamAndReset()
@@ -393,22 +405,25 @@ internal sealed partial class GizmoCommandWriter
         _hasPrimitives = true;
     }
 
-    internal void WriteGrid2D(Vector2 center, Vector2 cellSize, uint cellsX, uint cellsY, Color color)
+    internal void WriteGrid2D(Vector2 center, Vector2 cellSize, int cellsX, int cellsY, Color color)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(cellsX);
+        ArgumentOutOfRangeException.ThrowIfNegative(cellsY);
         RequireFinite(center, nameof(center));
         RequireNonNegative(cellSize, nameof(cellSize));
         RequireValidColor(color, nameof(color));
         WriteByte((byte)GizmoOpcode.Grid2D);
         WriteVec2(center);
         WriteVec2(cellSize);
-        WriteUInt32(cellsX);
-        WriteUInt32(cellsY);
+        WriteUInt32((uint)cellsX);
+        WriteUInt32((uint)cellsY);
         WriteColor(color);
         _hasPrimitives = true;
     }
 
-    internal void WriteBezier2D(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, uint segments, Color color)
+    internal void WriteBezier2D(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, int segments, Color color)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(segments);
         RequireFinite(p0, nameof(p0));
         RequireFinite(p1, nameof(p1));
         RequireFinite(p2, nameof(p2));
@@ -419,7 +434,7 @@ internal sealed partial class GizmoCommandWriter
         WriteVec2(p1);
         WriteVec2(p2);
         WriteVec2(p3);
-        WriteUInt32(segments);
+        WriteUInt32((uint)segments);
         WriteColor(color);
         _hasPrimitives = true;
     }
@@ -687,8 +702,10 @@ internal sealed partial class GizmoCommandWriter
         _hasPrimitives = true;
     }
 
-    internal void WriteGrid3D(Vector3 origin, Vector3 normal, Vector2 cellSize, uint cellsX, uint cellsY, Color color)
+    internal void WriteGrid3D(Vector3 origin, Vector3 normal, Vector2 cellSize, int cellsX, int cellsY, Color color)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(cellsX);
+        ArgumentOutOfRangeException.ThrowIfNegative(cellsY);
         RequireFinite(origin, nameof(origin));
         RequireFinite(normal, nameof(normal));
         RequireNonNegative(cellSize, nameof(cellSize));
@@ -697,14 +714,15 @@ internal sealed partial class GizmoCommandWriter
         WriteVec3(origin);
         WriteVec3(normal);
         WriteVec2(cellSize);
-        WriteUInt32(cellsX);
-        WriteUInt32(cellsY);
+        WriteUInt32((uint)cellsX);
+        WriteUInt32((uint)cellsY);
         WriteColor(color);
         _hasPrimitives = true;
     }
 
-    internal void WriteBezier3D(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, uint segments, Color color)
+    internal void WriteBezier3D(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, int segments, Color color)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(segments);
         RequireFinite(p0, nameof(p0));
         RequireFinite(p1, nameof(p1));
         RequireFinite(p2, nameof(p2));
@@ -715,7 +733,7 @@ internal sealed partial class GizmoCommandWriter
         WriteVec3(p1);
         WriteVec3(p2);
         WriteVec3(p3);
-        WriteUInt32(segments);
+        WriteUInt32((uint)segments);
         WriteColor(color);
         _hasPrimitives = true;
     }

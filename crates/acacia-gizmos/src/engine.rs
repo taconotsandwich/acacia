@@ -1,9 +1,13 @@
 //! Engine-facing gizmo collection, binary tag conversion, and validated config
 //! writes that sit outside the game script API.
 
+use acacia_app::RenderLayerMask;
+use acacia_core::Color;
+
 use crate::config::{GizmoConfig, GizmoConfigStore, GizmoGroupStyleError};
 use crate::gizmos2d::Gizmos2D;
 use crate::gizmos3d::Gizmos3D;
+use crate::retained::{GizmoRenderer2D, GizmoRenderer3D, RetainedGizmo2D, RetainedGizmo3D};
 use crate::stream::GizmoPrimitiveBatch;
 use crate::style::{GizmoDepthMode, GizmoGroup};
 
@@ -46,15 +50,13 @@ pub fn depth_mode_occluded_alpha(mode: GizmoDepthMode) -> f32 {
     }
 }
 
-/// Reconstruct a [`GizmoDepthMode`] from a binary/FFI tag and occluded alpha.
+/// Reconstruct a [`GizmoDepthMode`] from a binary/FFI tag and the occluded
+/// alpha, which only `1 = Occluded` reads and which then lies in `0..=1`.
 #[must_use]
 pub fn depth_mode_from_raw(tag: u8, occluded_alpha: f32) -> Option<GizmoDepthMode> {
-    if !occluded_alpha.is_finite() || occluded_alpha < 0.0 {
-        return None;
-    }
     match tag {
         0 => Some(GizmoDepthMode::DepthTested),
-        1 => Some(GizmoDepthMode::Occluded(occluded_alpha.clamp(0.0, 1.0))),
+        1 if (0.0..=1.0).contains(&occluded_alpha) => Some(GizmoDepthMode::Occluded(occluded_alpha)),
         2 => Some(GizmoDepthMode::Overlay),
         _ => None,
     }
@@ -67,26 +69,6 @@ pub struct ValidatedGroupStyle {
     pub line_width_scale: f32,
     pub opacity: f32,
     pub depth_override: Option<GizmoDepthMode>,
-}
-
-/// Decode the C ABI form of a group's depth override: `-1` for none, else a
-/// depth tag read with `occluded_alpha`.
-pub fn depth_override_from_raw(
-    depth_override: i32,
-    occluded_alpha: f32,
-) -> Result<Option<GizmoDepthMode>, GizmoGroupStyleError> {
-    if depth_override < 0 {
-        if depth_override != -1 {
-            return Err(GizmoGroupStyleError::InvalidDepthOverride);
-        }
-        return Ok(None);
-    }
-    let Ok(tag) = u8::try_from(depth_override) else {
-        return Err(GizmoGroupStyleError::DepthOverrideOutOfRange);
-    };
-    depth_mode_from_raw(tag, occluded_alpha)
-        .map(Some)
-        .ok_or(GizmoGroupStyleError::InvalidDepthTagOrAlpha)
 }
 
 /// Validate a per-group style update against `current`.
@@ -106,7 +88,7 @@ pub fn check_set_group_style(
     if let Some(GizmoDepthMode::Occluded(alpha)) = depth_override
         && !(0.0..=1.0).contains(&alpha)
     {
-        return Err(GizmoGroupStyleError::InvalidDepthTagOrAlpha);
+        return Err(GizmoGroupStyleError::InvalidOccludedAlpha);
     }
     Ok(ValidatedGroupStyle {
         group,
@@ -132,4 +114,36 @@ pub fn apply_set_enabled(config: &mut GizmoConfig, enabled: bool) {
 /// Apply a per-group gizmo enabled toggle to [`GizmoConfig`].
 pub fn apply_set_group_enabled(config: &mut GizmoConfig, (group, enabled): (GizmoGroup, bool)) {
     config.state.set_group_enabled(group, enabled);
+}
+
+/// Replace what a [`GizmoRenderer2D`] draws.
+pub fn apply_set_renderer_gizmo_2d(renderer: &mut GizmoRenderer2D, gizmo: RetainedGizmo2D) {
+    renderer.gizmo = gizmo;
+}
+
+/// Replace the tint, group and layers of a [`GizmoRenderer2D`], keeping its
+/// gizmo.
+pub fn apply_set_renderer_style_2d(
+    renderer: &mut GizmoRenderer2D,
+    (tint, group, layer_mask): (Color, GizmoGroup, RenderLayerMask),
+) {
+    renderer.set_tint(tint);
+    renderer.set_group(group);
+    renderer.set_layer_mask(layer_mask);
+}
+
+/// Replace what a [`GizmoRenderer3D`] draws.
+pub fn apply_set_renderer_gizmo_3d(renderer: &mut GizmoRenderer3D, gizmo: RetainedGizmo3D) {
+    renderer.gizmo = gizmo;
+}
+
+/// Replace the tint, group and layers of a [`GizmoRenderer3D`], keeping its
+/// gizmo.
+pub fn apply_set_renderer_style_3d(
+    renderer: &mut GizmoRenderer3D,
+    (tint, group, layer_mask): (Color, GizmoGroup, RenderLayerMask),
+) {
+    renderer.set_tint(tint);
+    renderer.set_group(group);
+    renderer.set_layer_mask(layer_mask);
 }

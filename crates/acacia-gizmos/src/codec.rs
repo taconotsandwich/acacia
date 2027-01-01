@@ -10,6 +10,8 @@ mod decoder;
 pub const GIZMO_STREAM_MAGIC: [u8; 4] = *b"AGZM";
 /// Binary stream format version.
 pub const GIZMO_STREAM_VERSION: u16 = 0;
+/// Bytes of magic, version and flags ahead of a stream's commands.
+const GIZMO_STREAM_HEADER_BYTES: usize = 8;
 /// Hard cap on variable-length point/index arrays per command.
 pub const MAX_COMMAND_ELEMENTS: usize = 262_144;
 /// Hard cap on style or matrix stack nesting depth.
@@ -23,6 +25,7 @@ pub enum GizmoOpcode {
     PopStyle = 0x02,
     PushMatrix = 0x03,
     PopMatrix = 0x04,
+    Stamp = 0x05,
 
     Line2D = 0x10,
     Ray2D = 0x11,
@@ -81,6 +84,7 @@ impl GizmoOpcode {
             0x02 => Some(Self::PopStyle),
             0x03 => Some(Self::PushMatrix),
             0x04 => Some(Self::PopMatrix),
+            0x05 => Some(Self::Stamp),
             0x10 => Some(Self::Line2D),
             0x11 => Some(Self::Ray2D),
             0x12 => Some(Self::Polyline2D),
@@ -161,6 +165,8 @@ pub enum GizmoCodecError {
     StackOverflow,
     #[error("gizmo style/matrix pop without matching push")]
     StackUnderflow,
+    #[error("a retained gizmo stamps another one")]
+    NestedStamp,
     #[error("unbalanced gizmo stacks at EOF (style={style_depth}, matrix={matrix_depth})")]
     UnbalancedStack { style_depth: usize, matrix_depth: usize },
 }
@@ -224,6 +230,19 @@ impl GizmoCommandEncoder {
 
     pub fn pop_matrix(&mut self) {
         self.push_op(GizmoOpcode::PopMatrix);
+    }
+
+    /// Stamp the gizmo `recorded` holds at `pose`: a length, then its commands
+    /// without their stream header. Its shapes keep the styles they were
+    /// recorded with.
+    pub fn stamp(&mut self, pose: Mat4, recorded: &Self) {
+        let body = &recorded.buf[GIZMO_STREAM_HEADER_BYTES..];
+        self.push_op(GizmoOpcode::Stamp);
+        for v in pose.to_cols_array() {
+            self.push_f32(v);
+        }
+        self.push_u32(body.len() as u32);
+        self.buf.extend_from_slice(body);
     }
 
     pub fn line_2d(&mut self, a: Vec2, b: Vec2, color: Color) {
