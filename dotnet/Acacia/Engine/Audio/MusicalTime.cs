@@ -41,6 +41,6 @@ public sealed class MusicalTime : IDisposable
             return;
         // Nobody reads why a release failed, so the reason must not wait for the next failure of this thread.
         if (NativeMethods.acacia_audio_schedule_release(_handle) != StatusCode.Ok)
-            _ = AudioError.TakeNative();
+            _ = NativeErrors.TakeLastError();
     }
 }

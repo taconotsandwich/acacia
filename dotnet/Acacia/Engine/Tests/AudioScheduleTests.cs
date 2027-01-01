@@ -19,6 +19,7 @@ public class AudioScheduleTests
         Assert.Equal((1u << 11) | (1u << 16), options.Flags);
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = musical.GetDspSample());
         musical.Time.Dispose();
+        Assert.Null(AudioError.TakeNative());
         Assert.Throws<ObjectDisposedException>(() =>
             FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = musical })
         );
