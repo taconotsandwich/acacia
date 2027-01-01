@@ -6,9 +6,9 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public interface IAcaciaReferenceObject
 {
-    ulong AcaciaReferenceTypeId { get; }
+    ReferenceTypeId AcaciaReferenceTypeId { get; }
 
-    ulong AcaciaReferenceLayoutId { get; }
+    ReferenceLayoutId AcaciaReferenceLayoutId { get; }
 
     ReferenceAttachment AcaciaReferenceAttachment { get; }
 
@@ -16,13 +16,19 @@ public interface IAcaciaReferenceObject
 
     void ClearAcaciaReferenceScratch();
 
-    void BindAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId);
+    void BindAcaciaReference(
+        Entity entity,
+        ReferenceTableOwnerId tableOwnerId,
+        ReferenceId referenceId,
+        ReferenceTypeId typeId,
+        ReferenceLayoutId layoutId
+    );
 
     void InvalidateAcaciaReference(
-        ulong entityBits,
-        ulong tableOwnerId,
-        ulong referenceId,
-        ulong typeId,
-        ulong layoutId
+        Entity entity,
+        ReferenceTableOwnerId tableOwnerId,
+        ReferenceId referenceId,
+        ReferenceTypeId typeId,
+        ReferenceLayoutId layoutId
     );
 }

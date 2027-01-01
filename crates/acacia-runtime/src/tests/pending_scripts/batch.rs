@@ -57,7 +57,7 @@ unsafe extern "C" fn create_two_scripts(
         response.extend_from_slice(&script_type_id_from_name(name).to_le_bytes());
         response.extend_from_slice(&next_handle.to_le_bytes());
         response.extend_from_slice(&(CallbackMask::CB_AWAKE | CallbackMask::CB_ON_ENABLE).to_le_bytes());
-        response.extend_from_slice(&[0; 6]);
+        response.extend_from_slice(&[0; 4]);
         next_handle += 1;
     }
     let count = response.len() / MANAGED_PLAY_RESPONSE_RECORD_SIZE;

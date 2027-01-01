@@ -124,7 +124,7 @@ public sealed partial class NetworkingIntegrationTests
         Assert.True(a == b);
         Assert.True(a != c);
         Assert.True(a.IsValid);
-        Assert.Equal("ConnectionId(42)", a.ToString());
+        Assert.Equal("42", a.ToString());
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
     }
 
@@ -144,7 +144,9 @@ public sealed partial class NetworkingIntegrationTests
         );
 
         Assert.Throws<InvalidOperationException>(() =>
-            session.StartServer(NetworkServerOptions.Quic(7443, identity, NewAuthenticator(), "127.0.0.1"))
+            session.StartServer(
+                new NetworkServerOptions([NetworkListener.Quic("127.0.0.1", 7443, identity)], NewAuthenticator())
+            )
         );
         Assert.Throws<InvalidOperationException>(() =>
             session.StartClient(
@@ -180,7 +182,10 @@ public sealed partial class NetworkingIntegrationTests
         );
 
         host.StartHost(
-            NetworkServerOptions.Quic(port, developmentIdentity.ServerIdentity, NewAuthenticator(), "127.0.0.1")
+            new NetworkServerOptions(
+                [NetworkListener.Quic("127.0.0.1", port, developmentIdentity.ServerIdentity)],
+                NewAuthenticator()
+            )
         );
         host.Send(new Ping { Seq = 10 }, SendTarget.Server, ChannelKind.ReliableOrdered);
         host.Broadcast(new Ping { Seq = 20 }, ChannelKind.ReliableOrdered);
@@ -211,13 +216,13 @@ public sealed partial class NetworkingIntegrationTests
         for (int i = 0; i < NetSession.MaxLocalDeliveryCount; i++)
         {
             Assert.Equal(
-                (uint)NetError.None,
+                (uint)NetStatusCode.Ok,
                 host.SendRaw(ConnectionId.None, PingTypeId, ChannelKind.ReliableOrdered, payload)
             );
         }
 
         Assert.Equal(
-            (uint)NetError.Backpressure,
+            (uint)NetStatusCode.Backpressure,
             host.SendRaw(ConnectionId.None, PingTypeId, ChannelKind.ReliableOrdered, payload)
         );
     }
@@ -262,8 +267,7 @@ public sealed partial class NetworkingIntegrationTests
     /// A generic Send through `Network` against a fully-
     /// generator-managed type must not throw the "type not registered"
     /// `InvalidOperationException`. The FFI call itself is allowed to
-    /// fail (no native lib in `dotnet test`); that's a NetException with
-    /// a status code, not an InvalidOperationException.
+    /// fail: that is a NetException, whose message names its status.
     /// </summary>
     [Fact]
     public void NetworkSendChatLine_DoesNotThrow_TypeNotRegistered()
@@ -274,11 +278,8 @@ public sealed partial class NetworkingIntegrationTests
             return;
 
         var msg = new ChatLine { Sender = "probe", Text = "hi" };
-        // Acceptable outcomes:
-        //   - NetException (FFI call failed in the test host)
-        //   - InvalidOperationException with text "no active server connection"
-        // Unacceptable outcome:
-        //   - InvalidOperationException with text "was not registered"
+        // The send itself may fail, because no server runs. The type may not be
+        // what is missing.
         try
         {
             Network.Send(in msg, SendTarget.All, ChannelKind.ReliableOrdered);
@@ -286,10 +287,6 @@ public sealed partial class NetworkingIntegrationTests
         catch (InvalidOperationException ex)
         {
             Assert.DoesNotContain("not registered", ex.Message);
-        }
-        catch (NetException)
-        {
-            // FFI-level failure is fine; the registration path succeeded.
         }
     }
 
@@ -331,7 +328,10 @@ public sealed partial class NetworkingIntegrationTests
         using NetSession session = NetSession.CreateDefault();
         var client = new ConnectionId(1);
 
-        Assert.Equal((uint)NetError.NotConnected, session.SendRaw(client, 1, ChannelKind.ReliableOrdered, [3, 1, 4]));
+        Assert.Equal(
+            (uint)NetStatusCode.NotConnected,
+            session.SendRaw(client, 1, ChannelKind.ReliableOrdered, [3, 1, 4])
+        );
         Assert.False(session.TryGetAuthenticatedIdentity(client, out JoinTicketIdentity? identity));
         Assert.Null(identity);
     }

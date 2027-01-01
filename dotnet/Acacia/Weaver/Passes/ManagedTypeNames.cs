@@ -48,6 +48,8 @@ internal static class ManagedTypeNames
     internal const string Node = EngineNamespacePrefix + "Node";
     internal const string ReferenceAttachment = EngineNamespacePrefix + "ReferenceAttachment";
     internal const string ReferenceAttribute = EngineNamespacePrefix + "ReferenceAttribute";
+    internal const string ReferenceLayoutId = CompilerServicesNamespacePrefix + "ReferenceLayoutId";
+    internal const string ReferenceTypeId = CompilerServicesNamespacePrefix + "ReferenceTypeId";
     internal const string RequireComponentAttribute = EngineNamespacePrefix + "RequireComponentAttribute";
     internal const string ScriptReferenceRuntime = EngineNamespacePrefix + "ScriptReferenceRuntime";
     internal const string ScriptRegistration = EngineNamespacePrefix + "ScriptRegistration";

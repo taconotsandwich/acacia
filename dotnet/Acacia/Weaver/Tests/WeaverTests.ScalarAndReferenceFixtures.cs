@@ -7,7 +7,7 @@ namespace Acacia.Weaver.Tests;
 public sealed partial class WeaverTests
 {
     /// Synthesize a post-generator game assembly whose one script carries a single
-    /// serialized <c>System.String</c> field (tag 13, dynamic scalar) with a
+    /// serialized <c>System.String</c> field (tag 16, dynamic scalar) with a
     /// constructor initializer and a read+write site, plus the baked manifest naming
     /// it under <c>dynamicFields</c>. With <paramref name="withLdflda"/> a method
     /// takes the string field by address — the read-modify-writeback shape this
@@ -87,7 +87,7 @@ public sealed partial class WeaverTests
         }
 
         // The baked manifest exactly as the source generator emits it: a string is a
-        // dynamic scalar (kind 0) with value tag 13 under dynamicFields, carrying no
+        // dynamic scalar (kind 0) with value tag 16 under dynamicFields, carrying no
         // fixed blob field of its own.
         var manifest = new TypeDefinition(
             "Acacia.Generated",
@@ -110,7 +110,7 @@ public sealed partial class WeaverTests
                 + "\",\"typeId\":1,\"fixedFields\":[],"
                 + "\"dynamicFields\":[{\"name\":\"Message\",\"memberPath\":[\"Message\"],\"kind\":0,\"elementTag\":0,\""
                 + "keyTag\":0,"
-                + "\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":\"hi\","
+                + "\"valueTag\":16,\"hasInitializer\":true,\"defaultValue\":\"hi\","
                 + "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}\n",
         };
         manifest.Fields.Add(json);

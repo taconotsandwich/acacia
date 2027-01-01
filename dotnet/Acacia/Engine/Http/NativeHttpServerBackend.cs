@@ -234,7 +234,10 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
         lock (ActiveSync)
         {
             if (_active is not null)
-                throw new InvalidOperationException("Only one native HTTP server can be active in an Acacia world.");
+                throw new HttpServerException(
+                    HttpServerError.AlreadyRunning,
+                    "Only one native HTTP server can be active in an Acacia world."
+                );
 
             delegate* unmanaged[Cdecl]<uint> callback = &PumpFromNative;
             HttpNativeStatus.ThrowIfError(

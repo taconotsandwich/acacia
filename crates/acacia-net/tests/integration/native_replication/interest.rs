@@ -1,6 +1,7 @@
 use super::*;
 use acacia_net::NetError;
 use acacia_net::authority::NetworkOwner;
+use acacia_net::engine::connection_id;
 use acacia_net::interest::plugin::net_interest_update;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkInterest, NetworkVisibility};
 use glam::Vec3;
@@ -75,7 +76,7 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
             Err(NetError::Transport(_))
         ));
         assert_eq!(
-            source.world.set_explicit(ConnectionId(123)),
+            source.world.set_explicit(connection_id(123)),
             Err(NetError::NotConnected)
         );
         net_interest_update(&mut source.world);
@@ -124,7 +125,7 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
             .unwrap();
         assert_eq!(target.read(target.replica(far_id)).health, 71);
 
-        let late = ConnectionId(u64::MAX);
+        let late = connection_id(u64::MAX);
         bridge.connect_peer(late).unwrap();
         net_interest_update(&mut source.world);
         server

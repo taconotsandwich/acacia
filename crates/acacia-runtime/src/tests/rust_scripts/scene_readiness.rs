@@ -12,7 +12,8 @@ use acacia_script_rs::script::{Assets, Awake, ScriptCtx, Start, Update, script};
 #[script]
 #[derive(Clone, Default)]
 struct SceneAssetProbe {
-    #[field(formerly_named("old_text"))]
+    #[field]
+    #[formerly_named("old_text")]
     text: AssetRef<Text>,
     observations: Vec<(&'static str, bool)>,
 }

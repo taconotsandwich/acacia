@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.CompilerServices;
 using ManagedGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine;
@@ -129,7 +130,10 @@ internal static partial class ScriptReferenceHandleRegistry
         }
         IAcaciaReferenceObject candidate = created.Reference
             ?? throw new InvalidOperationException("Reference factory returned no object.");
-        if (candidate.AcaciaReferenceTypeId != owner.TypeId || candidate.AcaciaReferenceLayoutId != owner.LayoutId)
+        if (
+            candidate.AcaciaReferenceTypeId.Value != owner.TypeId
+            || candidate.AcaciaReferenceLayoutId.Value != owner.LayoutId
+        )
         {
             throw new InvalidOperationException(
                 "Reference factory returned an object with the wrong intrinsic type or layout identity."
@@ -142,11 +146,11 @@ internal static partial class ScriptReferenceHandleRegistry
         try
         {
             candidate.BindAcaciaReference(
-                owner.EntityBits,
-                owner.TableOwnerId,
-                owner.ReferenceId,
-                owner.TypeId,
-                owner.LayoutId
+                new Entity(owner.EntityBits),
+                new ReferenceTableOwnerId(owner.TableOwnerId),
+                new ReferenceId(owner.ReferenceId),
+                new ReferenceTypeId(owner.TypeId),
+                new ReferenceLayoutId(owner.LayoutId)
             );
             RequireExactReference(candidate, owner);
         }
@@ -778,13 +782,13 @@ internal static partial class ScriptReferenceHandleRegistry
         ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
         if (
             !attachment.IsAttached
-            || reference.AcaciaReferenceTypeId != owner.TypeId
-            || reference.AcaciaReferenceLayoutId != owner.LayoutId
-            || attachment.EntityBits != owner.EntityBits
-            || attachment.TableOwnerId != owner.TableOwnerId
-            || attachment.ReferenceId != owner.ReferenceId
-            || attachment.TypeId != owner.TypeId
-            || attachment.LayoutId != owner.LayoutId
+            || reference.AcaciaReferenceTypeId.Value != owner.TypeId
+            || reference.AcaciaReferenceLayoutId.Value != owner.LayoutId
+            || attachment.Entity.Bits != owner.EntityBits
+            || attachment.TableOwnerId.Value != owner.TableOwnerId
+            || attachment.ReferenceId.Value != owner.ReferenceId
+            || attachment.TypeId.Value != owner.TypeId
+            || attachment.LayoutId.Value != owner.LayoutId
         )
         {
             throw new InvalidDataException("Managed reference object does not exactly match its OwnerKey.");
@@ -794,18 +798,18 @@ internal static partial class ScriptReferenceHandleRegistry
 
     private static void Invalidate(IAcaciaReferenceObject reference, ScriptOwnerKey owner) =>
         reference.InvalidateAcaciaReference(
-            owner.EntityBits,
-            owner.TableOwnerId,
-            owner.ReferenceId,
-            owner.TypeId,
-            owner.LayoutId
+            new Entity(owner.EntityBits),
+            new ReferenceTableOwnerId(owner.TableOwnerId),
+            new ReferenceId(owner.ReferenceId),
+            new ReferenceTypeId(owner.TypeId),
+            new ReferenceLayoutId(owner.LayoutId)
         );
 
     private static void InvalidateObservedAttachment(IAcaciaReferenceObject reference)
     {
         ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
         reference.InvalidateAcaciaReference(
-            attachment.EntityBits,
+            attachment.Entity,
             attachment.TableOwnerId,
             attachment.ReferenceId,
             attachment.TypeId,

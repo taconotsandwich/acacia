@@ -159,14 +159,11 @@ fn metadata() -> SaveMetadata {
     let pixels = (0..WIDTH * HEIGHT)
         .flat_map(|index| [(index % 251) as u8, (index % 241) as u8, (index % 239) as u8, 255])
         .collect();
-    SaveMetadata {
-        custom: BTreeMap::from([
-            ("character".to_owned(), "Aria".to_owned()),
-            ("location".to_owned(), "Harbor of the Third Tide".to_owned()),
-        ]),
-        playtime_seconds: Some(45_296.5),
-        thumbnail: Some(SaveThumbnail::new(WIDTH, HEIGHT, pixels).expect("the thumbnail's pixels match its size")),
-    }
+    SaveMetadata::default()
+        .with_custom("character", "Aria")
+        .with_custom("location", "Harbor of the Third Tide")
+        .with_playtime_seconds(45_296.5)
+        .with_thumbnail(SaveThumbnail::new(WIDTH, HEIGHT, pixels).expect("the thumbnail's pixels match its size"))
 }
 
 // ---------------------------------------------------------------------------
@@ -246,7 +243,7 @@ fn write_cases(c: &mut Criterion<Instructions>) {
             );
             let read = store.saves.read::<SavedGame>(SLOT).expect("read the save back");
             assert!(
-                read.data == Some(saved_game(case.size)),
+                read.is_some_and(|save| save.data == saved_game(case.size)),
                 "the slot holds the game written"
             );
             assert_eq!(store.saves.list_slots().expect("list the slots").len(), KEPT_SLOTS);
@@ -270,7 +267,13 @@ fn read_cases(c: &mut Criterion<Instructions>) {
             let mut read = None;
             b.iter_batched(
                 || (),
-                |()| read = store.saves.read::<SavedGame>(SLOT).expect("read the save").data,
+                |()| {
+                    read = store
+                        .saves
+                        .read::<SavedGame>(SLOT)
+                        .expect("read the save")
+                        .map(|save| save.data)
+                },
                 BatchSize::PerIteration,
             );
             assert!(read == Some(saved_game(case.size)), "the read returns the game saved");
@@ -391,10 +394,10 @@ fn frame_cases(c: &mut Criterion<Instructions>) {
         let store = Store::new(false);
         store
             .saves
-            .configure_auto_save(Some(AutoSaveConfig {
-                interval_seconds: FRAME * IDLE_FRAMES as f32 * 2.0,
-                ..AutoSaveConfig::new(SLOT, || saved_game(USUAL))
-            }))
+            .configure_auto_save(Some(
+                AutoSaveConfig::new(SLOT, || Ok(saved_game(USUAL)))
+                    .with_interval_seconds(FRAME * IDLE_FRAMES as f32 * 2.0),
+            ))
             .expect("configure the auto-save");
         let mut started = 0;
         b.iter_batched(

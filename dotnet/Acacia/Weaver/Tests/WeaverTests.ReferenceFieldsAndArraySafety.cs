@@ -63,11 +63,11 @@ public sealed partial class WeaverTests
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "set_Message"));
 
         // A dynamic string has no fixed blob width, so its woven-table record is
-        // name:0:0:13 (offset 0, size 0, dynamic-string tag 13).
+        // name:0:0:16 (offset 0, size 0, dynamic-string tag 16).
         var attribute = Assert.Single(type.CustomAttributes, a =>
             a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
-        Assert.Equal("1:Message:0:0:13", (string)attribute.ConstructorArguments[2].Value);
+        Assert.Equal("1:Message:0:0:16", (string)attribute.ConstructorArguments[2].Value);
     }
 
     [Fact]

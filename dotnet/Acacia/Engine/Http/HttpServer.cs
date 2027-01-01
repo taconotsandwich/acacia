@@ -192,7 +192,8 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
     public HttpRoute MapWorldPost<TRequest>(string pattern, Func<TRequest, HttpContext, HttpResult> handler) =>
         Routes.MapWorldPost(pattern, handler);
 
-    public void Start(HttpServerOptions? options = null)
+    /// <summary>Starts the server on the host and port of <paramref name="options"/>.</summary>
+    public void Start(HttpServerOptions options)
     {
         StartAsync(options).AsTask().GetAwaiter().GetResult();
     }
@@ -210,13 +211,18 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
             ThrowIfDisposalStarted();
             ThrowIfManagedPlayClosing();
             if (_state != HttpServerState.Running || _backend is null)
-                throw new InvalidOperationException("HTTP server readiness can only change while running.");
+                throw new HttpServerException(
+                    HttpServerError.NotRunning,
+                    "HTTP server readiness can only change while running."
+                );
             _backend.SetReady(ready);
             _ready = ready;
         }
     }
 
-    public async ValueTask StartAsync(HttpServerOptions? options = null, CancellationToken cancellationToken = default)
+    /// <summary>Starts the server on the host and port of <paramref name="options"/>.</summary>
+    /// <exception cref="HttpServerException">The server is running, or its address cannot be bound.</exception>
+    public async ValueTask StartAsync(HttpServerOptions options, CancellationToken cancellationToken = default)
     {
 #if ACACIA_BROWSER
         throw new PlatformNotSupportedException(
@@ -226,7 +232,7 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
 #else
         using IDisposable admission = ManagedServiceStartGate.Enter();
         HttpHandlerExecutionScope.ThrowIfActive();
-        options ??= new HttpServerOptions();
+        ArgumentNullException.ThrowIfNull(options);
         options.Validate();
 
         await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -237,7 +243,10 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
             lock (_sync)
             {
                 if (_state is not HttpServerState.Stopped and not HttpServerState.Faulted)
-                    throw new InvalidOperationException($"HTTP server cannot start while {_state}.");
+                    throw new HttpServerException(
+                        HttpServerError.AlreadyRunning,
+                        $"HTTP server cannot start while {_state}."
+                    );
                 RegisterForPlayExit(this);
                 routes = new List<HttpRouteDefinition>(_routes);
                 _state = HttpServerState.Starting;

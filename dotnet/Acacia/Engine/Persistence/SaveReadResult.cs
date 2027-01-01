@@ -1,20 +1,18 @@
 namespace Acacia.Engine.Persistence;
 
-public readonly struct SaveReadResult<T>
+/// <summary>The save a typed read found in a slot. Only the store builds one.</summary>
+public sealed class SaveReadResult<T>
     where T : class
 {
-    internal static SaveReadResult<T> Missing => new(false, null, 0);
-
-    internal SaveReadResult(bool exists, T? data, int dataVersion)
+    internal SaveReadResult(T data, int dataVersion)
     {
-        Exists = exists;
         Data = data;
         DataVersion = dataVersion;
     }
 
-    public bool Exists { get; init; }
-    public T? Data { get; init; }
+    /// <summary>The decoded save value.</summary>
+    public T Data { get; }
 
-    /// <summary>The data version the save was written at; 0 when the slot is empty.</summary>
-    public int DataVersion { get; init; }
+    /// <summary>The data version the save was written at, before any upgrade.</summary>
+    public int DataVersion { get; }
 }

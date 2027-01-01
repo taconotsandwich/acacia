@@ -1,6 +1,6 @@
 use crate::support::tree_fixture;
 use acacia_script_rs::script::serializable;
-use acacia_tree::{LoadMode, SerializationCallbacks, Table, Value};
+use acacia_tree::{LoadMode, SerializationCallbacks, Table, TreeError, Value};
 
 /// The managed `TreeTally` struct, whose callbacks change the value it writes and reads.
 /// The derive finds the hooks through the `SerializationCallbacks` impl alone.
@@ -13,12 +13,14 @@ struct TreeTally {
 }
 
 impl SerializationCallbacks for TreeTally {
-    fn on_before_save(&mut self) {
+    fn on_before_save(&mut self) -> Result<(), TreeError> {
         self.count = self.count.max(1);
+        Ok(())
     }
 
-    fn on_after_load(&mut self) {
+    fn on_after_load(&mut self) -> Result<(), TreeError> {
         self.loaded = true;
+        Ok(())
     }
 }
 
@@ -35,14 +37,16 @@ struct TreeInventory {
 }
 
 impl SerializationCallbacks for TreeInventory {
-    fn on_before_save(&mut self) {
+    fn on_before_save(&mut self) -> Result<(), TreeError> {
         self.packed = self.items.join(",");
         self.calls.push(String::from("save"));
+        Ok(())
     }
 
-    fn on_after_load(&mut self) {
+    fn on_after_load(&mut self) -> Result<(), TreeError> {
         self.calls.push(format!("load {} {}", self.packed, self.tally.count));
         self.items = self.packed.split(',').map(String::from).collect();
+        Ok(())
     }
 }
 
@@ -126,4 +130,49 @@ fn the_default_callbacks_do_nothing() {
     let bytes = acacia_tree::write(&mut TreeQuiet { value: 5 }).expect("writes");
     let quiet: TreeQuiet = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!(quiet, TreeQuiet { value: 5 });
+}
+
+/// A type whose hooks refuse what they are told to.
+#[serializable]
+#[derive(Debug, Default)]
+struct Guarded {
+    level: i32,
+    #[non_serialized]
+    refuses_save: bool,
+}
+
+impl SerializationCallbacks for Guarded {
+    fn on_before_save(&mut self) -> Result<(), TreeError> {
+        match self.refuses_save {
+            true => Err(TreeError::new("not ready to save.")),
+            false => Ok(()),
+        }
+    }
+
+    fn on_after_load(&mut self) -> Result<(), TreeError> {
+        match self.level {
+            0.. => Ok(()),
+            level => Err(TreeError::new(format!("level {level} is negative."))),
+        }
+    }
+}
+
+#[serializable]
+#[derive(Debug, Default)]
+struct Guard {
+    watched: Guarded,
+}
+
+#[test]
+fn a_hook_that_fails_fails_the_write_or_the_read_at_its_value() {
+    let mut refusing = Guard::default();
+    refusing.watched.refuses_save = true;
+    let error = acacia_tree::write(&mut refusing).expect_err("the before-save hook refuses");
+    assert_eq!((error.path(), error.detail()), ("watched", "not ready to save."));
+
+    let mut negative = Guard::default();
+    negative.watched.level = -2;
+    let bytes = acacia_tree::write(&mut negative).expect("writes");
+    let error = acacia_tree::read::<Guard>(&bytes, LoadMode::Strict).expect_err("the after-load hook refuses");
+    assert_eq!((error.path(), error.detail()), ("watched", "level -2 is negative."));
 }

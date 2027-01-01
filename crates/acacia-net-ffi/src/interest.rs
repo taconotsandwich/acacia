@@ -1,4 +1,4 @@
-use acacia_net::core::net::ConnectionId;
+use acacia_net::engine::connection_id;
 use acacia_net::interest::{InterestError, InterestTracker, NetworkVisibility};
 use acacia_scripting_core::{FfiEntity, StatusCode, error_buffer::set_last_error, ffi::access::write_world};
 
@@ -43,9 +43,9 @@ pub extern "C" fn acacia_net_interest_view(peer: u64, spatial: u8, x: f32, y: f3
             }
             modify(None, |tracker| {
                 if spatial == 1 {
-                    tracker.set_view(ConnectionId(peer), Some((glam::Vec3::new(x, y, z), radius)))
+                    tracker.set_view(connection_id(peer), Some((glam::Vec3::new(x, y, z), radius)))
                 } else {
-                    tracker.set_explicit(ConnectionId(peer))
+                    tracker.set_explicit(connection_id(peer))
                 }
             })
         },
@@ -95,7 +95,7 @@ pub extern "C" fn acacia_net_interest_subscribe(peer: u64, entity: FfiEntity, su
                 return status_invalid("subscribed must be zero or one");
             }
             modify(Some(entity), |tracker| {
-                tracker.subscribe(ConnectionId(peer), entity.into(), subscribed == 1)
+                tracker.subscribe(connection_id(peer), entity.into(), subscribed == 1)
             })
         },
     )

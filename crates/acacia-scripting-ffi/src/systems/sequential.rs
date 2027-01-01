@@ -92,7 +92,7 @@ pub fn script_late_update(world: &mut World, delta_time: f32) {
     );
 }
 
-fn dispatch_tick_phase(world: &mut World, delta_time: f32, phase: ScriptDispatchPhase, mask_bit: u16) {
+fn dispatch_tick_phase(world: &mut World, delta_time: f32, phase: ScriptDispatchPhase, mask_bit: u32) {
     if world.resource::<ScriptDispatcher>().dispatch_packet.is_none() {
         return;
     }
@@ -134,7 +134,7 @@ fn dispatch_tick_phase(world: &mut World, delta_time: f32, phase: ScriptDispatch
 /// application signal is not per-entity, arrives at most once per frame, and
 /// every script's descriptor for these callbacks is world-exclusive, so a
 /// per-type parallel graph would buy nothing.
-pub fn script_application_signal(world: &mut World, control: ScriptDispatchControl, mask_bit: u16) {
+pub fn script_application_signal(world: &mut World, control: ScriptDispatchControl, mask_bit: u32) {
     debug_assert!(matches!(
         control,
         ScriptDispatchControl::ApplicationQuit

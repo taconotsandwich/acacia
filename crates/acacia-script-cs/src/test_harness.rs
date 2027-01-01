@@ -261,7 +261,7 @@ pub fn retain_core_ffi_exports() {
     std::hint::black_box(crate::ffi::script::acacia_script_registration_commit as extern "C" fn() -> StatusCode);
     std::hint::black_box(
         crate::ffi::script::acacia_script_register_type
-            as unsafe extern "C" fn(FfiScriptTypeId, u64, *const u8, i32, u16) -> StatusCode,
+            as unsafe extern "C" fn(FfiScriptTypeId, u64, *const u8, i32, u32) -> StatusCode,
     );
     std::hint::black_box(
         crate::ffi::script::acacia_script_set_execution_order as extern "C" fn(FfiScriptTypeId, i32) -> StatusCode,
@@ -272,7 +272,7 @@ pub fn retain_core_ffi_exports() {
     );
     std::hint::black_box(
         crate::ffi::script::acacia_script_set_lifecycle_descriptor
-            as unsafe extern "C" fn(FfiScriptTypeId, u16, u8, *const u64, i32, *const u64, i32) -> StatusCode,
+            as unsafe extern "C" fn(FfiScriptTypeId, u32, u8, *const u64, i32, *const u64, i32) -> StatusCode,
     );
     std::hint::black_box(
         crate::ffi::script::acacia_script_register_network_contract

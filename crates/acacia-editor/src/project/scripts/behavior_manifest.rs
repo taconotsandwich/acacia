@@ -30,7 +30,7 @@ struct BehaviorManifestEntry {
     #[serde(rename = "typeId")]
     type_id: u64,
     #[serde(rename = "callbackMask")]
-    callback_mask: u16,
+    callback_mask: u32,
     /// The script's node dimension, derived by the source generator from the C#
     /// base class and written as `"general"`/`"2d"`/`"3d"`.
     dimension: String,

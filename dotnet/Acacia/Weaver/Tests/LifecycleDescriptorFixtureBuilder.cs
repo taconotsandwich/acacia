@@ -67,7 +67,7 @@ internal static partial class LifecycleDescriptorFixtureBuilder
             }
             int start = previousCall + 1;
             ulong typeId = unchecked((ulong)(long)instructions[start].Operand);
-            ushort callback = checked((ushort)(int)instructions[start + 1].Operand);
+            uint callback = unchecked((uint)(int)instructions[start + 1].Operand);
             byte mode = checked((byte)(int)instructions[start + 2].Operand);
             var writeValues = new List<ulong>();
             for (int cursor = start + 3; cursor < index; cursor++)
@@ -100,7 +100,7 @@ internal static partial class LifecycleDescriptorFixtureBuilder
             module.TypeSystem.Void
         );
         method.Parameters.Add(new ParameterDefinition(module.TypeSystem.UInt64));
-        method.Parameters.Add(new ParameterDefinition(module.TypeSystem.UInt16));
+        method.Parameters.Add(new ParameterDefinition(module.TypeSystem.UInt32));
         method.Parameters.Add(new ParameterDefinition(module.TypeSystem.Byte));
         method.Parameters.Add(new ParameterDefinition(new ArrayType(module.TypeSystem.UInt64)));
         method.Parameters.Add(new ParameterDefinition(new ArrayType(module.TypeSystem.UInt64)));

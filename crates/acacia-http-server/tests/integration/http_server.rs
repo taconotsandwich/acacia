@@ -47,7 +47,7 @@ async fn wait_for_stats(
 }
 
 fn test_config() -> HttpServerOptions {
-    let mut config = HttpServerOptions::localhost(0);
+    let mut config = HttpServerOptions::new((std::net::Ipv4Addr::LOCALHOST, 0).into());
     config.limits.request_timeout = Duration::from_secs(2);
     config.shutdown_grace = Duration::from_millis(500);
     config

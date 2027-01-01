@@ -32,7 +32,7 @@ namespace Acacia.Shared
                 }
             );
 
-        internal static bool TryGetCallbackBit(string simpleInterfaceName, out ushort bit)
+        internal static bool TryGetCallbackBit(string simpleInterfaceName, out uint bit)
         {
             for (int i = 0; i < Callbacks.Count; i++)
             {

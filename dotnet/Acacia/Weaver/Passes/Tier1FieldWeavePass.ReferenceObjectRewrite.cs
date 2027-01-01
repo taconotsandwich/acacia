@@ -132,16 +132,20 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         TypeDefinition type,
         FieldDefinition attachmentField,
-        string name,
+        MethodDefinition contract,
         MethodReference mutation,
         MethodAttributes attributes
     )
     {
-        var method = new MethodDefinition(name, attributes, module.TypeSystem.Void);
-        foreach (string parameterName in new[] { "entityBits", "tableOwnerId", "referenceId", "typeId", "layoutId" })
+        var method = new MethodDefinition(contract.Name, attributes, module.TypeSystem.Void);
+        foreach (ParameterDefinition parameter in contract.Parameters)
         {
             method.Parameters.Add(
-                new ParameterDefinition(parameterName, ParameterAttributes.None, module.TypeSystem.UInt64)
+                new ParameterDefinition(
+                    parameter.Name,
+                    ParameterAttributes.None,
+                    module.ImportReference(parameter.ParameterType)
+                )
             );
         }
 

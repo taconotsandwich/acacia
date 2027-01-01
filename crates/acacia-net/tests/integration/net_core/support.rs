@@ -11,7 +11,7 @@ use acacia_net::inspection::{
     NET_INSPECTION_DOMAIN, NetInspection, NetInspectionCommand, decode_net_inspection, encode_net_inspection_command,
 };
 pub(super) use acacia_net::{
-    ConnectionId, NetError, NetInbox, NetPlugin, NetSession, Sender, SessionRole, SessionState,
+    ConnectionId, NetError, NetInbox, NetPlugin, NetSession, Sender, SessionState,
     core::channel::ChannelKind,
     core::transport::loopback::{LoopbackFabric, LoopbackFaults},
 };

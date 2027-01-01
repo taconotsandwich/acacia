@@ -4,6 +4,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
+use acacia_core::engine::save_read_result;
 use acacia_core::{
     AutoSaveConfig, PersistenceFieldSchema, PersistenceTypeSchema, RawAutoSaveConfig, SaveMetadata, SavePayload,
     SaveReadResult, SaveSlotInfo, SaveStorageStatus, SaveTask,
@@ -61,24 +62,23 @@ impl SaveSystem {
         self.store.get()?.write_save(slot, payload)
     }
 
-    /// Read the save in `slot`, returning [`SaveReadResult::missing`] when
-    /// the slot is empty.
+    /// Read the save in `slot`, or `None` when the slot is empty.
     ///
     /// The read is Strict: a stored key the type no longer has, a value of the
     /// wrong type, or an unknown enum name fails with its path, and a missing
     /// key keeps the default. An [`Upgradable`](acacia_tree::Upgradable) type
     /// brings a save its older version wrote up to date.
-    pub fn read<T: TreeObject>(&self, slot: &str) -> Result<SaveReadResult<T>, PersistenceError> {
+    pub fn read<T: TreeObject>(&self, slot: &str) -> Result<Option<SaveReadResult<T>>, PersistenceError> {
         let Some(stored) = self.store.get()?.read_save(slot)? else {
-            return Ok(SaveReadResult::missing());
+            return Ok(None);
         };
         let value = acacia_tree::read(&stored.data, LoadMode::Strict)?;
-        Ok(SaveReadResult::found(value, stored.data_version))
+        Ok(Some(save_read_result(value, stored.data_version)))
     }
 
     /// The save in `slot`, or `T::default()` when the slot is empty.
     pub fn read_or_default<T: TreeObject>(&self, slot: &str) -> Result<T, PersistenceError> {
-        Ok(self.read(slot)?.data.unwrap_or_default())
+        Ok(self.read(slot)?.map(|save| save.data).unwrap_or_default())
     }
 
     /// Whether `slot` holds a save.
@@ -116,7 +116,7 @@ impl SaveSystem {
             slot: config.slot,
             interval_seconds: config.interval_seconds,
             payload_factory: Box::new(move || {
-                let mut value = (data_factory)();
+                let mut value = (data_factory)()?;
                 let metadata = metadata_factory.as_mut().and_then(|factory| (factory)());
                 SavePayload::new(acacia_tree::write(&mut value)?, T::VERSION, metadata.as_ref())
             }),
@@ -138,16 +138,16 @@ impl SaveSystem {
         self.store.get()?.write_save_async(slot, payload)
     }
 
-    /// Asynchronously read the save in `slot`.
+    /// Asynchronously read the save in `slot`, or `None` when the slot is empty.
     pub fn read_async<T: TreeObject + Send + 'static>(
         &self,
         slot: &str,
-    ) -> Result<SaveTask<SaveReadResult<T>>, PersistenceError> {
+    ) -> Result<SaveTask<Option<SaveReadResult<T>>>, PersistenceError> {
         Ok(self.store.get()?.read_save_async(slot)?.map(|document| match document {
-            None => Ok(SaveReadResult::missing()),
+            None => Ok(None),
             Some(doc) => {
                 let value = acacia_tree::read(&doc.data, LoadMode::Strict)?;
-                Ok(SaveReadResult::found(value, doc.data_version))
+                Ok(Some(save_read_result(value, doc.data_version)))
             }
         }))
     }
@@ -159,7 +159,7 @@ impl SaveSystem {
     ) -> Result<SaveTask<T>, PersistenceError> {
         Ok(self
             .read_async::<T>(slot)?
-            .map(|result| Ok(result.data.unwrap_or_default())))
+            .map(|found| Ok(found.map(|save| save.data).unwrap_or_default())))
     }
 
     /// Asynchronously list every occupied save slot, in name order.

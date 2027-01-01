@@ -13,6 +13,7 @@ use hmac::digest::KeyInit;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use thiserror::Error;
+use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::core::clock::{SystemTime, UNIX_EPOCH};
@@ -140,25 +141,58 @@ impl std::fmt::Debug for JoinTicketSigningKey {
     }
 }
 
+/// Who a join ticket admits. The times have whole seconds.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct JoinTicketIdentity {
-    pub nonce: [u8; JOIN_TICKET_NONCE_BYTES],
-    pub subject: [u8; JOIN_TICKET_SUBJECT_BYTES],
-    pub issued_at: u64,
-    pub expires_at: u64,
+    pub subject: Uuid,
+    pub issued_at: SystemTime,
+    pub expires_at: SystemTime,
     pub claims: Vec<u8>,
 }
 
+/// The identity fields of a ticket in their wire form.
+struct TicketFields {
+    nonce: [u8; JOIN_TICKET_NONCE_BYTES],
+    subject: [u8; JOIN_TICKET_SUBJECT_BYTES],
+    issued_at: u64,
+    expires_at: u64,
+    claims: Vec<u8>,
+}
+
+impl TicketFields {
+    fn into_identity(self) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
+        Ok(JoinTicketIdentity {
+            subject: Uuid::from_bytes(self.subject),
+            issued_at: unix_time(self.issued_at).ok_or(JoinTicketValidationError::InvalidLifetime)?,
+            expires_at: unix_time(self.expires_at).ok_or(JoinTicketValidationError::InvalidLifetime)?,
+            claims: self.claims,
+        })
+    }
+}
+
+/// The time `seconds` after the Unix epoch, if the platform's clock has it.
+fn unix_time(seconds: u64) -> Option<SystemTime> {
+    UNIX_EPOCH.checked_add(Duration::from_secs(seconds))
+}
+
+/// What a [`JoinTicketAuthenticator`] accepts.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct JoinTicketValidationOptions {
-    pub audience: Vec<u8>,
+    /// The audience a ticket has to be issued for, without the white space
+    /// around it.
+    pub audience: String,
+    /// How far the issuer's clock may be from this one.
     pub clock_skew: Duration,
+    /// The longest lifetime of an accepted ticket.
     pub max_lifetime: Duration,
+    /// How many redeemed tickets are remembered until they expire.
     pub replay_capacity: usize,
 }
 
 impl JoinTicketValidationOptions {
-    pub fn new(audience: impl Into<Vec<u8>>) -> Self {
+    pub fn new(audience: impl Into<String>) -> Self {
         Self {
             audience: audience.into(),
             clock_skew: Duration::from_secs(DEFAULT_JOIN_TICKET_CLOCK_SKEW_SECONDS),
@@ -167,15 +201,25 @@ impl JoinTicketValidationOptions {
         }
     }
 
+    #[must_use]
+    pub fn with_clock_skew(mut self, clock_skew: Duration) -> Self {
+        self.clock_skew = clock_skew;
+        self
+    }
+
+    #[must_use]
+    pub fn with_max_lifetime(mut self, max_lifetime: Duration) -> Self {
+        self.max_lifetime = max_lifetime;
+        self
+    }
+
+    #[must_use]
+    pub fn with_replay_capacity(mut self, replay_capacity: usize) -> Self {
+        self.replay_capacity = replay_capacity;
+        self
+    }
+
     fn validate(&self) -> Result<(), JoinTicketConfigError> {
-        let audience = std::str::from_utf8(&self.audience).map_err(|_| JoinTicketConfigError::InvalidAudience)?;
-        if self.audience.is_empty()
-            || self.audience.len() > MAX_JOIN_TICKET_AUDIENCE_BYTES
-            || audience.trim().is_empty()
-            || audience.trim() != audience
-        {
-            return Err(JoinTicketConfigError::InvalidAudience);
-        }
         if self.clock_skew > Duration::from_secs(MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS) {
             return Err(JoinTicketConfigError::ClockSkewTooLarge);
         }
@@ -200,6 +244,15 @@ impl JoinTicketValidationOptions {
     }
 }
 
+/// `audience` without the white space around it.
+fn checked_audience(audience: &str) -> Result<String, JoinTicketConfigError> {
+    let audience = audience.trim();
+    if audience.is_empty() || audience.len() > MAX_JOIN_TICKET_AUDIENCE_BYTES {
+        return Err(JoinTicketConfigError::InvalidAudience);
+    }
+    Ok(audience.to_owned())
+}
+
 fn ceil_seconds(duration: Duration) -> u64 {
     duration.as_secs() + u64::from(duration.subsec_nanos() != 0)
 }
@@ -222,9 +275,10 @@ impl JoinTicketAuthenticator {
 
     pub(crate) fn new_detailed(
         key: JoinTicketSigningKey,
-        options: JoinTicketValidationOptions,
+        mut options: JoinTicketValidationOptions,
     ) -> Result<Self, JoinTicketConfigError> {
         options.validate()?;
+        options.audience = checked_audience(&options.audience)?;
         Ok(Self {
             key,
             spent: Mutex::new(JoinTicketReplayCache::new(options.replay_capacity)),
@@ -232,7 +286,7 @@ impl JoinTicketAuthenticator {
         })
     }
 
-    pub fn audience(&self) -> &[u8] {
+    pub fn audience(&self) -> &str {
         &self.options.audience
     }
 
@@ -249,21 +303,17 @@ impl JoinTicketAuthenticator {
         self.try_validate_at_detailed(ticket, now)
     }
 
-    pub fn try_validate_at(&self, ticket: &[u8], now: u64) -> Result<JoinTicketIdentity, crate::core::error::NetError> {
-        self.try_validate_at_detailed(ticket, now)
-            .map_err(JoinTicketValidationError::into_net_error)
-    }
-
     pub(crate) fn try_validate_at_detailed(
         &self,
         ticket: &[u8],
         now: u64,
     ) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
-        let identity = verify_ticket(ticket, &self.key, &self.options, now)?;
+        let fields = verify_ticket(ticket, &self.key, &self.options, now)?;
         let oldest_accepted_expiration = now.saturating_sub(self.options.clock_skew_whole_seconds());
         let mut spent = self.spent.lock().unwrap_or_else(|error| error.into_inner());
-        spent.try_spend(identity.nonce, identity.expires_at, oldest_accepted_expiration)?;
-        Ok(identity)
+        spent.try_spend(fields.nonce, fields.expires_at, oldest_accepted_expiration)?;
+        drop(spent);
+        fields.into_identity()
     }
 
     #[cfg(test)]
@@ -383,7 +433,7 @@ impl std::fmt::Debug for JoinTicketAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("JoinTicketAuthenticator")
             .field("key_id", &self.key.key_id())
-            .field("audience", &String::from_utf8_lossy(&self.options.audience))
+            .field("audience", &self.options.audience)
             .field("replay_capacity", &self.options.replay_capacity)
             .field("key", &"<redacted>")
             .finish()
@@ -395,7 +445,7 @@ fn verify_ticket(
     key: &JoinTicketSigningKey,
     options: &JoinTicketValidationOptions,
     now: u64,
-) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
+) -> Result<TicketFields, JoinTicketValidationError> {
     if !(MIN_JOIN_TICKET_BYTES..=MAX_JOIN_TICKET_BYTES).contains(&ticket.len()) {
         return Err(JoinTicketValidationError::InvalidLength);
     }
@@ -444,7 +494,7 @@ fn verify_ticket(
 
     let audience_start = JOIN_TICKET_PREFIX_BYTES;
     let audience_end = audience_start + audience_len;
-    if ticket[audience_start..audience_end] != options.audience {
+    if &ticket[audience_start..audience_end] != options.audience.as_bytes() {
         return Err(JoinTicketValidationError::WrongAudience);
     }
     let subject: [u8; JOIN_TICKET_SUBJECT_BYTES] = ticket[SUBJECT_OFFSET..SUBJECT_OFFSET + JOIN_TICKET_SUBJECT_BYTES]
@@ -456,7 +506,7 @@ fn verify_ticket(
     let nonce = ticket[NONCE_OFFSET..NONCE_OFFSET + JOIN_TICKET_NONCE_BYTES]
         .try_into()
         .expect("ACJT fixed prefix includes the complete nonce");
-    Ok(JoinTicketIdentity {
+    Ok(TicketFields {
         nonce,
         subject,
         issued_at,
@@ -514,13 +564,14 @@ pub(crate) fn decode_validated_ticket_identity(ticket: &[u8]) -> Result<JoinTick
         .try_into()
         .expect("ACJT fixed prefix includes the complete nonce");
     let claims_start = JOIN_TICKET_PREFIX_BYTES + audience_len;
-    Ok(JoinTicketIdentity {
+    TicketFields {
         nonce,
         subject,
         issued_at,
         expires_at,
         claims: ticket[claims_start..claims_start + claims_len].to_vec(),
-    })
+    }
+    .into_identity()
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {

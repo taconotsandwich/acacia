@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use acacia_binary::binary_io::{checked_u32_len, read_bytes, read_i64, read_u32, read_u64, write_i64, write_u32};
+use acacia_core::engine::options_changed_handle;
 use acacia_core::persistence::validate_persistence_name;
 use acacia_core::{OptionsChangedHandle, Resource, SaveTask};
 use acacia_tree::{LoadMode, Table, TreeObject, VERSION_KEY};
@@ -46,14 +47,37 @@ struct Stored {
 
 struct OptionsState {
     stored: Mutex<Stored>,
-    listeners: Mutex<BTreeMap<u64, Vec<(OptionsChangedHandle, RawOptionsHandler)>>>,
+    listeners: Mutex<Vec<Listener>>,
     next_handle: AtomicU64,
+    /// The types saved since the last [`Options::dispatch_changes`].
+    pending_changes: Mutex<Vec<u64>>,
+    /// The types saved since the managed side last drained them.
     pending_managed_changes: Mutex<Vec<u64>>,
+}
+
+/// One subscription to the saves of `type_id`.
+#[derive(Clone)]
+struct Listener {
+    handle: OptionsChangedHandle,
+    type_id: u64,
+    handler: RawOptionsHandler,
+}
+
+/// Queue `type_id` for delivery, once however often it was saved.
+fn queue_change(pending: &Mutex<Vec<u64>>, type_id: u64) {
+    let mut pending = pending.lock().unwrap_or_else(PoisonError::into_inner);
+    if !pending.contains(&type_id) {
+        pending.push(type_id);
+    }
 }
 
 impl OptionsState {
     fn lock_stored(&self) -> MutexGuard<'_, Stored> {
         self.stored.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn lock_listeners(&self) -> MutexGuard<'_, Vec<Listener>> {
+        self.listeners.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -101,8 +125,9 @@ impl Options {
                     unwritten: BTreeMap::new(),
                     waiting: None,
                 }),
-                listeners: Mutex::new(BTreeMap::new()),
+                listeners: Mutex::new(Vec::new()),
                 next_handle: AtomicU64::new(1),
+                pending_changes: Mutex::new(Vec::new()),
                 pending_managed_changes: Mutex::new(Vec::new()),
             }),
         }
@@ -117,8 +142,8 @@ impl Options {
         }
     }
 
-    /// Save `options` as the options of `T`, notify listeners, and return the
-    /// task of the write that carries them.
+    /// Save `options` as the options of `T`, queue the change for the
+    /// handlers, and return the task of the write that carries them.
     pub fn save<T: TreeObject>(&self, options: &mut T) -> Result<SaveTask<()>, PersistenceError> {
         let bytes = acacia_tree::write(options)?;
         self.save_raw(T::TYPE_ID, bytes)
@@ -147,7 +172,9 @@ impl Options {
         self.save(&mut current)
     }
 
-    /// Subscribe to synchronous change notifications whenever `T` is saved or reset.
+    /// Subscribe to the saves of `T`, resets among them. `handler` runs in the
+    /// next [`Self::dispatch_changes`], once for all the saves since the last
+    /// one, with the options as they are then.
     pub fn on_changed<T: TreeObject + 'static>(
         &self,
         handler: impl Fn(&T) + Send + Sync + 'static,
@@ -160,67 +187,77 @@ impl Options {
         Ok(self.on_changed_raw(T::TYPE_ID, raw))
     }
 
-    /// Unsubscribe a handler previously registered via [`Self::on_changed`].
-    pub fn remove_on_changed<T: TreeObject + 'static>(
-        &self,
-        handle: OptionsChangedHandle,
-    ) -> Result<bool, PersistenceError> {
-        Ok(self.remove_on_changed_raw(T::TYPE_ID, handle))
-    }
-
     /// The stored bytes of `type_id`, from the cache.
     pub fn load_raw(&self, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError> {
         Ok(self.stored_bytes(type_id)?.map(|bytes| bytes.to_vec()))
     }
 
-    /// Save raw encoded options bytes for `type_id`: update the cache, queue a
-    /// change notification for managed C# callers, invoke Rust listeners
-    /// after releasing all locks, and return the task of the write.
-    pub fn save_raw(&self, type_id: u64, data: Vec<u8>) -> Result<SaveTask<()>, PersistenceError> {
-        self.store(type_id, data, true)
-    }
-
-    /// Save raw encoded options bytes originating from managed C#: as
-    /// [`Self::save_raw`], without queuing a managed change.
-    pub fn save_raw_from_managed(&self, type_id: u64, data: Vec<u8>) -> Result<SaveTask<()>, PersistenceError> {
-        self.store(type_id, data, false)
-    }
-
-    /// Register a raw byte listener for `type_id`.
+    /// Register a raw byte listener for `type_id`, called as the handlers of
+    /// [`Self::on_changed`] are.
     pub fn on_changed_raw(&self, type_id: u64, handler: RawOptionsHandler) -> OptionsChangedHandle {
-        let handle = OptionsChangedHandle::new(self.state.next_handle.fetch_add(1, Ordering::Relaxed));
-        if let Ok(mut listeners) = self.state.listeners.lock() {
-            listeners.entry(type_id).or_default().push((handle, handler));
-        }
+        let handle = options_changed_handle(self.state.next_handle.fetch_add(1, Ordering::Relaxed));
+        self.state.lock_listeners().push(Listener {
+            handle,
+            type_id,
+            handler,
+        });
         handle
     }
 
-    /// Remove a raw byte listener previously registered for `type_id`.
-    pub fn remove_on_changed_raw(&self, type_id: u64, handle: OptionsChangedHandle) -> bool {
-        let Ok(mut listeners) = self.state.listeners.lock() else {
-            return false;
-        };
-        let Some(entries) = listeners.get_mut(&type_id) else {
-            return false;
-        };
-        let before = entries.len();
-        entries.retain(|(existing, _)| *existing != handle);
-        let removed = entries.len() != before;
-        if entries.is_empty() {
-            listeners.remove(&type_id);
+    /// Run the handlers of every type saved since the last call, in the order
+    /// the types were first saved and, for one type, the order the handlers
+    /// subscribed. The engine calls it once a frame on the script thread. A
+    /// handler may use these options: a save it makes runs the handlers in the
+    /// next call, and one it removes does not run any more.
+    pub fn dispatch_changes(&self) {
+        let pending = std::mem::take(
+            &mut *self
+                .state
+                .pending_changes
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
+        for type_id in pending {
+            let listeners: Vec<Listener> = self
+                .state
+                .lock_listeners()
+                .iter()
+                .filter(|listener| listener.type_id == type_id)
+                .cloned()
+                .collect();
+            for listener in listeners {
+                let subscribed = self
+                    .state
+                    .lock_listeners()
+                    .iter()
+                    .any(|current| current.handle == listener.handle);
+                if let (true, Ok(Some(bytes))) = (subscribed, self.stored_bytes(type_id)) {
+                    (listener.handler)(&bytes);
+                }
+            }
         }
-        removed
     }
 
-    /// Inspect or drain Rust-originated options type ids waiting for C# sync.
+    /// Remove the subscription `handle`, answering whether it was still there.
+    pub fn remove_on_changed(&self, handle: OptionsChangedHandle) -> bool {
+        let mut listeners = self.state.lock_listeners();
+        let before = listeners.len();
+        listeners.retain(|listener| listener.handle != handle);
+        listeners.len() != before
+    }
+
+    /// Inspect or drain the ids of the options types saved since the managed
+    /// side last drained them, whichever language saved them.
     ///
     /// When the pending list fits in `capacity`, it is drained and returned
     /// with `true`. Otherwise the pending list is kept intact and a snapshot is
     /// returned with `false` so the caller can allocate a larger buffer.
     pub fn drain_managed_changes(&self, capacity: usize) -> (Vec<u64>, bool) {
-        let Ok(mut pending) = self.state.pending_managed_changes.lock() else {
-            return (Vec::new(), true);
-        };
+        let mut pending = self
+            .state
+            .pending_managed_changes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         if pending.len() <= capacity {
             (std::mem::take(&mut *pending), true)
         } else {
@@ -234,7 +271,10 @@ impl Options {
         Ok(types.get(&type_id).cloned())
     }
 
-    fn store(&self, type_id: u64, data: Vec<u8>, queue_managed_change: bool) -> Result<SaveTask<()>, PersistenceError> {
+    /// Save raw encoded options bytes for `type_id`: update the cache, queue
+    /// the change for the handlers of both languages, and return the task of
+    /// the write.
+    pub fn save_raw(&self, type_id: u64, data: Vec<u8>) -> Result<SaveTask<()>, PersistenceError> {
         let bytes: Arc<[u8]> = Arc::from(data);
         let (task, queued) = {
             let mut stored = self.state.lock_stored();
@@ -247,7 +287,7 @@ impl Options {
                 .as_mut()
                 .map_err(|error| error.clone())?
                 .insert(type_id, bytes.clone());
-            unwritten.insert(type_id, bytes.clone());
+            unwritten.insert(type_id, bytes);
             match waiting {
                 Some(outcome) => (outcome.shared_task(), None),
                 None => {
@@ -257,12 +297,8 @@ impl Options {
                 }
             }
         };
-        if queue_managed_change
-            && let Ok(mut pending) = self.state.pending_managed_changes.lock()
-            && !pending.contains(&type_id)
-        {
-            pending.push(type_id);
-        }
+        queue_change(&self.state.pending_changes, type_id);
+        queue_change(&self.state.pending_managed_changes, type_id);
         if let Some(outcome) = queued {
             let backend = self.backend.clone();
             let state = self.state.clone();
@@ -272,25 +308,7 @@ impl Options {
                 move |result| outcome.complete(result),
             );
         }
-        self.notify_listeners(type_id, &bytes);
         Ok(task)
-    }
-
-    fn notify_listeners(&self, type_id: u64, bytes: &[u8]) {
-        let snapshot: Vec<RawOptionsHandler> = self
-            .state
-            .listeners
-            .lock()
-            .ok()
-            .and_then(|listeners| {
-                listeners
-                    .get(&type_id)
-                    .map(|entries| entries.iter().map(|(_, handler)| handler.clone()).collect())
-            })
-            .unwrap_or_default();
-        for handler in snapshot {
-            handler(bytes);
-        }
     }
 }
 

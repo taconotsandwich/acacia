@@ -113,7 +113,7 @@ managed_fn! {
     extern "C" fn(u64, i32, i32) -> i32,
     extern "C" fn(u64, i32, u32) -> i32,
     extern "C" fn(u64, f32, f32) -> i32,
-    extern "C" fn(u64, u64, u16) -> i32,
+    extern "C" fn(u64, u64, u32) -> i32,
     extern "C" fn(u64, u64, u32, u64) -> i32,
 }
 

@@ -2,6 +2,7 @@
 //! the declared name, its snake_case form, or a declared integer value, and an old member
 //! name maps to the member's current one.
 
+use crate::codec::{last_segment, simple_name};
 use crate::error::TreeError;
 use crate::text::{describe, snake_case};
 use acacia_binary::Value;
@@ -10,8 +11,10 @@ use alloc::string::String;
 
 /// A unit enum stored by member name.
 pub trait TreeEnum: Copy + 'static {
-    /// The managed simple type name errors name: `"TreeDamage"`.
-    const TYPE_NAME: &'static str;
+    /// The canonical type name, by the rule of [`crate::TreeObject::NAME`].
+    const NAME: &'static str;
+    /// The type's own name, without namespace or crate, which errors name: `"TreeDamage"`.
+    const SIMPLE_NAME: &'static str = last_segment(simple_name(Self::NAME), b':');
     /// Every member in declaration order: stored name, integer value, member.
     const MEMBERS: &'static [(&'static str, i64, Self)];
     /// Each old member name with the member's current name.
@@ -55,16 +58,16 @@ pub fn read_enum<T: TreeEnum>(value: &Value) -> Result<T, TreeError> {
         Value::String(name) => {
             let name = current_member::<T>(name);
             by_name(name)
-                .ok_or_else(|| TreeError::unknown_enum_name(format!("'{name}' is not a {} member.", T::TYPE_NAME)))
+                .ok_or_else(|| TreeError::unknown_enum_name(format!("'{name}' is not a {} member.", T::SIMPLE_NAME)))
         }
         Value::Integer(number) => T::MEMBERS
             .iter()
             .find(|member| member.1 == *number)
             .map(|member| member.2)
-            .ok_or_else(|| TreeError::new(format!("{number} is not a declared {} value.", T::TYPE_NAME))),
+            .ok_or_else(|| TreeError::new(format!("{number} is not a declared {} value.", T::SIMPLE_NAME))),
         other => Err(TreeError::new(format!(
             "{} expects a member name, its snake_case form, or a declared integer value; found {}.",
-            T::TYPE_NAME,
+            T::SIMPLE_NAME,
             describe(other)
         ))),
     }

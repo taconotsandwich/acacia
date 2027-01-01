@@ -230,10 +230,7 @@ public sealed partial class NetSession
         {
             if (payloadLen < 0 || payloadLen > NetworkPayloadLimits.MaxApplicationPayloadBytes)
             {
-                throw new NetException(
-                    "Network inbox payload exceeds the application payload limit.",
-                    NetError.FrameTooLarge
-                );
+                throw NetException.FrameTooLarge("Network inbox payload", payloadLen);
             }
             return payloadLen;
         }

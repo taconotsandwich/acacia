@@ -1,5 +1,6 @@
 use super::*;
 use crate::net_core::Numbered;
+use acacia_net::SessionRole;
 use acacia_net::{
     NetEvent, NetworkClientOptions, NetworkListener, NetworkTransportKind, QuicClientTrust,
     QuicLocalDevelopmentIdentity, TransportConfig,
@@ -28,11 +29,7 @@ fn connects(server: &mut App, endpoint: &NetworkEndpoint, quic_trust: QuicClient
     client
         .world
         .resource::<NetSession>()
-        .start_client_with_options(NetworkClientOptions {
-            endpoint: endpoint.clone(),
-            quic_trust,
-            credentials: ticket().create_credentials(),
-        })
+        .start_client(NetworkClientOptions::quic(endpoint.clone(), quic_trust, ticket().create_credentials()).unwrap())
         .expect("the client starts");
     drive(server, &mut client, |_, client| dialed(client))
 }
@@ -54,7 +51,7 @@ fn a_client_connects_with_the_values_a_server_published() {
     let conn = client
         .world
         .resource::<NetSession>()
-        .start_client_with_options(options)
+        .start_client(options)
         .expect("the client starts");
     assert!(drive(&mut server, &mut client, |_, client| dialed(client)));
 
@@ -137,7 +134,7 @@ fn a_development_certificate_is_valid_for_this_machine_only() {
 fn an_identity_set_in_code_replaces_the_one_a_listener_has_and_is_not_published() {
     let [first, second] = [(); 2].map(|()| QuicLocalDevelopmentIdentity::generate("localhost").unwrap());
     let made_in_code = NetworkServerOptions::new(
-        vec![NetworkListener::quic(addr(0), first.server_identity())],
+        vec![NetworkListener::quic("127.0.0.1", 0, first.server_identity()).unwrap()],
         authenticator(),
     )
     .unwrap();
@@ -147,7 +144,7 @@ fn an_identity_set_in_code_replaces_the_one_a_listener_has_and_is_not_published(
         server
             .world
             .resource::<NetSession>()
-            .start_server_with_options(options.with_quic_identity(second.server_identity()), START_TIMEOUT)
+            .start_server(options.with_quic_identity(second.server_identity()))
             .expect("the server starts");
         let bound = server.world.resource::<NetSession>().bound_endpoints();
         server.update();
@@ -164,9 +161,13 @@ fn a_server_started_with_one_transport_is_bound_too() {
     server
         .world
         .resource::<NetSession>()
-        .start_server_with(
+        .start_authority_at(
+            SessionRole::Server,
             addr(0),
-            TransportConfig::quic_server_authenticated(identity.server_identity(), authenticator()),
+            Some(TransportConfig::quic_server_authenticated(
+                identity.server_identity(),
+                authenticator(),
+            )),
         )
         .expect("the server starts");
     assert!(server.world.resource::<NetSession>().bound_endpoints().is_empty());

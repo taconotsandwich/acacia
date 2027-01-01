@@ -343,7 +343,7 @@ fn field_map_v1_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
         parse_field_map(&build_field_map_bin(&[unsupported]))
             .unwrap_err()
             .to_string()
-            .contains("unsupported type tag 13")
+            .contains("unsupported type tag 16")
     );
 
     let insufficient_alignment = fixed_layout_entry(vec![fixed_field("Identifier", DYNAMIC_TAG_U64, 0)], 8, 4);

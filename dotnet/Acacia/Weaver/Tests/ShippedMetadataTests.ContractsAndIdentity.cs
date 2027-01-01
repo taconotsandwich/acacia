@@ -81,7 +81,7 @@ public sealed partial class ShippedMetadataTests
     {
         AssertRejected(1, "u8", 4, 4, "requires rustType 'i32'");
         AssertRejected(1, "i32", 8, 4, "size 4");
-        AssertRejected(13, "string", 8, 8, "unsupported type tag 13");
+        AssertRejected(16, "string", 8, 8, "unsupported type tag 16");
         AssertRejected(20, "u32", 4, 4, "requires rustType 'u64'");
 
         static void AssertRejected(int tag, string rustType, int size, int align, string expected)
@@ -305,11 +305,11 @@ public sealed partial class ShippedMetadataTests
     }
 
     [Fact]
-    public void Merge_accepts_behavior_callback_masks_above_a_byte()
+    public void Merge_accepts_behavior_callback_masks_above_sixteen_bits()
     {
-        // The callback mask is sixteen bits wide on both sides of the FFI, so
-        // the manifest validator has to read it as a ushort. A byte-typed read
-        // would reject any row using bits 8..16 as a malformed manifest.
+        // The callback mask is 32 bits wide on both sides of the FFI, so the
+        // manifest validator has to read it as a uint. A narrower read would
+        // reject any row that uses the upper bits as a malformed manifest.
         const string fullName = "WideMask.Script";
         string behavior = JsonSerializer.Serialize(
             new
@@ -322,7 +322,7 @@ public sealed partial class ShippedMetadataTests
                         fullName,
                         name = "Script",
                         typeId = CanonicalTypeId(fullName),
-                        callbackMask = 0x0104,
+                        callbackMask = 0x8000_0104u,
                         dimension = "general",
                     },
                 },

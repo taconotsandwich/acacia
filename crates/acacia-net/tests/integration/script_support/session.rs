@@ -1,5 +1,7 @@
 //! A server app and the client apps that replicate script state with it over loopback sessions.
 
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use acacia_app::App;
@@ -83,7 +85,7 @@ impl Side {
             .app
             .world
             .resource::<NetSession>()
-            .start_server(SERVER_ADDRESS)
+            .start_authority_at(SessionRole::Server, SERVER_ADDRESS, None)
             .unwrap();
         server.app.update();
         server
@@ -157,7 +159,7 @@ impl Client {
         side.app
             .world
             .resource::<NetSession>()
-            .start_client(SERVER_ADDRESS)
+            .start_client_at(SERVER_ADDRESS, None)
             .unwrap();
         for _ in 0..MAX_TICKS {
             server.app.update();

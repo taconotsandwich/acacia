@@ -192,8 +192,9 @@ fn a_client_start_refuses_an_endpoint_it_cannot_dial() {
     let app = app();
     let session = app.world.resource::<NetSession>();
     let start = |endpoint| {
-        let options = client_options(&[CONNECT]).unwrap();
-        session.start_client_with_options(NetworkClientOptions { endpoint, ..options })
+        let mut options = client_options(&[CONNECT]).unwrap();
+        options.endpoint = endpoint;
+        session.start_client(options)
     };
 
     let message = refusal(start(NetworkEndpoint::websocket("127.0.0.1", 80, "/", false).unwrap()));

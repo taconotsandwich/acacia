@@ -2,6 +2,7 @@
 
 use acacia_app::App;
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
+use acacia_net::engine::connection_id;
 use acacia_net::{
     SessionRole,
     authority::NetworkOwner,
@@ -28,7 +29,7 @@ use {
     },
 };
 
-const PEER: ConnectionId = ConnectionId(7);
+const PEER: ConnectionId = connection_id(7);
 const SCRIPT: &str = concat!(env!("CARGO_CRATE_NAME"), "::Player");
 const GOLDEN: &[u8] = &[
     255, 255, 255, 255, 255, 255, 255, 255, 255, 1, 2, 8, 9, 2, 1, 254, 255, 255, 255, 15,

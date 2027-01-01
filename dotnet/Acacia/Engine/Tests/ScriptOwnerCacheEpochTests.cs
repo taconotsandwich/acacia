@@ -285,7 +285,7 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         const ulong typeId = 0x600;
         const ulong layoutId = 0x700;
         var reference = new EpochReference();
-        reference.BindAcaciaReference(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+        reference.Bind(entityBits, tableOwnerId, referenceId, typeId, layoutId);
         RuntimeGCHandle handle = RuntimeGCHandle.Alloc(reference);
         ulong handleBits = unchecked((ulong)RuntimeGCHandle.ToIntPtr(handle).ToInt64());
         try
@@ -339,7 +339,7 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         {
             if (reference.AcaciaReferenceAttachment.IsAttached)
             {
-                reference.InvalidateAcaciaReference(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+                reference.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
                 handle.Free();
             }
             ScriptOwnerCache.EvictAll();
@@ -735,9 +735,9 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
 
         public ReferenceAttachment AcaciaReferenceAttachment => _attachment;
 
-        public ulong AcaciaReferenceTypeId => 0x600;
+        public ReferenceTypeId AcaciaReferenceTypeId => new(0x600);
 
-        public ulong AcaciaReferenceLayoutId => 0x700;
+        public ReferenceLayoutId AcaciaReferenceLayoutId => new(0x700);
 
         public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
             throw new NotSupportedException();
@@ -763,19 +763,19 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
-        ) => _attachment = _attachment.Bind(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
+        ) => _attachment = _attachment.Bind(entity, tableOwnerId, referenceId, typeId, layoutId);
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
-        ) => _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
+        ) => _attachment = _attachment.Invalidate(entity, tableOwnerId, referenceId, typeId, layoutId);
     }
 }

@@ -5,7 +5,7 @@ namespace Acacia.Shared
         internal LifecycleCallback(
             string interfaceSimpleName,
             string methodName,
-            ushort callbackBit,
+            uint callbackBit,
             bool requiresExclusiveRuntime
         )
         {
@@ -19,7 +19,7 @@ namespace Acacia.Shared
         internal string InterfaceSimpleName { get; }
         internal string InterfaceFullName { get; }
         internal string MethodName { get; }
-        internal ushort CallbackBit { get; }
+        internal uint CallbackBit { get; }
         internal bool RequiresExclusiveRuntime { get; }
     }
 }

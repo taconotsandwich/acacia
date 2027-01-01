@@ -87,15 +87,15 @@ impl ManagedLifecycleDescriptor {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ManagedLifecycleRegistryError {
-    InvalidCallbackBit(u16),
+    InvalidCallbackBit(u32),
     InvalidAccessMode(u8),
     DuplicateAccessKey,
     ConflictingAccessKey,
 }
 
 pub struct ManagedLifecycleRegistry {
-    active: HashMap<(ScriptTypeId, u16), ManagedLifecycleDescriptor>,
-    staged: Option<HashMap<(ScriptTypeId, u16), ManagedLifecycleDescriptor>>,
+    active: HashMap<(ScriptTypeId, u32), ManagedLifecycleDescriptor>,
+    staged: Option<HashMap<(ScriptTypeId, u32), ManagedLifecycleDescriptor>>,
     revision: u64,
 }
 
@@ -131,7 +131,7 @@ impl ManagedLifecycleRegistry {
     pub fn register(
         &mut self,
         script_type_id: ScriptTypeId,
-        callback_bit: u16,
+        callback_bit: u32,
         descriptor: ManagedLifecycleDescriptor,
     ) -> Result<(), ManagedLifecycleRegistryError> {
         validate_callback_bit(callback_bit)?;
@@ -152,14 +152,14 @@ impl ManagedLifecycleRegistry {
         staged.retain(|(staged_id, _), _| *staged_id != script_type_id);
     }
 
-    pub fn descriptor(&self, script_type_id: ScriptTypeId, callback_bit: u16) -> Option<&ManagedLifecycleDescriptor> {
+    pub fn descriptor(&self, script_type_id: ScriptTypeId, callback_bit: u32) -> Option<&ManagedLifecycleDescriptor> {
         self.active.get(&(script_type_id, callback_bit))
     }
 
     pub fn descriptor_or_fallback(
         &self,
         script_type_id: ScriptTypeId,
-        callback_bit: u16,
+        callback_bit: u32,
     ) -> ManagedLifecycleDescriptor {
         self.descriptor(script_type_id, callback_bit)
             .cloned()
@@ -185,7 +185,7 @@ impl Default for ManagedLifecycleRegistry {
 
 impl Resource for ManagedLifecycleRegistry {}
 
-fn validate_callback_bit(callback_bit: u16) -> Result<(), ManagedLifecycleRegistryError> {
+fn validate_callback_bit(callback_bit: u32) -> Result<(), ManagedLifecycleRegistryError> {
     if matches!(
         callback_bit,
         CallbackMask::CB_AWAKE

@@ -20,6 +20,7 @@ public partial class SourceGeneratorTests
 
     private const string FrameRpcScript = """
 using Acacia.Engine;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 using Demo;
 

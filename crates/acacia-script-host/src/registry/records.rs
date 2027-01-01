@@ -103,7 +103,7 @@ pub struct FieldMeta {
     pub container: FieldContainer,
     /// The field's `#[field(..)]` inspector arguments, in the order written.
     pub attributes: &'static [FieldAttribute],
-    /// The keys `#[field(formerly_named(..))]` lists: the field was authored
+    /// The keys `#[formerly_named(..)]` lists: the field was authored
     /// under these before, and an authored read tries them in this order when
     /// [`Self::name`] is not stored.
     pub former_names: &'static [&'static str],
@@ -300,7 +300,7 @@ pub struct ScriptRecord {
     pub name: &'static str,
     /// Callback mask bits (an [`acacia_scripting_core::CallbackMask`] value).
     /// Must agree with the `Some`-ness of the fourteen thunk slots below.
-    pub callback_mask: u16,
+    pub callback_mask: u32,
     /// The script's execution order: lower runs earlier within a stage, `0` is
     /// the default, negative is allowed. Scripts with equal order run in
     /// ascending script-type-id order. Mirrors the managed per-type
@@ -386,7 +386,7 @@ pub struct ScriptRecord {
     /// column under. Attaching the script adds whichever the entity lacks.
     pub requires: &'static [fn() -> &'static str],
     /// The script's former `<crate>::<Type>` names
-    /// (`#[script(formerly_named(..))]`): a scene storing the script under one
+    /// (`#[formerly_named(..)]`): a scene storing the script under one
     /// of them attaches this script. Empty when it was never renamed.
     pub former_names: &'static [&'static str],
 }

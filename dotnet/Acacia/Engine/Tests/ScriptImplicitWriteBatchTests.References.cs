@@ -10,9 +10,9 @@ public sealed partial class ScriptImplicitWriteBatchTests
 
         public ReferenceAttachment AcaciaReferenceAttachment => _attachment;
 
-        public ulong AcaciaReferenceTypeId => 0x600;
+        public ReferenceTypeId AcaciaReferenceTypeId => new(0x600);
 
-        public ulong AcaciaReferenceLayoutId => 0x700;
+        public ReferenceLayoutId AcaciaReferenceLayoutId => new(0x700);
 
         public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
             throw new NotSupportedException();
@@ -20,19 +20,19 @@ public sealed partial class ScriptImplicitWriteBatchTests
         public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
-        ) => _attachment = _attachment.Bind(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
+        ) => _attachment = _attachment.Bind(entity, tableOwnerId, referenceId, typeId, layoutId);
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
-        ) => _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
+        ) => _attachment = _attachment.Invalidate(entity, tableOwnerId, referenceId, typeId, layoutId);
     }
 }

@@ -384,6 +384,10 @@
     <Compile Include="Serialization/ScriptReferenceCapturedPayload.cs" />
     <Compile Include="Serialization/ScriptReferenceWireEncoding.cs" />
     <Compile Include="CompilerServices/AcaciaReferenceAggregateDecoder.cs" />
+    <Compile Include="CompilerServices/ReferenceId.cs" />
+    <Compile Include="CompilerServices/ReferenceLayoutId.cs" />
+    <Compile Include="CompilerServices/ReferenceTableOwnerId.cs" />
+    <Compile Include="CompilerServices/ReferenceTypeId.cs" />
     <Compile Include="CompilerServices/AcaciaReferencePayloadWriter.cs" />
     <Compile Include="CompilerServices/AcaciaReferenceValueEncoder.cs" />
     <Compile Include="CompilerServices/AcaciaReferenceValueResolver.cs" />
@@ -1246,6 +1250,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;'))))">
     <Compile Include="Http/HttpContext.cs" />
     <Compile Include="Http/ServerHttpRequest.cs" />
+    <Compile Include="Http/HttpServerError.cs" />
     <Compile Include="Http/HttpServerException.cs" />
     <Compile Include="Http/NativeHttpServerBackend.cs" />
     <Compile Include="Http/FfiHttpLimits.cs" />
@@ -1514,8 +1519,9 @@
     <Compile Include="Networking/NetworkServerOptions.cs" />
     <Compile Include="Networking/NetworkTransportKind.cs" />
     <Compile Include="Networking/SendTarget.cs" />
-    <Compile Include="Networking/PostcardReader.cs" />
-    <Compile Include="Networking/PostcardWriter.cs" />
+    <Compile Include="CompilerServices/PostcardReader.cs" />
+    <Compile Include="CompilerServices/PostcardWriter.cs" />
+    <Compile Include="CompilerServices/NetCodec.cs" />
     <Compile Include="Networking/INetSerializable.cs" />
     <Compile Include="Networking/NetReader.cs" />
     <Compile Include="Networking/NetWriter.cs" />
@@ -1546,11 +1552,13 @@
     <Compile Include="CompilerServices/DecodeDelegate.cs" />
     <Compile Include="CompilerServices/EncodeDelegate.cs" />
     <Compile Include="CompilerServices/NetTypeRegistry.cs" />
+    <Compile Include="CompilerServices/ScriptRpcContext.cs" />
     <Compile Include="CompilerServices/ScriptRpcSender.cs" />
     <Compile Include="Networking/NetException.cs" />
     <Compile Include="Networking/NetworkLaunch.cs" />
     <Compile Include="Networking/NetPump.cs" />
     <Compile Include="Networking/NetStatus.cs" />
+    <Compile Include="Networking/NetStatusCode.cs" />
     <Compile Include="Networking/ReplicationBridgeRole.cs" />
     <Compile Include="Networking/IReplicationBridge.cs" />
     <Compile Include="Networking/NativeReplicationBridge.cs" />
@@ -1633,8 +1641,11 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
     <Compile Include="Persistence/AutoSaveConfig.cs" />
     <Compile Include="Persistence/Options.cs" />
+    <Compile Include="Persistence/OptionsChangedHandle.cs" />
     <Compile Include="Persistence/OptionsChangedHandler.cs" />
     <Compile Include="Persistence/OptionsAttribute.cs" />
+    <Compile Include="Persistence/PersistenceError.cs" />
+    <Compile Include="Persistence/PersistenceException.cs" />
     <Compile Include="CompilerServices/PersistenceRegistry.cs" />
     <Compile Include="CompilerServices/PersistenceFieldSchema.cs" />
     <Compile Include="CompilerServices/PersistenceTypeSchema.cs" />

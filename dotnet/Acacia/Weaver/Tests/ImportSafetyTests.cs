@@ -163,17 +163,17 @@ public sealed partial class ImportSafetyTests
         using System.Text.Json.JsonDocument behavior = System.Text.Json.JsonDocument.Parse(
             shipped.BehaviorManifestJson
         );
-        Dictionary<string, ushort> masks = behavior
+        Dictionary<string, uint> masks = behavior
             .RootElement.GetProperty("behaviors")
             .EnumerateArray()
             .ToDictionary(
                 row => row.GetProperty("fullName").GetString()!,
-                row => row.GetProperty("callbackMask").GetUInt16(),
+                row => row.GetProperty("callbackMask").GetUInt32(),
                 StringComparer.Ordinal
             );
-        Assert.Equal(0, masks["Game.ForeignInterfaceScript"]);
-        Assert.Equal(1 << 2, masks["Game.EngineInterfaceScript"]);
-        Assert.Equal((1 << 1) | (1 << 2) | (1 << 7), masks[PlayerFqn]);
+        Assert.Equal(0u, masks["Game.ForeignInterfaceScript"]);
+        Assert.Equal(1u << 2, masks["Game.EngineInterfaceScript"]);
+        Assert.Equal((1u << 1) | (1u << 2) | (1u << 7), masks[PlayerFqn]);
     }
 
     [Fact]

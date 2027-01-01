@@ -3153,6 +3153,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_particle_system3d_simulate_step();
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_stop();
+        #[cfg(feature = "acacia-persistence")]
+        fn acacia_persistence_last_error();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics2d_boxcast();
         #[cfg(feature = "acacia-physics2d")]
@@ -8175,6 +8177,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_particle_system3d_simulate_step as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_stop as *const () as usize);
+    #[cfg(feature = "acacia-persistence")]
+    black_box(acacia_persistence_last_error as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics2d_boxcast as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]

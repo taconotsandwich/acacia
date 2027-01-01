@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine;
 
@@ -8,11 +9,11 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
     public const ulong MaxReferenceId = long.MaxValue;
 
     public ReferenceAttachmentState State { get; }
-    public ulong EntityBits { get; }
-    public ulong TableOwnerId { get; }
-    public ulong ReferenceId { get; }
-    public ulong TypeId { get; }
-    public ulong LayoutId { get; }
+    public Entity Entity { get; }
+    public ReferenceTableOwnerId TableOwnerId { get; }
+    public ReferenceId ReferenceId { get; }
+    public ReferenceTypeId TypeId { get; }
+    public ReferenceLayoutId LayoutId { get; }
 
     public bool IsDetached => State == ReferenceAttachmentState.Detached;
     public bool IsAttached => State == ReferenceAttachmentState.Attached;
@@ -20,15 +21,15 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
 
     private ReferenceAttachment(
         ReferenceAttachmentState state,
-        ulong entityBits,
-        ulong tableOwnerId,
-        ulong referenceId,
-        ulong typeId,
-        ulong layoutId
+        Entity entity,
+        ReferenceTableOwnerId tableOwnerId,
+        ReferenceId referenceId,
+        ReferenceTypeId typeId,
+        ReferenceLayoutId layoutId
     )
     {
         State = state;
-        EntityBits = entityBits;
+        Entity = entity;
         TableOwnerId = tableOwnerId;
         ReferenceId = referenceId;
         TypeId = typeId;
@@ -36,11 +37,11 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
     }
 
     public ReferenceAttachment Bind(
-        ulong entityBits,
-        ulong tableOwnerId,
-        ulong referenceId,
-        ulong typeId,
-        ulong layoutId
+        Entity entity,
+        ReferenceTableOwnerId tableOwnerId,
+        ReferenceId referenceId,
+        ReferenceTypeId typeId,
+        ReferenceLayoutId layoutId
     )
     {
         if (!IsDetached)
@@ -49,26 +50,26 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
                 $"A reference object can only be bound once; its current state is {State}."
             );
         }
-        if (entityBits == 0)
-            throw new ArgumentOutOfRangeException(nameof(entityBits), "An attached reference needs a non-zero entity.");
-        if (tableOwnerId == 0)
+        if (entity.Bits == 0)
+            throw new ArgumentOutOfRangeException(nameof(entity), "An attached reference needs a non-zero entity.");
+        if (tableOwnerId.Value == 0)
             throw new ArgumentOutOfRangeException(
                 nameof(tableOwnerId),
                 "An attached reference needs a non-zero table owner ID."
             );
-        if (referenceId == 0 || referenceId > MaxReferenceId)
+        if (referenceId.Value == 0 || referenceId.Value > MaxReferenceId)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(referenceId),
                 $"An attached reference ID must be in the range 1..{MaxReferenceId}."
             );
         }
-        if (typeId == 0)
+        if (typeId.Value == 0)
             throw new ArgumentOutOfRangeException(
                 nameof(typeId),
                 "An attached reference needs a non-zero concrete type ID."
             );
-        if (layoutId == 0)
+        if (layoutId.Value == 0)
             throw new ArgumentOutOfRangeException(
                 nameof(layoutId),
                 "An attached reference needs a non-zero layout ID."
@@ -76,7 +77,7 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
 
         return new ReferenceAttachment(
             ReferenceAttachmentState.Attached,
-            entityBits,
+            entity,
             tableOwnerId,
             referenceId,
             typeId,
@@ -85,11 +86,11 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
     }
 
     public ReferenceAttachment Invalidate(
-        ulong entityBits,
-        ulong tableOwnerId,
-        ulong referenceId,
-        ulong typeId,
-        ulong layoutId
+        Entity entity,
+        ReferenceTableOwnerId tableOwnerId,
+        ReferenceId referenceId,
+        ReferenceTypeId typeId,
+        ReferenceLayoutId layoutId
     )
     {
         if (!IsAttached)
@@ -99,7 +100,7 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
             );
         }
         if (
-            EntityBits != entityBits
+            Entity != entity
             || TableOwnerId != tableOwnerId
             || ReferenceId != referenceId
             || TypeId != typeId
@@ -113,7 +114,7 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
 
         return new ReferenceAttachment(
             ReferenceAttachmentState.Collected,
-            EntityBits,
+            Entity,
             TableOwnerId,
             ReferenceId,
             TypeId,
@@ -123,7 +124,7 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
 
     public bool Equals(ReferenceAttachment other) =>
         State == other.State
-        && EntityBits == other.EntityBits
+        && Entity == other.Entity
         && TableOwnerId == other.TableOwnerId
         && ReferenceId == other.ReferenceId
         && TypeId == other.TypeId
@@ -131,8 +132,7 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
 
     public override bool Equals(object? obj) => obj is ReferenceAttachment other && Equals(other);
 
-    public override int GetHashCode() =>
-        HashCode.Combine(State, EntityBits, TableOwnerId, ReferenceId, TypeId, LayoutId);
+    public override int GetHashCode() => HashCode.Combine(State, Entity, TableOwnerId, ReferenceId, TypeId, LayoutId);
 
     public static bool operator ==(ReferenceAttachment left, ReferenceAttachment right) => left.Equals(right);
 

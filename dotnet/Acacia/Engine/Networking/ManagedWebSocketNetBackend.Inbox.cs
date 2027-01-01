@@ -17,7 +17,7 @@ internal sealed partial class ManagedWebSocketNetBackend
                 return false;
             }
             _peers[peer.Id] = peer;
-            _events.Enqueue(CreateEvent(kind: 0, peer.Id, hasConn: true, DisconnectReason.ClosedByPeer));
+            _events.Enqueue(CreateEvent(kind: 0, peer.Id, hasConn: true));
             return true;
         }
     }
@@ -27,7 +27,13 @@ internal sealed partial class ManagedWebSocketNetBackend
         _ = TryTerminatePeer(peer, reason, errorDetail: null, requireNonLocalOwner: false, abortSocket: false);
     }
 
-    internal bool TryQueueEvent(byte kind, ConnectionId conn, bool hasConn, DisconnectReason reason, string detail = "")
+    internal bool TryQueueEvent(
+        byte kind,
+        ConnectionId conn,
+        bool hasConn,
+        DisconnectReason? reason = null,
+        string detail = ""
+    )
     {
         lock (_lock)
             return TryQueueEventLocked(CreateEvent(kind, conn, hasConn, reason, detail));
@@ -37,7 +43,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         byte kind,
         ConnectionId conn,
         bool hasConn,
-        DisconnectReason reason,
+        DisconnectReason? reason,
         string detail,
         long generation
     )
@@ -72,12 +78,17 @@ internal sealed partial class ManagedWebSocketNetBackend
             {
                 if (errorDetail is not null && !localDisconnect)
                 {
-                    _ = TryQueueEventLocked(
-                        CreateEvent(kind: 2, peer.Id, hasConn: true, DisconnectReason.Error, errorDetail)
-                    );
+                    _ = TryQueueEventLocked(CreateEvent(kind: 2, peer.Id, hasConn: true, detail: errorDetail));
                 }
                 RemovePeerIncomingLocked(peer.Id);
-                _ = TryQueueEventLocked(CreateEvent(kind: 1, peer.Id, hasConn: true, reason));
+                _ = TryQueueEventLocked(
+                    CreateEvent(
+                        kind: 1,
+                        peer.Id,
+                        hasConn: true,
+                        localDisconnect ? new DisconnectReason.LocalClose() : reason
+                    )
+                );
             }
         }
         if (!removed)
@@ -115,27 +126,21 @@ internal sealed partial class ManagedWebSocketNetBackend
         byte kind,
         ConnectionId conn,
         bool hasConn,
-        DisconnectReason reason,
+        DisconnectReason? reason = null,
         string detail = ""
     )
     {
+        byte code = reason?.Code ?? 0;
+        if (reason is not null)
+            detail = reason.Text;
         if (detail.Length == 0)
-        {
-            return new NetLifecycleEvent((NetLifecycleEventKind)kind, conn, hasConn, EncodeDisconnect(reason));
-        }
+            return new NetLifecycleEvent((NetLifecycleEventKind)kind, conn, hasConn, code);
 
         Span<byte> destination = stackalloc byte[MaxEventDetailBytes];
         Encoder encoder = Encoding.UTF8.GetEncoder();
         encoder.Convert(detail.AsSpan(), destination, flush: true, out _, out int bytesUsed, out bool completed);
         string bounded = Encoding.UTF8.GetString(destination[..bytesUsed]);
-        return new NetLifecycleEvent(
-            (NetLifecycleEventKind)kind,
-            conn,
-            hasConn,
-            EncodeDisconnect(reason),
-            bounded,
-            !completed
-        );
+        return new NetLifecycleEvent((NetLifecycleEventKind)kind, conn, hasConn, code, bounded, !completed);
     }
 
     private IncomingEnqueueResult TryEnqueueIncoming(Peer peer, ulong typeId, ManagedIncoming incoming)
@@ -295,7 +300,7 @@ internal sealed partial class ManagedWebSocketNetBackend
             peer.Socket.Abort();
         }
         catch { }
-        RemovePeer(peer, DisconnectReason.ClosedByPeer);
+        RemovePeer(peer, new DisconnectReason.LocalClose());
     }
 
     private static async Task ClosePeerAsync(Peer peer, WebSocketCloseStatus status, string reason)

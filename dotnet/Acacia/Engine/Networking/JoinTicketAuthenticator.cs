@@ -15,34 +15,13 @@ public sealed class JoinTicketAuthenticator : IDisposable
     private readonly JoinTicketReplayCache _replayCache;
     private JoinTicketKeySnapshot? _key;
 
-    private JoinTicketAuthenticator(
-        JoinTicketKeySnapshot key,
-        string audience,
-        byte[] audienceBytes,
-        long clockSkewSeconds,
-        long maxLifetimeSeconds,
-        int replayCapacity,
-        TimeProvider timeProvider
-    )
-    {
-        _key = key;
-        _audience = audience;
-        _audienceBytes = audienceBytes;
-        _clockSkewSeconds = clockSkewSeconds;
-        _maxLifetimeSeconds = maxLifetimeSeconds;
-        _replayCapacity = replayCapacity;
-        _replayCache = new JoinTicketReplayCache(replayCapacity);
-        _timeProvider = timeProvider;
-    }
+    /// <summary>
+    /// Accept the tickets signed with <paramref name="key"/> that <paramref name="options"/> allow. The key is copied.
+    /// </summary>
+    public JoinTicketAuthenticator(JoinTicketSigningKey key, JoinTicketValidationOptions options)
+        : this(key, options, TimeProvider.System) { }
 
-    public string Audience => _audience;
-
-    public static JoinTicketAuthenticator Create(JoinTicketSigningKey key, JoinTicketValidationOptions options)
-    {
-        return Create(key, options, TimeProvider.System);
-    }
-
-    internal static JoinTicketAuthenticator Create(
+    internal JoinTicketAuthenticator(
         JoinTicketSigningKey key,
         JoinTicketValidationOptions options,
         TimeProvider timeProvider
@@ -51,9 +30,9 @@ public sealed class JoinTicketAuthenticator : IDisposable
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(timeProvider);
-        byte[] audienceBytes = JoinTicketWire.EncodeAudience(options.Audience, nameof(options));
-        long skew = JoinTicketWire.ValidateClockSkew(options.ClockSkew, nameof(options));
-        long lifetime = JoinTicketWire.ValidateLifetime(options.MaxLifetime, nameof(options));
+        _audienceBytes = JoinTicketWire.EncodeAudience(options.Audience, nameof(options));
+        _clockSkewSeconds = JoinTicketWire.ValidateClockSkew(options.ClockSkew, nameof(options));
+        _maxLifetimeSeconds = JoinTicketWire.ValidateLifetime(options.MaxLifetime, nameof(options));
         if (options.ReplayCapacity is < 1 or > JoinTicketWire.MaxReplayCapacity)
         {
             throw new ArgumentOutOfRangeException(
@@ -61,16 +40,15 @@ public sealed class JoinTicketAuthenticator : IDisposable
                 $"Replay capacity must be between 1 and {JoinTicketWire.MaxReplayCapacity}."
             );
         }
-        return new JoinTicketAuthenticator(
-            key.CreateSnapshot(),
-            options.Audience.Trim(),
-            audienceBytes,
-            skew,
-            lifetime,
-            options.ReplayCapacity,
-            timeProvider
-        );
+        _audience = options.Audience.Trim();
+        _replayCapacity = options.ReplayCapacity;
+        _replayCache = new JoinTicketReplayCache(_replayCapacity);
+        _key = key.CreateSnapshot();
+        _timeProvider = timeProvider;
     }
+
+    /// <summary>The audience a ticket has to be issued for.</summary>
+    public string Audience => _audience;
 
     public bool TryValidate(ReadOnlySpan<byte> ticket, out JoinTicketIdentity? identity)
     {
@@ -108,18 +86,8 @@ public sealed class JoinTicketAuthenticator : IDisposable
         }
     }
 
+    /// <summary>Erases the key. One that is never disposed is erased by its own finalizer.</summary>
     public void Dispose()
-    {
-        DisposeCore();
-        GC.SuppressFinalize(this);
-    }
-
-    ~JoinTicketAuthenticator()
-    {
-        DisposeCore();
-    }
-
-    private void DisposeCore()
     {
         lock (_gate)
         {

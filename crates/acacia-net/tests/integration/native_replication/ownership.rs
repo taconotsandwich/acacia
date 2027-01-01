@@ -1,5 +1,6 @@
 use super::*;
 use acacia_net::authority::NetworkOwner;
+use acacia_net::engine::connection_id;
 use acacia_net::replication::NetworkEntityOwner;
 use std::num::NonZeroU64;
 
@@ -20,7 +21,7 @@ fn rust_script_context_queries_the_live_mapping_and_owner() {
         .resource_mut::<NetworkEntityMappings>()
         .insert(PEER, id, entity)
         .unwrap();
-    target.world.add_component(entity, NetworkOwner(ConnectionId(1 << 63)));
+    target.world.add_component(entity, NetworkOwner(connection_id(1 << 63)));
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<NetworkEntityRegistry>();
     resources.register::<NetworkEntityMappings>();
@@ -37,7 +38,7 @@ fn rust_script_context_queries_the_live_mapping_and_owner() {
         let identity = ctx.network_identity(entity).unwrap();
         assert_eq!(ctx.network_entity(id.value()), Some(entity));
         assert_eq!(identity.network_id, id.value());
-        assert_eq!(identity.owner, Some(ConnectionId(1 << 63)));
+        assert_eq!(identity.owner, Some(connection_id(1 << 63)));
     }
     target.world.remove_component::<NetworkOwner>(entity);
     let ctx = acacia_script_host::engine::new_script_ctx(
@@ -60,7 +61,9 @@ fn native_and_mixed_worlds_replicate_owner_transfers_without_script_mutations() 
         let bridge = bridge();
         let mut server = ServerReplication::new();
         let mut client = ClientReplication::default();
-        source.world.add_component(entity, NetworkOwner(ConnectionId(u64::MAX)));
+        source
+            .world
+            .add_component(entity, NetworkOwner(connection_id(u64::MAX)));
         emit(&mut server, &mut source, &bridge);
         let initial = take_batch(&bridge);
         let id = initial.spawns()[0];
@@ -68,9 +71,9 @@ fn native_and_mixed_worlds_replicate_owner_transfers_without_script_mutations() 
             .apply_snapshot(&mut target.world, PEER, &target.catalog, &initial)
             .unwrap();
         let replica = target.replica(id);
-        assert_eq!(owner(&target.world, replica), Some(ConnectionId(u64::MAX)));
+        assert_eq!(owner(&target.world, replica), Some(connection_id(u64::MAX)));
 
-        for next in [Some(ConnectionId(1 << 63)), None] {
+        for next in [Some(connection_id(1 << 63)), None] {
             if let Some(next) = next {
                 source.world.add_component(entity, NetworkOwner(next));
             } else {
@@ -104,7 +107,9 @@ fn ownership_backpressure_retries_and_late_join_observes_current_owner() {
     for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
         bridge.enqueue_outbound(PEER, vec![0]).unwrap();
     }
-    source.world.add_component(entity, NetworkOwner(ConnectionId(u64::MAX)));
+    source
+        .world
+        .add_component(entity, NetworkOwner(connection_id(u64::MAX)));
     let report = server
         .emit(
             &mut source.world,
@@ -122,10 +127,10 @@ fn ownership_backpressure_retries_and_late_join_observes_current_owner() {
     let update = take_batch(&bridge);
     assert_eq!(
         update.owners(),
-        &[NetworkEntityOwner::new(id, Some(ConnectionId(u64::MAX))).unwrap()]
+        &[NetworkEntityOwner::new(id, Some(connection_id(u64::MAX))).unwrap()]
     );
 
-    let late = ConnectionId(8);
+    let late = connection_id(8);
     bridge.connect_peer(late).unwrap();
     server
         .emit(
@@ -153,7 +158,7 @@ fn ownership_backpressure_retries_and_late_join_observes_current_owner() {
         .resource::<NetworkEntityMappings>()
         .resolve(late, id)
         .unwrap();
-    assert_eq!(owner(&target.world, replica), Some(ConnectionId(u64::MAX)));
+    assert_eq!(owner(&target.world, replica), Some(connection_id(u64::MAX)));
 }
 
 #[test]
@@ -195,7 +200,7 @@ fn a_reserved_entity_takes_the_owner_of_the_snapshot_that_spawns_it() {
     let mut target = Fixture::new(false);
     let entity = target.world.spawn();
     let id = NetworkEntityId::new(u64::MAX).unwrap();
-    target.world.add_component(entity, NetworkOwner(ConnectionId(99)));
+    target.world.add_component(entity, NetworkOwner(connection_id(99)));
     target
         .world
         .resource_mut::<NetworkEntityMappings>()

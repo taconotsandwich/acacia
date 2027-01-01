@@ -142,7 +142,7 @@ public sealed partial class NetworkingIntegrationTests
             backend.SendBytes(secondPeer, 37, ChannelKind.ReliableOrdered, ReadOnlySpan<byte>.Empty)
         );
 
-        Assert.Equal(NetError.Backpressure, backpressure.Error);
+        Assert.Equal(new NetError.Backpressure(), backpressure.Error);
         Assert.Equal(1, backend.PendingOutboundSendCount);
         Assert.Equal(ManagedWebSocketNetBackend.MaxGlobalPendingSendBytes, backend.PendingOutboundFrameBytes);
 
@@ -229,7 +229,7 @@ public sealed partial class NetworkingIntegrationTests
         NetException disconnected = Assert.Throws<NetException>(() =>
             backend.SendBytes(closingPeer, 41, ChannelKind.ReliableOrdered, new byte[] { 1 })
         );
-        Assert.Equal(NetError.NotConnected, disconnected.Error);
+        Assert.Equal(new NetError.NotConnected(), disconnected.Error);
 
         backend.BroadcastBytes(41, ChannelKind.ReliableOrdered, new byte[] { 9 });
         ControlledSend healthy = await healthySocket
@@ -380,7 +380,7 @@ public sealed partial class NetworkingIntegrationTests
         byte[] encoded = new byte[] { 30 };
         uint rawStatus = host.SendRaw(ConnectionId.None, PingTypeId, ChannelKind.ReliableOrdered, encoded);
 
-        Assert.Equal((uint)NetError.None, rawStatus);
+        Assert.Equal((uint)NetStatusCode.Ok, rawStatus);
         Assert.Empty(received);
         Assert.Empty(host.Connections);
         Assert.Equal(3, host.PendingLocalDeliveryCount);

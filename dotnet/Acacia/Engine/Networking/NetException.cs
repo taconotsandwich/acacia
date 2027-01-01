@@ -1,21 +1,18 @@
-// `NetSession` is the managed view of the world-owned network session and the
-// implementation backing `Network.*` through `SessionManager.Default`.
-//
-// Threading: every entry-point assumes it is being called from the engine
-// thread inside a `with_world` window (the FFI side handles the
-// world-pointer guard). The per-tick pumps drain raw inboxes and the event
-// stream from the same thread.
-
 namespace Acacia.Engine.Networking;
 
-/// <summary>Exception raised when a network FFI call fails.</summary>
-public sealed class NetException : Exception
+/// <summary>A networking call failed. <see cref="Error"/> says why.</summary>
+public sealed class NetException : InvalidOperationException
 {
+    internal NetException(string message, NetError error, Exception? innerException = null)
+        : base(message, innerException) => Error = error;
+
+    /// <summary>Why the call failed.</summary>
     public NetError Error { get; }
 
-    internal NetException(string message, NetError error)
-        : base(message)
-    {
-        Error = error;
-    }
+    /// <summary>A transport or configuration failure that <paramref name="message"/> describes.</summary>
+    internal static NetException Transport(string message) => new(message, new NetError.Transport(message));
+
+    /// <summary>A payload of <paramref name="size"/> bytes that <paramref name="subject"/> cannot carry.</summary>
+    internal static NetException FrameTooLarge(string subject, int size) =>
+        new($"{subject} exceeds the application payload limit.", new NetError.FrameTooLarge(size));
 }

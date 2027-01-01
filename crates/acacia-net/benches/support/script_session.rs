@@ -1,5 +1,7 @@
 //! A server and a client that replicate one script type over a loopback session.
 
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::ops::Range;
 use std::sync::Arc;
@@ -137,10 +139,13 @@ impl ScriptSession {
     pub(crate) fn connect(seed: u64) -> Self {
         let fabric = LoopbackFabric::new();
         let mut server = Side::new(&fabric, SERVER_ADDRESS);
-        server.session().start_server(SERVER_ADDRESS).unwrap();
+        server
+            .session()
+            .start_authority_at(SessionRole::Server, SERVER_ADDRESS, None)
+            .unwrap();
         server.app.update();
         let mut client = Side::new(&fabric, CLIENT_ADDRESS);
-        client.session().start_client(SERVER_ADDRESS).unwrap();
+        client.session().start_client_at(SERVER_ADDRESS, None).unwrap();
         let upstream = pump_until(&mut server, &mut client, |server, client| {
             server.ready_peer().and(client.ready_peer())
         })

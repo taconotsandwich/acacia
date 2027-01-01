@@ -5,6 +5,7 @@ use crate::core::net::ConnectionId;
 /// Whatever the target, a call reaches only peers whose session is ready and that can observe the
 /// entity it is sent on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum RpcTarget {
     /// Every peer.
     All,

@@ -315,7 +315,7 @@ public sealed partial class HttpFoundationTests
             return ValueTask.FromResult(HttpResults.Ok());
         });
 
-        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await server.StartAsync(LocalServer, TestContext.Current.CancellationToken);
         FakeHttpServerBackend backend = Assert.Single(backends);
         var completed = new TaskCompletionSource<(int DispatchThreadId, HttpBackendResponse Response)>(
             TaskCreationOptions.RunContinuationsAsynchronously
@@ -357,7 +357,11 @@ public sealed partial class HttpFoundationTests
         );
 
         await server.StartAsync(
-            new HttpServerOptions { Services = new SingleServiceProvider(new HttpTestService("accepted:")) },
+            new HttpServerOptions
+            {
+                Host = "127.0.0.1",
+                Services = new SingleServiceProvider(new HttpTestService("accepted:")),
+            },
             TestContext.Current.CancellationToken
         );
         FakeHttpServerBackend backend = Assert.Single(backends);
@@ -394,7 +398,7 @@ public sealed partial class HttpFoundationTests
         await using var server = CreateServer(backends);
         server.MapGet("/café/{name}", context => HttpResults.Text(context.RouteValue("name")));
 
-        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await server.StartAsync(LocalServer, TestContext.Current.CancellationToken);
         FakeHttpServerBackend backend = Assert.Single(backends);
         HttpBackendResponse valid = await backend.SendAsync("GET", "/caf%C3%A9/Jos%c3%a9");
         HttpBackendResponse malformed = await backend.SendAsync("GET", "/caf%C3%A9/%ZZ");

@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 /// A processed input confirmed by the script state applied in the same batch.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct NetworkInputAck {
     pub snapshot_sequence: u64,
     pub sequence: u32,

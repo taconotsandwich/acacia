@@ -54,8 +54,8 @@ internal static class ConformanceServerRole
 
         JoinTicketSigningKey signingKey = s_signingKey
             ?? throw new InvalidOperationException("Join-ticket signing key was not initialized.");
-        s_ticketIssuer = JoinTicketIssuer.Create(signingKey, Audience);
-        s_authenticator = JoinTicketAuthenticator.Create(
+        s_ticketIssuer = new JoinTicketIssuer(signingKey, Audience);
+        s_authenticator = new JoinTicketAuthenticator(
             signingKey,
             new JoinTicketValidationOptions
             {
@@ -85,7 +85,7 @@ internal static class ConformanceServerRole
                 ServerHttp.Stop();
             }
             Interlocked.Exchange(ref s_readinessRequested, 0);
-            ServerHttp.Start(s_httpOptions);
+            ServerHttp.Start(s_httpOptions!);
         }
 
         if (ServerHttp.IsRunning

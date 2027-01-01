@@ -127,7 +127,7 @@ public sealed partial class HttpFoundationTests
             Assert.Equal("live-again", await reopened.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
             server.MapGet("/after-refused-reload", static _ => HttpResults.Text("ok"));
-            await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
+            await server.StartAsync(LocalServer, TestContext.Current.CancellationToken);
             Assert.True(server.IsRunning);
 
             handler.AllowSend();
@@ -453,7 +453,7 @@ public sealed partial class HttpFoundationTests
         });
 
         await server.StartAsync(
-            new HttpServerOptions { RequestTimeout = TimeSpan.FromSeconds(10) },
+            new HttpServerOptions { Host = "127.0.0.1", RequestTimeout = TimeSpan.FromSeconds(10) },
             TestContext.Current.CancellationToken
         );
         FakeHttpServerBackend backend = Assert.Single(backends);
@@ -519,7 +519,7 @@ public sealed partial class HttpFoundationTests
             }
         );
 
-        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await server.StartAsync(LocalServer, TestContext.Current.CancellationToken);
         FakeHttpServerBackend backend = Assert.Single(backends);
         ValueTask<HttpBackendResponse> response = backend.SendAsync(
             "POST",
@@ -580,7 +580,12 @@ public sealed partial class HttpFoundationTests
         );
 
         await server.StartAsync(
-            new HttpServerOptions { MaxPendingWorldRequests = 1, MaxConcurrentRequests = 2 },
+            new HttpServerOptions
+            {
+                Host = "127.0.0.1",
+                MaxPendingWorldRequests = 1,
+                MaxConcurrentRequests = 2,
+            },
             TestContext.Current.CancellationToken
         );
         FakeHttpServerBackend backend = Assert.Single(backends);
@@ -623,7 +628,12 @@ public sealed partial class HttpFoundationTests
         });
 
         await server.StartAsync(
-            new HttpServerOptions { MaxWorldRequestsPerPump = 8, MaxWorldWorkBytesPerPump = 3 },
+            new HttpServerOptions
+            {
+                Host = "127.0.0.1",
+                MaxWorldRequestsPerPump = 8,
+                MaxWorldWorkBytesPerPump = 3,
+            },
             TestContext.Current.CancellationToken
         );
         FakeHttpServerBackend backend = Assert.Single(backends);

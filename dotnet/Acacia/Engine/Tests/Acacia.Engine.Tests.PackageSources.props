@@ -151,6 +151,7 @@
     <Compile Include="ScriptHarnessLifecycleScript.cs" />
     <Compile Include="ScriptHarnessNodeCreatingScript.cs" />
     <Compile Include="ScriptHarnessTests.cs" />
+    <Compile Include="ReferenceObjectTestExtensions.cs" />
     <Compile Include="ScriptForeignReferenceTests.cs" />
     <Compile Include="ScriptImplicitWriteBatchTests.BoundaryResets.cs" />
     <Compile Include="ScriptImplicitWriteBatchTests.Exchange.cs" />

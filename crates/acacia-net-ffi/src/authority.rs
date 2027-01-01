@@ -1,7 +1,8 @@
-use std::{net::SocketAddr, sync::Arc, time::Duration};
+use std::{net::SocketAddr, sync::Arc};
 
 use acacia_ffi_abi::Out;
-use acacia_net::{AuthHandler, TransportConfig};
+use acacia_net::engine::{LISTENER_BIND_TIMEOUT, NetSessionEngine as _};
+use acacia_net::{AuthHandler, SessionRole, TransportConfig};
 
 use super::FfiJoinTicketValidator;
 use super::support::{map_net_error, status_invalid, status_ok, with_net};
@@ -27,12 +28,9 @@ pub(super) fn start_authority(
     let lease_id = register_managed_validator_lease(&lease);
     let result = with_net(|net| {
         let transport = transport(lease.clone());
-        if host {
-            net.start_host_with_and_wait(address, transport, Duration::from_secs(1))
-        } else {
-            net.start_server_with_and_wait(address, transport, Duration::from_secs(1))
-        }
-        .map_err(map_net_error)
+        let role = if host { SessionRole::Host } else { SessionRole::Server };
+        net.start_authority_at_and_wait(role, address, Some(transport), LISTENER_BIND_TIMEOUT)
+            .map_err(map_net_error)
     });
     match result {
         Ok(()) => {

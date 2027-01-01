@@ -66,10 +66,10 @@ public sealed partial class WeaverTests
             Dynamic("Components", 2, elementTag: 18),
             Dynamic("Nodes", 2, elementTag: 18),
             Dynamic("Numbers", 1, elementTag: 1),
-            Dynamic("Scores", 3, keyTag: 13, valueTag: 1),
-            Dynamic("Title", 0, valueTag: 13),
+            Dynamic("Scores", 3, keyTag: 16, valueTag: 1),
+            Dynamic("Title", 0, valueTag: 16),
             Dynamic("Weights", 4, elementTag: 0),
-            Dynamic("Words", 2, elementTag: 13),
+            Dynamic("Words", 2, elementTag: 16),
         };
         return root.ToJsonString();
     }
@@ -132,7 +132,7 @@ public sealed partial class WeaverTests
                 aggregateElement ? 19
                 : dictionary ? 0
                 : 20,
-            ["keyTag"] = dictionary ? 13 : 0,
+            ["keyTag"] = dictionary ? 16 : 0,
             ["hasInitializer"] = false,
             ["defaultValue"] = null,
             ["referenceContract"] = aggregateElement ? null : ReferenceContractJson(),
@@ -290,7 +290,7 @@ public sealed partial class WeaverTests
         referenceType["dynamicFields"] = new JsonArray
         {
             Dynamic("Nested.Array", 1, elementTag: 19, elementLayout: ReferenceHolderLayout()),
-            Dynamic("Nested.Dictionary", 3, keyTag: 13, valueTag: 19, valueLayout: ReferenceHolderLayout()),
+            Dynamic("Nested.Dictionary", 3, keyTag: 16, valueTag: 19, valueLayout: ReferenceHolderLayout()),
             Dynamic("Nested.List", 2, elementTag: 19, elementLayout: ReferenceHolderLayout()),
             Dynamic("Nested.Set", 4, elementTag: 19, elementLayout: ReferenceHolderLayout()),
         };
@@ -356,7 +356,7 @@ public sealed partial class WeaverTests
         {
             Dynamic("AggregateReferenceArray", 1, elementTag: 19, elementLayout: Layout()),
             Dynamic("AggregateReferenceList", 2, elementTag: 19, elementLayout: Layout()),
-            Dynamic("AggregateReferenceMap", 3, keyTag: 13, valueTag: 19, valueLayout: Layout()),
+            Dynamic("AggregateReferenceMap", 3, keyTag: 16, valueTag: 19, valueLayout: Layout()),
             Dynamic("AggregateReferenceSet", 4, elementTag: 19, elementLayout: Layout()),
         };
         return root.ToJsonString();

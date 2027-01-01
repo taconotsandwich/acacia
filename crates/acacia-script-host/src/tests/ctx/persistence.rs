@@ -11,13 +11,14 @@ use std::sync::Mutex;
 use std::thread;
 
 use acacia_core::Resource;
+use acacia_core::engine::{options_changed_handle, save_read_result, save_slot_info};
 use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_tree::{Table, TreeError, TreeObject, TreeReader, TreeWriter};
 
 use crate::ctx::{
     AutoSaveConfig, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema, PersistenceSeam,
     PersistenceStore, PersistenceTypeSchema, RawAutoSaveConfig, RawOptionsChangedHandler, SaveDocument, SaveMetadata,
-    SavePayload, SaveReadResult, SaveSlotInfo, SaveStorageStatus, SaveTask, SaveThumbnail, ScriptCtx, ScriptSeams,
+    SavePayload, SaveSlotInfo, SaveStorageStatus, SaveTask, SaveThumbnail, ScriptCtx, ScriptSeams,
 };
 
 /// An options and save type with one stored field, at version 2.
@@ -100,20 +101,12 @@ impl PersistenceStore for MemoryStore {
     }
 
     fn list_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
-        Ok(self
-            .slots
+        self.slots
             .lock()
             .unwrap()
             .iter()
-            .map(|(name, document)| SaveSlotInfo {
-                name: name.clone(),
-                data_version: document.data_version,
-                timestamp: document.timestamp_unix_seconds,
-                playtime_seconds: None,
-                thumbnail: document.thumbnail.clone(),
-                custom_metadata: document.metadata.clone(),
-            })
-            .collect())
+            .map(|(name, document)| save_slot_info(name.clone(), document.clone()))
+            .collect()
     }
 
     fn get_storage_status(&self) -> SaveStorageStatus {
@@ -166,15 +159,15 @@ impl PersistenceStore for MemoryStore {
     }
 
     fn on_options_changed(&self, type_id: u64, handler: RawOptionsChangedHandler) -> OptionsChangedHandle {
-        let handle = OptionsChangedHandle::new(self.next_handle.fetch_add(1, Ordering::Relaxed) + 1);
+        let handle = options_changed_handle(self.next_handle.fetch_add(1, Ordering::Relaxed) + 1);
         self.listeners.lock().unwrap().push((type_id, handle, handler));
         handle
     }
 
-    fn remove_options_changed(&self, type_id: u64, handle: OptionsChangedHandle) -> bool {
+    fn remove_options_changed(&self, handle: OptionsChangedHandle) -> bool {
         let mut listeners = self.listeners.lock().unwrap();
         let before = listeners.len();
-        listeners.retain(|(listened, held, _)| (*listened, *held) != (type_id, handle));
+        listeners.retain(|(_, held, _)| *held != handle);
         listeners.len() != before
     }
 
@@ -258,11 +251,10 @@ fn a_save_system_from_a_callback_saves_and_reads_on_another_thread() {
     let store = Arc::new(MemoryStore::default());
     let world = world_holding(&store);
     let saves = in_callback(&world, HELD, |ctx| ctx.save_system());
-    let metadata = SaveMetadata {
-        custom: BTreeMap::from([("chapter".to_owned(), "2".to_owned())]),
-        playtime_seconds: Some(4.0),
-        thumbnail: Some(thumbnail()),
-    };
+    let metadata = SaveMetadata::default()
+        .with_custom("chapter", "2")
+        .with_playtime_seconds(4.0)
+        .with_thumbnail(thumbnail());
 
     thread::spawn(move || {
         assert!(saves.get_storage_status().is_available());
@@ -272,9 +264,9 @@ fn a_save_system_from_a_callback_saves_and_reads_on_another_thread() {
             .unwrap();
         assert_eq!(
             saves.read::<Volume>("slot_0"),
-            Ok(SaveReadResult::found(Volume { level: 7 }, 2))
+            Ok(Some(save_read_result(Volume { level: 7 }, 2)))
         );
-        assert_eq!(saves.read::<Volume>("slot_3"), Ok(SaveReadResult::missing()));
+        assert_eq!(saves.read::<Volume>("slot_3"), Ok(None));
         assert_eq!(saves.read_or_default::<Volume>("slot_3"), Ok(Volume::default()));
         assert_eq!(saves.exists("slot_0"), Ok(true));
         let slots = saves.list_slots().unwrap();
@@ -306,10 +298,7 @@ fn a_negative_play_time_is_refused_before_the_store_sees_the_save() {
     let store = Arc::new(MemoryStore::default());
     let world = world_holding(&store);
     let saves = in_callback(&world, HELD, |ctx| ctx.save_system());
-    let metadata = SaveMetadata {
-        playtime_seconds: Some(-1.0),
-        ..SaveMetadata::default()
-    };
+    let metadata = SaveMetadata::default().with_playtime_seconds(-1.0);
 
     assert!(matches!(
         saves.write("slot_0", &mut Volume::default(), Some(&metadata)),
@@ -343,14 +332,14 @@ fn async_saves_from_another_thread_hand_back_their_tasks() {
     .unwrap();
     let (read, fallback, exists, slots, deleted, saves) = tasks;
 
-    assert_eq!(finished(read), Ok(SaveReadResult::found(Volume { level: 9 }, 2)));
+    assert_eq!(finished(read), Ok(Some(save_read_result(Volume { level: 9 }, 2))));
     assert_eq!(finished(fallback), Ok(Volume::default()));
     assert_eq!(finished(exists), Ok(true));
     assert_eq!(finished(slots).unwrap().len(), 1);
     finished(deleted).unwrap();
     assert_eq!(finished(saves.exists_async("slot_1").unwrap()), Ok(false));
     let missing = finished(saves.read_async::<Volume>("slot_1").unwrap());
-    assert_eq!(missing, Ok(SaveReadResult::missing()));
+    assert_eq!(missing, Ok(None));
 }
 
 #[test]
@@ -371,8 +360,8 @@ fn options_from_a_callback_save_on_another_thread_and_reach_the_next_callback() 
         finished(options.reset_field::<Volume>("level").unwrap()).unwrap();
         finished(options.save(&mut Volume { level: 2 }).unwrap()).unwrap();
         finished(options.reset::<Volume>().unwrap()).unwrap();
-        assert_eq!(options.remove_on_changed::<Volume>(handle), Ok(true));
-        assert_eq!(options.remove_on_changed::<Volume>(handle), Ok(false));
+        assert_eq!(options.remove_on_changed(handle), Ok(true));
+        assert_eq!(options.remove_on_changed(handle), Ok(false));
         finished(options.save(&mut Volume { level: 8 }).unwrap()).unwrap();
     })
     .join()
@@ -388,7 +377,7 @@ fn options_from_a_callback_save_on_another_thread_and_reach_the_next_callback() 
 fn a_registry_from_a_callback_registers_on_another_thread() {
     let store = Arc::new(MemoryStore::default());
     let world = world_holding(&store);
-    let registry = in_callback(&world, HELD, |ctx| ctx.persistence_registry());
+    let (_, _, registry) = HELD.views(&world);
 
     thread::spawn(move || {
         registry
@@ -411,22 +400,20 @@ fn auto_save_configured_from_another_thread_reaches_the_store() {
     let world = world_holding(&store);
     let saves = in_callback(&world, HELD, |ctx| ctx.save_system());
 
-    let mut config = AutoSaveConfig::new("autosave", || Volume { level: 4 });
-    config.interval_seconds = 1.5;
-    config.metadata_factory = Some(Box::new(|| {
-        Some(SaveMetadata {
-            custom: BTreeMap::from([("chapter".to_owned(), "4".to_owned())]),
-            thumbnail: Some(thumbnail()),
-            ..SaveMetadata::default()
-        })
-    }));
     let heard = Arc::new(Mutex::new(Vec::new()));
     let (started, completed, failed) = (heard.clone(), heard.clone(), heard.clone());
-    config.on_started = Some(Box::new(move || started.lock().unwrap().push("started".to_owned())));
-    config.on_completed = Some(Box::new(move || completed.lock().unwrap().push("completed".to_owned())));
-    config.on_failed = Some(Box::new(move |error| {
-        failed.lock().unwrap().push(format!("failed: {error}"))
-    }));
+    let config = AutoSaveConfig::new("autosave", || Ok(Volume { level: 4 }))
+        .with_interval_seconds(1.5)
+        .with_metadata_factory(|| {
+            Some(
+                SaveMetadata::default()
+                    .with_custom("chapter", "4")
+                    .with_thumbnail(thumbnail()),
+            )
+        })
+        .with_on_started(move || started.lock().unwrap().push("started".to_owned()))
+        .with_on_completed(move || completed.lock().unwrap().push("completed".to_owned()))
+        .with_on_failed(move |error| failed.lock().unwrap().push(format!("failed: {error}")));
     let configure = saves.clone();
     thread::spawn(move || configure.configure_auto_save(Some(config)).unwrap())
         .join()
@@ -474,9 +461,8 @@ fn handles_without_a_store_answer_every_call_with_why() {
         (HELD, PersistenceError::NotConfigured),
     ] {
         let world = World::new();
-        let (saves, options, registry) = in_callback(&world, persistence, |ctx| {
-            (ctx.save_system(), ctx.options(), ctx.persistence_registry())
-        });
+        let (saves, options) = in_callback(&world, persistence, |ctx| (ctx.save_system(), ctx.options()));
+        let (_, _, registry) = persistence.views(&world);
 
         let status = saves.get_storage_status();
         assert!(!status.is_available());
@@ -490,7 +476,7 @@ fn handles_without_a_store_answer_every_call_with_why() {
             why(saves.delete_slot("slot_0")),
             why(saves.list_slots()),
             why(saves.configure_auto_save::<Volume>(None)),
-            why(saves.configure_auto_save(Some(AutoSaveConfig::new("autosave", Volume::default)))),
+            why(saves.configure_auto_save(Some(AutoSaveConfig::new("autosave", || Ok(Volume::default()))))),
             why(saves.write_async("slot_0", &mut Volume::default(), None)),
             why(saves.read_async::<Volume>("slot_0")),
             why(saves.read_or_default_async::<Volume>("slot_0")),
@@ -502,7 +488,7 @@ fn handles_without_a_store_answer_every_call_with_why() {
             why(options.reset::<Volume>()),
             why(options.reset_field::<Volume>("level")),
             why(options.on_changed::<Volume>(|_| {})),
-            why(options.remove_on_changed::<Volume>(OptionsChangedHandle::new(1))),
+            why(options.remove_on_changed(options_changed_handle(1))),
             why(registry.register_options::<Volume>(Volume::TYPE_ID, volume_schema())),
             why(registry.register_save::<Volume>(volume_schema())),
             why(registry.get_options_schemas()),

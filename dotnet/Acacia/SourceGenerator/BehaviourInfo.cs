@@ -10,7 +10,7 @@ namespace Acacia.SourceGenerator
         public string CodeQualifiedName { get; }
         public string AccessibilityKeyword { get; }
         public ulong TypeId { get; }
-        public ushort CallbackMask { get; }
+        public uint CallbackMask { get; }
         public int ExecutionOrder { get; }
         public string Dimension { get; }
         public List<FixedNativeFieldInfo> FixedNativeFields { get; }
@@ -37,7 +37,7 @@ namespace Acacia.SourceGenerator
             string codeQualifiedName,
             string accessibilityKeyword,
             ulong typeId,
-            ushort callbackMask,
+            uint callbackMask,
             int executionOrder,
             string dimension,
             List<FixedNativeFieldInfo> fixedNativeFields,

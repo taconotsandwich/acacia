@@ -122,8 +122,8 @@ internal static class Consumer
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
         );
         Assert.NotNull(compilation.GetTypeByMetadataName("Acacia.Engine.Input.InputUser"));
-        Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardWriter"));
-        Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardReader"));
+        Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.CompilerServices.PostcardWriter"));
+        Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.CompilerServices.PostcardReader"));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [new InputActionsGenerator().AsSourceGenerator(), new NetworkingGenerator().AsSourceGenerator()],

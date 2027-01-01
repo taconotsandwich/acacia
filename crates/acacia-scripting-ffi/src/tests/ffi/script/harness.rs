@@ -227,7 +227,7 @@ fn script_type(value: u64) -> FfiScriptTypeId {
 
 /// Register a fieldless script type with `mask` in the harness world, its
 /// frame callbacks declared over the script's own state when `declared`.
-fn register(type_id: FfiScriptTypeId, mask: u16, declared: bool) {
+fn register(type_id: FfiScriptTypeId, mask: u32, declared: bool) {
     let name = format!("Harness.Script{:x}", type_id.0);
     // SAFETY: `name` is a live `String` for the whole call, so `name_ptr` points to `name_len`
     // valid UTF-8 bytes as `acacia_script_register_type` requires; the length fits in i32.

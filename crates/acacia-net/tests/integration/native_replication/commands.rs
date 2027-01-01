@@ -2,6 +2,7 @@ use super::*;
 use acacia_app::App;
 use acacia_net::NetError;
 use acacia_net::authority::NetworkOwner;
+use acacia_net::engine::connection_id;
 use acacia_net::replication::{NetworkScriptCommands, NetworkScriptExt};
 use acacia_net::{NetPlugin, NetSession};
 use acacia_script_host::ctx::ScriptSeams;
@@ -106,7 +107,7 @@ fn rust_ownership_requires_authority_and_a_host_command_scope() {
         Err(NetError::Transport(_))
     ));
     assert_eq!(
-        ctx.set_network_owner(entity, Some(ConnectionId(99))),
+        ctx.set_network_owner(entity, Some(connection_id(99))),
         Err(NetError::NotConnected)
     );
     world
@@ -160,15 +161,15 @@ fn queued_peer_disconnect_revalidates_peer_and_session_at_flush() {
 fn rust_peer_disconnect_requires_authority_and_ignores_absent_peers() {
     let (mut app, entity, seams) = session_app();
     let mut scope = DeferredWorldScope::enter(&mut app.world);
-    queue_disconnect(scope.world(), entity, &seams, ConnectionId(99));
-    queue_disconnect(scope.world(), entity, &seams, ConnectionId(0));
+    queue_disconnect(scope.world(), entity, &seams, connection_id(99));
+    queue_disconnect(scope.world(), entity, &seams, connection_id(0));
     scope.commit();
     flush_core_commands(&mut app.world);
     assert_eq!(session_disconnects(&mut app), 0);
 
     let ctx =
         acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
-    assert_eq!(ctx.disconnect_network_peer(ConnectionId(99)), Ok(()));
+    assert_eq!(ctx.disconnect_network_peer(connection_id(99)), Ok(()));
     assert!(matches!(ctx.disconnect_network_peer(PEER), Err(NetError::Transport(_))));
     app.world
         .resource::<ReplicationBridgeSession>()

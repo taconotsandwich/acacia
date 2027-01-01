@@ -16,6 +16,7 @@ pub struct TeamId(pub u32);
 /// Script-facing per-entity network visibility policy.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum NetworkVisibility {
     /// Spatial distance: entity is relevant when it falls within the client's
     /// `interest_radius`.

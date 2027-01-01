@@ -6,6 +6,9 @@
 //! 3. Replication ships what the `InterestTracker` resource admits, and everything without one.
 //! 4. A rejected credential's reason reaches the client over QUIC.
 
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
+use acacia_net::engine::connection_id;
 #[cfg(feature = "quic")]
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -20,9 +23,9 @@ use acacia_net::interest::plugin::net_interest_update;
 use acacia_net::interest::visibility::VisibilityPredicate;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkInterest, NetworkVisibility, TeamId};
 use acacia_net::replication::NetworkEntityMappings;
-use acacia_net::{ConnectionId, NetworkOwner, ValidationBaseline, ValidatorRegistry};
 #[cfg(feature = "quic")]
 use acacia_net::{NetPlugin, NetSession, NetworkCredentials, QuicLocalDevelopmentIdentity, TransportConfig};
+use acacia_net::{NetworkOwner, ValidationBaseline, ValidatorRegistry};
 use glam::Vec3;
 
 use crate::script_support::session::ScriptSession;
@@ -36,8 +39,8 @@ fn owner_only_entity_outside_radius_still_visible_to_owner() {
     let config = InterestConfig::new(50.0);
     let mut tracker = InterestTracker::new(config);
     let w = World::new();
-    let owner = ConnectionId(1);
-    let other = ConnectionId(2);
+    let owner = connection_id(1);
+    let other = connection_id(2);
     let e = Entity::new(99, 1);
 
     tracker.add_client(owner);
@@ -71,7 +74,7 @@ fn custom_predicate_outside_radius_is_evaluated() {
     let config = InterestConfig::new(10.0);
     let mut tracker = InterestTracker::new(config);
     let w = World::new();
-    let c = ConnectionId(7);
+    let c = connection_id(7);
     let e = Entity::new(42, 1);
 
     tracker.add_client(c);
@@ -101,7 +104,7 @@ fn custom_predicate_outside_radius_false_means_invisible() {
     let config = InterestConfig::new(10.0);
     let mut tracker = InterestTracker::new(config);
     let w = World::new();
-    let c = ConnectionId(7);
+    let c = connection_id(7);
     let e = Entity::new(42, 1);
 
     tracker.add_client(c);
@@ -126,8 +129,8 @@ fn team_only_entity_outside_radius_visible_to_team() {
     let mut tracker = InterestTracker::new(config);
     let w = World::new();
     let team = TeamId(5);
-    let c_a = ConnectionId(1);
-    let c_b = ConnectionId(2);
+    let c_a = connection_id(1);
+    let c_b = connection_id(2);
     let e = Entity::new(33, 1);
 
     tracker.add_client(c_a);
@@ -163,7 +166,7 @@ fn team_only_entity_outside_radius_visible_to_team() {
 fn interest_tracker_disconnect_cleanup() {
     let mut world = World::new();
     let mut tracker = InterestTracker::new(InterestConfig::new(100.0));
-    let conn = ConnectionId(11);
+    let conn = connection_id(11);
     tracker.add_client(conn);
     tracker.set_view_origin(conn, Vec3::ZERO);
     assert!(tracker.has_client(conn));
@@ -194,8 +197,8 @@ fn validation_baseline_disconnect_cleanup() {
     world.insert_resource(reg);
     world.insert_resource(ValidationBaseline::new());
 
-    let dead_conn = ConnectionId(9);
-    let live_conn = ConnectionId(10);
+    let dead_conn = connection_id(9);
+    let live_conn = connection_id(10);
 
     let dead_entity = world.spawn();
     world.add_component(dead_entity, NetworkOwner(dead_conn));
@@ -308,7 +311,7 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
     server
         .world
         .resource::<NetSession>()
-        .start_server(server_addr)
+        .start_authority_at(SessionRole::Server, server_addr, None)
         .expect("start server");
     server.run_once();
 

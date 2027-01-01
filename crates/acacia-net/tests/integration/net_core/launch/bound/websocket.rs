@@ -1,3 +1,4 @@
+use acacia_net::SessionRole;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::Arc;
@@ -9,13 +10,10 @@ use acacia_net::{NetworkListener, WebSocketServerSecurity};
 /// Start a server with one WebSocket listener that serves `path` with
 /// `security`, and return what it bound.
 fn serve(app: &App, path: &str, security: WebSocketServerSecurity) -> NetworkEndpoint {
-    let listener = NetworkListener::websocket(addr(0), path, security).unwrap();
+    let listener = NetworkListener::websocket("127.0.0.1", 0, path, security).unwrap();
     let session = app.world.resource::<NetSession>();
     session
-        .start_server_with_options(
-            NetworkServerOptions::new(vec![listener], authenticator()).unwrap(),
-            START_TIMEOUT,
-        )
+        .start_server(NetworkServerOptions::new(vec![listener], authenticator()).unwrap())
         .expect("the server starts");
     session.bound_endpoints().remove(0)
 }
@@ -77,7 +75,7 @@ fn a_websocket_server_started_with_one_transport_is_bound_too() {
     .unwrap();
     app.world
         .resource::<NetSession>()
-        .start_server_with(addr(0), transport)
+        .start_authority_at(SessionRole::Server, addr(0), Some(transport))
         .expect("the server starts");
 
     app.update();
@@ -112,9 +110,7 @@ fn every_websocket_listener_enforces_the_launch_origins() {
         ("net.ws.origins", "https://game.example, http://localhost:8080"),
     ])
     .unwrap();
-    session
-        .start_server_with_options(options, START_TIMEOUT)
-        .expect("the server starts");
+    session.start_server(options).expect("the server starts");
 
     let bound = session.bound_endpoints();
     assert_eq!(bound.len(), 2);

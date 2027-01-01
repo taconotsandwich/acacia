@@ -111,7 +111,7 @@ impl ScriptHarness {
     /// Run the application callback whose callback mask bit is `mask_bit` on
     /// started scripts. Returns `false`, running nothing, for a bit that
     /// names no application callback.
-    pub(crate) fn application_signal(&mut self, mask_bit: u16) -> bool {
+    pub(crate) fn application_signal(&mut self, mask_bit: u32) -> bool {
         let Some(control) = application_signal_control(mask_bit) else {
             return false;
         };
@@ -147,7 +147,7 @@ impl ScriptHarness {
 }
 
 /// The control that carries the application callback of `mask_bit`.
-fn application_signal_control(mask_bit: u16) -> Option<ScriptDispatchControl> {
+fn application_signal_control(mask_bit: u32) -> Option<ScriptDispatchControl> {
     Some(match mask_bit {
         CallbackMask::CB_APPLICATION_QUIT => ScriptDispatchControl::ApplicationQuit,
         CallbackMask::CB_APPLICATION_FOCUS_GAINED => ScriptDispatchControl::ApplicationFocusGained,

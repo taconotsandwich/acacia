@@ -7,6 +7,27 @@ namespace Acacia.Engine.Tests;
 
 public sealed partial class NetworkingIntegrationTests
 {
+    [Theory]
+    [InlineData("localhost")]
+    [InlineData("game.example")]
+    [InlineData("*")]
+    [InlineData("[127.0.0.1]")]
+    public void AListenerHostThatIsNoIPAddressIsRefused(string host)
+    {
+        using NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
+            [
+                [1],
+            ],
+            [2]
+        );
+        ArgumentException quic = Assert.Throws<ArgumentException>(() => NetworkListener.Quic(host, 1, identity));
+        ArgumentException webSocket = Assert.Throws<ArgumentException>(() =>
+            NetworkListener.WebSocket(host, 1, "/", WebSocketServerSecurity.BehindTlsProxy())
+        );
+        Assert.Contains("is an IP address", quic.Message, StringComparison.Ordinal);
+        Assert.Contains("is an IP address", webSocket.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ServerOptions_ReplaceTheIdentityOfEveryQuicListener()
     {
@@ -24,12 +45,12 @@ public sealed partial class NetworkingIntegrationTests
         );
         WebSocketServerSecurity security = WebSocketServerSecurity.Tls(first);
         var options = new NetworkServerOptions(
-            NewAuthenticator(),
             [
-                NetworkListener.Quic(1, first, "127.0.0.1"),
-                NetworkListener.QuicWithOptionalIdentity(2, "::1", null),
-                NetworkListener.WebSocket(3, "127.0.0.2", "/game", security, ["https://game.example"]),
+                NetworkListener.Quic("127.0.0.1", 1, first),
+                NetworkListener.QuicWithOptionalIdentity("::1", 2, null),
+                NetworkListener.WebSocket("127.0.0.2", 3, "/game", security, ["https://game.example"]),
             ],
+            NewAuthenticator(),
             developmentCertificate: [1]
         );
 
@@ -59,12 +80,12 @@ public sealed partial class NetworkingIntegrationTests
         WebSocketServerSecurity first = WebSocketServerSecurity.Tls(identity);
         WebSocketServerSecurity second = WebSocketServerSecurity.BehindTlsProxy();
         var options = new NetworkServerOptions(
-            NewAuthenticator(),
             [
-                NetworkListener.WebSocket(1, "127.0.0.1", "/game", first, ["https://game.example"]),
-                NetworkListener.Quic(2, identity),
-                NetworkListener.WebSocket(3),
+                NetworkListener.WebSocket("127.0.0.1", 1, "/game", first, ["https://game.example"]),
+                NetworkListener.Quic("[::]", 2, identity),
+                NetworkListener.WebSocket("127.0.0.1", 3, "/", WebSocketServerSecurity.LocalDevelopment()),
             ],
+            NewAuthenticator(),
             developmentCertificate: [1]
         );
 
@@ -90,10 +111,12 @@ public sealed partial class NetworkingIntegrationTests
 
         using var identity = QuicLocalDevelopmentIdentity.Generate();
         using var server = new NativeNetworkHarness();
-        NetworkServerOptions options = NetworkServerOptions.Listen(
-            NewAuthenticator(),
-            NetworkListener.Quic(0, identity.ServerIdentity, "127.0.0.1"),
-            NetworkListener.WebSocket(0)
+        NetworkServerOptions options = new NetworkServerOptions(
+            [
+                NetworkListener.Quic("127.0.0.1", 0, identity.ServerIdentity),
+                NetworkListener.WebSocket("127.0.0.1", 0, "/", WebSocketServerSecurity.LocalDevelopment()),
+            ],
+            NewAuthenticator()
         );
 
         server.StartServer(options);
@@ -141,13 +164,16 @@ public sealed partial class NetworkingIntegrationTests
         using var identity = QuicLocalDevelopmentIdentity.Generate();
         using var server = new NativeNetworkHarness();
         var options = new NetworkServerOptions(
-            NewAuthenticator(),
-            [NetworkListener.WebSocket(0), NetworkListener.QuicWithOptionalIdentity(0, "127.0.0.1", null)]
+            [
+                NetworkListener.WebSocket("127.0.0.1", 0, "/", WebSocketServerSecurity.LocalDevelopment()),
+                NetworkListener.QuicWithOptionalIdentity("127.0.0.1", 0, null),
+            ],
+            NewAuthenticator()
         );
 
         NetException error = Assert.Throws<NetException>(() => server.StartServer(options));
 
-        Assert.Equal(NetError.Transport, error.Error);
+        Assert.IsType<NetError.Transport>(error.Error);
         Assert.Contains("`net.quic.identity`", error.Message);
         Assert.Contains("`NetworkServerOptions.WithQuicIdentity`", error.Message);
         Assert.False(server.IsServer);

@@ -33,7 +33,7 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
     internal static NativeSaveOperation Track(ulong handle, string message)
     {
         if (handle == 0)
-            throw new InvalidOperationException(global::Acacia.Engine.NativeErrors.Describe(message));
+            throw PersistenceException.Failure(message);
 
         var operation = new NativeSaveOperation(handle);
         if (!Running.TryAdd(handle, operation))
@@ -135,9 +135,7 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
             return NativeSaveResult.Missing;
         }
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                global::Acacia.Engine.NativeErrors.Describe("Failed to take save async result", status)
-            );
+            throw PersistenceException.Failure("Failed to take save async result", status);
 
         if (required == 0)
         {
@@ -168,9 +166,7 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
             return NativeSaveResult.Missing;
         }
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                global::Acacia.Engine.NativeErrors.Describe("Failed to take save async result", status)
-            );
+            throw PersistenceException.Failure("Failed to take save async result", status);
 
         if (required < bytes.Length)
             Array.Resize(ref bytes, checked((int)required));

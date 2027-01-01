@@ -75,7 +75,7 @@ public sealed class DuelCases
     private static async Task JoinAsFirstClient(TestContext test, uint number)
     {
         using JoinTicketSigningKey key = DuelTickets.Key();
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, DuelTickets.Audience);
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, DuelTickets.Audience);
         using IssuedJoinTicket ticket = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(60));
         using NetworkCredentials credentials = ticket.CreateCredentials();
         bool connected = false;

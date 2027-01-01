@@ -50,7 +50,7 @@ public partial class NetworkActor : AcaciaScript, IAwake, IUpdate
 public static class NetworkActorProbe
 {
     [UnmanagedCallersOnly]
-    public static int RegisterNetworkActor(ulong typeId, ulong layout, ushort callbacks)
+    public static int RegisterNetworkActor(ulong typeId, ulong layout, uint callbacks)
     {
         try
         {

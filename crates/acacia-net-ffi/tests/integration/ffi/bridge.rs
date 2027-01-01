@@ -1,4 +1,5 @@
 use super::*;
+use acacia_net::engine::connection_id;
 
 #[test]
 fn replication_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
@@ -11,7 +12,7 @@ fn replication_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
         scope.with_mut(|world| {
             world
                 .resource::<ReplicationBridgeSession>()
-                .enqueue_outbound(ConnectionId(7), b"replication".to_vec())
+                .enqueue_outbound(connection_id(7), b"replication".to_vec())
                 .unwrap();
         });
 
@@ -52,7 +53,7 @@ fn replication_bridge_ffi_routes_bounded_inbound_to_the_world() {
         assert_eq!(call_replication_push_inbound(9, bytes), StatusCode::Ok as u32);
         let inbound = scope.with_mut(|world| world.resource::<ReplicationBridgeSession>().drain_inbound(1));
         assert_eq!(inbound.len(), 1);
-        assert_eq!(inbound[0].peer, ConnectionId(9));
+        assert_eq!(inbound[0].peer, connection_id(9));
         assert_eq!(inbound[0].payload, bytes);
     })
     .expect("no world is bound");
@@ -76,16 +77,16 @@ fn replication_bridge_ffi_contains_a_saturated_inbound_peer() {
 
         scope.with_mut(|world| {
             let bridge = world.resource::<ReplicationBridgeSession>();
-            assert_eq!(bridge.peers(), vec![ConnectionId(8)]);
+            assert_eq!(bridge.peers(), vec![connection_id(8)]);
             let inbound = bridge.drain_inbound(2);
             assert_eq!(inbound.len(), 1);
-            assert_eq!(inbound[0].peer, ConnectionId(8));
+            assert_eq!(inbound[0].peer, connection_id(8));
             assert_eq!(inbound[0].payload, b"healthy");
             let disconnect = bridge
                 .lease_disconnect_request()
                 .unwrap()
                 .expect("saturated peer did not retain a terminal disconnect");
-            assert_eq!(disconnect.peer, ConnectionId(7));
+            assert_eq!(disconnect.peer, connection_id(7));
         });
     })
     .expect("no world is bound");
@@ -102,7 +103,7 @@ fn replication_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it
         scope.with_mut(|world| {
             world
                 .resource::<ReplicationBridgeSession>()
-                .request_disconnect(ConnectionId(11))
+                .request_disconnect(connection_id(11))
                 .unwrap();
         });
 
@@ -146,7 +147,8 @@ fn disconnect_ffi_propagates_native_command_backpressure() {
 
             let mut accepted = 0;
             loop {
-                match acacia_net::engine::send_raw(&net, ConnectionId(77), type_id, ChannelKind::ReliableOrdered, &[]) {
+                match acacia_net::engine::send_raw(&net, connection_id(77), type_id, ChannelKind::ReliableOrdered, &[])
+                {
                     Ok(()) => {
                         accepted += 1;
                         assert!(accepted <= 4_096);
@@ -179,9 +181,9 @@ fn managed_bridge_restart_advances_the_world_generation_after_native_transport()
         scope.with_mut(|world| {
             let bridge = world.resource::<ReplicationBridgeSession>();
             assert_eq!(bridge.status().generation, 92);
-            bridge.connect_peer(ConnectionId(3)).unwrap();
+            bridge.connect_peer(connection_id(3)).unwrap();
             bridge
-                .enqueue_outbound(ConnectionId(3), b"old-session".to_vec())
+                .enqueue_outbound(connection_id(3), b"old-session".to_vec())
                 .unwrap();
         });
         assert_eq!(ffi::acacia_net_replication_set_session(0), StatusCode::Ok as u32);

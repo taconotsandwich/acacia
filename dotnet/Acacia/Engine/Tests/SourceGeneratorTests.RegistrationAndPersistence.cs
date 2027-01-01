@@ -69,12 +69,10 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void BehaviourRegistrationGenerator_EmitsCallbackMaskAtFullSixteenBitWidth()
+    public void BehaviourRegistrationGenerator_EmitsCallbackMaskAtFullWidth()
     {
         // The mask literal is emitted as text with a hex format specifier. It
-        // is sixteen bits wide, so the specifier must be :X4; a :X2 left over
-        // from the byte-wide mask would silently print only two digits for the
-        // low byte and drop bits 8..16 of anything above 0xFF.
+        // is 32 bits wide, so every mask prints all eight digits.
         const string userCode = """
             using Acacia.Engine;
 
@@ -126,19 +124,19 @@ public partial class SourceGeneratorTests
             .Single(result.GeneratedSources, s => s.HintName == "ScriptFactory.g.cs")
             .SourceText.ToString();
 
-        // All eleven callbacks set is 0x07FF - three of those bits live above
+        // All eleven callbacks set is 0x000007FF - three of those bits live above
         // the first byte, so a :X2 specifier would print "0x7FF" and a
         // byte-wide mask would lose them outright.
-        Assert.Contains(", 0x07FF)", registrationSource);
-        Assert.Contains(", 0x07FF, static () =>", registrationSource);
-        Assert.Contains("callbackMask = 0x07FF;", factorySource);
+        Assert.Contains(", 0x000007FF)", registrationSource);
+        Assert.Contains(", 0x000007FF, static () =>", registrationSource);
+        Assert.Contains("callbackMask = 0x000007FF;", factorySource);
         Assert.DoesNotContain("0x7FF)", registrationSource);
         Assert.DoesNotContain("callbackMask = 0x7FF;", factorySource);
-        Assert.Contains("out ushort callbackMask", factorySource);
+        Assert.Contains("out uint callbackMask", factorySource);
 
         // The suspend, resume and low-memory callbacks are bits 11 to 13.
-        Assert.Contains(", 0x3800)", registrationSource);
-        Assert.Contains("callbackMask = 0x3800;", factorySource);
+        Assert.Contains(", 0x00003800)", registrationSource);
+        Assert.Contains("callbackMask = 0x00003800;", factorySource);
     }
 
     [Fact]

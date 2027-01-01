@@ -1,4 +1,4 @@
-//! `#[field(formerly_named(..))]`: a renamed Rust script field reads a value
+//! `#[formerly_named(..)]`: a renamed Rust script field reads a value
 //! authored under one of its former keys, its own key wins when both are
 //! authored, and capture writes only its own key.
 
@@ -10,9 +10,11 @@ use acacia_script_rs::script::script;
 #[script]
 #[derive(Default, Clone)]
 struct Renamed {
-    #[field(formerly_named("old_level", "older_level"))]
+    #[field]
+    #[formerly_named("old_level", "older_level")]
     level: u32,
-    #[field(formerly_named("old_score"), tooltip = "Points")]
+    #[field(tooltip = "Points")]
+    #[formerly_named("old_score")]
     score: i32,
     #[field]
     title: String,

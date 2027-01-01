@@ -1,6 +1,6 @@
 use acacia_ffi_abi::{self as abi, ArgError, Len};
-use acacia_net::core::net::ConnectionId;
 use acacia_net::engine::ManagedScriptRpc;
+use acacia_net::engine::connection_id;
 use acacia_net::rpc::{MAX_SCRIPT_RPC_PAYLOAD_BYTES, RpcTarget, ScriptRpcError};
 use acacia_scripting_core::{
     FfiEntity, ScriptTypeId, StatusCode,
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
                 (0, 0) => Some(RpcTarget::All),
                 (1, 0) => Some(RpcTarget::Owner),
                 (2, 0) => Some(RpcTarget::Others),
-                (3, peer) => Some(RpcTarget::Single(ConnectionId(peer))),
+                (3, peer) => Some(RpcTarget::Single(connection_id(peer))),
                 (4, 0) => Some(RpcTarget::Observers),
                 _ => return invalid("invalid script RPC target"),
             };

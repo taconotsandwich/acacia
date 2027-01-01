@@ -62,7 +62,7 @@ public sealed partial class NetworkingIntegrationTests
         {
             StopCalls++;
             if (StopCalls == 1)
-                throw new NetException("injected stop failure", NetError.Transport);
+                throw NetException.Transport("injected stop failure");
         }
 
         public void RegisterSend(ulong typeId, ChannelKind channel) { }
@@ -142,7 +142,7 @@ public sealed partial class NetworkingIntegrationTests
             _disconnectRequests.AddLast((_nextDisconnectRequestId++, peer));
         }
 
-        internal void QueueInboundStatus(NetError error)
+        internal void QueueInboundStatus(NetStatusCode error)
         {
             _inboundStatuses.Enqueue((uint)error);
         }
@@ -157,7 +157,7 @@ public sealed partial class NetworkingIntegrationTests
             if (role == ReplicationBridgeRole.Offline)
             {
                 OfflineTransitionAttempts++;
-                if (OfflineTransitionStatus != (uint)NetError.None)
+                if (OfflineTransitionStatus != (uint)NetStatusCode.Ok)
                     return OfflineTransitionStatus;
             }
             ulong generation = Transitions.Count == 0 ? 1 : checked(Transitions[^1].Generation + 1);
@@ -187,7 +187,7 @@ public sealed partial class NetworkingIntegrationTests
             if (FailNextPeerDisconnected)
             {
                 FailNextPeerDisconnected = false;
-                return (uint)NetError.WorldUnavailable;
+                return (uint)NetStatusCode.WorldUnavailable;
             }
             DisconnectedPeers.Add(peer);
             return 0;
@@ -198,7 +198,7 @@ public sealed partial class NetworkingIntegrationTests
             if (_activeDisconnectLease.HasValue)
             {
                 lease = default;
-                return (uint)NetError.Backpressure;
+                return (uint)NetStatusCode.Backpressure;
             }
             LinkedListNode<(ulong RequestId, ulong Peer)>? node = _disconnectRequests.First;
             if (node is null)
@@ -221,7 +221,7 @@ public sealed partial class NetworkingIntegrationTests
         {
             if (!_activeDisconnectLease.HasValue || _activeDisconnectLease.Value.RequestId != requestId)
             {
-                return (uint)NetError.Conflict;
+                return (uint)NetStatusCode.Conflict;
             }
             (ulong _, ulong peer) = _activeDisconnectLease.Value;
             _activeDisconnectLease = null;
@@ -238,7 +238,7 @@ public sealed partial class NetworkingIntegrationTests
                 RequestDisconnect(peer);
                 return 0;
             }
-            if (_inboundStatuses.TryDequeue(out uint status) && status != (uint)NetError.None)
+            if (_inboundStatuses.TryDequeue(out uint status) && status != (uint)NetStatusCode.Ok)
             {
                 return status;
             }
@@ -251,7 +251,7 @@ public sealed partial class NetworkingIntegrationTests
             if (_activeLease.HasValue)
             {
                 length = -1;
-                return (uint)NetError.Backpressure;
+                return (uint)NetStatusCode.Backpressure;
             }
             length = _outbound.First?.Value.Payload.Length ?? -1;
             return 0;
@@ -262,7 +262,7 @@ public sealed partial class NetworkingIntegrationTests
             if (_activeLease.HasValue)
             {
                 lease = default;
-                return (uint)NetError.Backpressure;
+                return (uint)NetStatusCode.Backpressure;
             }
             LinkedListNode<(ulong Peer, byte[] Payload)>? node = _outbound.First;
             if (node is null)
@@ -273,7 +273,7 @@ public sealed partial class NetworkingIntegrationTests
             if (capacity < node.Value.Payload.Length)
             {
                 lease = default;
-                return (uint)NetError.Backpressure;
+                return (uint)NetStatusCode.Backpressure;
             }
 
             _outbound.RemoveFirst();
@@ -292,7 +292,7 @@ public sealed partial class NetworkingIntegrationTests
         public uint CompleteOutbound(ulong leaseId, bool accepted)
         {
             if (!_activeLease.HasValue || _activeLease.Value.LeaseId != leaseId)
-                return (uint)NetError.Conflict;
+                return (uint)NetStatusCode.Conflict;
             (ulong _, ulong peer, byte[] payload) = _activeLease.Value;
             _activeLease = null;
             Completions.Add((leaseId, accepted));
@@ -382,10 +382,10 @@ public sealed partial class NetworkingIntegrationTests
             if (FailNextDisconnect)
             {
                 FailNextDisconnect = false;
-                throw new NetException("injected backpressure", NetError.Backpressure);
+                throw new NetException("injected backpressure", new NetError.Backpressure());
             }
             if (!_connections.Remove(conn) && ReturnNotConnectedForUnknownPeer)
-                throw new NetException("peer is already disconnected", NetError.NotConnected);
+                throw new NetException("peer is already disconnected", new NetError.NotConnected());
         }
 
         public IReadOnlyCollection<ConnectionId> ConnectionsSnapshot() => _connections.ToArray();
@@ -418,7 +418,7 @@ public sealed partial class NetworkingIntegrationTests
             if (FailNextSend)
             {
                 FailNextSend = false;
-                throw new NetException("injected backpressure", NetError.Backpressure);
+                throw new NetException("injected backpressure", new NetError.Backpressure());
             }
         }
 

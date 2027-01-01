@@ -271,7 +271,7 @@ public sealed partial class WeaverTests
         var dll = BuildTier45CollectionFixtureAssembly(dictionaryValueTag: 1);
         var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("compiled value type 'System.String'", error.Message);
-        Assert.Contains("maps to tag 13", error.Message);
+        Assert.Contains("maps to tag 16", error.Message);
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier45_set_manifest_rejects_element_type_skew()
     {
-        var dll = BuildTier45CollectionFixtureAssembly(setElementTag: 13);
+        var dll = BuildTier45CollectionFixtureAssembly(setElementTag: 16);
         var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("compiled element type 'System.Int32'", error.Message);
         Assert.Contains("maps to tag 1", error.Message);

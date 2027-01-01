@@ -29,11 +29,10 @@ public static class PersistenceRegistry
         bool gameplayOwned = IsGameplayOwned<T>();
         OptionsSlot<T>.TypeId = typeId;
         SaveSlot<T>.Schema ??= schema;
-        Options.RegisterChangeRefresher<T>(typeId);
         if (gameplayOwned)
         {
             RegisterGameplayReset(ClearSlots<T>);
-            Options.TrackTypeForPlayExit<T>(typeId);
+            RegisterGameplayReset(() => Options.ClearListeners(typeId));
         }
         lock (MetadataGate)
         {
@@ -82,7 +81,8 @@ public static class PersistenceRegistry
         where T : class, new()
     {
         return OptionsSlot<T>.TypeId
-            ?? throw new InvalidOperationException(
+            ?? throw new PersistenceException(
+                PersistenceError.NotRegistered,
                 "Persistence options type is not registered. Mark it [Options] and rebuild with Acacia.SourceGenerator."
             );
     }
@@ -91,7 +91,8 @@ public static class PersistenceRegistry
         where T : class, new()
     {
         return SaveSlot<T>.Schema
-            ?? throw new InvalidOperationException(
+            ?? throw new PersistenceException(
+                PersistenceError.NotRegistered,
                 "Save type is not registered. Use it through SaveSystem.Register<T>, WriteAsync<T>, ReadAsync<T>, or "
                     + "ConfigureAutoSave<T> and rebuild with Acacia.SourceGenerator."
             );

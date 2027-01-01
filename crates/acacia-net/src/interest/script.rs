@@ -50,8 +50,18 @@ fn script_interest_tracker<'a>(
     Ok(tracker)
 }
 
-/// Authoritative per-client network interest controls.
-pub trait NetworkInterest {
+mod sealed {
+    pub trait Sealed {}
+}
+
+impl sealed::Sealed for World {}
+
+#[cfg(feature = "native-script-replication")]
+impl sealed::Sealed for acacia_script_host::ctx::ScriptCtx<'_> {}
+
+/// Authoritative per-client network interest controls. Only the engine
+/// implements them.
+pub trait NetworkInterest: sealed::Sealed {
     fn set_view(&mut self, client: ConnectionId, origin: Vec3, radius: f32) -> Result<(), NetError>;
     fn set_explicit(&mut self, client: ConnectionId) -> Result<(), NetError>;
     fn track(&mut self, entity: Entity, position: Vec3, visibility: NetworkVisibility) -> Result<(), NetError>;

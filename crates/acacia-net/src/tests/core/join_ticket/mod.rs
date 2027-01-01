@@ -5,17 +5,18 @@ const SUBJECT: [u8; 16] = [
     0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
 ];
 
+fn time(seconds: u64) -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(seconds)
+}
+
 fn key() -> JoinTicketSigningKey {
     JoinTicketSigningKey::from_bytes(0x0102_0304, &(0u8..32).collect::<Vec<_>>()).expect("key")
 }
 
-fn options(audience: &[u8]) -> JoinTicketValidationOptions {
-    JoinTicketValidationOptions {
-        audience: audience.to_vec(),
-        clock_skew: Duration::ZERO,
-        max_lifetime: Duration::from_secs(MAX_JOIN_TICKET_LIFETIME_SECONDS),
-        replay_capacity: 16,
-    }
+fn options(audience: &str) -> JoinTicketValidationOptions {
+    JoinTicketValidationOptions::new(audience)
+        .with_clock_skew(Duration::ZERO)
+        .with_replay_capacity(16)
 }
 
 fn ticket(key: &JoinTicketSigningKey, nonce_start: u8) -> Vec<u8> {
@@ -52,22 +53,47 @@ fn wire_layout_and_tag_match_the_managed_ticket() {
 
 #[test]
 fn issued_tickets_have_fresh_nonces_and_redeem_once() {
+    let subject = Uuid::from_bytes(SUBJECT);
     let issuer = JoinTicketIssuer::new(key(), " server-alpha ").unwrap();
-    let auth = JoinTicketAuthenticator::new(key(), options(b"server-alpha")).unwrap();
-    let first = issuer.issue(SUBJECT, Duration::from_secs(30), b"player-one").unwrap();
-    let second = issuer.issue(SUBJECT, Duration::from_secs(30), b"player-one").unwrap();
-    assert_ne!(first.identity().nonce, second.identity().nonce);
-    assert_eq!(auth.try_validate(first.as_bytes()).unwrap(), *first.identity());
-    assert_eq!(
-        auth.try_validate(second.create_credentials().as_join_ticket()).unwrap(),
-        *second.identity()
-    );
+    let auth = JoinTicketAuthenticator::new(key(), options("\tserver-alpha ")).unwrap();
+    assert_eq!([issuer.audience(), auth.audience()], ["server-alpha"; 2]);
+    let first = issuer.issue(subject, Duration::from_secs(30), b"player-one").unwrap();
+    let second = issuer.issue(subject, Duration::from_secs(30), b"player-one").unwrap();
+    let nonce = NONCE_OFFSET..NONCE_OFFSET + JOIN_TICKET_NONCE_BYTES;
+    assert_ne!(first.as_bytes()[nonce.clone()], second.as_bytes()[nonce]);
+
+    let identity = auth.try_validate(first.as_bytes()).unwrap();
+    assert_eq!(identity.subject, subject);
+    assert_eq!(identity.claims, b"player-one");
+    assert_eq!(identity.expires_at, first.expires_at());
+    assert_eq!(identity.issued_at + Duration::from_secs(30), identity.expires_at);
+    assert_eq!(first.subject(), subject);
+    assert_eq!(first.audience(), "server-alpha");
+    assert!(auth.try_validate(second.create_credentials().as_join_ticket()).is_ok());
     assert_eq!(
         auth.try_validate_detailed(first.as_bytes()),
         Err(JoinTicketValidationError::Replay)
     );
-    assert_eq!(first.identity().expires_at - first.identity().issued_at, 30);
     assert!(!format!("{first:?}").contains("player-one"));
+}
+
+#[test]
+fn an_exported_ticket_reads_back_as_credentials() {
+    let issuer = JoinTicketIssuer::new(key(), "server-alpha").unwrap();
+    let ticket = issuer
+        .issue(Uuid::from_bytes(SUBJECT), Duration::from_secs(30), &[0xFB, 0xFF])
+        .unwrap();
+    let text = ticket.export_base64_url();
+    assert!(
+        text.bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte)),
+        "{text}"
+    );
+    let credentials = crate::core::auth::NetworkCredentials::join_ticket_base64_url(&text).unwrap();
+    assert_eq!(credentials.as_join_ticket(), ticket.as_bytes());
+
+    let refused = crate::core::auth::NetworkCredentials::join_ticket_base64_url("s3cret*").unwrap_err();
+    assert!(!refused.to_string().contains("s3cret"), "{refused}");
 }
 
 #[test]
@@ -119,10 +145,13 @@ fn issuer_enforces_bounds_and_rounds_fractional_lifetimes_like_managed() {
             [1; 16],
         )
         .unwrap();
-    assert_eq!(ticket.identity().expires_at, NOW + 1);
-    let auth = JoinTicketAuthenticator::new(key(), options(b"server-alpha")).unwrap();
+    assert_eq!(ticket.expires_at(), time(NOW + 1));
+    let auth = JoinTicketAuthenticator::new(key(), options("server-alpha")).unwrap();
     assert_eq!(
-        auth.try_validate_at(ticket.as_bytes(), NOW).unwrap().claims.len(),
+        auth.try_validate_at_detailed(ticket.as_bytes(), NOW)
+            .unwrap()
+            .claims
+            .len(),
         MAX_JOIN_TICKET_CLAIMS_BYTES
     );
 }
@@ -131,24 +160,25 @@ fn issuer_enforces_bounds_and_rounds_fractional_lifetimes_like_managed() {
 fn validates_claims_and_fails_closed_for_mutation_expiry_and_audience() {
     let key = key();
     let ticket = ticket(&key, 0xA0);
-    let auth = JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).expect("authenticator");
-    let identity = auth.try_validate_at(&ticket, NOW).expect("valid ticket");
-    assert_eq!(identity.subject, SUBJECT);
+    let auth = JoinTicketAuthenticator::new(key.clone(), options("server-alpha")).expect("authenticator");
+    let identity = auth.try_validate_at_detailed(&ticket, NOW).expect("valid ticket");
+    assert_eq!(identity.subject, Uuid::from_bytes(SUBJECT));
+    assert_eq!([identity.issued_at, identity.expires_at], [time(NOW), time(NOW + 30)]);
     assert_eq!(identity.claims, [1, 2, 3, 4]);
 
     let mut mutated = ticket.clone();
     *mutated.last_mut().unwrap() ^= 0x80;
-    let mutation_auth = JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).unwrap();
+    let mutation_auth = JoinTicketAuthenticator::new(key.clone(), options("server-alpha")).unwrap();
     assert_eq!(
         mutation_auth.try_validate_at_detailed(&mutated, NOW),
         Err(JoinTicketValidationError::InvalidSignature)
     );
-    let expiry_auth = JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).unwrap();
+    let expiry_auth = JoinTicketAuthenticator::new(key.clone(), options("server-alpha")).unwrap();
     assert_eq!(
         expiry_auth.try_validate_at_detailed(&ticket, NOW + 31),
         Err(JoinTicketValidationError::OutsideValidityWindow)
     );
-    let audience_auth = JoinTicketAuthenticator::new(key, options(b"another-server")).unwrap();
+    let audience_auth = JoinTicketAuthenticator::new(key, options("another-server")).unwrap();
     assert_eq!(
         audience_auth.try_validate_at_detailed(&ticket, NOW),
         Err(JoinTicketValidationError::WrongAudience)
@@ -160,14 +190,17 @@ fn ticket_expiry_must_fit_the_signed_timestamp_range() {
     let key = key();
     let maximum = i64::MAX as u64;
     let issued = maximum - 1;
-    let audience = b"server-alpha";
+    let audience = "server-alpha";
     let authenticator = JoinTicketAuthenticator::new(key.clone(), options(audience)).unwrap();
-    let in_range = encode_ticket(&key, issued, maximum, [1; 16], SUBJECT, audience, &[]);
-    let out_of_range = encode_ticket(&key, issued, maximum + 1, [2; 16], SUBJECT, audience, &[]);
+    let in_range = encode_ticket(&key, issued, maximum, [1; 16], SUBJECT, audience.as_bytes(), &[]);
+    let out_of_range = encode_ticket(&key, issued, maximum + 1, [2; 16], SUBJECT, audience.as_bytes(), &[]);
 
     assert_eq!(
-        authenticator.try_validate_at(&in_range, issued).unwrap().expires_at,
-        maximum
+        authenticator
+            .try_validate_at_detailed(&in_range, issued)
+            .unwrap()
+            .expires_at,
+        time(maximum)
     );
     assert_eq!(
         authenticator.try_validate_at_detailed(&out_of_range, issued),
@@ -178,12 +211,12 @@ fn ticket_expiry_must_fit_the_signed_timestamp_range() {
 #[test]
 fn replay_cache_is_bounded_and_prunes_expired_entries() {
     let key = key();
-    let mut validation = options(b"server-alpha");
+    let mut validation = options("server-alpha");
     validation.replay_capacity = 1;
     let auth = JoinTicketAuthenticator::new(key.clone(), validation).unwrap();
     let first = ticket(&key, 0x10);
     let second = ticket(&key, 0x20);
-    assert!(auth.try_validate_at(&first, NOW).is_ok());
+    assert!(auth.try_validate_at_detailed(&first, NOW).is_ok());
     assert_eq!(
         auth.try_validate_at_detailed(&first, NOW),
         Err(JoinTicketValidationError::Replay)
@@ -194,7 +227,7 @@ fn replay_cache_is_bounded_and_prunes_expired_entries() {
     );
 
     let third = encode_ticket(&key, NOW + 31, NOW + 41, [0x30; 16], SUBJECT, b"server-alpha", &[]);
-    assert!(auth.try_validate_at(&third, NOW + 31).is_ok());
+    assert!(auth.try_validate_at_detailed(&third, NOW + 31).is_ok());
     assert_eq!(auth.replay_len(), 1);
 }
 
@@ -254,7 +287,7 @@ fn configuration_caps_and_debug_output_are_fail_closed_and_redacted() {
     assert!(format!("{key:?}").contains("<redacted>"));
     assert!(!format!("{key:?}").contains("00010203"));
 
-    let mut invalid = options(b"server-alpha");
+    let mut invalid = options("server-alpha");
     invalid.replay_capacity = MAX_JOIN_TICKET_REPLAY_CAPACITY + 1;
     assert!(matches!(
         JoinTicketAuthenticator::new_detailed(key, invalid),
@@ -277,7 +310,7 @@ fn ticket_and_field_limits_match_managed_caps() {
         b"server-alpha",
         &vec![0; MAX_JOIN_TICKET_CLAIMS_BYTES + 1],
     );
-    let auth = JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).unwrap();
+    let auth = JoinTicketAuthenticator::new(key.clone(), options("server-alpha")).unwrap();
     assert_eq!(
         auth.try_validate_at_detailed(&oversized_claims, NOW),
         Err(JoinTicketValidationError::InvalidFieldLength)
@@ -297,7 +330,7 @@ fn ticket_and_field_limits_match_managed_caps() {
         Err(JoinTicketValidationError::InvalidLifetime)
     );
 
-    let mut excessive_skew = options(b"server-alpha");
+    let mut excessive_skew = options("server-alpha");
     excessive_skew.clock_skew = Duration::from_secs(MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS + 1);
     assert!(matches!(
         JoinTicketAuthenticator::new_detailed(key, excessive_skew),
@@ -306,7 +339,7 @@ fn ticket_and_field_limits_match_managed_caps() {
 }
 
 fn config_with(clock_skew: Duration, max_lifetime: Duration) -> Result<JoinTicketAuthenticator, JoinTicketConfigError> {
-    let mut options = options(b"server-alpha");
+    let mut options = options("server-alpha");
     options.clock_skew = clock_skew;
     options.max_lifetime = max_lifetime;
     JoinTicketAuthenticator::new_detailed(key(), options)
@@ -350,7 +383,7 @@ fn fractional_max_lifetime_rounds_up_to_whole_seconds() {
     let at_limit = encode_ticket(&key, NOW, NOW + 2, [0x50; 16], SUBJECT, b"server-alpha", &[]);
     let past_limit = encode_ticket(&key, NOW, NOW + 3, [0x51; 16], SUBJECT, b"server-alpha", &[]);
     let auth = config_with(Duration::ZERO, Duration::from_millis(1500)).unwrap();
-    assert!(auth.try_validate_at(&at_limit, NOW).is_ok());
+    assert!(auth.try_validate_at_detailed(&at_limit, NOW).is_ok());
     assert_eq!(
         auth.try_validate_at_detailed(&past_limit, NOW),
         Err(JoinTicketValidationError::InvalidLifetime)
@@ -359,7 +392,7 @@ fn fractional_max_lifetime_rounds_up_to_whole_seconds() {
     let one_tick = config_with(Duration::ZERO, TICK).unwrap();
     let one_second = encode_ticket(&key, NOW, NOW + 1, [0x52; 16], SUBJECT, b"server-alpha", &[]);
     let two_seconds = encode_ticket(&key, NOW, NOW + 2, [0x53; 16], SUBJECT, b"server-alpha", &[]);
-    assert!(one_tick.try_validate_at(&one_second, NOW).is_ok());
+    assert!(one_tick.try_validate_at_detailed(&one_second, NOW).is_ok());
     assert_eq!(
         one_tick.try_validate_at_detailed(&two_seconds, NOW),
         Err(JoinTicketValidationError::InvalidLifetime)
@@ -372,7 +405,7 @@ fn fractional_clock_skew_rounds_up_to_whole_seconds() {
     let auth = config_with(Duration::from_millis(500), Duration::from_secs(60)).unwrap();
     let one_ahead = encode_ticket(&key, NOW + 1, NOW + 31, [0x60; 16], SUBJECT, b"server-alpha", &[]);
     let two_ahead = encode_ticket(&key, NOW + 2, NOW + 32, [0x61; 16], SUBJECT, b"server-alpha", &[]);
-    assert!(auth.try_validate_at(&one_ahead, NOW).is_ok());
+    assert!(auth.try_validate_at_detailed(&one_ahead, NOW).is_ok());
     assert_eq!(
         auth.try_validate_at_detailed(&two_ahead, NOW),
         Err(JoinTicketValidationError::OutsideValidityWindow)
@@ -380,7 +413,7 @@ fn fractional_clock_skew_rounds_up_to_whole_seconds() {
 
     let expired_one = encode_ticket(&key, NOW - 31, NOW - 1, [0x62; 16], SUBJECT, b"server-alpha", &[]);
     let expired_two = encode_ticket(&key, NOW - 32, NOW - 2, [0x63; 16], SUBJECT, b"server-alpha", &[]);
-    assert!(auth.try_validate_at(&expired_one, NOW).is_ok());
+    assert!(auth.try_validate_at_detailed(&expired_one, NOW).is_ok());
     assert_eq!(
         auth.try_validate_at_detailed(&expired_two, NOW),
         Err(JoinTicketValidationError::OutsideValidityWindow)

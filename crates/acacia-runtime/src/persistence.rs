@@ -132,6 +132,7 @@ pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_s
     app.world.insert_resource(save_system.clone());
     app.world.insert_resource(options);
     app.world.insert_resource(registry);
+    app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, dispatch_options_changes);
     app.add_system(acacia_ecs::Phase::LateUpdate, tick_auto_save_system);
     app.add_system(acacia_ecs::Phase::LateUpdate, flush_on_focus_loss_system);
     #[cfg(target_arch = "wasm32")]
@@ -144,6 +145,18 @@ pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_s
     app.add_shutdown_hook("persistence", flush_persistence);
     #[cfg(feature = "scripting-rs")]
     register_script_persistence_seam();
+}
+
+/// Tell the Rust handlers which options the frame before saved. Persistence
+/// installs before the script runtimes, so this runs ahead of the frame's own
+/// scripts and their saves wait for the next frame.
+fn dispatch_options_changes(world: &mut acacia_ecs::World) {
+    let options = world
+        .get_resource::<acacia_storage::Options>()
+        .map(|options| (*options).clone());
+    if let Some(options) = options {
+        options.dispatch_changes();
+    }
 }
 
 /// How long exit waits for the store to finish the save operations already
@@ -341,8 +354,8 @@ mod script_seam {
             self.options.on_changed_raw(type_id, handler)
         }
 
-        fn remove_options_changed(&self, type_id: u64, handle: OptionsChangedHandle) -> bool {
-            self.options.remove_on_changed_raw(type_id, handle)
+        fn remove_options_changed(&self, handle: OptionsChangedHandle) -> bool {
+            self.options.remove_on_changed(handle)
         }
 
         fn register_options_schema(&self, type_id: u64, schema: PersistenceTypeSchema) -> Result<(), PersistenceError> {

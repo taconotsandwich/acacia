@@ -10,20 +10,23 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 
 use super::net_status;
 
-/// Map a `NetError` to a `u32` status code and stash its `Display` text
-/// in the thread-local error buffer.
+/// Map a `NetError` to a `u32` status code, and leave in the thread-local
+/// error buffer the detail the variant carries, or the error's text when it
+/// carries none. The status names the variant, so the detail is not prefixed.
 pub(super) fn map_net_error(err: NetError) -> u32 {
-    let code = match &err {
-        NetError::IO(_) => net_status::IO,
-        NetError::Codec(_) => net_status::Codec,
-        NetError::Backpressure => net_status::Backpressure,
-        NetError::NotConnected => net_status::NotConnected,
-        NetError::Conflict => net_status::Conflict,
-        NetError::Transport(_) => net_status::Transport,
-        NetError::AuthRejected(_) => net_status::AuthRejected,
-        NetError::FrameTooLarge(_) => net_status::FrameTooLarge,
+    let text = err.to_string();
+    let (code, detail) = match err {
+        NetError::IO(detail) => (net_status::IO, detail),
+        NetError::Codec(detail) => (net_status::Codec, detail),
+        NetError::Backpressure => (net_status::Backpressure, text),
+        NetError::NotConnected => (net_status::NotConnected, text),
+        NetError::Conflict => (net_status::Conflict, text),
+        NetError::AuthRejected(detail) => (net_status::AuthRejected, detail),
+        NetError::FrameTooLarge(_) => (net_status::FrameTooLarge, text),
+        NetError::Transport(detail) => (net_status::Transport, detail),
+        _ => (net_status::Transport, text),
     };
-    set_last_error(&format!("{err}"));
+    set_last_error(&detail);
     code
 }
 
@@ -169,3 +172,7 @@ pub(super) fn flush_net_events_to_engine_queue() -> Result<(), u32> {
         });
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tests/support/mod.rs"]
+mod tests;

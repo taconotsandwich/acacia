@@ -35,7 +35,7 @@ public sealed partial class NetworkingIntegrationTests
             new byte[] { 255, 255, 255, 255, 255, 255, 255, 255, 255, 1, 2, 8, 9, 2, 1, 254, 255, 255, 255, 15 },
             writer.ToArray()
         );
-        var script = new RpcGameplayFixture();
+        var script = new RpcGameplayFixture { Entity = new Entity(7) };
         ((IGeneratedScriptMethods)script).InvokeScriptMethod(
             XxHash3.HashUtf8("Game.Player::Apply"),
             RpcArguments(writer.ToArray())
@@ -47,6 +47,7 @@ public sealed partial class NetworkingIntegrationTests
         Assert.Equal(
             new RpcContext(
                 new ConnectionId(ulong.MaxValue),
+                new Entity(7),
                 ulong.MaxValue - 1,
                 ulong.MaxValue - 2,
                 uint.MaxValue,

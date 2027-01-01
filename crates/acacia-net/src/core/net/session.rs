@@ -39,31 +39,68 @@ impl NetSession {
         }
     }
 
-    /// Start a client endpoint and begin connecting to `addr`.
-    pub fn start_client(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
-        let _admission = managed_play_start_admission()?;
-        self.start_client_inner(addr, None)
-    }
-
-    /// Start a client atomically with a restartable transport configuration.
-    /// This is the preferred QUIC path because TLS trust and server name are
-    /// attached to the same start command as the destination address.
-    pub fn start_client_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<ConnectionId, NetError> {
-        let _admission = managed_play_start_admission()?;
-        self.start_client_inner(addr, Some(transport))
-    }
-
-    /// Resolve the host of `options.endpoint` and start a client with the
-    /// first address it has. Resolving a name blocks on the system resolver.
+    /// Resolve the host of `options.endpoint` and begin connecting to the first
+    /// address it has. Resolving a name blocks on the system resolver.
+    ///
+    /// The returned id names the connection of this start, which
+    /// `NetEvent::Connected` reports once the server accepts it.
     #[cfg(feature = "quic")]
-    pub fn start_client_with_options(
+    pub fn start_client(
         &self,
         options: crate::core::transport::client::NetworkClientOptions,
     ) -> Result<ConnectionId, NetError> {
-        self.start_client_with(
+        self.start_client_at(
             options.peer_address()?,
-            TransportConfig::quic_client_authenticated(options.quic_trust, options.credentials),
+            Some(TransportConfig::quic_client_authenticated(
+                options.quic_trust,
+                options.credentials,
+            )),
         )
+    }
+
+    /// Start a dedicated server on the listeners of `options`. Returns once
+    /// every listener is bound, or with the error of the one that did not bind.
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    pub fn start_server(
+        &self,
+        options: crate::core::transport::listeners::NetworkServerOptions,
+    ) -> Result<(), NetError> {
+        self.start_listeners(SessionRole::Server, options)
+    }
+
+    /// Start a listen host on the listeners of `options`, as
+    /// [`Self::start_server`] does.
+    ///
+    /// The local participant is represented by the gameplay layer rather
+    /// than a self-connection through the transport.
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    pub fn start_host(&self, options: crate::core::transport::listeners::NetworkServerOptions) -> Result<(), NetError> {
+        self.start_listeners(SessionRole::Host, options)
+    }
+
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    fn start_listeners(
+        &self,
+        role: SessionRole,
+        options: crate::core::transport::listeners::NetworkServerOptions,
+    ) -> Result<(), NetError> {
+        self.start_authority_at_and_wait(
+            role,
+            options.primary_address(),
+            Some(TransportConfig::listeners(options)),
+            crate::engine::LISTENER_BIND_TIMEOUT,
+        )
+    }
+
+    /// Start a client of `addr` over `transport`, or over the plugin's own
+    /// transport without one.
+    pub(crate) fn start_client_at(
+        &self,
+        addr: SocketAddr,
+        transport: Option<TransportConfig>,
+    ) -> Result<ConnectionId, NetError> {
+        let _admission = managed_play_start_admission()?;
+        self.start_client_inner(addr, transport)
     }
 
     fn start_client_inner(
@@ -84,23 +121,19 @@ impl NetSession {
         Ok(conn)
     }
 
-    /// Start an authoritative dedicated-server endpoint bound to `addr`.
-    pub fn start_server(&self, addr: SocketAddr) -> Result<(), NetError> {
+    /// Start a server or host endpoint bound to `addr` over `transport`, or
+    /// over the plugin's own transport without one. Returns before the bind,
+    /// whose failure surfaces as `NetEvent::Error`.
+    pub(crate) fn start_authority_at(
+        &self,
+        role: SessionRole,
+        addr: SocketAddr,
+        transport: Option<TransportConfig>,
+    ) -> Result<(), NetError> {
         let _admission = managed_play_start_admission()?;
-        self.start_server_inner(addr, None)
-    }
-
-    /// Start a dedicated server atomically with its restartable transport
-    /// configuration. QUIC servers must use this or preconfigure
-    /// [`crate::NetPlugin`] with an explicit identity.
-    pub fn start_server_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<(), NetError> {
-        let _admission = managed_play_start_admission()?;
-        self.start_server_inner(addr, Some(transport))
-    }
-
-    fn start_server_inner(&self, addr: SocketAddr, transport: Option<TransportConfig>) -> Result<(), NetError> {
+        debug_assert!(matches!(role, SessionRole::Server | SessionRole::Host));
         self.runtime
-            .start_with_transport(SessionRole::Server, addr, transport.map(Into::into))?;
+            .start_with_transport(role, addr, transport.map(Into::into))?;
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.connections.clear();
         state.pending_dials.clear();
@@ -109,81 +142,9 @@ impl NetSession {
         Ok(())
     }
 
-    /// Start an authoritative server and wait only for the local endpoint to
-    /// bind. Peer activity remains asynchronous. This is the authority FFI
-    /// contract; regular Rust gameplay code can continue using
-    /// [`Self::start_server`] when it does not need a receipt.
-    pub fn start_server_and_wait(&self, addr: SocketAddr, timeout: Duration) -> Result<(), NetError> {
-        self.start_authority_and_wait(SessionRole::Server, addr, None, timeout)
-    }
-
-    /// Explicit-transport variant of [`Self::start_server_and_wait`].
-    pub fn start_server_with_and_wait(
-        &self,
-        addr: SocketAddr,
-        transport: TransportConfig,
-        timeout: Duration,
-    ) -> Result<(), NetError> {
-        self.start_authority_and_wait(SessionRole::Server, addr, Some(transport), timeout)
-    }
-
-    /// Start an authoritative listen-host endpoint bound to `addr`.
-    ///
-    /// The local participant is represented by the gameplay layer rather
-    /// than a self-connection through the transport.
-    pub fn start_host(&self, addr: SocketAddr) -> Result<(), NetError> {
-        let _admission = managed_play_start_admission()?;
-        self.start_host_inner(addr, None)
-    }
-
-    /// Start a listen host atomically with its restartable transport
-    /// configuration.
-    pub fn start_host_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<(), NetError> {
-        let _admission = managed_play_start_admission()?;
-        self.start_host_inner(addr, Some(transport))
-    }
-
-    fn start_host_inner(&self, addr: SocketAddr, transport: Option<TransportConfig>) -> Result<(), NetError> {
-        self.runtime
-            .start_with_transport(SessionRole::Host, addr, transport.map(Into::into))?;
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        state.connections.clear();
-        state.pending_dials.clear();
-        drop(state);
-        self.started();
-        Ok(())
-    }
-
-    /// Explicit-transport host start that acknowledges the local bind before
-    /// returning. No transport self-connection is created.
-    pub fn start_host_with_and_wait(
-        &self,
-        addr: SocketAddr,
-        transport: TransportConfig,
-        timeout: Duration,
-    ) -> Result<(), NetError> {
-        self.start_authority_and_wait(SessionRole::Host, addr, Some(transport), timeout)
-    }
-
-    #[cfg(any(feature = "quic", feature = "websocket"))]
-    pub fn start_server_with_options(
-        &self,
-        options: crate::core::transport::listeners::NetworkServerOptions,
-        timeout: Duration,
-    ) -> Result<(), NetError> {
-        self.start_server_with_and_wait(options.primary_address(), TransportConfig::listeners(options), timeout)
-    }
-
-    #[cfg(any(feature = "quic", feature = "websocket"))]
-    pub fn start_host_with_options(
-        &self,
-        options: crate::core::transport::listeners::NetworkServerOptions,
-        timeout: Duration,
-    ) -> Result<(), NetError> {
-        self.start_host_with_and_wait(options.primary_address(), TransportConfig::listeners(options), timeout)
-    }
-
-    fn start_authority_and_wait(
+    /// [`Self::start_authority_at`] that waits at most `timeout` for the local
+    /// endpoint to bind. Peer activity stays asynchronous.
+    pub(crate) fn start_authority_at_and_wait(
         &self,
         role: SessionRole,
         addr: SocketAddr,
@@ -309,7 +270,7 @@ impl NetSession {
 
     /// Server-issued identity for this client in the authority's connection-id
     /// namespace. This intentionally differs from the endpoint-local handle
-    /// returned by [`Self::start_client`] / [`Self::connect`]. It becomes
+    /// returned by [`Self::start_client`]. It becomes
     /// available after the reliable assignment control frame arrives and is
     /// cleared on disconnect, stop, and restart.
     pub fn authoritative_client_id(&self) -> Option<ConnectionId> {
@@ -327,18 +288,6 @@ impl NetSession {
         self.runtime.connection_record(conn)?.client_data
     }
 
-    /// Start listening on `addr`. Returns immediately; readiness surfaces
-    /// as `NetEvent::Error` (failed) or implicitly via subsequent
-    /// `Connected` events.
-    pub fn listen(&self, addr: SocketAddr) -> Result<(), NetError> {
-        self.start_server(addr)
-    }
-
-    /// Start listening with an explicit transport configuration.
-    pub fn listen_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<(), NetError> {
-        self.start_server_with(addr, transport)
-    }
-
     /// Initiate a connection to `addr`. Returns a `ConnectionId` immediately
     /// (the actual handshake completes asynchronously and surfaces as
     /// `NetEvent::Connected`).
@@ -348,7 +297,7 @@ impl NetSession {
     /// `Disconnected` / `Error` event observed for the connection), this
     /// returns the previously-issued `ConnectionId`. This prevents
     /// reconnect loops from accumulating parallel dials.
-    pub fn connect(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
+    pub(crate) fn connect(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
         let _admission = managed_play_start_admission()?;
         let status = self.status();
         if status.state == SessionState::Stopping {
@@ -375,18 +324,6 @@ impl NetSession {
         Ok(conn)
     }
 
-    /// Start a stopped client session with explicit transport configuration.
-    /// Transport security cannot be changed on an already-active endpoint.
-    pub fn connect_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<ConnectionId, NetError> {
-        let _admission = managed_play_start_admission()?;
-        if self.status().state != SessionState::Stopped {
-            return Err(NetError::Transport(
-                "cannot change transport configuration while a network session is active".into(),
-            ));
-        }
-        self.start_client_inner(addr, Some(transport))
-    }
-
     /// Close a connection. `NetEvent::Disconnected` follows.
     pub fn disconnect(&self, conn: ConnectionId) -> Result<(), NetError> {
         self.runtime.send(NetCommand::Disconnect(conn))
@@ -410,7 +347,7 @@ impl NetSession {
     /// Returns `Result` so the caller can distinguish "cancel
     /// posted" from "command queue closed". The dedup-map entry is
     /// always dropped first regardless of queue state.
-    pub fn cancel_connect(&self, conn: ConnectionId) -> Result<(), NetError> {
+    pub(crate) fn cancel_connect(&self, conn: ConnectionId) -> Result<(), NetError> {
         // Drop the dedup-map entry first so a subsequent `connect(addr)`
         // issues a fresh dial rather than returning the cancelled id.
         self.clear_pending_dial_for(conn);

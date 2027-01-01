@@ -13,16 +13,6 @@ namespace Acacia.Engine.Networking;
 
 public sealed partial class NetSession
 {
-    private static DisconnectReason DecodeDisconnect(byte raw) =>
-        raw switch
-        {
-            0 => DisconnectReason.ClosedByPeer, // LocalClose
-            1 => DisconnectReason.ClosedByPeer, // RemoteClose
-            2 => DisconnectReason.Lost,
-            3 => DisconnectReason.AuthRejected,
-            _ => DisconnectReason.Error,
-        };
-
     private void SendBytesToServer(ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
         ConnectionId target;
@@ -39,8 +29,9 @@ public sealed partial class NetSession
         }
         if (!target.IsValid)
         {
-            throw new InvalidOperationException(
-                $"Network.Send(SendTarget.Server) failed: no active server connection."
+            throw new NetException(
+                "Network.Send(SendTarget.Server) failed: no active server connection.",
+                new NetError.NotConnected()
             );
         }
         SendBytesUnit(target, typeId, channel, payload, len);
@@ -67,10 +58,7 @@ public sealed partial class NetSession
     private void QueueLocalDelivery(ulong typeId, ReadOnlySpan<byte> payload)
     {
         if (payload.Length > MaxLocalDeliveryBytes)
-            throw new NetException(
-                "Local network payload exceeds the application payload limit.",
-                NetError.FrameTooLarge
-            );
+            throw NetException.FrameTooLarge("Local network payload", payload.Length);
 
         byte[] owned = payload.ToArray();
         lock (_localDeliveryLock)
@@ -80,7 +68,7 @@ public sealed partial class NetSession
                 || owned.Length > MaxLocalDeliveryBytes - _localDeliveryBytes
             )
             {
-                throw new NetException("Host-local network delivery queue is full.", NetError.Backpressure);
+                throw new NetException("Host-local network delivery queue is full.", new NetError.Backpressure());
             }
             _localDeliveries.Enqueue(new LocalIncoming(typeId, owned));
             _localDeliveryBytes += owned.Length;
@@ -138,7 +126,7 @@ public sealed partial class NetSession
                 if (existing != channel)
                     throw new NetException(
                         "Network message type is already registered with a different channel.",
-                        NetError.Conflict
+                        new NetError.Conflict()
                     );
                 return;
             }
@@ -280,7 +268,7 @@ public sealed partial class NetSession
 
         _replicationDeactivationPending = true;
         uint status = _replicationBridge!.SetSession(ReplicationBridgeRole.Offline);
-        if (abandonIfWorldUnavailable && status == (uint)NetError.WorldUnavailable)
+        if (abandonIfWorldUnavailable && status == (uint)NetStatusCode.WorldUnavailable)
         {
             NetStatus.ConsumeAndIgnoreLastError();
             _replicationRole = ReplicationBridgeRole.Offline;
@@ -334,9 +322,9 @@ public sealed partial class NetSession
     private uint PushReplicationInbound(ConnectionId peer, ReadOnlySpan<byte> payload)
     {
         if (!DrivesReplicationBridge || _replicationRole == ReplicationBridgeRole.Offline)
-            return (uint)NetError.NotConnected;
+            return (uint)NetStatusCode.NotConnected;
         if (!peer.IsValid)
-            return (uint)NetError.NotConnected;
+            return (uint)NetStatusCode.NotConnected;
         return _replicationBridge!.PushInbound(peer.Raw, payload);
     }
 
@@ -358,9 +346,9 @@ public sealed partial class NetSession
             PendingReplicationInbound pending = _pendingReplicationInbound;
             _pendingReplicationInbound = null;
             ArrayPool<byte>.Shared.Return(pending.Payload);
-            if (pendingStatus != (uint)NetError.None && pendingStatus != (uint)NetError.NotConnected)
+            if (pendingStatus != (uint)NetStatusCode.Ok && pendingStatus != (uint)NetStatusCode.NotConnected)
             {
-                NetStatus.ThrowIfError(pendingStatus, "acacia_net_replication_push_inbound");
+                NetStatus.ThrowIfError(pendingStatus, "acacia_net_replication_push_inbound", pending.Length);
             }
         }
 
@@ -387,13 +375,13 @@ public sealed partial class NetSession
                 return;
             }
             ArrayPool<byte>.Shared.Return(payload);
-            if (status != (uint)NetError.None && status != (uint)NetError.NotConnected)
-                NetStatus.ThrowIfError(status, "acacia_net_replication_push_inbound");
+            if (status != (uint)NetStatusCode.Ok && status != (uint)NetStatusCode.NotConnected)
+                NetStatus.ThrowIfError(status, "acacia_net_replication_push_inbound", length);
         }
     }
 
     private static bool IsReplicationIngressBackpressure(uint status) =>
-        status == (uint)NetError.Backpressure || status == (uint)NetError.WorldUnavailable;
+        status == (uint)NetStatusCode.Backpressure || status == (uint)NetStatusCode.WorldUnavailable;
 
     private void ClearPendingReplicationInbound()
     {
@@ -461,8 +449,8 @@ public sealed partial class NetSession
                     throw;
                 }
 
-                CompleteReplicationOutbound(lease.LeaseId, sendStatus == (uint)NetError.None);
-                if (sendStatus != (uint)NetError.None)
+                CompleteReplicationOutbound(lease.LeaseId, sendStatus == (uint)NetStatusCode.Ok);
+                if (sendStatus != (uint)NetStatusCode.Ok)
                     return;
             }
             finally
@@ -491,12 +479,12 @@ public sealed partial class NetSession
             {
                 _backend.Disconnect(new ConnectionId(lease.Peer));
             }
-            catch (NetException exception) when (exception.Error == NetError.NotConnected)
+            catch (NetException exception) when (exception.Error is NetError.NotConnected)
             {
                 CompleteReplicationDisconnect(lease.RequestId, accepted: true);
                 continue;
             }
-            catch (NetException exception) when (exception.Error == NetError.Backpressure)
+            catch (NetException exception) when (exception.Error is NetError.Backpressure)
             {
                 CompleteReplicationDisconnect(lease.RequestId, accepted: false);
                 return;
@@ -527,7 +515,7 @@ public sealed partial class NetSession
     {
         ThrowIfDisposed();
         if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
-            return (uint)NetError.NotConnected;
+            return (uint)NetStatusCode.NotConnected;
         using (admission)
         {
             try
@@ -537,11 +525,11 @@ public sealed partial class NetSession
                     QueueLocalDelivery(typeId, payload);
                 else
                     _backend.SendBytes(targetClient, typeId, channel, payload);
-                return (uint)NetError.None;
+                return (uint)NetStatusCode.Ok;
             }
             catch (NetException ex)
             {
-                return (uint)ex.Error;
+                return (uint)ex.Error.Status;
             }
         }
     }

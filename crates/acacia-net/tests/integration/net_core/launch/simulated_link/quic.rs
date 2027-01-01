@@ -7,13 +7,10 @@ fn a_quic_round_trip_takes_the_latency_of_its_client_twice() {
     let identity = QuicLocalDevelopmentIdentity::generate("localhost").unwrap();
     let mut server = peer(NetPlugin::new().same_thread(), LaunchValues::default());
     let endpoint = {
-        let listener = NetworkListener::quic(addr(0), identity.server_identity());
+        let listener = NetworkListener::quic("127.0.0.1", 0, identity.server_identity()).unwrap();
         let session = server.0.world.resource::<NetSession>();
         session
-            .start_server_with_options(
-                NetworkServerOptions::new(vec![listener], authenticator()).unwrap(),
-                START_TIMEOUT,
-            )
+            .start_server(NetworkServerOptions::new(vec![listener], authenticator()).unwrap())
             .expect("the server starts");
         session.bound_endpoints().remove(0)
     };
@@ -26,11 +23,9 @@ fn a_quic_round_trip_takes_the_latency_of_its_client_twice() {
         .0
         .world
         .resource::<NetSession>()
-        .start_client_with_options(NetworkClientOptions {
-            endpoint,
-            quic_trust: identity.client_trust(),
-            credentials: ticket().create_credentials(),
-        })
+        .start_client(
+            NetworkClientOptions::quic(endpoint, identity.client_trust(), ticket().create_credentials()).unwrap(),
+        )
         .expect("the client starts");
 
     let took = round_trip(&mut server, &mut client, conn);

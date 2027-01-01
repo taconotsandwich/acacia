@@ -27,7 +27,7 @@ const FIELD_EVIDENCE_MAGIC: u32 = 0x4143_4630;
 #[cfg(not(target_arch = "wasm32"))]
 const TARGET_FILE: &str = "field_boundary_probe_target.txt";
 #[cfg(not(target_arch = "wasm32"))]
-const CALLBACK_BITS: [u16; 8] = [1, 2, 4, 8, 16, 32, 64, 128];
+const CALLBACK_BITS: [u32; 8] = [1, 2, 4, 8, 16, 32, 64, 128];
 
 #[cfg(not(target_arch = "wasm32"))]
 struct PlaySessionGuard {
@@ -663,7 +663,7 @@ struct RegistrationRow {
     type_id: u64,
     name: String,
     layout_fingerprint: u64,
-    callback_mask: u16,
+    callback_mask: u32,
     execution_order: i32,
     required_components: Vec<u64>,
     lifecycle: Vec<LifecycleRow>,
@@ -672,7 +672,7 @@ struct RegistrationRow {
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct LifecycleRow {
-    callback_bit: u16,
+    callback_bit: u32,
     access_mode: u8,
     reads: Vec<[u64; 2]>,
     writes: Vec<[u64; 2]>,
@@ -707,7 +707,7 @@ struct StoreEntryProjection {
     entity_generation: u32,
     script_type_id: u64,
     gc_handle: u64,
-    callback_mask: u16,
+    callback_mask: u32,
     enabled: bool,
     started: u8,
     lifecycle_active: bool,

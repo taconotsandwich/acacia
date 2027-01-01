@@ -137,3 +137,32 @@ fn losing_focus_with_nothing_queued_writes_nothing() {
     assert_eq!(save_system.flush(Duration::ZERO), Ok(()));
     assert!(written.lock().unwrap().is_empty());
 }
+
+#[test]
+fn an_options_handler_runs_in_the_frame_after_the_save() {
+    let save_system = SaveSystem::new(SlowBackend::default(), 2);
+    let mut app = App::new();
+    install_persistence_resources(&mut app, save_system.clone());
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let (hears, frames) = (heard.clone(), Arc::new(Mutex::new(0)));
+    let now = frames.clone();
+    save_system.options().on_changed_raw(
+        7,
+        Arc::new(move |bytes| hears.lock().unwrap().push((*now.lock().unwrap(), bytes.to_vec()))),
+    );
+    let options = save_system.options();
+    let frame = frames.clone();
+    app.add_system(acacia_ecs::Phase::Update, move || {
+        if *frame.lock().unwrap() == 1 {
+            drop(options.save_raw(7, vec![1]).unwrap());
+        }
+    });
+
+    for number in 1..=3 {
+        *frames.lock().unwrap() = number;
+        app.update();
+        assert_eq!(heard.lock().unwrap().len(), usize::from(number > 1));
+    }
+
+    assert_eq!(*heard.lock().unwrap(), vec![(2, vec![1])]);
+}

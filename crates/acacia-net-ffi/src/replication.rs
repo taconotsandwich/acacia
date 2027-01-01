@@ -1,6 +1,6 @@
 use acacia_ffi_abi::{self as abi, ArgError, Out};
-use acacia_net::core::net::{ConnectionId, SessionRole};
-use acacia_net::engine;
+use acacia_net::core::net::SessionRole;
+use acacia_net::engine::{self, connection_id, connection_id_raw};
 
 use super::support::{
     bad_arg, map_replication_bridge_error, push_replication_bridge_inbound, status_invalid, status_ok,
@@ -40,10 +40,10 @@ pub extern "C" fn acacia_net_replication_peer_connected(peer: u64, local_client:
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || match with_replication_bridge(|bridge| {
             bridge
-                .bind_local_client((local_client != 0).then_some(ConnectionId(local_client)))
+                .bind_local_client((local_client != 0).then_some(connection_id(local_client)))
                 .map_err(map_replication_bridge_error)?;
             bridge
-                .connect_peer(ConnectionId(peer))
+                .connect_peer(connection_id(peer))
                 .map(|_| ())
                 .map_err(map_replication_bridge_error)
         }) {
@@ -59,7 +59,7 @@ pub extern "C" fn acacia_net_replication_peer_disconnected(peer: u64) -> u32 {
     acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || match with_replication_bridge(|bridge| {
-            bridge.disconnect_peer(ConnectionId(peer));
+            bridge.disconnect_peer(connection_id(peer));
             Ok(())
         }) {
             Ok(()) => status_ok(),
@@ -88,7 +88,7 @@ pub extern "C" fn acacia_net_replication_disconnect_lease(
                     let record = lease.map_or(FfiReplicationBridgeDisconnectLease::default(), |lease| {
                         FfiReplicationBridgeDisconnectLease {
                             request_id: lease.id,
-                            peer: lease.peer.0,
+                            peer: connection_id_raw(lease.peer),
                         }
                     });
                     out_lease.write(record);
@@ -146,8 +146,9 @@ pub unsafe extern "C" fn acacia_net_replication_push_inbound(
                 Ok(payload) => payload,
                 Err(err) => return bad_arg("payload_ptr", err),
             };
-            match with_replication_bridge(|bridge| push_replication_bridge_inbound(bridge, ConnectionId(peer), payload))
-            {
+            match with_replication_bridge(|bridge| {
+                push_replication_bridge_inbound(bridge, connection_id(peer), payload)
+            }) {
                 Ok(()) => status_ok(),
                 Err(code) => code,
             }
@@ -216,7 +217,7 @@ pub unsafe extern "C" fn acacia_net_replication_outbound_lease(
                     let record = lease.map_or(FfiReplicationBridgeLease::default(), |lease| {
                         FfiReplicationBridgeLease {
                             lease_id: lease.id,
-                            peer: lease.peer.0,
+                            peer: connection_id_raw(lease.peer),
                             payload_len: i32::try_from(lease.payload_len).expect("bridge payload length exceeds i32"),
                             _reserved: 0,
                         }

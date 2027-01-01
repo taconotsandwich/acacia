@@ -85,10 +85,11 @@ namespace Acacia.SourceGenerator
         );
 
         internal static bool HasPostcardCodec(Compilation compilation) =>
-            compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardWriter")?.ContainingAssembly.Name
+            compilation.GetTypeByMetadataName("Acacia.Engine.CompilerServices.PostcardWriter")?.ContainingAssembly.Name
                 == "Acacia.Engine"
-            && compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardReader")?.ContainingAssembly.Name
-                == "Acacia.Engine";
+            && compilation
+                .GetTypeByMetadataName("Acacia.Engine.CompilerServices.PostcardReader")
+                ?.ContainingAssembly.Name == "Acacia.Engine";
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {

@@ -305,11 +305,11 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend
         return ScriptOwnerCache.For(
             new ScriptOwnerKey(
                 ScriptOwnerKind.Reference,
-                attachment.EntityBits,
-                attachment.TypeId,
-                attachment.LayoutId,
-                attachment.TableOwnerId,
-                attachment.ReferenceId
+                attachment.Entity.Bits,
+                attachment.TypeId.Value,
+                attachment.LayoutId.Value,
+                attachment.TableOwnerId.Value,
+                attachment.ReferenceId.Value
             )
         );
     }

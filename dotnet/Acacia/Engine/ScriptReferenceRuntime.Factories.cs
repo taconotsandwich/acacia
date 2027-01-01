@@ -165,13 +165,13 @@ public static partial class ScriptReferenceRuntime
             );
         }
         if (
-            reference.AcaciaReferenceTypeId != entry.TypeId
-            || reference.AcaciaReferenceLayoutId != entry.LayoutFingerprint
+            reference.AcaciaReferenceTypeId.Value != entry.TypeId
+            || reference.AcaciaReferenceLayoutId.Value != entry.LayoutFingerprint
         )
         {
             throw new InvalidOperationException(
                 $"Reference factory for '{entry.CanonicalTypeName}' returned woven identity "
-                    + $"0x{reference.AcaciaReferenceTypeId:X16}/0x{reference.AcaciaReferenceLayoutId:X16}, "
+                    + $"0x{reference.AcaciaReferenceTypeId.Value:X16}/0x{reference.AcaciaReferenceLayoutId.Value:X16}, "
                     + $"but registration requires 0x{entry.TypeId:X16}/0x{entry.LayoutFingerprint:X16}."
             );
         }
@@ -241,24 +241,27 @@ public static partial class ScriptReferenceRuntime
         ulong expectedPreviousReferenceId = BinaryPrimitives.ReadUInt64LittleEndian(
             cache.ReadFixedBytes(fieldId, offset, sizeof(ulong))
         );
-        var writer = new ScriptReferenceMutationWriter(attachment.EntityBits, attachment.TableOwnerId);
+        var writer = new ScriptReferenceMutationWriter(attachment.Entity.Bits, attachment.TableOwnerId.Value);
         writer.AddReferencePatch(fieldId, storageName, offset, expectedPreviousReferenceId, value);
         _ = SubmitCapturedMutation(source, writer.Finish());
     }
 
     private static ScriptOwnerKey ReferenceOwner(IAcaciaReferenceObject source, ReferenceAttachment attachment)
     {
-        if (source.AcaciaReferenceTypeId != attachment.TypeId || source.AcaciaReferenceLayoutId != attachment.LayoutId)
+        if (
+            source.AcaciaReferenceTypeId.Value != attachment.TypeId.Value
+            || source.AcaciaReferenceLayoutId.Value != attachment.LayoutId.Value
+        )
         {
             throw new InvalidOperationException("Reference object woven identity does not match its attachment.");
         }
         return new ScriptOwnerKey(
             ScriptOwnerKind.Reference,
-            attachment.EntityBits,
-            attachment.TypeId,
-            attachment.LayoutId,
-            attachment.TableOwnerId,
-            attachment.ReferenceId
+            attachment.Entity.Bits,
+            attachment.TypeId.Value,
+            attachment.LayoutId.Value,
+            attachment.TableOwnerId.Value,
+            attachment.ReferenceId.Value
         );
     }
 

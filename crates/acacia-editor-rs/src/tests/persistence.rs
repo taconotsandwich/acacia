@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use acacia_core::engine::{options_changed_handle, save_slot_info};
 use acacia_core::{
     OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema, RawAutoSaveConfig,
     SaveDocument, SavePayload, SaveSlotInfo, SaveStorageStatus, SaveTask,
@@ -12,7 +13,7 @@ use acacia_tree::TreeObject;
 use crate::{OptionsProjectSettings, OptionsSection, SaveBrowser, SaveBrowserEntry};
 
 #[options]
-#[serializable(name = "EditorTest.AudioOptions", rename_all = "camelCase")]
+#[serializable(name = "EditorTest.AudioOptions")]
 #[derive(Clone, Debug, PartialEq)]
 struct EditorAudioOptions {
     master_volume: f32,
@@ -94,20 +95,13 @@ impl PersistenceStore for MockHandle {
     }
 
     fn list_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
-        Ok(mock_store()
+        mock_store()
             .lock()
             .unwrap()
             .slots
             .iter()
-            .map(|(name, doc)| SaveSlotInfo {
-                name: name.clone(),
-                data_version: doc.data_version,
-                timestamp: doc.timestamp_unix_seconds,
-                playtime_seconds: None,
-                thumbnail: doc.thumbnail.clone(),
-                custom_metadata: doc.metadata.clone(),
-            })
-            .collect())
+            .map(|(name, doc)| save_slot_info(name.clone(), doc.clone()))
+            .collect()
     }
 
     fn get_storage_status(&self) -> SaveStorageStatus {
@@ -148,10 +142,10 @@ impl PersistenceStore for MockHandle {
     }
 
     fn on_options_changed(&self, _: u64, _: RawOptionsChangedHandler) -> OptionsChangedHandle {
-        OptionsChangedHandle::new(1)
+        options_changed_handle(1)
     }
 
-    fn remove_options_changed(&self, _: u64, _: OptionsChangedHandle) -> bool {
+    fn remove_options_changed(&self, _: OptionsChangedHandle) -> bool {
         false
     }
 
@@ -197,7 +191,7 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
             EditorAudioOptions::SIMPLE_NAME,
             Some(EditorAudioOptions::TYPE_ID),
             vec![
-                PersistenceFieldSchema::new("masterVolume", "f32"),
+                PersistenceFieldSchema::new("master_volume", "f32"),
                 PersistenceFieldSchema::new("quality", "String"),
             ],
         );
@@ -263,9 +257,10 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
         assert!(!entries[1].has_metadata);
         assert_eq!(entries[0], SaveBrowserEntry::new(entries[0].slot.clone(), true));
 
-        let inspected = finished(SaveBrowser::inspect_async::<CampaignSave>(&saves, "slot_0").unwrap()).unwrap();
-        assert!(inspected.exists);
-        assert_eq!(inspected.data, Some(save0));
+        let inspected = finished(SaveBrowser::inspect_async::<CampaignSave>(&saves, "slot_0").unwrap())
+            .unwrap()
+            .expect("a save");
+        assert_eq!(inspected.data, save0);
 
         finished(SaveBrowser::delete_slot_async(&saves, "slot_0").unwrap()).unwrap();
         let remaining = finished(SaveBrowser::list_slots_async(&saves).unwrap()).unwrap();

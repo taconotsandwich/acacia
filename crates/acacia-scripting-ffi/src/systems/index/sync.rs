@@ -119,7 +119,7 @@ impl ScriptDispatchIndex {
         if self.observed_type_revision == type_map.dispatch_revision() {
             return;
         }
-        let metadata: HashMap<ScriptTypeId, (i32, u32, u16)> = type_map
+        let metadata: HashMap<ScriptTypeId, (i32, u32, u32)> = type_map
             .iter_script_types()
             .enumerate()
             .map(|(registration_index, &script_type_id)| {

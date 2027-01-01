@@ -81,7 +81,7 @@ public sealed partial class WeaverTests
             Assert.Equal(tail, BitConverter.ToInt32(fixedBlob, tailOffset));
 
             var attached = (Acacia.Engine.IAcaciaReferenceObject)instance;
-            attached.BindAcaciaReference(1, 2, 3, 4, 5);
+            attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             Assert.Equal(
                 Activator.CreateInstance(type.GetGenericArguments()[0]),
@@ -103,7 +103,7 @@ public sealed partial class WeaverTests
                         )!
                     .GetValue(instance)
             );
-            attached.InvalidateAcaciaReference(1, 2, 3, 4, 5);
+            attached.InvalidateOneToFive();
         }
     }
 
@@ -244,7 +244,7 @@ public sealed partial class WeaverTests
             Assert.Contains("BaseTitle", payloads.Keys);
 
             var attached = (Acacia.Engine.IAcaciaReferenceObject)root;
-            attached.BindAcaciaReference(1, 2, 3, 4, 5);
+            attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             Type inheritedBase = typeA.BaseType!;
             Assert.Equal(
@@ -272,7 +272,7 @@ public sealed partial class WeaverTests
                     )!
                     .GetValue(root)
             );
-            attached.InvalidateAcaciaReference(1, 2, 3, 4, 5);
+            attached.InvalidateOneToFive();
 
             Type concreteBase = runtimeAssembly.GetType(
                 "Acacia.Weaver.TestFixtures.ConcreteInheritedReferenceBase",
@@ -574,7 +574,7 @@ public sealed partial class WeaverTests
             Assert.Equal(2UL, BitConverter.ToUInt64(payloads["ByKey"], 3 * sizeof(int)));
 
             Acacia.Engine.IAcaciaReferenceObject attached = (Acacia.Engine.IAcaciaReferenceObject)root;
-            attached.BindAcaciaReference(1, 2, 3, 4, 5);
+            attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             foreach (string memberName in new[] { "Links", "Items", "Unique", "Named", "ByKey" })
             {
@@ -589,7 +589,7 @@ public sealed partial class WeaverTests
                         .GetValue(root)
                 );
             }
-            attached.InvalidateAcaciaReference(1, 2, 3, 4, 5);
+            attached.InvalidateOneToFive();
             System.Reflection.TargetInvocationException collectedLength =
                 Assert.Throws<System.Reflection.TargetInvocationException>(() =>
                     referenceType.GetMethod("LinkCount")!.Invoke(root, null)

@@ -33,7 +33,7 @@ pub(crate) struct IndexedScript {
     pub(crate) attachment_identity: u64,
     pub(crate) gc_handle: u64,
     pub(crate) entity_bits: u64,
-    pub(crate) callback_mask: u16,
+    pub(crate) callback_mask: u32,
     pub(crate) enabled: u8,
     pub(crate) started: u8,
     pub(crate) script_type_id: u64,

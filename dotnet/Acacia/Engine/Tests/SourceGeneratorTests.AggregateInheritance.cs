@@ -316,7 +316,7 @@ public partial class SourceGeneratorTests
         );
         JsonElement[] layout = field.GetProperty(layoutName).EnumerateArray().ToArray();
         Assert.Equal(new[] { "X", "Label" }, layout.Select(leaf => leaf.GetProperty("path").GetString()));
-        Assert.Equal(new[] { 1, 13 }, layout.Select(leaf => leaf.GetProperty("tag").GetInt32()));
+        Assert.Equal(new[] { 1, 16 }, layout.Select(leaf => leaf.GetProperty("tag").GetInt32()));
     }
 
     private static string[] JsonStrings(JsonElement owner, string propertyName) =>

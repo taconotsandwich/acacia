@@ -1,8 +1,8 @@
 use std::{
-    collections::BTreeMap,
     fs,
     io::{self, Write as _},
     path::{Path, PathBuf},
+    time::UNIX_EPOCH,
 };
 
 use acacia::script::{script, serializable, SaveMetadata, ScriptCtx, Start, Update};
@@ -101,19 +101,13 @@ impl Update for SaveProbe {
         let mut slots = None;
         let outcome = match op {
             "save" => {
-                let mut custom = BTreeMap::new();
+                let mut metadata = SaveMetadata::default();
                 if let Some(map) = command["metadata"].as_object() {
                     for (key, value) in map {
-                        custom.insert(
-                            key.clone(),
-                            value.as_str().expect("metadata values must be strings").to_string(),
-                        );
+                        let value = value.as_str().expect("metadata values must be strings");
+                        metadata = metadata.with_custom(key, value);
                     }
                 }
-                let metadata = SaveMetadata {
-                    custom,
-                    ..Default::default()
-                };
                 match cx.save_system().write(&slot, &mut self.live, Some(&metadata)) {
                     Ok(()) => {
                         let listed = cx.save_system().list_slots().expect("list saves after save");
@@ -124,7 +118,11 @@ impl Update for SaveProbe {
                                     json!({
                                         "name": entry.name,
                                         "data_version": entry.data_version,
-                                        "timestamp_unix_seconds": entry.timestamp,
+                                        "timestamp_unix_seconds": entry
+                                            .timestamp
+                                            .duration_since(UNIX_EPOCH)
+                                            .expect("a save written after 1970")
+                                            .as_secs(),
                                         "metadata": entry.custom_metadata,
                                     })
                                 })
@@ -136,11 +134,11 @@ impl Update for SaveProbe {
                 }
             }
             "load" => match cx.save_system().read::<SaveState>(&slot) {
-                Ok(result) if result.exists => {
-                    self.live = result.data.expect("existing save payload");
+                Ok(Some(save)) => {
+                    self.live = save.data;
                     "loaded".to_string()
                 }
-                Ok(_) => "empty".to_string(),
+                Ok(None) => "empty".to_string(),
                 Err(err) => format!("error: {err}"),
             },
             "snapshot" => "snapshot".to_string(),

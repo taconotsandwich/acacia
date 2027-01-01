@@ -14,7 +14,7 @@ impl ScriptDispatchIndex {
             .map(|&position| &self.entries[position].script)
     }
 
-    pub(crate) fn tick_phase(&self, mask_bit: u16) -> impl Iterator<Item = &IndexedScript> {
+    pub(crate) fn tick_phase(&self, mask_bit: u32) -> impl Iterator<Item = &IndexedScript> {
         debug_assert!(!self.order_dirty && !self.phase_indexes_dirty);
         let positions = match mask_bit {
             CallbackMask::CB_FIXED => &self.fixed_entries,
@@ -30,7 +30,7 @@ impl ScriptDispatchIndex {
     /// ordered list instead of paying for a standing position list per bit the
     /// way the per-frame tick phases do. Reads no phase index, so it needs only
     /// the ordering to be settled.
-    pub(crate) fn signal_phase(&self, mask_bit: u16) -> impl Iterator<Item = &IndexedScript> {
+    pub(crate) fn signal_phase(&self, mask_bit: u32) -> impl Iterator<Item = &IndexedScript> {
         debug_assert!(!self.order_dirty);
         self.entries
             .iter()

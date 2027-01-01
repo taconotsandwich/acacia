@@ -139,14 +139,14 @@ public static class ServerHttp
     public static HttpRoute MapWorldPost<TRequest>(string pattern, Func<TRequest, HttpContext, HttpResult> handler) =>
         Default.MapWorldPost(pattern, handler);
 
-    public static void Start(HttpServerOptions? options = null) => Default.Start(options);
+    /// <summary>Starts the server on the host and port of <paramref name="options"/>.</summary>
+    public static void Start(HttpServerOptions options) => Default.Start(options);
 
     public static void Stop() => Default.Stop();
 
-    public static ValueTask StartAsync(
-        HttpServerOptions? options = null,
-        CancellationToken cancellationToken = default
-    ) => Default.StartAsync(options, cancellationToken);
+    /// <summary>Starts the server on the host and port of <paramref name="options"/>.</summary>
+    public static ValueTask StartAsync(HttpServerOptions options, CancellationToken cancellationToken = default) =>
+        Default.StartAsync(options, cancellationToken);
 
     public static ValueTask StopAsync(CancellationToken cancellationToken = default) =>
         Default.StopAsync(cancellationToken);

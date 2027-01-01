@@ -50,10 +50,12 @@ public sealed partial class NetworkingIntegrationTests
         nativeClient.OnMessage<Pong>((_, message) => nativeReplies.Enqueue(message.Seq));
         browserClient.OnMessage<Pong>((_, message) => browserReplies.Enqueue(message.Seq));
         server.StartServer(
-            NetworkServerOptions.Listen(
-                NewAuthenticator(),
-                NetworkListener.Quic(port, identity.ServerIdentity, "127.0.0.1"),
-                NetworkListener.WebSocket(port)
+            new NetworkServerOptions(
+                [
+                    NetworkListener.Quic("127.0.0.1", port, identity.ServerIdentity),
+                    NetworkListener.WebSocket("127.0.0.1", port, "/", WebSocketServerSecurity.LocalDevelopment()),
+                ],
+                NewAuthenticator()
             )
         );
         nativeClient.StartClient(
@@ -106,17 +108,24 @@ public sealed partial class NetworkingIntegrationTests
         using var server = new NativeNetworkHarness();
         Assert.Throws<NetException>(() =>
             server.StartServer(
-                NetworkServerOptions.Listen(
-                    NewAuthenticator(),
-                    NetworkListener.WebSocket(first),
-                    NetworkListener.WebSocket(second)
+                new NetworkServerOptions(
+                    [
+                        NetworkListener.WebSocket("127.0.0.1", first, "/", WebSocketServerSecurity.LocalDevelopment()),
+                        NetworkListener.WebSocket("127.0.0.1", second, "/", WebSocketServerSecurity.LocalDevelopment()),
+                    ],
+                    NewAuthenticator()
                 )
             )
         );
         Assert.False(server.IsServer);
         using (var released = new TcpListener(IPAddress.Loopback, first))
             released.Start();
-        server.StartServer(NetworkServerOptions.WebSocket(first, NewAuthenticator()));
+        server.StartServer(
+            new NetworkServerOptions(
+                [NetworkListener.WebSocket("127.0.0.1", first, "/", WebSocketServerSecurity.LocalDevelopment())],
+                NewAuthenticator()
+            )
+        );
         Assert.True(server.IsServer);
     }
 
@@ -137,11 +146,18 @@ public sealed partial class NetworkingIntegrationTests
         }
         using var identity = QuicLocalDevelopmentIdentity.Generate();
         using var server = new NativeNetworkHarness();
-        NetworkServerOptions options = NetworkServerOptions.Listen(
-            NewAuthenticator(),
-            NetworkListener.WebSocket(first, path: "/a,b\tc"),
-            NetworkListener.Quic(first, identity.ServerIdentity, "127.0.0.1"),
-            NetworkListener.WebSocket(second, security: WebSocketServerSecurity.Tls(identity.ServerIdentity))
+        NetworkServerOptions options = new NetworkServerOptions(
+            [
+                NetworkListener.WebSocket("127.0.0.1", first, "/a,b\tc", WebSocketServerSecurity.LocalDevelopment()),
+                NetworkListener.Quic("127.0.0.1", first, identity.ServerIdentity),
+                NetworkListener.WebSocket(
+                    "127.0.0.1",
+                    second,
+                    "/",
+                    WebSocketServerSecurity.Tls(identity.ServerIdentity)
+                ),
+            ],
+            NewAuthenticator()
         );
         Assert.Empty(server.Invoke(session => session.BoundEndpoints));
 

@@ -5,7 +5,11 @@ use acacia_net::TransportConfig;
 use acacia_net::core::transport::listeners::{MAX_SERVER_LISTENERS, NetworkListener};
 #[cfg(feature = "websocket")]
 use acacia_net::core::transport::websocket::WebSocketServerSecurity;
+#[cfg(feature = "quic")]
+use acacia_net::engine::quic_listener;
 use acacia_net::engine::server_options_with_auth;
+#[cfg(feature = "websocket")]
+use acacia_net::engine::websocket_listener;
 
 use super::authority::start_authority;
 use super::support::{bad_arg, reject_managed_play_service_start, status_invalid};
@@ -118,7 +122,7 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<(SocketAddr, Net
                 unsafe { (certificates(options)?, bytes(&options.private_key, 64 * 1024)?) };
             let identity = acacia_net::NetworkServerIdentity::from_der(certificates, private_key)
                 .map_err(|error| status_invalid(&error.to_string()))?;
-            Ok(NetworkListener::quic(address, identity))
+            Ok(quic_listener(address, identity))
         }
         #[cfg(feature = "websocket")]
         2 => {
@@ -150,7 +154,7 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<(SocketAddr, Net
                 // contract makes point to its positive length of readable, unmutated bytes.
                 .map(|origin| unsafe { text(origin, 2048) })
                 .collect::<Result<Vec<_>, _>>()?;
-            NetworkListener::websocket(address, path, security)
+            websocket_listener(address, path, security)
                 .and_then(|listener| listener.with_allowed_origins(origins))
                 .map_err(|error| status_invalid(&error.to_string()))
         }

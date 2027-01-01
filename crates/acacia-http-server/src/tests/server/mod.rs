@@ -25,7 +25,7 @@ fn app_with_server(launch: bool) -> (App, HttpServer) {
 
 fn start(server: &HttpServer) -> SocketAddr {
     server
-        .start(HttpServerOptions::localhost(0))
+        .start(HttpServerOptions::new((std::net::Ipv4Addr::LOCALHOST, 0).into()))
         .expect("the server starts")
         .bound_addr
 }

@@ -259,7 +259,7 @@ public sealed partial class ScriptHarness
 
     private void Signal(string callbackInterface, string operation)
     {
-        if (!LifecycleCallbackContract.TryGetCallbackBit(callbackInterface, out ushort bit))
+        if (!LifecycleCallbackContract.TryGetCallbackBit(callbackInterface, out uint bit))
             throw new InvalidOperationException($"`{callbackInterface}` is not a lifecycle callback.");
         Finish(NativeMethods.acacia_script_harness_application_signal(Handle, bit), operation);
     }

@@ -1,5 +1,6 @@
 use super::*;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::engine::NetSessionEngine as _;
 use acacia_net::engine::{loopback_transport, send_raw};
 use acacia_net::replication::{network_input_ack, set_network_owner};
 use acacia_net::{NetPlugin, NetSession};
@@ -43,14 +44,14 @@ pub(super) fn pair() -> (Fixture, Fixture, ConnectionId, ConnectionId) {
         .app
         .world
         .resource::<NetSession>()
-        .start_server(address(7101))
+        .start_authority_at(SessionRole::Server, address(7101), None)
         .unwrap();
     server.app.update();
     client
         .app
         .world
         .resource::<NetSession>()
-        .start_client(address(7101))
+        .start_client_at(address(7101), None)
         .unwrap();
     tick(&mut server, &mut client);
     let peer = server.app.world.resource::<NetSession>().connections()[0];
@@ -124,7 +125,7 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
         .app
         .world
         .resource::<NetSession>()
-        .start_client(address(7101))
+        .start_client_at(address(7101), None)
         .unwrap();
     tick(&mut server, &mut client);
     let next_peer = server.app.world.resource::<NetSession>().connections()[0];

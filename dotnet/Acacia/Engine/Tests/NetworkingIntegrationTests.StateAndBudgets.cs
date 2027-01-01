@@ -264,7 +264,7 @@ public sealed partial class NetworkingIntegrationTests
                     ChannelKind.ReliableOrdered,
                     payload
                 );
-                Assert.Equal((uint)NetError.None, status);
+                Assert.Equal((uint)NetStatusCode.Ok, status);
                 sent = true;
             }
             await Task.Delay(10, TestContext.Current.CancellationToken);
@@ -296,7 +296,7 @@ public sealed partial class NetworkingIntegrationTests
                 new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes + 1]
             )
         );
-        Assert.Equal(NetError.FrameTooLarge, error.Error);
+        Assert.IsType<NetError.FrameTooLarge>(error.Error);
     }
 
     [Fact]
@@ -321,10 +321,10 @@ public sealed partial class NetworkingIntegrationTests
                 ManagedNetWire.Encode(11, channel, new byte[] { 1 })
             );
 
-            Assert.Equal(NetError.Conflict, sendRegistration.Error);
-            Assert.Equal(NetError.Conflict, receiveRegistration.Error);
-            Assert.Equal(NetError.Conflict, send.Error);
-            Assert.Equal(NetError.Conflict, encode.Error);
+            Assert.Equal(new NetError.Conflict(), sendRegistration.Error);
+            Assert.Equal(new NetError.Conflict(), receiveRegistration.Error);
+            Assert.Equal(new NetError.Conflict(), send.Error);
+            Assert.Equal(new NetError.Conflict(), encode.Error);
         }
 
         byte[] malformed = ManagedNetWire.Encode(11, ChannelKind.ReliableOrdered, new byte[] { 1 });
@@ -392,12 +392,6 @@ public sealed partial class NetworkingIntegrationTests
     [Fact]
     public void ManagedWebSocketTransport_DefaultFactoriesAllowOnlyLoopbackPlaintext()
     {
-        NetworkServerOptions localServer = NetworkServerOptions.WebSocket(7777, NewAuthenticator());
-        NetworkServerOptions remoteServer = NetworkServerOptions.WebSocket(
-            7777,
-            NewAuthenticator(),
-            host: "game.example.test"
-        );
         NetworkClientOptions localClient = NetworkClientOptions.WebSocket(
             NetworkEndpoint.WebSocket("localhost", 7777),
             NewCredentials()
@@ -411,12 +405,10 @@ public sealed partial class NetworkingIntegrationTests
             NewCredentials()
         );
 
-        Assert.Equal(0u, localServer.Listeners[0].WebSocketSecurity!.Mode);
         Assert.Equal(
             NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
             localClient.CredentialTransportPolicy
         );
-        Assert.Equal(0u, remoteServer.Listeners[0].WebSocketSecurity!.Mode);
         Assert.Equal(NetworkCredentialTransportPolicy.RequireEncryption, remoteClient.CredentialTransportPolicy);
         Assert.Equal(NetworkCredentialTransportPolicy.RequireEncryption, encryptedClient.CredentialTransportPolicy);
     }

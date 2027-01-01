@@ -64,10 +64,10 @@ pub const DYNAMIC_TAG_VECTOR3: u8 = 9;
 pub const DYNAMIC_TAG_VECTOR4: u8 = 10;
 pub const DYNAMIC_TAG_QUATERNION: u8 = 11;
 pub const DYNAMIC_TAG_U8: u8 = 12;
-pub const DYNAMIC_TAG_STRING: u8 = 13;
-pub const DYNAMIC_TAG_I8: u8 = 14;
-pub const DYNAMIC_TAG_U16: u8 = 15;
-pub const DYNAMIC_TAG_CHAR: u8 = 16;
+pub const DYNAMIC_TAG_I8: u8 = 13;
+pub const DYNAMIC_TAG_U16: u8 = 14;
+pub const DYNAMIC_TAG_CHAR: u8 = 15;
+pub const DYNAMIC_TAG_STRING: u8 = 16;
 
 pub const FIELD_TAG_ASSET_REF: u8 = 17;
 

@@ -4,6 +4,7 @@
 // NetWriter and NetReader expose the postcard primitives those methods need;
 // the generated code reaches them through Write and Read below.
 
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Networking;
@@ -13,16 +14,10 @@ public ref struct NetWriter
 {
     private PostcardWriter _writer;
 
-    private NetWriter(PostcardWriter writer) => _writer = writer;
+    internal NetWriter(PostcardWriter writer) => _writer = writer;
 
-    /// <summary>Writes <paramref name="value"/> with its own codec. Generated code calls this.</summary>
-    public static void Write<T>(ref PostcardWriter writer, T value)
-        where T : struct, INetSerializable
-    {
-        var net = new NetWriter(writer);
-        value.Write(ref net);
-        writer = net._writer;
-    }
+    /// <summary>The postcard codec behind this one, at its place in the payload.</summary>
+    internal readonly PostcardWriter Postcard => _writer;
 
     public void WriteBool(bool value) => _writer.WriteBool(value);
 

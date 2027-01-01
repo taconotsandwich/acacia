@@ -1,6 +1,8 @@
 //! What a session listens on, and the launch values it publishes.
 
 use super::*;
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
 use acacia_net::engine::{loopback_transport, session_status};
 
 #[cfg(feature = "quic")]
@@ -69,7 +71,7 @@ fn a_host_is_bound_until_it_is_told_to_stop() {
 
     app.world
         .resource::<NetSession>()
-        .start_host_with_options(options(LISTENER), START_TIMEOUT)
+        .start_host(options(LISTENER))
         .expect("the host starts");
     assert_eq!(session(&app).len(), 1);
 
@@ -112,7 +114,10 @@ fn an_in_memory_server_publishes_nothing() {
             .same_thread(),
     );
     app.add_resource(LaunchValues::default());
-    app.world.resource::<NetSession>().start_server(addr(6500)).unwrap();
+    app.world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(6500), None)
+        .unwrap();
 
     app.update();
 

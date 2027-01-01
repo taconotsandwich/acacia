@@ -108,11 +108,12 @@ impl SaveBrowser {
         }))
     }
 
-    /// Asynchronously read and decode the save slot named `slot` as `T`.
+    /// Asynchronously read and decode the save slot named `slot` as `T`, or
+    /// `None` when the slot is empty.
     pub fn inspect_async<T: TreeObject + Send + 'static>(
         save_system: &SaveSystem,
         slot: &str,
-    ) -> Result<SaveTask<SaveReadResult<T>>, PersistenceError> {
+    ) -> Result<SaveTask<Option<SaveReadResult<T>>>, PersistenceError> {
         save_system.read_async::<T>(slot)
     }
 

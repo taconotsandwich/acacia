@@ -283,7 +283,7 @@ pub(super) fn reset_capture() {
     CLOCK_SETS.lock().unwrap_or_else(|error| error.into_inner()).clear();
 }
 
-pub(super) fn register_type(world: &mut World, type_id: u64, order: i32, callbacks: &[u16], declared: bool) {
+pub(super) fn register_type(world: &mut World, type_id: u64, order: i32, callbacks: &[u32], declared: bool) {
     let type_id = ScriptTypeId::from_raw_unchecked(type_id);
     world.resource_mut::<ScriptTypeMap>().register(
         type_id,

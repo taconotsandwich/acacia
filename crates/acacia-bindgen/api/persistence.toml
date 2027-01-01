@@ -27,7 +27,13 @@ params = [
     { name = "capacity", type = "u32" },
     { name = "out_count", type = "*mut u32", web_single_value = true },
 ]
-doc = "Drain options type ids changed by Rust since the last poll."
+doc = "Drain the ids of the options types saved since the last poll."
+
+[[functions]]
+name = "acacia_persistence_last_error"
+returns = "u8"
+params = []
+doc = "The PersistenceError variant the message in this thread's error buffer was reported for, or 255 when a persistence error did not leave it."
 
 [[functions]]
 name = "acacia_save_write"

@@ -1,4 +1,7 @@
 use super::*;
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
 use crate::core::auth::NetworkCredentials;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
@@ -22,7 +25,7 @@ impl JoinTicketIssueError {
 #[derive(Clone, Debug)]
 pub struct JoinTicketIssuer {
     key: JoinTicketSigningKey,
-    audience: Vec<u8>,
+    audience: String,
 }
 
 impl JoinTicketIssuer {
@@ -34,22 +37,25 @@ impl JoinTicketIssuer {
         key: JoinTicketSigningKey,
         audience: impl AsRef<str>,
     ) -> Result<Self, JoinTicketConfigError> {
-        let audience = audience.as_ref().trim().as_bytes().to_vec();
-        JoinTicketValidationOptions::new(audience.clone()).validate()?;
-        Ok(Self { key, audience })
+        Ok(Self {
+            key,
+            audience: checked_audience(audience.as_ref())?,
+        })
     }
 
-    pub fn audience(&self) -> &[u8] {
+    pub fn audience(&self) -> &str {
         &self.audience
     }
 
+    /// A ticket that admits `subject` once, from now until `lifetime` has
+    /// passed, and hands the server `claims`.
     pub fn issue(
         &self,
-        subject: [u8; JOIN_TICKET_SUBJECT_BYTES],
+        subject: Uuid,
         lifetime: Duration,
         claims: &[u8],
     ) -> Result<IssuedJoinTicket, crate::core::error::NetError> {
-        self.issue_detailed(subject, lifetime, claims)
+        self.issue_detailed(subject.into_bytes(), lifetime, claims)
             .map_err(JoinTicketIssueError::into_net_error)
     }
 
@@ -63,7 +69,7 @@ impl JoinTicketIssuer {
             .duration_since(UNIX_EPOCH)
             .map_err(|_| JoinTicketIssueError::InvalidSystemClock)?
             .as_secs();
-        self.issue_at(subject, lifetime, claims, now, uuid::Uuid::new_v4().into_bytes())
+        self.issue_at(subject, lifetime, claims, now, Uuid::new_v4().into_bytes())
     }
 
     pub(super) fn issue_at(
@@ -87,44 +93,63 @@ impl JoinTicketIssuer {
         let expires_at = issued_at
             .checked_add(seconds)
             .ok_or(JoinTicketIssueError::InvalidSystemClock)?;
-        let bytes = encode_ticket(&self.key, issued_at, expires_at, nonce, subject, &self.audience, claims);
+        let expires = unix_time(expires_at).ok_or(JoinTicketIssueError::InvalidSystemClock)?;
+        let audience = self.audience.as_bytes();
+        let bytes = encode_ticket(&self.key, issued_at, expires_at, nonce, subject, audience, claims);
         Ok(IssuedJoinTicket {
             bytes: Zeroizing::new(bytes),
-            identity: JoinTicketIdentity {
-                nonce,
-                subject,
-                issued_at,
-                expires_at,
-                claims: claims.to_vec(),
-            },
+            subject: Uuid::from_bytes(subject),
+            audience: self.audience.clone(),
+            expires_at: expires,
         })
     }
 }
 
+/// A ticket for one client. Its bytes admit whoever presents them first, so
+/// they leave it only as credentials or as text to send to that client.
 #[derive(Clone)]
 pub struct IssuedJoinTicket {
     bytes: Zeroizing<Vec<u8>>,
-    identity: JoinTicketIdentity,
+    subject: Uuid,
+    audience: String,
+    expires_at: SystemTime,
 }
 
 impl IssuedJoinTicket {
-    pub fn as_bytes(&self) -> &[u8] {
+    #[cfg(test)]
+    pub(crate) fn as_bytes(&self) -> &[u8] {
         &self.bytes
     }
 
-    pub fn identity(&self) -> &JoinTicketIdentity {
-        &self.identity
+    pub fn subject(&self) -> Uuid {
+        self.subject
+    }
+
+    pub fn audience(&self) -> &str {
+        &self.audience
+    }
+
+    pub fn expires_at(&self) -> SystemTime {
+        self.expires_at
     }
 
     pub fn create_credentials(&self) -> NetworkCredentials {
         NetworkCredentials::join_ticket(self.bytes.to_vec()).expect("issued ticket has validated lengths")
+    }
+
+    /// The ticket in base64url without padding, which
+    /// [`NetworkCredentials::join_ticket_base64_url`] reads.
+    pub fn export_base64_url(&self) -> String {
+        URL_SAFE_NO_PAD.encode(self.bytes.as_slice())
     }
 }
 
 impl std::fmt::Debug for IssuedJoinTicket {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("IssuedJoinTicket")
-            .field("expires_at", &self.identity.expires_at)
+            .field("subject", &self.subject)
+            .field("audience", &self.audience)
+            .field("expires_at", &self.expires_at)
             .field("bytes", &"<redacted>")
             .finish()
     }

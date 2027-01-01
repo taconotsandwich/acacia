@@ -42,7 +42,7 @@ public sealed partial class NetworkingIntegrationTests
             host.Send(new Ping { Seq = uint.MaxValue }, SendTarget.Server)
         );
 
-        Assert.Equal(NetError.Backpressure, error.Error);
+        Assert.Equal(new NetError.Backpressure(), error.Error);
         Assert.Equal(NetSession.MaxLocalDeliveryCount, host.PendingLocalDeliveryCount);
     }
 
@@ -75,12 +75,17 @@ public sealed partial class NetworkingIntegrationTests
                     kind: 2,
                     conn: new ConnectionId((ulong)(i + 1)),
                     hasConn: true,
-                    reason: DisconnectReason.Error
+                    reason: new DisconnectReason.LocalClose()
                 )
             );
         }
         Assert.False(
-            backend.TryQueueEvent(kind: 2, conn: new ConnectionId(9999), hasConn: true, reason: DisconnectReason.Error)
+            backend.TryQueueEvent(
+                kind: 2,
+                conn: new ConnectionId(9999),
+                hasConn: true,
+                reason: new DisconnectReason.LocalClose()
+            )
         );
 
         Assert.Equal(ManagedWebSocketNetBackend.MaxInboxMessageCount, backend.PendingInboxMessageCount);
@@ -128,8 +133,7 @@ public sealed partial class NetworkingIntegrationTests
                 kind: 2,
                 conn: new ConnectionId(7),
                 hasConn: true,
-                reason: DisconnectReason.Error,
-                detail: detail
+                reason: new DisconnectReason.Lost(detail)
             )
         );
 
@@ -369,7 +373,7 @@ public sealed partial class NetworkingIntegrationTests
         backend.QueueConnected(9);
         session.Tick();
 
-        bridge.QueueInboundStatus(NetError.Backpressure);
+        bridge.QueueInboundStatus(NetStatusCode.Backpressure);
         backend.QueueInbound(bridge.MessageTypeId, 9, [1]);
         backend.QueueInbound(bridge.MessageTypeId, 9, [2]);
         session.Tick();

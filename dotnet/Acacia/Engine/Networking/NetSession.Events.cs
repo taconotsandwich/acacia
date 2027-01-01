@@ -117,7 +117,7 @@ public sealed partial class NetSession
                 NotifyReplicationPeerDisconnected(client);
                 if (upstreamDisconnected)
                     StopBackendAfterClientTerminalEvent();
-                RaiseClientDisconnected(client, DecodeDisconnect(ev.DisconnectReason));
+                RaiseClientDisconnected(client, DisconnectReason.FromCode(ev.DisconnectReason, ev.Detail));
                 break;
             }
             case NetLifecycleEventKind.Error:
@@ -125,7 +125,7 @@ public sealed partial class NetSession
                 var client = ev.HasConnection ? ev.Connection : ConnectionId.None;
                 SetLastErrorDetail(ev.Detail, ev.DetailTruncated);
                 ResetClientRoleAfterError(client);
-                RaiseConnectionError(client, NetError.Transport);
+                RaiseConnectionError(client, new NetError.Transport(ev.Detail));
                 break;
             }
         }
@@ -188,7 +188,7 @@ public sealed partial class NetSession
 
         string detail = $"Engine network event queue dropped {newlyDropped} oldest lifecycle event(s).";
         SetLastErrorDetail(detail, truncated: false);
-        RaiseConnectionError(ConnectionId.None, NetError.Backpressure);
+        RaiseConnectionError(ConnectionId.None, new NetError.Backpressure());
     }
 
     private void ObserveManagedBackendStatus()
@@ -209,7 +209,7 @@ public sealed partial class NetSession
             $"Managed WebSocket event queue dropped {newlyDropped} newest lifecycle event(s); connection state was "
             + "reconciled.";
         SetLastErrorDetail(detail, truncated: false);
-        RaiseConnectionError(ConnectionId.None, NetError.Backpressure);
+        RaiseConnectionError(ConnectionId.None, new NetError.Backpressure());
     }
 
     private void ReconcileConnections(IReadOnlyCollection<ConnectionId> connections)
@@ -291,12 +291,10 @@ public sealed partial class NetSession
 
     private void FailClientIdentityPublication(ConnectionId client)
     {
-        SetLastErrorDetail(
-            "Authenticated client connection lost its authoritative identity before publication.",
-            truncated: false
-        );
+        const string Detail = "Authenticated client connection lost its authoritative identity before publication.";
+        SetLastErrorDetail(Detail, truncated: false);
         ResetClientRoleAfterError(client);
-        RaiseConnectionError(client, NetError.Transport);
+        RaiseConnectionError(client, new NetError.Transport(Detail));
     }
 
     private void SetLastErrorDetail(string detail, bool truncated)

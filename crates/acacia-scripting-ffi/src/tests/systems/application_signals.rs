@@ -14,12 +14,12 @@ use crate::ScriptingPlugin;
 use super::fixtures::*;
 use super::*;
 
-const QUIT: u16 = CallbackMask::CB_APPLICATION_QUIT;
-const GAINED: u16 = CallbackMask::CB_APPLICATION_FOCUS_GAINED;
-const LOST: u16 = CallbackMask::CB_APPLICATION_FOCUS_LOST;
-const SUSPENDED: u16 = CallbackMask::CB_APPLICATION_SUSPENDED;
-const RESUMED: u16 = CallbackMask::CB_APPLICATION_RESUMED;
-const LOW_MEMORY: u16 = CallbackMask::CB_LOW_MEMORY;
+const QUIT: u32 = CallbackMask::CB_APPLICATION_QUIT;
+const GAINED: u32 = CallbackMask::CB_APPLICATION_FOCUS_GAINED;
+const LOST: u32 = CallbackMask::CB_APPLICATION_FOCUS_LOST;
+const SUSPENDED: u32 = CallbackMask::CB_APPLICATION_SUSPENDED;
+const RESUMED: u32 = CallbackMask::CB_APPLICATION_RESUMED;
+const LOW_MEMORY: u32 = CallbackMask::CB_LOW_MEMORY;
 
 /// Register one script type and attach one instance of it.
 fn add_signal_script(
@@ -27,7 +27,7 @@ fn add_signal_script(
     entity: Entity,
     script_type_id: ScriptTypeId,
     gc_handle: u64,
-    mask_bits: u16,
+    mask_bits: u32,
     started: bool,
     enabled: bool,
 ) {

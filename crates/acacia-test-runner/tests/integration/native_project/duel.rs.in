@@ -1,10 +1,11 @@
 use std::{sync::Arc, time::Duration};
 
 use acacia::app::LaunchValues;
+use acacia::mathematics::Uuid;
 use acacia::networking::{
     ChannelKind, ConnectionId, JoinTicketAuthenticator, JoinTicketIssuer, JoinTicketSigningKey,
     JoinTicketValidationOptions, NetInbox, NetMessage, NetSession, NetworkClientOptions,
-    NetworkCredentials, NetworkServerOptions, Sender,
+    NetworkServerOptions, Sender,
 };
 use acacia::script::{script, ScriptCtx, Start, Update};
 
@@ -63,11 +64,9 @@ impl Start for Duel {
     fn start(&mut self, cx: &mut ScriptCtx) {
         let values = cx.resource::<LaunchValues>().expect("launch values");
         if values.get("net.listen").is_some() {
-            let authenticator = JoinTicketAuthenticator::new(
-                key(),
-                JoinTicketValidationOptions::new(AUDIENCE.as_bytes().to_vec()),
-            )
-            .expect("ticket authenticator");
+            let authenticator =
+                JoinTicketAuthenticator::new(key(), JoinTicketValidationOptions::new(AUDIENCE))
+                    .expect("ticket authenticator");
             let options =
                 NetworkServerOptions::from_launch(&values, authenticator).expect("server options");
             let session = cx.resource::<NetSession>().expect("networking package");
@@ -78,7 +77,7 @@ impl Start for Duel {
                 .open_sender(ChannelKind::ReliableOrdered)
                 .expect("welcome sender");
             session
-                .start_server_with_options(options, Duration::from_secs(5))
+                .start_server(options)
                 .expect("server start");
             self.server = Some(Server {
                 joins: Arc::new(joins),
@@ -91,12 +90,10 @@ impl Start for Duel {
             subject[..4].copy_from_slice(&number.to_le_bytes());
             let ticket = JoinTicketIssuer::new(key(), AUDIENCE)
                 .expect("ticket issuer")
-                .issue(subject, Duration::from_secs(60), &number.to_le_bytes())
+                .issue(Uuid::from_bytes(subject), Duration::from_secs(60), &number.to_le_bytes())
                 .expect("join ticket");
-            let credentials = NetworkCredentials::join_ticket(ticket.as_bytes().to_vec())
-                .expect("join ticket credentials");
-            let options =
-                NetworkClientOptions::from_launch(&values, credentials).expect("server address");
+            let options = NetworkClientOptions::from_launch(&values, ticket.create_credentials())
+                .expect("server address");
             let session = cx.resource::<NetSession>().expect("networking package");
             let welcomes = session
                 .open_recv(ChannelKind::ReliableOrdered)
@@ -105,7 +102,7 @@ impl Start for Duel {
                 .open_sender(ChannelKind::ReliableOrdered)
                 .expect("join sender");
             let connection = session
-                .start_client_with_options(options)
+                .start_client(options)
                 .expect("client start");
             self.client = Some(Client {
                 welcomes: Arc::new(welcomes),

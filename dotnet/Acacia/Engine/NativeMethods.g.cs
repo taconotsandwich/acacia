@@ -41689,7 +41689,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
-    /// <summary>Drain options type ids changed by Rust since the last poll.</summary>
+    /// <summary>Drain the ids of the options types saved since the last poll.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_poll_changes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_options_poll_changes_native(IntPtr out_type_ids, uint capacity, IntPtr out_count);
@@ -41708,6 +41708,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_options_poll_changes", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
+    /// <summary>The PersistenceError variant the message in this thread's error buffer was reported for, or 255 when a persistence error did not leave it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_persistence_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_persistence_last_error_native();
+
+    internal static byte acacia_persistence_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_persistence_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_persistence_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_persistence_last_error", __ffiStart);
         }
     }
 
@@ -46053,9 +46077,9 @@ internal static partial class NativeMethods
     /// <summary>Register a script type with the engine.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_register_type_native(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, ushort callback_mask);
+    private static partial StatusCode acacia_script_register_type_native(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, uint callback_mask);
 
-    internal static StatusCode acacia_script_register_type(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, ushort callback_mask)
+    internal static StatusCode acacia_script_register_type(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, uint callback_mask)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -46163,9 +46187,9 @@ internal static partial class NativeMethods
     /// <summary>Register the hidden execution descriptor for one managed lifecycle callback.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_lifecycle_descriptor")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_set_lifecycle_descriptor_native(ScriptTypeId type_id, ushort callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count);
+    private static partial StatusCode acacia_script_set_lifecycle_descriptor_native(ScriptTypeId type_id, uint callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count);
 
-    internal static StatusCode acacia_script_set_lifecycle_descriptor(ScriptTypeId type_id, ushort callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count)
+    internal static StatusCode acacia_script_set_lifecycle_descriptor(ScriptTypeId type_id, uint callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -46554,9 +46578,9 @@ internal static partial class NativeMethods
     /// <summary>Run the application callback a callback mask bit names on the started scripts of a script harness.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_application_signal")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_harness_application_signal_native(ulong handle, ushort callback_bit);
+    private static partial StatusCode acacia_script_harness_application_signal_native(ulong handle, uint callback_bit);
 
-    internal static StatusCode acacia_script_harness_application_signal(ulong handle, ushort callback_bit)
+    internal static StatusCode acacia_script_harness_application_signal(ulong handle, uint callback_bit)
     {
         if (!FfiCallProfiler.Enabled)
         {

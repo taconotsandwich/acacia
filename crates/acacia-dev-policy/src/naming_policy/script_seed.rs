@@ -84,7 +84,6 @@ pub const DEFAULT_SEED_CRATES: &[&str] = &[
     "acacia-audio-source-graph",
     "acacia-behavior",
     "acacia-collections",
-    "acacia-http-server",
     "acacia-navigation",
     "acacia-navigation2d",
     "acacia-navigation3d",

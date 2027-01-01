@@ -2,7 +2,7 @@ namespace Acacia.Weaver.Tests;
 
 internal readonly record struct EmittedLifecycleDescriptor(
     ulong TypeId,
-    ushort CallbackBit,
+    uint CallbackBit,
     byte AccessMode,
     IReadOnlyList<ulong> ManagedStateTypeIds
 )

@@ -26,15 +26,21 @@ public sealed class NetworkServerOptions
     /// </summary>
     internal byte[]? DevelopmentCertificate { get; }
 
+    /// <summary>
+    /// Serve 1 to 8 <paramref name="listeners"/>, which admit the clients <paramref name="authenticator"/> accepts.
+    /// </summary>
+    public NetworkServerOptions(IReadOnlyList<NetworkListener> listeners, JoinTicketAuthenticator authenticator)
+        : this(listeners, authenticator, null) { }
+
     internal NetworkServerOptions(
+        IReadOnlyList<NetworkListener> listeners,
         JoinTicketAuthenticator authenticator,
-        NetworkListener[] listeners,
-        byte[]? developmentCertificate = null
+        byte[]? developmentCertificate
     )
     {
-        ArgumentNullException.ThrowIfNull(authenticator);
         ArgumentNullException.ThrowIfNull(listeners);
-        if (listeners.Length is < 1 or > MaxListeners || listeners.Any(listener => listener is null))
+        ArgumentNullException.ThrowIfNull(authenticator);
+        if (listeners.Count is < 1 or > MaxListeners || listeners.Any(listener => listener is null))
             throw new ArgumentException("A server requires 1 to 8 listeners.", nameof(listeners));
         Authenticator = authenticator;
         Listeners = Array.AsReadOnly(listeners.ToArray());
@@ -87,7 +93,7 @@ public sealed class NetworkServerOptions
     public NetworkServerOptions WithQuicIdentity(NetworkServerIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(identity);
-        return new(Authenticator, Listeners.Select(listener => listener.WithQuicIdentity(identity)).ToArray());
+        return new(Listeners.Select(listener => listener.WithQuicIdentity(identity)).ToArray(), Authenticator);
     }
 
     /// <summary>
@@ -98,30 +104,9 @@ public sealed class NetworkServerOptions
     {
         ArgumentNullException.ThrowIfNull(security);
         return new(
-            Authenticator,
             Listeners.Select(listener => listener.WithWebSocketSecurity(security)).ToArray(),
+            Authenticator,
             DevelopmentCertificate
         );
     }
-
-    public static NetworkServerOptions Listen(
-        JoinTicketAuthenticator authenticator,
-        params NetworkListener[] listeners
-    ) => new(authenticator, listeners);
-
-    public static NetworkServerOptions Quic(
-        ushort port,
-        NetworkServerIdentity identity,
-        JoinTicketAuthenticator authenticator,
-        string host = "[::]"
-    ) => Listen(authenticator, NetworkListener.Quic(port, identity, host));
-
-    public static NetworkServerOptions WebSocket(
-        ushort port,
-        JoinTicketAuthenticator authenticator,
-        string host = "127.0.0.1",
-        string path = "/",
-        WebSocketServerSecurity? security = null,
-        IReadOnlyList<string>? allowedOrigins = null
-    ) => Listen(authenticator, NetworkListener.WebSocket(port, host, path, security, allowedOrigins));
 }

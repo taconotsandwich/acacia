@@ -9,10 +9,18 @@ use std::str::FromStr;
 use crate::core::error::NetError;
 
 /// The transport a [`NetworkEndpoint`] speaks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum NetworkTransportKind {
-    Quic,
-    WebSocket,
+    /// No transport. No endpoint has it.
+    #[default]
+    Unspecified = 0,
+    Quic = 1,
+    WebSocket = 2,
+    /// The transport of server options whose listeners differ in theirs. No
+    /// endpoint has it.
+    MultipleListeners = 3,
 }
 
 /// A transport, a host, a port and, for a WebSocket, a path.
@@ -136,9 +144,9 @@ impl FromStr for NetworkEndpoint {
 impl fmt::Display for NetworkEndpoint {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let scheme = match self.transport {
-            NetworkTransportKind::Quic => "quic",
             NetworkTransportKind::WebSocket if self.secure => "wss",
             NetworkTransportKind::WebSocket => "ws",
+            _ => "quic",
         };
         let Self { host, port, path, .. } = self;
         if host.contains(':') {
@@ -166,6 +174,22 @@ fn checked_host(host: &str) -> Result<String, NetError> {
     written_host(host)
         .map(str::to_owned)
         .ok_or_else(|| NetError::Transport("a network endpoint host is a name or an IP address".into()))
+}
+
+/// The address a listener binds: an IP address, an IPv6 one with or without
+/// brackets, because a listener binds an address and not a name.
+#[cfg(any(feature = "quic", feature = "websocket"))]
+pub(crate) fn bind_address(host: &str, port: u16) -> Result<SocketAddr, NetError> {
+    let host = host.trim();
+    let address = host
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .filter(|address| address.contains(':'))
+        .unwrap_or(host);
+    address
+        .parse()
+        .map(|ip| SocketAddr::new(ip, port))
+        .map_err(|_| NetError::Transport("a listener host is an IP address, such as `127.0.0.1` or `[::]`".into()))
 }
 
 /// The host a text form writes: an IPv6 address in brackets, or a name or IPv4

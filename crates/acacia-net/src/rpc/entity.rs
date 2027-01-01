@@ -65,6 +65,7 @@ impl Resource for RpcContext {}
 /// Execution origin supplied by the engine, never by a network sender.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u32)]
+#[non_exhaustive]
 pub enum RpcPhase {
     Authority = 0,
     Prediction = 1,

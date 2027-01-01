@@ -34,15 +34,16 @@ Package: none. Zone: runtime.
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks, `AssetHandle`, ...) with `script`;
   `testing` (`acacia-test`'s `script`): `#[acacia_test]` and the SDK its cases use, and `ScriptHarness`, the world a
   game's `cargo test` drives its scripts in, with `test-harness`.
-- Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s
-  `export_plugin!` and `PluginHost`). Curves
+- Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node` and `plugin` (`acacia-dylib`'s
+  `export_plugin!` and `PluginHost`). `core` also holds `acacia-tree`'s serialization hooks, which C# keeps in the
+  root namespace with the rest of it. Curves
   (`Curve`, `Ease`, `FloatCurve`, ...) and splines (`Spline2D`, ...) are only in `curves`, as C# `Acacia.Engine.Curves`.
 - `mathematics`: the `Acacia.Engine.Mathematics` items of `acacia-core`'s script module, `Uuid`, and the `glam`
   types with a C# counterpart or in a script signature, and `EulerRot` for `Quat`'s Euler conversions. `zones`:
   `acacia-zone`'s script module, on with `std`, which the crate needs; C# gates Zones on the core.
 - Optional modules take the names of their C# namespaces, not of their crates: `networking` is `acacia-net`,
   `tweening` `acacia-tween`, `lighting2d` and `lighting3d` `acacia-light2d` and `acacia-light3d`, `environments`
-  `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).
+  `acacia-environment`, `particles` `acacia-vfx` (on either particle feature).
   `tilemap` (`acacia-tilemap-core`), `tilemap2d` (`acacia-tilemap`) and `tilemap3d` (`acacia-tilemap3d`) each turn
   on with their package (`tilemap` on either); `terrain2d` and `terrain3d` are `acacia-terrain2d` and `acacia-terrain`.
 - Modules listing items by name per C# namespace: `animation` (`acacia-core`'s `Playback*` and `acacia-animation-core`'s shared graph, tag, checkpoint, bone, root-motion and ragdoll items; either animation package),

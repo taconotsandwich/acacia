@@ -39,13 +39,13 @@ mod listening {
     #[cfg(feature = "quic")]
     fn quic() -> NetworkListener {
         let identity = crate::QuicLocalDevelopmentIdentity::generate("localhost").unwrap();
-        NetworkListener::quic(ADDRESS.parse().unwrap(), identity.server_identity())
+        NetworkListener::quic("127.0.0.1", 0, identity.server_identity()).unwrap()
     }
 
     #[cfg(feature = "websocket")]
     fn websocket() -> NetworkListener {
         let security = crate::WebSocketServerSecurity::local_development();
-        NetworkListener::websocket(ADDRESS.parse().unwrap(), "/", security).unwrap()
+        NetworkListener::websocket("127.0.0.1", 0, "/", security).unwrap()
     }
 
     #[cfg(feature = "quic")]

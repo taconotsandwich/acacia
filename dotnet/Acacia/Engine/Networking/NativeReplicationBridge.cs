@@ -20,7 +20,7 @@ internal sealed class NativeReplicationBridge : IReplicationBridge
         {
             FfiSessionStatus status = default;
             uint result = NativeMethods.acacia_net_session_status((IntPtr)(&status));
-            if (result == (uint)NetError.WorldUnavailable)
+            if (result == (uint)NetStatusCode.WorldUnavailable)
             {
                 NetStatus.ConsumeAndIgnoreLastError();
                 return false;

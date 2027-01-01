@@ -3,6 +3,7 @@ use std::net::TcpStream;
 use super::*;
 use crate::net_core::Numbered;
 use acacia_net::core::codec::{decode_payload, encode, try_decode_frame};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use bytes::Bytes;
 use tokio_tungstenite::tungstenite::{self, Message, WebSocket};
 
@@ -17,9 +18,11 @@ fn next_frame(socket: &mut WebSocket<TcpStream>) -> Bytes {
 
 /// The first frame a client sends: its join ticket as a control record.
 fn authentication() -> Bytes {
-    let ticket = ticket();
+    let ticket_bytes = URL_SAFE_NO_PAD
+        .decode(ticket().export_base64_url())
+        .expect("an exported ticket is base64url");
     let mut payload = vec![2];
-    payload.extend_from_slice(ticket.as_bytes());
+    payload.extend_from_slice(&ticket_bytes);
     let mut frame = vec![0x80, 0];
     frame.extend_from_slice(&0_u64.to_be_bytes());
     frame.extend_from_slice(&(payload.len() as u32).to_be_bytes());

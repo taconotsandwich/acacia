@@ -19,7 +19,7 @@ fn dynamic(name: &str) -> DynamicFieldEntry {
         kind: DynamicFieldKind::Scalar,
         element_tag: 0,
         key_tag: 0,
-        value_tag: 13,
+        value_tag: 16,
         name: name.to_owned(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),

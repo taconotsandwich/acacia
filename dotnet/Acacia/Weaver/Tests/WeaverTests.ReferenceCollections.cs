@@ -182,7 +182,7 @@ public sealed partial class WeaverTests
             Assert.Equal(2, BitConverter.ToInt32(payloads["AggregateSet"], 0));
 
             Acacia.Engine.IAcaciaReferenceObject attached = (Acacia.Engine.IAcaciaReferenceObject)root;
-            attached.BindAcaciaReference(1, 2, 3, 4, 5);
+            attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             foreach (
                 string memberName in new[]
@@ -347,7 +347,7 @@ public sealed partial class WeaverTests
             Assert.Equal(1, BitConverter.ToInt32(payloads["Nested.Set"], 0));
 
             Acacia.Engine.IAcaciaReferenceObject attached = (Acacia.Engine.IAcaciaReferenceObject)root;
-            attached.BindAcaciaReference(1, 2, 3, 4, 5);
+            attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             object cleared = referenceType
                 .GetField(
@@ -359,7 +359,7 @@ public sealed partial class WeaverTests
                 .GetValue(root)!;
             Assert.Equal(0, aggregateType.GetField("Count")!.GetValue(cleared));
             Assert.Null(aggregateType.GetField("List")!.GetValue(cleared));
-            attached.InvalidateAcaciaReference(1, 2, 3, 4, 5);
+            attached.InvalidateOneToFive();
             System.Reflection.TargetInvocationException collectedRead =
                 Assert.Throws<System.Reflection.TargetInvocationException>(() =>
                     referenceType.GetMethod("ReadNestedCount")!.Invoke(root, null)

@@ -18,7 +18,7 @@ public static class SaveBrowser
         return SaveSystem.ListSlotsAsync(ToEntries, cancellationToken);
     }
 
-    public static AcaciaAwaitable<SaveReadResult<T>> InspectAsync<T>(
+    public static AcaciaAwaitable<SaveReadResult<T>?> InspectAsync<T>(
         string slot,
         CancellationToken cancellationToken = default
     )

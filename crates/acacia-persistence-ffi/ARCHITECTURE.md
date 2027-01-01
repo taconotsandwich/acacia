@@ -19,7 +19,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | `async_ops` | The async save exports: the store's `SaveTask` and then its result, in a `SyncHandleTable`, options writes among them |
 | `options` | `acacia_options_load`, `acacia_options_save`, `acacia_options_poll_changes` |
 | `test_fixtures` | A pinned world whose store keeps its keys in memory, also set for threads with no world bound, with `test-fixtures` |
-| crate root (`src/lib.rs`) | `SaveSystem` and `Options` lookup, the store the runtime sets (`set_store`), error mapping, slot names, write arguments and the slot list layout, output buffers, the export table, `register` |
+| crate root (`src/lib.rs`) | `acacia_persistence_last_error`, `SaveSystem` and `Options` lookup, the store the runtime sets (`set_store`), error mapping, slot names, write arguments and the slot list layout, output buffers, the export table, `register` |
 
 ## Key types
 
@@ -50,7 +50,10 @@ Package: `acacia-persistence`. Zone: runtime.
    no pixels for none; a negative data version or a thumbnail whose pixels
    do not match its size is refused before the store sees it. Slot lists
    cross in `encode_slots`'s little-endian layout, thumbnails included,
-   which `SaveSystem` in C# reads.
+   which `SaveSystem` in C# reads. `acacia_persistence_last_error`
+   answers the `persistence_error_code` byte of the `PersistenceError` this
+   thread's error buffer holds the message of, or 255 when the message is
+   not one; C# throws `PersistenceException` from it.
 5. `register` installs `reset_administrative_state`, which drops every
    async operation, as an administrative reset hook. The handles stay
    refused, also once new operations start. An operation already

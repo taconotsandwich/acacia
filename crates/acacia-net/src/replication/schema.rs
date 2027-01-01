@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::core::net_serializable::{NetReader, NetWriter};
-use crate::core::wire::NetWire;
+use crate::core::wire::{NetWire, SealedNetWire};
 use crate::{MessageTypeId, NetMessage};
 
 crate::core::wire::postcard_values!(SchemaGeneration, ScriptSchemaDigest, ReferenceSchemaDigest);
@@ -96,6 +96,8 @@ impl ScriptSchemaRows {
         self.0.is_empty()
     }
 }
+
+impl SealedNetWire for ScriptSchemaRows {}
 
 impl NetWire for ScriptSchemaRows {
     fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), crate::core::error::NetError> {
@@ -197,6 +199,8 @@ impl ScriptSchemaOffer {
         self.rows.as_slice()
     }
 }
+
+impl SealedNetWire for ScriptSchemaOffer {}
 
 impl NetWire for ScriptSchemaOffer {
     fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), crate::core::error::NetError> {

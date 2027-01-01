@@ -8,8 +8,8 @@ use acacia_app::App;
 #[cfg(feature = "quic")]
 use acacia_ffi_abi::Out;
 use acacia_net::core::transport::loopback::LoopbackFabric;
-use acacia_net::engine::{loopback_transport, session_status};
-use acacia_net::{NetError, NetPlugin, NetSession, SessionState, TransportConfig};
+use acacia_net::engine::{NetSessionEngine as _, loopback_transport, session_status};
+use acacia_net::{NetError, NetPlugin, NetSession, SessionRole, SessionState, TransportConfig};
 #[cfg(feature = "quic")]
 use acacia_net_ffi::{
     FfiByteSlice, FfiJoinTicketValidator, acacia_net_quic_host_authenticated, acacia_net_quic_listen_authenticated,
@@ -104,37 +104,25 @@ fn managed_play_blocks_every_session_start_path() {
     let blocked = ServiceStartBlock::enter();
     let net = app.world.resource::<NetSession>();
 
-    assert_blocked("start_client", net.start_client(addr(7601)));
+    let transport = || Some(loopback(&fabric, 7600));
+    for (client, server) in [(None, None), (transport(), transport())] {
+        assert_blocked("start_client", net.start_client_at(addr(7601), client));
+        assert_blocked(
+            "start_server",
+            net.start_authority_at(SessionRole::Server, addr(7600), server),
+        );
+    }
     assert_blocked(
-        "start_client_with",
-        net.start_client_with(addr(7601), loopback(&fabric, 7600)),
+        "start_host",
+        net.start_authority_at(SessionRole::Host, addr(7600), transport()),
     );
-    assert_blocked("start_server", net.start_server(addr(7600)));
-    assert_blocked(
-        "start_server_with",
-        net.start_server_with(addr(7600), loopback(&fabric, 7600)),
-    );
-    assert_blocked(
-        "start_server_and_wait",
-        net.start_server_and_wait(addr(7600), Duration::from_millis(1)),
-    );
-    assert_blocked(
-        "start_server_with_and_wait",
-        net.start_server_with_and_wait(addr(7600), loopback(&fabric, 7600), Duration::from_millis(1)),
-    );
-    assert_blocked("start_host", net.start_host(addr(7600)));
-    assert_blocked(
-        "start_host_with",
-        net.start_host_with(addr(7600), loopback(&fabric, 7600)),
-    );
-    assert_blocked(
-        "start_host_with_and_wait",
-        net.start_host_with_and_wait(addr(7600), loopback(&fabric, 7600), Duration::from_millis(1)),
-    );
-    assert_blocked("listen", net.listen(addr(7600)));
-    assert_blocked("listen_with", net.listen_with(addr(7600), loopback(&fabric, 7600)));
+    for role in [SessionRole::Server, SessionRole::Host] {
+        assert_blocked(
+            "a start that waits",
+            net.start_authority_at_and_wait(role, addr(7600), transport(), Duration::from_millis(1)),
+        );
+    }
     assert_blocked("connect", net.connect(addr(7601)));
-    assert_blocked("connect_with", net.connect_with(addr(7601), loopback(&fabric, 7600)));
 
     assert_eq!(session_status(&net).state, SessionState::Stopped);
     drop(blocked);

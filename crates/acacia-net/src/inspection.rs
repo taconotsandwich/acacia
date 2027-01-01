@@ -166,11 +166,13 @@ pub enum NetTransportKindSnapshot {
     WebSocket,
 }
 
-impl From<NetworkTransportKind> for NetTransportKindSnapshot {
-    fn from(kind: NetworkTransportKind) -> Self {
+impl NetTransportKindSnapshot {
+    /// The kind of one connection, which a kind that names none has not.
+    fn of(kind: NetworkTransportKind) -> Option<Self> {
         match kind {
-            NetworkTransportKind::Quic => Self::Quic,
-            NetworkTransportKind::WebSocket => Self::WebSocket,
+            NetworkTransportKind::Quic => Some(Self::Quic),
+            NetworkTransportKind::WebSocket => Some(Self::WebSocket),
+            NetworkTransportKind::Unspecified | NetworkTransportKind::MultipleListeners => None,
         }
     }
 }
@@ -192,7 +194,7 @@ impl From<(ConnectionId, ConnectionRecord)> for NetConnectionSnapshot {
         Self {
             id: id.0,
             address: record.address,
-            transport: record.transport.map(Into::into),
+            transport: record.transport.and_then(NetTransportKindSnapshot::of),
         }
     }
 }

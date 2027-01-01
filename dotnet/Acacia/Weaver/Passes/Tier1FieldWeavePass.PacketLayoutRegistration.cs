@@ -98,6 +98,10 @@ public sealed partial class Tier1FieldWeavePass
             }
         }
 
+        if (referenceTypes.Count == 0)
+            return;
+        MethodReference typeIdentity = ReferenceIdentityConstructor(module, ManagedTypeNames.ReferenceTypeId);
+        MethodReference layoutIdentity = ReferenceIdentityConstructor(module, ManagedTypeNames.ReferenceLayoutId);
         foreach (
             IGrouping<TypeDefinition, CanonicalTypeMetadata> group in referenceTypes.GroupBy(type =>
                 ResolveLocalManifestTypeDefinition(module, type)
@@ -113,12 +117,19 @@ public sealed partial class Tier1FieldWeavePass
             bool needsDispatch = variants.Length != 1 || TotalGenericArity(definition) != 0;
             if (!needsDispatch)
             {
-                AddConstantProperty(module, definition, "AcaciaReferenceTypeId", variants[0].Manifest.TypeId);
+                AddConstantProperty(
+                    module,
+                    definition,
+                    "AcaciaReferenceTypeId",
+                    variants[0].Manifest.TypeId,
+                    typeIdentity
+                );
                 AddConstantProperty(
                     module,
                     definition,
                     "AcaciaReferenceLayoutId",
-                    variants[0].Manifest.LayoutFingerprint
+                    variants[0].Manifest.LayoutFingerprint,
+                    layoutIdentity
                 );
                 continue;
             }
@@ -126,13 +137,15 @@ public sealed partial class Tier1FieldWeavePass
                 module,
                 definition,
                 "AcaciaReferenceTypeId",
-                variants.Select(variant => (variant.ClosedType, variant.Manifest.TypeId)).ToArray()
+                variants.Select(variant => (variant.ClosedType, variant.Manifest.TypeId)).ToArray(),
+                typeIdentity
             );
             AddDispatchedConstantProperty(
                 module,
                 definition,
                 "AcaciaReferenceLayoutId",
-                variants.Select(variant => (variant.ClosedType, variant.Manifest.LayoutFingerprint)).ToArray()
+                variants.Select(variant => (variant.ClosedType, variant.Manifest.LayoutFingerprint)).ToArray(),
+                layoutIdentity
             );
         }
     }
@@ -426,7 +439,13 @@ public sealed partial class Tier1FieldWeavePass
         type.Methods.Add(getter);
     }
 
-    private static void AddConstantProperty(ModuleDefinition module, TypeDefinition type, string name, ulong value)
+    private static void AddConstantProperty(
+        ModuleDefinition module,
+        TypeDefinition type,
+        string name,
+        ulong value,
+        MethodReference identity
+    )
     {
         if (
             type.Properties.Any(property => property.Name == name)
@@ -443,14 +462,15 @@ public sealed partial class Tier1FieldWeavePass
                 | MethodAttributes.HideBySig
                 | MethodAttributes.NewSlot
                 | MethodAttributes.SpecialName,
-            module.TypeSystem.UInt64
+            identity.DeclaringType
         );
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldc_I8, unchecked((long)value));
+        il.Emit(OpCodes.Newobj, identity);
         il.Emit(OpCodes.Ret);
         type.Methods.Add(getter);
         type.Properties.Add(
-            new PropertyDefinition(name, PropertyAttributes.None, module.TypeSystem.UInt64) { GetMethod = getter }
+            new PropertyDefinition(name, PropertyAttributes.None, identity.DeclaringType) { GetMethod = getter }
         );
     }
 
@@ -458,7 +478,8 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         TypeDefinition type,
         string name,
-        IReadOnlyList<(TypeReference ClosedType, ulong Value)> variants
+        IReadOnlyList<(TypeReference ClosedType, ulong Value)> variants,
+        MethodReference identity
     )
     {
         if (variants.Count == 0)
@@ -481,7 +502,7 @@ public sealed partial class Tier1FieldWeavePass
                 | MethodAttributes.HideBySig
                 | MethodAttributes.NewSlot
                 | MethodAttributes.SpecialName,
-            module.TypeSystem.UInt64
+            identity.DeclaringType
         );
         ILProcessor il = getter.Body.GetILProcessor();
         foreach ((TypeReference closedType, ulong value) in variants)
@@ -489,13 +510,26 @@ public sealed partial class Tier1FieldWeavePass
             Instruction mismatch = il.Create(OpCodes.Nop);
             EmitExactRuntimeTypeTest(module, il, closedType, mismatch);
             il.Emit(OpCodes.Ldc_I8, unchecked((long)value));
+            il.Emit(OpCodes.Newobj, identity);
             il.Emit(OpCodes.Ret);
             il.Append(mismatch);
         }
         EmitUnsupportedWovenLayout(module, il, type, "reference");
         type.Methods.Add(getter);
         type.Properties.Add(
-            new PropertyDefinition(name, PropertyAttributes.None, module.TypeSystem.UInt64) { GetMethod = getter }
+            new PropertyDefinition(name, PropertyAttributes.None, identity.DeclaringType) { GetMethod = getter }
         );
     }
+
+    /// <summary>The constructor of one of the engine's reference identity types, taking the raw id.</summary>
+    private static MethodReference ReferenceIdentityConstructor(ModuleDefinition module, string typeName) =>
+        module.ImportReference(
+            WeaveApi
+                .ResolveEngineType(module, typeName, out _)
+                .Methods.Single(method =>
+                    method.IsConstructor
+                    && method.Parameters.Count == 1
+                    && method.Parameters[0].ParameterType.MetadataType == MetadataType.UInt64
+                )
+        );
 }

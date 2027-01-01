@@ -3,6 +3,7 @@ use std::net::SocketAddr;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_net::core::join_ticket::MAX_JOIN_TICKET_BYTES;
 use acacia_net::core::transport::quic::MAX_CERTIFICATE_DER_BYTES;
+use acacia_net::engine::{NetSessionEngine as _, connection_id_raw};
 use acacia_net::{NetworkCredentials, QuicClientTrust, TransportConfig};
 
 use super::super::FfiByteSlice;
@@ -225,11 +226,14 @@ fn connect_with_quic_trust(
         return code;
     }
     match with_net(|net| {
-        net.connect_with(addr, TransportConfig::quic_client_authenticated(trust, credentials))
-            .map_err(map_net_error)
+        net.start_client_at(
+            addr,
+            Some(TransportConfig::quic_client_authenticated(trust, credentials)),
+        )
+        .map_err(map_net_error)
     }) {
         Ok(conn) => {
-            out_conn.write(conn.0);
+            out_conn.write(connection_id_raw(conn));
             status_ok()
         }
         Err(code) => code,

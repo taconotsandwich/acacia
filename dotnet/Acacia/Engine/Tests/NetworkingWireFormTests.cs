@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Networking;
 using Acacia.Shared;
@@ -239,14 +240,14 @@ public partial class NetworkingWireFormTests
     {
         var writer = new PostcardWriter(128);
         writer.WriteU8(Before);
-        NetWriter.Write(ref writer, SamplePacked());
+        NetCodec.Write(ref writer, SamplePacked());
         writer.WriteU8(After);
 
         byte[] fixture = SerializationFixtures.AssertBytes("net/netserializable.bin", writer.ToArray());
 
         var reader = new PostcardReader(fixture);
         Assert.Equal(Before, reader.ReadU8());
-        Packed read = NetReader.Read<Packed>(ref reader);
+        Packed read = NetCodec.Read<Packed>(ref reader);
         Assert.Equal(After, reader.ReadU8());
         Assert.True(reader.IsExhausted);
 

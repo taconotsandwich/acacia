@@ -7,7 +7,7 @@ use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 use std::ops::{BitOr, BitOrAssign};
 
-use super::{NetWire, OptionElement, RpcWire, VecElement, WireShape};
+use super::{NetWire, OptionElement, RpcWire, SealedNetWire, VecElement, WireShape};
 use crate::core::error::NetError;
 use crate::core::net_serializable::{NetReader, NetWriter};
 
@@ -127,6 +127,8 @@ impl<T: NetFlags> fmt::Debug for Flags<T> {
         write!(formatter, "{}({:#x})", T::NAME, self.0)
     }
 }
+
+impl<T: NetFlags> SealedNetWire for Flags<T> {}
 
 impl<T: NetFlags> NetWire for Flags<T> {
     fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {

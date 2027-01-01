@@ -47,7 +47,8 @@ public static class ScriptRpcSender
         {
             NetStatus.ThrowIfError(
                 NativeMethods.acacia_net_script_rpc_send((IntPtr)(&request), (IntPtr)bytes, payload.Length),
-                "Send script RPC"
+                "Send script RPC",
+                payload.Length
             );
         }
     }

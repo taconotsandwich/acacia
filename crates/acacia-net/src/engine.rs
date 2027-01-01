@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 #[cfg(feature = "script-bridge")]
 use std::sync::PoisonError;
+use std::time::Duration;
 
 #[cfg(feature = "script-bridge")]
 use acacia_core::Entity;
@@ -26,9 +27,7 @@ use crate::core::message::MessageTypeId;
 #[cfg(feature = "script-bridge")]
 #[cfg(any(feature = "quic", feature = "websocket"))]
 use crate::core::net::NetEvent;
-#[cfg(feature = "script-bridge")]
-use crate::core::net::SessionRole;
-use crate::core::net::{ConnectionId, NetSession, SessionStatus};
+use crate::core::net::{ConnectionId, NetSession, SessionRole, SessionStatus};
 #[cfg(feature = "script-bridge")]
 use crate::core::runtime::RawInboxBuffer;
 use crate::core::transport::TransportConfig;
@@ -287,6 +286,101 @@ impl ManagedScriptRpc {
     pub fn send(self, world: &mut World) -> Result<(), ScriptRpcError> {
         self.0.apply(world)
     }
+}
+
+/// How long a server or host start waits for its listeners to bind. A bind
+/// that fails ends the wait at once.
+#[cfg(any(feature = "quic", feature = "websocket"))]
+pub const LISTENER_BIND_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Session starts at a bare address, for the transports only the engine and
+/// its tests choose. Without a transport, a start uses the one `NetPlugin` was
+/// built with.
+pub trait NetSessionEngine {
+    fn start_client_at(&self, addr: SocketAddr, transport: Option<TransportConfig>) -> Result<ConnectionId, NetError>;
+
+    /// Start a server or host. Returns before the endpoint binds.
+    fn start_authority_at(
+        &self,
+        role: SessionRole,
+        addr: SocketAddr,
+        transport: Option<TransportConfig>,
+    ) -> Result<(), NetError>;
+
+    /// Start a server or host and wait at most `timeout` for the bind.
+    fn start_authority_at_and_wait(
+        &self,
+        role: SessionRole,
+        addr: SocketAddr,
+        transport: Option<TransportConfig>,
+        timeout: Duration,
+    ) -> Result<(), NetError>;
+
+    /// Connect a stopped session, or dial one more peer from a running one. A
+    /// dial of `addr` that is still in flight is the one returned.
+    fn connect(&self, addr: SocketAddr) -> Result<ConnectionId, NetError>;
+
+    /// Abandon a dial, or close its connection when it has completed.
+    fn cancel_connect(&self, conn: ConnectionId) -> Result<(), NetError>;
+}
+
+impl NetSessionEngine for NetSession {
+    fn start_client_at(&self, addr: SocketAddr, transport: Option<TransportConfig>) -> Result<ConnectionId, NetError> {
+        NetSession::start_client_at(self, addr, transport)
+    }
+
+    fn start_authority_at(
+        &self,
+        role: SessionRole,
+        addr: SocketAddr,
+        transport: Option<TransportConfig>,
+    ) -> Result<(), NetError> {
+        NetSession::start_authority_at(self, role, addr, transport)
+    }
+
+    fn start_authority_at_and_wait(
+        &self,
+        role: SessionRole,
+        addr: SocketAddr,
+        transport: Option<TransportConfig>,
+        timeout: Duration,
+    ) -> Result<(), NetError> {
+        NetSession::start_authority_at_and_wait(self, role, addr, transport, timeout)
+    }
+
+    fn connect(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
+        NetSession::connect(self, addr)
+    }
+
+    fn cancel_connect(&self, conn: ConnectionId) -> Result<(), NetError> {
+        NetSession::cancel_connect(self, conn)
+    }
+}
+
+/// The connection that `raw` names on the wire or in the C ABI.
+pub const fn connection_id(raw: u64) -> ConnectionId {
+    ConnectionId(raw)
+}
+
+/// The number that names `conn` on the wire and in the C ABI.
+pub const fn connection_id_raw(conn: ConnectionId) -> u64 {
+    conn.0
+}
+
+/// A QUIC listener on `address`.
+#[cfg(feature = "quic")]
+pub fn quic_listener(address: SocketAddr, identity: NetworkServerIdentity) -> NetworkListener {
+    NetworkListener::quic_at(address, identity)
+}
+
+/// A WebSocket listener on `address`.
+#[cfg(feature = "websocket")]
+pub fn websocket_listener(
+    address: SocketAddr,
+    path: impl Into<String>,
+    security: WebSocketServerSecurity,
+) -> Result<NetworkListener, NetError> {
+    NetworkListener::websocket_at(address, path, security)
 }
 
 pub fn loopback_transport(fabric: LoopbackFabric, local: SocketAddr) -> TransportConfig {

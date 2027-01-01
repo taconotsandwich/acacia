@@ -22,4 +22,3 @@ pub use bytes::Bytes;
 pub use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 
 pub mod engine;
-pub mod script;

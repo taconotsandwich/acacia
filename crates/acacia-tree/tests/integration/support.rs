@@ -63,11 +63,11 @@ macro_rules! tree_object {
         }
     };
     (@before_save true, $value:ident) => {
-        acacia_tree::SerializationCallbacks::on_before_save($value);
+        acacia_tree::SerializationCallbacks::on_before_save($value)?;
     };
     (@before_save false, $value:ident) => {};
     (@after_load true, $value:ident) => {
-        acacia_tree::SerializationCallbacks::on_after_load($value);
+        acacia_tree::SerializationCallbacks::on_after_load($value)?;
     };
     (@after_load false, $value:ident) => {};
     (@field true, $reader:ident, $table:ident, $found:ident, $field:ident, $value:ident) => {
@@ -81,7 +81,7 @@ macro_rules! tree_object {
         [$($field:ident),*]
     ) => {
         let _ = $found;
-        $reader.upgrade($value, $stored, $table);
+        $reader.upgrade($value, $stored, $table)?;
     };
     (
         @end false, $reader:ident, $table:ident, $found:ident, $stored:ident, $value:ident,

@@ -2,7 +2,8 @@ namespace Acacia.Shared
 {
     /// <summary>
     /// Wire and metadata tags for serialized script fields and dynamic collections shared
-    /// across SourceGenerator, Weaver, and Engine.
+    /// across SourceGenerator, Weaver, and Engine. The fixed-width values come first, then
+    /// the string, then the references, so each group is one range.
     /// </summary>
     internal static class ScriptFieldTagContract
     {
@@ -19,19 +20,17 @@ namespace Acacia.Shared
         internal const byte Vector4 = 10;
         internal const byte Quaternion = 11;
         internal const byte U8 = 12;
-        internal const byte String = 13;
-        internal const byte I8 = 14;
-        internal const byte U16 = 15;
-        internal const byte Char = 16;
+        internal const byte I8 = 13;
+        internal const byte U16 = 14;
+        internal const byte Char = 15;
+        internal const byte String = 16;
         internal const byte AssetRef = 17;
         internal const byte WorldRef = 18;
         internal const byte Aggregate = 19;
         internal const byte ReferenceRid = 20;
 
-        internal const byte MaxCoreValueTag = U8;
-        internal const byte FirstExtendedValueTag = I8;
-        internal const byte LastExtendedValueTag = Char;
-        internal const byte MaxDynamicScalarTag = Char;
+        internal const byte MaxValueTag = Char;
+        internal const byte MaxDynamicScalarTag = String;
 
         internal const int DynamicScalarKind = 0;
         internal const int DynamicArrayKind = 1;
@@ -44,8 +43,7 @@ namespace Acacia.Shared
         internal const byte WovenDictionaryTableTag = 242;
         internal const byte WovenSetTableTag = 243;
 
-        internal static bool IsValueTag(byte tag) =>
-            tag <= MaxCoreValueTag || (tag >= FirstExtendedValueTag && tag <= LastExtendedValueTag);
+        internal static bool IsValueTag(byte tag) => tag <= MaxValueTag;
 
         internal static bool IsDynamicScalarTag(byte tag) => tag <= MaxDynamicScalarTag;
 

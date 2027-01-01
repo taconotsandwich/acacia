@@ -123,7 +123,7 @@ pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
                     let __acacia_probe = &#tree::__private::Probe::<Self>(
                         #tree::__private::PhantomData,
                     );
-                    __acacia_probe.before_save(self);
+                    __acacia_probe.before_save(self)?;
                     let mut __acacia_table = #tree::Table::new();
                     #tree::version(&mut __acacia_table, <Self as #tree::TreeObject>::VERSION);
                     __acacia_writer.enter()?;
@@ -156,8 +156,7 @@ pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
                         __acacia_found,
                         &[#(#known),*],
                     )?;
-                    __acacia_probe.after_load(self);
-                    ::core::result::Result::Ok(())
+                    __acacia_probe.after_load(self)
                 }
             }
         };
@@ -212,13 +211,7 @@ fn unit_enum(input: &Serializable, members: &[Member]) -> TokenStream {
     let tree = tree();
     let item = &input.item;
     let ident = &input.ident;
-    let type_name = match &input.name {
-        Some(name) => quote!(#tree::simple_name(#name)),
-        None => {
-            let ident = ident.to_string();
-            quote!(#ident)
-        }
-    };
+    let name = canonical_name(input);
     let variants: Vec<&syn::Ident> = members.iter().map(|member| &member.ident).collect();
     let names: Vec<String> = variants.iter().map(ToString::to_string).collect();
     let field = field::unit_enum(ident, &names);
@@ -231,7 +224,7 @@ fn unit_enum(input: &Serializable, members: &[Member]) -> TokenStream {
 
         const _: () = {
             impl #tree::TreeEnum for #ident {
-                const TYPE_NAME: &'static ::core::primitive::str = #type_name;
+                const NAME: &'static ::core::primitive::str = #name;
                 const MEMBERS: &'static [(&'static ::core::primitive::str, ::core::primitive::i64, Self)] =
                     &[#((#names, Self::#variants as ::core::primitive::i64, Self::#variants)),*];
                 const FORMER: &'static [(&'static ::core::primitive::str, &'static ::core::primitive::str)] =

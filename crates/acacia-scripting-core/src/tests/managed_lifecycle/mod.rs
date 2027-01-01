@@ -166,4 +166,12 @@ fn registration_rejects_non_lifecycle_bits() {
             CallbackMask::CB_START | CallbackMask::CB_UPDATE
         ))
     );
+    assert_eq!(
+        registry.register(
+            ScriptTypeId::from_raw_unchecked(1),
+            1 << 31,
+            ManagedLifecycleDescriptor::world_exclusive(),
+        ),
+        Err(ManagedLifecycleRegistryError::InvalidCallbackBit(1 << 31))
+    );
 }

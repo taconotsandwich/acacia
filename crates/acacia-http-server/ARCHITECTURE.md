@@ -11,17 +11,17 @@ Package: `acacia-http-server`. Zone: runtime.
 - Owns routing, request and response limits, admission and backpressure,
   the hyper transport, graceful shutdown, the built-in health and metrics
   endpoints, and the binary request frame scripts read.
-- Reads the launch value `http.listen` into `HttpServerOptions` and
-  publishes the address a server bound as `http.bound`.
+- Reads the address in the launch value `http.listen` and publishes the address a server bound as `http.bound`.
 - Runs no handler: a request waits in a queue until the engine side
   claims it and calls `complete`, or until its deadline.
-- Holds no C ABI; `acacia-http-server-ffi` exposes it to C#.
+- Holds no C ABI and no Rust script API; `acacia-http-server-ffi` exposes
+  it to C#, the one script language with an HTTP server.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `config` | `HttpLimits`, `HttpServerOptions` and their validation; `from_launch` and the one parser of `http.listen` |
+| `config` | `HttpLimits`, `HttpServerOptions` and their validation; the one parser of `http.listen` |
 | `error` | `HttpServerError` |
 | `route` | `RouteId`, `ExecutionKind`, `RouteParam`; the route table, templates, specificity order, percent-decoding, reserved paths |
 | `server` | `HttpHeaders`, `ServerHttpRequest`, `HttpResponse`, status and stats types, `HttpPlugin`, the `publish_bound_address` system |
@@ -31,7 +31,6 @@ Package: `acacia-http-server`. Zone: runtime.
 | `src/server/transport.rs` | The tokio runtime and hyper service: limits, routing, enqueue, deadline, graceful shutdown |
 | `src/server/response.rs` | Built-in endpoints, Prometheus-format metrics, response validation |
 | `wire` | The request frame (`AHRQ`) and the response header frame magic (`AHRS`) |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -92,10 +91,10 @@ Package: `acacia-http-server`. Zone: runtime.
    not fit a `u32`, so the wire frames cannot overflow.
 7. `HttpPlugin` refuses a second `HttpServer` in one World and adds the
    `http-server` shutdown hook, which stops a running server.
-8. No launch key starts a server. `from_launch` only fills options, and an
-   error names the key and never the value, which can be a secret.
-9. `http.bound` is published by a system because `start` has no World and
-   both Rust and C# call it. The update phases run on a server that draws
+8. No launch key starts a server and no address is a default:
+   `HttpServerOptions::new` takes one. An error names the launch key and
+   never the value, which can be a secret.
+9. `http.bound` is published by a system because `start` has no World. The update phases run on a server that draws
    nothing. A World without `LaunchValues` publishes nothing.
 
 ## Dependencies
@@ -105,8 +104,7 @@ Package: `acacia-http-server`. Zone: runtime.
 - Dependents: `acacia-http-server-ffi`; `acacia-runtime` (feature
   `acacia-http-server`), which adds `HttpPlugin` in
   `crates/acacia-runtime/src/plugins/base/domain.rs` and turns
-  `fatal_error` into a server loop error; `acacia`, which re-exports its
-  script module as `http`.
+  `fatal_error` into a server loop error.
 
 ## Features
 
@@ -128,6 +126,5 @@ Package: `acacia-http-server`. Zone: runtime.
 ## Entry points
 
 - `HttpPlugin`, and `HttpServer` taken from the World.
-- `HttpServerOptions::from_launch`, twin of C# `FromLaunch`.
+- `engine::launch_address`, behind C# `HttpServerOptions.FromLaunch`.
 - `install_start_admission`, called by `acacia-http-server-ffi`.
-- `script`: opt-in script surface re-exporting `HttpServer`, `HttpServerOptions`, `HttpLimits`, `HttpServerError`, `HttpHeaders`, `HttpServerState`, `HttpServerStatus`, `HttpStartInfo`, `HttpStats`, `RouteId`, `RouteParam`, `ServerHttpRequest`, `HttpResponse`, `ExecutionKind`, and `http`'s `Method` and `StatusCode`.

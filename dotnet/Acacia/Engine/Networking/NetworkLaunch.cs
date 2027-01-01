@@ -136,10 +136,10 @@ internal static class NetworkLaunch
     private static string Required(string key, string form) =>
         LaunchValues.TryGet(key, out string value)
             ? value
-            : throw new NetException($"launch key `{key}` is not set: it needs {form}", NetError.Transport);
+            : throw NetException.Transport($"launch key `{key}` is not set: it needs {form}");
 
     private static NetException Needs(string key, string form) =>
-        new($"launch key `{key}` needs {form}", NetError.Transport);
+        NetException.Transport($"launch key `{key}` needs {form}");
 
 #if !ACACIA_BROWSER
     internal static NetworkServerOptions ServerOptions(JoinTicketAuthenticator authenticator)
@@ -162,11 +162,17 @@ internal static class NetworkLaunch
         NetworkListener[] listeners = endpoints
             .Select(endpoint =>
                 endpoint.Transport == NetworkTransportKind.Quic
-                    ? NetworkListener.QuicWithOptionalIdentity(endpoint.Port, endpoint.Host, identity)
-                    : NetworkListener.WebSocket(endpoint.Port, endpoint.Host, endpoint.Path, allowedOrigins: origins)
+                    ? NetworkListener.QuicWithOptionalIdentity(endpoint.Host, endpoint.Port, identity)
+                    : NetworkListener.WebSocket(
+                        endpoint.Host,
+                        endpoint.Port,
+                        endpoint.Path,
+                        WebSocketServerSecurity.LocalDevelopment(),
+                        origins
+                    )
             )
             .ToArray();
-        return new NetworkServerOptions(authenticator, listeners, developmentCertificate);
+        return new NetworkServerOptions(listeners, authenticator, developmentCertificate);
     }
 
     /// <summary>
@@ -185,10 +191,9 @@ internal static class NetworkLaunch
                 throw Needs(ListenKey, ListenForm);
             if (endpoint is { Transport: NetworkTransportKind.WebSocket, Secure: true })
             {
-                throw new NetException(
+                throw NetException.Transport(
                     $"launch key `{ListenKey}` takes no `wss://` endpoint: listen on `ws://` and set the security in "
-                        + "code with `NetworkServerOptions.WithWebSocketSecurity`",
-                    NetError.Transport
+                        + "code with `NetworkServerOptions.WithWebSocketSecurity`"
                 );
             }
             if (
@@ -291,7 +296,7 @@ internal static class NetworkLaunch
     }
 
     private static NetException IdentityError(string problem) =>
-        new($"launch key `{QuicIdentityKey}`: {problem}", NetError.Transport);
+        NetException.Transport($"launch key `{QuicIdentityKey}`: {problem}");
 
     /// <summary>
     /// Read the next block with one of <paramref name="labels"/> and move <paramref name="pem"/> behind it. A block

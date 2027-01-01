@@ -1,5 +1,6 @@
 //! The replicated script that the script-replication tests share, and the worlds that hold it.
 
+use acacia_net::engine::connection_id;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -27,7 +28,7 @@ use acacia_scripting_core::{
 
 pub(crate) mod session;
 
-pub(crate) const PEER: ConnectionId = ConnectionId(7);
+pub(crate) const PEER: ConnectionId = connection_id(7);
 pub(crate) const MANAGED: ScriptTypeId = ScriptTypeId::from_raw_unchecked(0xa100_0000_0000_0001);
 
 pub(crate) fn with_destroyed<R>(f: impl FnOnce(&RefCell<Vec<i32>>) -> R) -> R {

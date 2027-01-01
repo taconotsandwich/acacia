@@ -77,7 +77,7 @@ public sealed partial class NetSession
     }
 
     /// <summary>Connect to a server using an explicit transport endpoint.</summary>
-    public void StartClient(NetworkClientOptions options)
+    public ConnectionId StartClient(NetworkClientOptions options)
     {
         using IDisposable admission = ManagedServiceStartGate.Enter();
         ThrowIfDisposed();
@@ -98,6 +98,7 @@ public sealed partial class NetSession
                 _isClient = true;
             }
             ActivateReplicationBridge(ReplicationBridgeRole.Client);
+            return upstream;
         }
         catch
         {
@@ -205,7 +206,7 @@ public sealed partial class NetSession
             {
                 _backend.Disconnect(c);
             }
-            catch (NetException exception) when (exception.Error == NetError.NotConnected)
+            catch (NetException exception) when (exception.Error is NetError.NotConnected)
             {
                 // A previous Stop attempt may have closed the transport peer
                 // before bridge notification or backend shutdown failed.

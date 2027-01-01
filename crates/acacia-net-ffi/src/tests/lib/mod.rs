@@ -2,6 +2,7 @@ use super::*;
 use acacia_ffi_abi::Out;
 use acacia_net::NetPlugin;
 use acacia_net::core::net::NetSession;
+use acacia_net::engine::connection_id;
 #[cfg(feature = "quic")]
 use acacia_net::{AuthHandler, AuthResult};
 
@@ -116,36 +117,35 @@ fn session_stats_exports_every_counter_and_rejects_null_output() {
     let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
     reset_standalone_test_state();
 
-    let expected_stats = NetStats {
-        connect_commands: 1,
-        cancel_connect_commands: 2,
-        disconnect_commands: 3,
-        send_commands: 4,
-        broadcast_commands: 5,
-        command_backpressure: 6,
-        command_byte_backpressure: 7,
-        command_disconnected: 8,
-        transport_errors: 9,
-        connections_opened: 10,
-        connections_closed: 11,
-        frames_sent: 12,
-        bytes_sent: 13,
-        transport_payloads_received: 14,
-        bytes_received: 15,
-        frames_received: 16,
-        frame_decode_errors: 17,
-        partial_frames: 18,
-        unknown_message_ids: 19,
-        raw_messages_routed: 20,
-        raw_inbox_messages_dropped: 21,
-        raw_inbox_bytes_dropped: 22,
-        typed_messages_routed: 23,
-        typed_inbox_messages_dropped: 24,
-        typed_inbox_bytes_dropped: 25,
-        typed_decode_errors: 26,
-        tap_messages_dropped: 27,
-        tap_bytes_dropped: 28,
-    };
+    let mut expected_stats = NetStats::default();
+    expected_stats.connect_commands = 1;
+    expected_stats.cancel_connect_commands = 2;
+    expected_stats.disconnect_commands = 3;
+    expected_stats.send_commands = 4;
+    expected_stats.broadcast_commands = 5;
+    expected_stats.command_backpressure = 6;
+    expected_stats.command_byte_backpressure = 7;
+    expected_stats.command_disconnected = 8;
+    expected_stats.transport_errors = 9;
+    expected_stats.connections_opened = 10;
+    expected_stats.connections_closed = 11;
+    expected_stats.frames_sent = 12;
+    expected_stats.bytes_sent = 13;
+    expected_stats.transport_payloads_received = 14;
+    expected_stats.bytes_received = 15;
+    expected_stats.frames_received = 16;
+    expected_stats.frame_decode_errors = 17;
+    expected_stats.partial_frames = 18;
+    expected_stats.unknown_message_ids = 19;
+    expected_stats.raw_messages_routed = 20;
+    expected_stats.raw_inbox_messages_dropped = 21;
+    expected_stats.raw_inbox_bytes_dropped = 22;
+    expected_stats.typed_messages_routed = 23;
+    expected_stats.typed_inbox_messages_dropped = 24;
+    expected_stats.typed_inbox_bytes_dropped = 25;
+    expected_stats.typed_decode_errors = 26;
+    expected_stats.tap_messages_dropped = 27;
+    expected_stats.tap_bytes_dropped = 28;
     let expected_ffi = FfiNetStats {
         connect_commands: 1,
         cancel_connect_commands: 2,
@@ -212,21 +212,21 @@ fn disconnect_and_error_records_keep_independent_utf8_details_in_engine_queue() 
     publish_net_event_to_queue(
         &mut queue,
         &NetEvent::Disconnected {
-            conn: ConnectionId(7),
+            conn: connection_id(7),
             reason: DisconnectReason::Lost(original.clone()),
         },
     );
     publish_net_event_to_queue(
         &mut queue,
         &NetEvent::Error {
-            conn: Some(ConnectionId(1)),
+            conn: Some(connection_id(1)),
             error: "first failure".into(),
         },
     );
     publish_net_event_to_queue(
         &mut queue,
         &NetEvent::Error {
-            conn: Some(ConnectionId(2)),
+            conn: Some(connection_id(2)),
             error: "second failure".into(),
         },
     );
@@ -304,7 +304,7 @@ fn validator_revocation_waits_for_callback_and_retained_authenticator_fails_clos
     match authorize.join().unwrap() {
         AuthResult::Accept(data) => {
             let identity = data.join_ticket.expect("accepted identity");
-            assert_eq!(identity.subject, [0x22; 16]);
+            assert_eq!(identity.subject.into_bytes(), [0x22; 16]);
             assert_eq!(identity.claims, b"role=player");
         }
         AuthResult::Reject(_) => panic!("in-flight validation should complete"),

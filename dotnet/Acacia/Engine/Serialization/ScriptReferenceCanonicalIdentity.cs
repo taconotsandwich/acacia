@@ -52,7 +52,7 @@ internal readonly struct ScriptReferenceCanonicalIdentity : IEquatable<ScriptRef
         {
             0 => true,
             1 => ReferenceEquals(_detached, other._detached),
-            2 => _attachment.EntityBits == other._attachment.EntityBits
+            2 => _attachment.Entity == other._attachment.Entity
                 && _attachment.TableOwnerId == other._attachment.TableOwnerId
                 && _attachment.ReferenceId == other._attachment.ReferenceId,
             _ => false,
@@ -66,7 +66,7 @@ internal readonly struct ScriptReferenceCanonicalIdentity : IEquatable<ScriptRef
         {
             0 => 0,
             1 => RuntimeHelpers.GetHashCode(_detached!),
-            2 => HashCode.Combine(_attachment.EntityBits, _attachment.TableOwnerId, _attachment.ReferenceId),
+            2 => HashCode.Combine(_attachment.Entity, _attachment.TableOwnerId, _attachment.ReferenceId),
             _ => 0,
         };
 }

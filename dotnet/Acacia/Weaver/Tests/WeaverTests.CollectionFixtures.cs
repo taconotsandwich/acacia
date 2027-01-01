@@ -11,7 +11,7 @@ public sealed partial class WeaverTests
         byte dictionaryKeyTag = 1,
         bool omitDictionaryKeyTag = false,
         bool omitSetElementTag = false,
-        byte dictionaryValueTag = 13,
+        byte dictionaryValueTag = 16,
         byte setElementTag = 1,
         CollectionFixtureFlaw flaw = CollectionFixtureFlaw.None,
         bool withCompoundIndexers = false
@@ -623,7 +623,7 @@ public sealed partial class WeaverTests
                     + dictionaryValueTag
                     + ",\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\""
                     + "valueLayout\":[]},"
-                    + "{\"name\":\"Names\",\"memberPath\":[\"Names\"],\"kind\":3,\"elementTag\":0,\"keyTag\":13,"
+                    + "{\"name\":\"Names\",\"memberPath\":[\"Names\"],\"kind\":3,\"elementTag\":0,\"keyTag\":16,"
                     + "\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":"
                     + "[],\"valueLayout\":[]},"
                     + "{\"name\":\"AssetLookup\",\"memberPath\":[\"AssetLookup\"],\"kind\":3,\"elementTag\":0,\""

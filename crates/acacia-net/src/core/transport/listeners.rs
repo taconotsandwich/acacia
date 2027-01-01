@@ -36,9 +36,15 @@ pub(crate) enum NetworkListenerKind {
 }
 
 impl NetworkListener {
-    /// Create a QUIC listener bound to `address` with `identity`.
+    /// A QUIC listener on the IP address `host`, which presents `identity`.
+    /// Port 0 takes a free port.
     #[cfg(feature = "quic")]
-    pub fn quic(address: SocketAddr, identity: quic::NetworkServerIdentity) -> Self {
+    pub fn quic(host: &str, port: u16, identity: quic::NetworkServerIdentity) -> Result<Self, NetError> {
+        Ok(Self::quic_at(endpoint::bind_address(host, port)?, identity))
+    }
+
+    #[cfg(feature = "quic")]
+    pub(crate) fn quic_at(address: SocketAddr, identity: quic::NetworkServerIdentity) -> Self {
         Self {
             kind: NetworkListenerKind::Quic {
                 address,
@@ -59,9 +65,20 @@ impl NetworkListener {
         }
     }
 
-    /// Create a WebSocket listener bound to `address` serving `path` with `security`.
+    /// A WebSocket listener on the IP address `host`, serving `path` with
+    /// `security`. Port 0 takes a free port.
     #[cfg(feature = "websocket")]
     pub fn websocket(
+        host: &str,
+        port: u16,
+        path: &str,
+        security: websocket::WebSocketServerSecurity,
+    ) -> Result<Self, NetError> {
+        Self::websocket_at(endpoint::bind_address(host, port)?, path, security)
+    }
+
+    #[cfg(feature = "websocket")]
+    pub(crate) fn websocket_at(
         address: SocketAddr,
         path: impl Into<String>,
         security: websocket::WebSocketServerSecurity,
@@ -111,6 +128,8 @@ pub struct NetworkServerOptions {
 }
 
 impl NetworkServerOptions {
+    /// Serve 1 to 8 `listeners`, which admit the clients `authenticator`
+    /// accepts.
     pub fn new(listeners: Vec<NetworkListener>, authenticator: JoinTicketAuthenticator) -> Result<Self, NetError> {
         Self::with_auth(listeners, Arc::new(authenticator)).map_err(|error| NetError::Transport(error.to_string()))
     }

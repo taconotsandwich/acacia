@@ -18,8 +18,8 @@ public sealed partial class NetworkAuthenticationTests
             .Select(static value => (byte)value)
             .ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(0x01020304, secret);
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience, time);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, Audience, time);
+        using JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(
             key,
             ValidationOptions(Audience),
             time
@@ -45,8 +45,8 @@ public sealed partial class NetworkAuthenticationTests
     {
         byte[] secret = Enumerable.Repeat((byte)0x2A, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(1, secret);
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, $"  {Audience}  ");
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, $"  {Audience}  ");
+        using JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(
             key,
             ValidationOptions($"  {Audience}  ")
         );
@@ -67,12 +67,12 @@ public sealed partial class NetworkAuthenticationTests
         var time = new MutableTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000));
         byte[] secret = Enumerable.Repeat((byte)0x5A, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(9, secret);
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience, time);
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, Audience, time);
         using IssuedJoinTicket issued = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(10));
         byte[] ticket = issued.CreateSnapshot();
 
         using (
-            JoinTicketAuthenticator wrongAudience = JoinTicketAuthenticator.Create(
+            JoinTicketAuthenticator wrongAudience = new JoinTicketAuthenticator(
                 key,
                 ValidationOptions("another-server"),
                 time
@@ -85,7 +85,7 @@ public sealed partial class NetworkAuthenticationTests
         byte[] mutated = ticket.ToArray();
         mutated[^1] ^= 0x80;
         using (
-            JoinTicketAuthenticator mutationVerifier = JoinTicketAuthenticator.Create(
+            JoinTicketAuthenticator mutationVerifier = new JoinTicketAuthenticator(
                 key,
                 ValidationOptions(Audience),
                 time
@@ -96,11 +96,7 @@ public sealed partial class NetworkAuthenticationTests
         }
 
         using (
-            JoinTicketAuthenticator replayVerifier = JoinTicketAuthenticator.Create(
-                key,
-                ValidationOptions(Audience),
-                time
-            )
+            JoinTicketAuthenticator replayVerifier = new JoinTicketAuthenticator(key, ValidationOptions(Audience), time)
         )
         {
             Assert.True(replayVerifier.TryValidate(ticket, out _));
@@ -109,7 +105,7 @@ public sealed partial class NetworkAuthenticationTests
 
         time.Advance(TimeSpan.FromSeconds(11));
         using (
-            JoinTicketAuthenticator expiredVerifier = JoinTicketAuthenticator.Create(
+            JoinTicketAuthenticator expiredVerifier = new JoinTicketAuthenticator(
                 key,
                 ValidationOptions(Audience),
                 time
@@ -120,15 +116,11 @@ public sealed partial class NetworkAuthenticationTests
         }
 
         var futureIssuerTime = new MutableTimeProvider(time.GetUtcNow().AddMinutes(1));
-        using JoinTicketIssuer futureIssuer = JoinTicketIssuer.Create(key, Audience, futureIssuerTime);
+        using JoinTicketIssuer futureIssuer = new JoinTicketIssuer(key, Audience, futureIssuerTime);
         using IssuedJoinTicket futureIssued = futureIssuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(10));
         byte[] futureTicket = futureIssued.CreateSnapshot();
         using (
-            JoinTicketAuthenticator futureVerifier = JoinTicketAuthenticator.Create(
-                key,
-                ValidationOptions(Audience),
-                time
-            )
+            JoinTicketAuthenticator futureVerifier = new JoinTicketAuthenticator(key, ValidationOptions(Audience), time)
         )
         {
             Assert.False(futureVerifier.TryValidate(futureTicket, out _));
@@ -146,8 +138,8 @@ public sealed partial class NetworkAuthenticationTests
         var time = new MutableTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000));
         byte[] secret = Enumerable.Repeat((byte)0x77, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(3, secret);
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience, time);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, Audience, time);
+        using JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(
             key,
             new JoinTicketValidationOptions
             {
@@ -288,13 +280,13 @@ public sealed partial class NetworkAuthenticationTests
         var time = new MutableTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000));
         byte[] secret = Enumerable.Repeat((byte)0x31, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(5, secret);
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience, time);
-        using JoinTicketAuthenticator fractional = JoinTicketAuthenticator.Create(
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, Audience, time);
+        using JoinTicketAuthenticator fractional = new JoinTicketAuthenticator(
             key,
             new JoinTicketValidationOptions { Audience = Audience, MaxLifetime = TimeSpan.FromMilliseconds(1500) },
             time
         );
-        using JoinTicketAuthenticator oneTick = JoinTicketAuthenticator.Create(
+        using JoinTicketAuthenticator oneTick = new JoinTicketAuthenticator(
             key,
             new JoinTicketValidationOptions { Audience = Audience, MaxLifetime = new TimeSpan(Tick) },
             time
@@ -314,7 +306,7 @@ public sealed partial class NetworkAuthenticationTests
         var verifierTime = new MutableTimeProvider(now);
         byte[] secret = Enumerable.Repeat((byte)0x32, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(6, secret);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
+        using JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(
             key,
             new JoinTicketValidationOptions
             {
@@ -339,11 +331,11 @@ public sealed partial class NetworkAuthenticationTests
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(7, secret);
         if (accepted)
         {
-            using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(key, options);
+            using JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(key, options);
         }
         else
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => JoinTicketAuthenticator.Create(key, options));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new JoinTicketAuthenticator(key, options));
         }
         CryptographicOperations.ZeroMemory(secret);
     }
@@ -364,7 +356,7 @@ public sealed partial class NetworkAuthenticationTests
         TimeSpan lifetime
     )
     {
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience, new MutableTimeProvider(issuedAt));
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, Audience, new MutableTimeProvider(issuedAt));
         return TryValidate(authenticator, issuer, lifetime);
     }
 
@@ -405,10 +397,10 @@ public sealed partial class NetworkAuthenticationTests
     {
         byte[] secret = Enumerable.Repeat((byte)0xAB, JoinTicketSigningKey.SecretSize).ToArray();
         var key = JoinTicketSigningKey.FromBytes(12, secret);
-        var issuer = JoinTicketIssuer.Create(key, Audience);
+        var issuer = new JoinTicketIssuer(key, Audience);
         IssuedJoinTicket ticket = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         NetworkCredentials credentials = ticket.CreateCredentials();
-        var authenticator = JoinTicketAuthenticator.Create(key, ValidationOptions(Audience));
+        var authenticator = new JoinTicketAuthenticator(key, ValidationOptions(Audience));
         string secretHex = Convert.ToHexString(secret);
 
         Assert.DoesNotContain(secretHex, key.ToString(), StringComparison.OrdinalIgnoreCase);
@@ -435,7 +427,7 @@ public sealed partial class NetworkAuthenticationTests
     {
         var lifecycle = new RecordingNativeLifecycle();
         var backend = new NativeNetBackend(lifecycle);
-        var primary = new NetException("injected native stop failure", NetError.Transport);
+        var primary = NetException.Transport("injected native stop failure");
         backend.AttachAuthorityLeaseForTesting(new object(), validatorLease: 41);
         lifecycle.StopFailure = primary;
 
@@ -470,7 +462,7 @@ public sealed partial class NetworkAuthenticationTests
     {
         var lifecycle = new RecordingNativeLifecycle();
         var backend = new NativeNetBackend(lifecycle);
-        var failure = new NetException("injected validator revoke failure", NetError.Transport);
+        var failure = NetException.Transport("injected validator revoke failure");
         backend.AttachAuthorityLeaseForTesting(new object(), validatorLease: 59);
         lifecycle.RevokeFailure = failure;
 
@@ -506,8 +498,8 @@ public sealed partial class NetworkAuthenticationTests
     {
         var lifecycle = new RecordingNativeLifecycle();
         var backend = new NativeNetBackend(lifecycle);
-        var primary = new NetException("injected native stop failure", NetError.Transport);
-        var secondary = new NetException("injected validator revoke failure", NetError.Transport);
+        var primary = NetException.Transport("injected native stop failure");
+        var secondary = NetException.Transport("injected validator revoke failure");
         backend.AttachAuthorityLeaseForTesting(new object(), validatorLease: 73);
         lifecycle.StopFailure = primary;
         lifecycle.RevokeFailure = secondary;
@@ -544,7 +536,7 @@ public sealed partial class NetworkAuthenticationTests
     {
         var lifecycle = new RecordingNativeLifecycle
         {
-            StopFailure = new NetException("injected native stop failure", NetError.Transport),
+            StopFailure = NetException.Transport("injected native stop failure"),
         };
         var backend = new NativeNetBackend(lifecycle);
         backend.AttachAuthorityLeaseForTesting(new object(), validatorLease: 97);
@@ -579,8 +571,8 @@ public sealed partial class NetworkAuthenticationTests
         int port = PickFreePort();
         byte[] secret = Enumerable.Repeat((byte)0x31, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(1, secret);
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(key, ValidationOptions(Audience));
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, Audience);
+        using JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(key, ValidationOptions(Audience));
         using IssuedJoinTicket ticket = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         using NetworkCredentials credentials = ticket.CreateCredentials();
         using var server = new NativeNetworkHarness();
@@ -588,7 +580,12 @@ public sealed partial class NetworkAuthenticationTests
         ConnectionId identityInsideCallback = ConnectionId.None;
         client.ClientConnected += _ => identityInsideCallback = client.LocalClientId;
 
-        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, authenticator));
+        server.StartServer(
+            new NetworkServerOptions(
+                [NetworkListener.WebSocket("127.0.0.1", (ushort)port, "/", WebSocketServerSecurity.LocalDevelopment())],
+                authenticator
+            )
+        );
         client.StartClient(
             NetworkClientOptions.WebSocket(
                 NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
@@ -619,11 +616,11 @@ public sealed partial class NetworkAuthenticationTests
         byte[] wrongSecret = Enumerable.Repeat((byte)0x42, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey serverKey = JoinTicketSigningKey.FromBytes(1, serverSecret);
         using JoinTicketSigningKey wrongKey = JoinTicketSigningKey.FromBytes(1, wrongSecret);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
+        using JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(
             serverKey,
             ValidationOptions(Audience)
         );
-        using JoinTicketIssuer wrongIssuer = JoinTicketIssuer.Create(wrongKey, Audience);
+        using JoinTicketIssuer wrongIssuer = new JoinTicketIssuer(wrongKey, Audience);
         using IssuedJoinTicket wrongTicket = wrongIssuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         using NetworkCredentials wrongCredentials = wrongTicket.CreateCredentials();
         using var server = new NativeNetworkHarness();
@@ -631,7 +628,12 @@ public sealed partial class NetworkAuthenticationTests
         DisconnectReason? rejectedReason = null;
         rejectedClient.ClientDisconnected += (_, reason) => rejectedReason = reason;
 
-        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, authenticator));
+        server.StartServer(
+            new NetworkServerOptions(
+                [NetworkListener.WebSocket("127.0.0.1", (ushort)port, "/", WebSocketServerSecurity.LocalDevelopment())],
+                authenticator
+            )
+        );
         rejectedClient.StartClient(
             NetworkClientOptions.WebSocket(
                 NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
@@ -646,11 +648,11 @@ public sealed partial class NetworkAuthenticationTests
             await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(DisconnectReason.AuthRejected, rejectedReason);
+        Assert.IsType<DisconnectReason.AuthRejected>(rejectedReason);
         Assert.Empty(rejectedClient.Connections);
         Assert.Empty(server.Connections);
 
-        using JoinTicketIssuer validIssuer = JoinTicketIssuer.Create(serverKey, Audience);
+        using JoinTicketIssuer validIssuer = new JoinTicketIssuer(serverKey, Audience);
         using IssuedJoinTicket validTicket = validIssuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         using NetworkCredentials replayedCredentials = validTicket.CreateCredentials();
         using (var firstClient = NetSession.Create())
@@ -694,7 +696,7 @@ public sealed partial class NetworkAuthenticationTests
             await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(DisconnectReason.AuthRejected, replayReason);
+        Assert.IsType<DisconnectReason.AuthRejected>(replayReason);
         Assert.Empty(replayClient.Connections);
         Assert.Empty(server.Connections);
         CryptographicOperations.ZeroMemory(serverSecret);
@@ -707,13 +709,16 @@ public sealed partial class NetworkAuthenticationTests
         int port = PickFreePort();
         byte[] secret = Enumerable.Repeat((byte)0x51, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(1, secret);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(key, ValidationOptions(Audience));
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience);
+        using JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(key, ValidationOptions(Audience));
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, Audience);
         Guid subject = Guid.NewGuid();
         byte[] claims = [0x10, 0x20, 0x30, 0x40];
         using IssuedJoinTicket ticket = issuer.Issue(subject, TimeSpan.FromSeconds(30), claims);
         using NetworkCredentials credentials = ticket.CreateCredentials();
-        NetworkServerOptions server = NetworkServerOptions.WebSocket((ushort)port, authenticator);
+        NetworkServerOptions server = new NetworkServerOptions(
+            [NetworkListener.WebSocket("127.0.0.1", (ushort)port, "/", WebSocketServerSecurity.LocalDevelopment())],
+            authenticator
+        );
         NetworkClientOptions localClient = NetworkClientOptions.WebSocket(
             NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
             credentials
@@ -748,8 +753,8 @@ public sealed partial class NetworkAuthenticationTests
         int port = PickFreeUdpPort();
         byte[] secret = Enumerable.Repeat((byte)0x71, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(1, secret);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(key, ValidationOptions(Audience));
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience);
+        using JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(key, ValidationOptions(Audience));
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, Audience);
         Guid subject = Guid.NewGuid();
         byte[] claims = [0x10, 0x20, 0x30, 0x40];
         using IssuedJoinTicket ticket = issuer.Issue(subject, TimeSpan.FromSeconds(30), claims);
@@ -777,11 +782,9 @@ public sealed partial class NetworkAuthenticationTests
                     acceptedClient = client;
                     firstAccepted.Set();
                 };
-                NetworkServerOptions options = NetworkServerOptions.Quic(
-                    (ushort)port,
-                    identity.ServerIdentity,
-                    authenticator,
-                    "127.0.0.1"
+                NetworkServerOptions options = new NetworkServerOptions(
+                    [NetworkListener.Quic("127.0.0.1", (ushort)port, identity.ServerIdentity)],
+                    authenticator
                 );
                 server.StartServer(options);
                 ready.Set();
@@ -882,7 +885,7 @@ public sealed partial class NetworkAuthenticationTests
                 using NetSession client = NetSession.CreateStandalone();
                 client.ClientConnected += _ => connected = true;
                 client.ConnectionError += (_, _) => errored = true;
-                client.ClientDisconnected += (_, reason) => errored |= reason == DisconnectReason.AuthRejected;
+                client.ClientDisconnected += (_, reason) => errored |= reason is DisconnectReason.AuthRejected;
                 client.StartClient(
                     NetworkClientOptions.Quic(NetworkEndpoint.Quic("127.0.0.1", (ushort)port), trust, credentials)
                 );

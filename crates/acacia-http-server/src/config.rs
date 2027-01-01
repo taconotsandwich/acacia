@@ -1,4 +1,4 @@
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use acacia_app::LaunchValues;
@@ -98,26 +98,15 @@ pub struct HttpServerOptions {
 }
 
 impl HttpServerOptions {
-    pub fn localhost(port: u16) -> Self {
+    /// The default limits and grace on `bind_addr`. No address is a default:
+    /// one that listens on every interface, or on loopback only, is the
+    /// caller's choice.
+    pub fn new(bind_addr: SocketAddr) -> Self {
         Self {
-            bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
-            ..Self::default()
+            bind_addr,
+            limits: HttpLimits::default(),
+            shutdown_grace: Duration::from_secs(5),
         }
-    }
-
-    /// The default options, with `bind_addr` read from the launch value
-    /// `http.listen` when it is set.
-    ///
-    /// The value is one `<ip>:<port>` address, such as `127.0.0.1:0` or
-    /// `[::1]:8080`; port 0 takes a free port. Any other text is
-    /// [`HttpServerError::InvalidConfig`], which names the key and not the
-    /// value, because a launch value can be a secret.
-    pub fn from_launch(values: &LaunchValues) -> Result<Self, HttpServerError> {
-        let default = Self::default();
-        Ok(Self {
-            bind_addr: launch_address(values)?.unwrap_or(default.bind_addr),
-            ..default
-        })
     }
 
     pub(crate) fn validate(&self) -> Result<(), HttpServerError> {
@@ -132,6 +121,11 @@ impl HttpServerOptions {
 }
 
 /// The address `http.listen` holds, or `None` when the key is not set.
+///
+/// The value is one `<ip>:<port>` address, such as `127.0.0.1:0` or
+/// `[::1]:8080`; port 0 takes a free port. Any other text is
+/// [`HttpServerError::InvalidConfig`], which names the key and not the value,
+/// because a launch value can be a secret.
 pub(crate) fn launch_address(values: &LaunchValues) -> Result<Option<SocketAddr>, HttpServerError> {
     values
         .get(LISTEN_KEY)
@@ -143,16 +137,6 @@ pub(crate) fn launch_address(values: &LaunchValues) -> Result<Option<SocketAddr>
             })
         })
         .transpose()
-}
-
-impl Default for HttpServerOptions {
-    fn default() -> Self {
-        Self {
-            bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 8080),
-            limits: HttpLimits::default(),
-            shutdown_grace: Duration::from_secs(5),
-        }
-    }
 }
 
 #[cfg(test)]

@@ -658,7 +658,7 @@ internal sealed partial class ScriptCollectionCodec<T>
             ReferenceAttachment rightAttachment = RequireUsable(rightReference);
             if (leftAttachment.IsDetached || rightAttachment.IsDetached)
                 return ReferenceEquals(leftReference, rightReference);
-            return leftAttachment.EntityBits == rightAttachment.EntityBits
+            return leftAttachment.Entity == rightAttachment.Entity
                 && leftAttachment.TableOwnerId == rightAttachment.TableOwnerId
                 && leftAttachment.ReferenceId == rightAttachment.ReferenceId;
         }
@@ -672,7 +672,7 @@ internal sealed partial class ScriptCollectionCodec<T>
             ReferenceAttachment attachment = RequireUsable(reference);
             return attachment.IsDetached
                 ? RuntimeHelpers.GetHashCode(reference)
-                : HashCode.Combine(attachment.EntityBits, attachment.TableOwnerId, attachment.ReferenceId);
+                : HashCode.Combine(attachment.Entity, attachment.TableOwnerId, attachment.ReferenceId);
         }
 
         private static IAcaciaReferenceObject? RequireReference(T? value)

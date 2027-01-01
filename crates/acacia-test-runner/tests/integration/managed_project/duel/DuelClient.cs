@@ -29,7 +29,7 @@ public sealed partial class DuelClient : AcaciaScript, IStart, IOnDestroy
             return;
         number = uint.Parse(join, CultureInfo.InvariantCulture);
         key = DuelTickets.Key();
-        issuer = JoinTicketIssuer.Create(key, DuelTickets.Audience);
+        issuer = new JoinTicketIssuer(key, DuelTickets.Audience);
         ticket = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(60));
         credentials = ticket.CreateCredentials();
         welcomes = Network.OnMessage<DuelWelcome>(Welcomed);

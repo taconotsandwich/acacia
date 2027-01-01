@@ -1,10 +1,13 @@
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::mem::MaybeUninit;
 use std::sync::{Mutex, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
+use acacia_core::engine::persistence_error_code;
 use acacia_core::{PersistenceError, SavePayload, SaveSlotInfo, SaveThumbnail};
 use acacia_ffi_abi::{ArgError, Out, c_str, copy_exact, slice, utf8};
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::error_buffer::{peek_last_error, set_last_error};
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::{Options, SaveSystem};
@@ -34,15 +37,22 @@ fn runtime_store() -> Option<SaveSystem> {
 /// bound world holds none, or no world is bound and the runtime set no store.
 /// `apis` names the exports that need it.
 fn missing_store(world_bound: bool, what: &str, apis: &str) -> StatusCode {
-    if world_bound {
-        set_last_error(&format!(
-            "{what} not configured for this runtime; install an explicit persistence backend before using {apis} APIs"
-        ));
+    let (error, message) = if world_bound {
+        (
+            PersistenceError::NotConfigured,
+            format!(
+                "{what} not configured for this runtime; install an explicit persistence backend before using {apis} \
+                 APIs"
+            ),
+        )
     } else {
-        set_last_error(&format!(
-            "{what} unavailable: no world is bound on this thread and the runtime set no persistence store"
-        ));
-    }
+        (
+            PersistenceError::Unavailable,
+            format!("{what} unavailable: no world is bound on this thread and the runtime set no persistence store"),
+        )
+    };
+    set_last_error(&message);
+    REPORTED.set(Some((persistence_error_code(&error), message)));
     StatusCode::MissingRequiredComponent
 }
 
@@ -89,12 +99,41 @@ fn map_error_ref(error: &PersistenceError) -> StatusCode {
         | PersistenceError::Serialization { .. }
         | PersistenceError::NotRegistered(_)
         | PersistenceError::ProtectionUnsupported => StatusCode::InvalidArgument,
-        PersistenceError::IO(_) | PersistenceError::FlushTimedOut { .. } | PersistenceError::WorkerPanicked(_) => {
-            StatusCode::InternalError
-        }
+        _ => StatusCode::InternalError,
     };
-    set_last_error(&error.to_string());
+    let message = error.to_string();
+    set_last_error(&message);
+    REPORTED.set(Some((persistence_error_code(error), message)));
     status
+}
+
+/// What [`acacia_persistence_last_error`] answers when the message in the
+/// error buffer is not a persistence error's.
+const NO_PERSISTENCE_ERROR: u8 = u8::MAX;
+
+thread_local! {
+    /// The variant of the last persistence error this thread reported, beside
+    /// the message that error left in the error buffer.
+    static REPORTED: RefCell<Option<(u8, String)>> = const { RefCell::new(None) };
+}
+
+/// The `PersistenceError` variant that the message in this thread's error
+/// buffer was reported for, as the byte C# `PersistenceError` gives it, or 255
+/// when a persistence error did not leave that message: another failure
+/// replaced it, or the managed side took it. Reading the variant changes
+/// nothing, so the managed side reads it before it takes the message.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_persistence_last_error() -> u8 {
+    acacia_ffi_abi::guard_or(
+        || NO_PERSISTENCE_ERROR,
+        || {
+            REPORTED.with_borrow(|reported| match reported {
+                Some((code, message)) if !message.is_empty() && *message == peek_last_error() => *code,
+                _ => NO_PERSISTENCE_ERROR,
+            })
+        },
+    )
 }
 
 /// The slot name C# passes as `len` UTF-8 bytes. The store checks the name.
@@ -171,7 +210,7 @@ impl WriteArgs {
 
 /// The slot list as C# reads it, little-endian: the count, then for each
 /// slot its name, data version, timestamp, play time (a presence byte, then
-/// an `f32`), metadata pairs (a count, then each key and value) and thumbnail
+/// an `f64`), metadata pairs (a count, then each key and value) and thumbnail
 /// (a presence byte, then width, height and the RGBA8 pixels). A string is
 /// its `u32` byte length, then its UTF-8 bytes.
 fn encode_slots(slots: &[SaveSlotInfo]) -> Vec<u8> {
@@ -184,7 +223,7 @@ fn encode_slots(slots: &[SaveSlotInfo]) -> Vec<u8> {
     for slot in slots {
         put_str(&mut out, &slot.name);
         out.extend_from_slice(&slot.data_version.to_le_bytes());
-        out.extend_from_slice(&slot.timestamp.to_le_bytes());
+        out.extend_from_slice(&unix_seconds(slot.timestamp).to_le_bytes());
         match slot.playtime_seconds {
             None => out.push(0),
             Some(playtime) => {
@@ -208,6 +247,14 @@ fn encode_slots(slots: &[SaveSlotInfo]) -> Vec<u8> {
         }
     }
     out
+}
+
+/// The seconds from the Unix epoch to `time`, negative before it.
+fn unix_seconds(time: SystemTime) -> i64 {
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(after) => i64::try_from(after.as_secs()).unwrap_or(i64::MAX),
+        Err(before) => i64::try_from(before.duration().as_secs()).map_or(i64::MIN, |seconds| -seconds),
+    }
 }
 
 /// Pairs each metadata key with the value at the same index.
@@ -280,6 +327,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_options_load,
         acacia_options_save,
         acacia_options_poll_changes,
+        acacia_persistence_last_error,
         acacia_save_write,
         acacia_save_read,
         acacia_save_list_slots,

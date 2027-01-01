@@ -1,5 +1,6 @@
 #![cfg(not(target_arch = "wasm32"))]
 
+use acacia_net::engine::connection_id;
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, OnceLock};
 
@@ -30,7 +31,7 @@ use acacia_scripting_core::{ScriptDispatchScope, ScriptMutationJournal};
 
 mod input;
 
-const PEER: ConnectionId = ConnectionId(7);
+const PEER: ConnectionId = connection_id(7);
 const ACTOR: &str = "ScriptTestAssembly.NetworkActor";
 
 fn workspace_root() -> PathBuf {
@@ -82,7 +83,7 @@ struct Probe {
     set: extern "C" fn(u64, i32) -> i32,
     verify: extern "C" fn(u64, i32, i32) -> i32,
     clock: extern "C" fn(u64, f64) -> i32,
-    register: extern "C" fn(u64, u64, u16) -> i32,
+    register: extern "C" fn(u64, u64, u32) -> i32,
     send_show_target: extern "C" fn(u64, u64) -> i32,
     verify_target: extern "C" fn(u64, u64) -> i32,
     send_echo: extern "C" fn(u64) -> i32,

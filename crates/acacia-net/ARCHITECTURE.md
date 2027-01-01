@@ -37,26 +37,26 @@ Package: `acacia-networking`. Zone: runtime.
 | `core::wire`, `core::net_serializable` | NetWire payloads, RPC shapes, per-payload entity mappings and recursion depth |
 | `rpc` | Script RPCs: `RpcTarget`, `queue_script_rpc`, `take_script_rpc`, `ScriptRpcInbox`, `RpcContext` |
 | `inspection` | The `acacia.net` inspection provider, which `NetPlugin` registers: `NetInspection`, and `NetInspectionCommand` to change the simulated link |
-| `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, raw/status helpers, the `script-bridge` operations), derive expansion targets, and closed script API |
+| `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, raw/status helpers, `NetSessionEngine` for starts on an address and a transport, the `script-bridge` operations), derive expansion targets, and closed script API |
 
 ## Key types
 
-- `NetSession`: the World's session resource. `start_client`, `start_server`,
-  `start_host` and `stop` drive it; each start advances `SessionGeneration` (read via
-  `value`). `bound_endpoints` is what a server or host listens on, real ports included.
+- `NetSession`: the World's session resource. `start_client(NetworkClientOptions)`,
+  `start_server` and `start_host` (`NetworkServerOptions`) and `stop` drive it, each start advancing
+  `SessionGeneration`. `ConnectionId` has no public constructor or number: `engine::connection_id` makes one. `bound_endpoints` is what a server or host listens on, real ports included.
 - `NetworkServerOptions`, `NetworkClientOptions`: what a start takes, built in
-  code or from `LaunchValues`. `NetworkEndpoint`: one address, and its text.
+  code or from `LaunchValues`. Every listener names its IP `host`. `NetworkEndpoint`: one address and its text.
 - `NetPlugin`: the builder. `transport`, `auth`, `same_thread`, and
   `send`, `recv` or `bidir` per message type.
-- `NetMessage`, `MessageTypeId`: a NetWire payload sealed by `engine::NetMessageEngine`
-  and its id (private field), xxh64 of module path and name (`from_path`)
-  or C# type name (`from_type_name`), with `from_raw_unchecked` and `value`.
+- `NetMessage`, `MessageTypeId`: a NetWire payload sealed by `engine::NetMessageEngine` (`NetWire` itself by
+  `__private::SealedNetWire`, which the derives implement) and its id, xxh64 of module path and name
+  (`from_path`) or C# type name (`from_type_name`), with `from_raw_unchecked` and `value`.
 - `NetInbox<T>` and `Sender<T>`: the per-type receive resource and the
   cloneable send handle, which encodes on the engine thread.
 - `ChannelKind`: `ReliableOrdered`, `ReliableUnordered`, `Unreliable`.
   Ordering holds per message type only; RPCs ride `ReliableOrdered`.
 - `QuicClientTrust`: WebPKI roots, custom roots or a pinned certificate.
-  `JoinTicketIssuer` and `JoinTicketAuthenticator` handle ACJT tickets.
+  `JoinTicketIssuer` and `JoinTicketAuthenticator` handle ACJT tickets, whose bytes leave only as credentials or base64url.
 
 ## Flow
 
@@ -115,8 +115,8 @@ Package: `acacia-networking`. Zone: runtime.
   `acacia-inspection`, `acacia-net-derive`. With `replication`: `acacia-node`,
   `acacia-loader`, `acacia-scripting-core`, `acacia-script-fields`,
   `acacia-script-time`; `acacia-script-host` with `native-script-replication`.
-- `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`; `quinn`, `rustls`,
-  `rcgen`, `webpki-roots`, `tokio`, `base64` with `quic`; `tokio-tungstenite`,
+- `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`, `base64`; `quinn`, `rustls`,
+  `rcgen`, `webpki-roots`, `tokio` with `quic`; `tokio-tungstenite`,
   `tokio-rustls` with `websocket`; `lz4_flex` with `compress`.
 - Dependents: `acacia-net-ffi`; `acacia` (`networking`); `acacia-runtime`
   (`acacia-networking`), whose `src/plugins/base/domain.rs` adds the plugins.

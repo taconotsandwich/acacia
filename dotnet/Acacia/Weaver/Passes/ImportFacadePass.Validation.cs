@@ -151,7 +151,7 @@ public sealed partial class ImportFacadePass
         return false;
     }
 
-    private static ushort ComputeCallbackMask(TypeDefinition type)
+    private static uint ComputeCallbackMask(TypeDefinition type)
     {
         var interfaceNames = new HashSet<string>(System.StringComparer.Ordinal);
         var visited = new HashSet<string>(System.StringComparer.Ordinal);
@@ -164,14 +164,14 @@ public sealed partial class ImportFacadePass
             current = current.BaseType?.Resolve();
         }
 
-        ushort mask = 0;
+        uint mask = 0;
         foreach (string name in interfaceNames)
         {
             if (
                 name.StartsWith(LifecycleCallbackContract.EngineInterfacePrefix, StringComparison.Ordinal)
                 && LifecycleCallbackContract.TryGetCallbackBit(
                     name.Substring(LifecycleCallbackContract.EngineInterfacePrefix.Length),
-                    out ushort bit
+                    out uint bit
                 )
             )
             {
@@ -259,7 +259,7 @@ public sealed partial class ImportFacadePass
             MethodDefinition ctor,
             string fullName,
             ulong typeId,
-            ushort callbackMask,
+            uint callbackMask,
             int executionOrder,
             List<RequiredComponent> requiredComponents,
             string dimension
@@ -279,7 +279,7 @@ public sealed partial class ImportFacadePass
         public MethodDefinition Ctor { get; }
         public string FullName { get; }
         public ulong TypeId { get; }
-        public ushort CallbackMask { get; }
+        public uint CallbackMask { get; }
         public int ExecutionOrder { get; }
         public List<RequiredComponent> RequiredComponents { get; }
         public string Dimension { get; }

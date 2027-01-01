@@ -1,4 +1,4 @@
-//! A Rust script renamed with `#[script(formerly_named(..))]` keeps every scene
+//! A Rust script renamed with `#[formerly_named(..)]` keeps every scene
 //! that still stores it under one of its former names.
 
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
@@ -9,10 +9,12 @@ use acacia_script_fields::PendingScriptFields;
 use acacia_script_host::ctx::ScriptSeams;
 use acacia_script_rs::script::script;
 
-#[script(formerly_named("acacia_runtime::OldRenamedMover", "acacia_runtime::OlderRenamedMover"))]
+#[script]
+#[formerly_named("acacia_runtime::OldRenamedMover", "acacia_runtime::OlderRenamedMover")]
 #[derive(Clone, Default)]
 struct RenamedMover {
-    #[field(formerly_named("pace"))]
+    #[field]
+    #[formerly_named("pace")]
     speed: u32,
     #[field]
     title: String,

@@ -8,8 +8,8 @@ public sealed class SaveMetadata
     /// <summary>The game's own key and value pairs.</summary>
     public Dictionary<string, string> Custom { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>The play time, stored under <c>playtime_seconds</c>.</summary>
-    public float? PlaytimeSeconds { get; set; }
+    /// <summary>The play time in seconds, finite and not negative, stored under <c>playtime_seconds</c>.</summary>
+    public double? PlaytimeSeconds { get; set; }
 
     /// <summary>The preview image stored in the slot.</summary>
     public SaveThumbnail? Thumbnail { get; set; }

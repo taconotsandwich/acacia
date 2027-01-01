@@ -125,7 +125,11 @@ fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::
         .map(|(name, _, _)| syn::Member::Named(name.clone()))
         .collect::<Vec<_>>();
     let implementation = struct_codec(
-        quote!(impl #NET::NetWire for #ident),
+        quote! {
+            impl #NET::SealedNetWire for #ident {}
+
+            impl #NET::NetWire for #ident
+        },
         &members,
         quote!(writer_with_struct),
         quote!(reader_with_struct),
@@ -185,7 +189,11 @@ pub fn message(input: &DeriveInput) -> syn::Result<TokenStream> {
         param.bounds.push(syn::parse_quote!(#NET::NetWire));
     }
     let (params, args, constraints) = generics.split_for_impl();
-    let header = quote!(impl #params #NET::NetWire for #ident #args #constraints);
+    let header = quote! {
+        impl #params #NET::SealedNetWire for #ident #args #constraints {}
+
+        impl #params #NET::NetWire for #ident #args #constraints
+    };
     match &input.data {
         Data::Struct(data) => {
             let members = data.fields.members().collect::<Vec<_>>();
@@ -289,6 +297,8 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
         impl #NET::VecElement for #ident {}
 
         impl #NET::OptionElement for #ident {}
+
+        impl #NET::SealedNetWire for #ident {}
 
         impl #NET::NetWire for #ident {
             fn encode(&self, w: &mut #NET::NetWriter<'_>) -> ::core::result::Result<(), #NET::NetError> {

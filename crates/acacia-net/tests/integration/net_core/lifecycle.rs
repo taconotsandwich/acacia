@@ -1,4 +1,6 @@
 use super::support::*;
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
 use acacia_net::engine::{loopback_transport, session_status};
 
 #[test]
@@ -21,7 +23,7 @@ fn session_is_inert_and_restart_increments_generation() {
 
     app.world
         .resource::<NetSession>()
-        .start_server(addr(6100))
+        .start_authority_at(SessionRole::Server, addr(6100), None)
         .expect("schedule server start");
     assert_eq!(
         session_status(&app.world.resource::<NetSession>()).state,
@@ -37,7 +39,12 @@ fn session_is_inert_and_restart_increments_generation() {
         "an in-memory transport has no address"
     );
 
-    assert!(app.world.resource::<NetSession>().start_client(addr(6102)).is_err());
+    assert!(
+        app.world
+            .resource::<NetSession>()
+            .start_client_at(addr(6102), None)
+            .is_err()
+    );
 
     app.world.resource::<NetSession>().stop().expect("schedule stop");
     assert_eq!(
@@ -52,7 +59,7 @@ fn session_is_inert_and_restart_increments_generation() {
 
     app.world
         .resource::<NetSession>()
-        .start_host(addr(6100))
+        .start_authority_at(SessionRole::Host, addr(6100), None)
         .expect("schedule host restart");
     app.update();
     let second = session_status(&app.world.resource::<NetSession>());
@@ -92,7 +99,7 @@ fn same_thread_stop_and_wait_allows_immediate_loopback_restart() {
 
     app.world
         .resource::<NetSession>()
-        .start_server(addr(6104))
+        .start_authority_at(SessionRole::Server, addr(6104), None)
         .expect("schedule server start");
     app.update();
     assert_eq!(
@@ -111,7 +118,7 @@ fn same_thread_stop_and_wait_allows_immediate_loopback_restart() {
 
     app.world
         .resource::<NetSession>()
-        .start_host(addr(6104))
+        .start_authority_at(SessionRole::Host, addr(6104), None)
         .expect("immediate host restart");
     app.update();
     let restarted = session_status(&app.world.resource::<NetSession>());
@@ -127,7 +134,8 @@ fn blocking_stop_allows_immediate_background_driver_restart() {
     app.add_plugin(NetPlugin::new().transport(loopback_transport(fabric, addr(6111))));
 
     let net = app.world.resource::<NetSession>();
-    net.start_server(addr(6110)).expect("server start");
+    net.start_authority_at(SessionRole::Server, addr(6110), None)
+        .expect("server start");
     let deadline = std::time::Instant::now() + Duration::from_secs(1);
     while session_status(&net).state != SessionState::Listening {
         assert!(std::time::Instant::now() < deadline, "server did not start");
@@ -136,7 +144,8 @@ fn blocking_stop_allows_immediate_background_driver_restart() {
 
     net.stop_and_wait(Duration::from_secs(1)).expect("bounded stop");
     assert_eq!(session_status(&net).state, SessionState::Stopped);
-    net.start_host(addr(6110)).expect("immediate restart");
+    net.start_authority_at(SessionRole::Host, addr(6110), None)
+        .expect("immediate restart");
     let deadline = std::time::Instant::now() + Duration::from_secs(1);
     while session_status(&net).state != SessionState::Listening {
         assert!(std::time::Instant::now() < deadline, "host did not restart");
@@ -154,7 +163,11 @@ fn client_upstream_disconnect_returns_session_to_stopped() {
             .transport(loopback_transport(fabric.clone(), addr(6200)))
             .same_thread(),
     );
-    server.world.resource::<NetSession>().start_server(addr(6200)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(6200), None)
+        .unwrap();
 
     let mut client = App::new();
     client.add_plugin(
@@ -162,7 +175,11 @@ fn client_upstream_disconnect_returns_session_to_stopped() {
             .transport(loopback_transport(fabric, addr(6201)))
             .same_thread(),
     );
-    client.world.resource::<NetSession>().start_client(addr(6200)).unwrap();
+    client
+        .world
+        .resource::<NetSession>()
+        .start_client_at(addr(6200), None)
+        .unwrap();
 
     for _ in 0..4 {
         server.update();
@@ -183,8 +200,16 @@ fn client_upstream_disconnect_returns_session_to_stopped() {
     assert_eq!(status.state, SessionState::Stopped);
     assert!(client.world.resource::<NetSession>().connections().is_empty());
 
-    server.world.resource::<NetSession>().start_server(addr(6200)).unwrap();
-    client.world.resource::<NetSession>().start_client(addr(6200)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(6200), None)
+        .unwrap();
+    client
+        .world
+        .resource::<NetSession>()
+        .start_client_at(addr(6200), None)
+        .unwrap();
     for _ in 0..4 {
         server.update();
         client.update();
@@ -200,7 +225,10 @@ fn app_shutdown_joins_background_network_driver() {
     let fabric = LoopbackFabric::new();
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().transport(loopback_transport(fabric, addr(6300))));
-    app.world.resource::<NetSession>().start_server(addr(6300)).unwrap();
+    app.world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(6300), None)
+        .unwrap();
 
     app.shutdown().expect("network app shutdown");
     app.shutdown().expect("repeated network app shutdown");
@@ -227,7 +255,11 @@ fn failed_client_start_can_retry_after_server_starts() {
             .transport(loopback_transport(fabric.clone(), addr(6401)))
             .same_thread(),
     );
-    client.world.resource::<NetSession>().start_client(addr(6400)).unwrap();
+    client
+        .world
+        .resource::<NetSession>()
+        .start_client_at(addr(6400), None)
+        .unwrap();
     client.update();
     assert_eq!(
         session_status(&client.world.resource::<NetSession>()).state,
@@ -240,10 +272,18 @@ fn failed_client_start_can_retry_after_server_starts() {
             .transport(loopback_transport(fabric, addr(6400)))
             .same_thread(),
     );
-    server.world.resource::<NetSession>().start_server(addr(6400)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(6400), None)
+        .unwrap();
     server.update();
 
-    client.world.resource::<NetSession>().start_client(addr(6400)).unwrap();
+    client
+        .world
+        .resource::<NetSession>()
+        .start_client_at(addr(6400), None)
+        .unwrap();
     for _ in 0..4 {
         server.update();
         client.update();

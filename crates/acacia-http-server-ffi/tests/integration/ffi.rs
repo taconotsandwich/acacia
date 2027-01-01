@@ -274,7 +274,7 @@ fn registration_admits_server_starts_through_the_managed_play_gate() {
     let starter = std::thread::spawn({
         let server = server.clone();
         move || {
-            let result = server.start(HttpServerOptions::localhost(0));
+            let result = server.start(HttpServerOptions::new((std::net::Ipv4Addr::LOCALHOST, 0).into()));
             started_tx.send(()).expect("the test waits for the start");
             result
         }

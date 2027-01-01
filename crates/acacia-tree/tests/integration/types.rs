@@ -13,7 +13,7 @@ pub enum TreeDamage {
 }
 
 impl TreeEnum for TreeDamage {
-    const TYPE_NAME: &'static str = "TreeDamage";
+    const NAME: &'static str = "TreeDamage";
     const MEMBERS: &'static [(&'static str, i64, Self)] = &[
         ("Blunt", 0, Self::Blunt),
         ("Fire", 3, Self::Fire),

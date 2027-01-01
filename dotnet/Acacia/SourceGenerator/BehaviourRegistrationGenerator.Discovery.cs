@@ -39,7 +39,7 @@ namespace Acacia.SourceGenerator
 
             ulong typeId = GeneratorTypes.TypeId(fullyQualifiedName);
 
-            ushort callbackMask = ComputeCallbackMask(symbol);
+            uint callbackMask = ComputeCallbackMask(symbol);
 
             int executionOrder = ExecutionOrder(symbol) ?? 0;
             List<RequiredComponentInfo> requiredComponents = ReadRequiredComponents(symbol);

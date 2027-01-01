@@ -2,18 +2,13 @@
 
 namespace Acacia.Engine.Http;
 
-public sealed class HttpServerException : Exception
+/// <summary>An HTTP server refused a call, or failed at it.</summary>
+public sealed class HttpServerException : InvalidOperationException
 {
-    internal HttpServerException(string operation, uint status, string? detail)
-        : base(
-            string.IsNullOrEmpty(detail)
-                ? $"{operation} failed with native status {status}."
-                : $"{operation} failed with native status {status}: {detail}"
-        )
-    {
-        Status = status;
-    }
+    internal HttpServerException(HttpServerError error, string message)
+        : base(message) => Error = error;
 
-    public uint Status { get; }
+    /// <summary>What the server refused or failed at.</summary>
+    public HttpServerError Error { get; }
 }
 #endif

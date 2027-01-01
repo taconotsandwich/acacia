@@ -59,7 +59,8 @@ struct EmptyData;
 struct Sword {
     #[field]
     damage: f32,
-    #[field(formerly_named("label"))]
+    #[field]
+    #[formerly_named("label")]
     title: String,
 }
 

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.CompilerServices;
 using ManagedGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine;
@@ -273,11 +274,11 @@ internal static partial class ScriptReferenceTransaction
                     if (pending.Node.Reference.AcaciaReferenceAttachment.IsAttached)
                     {
                         pending.Node.Reference.InvalidateAcaciaReference(
-                            owner.EntityBits,
-                            pending.Identity.TableOwnerId,
-                            pending.Identity.ReferenceId,
-                            pending.Identity.TypeId,
-                            pending.Identity.LayoutId
+                            new Entity(owner.EntityBits),
+                            new ReferenceTableOwnerId(pending.Identity.TableOwnerId),
+                            new ReferenceId(pending.Identity.ReferenceId),
+                            new ReferenceTypeId(pending.Identity.TypeId),
+                            new ReferenceLayoutId(pending.Identity.LayoutId)
                         );
                     }
                 }
@@ -453,8 +454,8 @@ internal static partial class ScriptReferenceTransaction
             if (
                 node.LocalReferenceId != index + 1
                 || !node.Reference.AcaciaReferenceAttachment.IsDetached
-                || node.Reference.AcaciaReferenceTypeId != node.ConcreteTypeId
-                || node.Reference.AcaciaReferenceLayoutId == 0
+                || node.Reference.AcaciaReferenceTypeId.Value != node.ConcreteTypeId
+                || node.Reference.AcaciaReferenceLayoutId.Value == 0
             )
             {
                 throw new InvalidOperationException(
@@ -469,7 +470,7 @@ internal static partial class ScriptReferenceTransaction
                 new ScriptAdoptionNodeData(
                     checked((uint)node.LocalReferenceId),
                     node.ConcreteTypeId,
-                    node.Reference.AcaciaReferenceLayoutId,
+                    node.Reference.AcaciaReferenceLayoutId.Value,
                     node.FixedBlob.ToArray(),
                     fields,
                     node.Reference
@@ -657,8 +658,8 @@ internal static partial class ScriptReferenceTransaction
             ScriptAdoptionNodeData node = nodes[checked((int)identity.LocalId - 1)];
             if (
                 !node.Reference.AcaciaReferenceAttachment.IsDetached
-                || node.Reference.AcaciaReferenceTypeId != identity.TypeId
-                || node.Reference.AcaciaReferenceLayoutId != identity.LayoutId
+                || node.Reference.AcaciaReferenceTypeId.Value != identity.TypeId
+                || node.Reference.AcaciaReferenceLayoutId.Value != identity.LayoutId
             )
             {
                 throw new InvalidDataException(
@@ -668,11 +669,11 @@ internal static partial class ScriptReferenceTransaction
             try
             {
                 node.Reference.BindAcaciaReference(
-                    entityBits,
-                    identity.TableOwnerId,
-                    identity.ReferenceId,
-                    identity.TypeId,
-                    identity.LayoutId
+                    new Entity(entityBits),
+                    new ReferenceTableOwnerId(identity.TableOwnerId),
+                    new ReferenceId(identity.ReferenceId),
+                    new ReferenceTypeId(identity.TypeId),
+                    new ReferenceLayoutId(identity.LayoutId)
                 );
                 RequireExactAdoptionReference(node.Reference, entityBits, identity);
             }
@@ -741,13 +742,13 @@ internal static partial class ScriptReferenceTransaction
         ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
         if (
             !attachment.IsAttached
-            || reference.AcaciaReferenceTypeId != identity.TypeId
-            || reference.AcaciaReferenceLayoutId != identity.LayoutId
-            || attachment.EntityBits != entityBits
-            || attachment.TableOwnerId != identity.TableOwnerId
-            || attachment.ReferenceId != identity.ReferenceId
-            || attachment.TypeId != identity.TypeId
-            || attachment.LayoutId != identity.LayoutId
+            || reference.AcaciaReferenceTypeId.Value != identity.TypeId
+            || reference.AcaciaReferenceLayoutId.Value != identity.LayoutId
+            || attachment.Entity.Bits != entityBits
+            || attachment.TableOwnerId.Value != identity.TableOwnerId
+            || attachment.ReferenceId.Value != identity.ReferenceId
+            || attachment.TypeId.Value != identity.TypeId
+            || attachment.LayoutId.Value != identity.LayoutId
         )
         {
             throw new InvalidDataException("Prepared adoption reference did not bind to its exact planned identity.");
@@ -758,7 +759,7 @@ internal static partial class ScriptReferenceTransaction
     {
         ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
         reference.InvalidateAcaciaReference(
-            attachment.EntityBits,
+            attachment.Entity,
             attachment.TableOwnerId,
             attachment.ReferenceId,
             attachment.TypeId,

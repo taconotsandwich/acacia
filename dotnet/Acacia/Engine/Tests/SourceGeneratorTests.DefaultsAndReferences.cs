@@ -130,27 +130,27 @@ public partial class SourceGeneratorTests
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"Bias\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":14,\"replicated\":false,\""
+            "\"name\":\"Bias\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":13,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":-7",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"Capacity\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":15,\"replicated\":false,\""
+            "\"name\":\"Capacity\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":14,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":65000",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"Marker\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":16,\"replicated\":false,\""
+            "\"name\":\"Marker\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":15,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":937",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"Signed\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":14,\"replicated\":false,\""
+            "\"name\":\"Signed\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":13,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":-3",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"Wide\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":15,\"replicated\":false,\""
+            "\"name\":\"Wide\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":14,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":60000",
             ecsManifest
         );
@@ -189,22 +189,22 @@ public partial class SourceGeneratorTests
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"Label\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"replicated\":false,\""
+            "\"name\":\"Label\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":16,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":\"player\"",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"EmptyLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"replicated\":false,\""
+            "\"name\":\"EmptyLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":16,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":\"\"",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"OptionalLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"replicated\":false,"
+            "\"name\":\"OptionalLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":16,\"replicated\":false,"
                 + "\"predict\":false,\"interpolate\":false,\"hasInitializer\":false,\"defaultValue\":null",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"ExplicitNullLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"replicated\":"
+            "\"name\":\"ExplicitNullLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":16,\"replicated\":"
                 + "false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":null",
             ecsManifest
         );
@@ -235,7 +235,7 @@ public partial class SourceGeneratorTests
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"Letters\",\"kind\":1,\"elementTag\":16,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\""
+            "\"name\":\"Letters\",\"kind\":1,\"elementTag\":15,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[65,122]",
             ecsManifest
         );
@@ -272,7 +272,7 @@ public partial class SourceGeneratorTests
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"EmptyCollectionExpressionDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,"
+            "\"name\":\"EmptyCollectionExpressionDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":1,"
                 + "\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\""
                 + "defaultValue\":[]",
             ecsManifest
@@ -518,7 +518,7 @@ public partial class SourceGeneratorTests
         // A serialized string is woven into a native-storage-backed property (its
         // value lives in DynamicScriptFields and survives an ALC hot-reload there),
         // so the generator must (a) keep its manifest entry as a dynamic scalar with
-        // valueTag 13, (b) NOT emit the retired generated source, and (c) NOT persist
+        // valueTag 16, (b) NOT emit the retired generated source, and (c) NOT persist
         // it through the managed serializer, which would fight the authoritative
         // native value on restore. The sibling Dictionary is also native-backed.
         const string userCode = """
@@ -566,14 +566,14 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
 
         // (a) The ECS field manifest keeps the string as a dynamic scalar (kind 0)
-        // with the dynamic-string value tag 13, so the weaver and native side learn
+        // with the dynamic-string value tag 16, so the weaver and native side learn
         // to weave and store it.
         GeneratedSourceResult manifest = Assert.Single(result.GeneratedSources, s =>
             s.HintName == "GeneratedEcsFieldManifest.g.cs"
         );
         string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
-        Assert.Contains("\"name\":\"Message\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13", manifestJson);
-        Assert.Contains("\"name\":\"Scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1", manifestJson);
+        Assert.Contains("\"name\":\"Message\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":16", manifestJson);
+        Assert.Contains("\"name\":\"Scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":1", manifestJson);
 
         // (b) The retired source is gone entirely.
         Assert.DoesNotContain(result.GeneratedSources, s => s.HintName == "Script" + "Sync.g.cs");

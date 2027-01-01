@@ -17,6 +17,7 @@ const SAMPLE_LIFETIME: Duration = Duration::from_secs(5);
 
 /// A confirmed authority sample. All durations are seconds; tick is never extrapolated.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct NetworkTime {
     pub server_tick: u64,
     pub server_elapsed: f64,

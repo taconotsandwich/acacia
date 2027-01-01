@@ -57,10 +57,10 @@ public sealed partial class ConformanceActor : AcaciaScript, IAwake, IOnDestroy
         Node, Vector3.Zero, hidden ? NetworkVisibility.OwnerOnly : NetworkVisibility.Always);
 
     [ServerRpc]
-    private void HandOff(RpcContext context, ulong target)
+    private void HandOff(RpcContext context, string target)
     {
-        var peer = new ConnectionId(target);
-        if (peer == context.Sender || !Network.Connections.Contains(peer))
+        ConnectionId peer = Network.Connections.FirstOrDefault(candidate => candidate.ToString() == target);
+        if (peer == context.Sender || !peer.IsValid)
             throw new InvalidOperationException("Hand-off requires another connected client.");
         Network.SetOwner(Node, peer);
         Transfers++;

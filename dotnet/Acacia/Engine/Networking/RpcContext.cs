@@ -1,35 +1,45 @@
-using System.Buffers.Binary;
-
 namespace Acacia.Engine.Networking;
 
-public readonly record struct RpcContext(
-    ConnectionId Sender,
-    ulong NetworkEntity,
-    ulong Sequence,
-    uint InputTick,
-    ulong ReceivedFrame,
-    RpcPhase Phase
-)
+/// <summary>What the engine knows about the script RPC that runs. Only the engine makes one.</summary>
+public readonly record struct RpcContext
 {
-    public static RpcContext Read(ref ReadOnlySpan<byte> arguments)
+    internal RpcContext(
+        ConnectionId sender,
+        Entity entity,
+        ulong networkEntity,
+        ulong sequence,
+        uint inputTick,
+        ulong receivedFrame,
+        RpcPhase phase
+    )
     {
-        if (
-            arguments.Length < 40
-            || arguments.Length > 40 + 65536
-            || BinaryPrimitives.ReadUInt32LittleEndian(arguments[36..]) > (uint)RpcPhase.Replay
-        )
-            throw new InvalidOperationException("RPC context is malformed.");
-        var context = new RpcContext(
-            new ConnectionId(BinaryPrimitives.ReadUInt64LittleEndian(arguments)),
-            BinaryPrimitives.ReadUInt64LittleEndian(arguments[8..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(arguments[16..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(arguments[32..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(arguments[24..]),
-            (RpcPhase)BinaryPrimitives.ReadUInt32LittleEndian(arguments[36..])
-        );
-        if (context.NetworkEntity == 0 || context.Sequence == 0)
-            throw new InvalidOperationException("RPC context has an invalid identity.");
-        arguments = arguments[40..];
-        return context;
+        Sender = sender;
+        Entity = entity;
+        NetworkEntity = networkEntity;
+        Sequence = sequence;
+        InputTick = inputTick;
+        ReceivedFrame = receivedFrame;
+        Phase = phase;
     }
+
+    /// <summary>The connection that sent the RPC, as the engine authenticated it.</summary>
+    public ConnectionId Sender { get; }
+
+    /// <summary>The entity whose script runs the RPC.</summary>
+    public Entity Entity { get; }
+
+    /// <summary>The network id of <see cref="Entity"/>, which every peer shares.</summary>
+    public ulong NetworkEntity { get; }
+
+    /// <summary>The place of the RPC among those of its sender. It rises with each one.</summary>
+    public ulong Sequence { get; }
+
+    /// <summary>The fixed step the sender was in, or the last one before it.</summary>
+    public uint InputTick { get; }
+
+    /// <summary>The frame of this peer in which the RPC arrived.</summary>
+    public ulong ReceivedFrame { get; }
+
+    /// <summary>Whether the RPC runs with authority, as a prediction or as a replay of one.</summary>
+    public RpcPhase Phase { get; }
 }

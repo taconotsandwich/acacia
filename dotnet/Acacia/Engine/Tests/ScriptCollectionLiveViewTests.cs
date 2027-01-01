@@ -20,7 +20,7 @@ public sealed class ScriptCollectionLiveViewTests
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13)
+            ScriptCollectionCodec<string>.CreateValue(16)
         );
         var set = new AcaciaScriptHashSet<int>(owner, TagsFieldId, "Tags", ScriptCollectionCodec<int>.CreateValue(1));
 
@@ -42,7 +42,7 @@ public sealed class ScriptCollectionLiveViewTests
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13)
+            ScriptCollectionCodec<string>.CreateValue(16)
         );
 
         Assert.Same(dictionary.Keys, dictionary.Keys);
@@ -79,7 +79,7 @@ public sealed class ScriptCollectionLiveViewTests
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13)
+            ScriptCollectionCodec<string>.CreateValue(16)
         );
         dictionary.Add(7, "seven");
         dictionary.Add(9, "nine");
@@ -108,7 +108,7 @@ public sealed class ScriptCollectionLiveViewTests
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13)
+            ScriptCollectionCodec<string>.CreateValue(16)
         );
         dictionary.Add(1, "one");
 
@@ -141,7 +141,7 @@ public sealed class ScriptCollectionLiveViewTests
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13)
+            ScriptCollectionCodec<string>.CreateValue(16)
         );
         dictionary.Add(4, "four");
 

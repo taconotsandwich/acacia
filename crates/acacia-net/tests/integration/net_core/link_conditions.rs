@@ -1,5 +1,8 @@
 //! The link conditions a session simulates because its launch values say so.
 
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
+use acacia_net::engine::connection_id;
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
@@ -37,7 +40,7 @@ fn latency(milliseconds: &str) -> LaunchValues {
 fn start_server(app: &App) {
     app.world
         .resource::<NetSession>()
-        .start_server(addr(SERVER))
+        .start_authority_at(SessionRole::Server, addr(SERVER), None)
         .expect("the server starts");
 }
 
@@ -103,7 +106,7 @@ fn a_host_simulates_its_conditions() {
     host.0
         .world
         .resource::<NetSession>()
-        .start_host(addr(SERVER))
+        .start_authority_at(SessionRole::Host, addr(SERVER), None)
         .expect("the host starts");
     host.0.update();
     let conn = connect(&client.0);
@@ -135,7 +138,7 @@ fn a_background_driver_delivers_a_delayed_message_without_an_update() {
         .0
         .world
         .resource::<NetSession>()
-        .start_server_and_wait(addr(SERVER), START_TIMEOUT)
+        .start_authority_at_and_wait(SessionRole::Server, addr(SERVER), None, START_TIMEOUT)
         .expect("the server starts");
     server.0.update();
     let conn = connect(&client.0);
@@ -159,7 +162,7 @@ fn a_reply_to_a_client_that_connected_before_the_conditions_applied_is_delayed()
             .iter_from(EventBlock::VIDEO_NET_MASK, 0)
         {
             if event.record.event_id == EventId::NET_CONNECTED.value() {
-                let conn = ConnectionId(event.record.source_id);
+                let conn = connection_id(event.record.source_id);
                 reply.send(conn, Numbered { n: 1 }).expect("the server replies");
             }
         }
@@ -167,7 +170,7 @@ fn a_reply_to_a_client_that_connected_before_the_conditions_applied_is_delayed()
     server
         .world
         .resource::<NetSession>()
-        .start_server_and_wait(addr(SERVER), START_TIMEOUT)
+        .start_authority_at_and_wait(SessionRole::Server, addr(SERVER), None, START_TIMEOUT)
         .expect("the server starts");
     connect(&client);
     wait_for(|| {
@@ -191,7 +194,7 @@ fn a_reply_to_a_client_that_connected_before_the_conditions_applied_is_delayed()
 fn conditions_that_find_the_command_queue_full_follow_before_the_frame_ends() {
     let [mut server, mut client] = peers(latency("40"), LaunchValues::default());
     start_server(&server.0);
-    while server.1.send(ConnectionId(u64::MAX), Numbered { n: 0 }).is_ok() {}
+    while server.1.send(connection_id(u64::MAX), Numbered { n: 0 }).is_ok() {}
 
     let log = log_of(|| server.0.update());
 

@@ -60,11 +60,6 @@ impl ScriptCtx<'_> {
         Options::new(self.persistence_store())
     }
 
-    /// The persistence schema registry of the world's persistence store.
-    pub fn persistence_registry(&self) -> PersistenceRegistry {
-        PersistenceRegistry::new(self.persistence_store())
-    }
-
     fn persistence_store(&self) -> ReachedStore {
         ReachedStore(self.seams().persistence().store(self.world_ref()))
     }
@@ -122,12 +117,12 @@ pub trait PersistenceStore: Send + Sync {
     /// The stored options of `type_id`, or `None` when none are stored.
     fn load_options(&self, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError>;
 
-    /// Register a raw listener for saves of `type_id`. It runs on the thread
-    /// that saves.
+    /// Register a raw listener for the saves of `type_id`. It runs on the
+    /// script thread in the frame after a save.
     fn on_options_changed(&self, type_id: u64, handler: RawOptionsChangedHandler) -> OptionsChangedHandle;
 
-    /// Remove a listener of `type_id`, answering whether it was registered.
-    fn remove_options_changed(&self, type_id: u64, handle: OptionsChangedHandle) -> bool;
+    /// Remove a listener, answering whether it was registered.
+    fn remove_options_changed(&self, handle: OptionsChangedHandle) -> bool;
 
     /// Register an options type schema.
     fn register_options_schema(&self, type_id: u64, schema: PersistenceTypeSchema) -> Result<(), PersistenceError>;
@@ -193,8 +188,13 @@ impl PersistenceSeam {
     /// Run `f` with [`SaveSystem`], [`Options`], and [`PersistenceRegistry`]
     /// handles on the store this seam finds in a standalone empty world.
     pub fn with_views<R>(self, f: impl FnOnce(SaveSystem, Options, PersistenceRegistry) -> R) -> R {
-        let store = ReachedStore(self.store(&World::new()));
-        f(
+        let (saves, options, registry) = self.views(&World::new());
+        f(saves, options, registry)
+    }
+
+    pub(super) fn views(self, world: &World) -> (SaveSystem, Options, PersistenceRegistry) {
+        let store = ReachedStore(self.store(world));
+        (
             SaveSystem::new(store.clone()),
             Options::new(store.clone()),
             PersistenceRegistry::new(store),

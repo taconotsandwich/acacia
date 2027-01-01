@@ -1,24 +1,16 @@
-// Public managed networking API. Sugar layer over `SessionManager.Default`
-// (see NetSession.cs); each call routes through the world-owned session.
-//
-// Authoritative spec for the C ABI this binds against:
-//   crates/acacia-net-ffi/src/lib.rs
-//
-// NativeAOT compliance: no reflection, no MakeGenericType, no DynamicMethod.
-// Generic methods like `Send<T>` are allowed because the C# source generator
-// emits concrete instantiations at user call sites.
+using System.Globalization;
 
 namespace Acacia.Engine.Networking;
 
 /// <summary>
-/// Opaque identifier for a network connection. The underlying value is an
-/// engine-side connection value; treat it as a token, not a pointer.
+/// Names one connection of the session that gave it out. A game gets one from the session and cannot make one.
 /// </summary>
 public readonly struct ConnectionId : IEquatable<ConnectionId>
 {
-    public readonly ulong Raw;
+    /// <summary>The number that names the connection on the wire and in the C ABI.</summary>
+    internal readonly ulong Raw;
 
-    public ConnectionId(ulong raw)
+    internal ConnectionId(ulong raw)
     {
         Raw = raw;
     }
@@ -34,7 +26,7 @@ public readonly struct ConnectionId : IEquatable<ConnectionId>
 
     public override int GetHashCode() => Raw.GetHashCode();
 
-    public override string ToString() => $"ConnectionId({Raw})";
+    public override string ToString() => Raw.ToString(CultureInfo.InvariantCulture);
 
     public static bool operator ==(ConnectionId left, ConnectionId right) => left.Equals(right);
 

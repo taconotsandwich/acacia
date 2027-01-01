@@ -57,14 +57,14 @@ public sealed partial class Match : AcaciaScript, IStart, IUpdate, IOnDestroy {
     private void Join(JoinTicketSigningKey key, string server) {
         LaunchValues.Publish("game.server", server);
         if (LaunchValues.TryGet("net.quic.trust", out string trust)) LaunchValues.Publish("game.trust", trust);
-        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience);
+        using JoinTicketIssuer issuer = new JoinTicketIssuer(key, Audience);
         using IssuedJoinTicket ticket = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(60));
         _credentials = ticket.CreateCredentials();
         Network.StartClient(NetworkClientOptions.FromLaunch(_credentials));
     }
 
     private void Listen(JoinTicketSigningKey key) {
-        _authenticator = JoinTicketAuthenticator.Create(key, new JoinTicketValidationOptions { Audience = Audience });
+        _authenticator = new JoinTicketAuthenticator(key, new JoinTicketValidationOptions { Audience = Audience });
         NetworkServerOptions options = NetworkServerOptions.FromLaunch(_authenticator);
 #if ACACIA_SERVER
         Network.StartServer(options);

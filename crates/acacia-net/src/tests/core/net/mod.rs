@@ -1,4 +1,5 @@
 use super::*;
+use crate::SessionRole;
 use crate::core::limits::MAX_TRANSPORT_FRAME_BYTES;
 
 #[test]
@@ -79,7 +80,7 @@ fn runtime_survives_panic_in_lock_holder() {
 
     app.world
         .resource::<NetSession>()
-        .listen(addr(501))
+        .start_authority_at(SessionRole::Server, addr(501), None)
         .expect("listen after poisoned state");
     assert!(
         app.world.resource::<NetSession>().is_server(),

@@ -3,6 +3,8 @@
 use super::Numbered;
 use super::support::*;
 use acacia_net::NetMessage;
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
 use acacia_net::engine::session_status;
 
 const SERVER: u16 = 1;
@@ -78,11 +80,11 @@ fn session(launch: &[(&str, &str)]) -> (Peer, Peer, ConnectionId) {
 
 fn start(server: &mut Peer, client: &mut Peer) -> ConnectionId {
     server
-        .session(|session| session.start_server(addr(SERVER)))
+        .session(|session| session.start_authority_at(SessionRole::Server, addr(SERVER), None))
         .expect("the server starts");
     server.update();
     let conn = client
-        .session(|session| session.start_client(addr(SERVER)))
+        .session(|session| session.start_client_at(addr(SERVER), None))
         .expect("the client dials");
     drive(&mut server.numbered.0, &mut client.numbered.0, |_, client| {
         let state = session_status(&client.world.resource::<NetSession>()).state;

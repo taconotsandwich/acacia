@@ -33,19 +33,13 @@ internal static class QuicEndpointResolver
         }
         catch (SocketException ex)
         {
-            throw new NetException(
-                $"QUIC endpoint host '{host}' could not be resolved: {ex.Message}",
-                NetError.Transport
-            );
+            throw NetException.Transport($"QUIC endpoint host '{host}' could not be resolved: {ex.Message}");
         }
 
         IReadOnlyList<IPEndPoint> candidates = SelectCandidates(port, resolved);
         if (candidates.Count == 0)
         {
-            throw new NetException(
-                $"QUIC endpoint host '{host}' resolved no IPv4 or IPv6 addresses.",
-                NetError.Transport
-            );
+            throw NetException.Transport($"QUIC endpoint host '{host}' resolved no IPv4 or IPv6 addresses.");
         }
         return candidates;
     }

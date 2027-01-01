@@ -52,9 +52,9 @@ public sealed class ScriptCollectionCodecTests
         AssertRoundTrip(10, new Vector4(1.25f, -2.5f, 3.75f, -4.5f));
         AssertRoundTrip(11, new Quaternion(1.25f, -2.5f, 3.75f, -4.5f));
         AssertRoundTrip(12, (byte)250);
-        AssertRoundTrip(14, (sbyte)-100);
-        AssertRoundTrip(15, (ushort)60_000);
-        AssertRoundTrip(16, '\ud83d');
+        AssertRoundTrip(13, (sbyte)-100);
+        AssertRoundTrip(14, (ushort)60_000);
+        AssertRoundTrip(15, '\ud83d');
         AssertRoundTrip(5, ShortEnum.Negative);
     }
 
@@ -85,7 +85,7 @@ public sealed class ScriptCollectionCodecTests
     [Fact]
     public void StringCodec_UsesLengthPrefixedUtf8AndNullSentinel()
     {
-        ScriptCollectionCodec<string> codec = ScriptCollectionCodec<string>.CreateValue(13);
+        ScriptCollectionCodec<string> codec = ScriptCollectionCodec<string>.CreateValue(16);
 
         byte[] encoded = codec.Encode("héllo");
         Assert.Equal(encoded.Length - 4, BinaryPrimitives.ReadInt32LittleEndian(encoded));
@@ -149,14 +149,14 @@ public sealed class ScriptCollectionCodecTests
         AggregateFieldWriter writer = AcaciaScript.BeginAggregateWrite();
         writer.Write(0, -0.0f);
         writer.Write(0, float.NaN);
-        writer.Write(13, "canonical");
+        writer.Write(16, "canonical");
         byte[] payload = writer.Finish();
         Assert.Equal(AggregateWireHarness.Encode(-0.0f, float.NaN, "canonical"), payload);
 
         AggregateFieldReader reader = AcaciaScript.BeginAggregateRead(payload);
         Assert.Equal(0.0f, reader.Read<float>(0));
         Assert.True(float.IsNaN(reader.Read<float>(0)));
-        Assert.Equal("canonical", reader.Read<string>(13));
+        Assert.Equal("canonical", reader.Read<string>(16));
         reader.Finish();
     }
 

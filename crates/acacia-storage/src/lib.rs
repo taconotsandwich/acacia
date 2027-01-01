@@ -13,6 +13,7 @@ mod backend_local_storage;
 mod backend_protected;
 
 use acacia_binary::{BinaryError, binary_io::read_bytes};
+use acacia_core::engine::save_read_result;
 use acacia_core::{PersistenceError, RawAutoSaveConfig, Resource, validate_slot_name};
 use acacia_tree::{LoadMode, TreeObject};
 use std::path::{Component, Path, PathBuf};
@@ -218,19 +219,19 @@ impl SaveSystem {
         self.write_raw(slot, payload).map(drop)
     }
 
-    /// Read and decode a typed save value from `slot` using Strict mode.
-    pub fn read<T: TreeObject>(&self, slot: &str) -> Result<SaveReadResult<T>, PersistenceError> {
+    /// Read and decode the typed save in `slot` using Strict mode, or `None`
+    /// when the slot is empty.
+    pub fn read<T: TreeObject>(&self, slot: &str) -> Result<Option<SaveReadResult<T>>, PersistenceError> {
         let Some(document) = self.read_raw(slot)? else {
-            return Ok(SaveReadResult::missing());
+            return Ok(None);
         };
         let value = acacia_tree::read(&document.data, LoadMode::Strict)?;
-        Ok(SaveReadResult::found(value, document.data_version))
+        Ok(Some(save_read_result(value, document.data_version)))
     }
 
     /// Read a typed save value from `slot`, or return `T::default()` if the slot is empty.
     pub fn read_or_default<T: TreeObject>(&self, slot: &str) -> Result<T, PersistenceError> {
-        let result = self.read::<T>(slot)?;
-        Ok(result.data.unwrap_or_default())
+        Ok(self.read(slot)?.map(|save| save.data).unwrap_or_default())
     }
 
     /// Report whether save storage can currently be listed and accessed.
@@ -256,7 +257,7 @@ impl SaveSystem {
             slot: config.slot,
             interval_seconds: config.interval_seconds,
             payload_factory: Box::new(move || {
-                let mut value = (data_factory)();
+                let mut value = (data_factory)()?;
                 let metadata = metadata_factory.as_mut().and_then(|factory| (factory)());
                 SavePayload::new(acacia_tree::write(&mut value)?, T::VERSION, metadata.as_ref())
             }),
@@ -419,16 +420,17 @@ impl SaveSystem {
         self.write_raw_async(slot, payload)
     }
 
-    /// Asynchronously read and decode a typed save value from `slot`.
+    /// Asynchronously read and decode the typed save in `slot`, or `None` when
+    /// the slot is empty.
     pub fn read_async<T: TreeObject + Send + 'static>(
         &self,
         slot: &str,
-    ) -> Result<SaveTask<SaveReadResult<T>>, PersistenceError> {
+    ) -> Result<SaveTask<Option<SaveReadResult<T>>>, PersistenceError> {
         Ok(self.read_raw_async(slot)?.map(|document| match document {
-            None => Ok(SaveReadResult::missing()),
+            None => Ok(None),
             Some(doc) => {
                 let value = acacia_tree::read(&doc.data, LoadMode::Strict)?;
-                Ok(SaveReadResult::found(value, doc.data_version))
+                Ok(Some(save_read_result(value, doc.data_version)))
             }
         }))
     }
@@ -440,7 +442,7 @@ impl SaveSystem {
     ) -> Result<SaveTask<T>, PersistenceError> {
         Ok(self
             .read_async::<T>(slot)?
-            .map(|result| Ok(result.data.unwrap_or_default())))
+            .map(|found| Ok(found.map(|save| save.data).unwrap_or_default())))
     }
 
     /// Asynchronously list every occupied save slot in name order.

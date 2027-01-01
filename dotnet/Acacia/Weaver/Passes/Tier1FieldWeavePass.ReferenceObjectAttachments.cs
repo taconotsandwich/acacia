@@ -377,7 +377,7 @@ public sealed partial class Tier1FieldWeavePass
                 module,
                 group.Owner,
                 attachmentField,
-                "BindAcaciaReference",
+                interfaceBind,
                 bindAttachment,
                 publicInterfaceMethod
             );
@@ -386,7 +386,7 @@ public sealed partial class Tier1FieldWeavePass
                 module,
                 group.Owner,
                 attachmentField,
-                "InvalidateAcaciaReference",
+                interfaceInvalidate,
                 invalidateAttachment,
                 publicInterfaceMethod
             );
