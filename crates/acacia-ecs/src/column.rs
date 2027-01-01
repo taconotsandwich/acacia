@@ -322,6 +322,8 @@ type RowEntityMapper = fn(&mut OwnedColumn, Range<usize>, &dyn Fn(Entity) -> Ent
 #[derive(Clone)]
 pub(crate) struct ColumnRegistration {
     pub(crate) enableable: bool,
+    /// Whether the component registry lists requirements for the type.
+    pub(crate) has_requirements: bool,
     kind: ColumnKind,
     factory: ColumnFactory,
     cloner: Option<ColumnCloner>,
@@ -333,6 +335,7 @@ impl ColumnRegistration {
     pub(crate) fn typed<T: Send + Sync + 'static>() -> Self {
         Self {
             enableable: false,
+            has_requirements: false,
             kind: ColumnKind::Typed(TypeId::of::<T>()),
             factory: ColumnFactory::Typed(new_typed_column::<T>),
             cloner: None,
@@ -376,6 +379,7 @@ impl ColumnRegistration {
         let row_cloner = clone_fn.is_some().then_some(clone_raw_row as RowCloner);
         Self {
             enableable: false,
+            has_requirements: false,
             kind: ColumnKind::Raw,
             factory: ColumnFactory::Raw(Arc::new(move || {
                 OwnedColumn::new(Box::new(ByteColumn::new(

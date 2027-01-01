@@ -107,8 +107,9 @@ impl World {
             );
         }
 
-        let old_types: Vec<ComponentTypeId> = self.archetypes.get(old_archetype_id).component_types().to_vec();
-        let mut present: SmallVec<[ComponentTypeId; 32]> = old_types.iter().copied().collect();
+        let old_types: SmallVec<[ComponentTypeId; 32]> =
+            SmallVec::from_slice(self.archetypes.get(old_archetype_id).component_types());
+        let mut present = old_types.clone();
         let mut new_types: SmallVec<[ComponentTypeId; 16]> = SmallVec::new();
         let mut required_defaults: SmallVec<[ResolvedRequirement; 8]> = SmallVec::new();
         let mut hook_types: SmallVec<[ComponentTypeId; 16]> = SmallVec::new();
@@ -124,14 +125,6 @@ impl World {
             present.push(type_id);
             new_types.push(type_id);
             hook_types.push(type_id);
-
-            let has_requirements = self
-                .component_registry
-                .get(type_id)
-                .is_some_and(|info| !info.required_components.is_empty());
-            if !has_requirements {
-                continue;
-            }
 
             let required = self.resolve_requirements_from_types(&present, type_id);
             for requirement in required {

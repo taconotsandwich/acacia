@@ -267,3 +267,21 @@ fn explicit_bundle_value_overrides_requirement_default() {
     assert_eq!(hook_order.lock().unwrap().as_slice(), &["requires", "required"]);
     assert_eq!(world.structural_epoch(), 1);
 }
+
+#[test]
+fn a_bundle_gets_the_default_of_a_requirement_declared_after_its_first_use() {
+    let mut world = World::new();
+    let earlier = world.spawn_bundle((RequiresValue,));
+    assert!(world.get::<RequiredValue>(earlier).is_none());
+
+    world.register_component::<RequiredValue>(RequiredValue::name());
+    assert!(world.component_registry_mut().add_required::<RequiredValue>(
+        ComponentTypeId::of::<RequiresValue>(),
+        RequiredValue::name(),
+        RemovalPolicy::Prevent,
+    ));
+    world.component_registry_mut().rebuild_required_by();
+
+    let later = world.spawn_bundle((Health { hp: 1 }, RequiresValue));
+    assert_eq!(world.get::<RequiredValue>(later).unwrap().0, 7);
+}

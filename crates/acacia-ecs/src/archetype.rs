@@ -142,6 +142,13 @@ impl Archetypes {
         }
     }
 
+    pub(crate) fn register_requirement(&mut self, type_id: ComponentTypeId) {
+        self.column_registrations
+            .get_mut(&type_id)
+            .expect("a component with a requirement must be registered")
+            .has_requirements = true;
+    }
+
     pub(crate) fn column_registration(&self, type_id: ComponentTypeId) -> &ColumnRegistration {
         self.column_registrations
             .get(&type_id)

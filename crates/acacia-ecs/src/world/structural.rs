@@ -143,10 +143,14 @@ impl World {
         present: &[ComponentTypeId],
         primary_type_id: ComponentTypeId,
     ) -> Vec<ResolvedRequirement> {
-        let direct = match self.component_registry.get(primary_type_id) {
-            Some(info) if !info.required_components.is_empty() => &info.required_components,
-            _ => return Vec::new(),
-        };
+        if !self.archetypes.column_registration(primary_type_id).has_requirements {
+            return Vec::new();
+        }
+        let direct = &self
+            .component_registry
+            .get(primary_type_id)
+            .expect("a component with a requirement must be registered")
+            .required_components;
         let mut visited: SmallVec<[ComponentTypeId; 32]> = SmallVec::from_slice(present);
         visited.push(primary_type_id);
 

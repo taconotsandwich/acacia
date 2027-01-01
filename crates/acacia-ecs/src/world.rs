@@ -58,7 +58,11 @@ impl ComponentRegistryMut<'_> {
         name: &'static str,
         removal_policy: RemovalPolicy,
     ) -> bool {
-        self.registry.add_required::<R>(component_id, name, removal_policy)
+        let added = self.registry.add_required::<R>(component_id, name, removal_policy);
+        if added {
+            self.archetypes.register_requirement(component_id);
+        }
+        added
     }
 
     /// Add a dynamically identified required component to a registration.
@@ -71,8 +75,13 @@ impl ComponentRegistryMut<'_> {
         default_fn: Option<RequiredDefaultFn>,
         removal_policy: RemovalPolicy,
     ) -> bool {
-        self.registry
-            .add_required_by_id(component_id, required_id, name, default_fn, removal_policy)
+        let added = self
+            .registry
+            .add_required_by_id(component_id, required_id, name, default_fn, removal_policy);
+        if added {
+            self.archetypes.register_requirement(component_id);
+        }
+        added
     }
 
     pub fn rebuild_required_by(&mut self) {
