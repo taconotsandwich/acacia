@@ -13,7 +13,8 @@ use acacia_gpu::api::{
     TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore,
+    GpuDevice, GpuTextureId, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry,
+    TextureFormat as GpuTextureFormat, TextureStore,
 };
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT,
@@ -204,7 +205,7 @@ fn renderer() -> AssetId {
 
 /// A split screen, its right half drawn with another renderer whose
 /// pipeline has the tally feature too, and a camera into a render texture.
-fn outputs(texture: Handle<RenderTextureEntry>) -> Vec<RenderOutputDescriptor> {
+fn outputs(texture: Handle<RuntimeRenderTextureEntry>) -> Vec<RenderOutputDescriptor> {
     let camera = |id: u32, viewport: CameraViewport| {
         RenderOutputDescriptor::new(Some(Entity::new(id, 1)), None)
             .with_viewport(viewport)
@@ -224,7 +225,7 @@ fn outputs(texture: Handle<RenderTextureEntry>) -> Vec<RenderOutputDescriptor> {
 struct FrameApp {
     app: App,
     gpu: GpuDevice,
-    render_texture: Handle<RenderTextureEntry>,
+    render_texture: Handle<RuntimeRenderTextureEntry>,
 }
 
 impl FrameApp {
@@ -253,7 +254,7 @@ impl FrameApp {
         app.world.resource_mut::<CameraRenderers>().insert(renderer(), other);
         let render_texture = app
             .world
-            .resource_mut::<RenderTextureRegistry>()
+            .resource_mut::<RuntimeRenderTextureRegistry>()
             .create(SIZE, SIZE, GpuTextureFormat::Rgba8UnormSrgb)
             .expect("a render texture");
         app.add_resource(FrameOutputs(outputs(render_texture)));
@@ -282,9 +283,9 @@ impl FrameApp {
         let texture = self
             .app
             .world
-            .resource::<RenderTextureRegistry>()
+            .resource::<RuntimeRenderTextureRegistry>()
             .get(self.render_texture)
-            .and_then(|texture| acacia_gpu::engine::RenderTextureState::of(texture).color_texture)
+            .and_then(|texture| acacia_gpu::engine::RuntimeRenderTextureState::of(texture).color_texture)
             .expect("the render texture was drawn");
         let [left, right] = self.halves(target.texture, target.width, target.height);
         let [texture_left, texture_right] = self.halves(texture, SIZE, SIZE);

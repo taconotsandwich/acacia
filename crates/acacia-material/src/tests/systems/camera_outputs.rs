@@ -53,7 +53,7 @@ fn active_camera_output_carries_render_texture_handle() {
         camera,
         make_camera()
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::Render(42),
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(42),
             ))
             .unwrap(),
     );

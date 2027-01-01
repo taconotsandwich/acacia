@@ -308,10 +308,10 @@ fn target_texture_accepts_render_targets_and_refuses_asset_and_runtime_kinds() {
     use acacia_core::{AssetId, TextureKind, TextureRef};
     use acacia_render::TargetTextureError;
 
-    let render = texture_ref_from_parts(TextureRefParts::Render(7));
-    let render_asset = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
-    let image_asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
-    let runtime = texture_ref_from_parts(TextureRefParts::Runtime(9));
+    let render = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(7));
+    let render_asset = texture_ref_from_parts(TextureRefParts::RenderTexture(AssetId::new()));
+    let image_asset = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
+    let runtime = texture_ref_from_parts(TextureRefParts::RuntimeTexture(9));
 
     let mut cam = Camera3D::default().with_target_texture(render).unwrap();
     assert_eq!(cam.target_texture(), render);
@@ -322,11 +322,11 @@ fn target_texture_accepts_render_targets_and_refuses_asset_and_runtime_kinds() {
 
     assert_eq!(
         cam.set_target_texture(image_asset),
-        Err(TargetTextureError::UnsupportedKind(TextureKind::Asset))
+        Err(TargetTextureError::UnsupportedKind(TextureKind::Texture))
     );
     assert_eq!(
         cam.set_target_texture(runtime),
-        Err(TargetTextureError::UnsupportedKind(TextureKind::Runtime))
+        Err(TargetTextureError::UnsupportedKind(TextureKind::RuntimeTexture))
     );
     assert_eq!(cam.target_texture(), TextureRef::nil());
 }

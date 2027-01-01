@@ -63,7 +63,7 @@ pub fn check_set_cursor_values(texture: TextureRef, hotspot: [f32; 2], mode: Cur
     if mode == CursorMode::ForceSoftware {
         return Err(CursorError::SoftwareCursorUnsupported);
     }
-    if let Some(kind @ (TextureKind::Render | TextureKind::RenderAsset)) = texture.kind() {
+    if let Some(kind @ (TextureKind::RuntimeRenderTexture | TextureKind::RenderTexture)) = texture.kind() {
         return Err(CursorError::NoCpuPixels(kind));
     }
     Ok(())

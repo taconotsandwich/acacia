@@ -143,7 +143,7 @@ pub(crate) fn render_probe_face(world: &mut World, frame: &mut RenderFrame<'_>, 
     let mut job = face.job.clone();
     job.camera
         .set_target_texture(acacia_core::engine::texture_ref_from_parts(
-            acacia_core::engine::TextureRefParts::Render(target),
+            acacia_core::engine::TextureRefParts::RuntimeRenderTexture(target),
         ))
         .expect("render texture target is valid");
     job.settings.target_texture = Some(target);

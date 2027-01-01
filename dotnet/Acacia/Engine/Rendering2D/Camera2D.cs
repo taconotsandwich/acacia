@@ -166,7 +166,8 @@ public sealed partial class Camera2D : Component2D
     }
 
     /// <summary>
-    /// Target texture for this camera (<see cref="TextureKind.Render"/> or <see cref="TextureKind.RenderAsset"/>).
+    /// Target texture for this camera (<see cref="TextureKind.RuntimeRenderTexture"/> or
+    /// <see cref="TextureKind.RenderTexture"/>).
     /// <see cref="TextureRef.Empty"/> renders to the frame target.
     /// </summary>
     /// <exception cref="ArgumentException">
@@ -186,7 +187,7 @@ public sealed partial class Camera2D : Component2D
         }
         set
         {
-            if (value.Kind is TextureKind.Asset or TextureKind.Runtime)
+            if (value.Kind is TextureKind.Texture or TextureKind.RuntimeTexture)
                 throw new ArgumentException(
                     $"Camera target texture must be a render texture or render texture asset, not {value.Kind}.",
                     nameof(value)

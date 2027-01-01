@@ -472,7 +472,7 @@ mod wiring {
         {
             resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
             resources.register::<acacia_gpu::RuntimeTextureRegistry>();
-            resources.register::<acacia_gpu::RenderTextureRegistry>();
+            resources.register::<acacia_gpu::RuntimeRenderTextureRegistry>();
             resources.register::<acacia_gpu::ReadbackRegistry>();
             resources.register::<acacia_render::ScreenCaptureRequests>();
         }

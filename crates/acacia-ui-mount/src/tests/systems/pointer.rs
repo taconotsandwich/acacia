@@ -225,7 +225,7 @@ fn window_position_from_canvas_inverts_scaled_overlay_and_rejects_world_space() 
 #[test]
 fn camera_drawing_into_render_texture_reports_sanitized_viewport_and_texture_size() {
     use acacia_core::Entity;
-    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+    use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
     use acacia_render::{CameraViewport, CameraViewportProviders};
 
     struct DrawnInto(HashMap<Entity, u64>);
@@ -250,7 +250,7 @@ fn camera_drawing_into_render_texture_reports_sanitized_viewport_and_texture_siz
     }
 
     let mut world = World::new();
-    let mut registry = RenderTextureRegistry::new();
+    let mut registry = RuntimeRenderTextureRegistry::new();
     let live = registry
         .create(64, 32, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture with area is created");

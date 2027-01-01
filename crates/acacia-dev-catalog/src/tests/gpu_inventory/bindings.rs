@@ -98,7 +98,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-gpu/src/tests/frame_upload_batch/mod.rs", &["gpu.acacia-gpu-library"]),
     ("crates/acacia-gpu/src/tests/plugin/mod.rs", &["gpu.acacia-gpu-library"]),
     ("crates/acacia-gpu/src/tests/readback/registry/texture.rs", &["gpu.acacia-gpu-library"]),
-    ("crates/acacia-gpu/src/tests/render_texture/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/runtime_render_texture/mod.rs", &["gpu.acacia-gpu-library"]),
     ("crates/acacia-gpu/src/tests/runtime_texture/mod.rs", &["gpu.acacia-gpu-library"]),
     ("crates/acacia-gpu/src/tests/sampler_cache/mod.rs", &["gpu.acacia-gpu-library"]),
     ("crates/acacia-gpu/src/tests/streamed_buffer/mod.rs", &["gpu.acacia-gpu-library"]),

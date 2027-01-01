@@ -3,8 +3,8 @@ use acacia_ffi_abi::{In, utf8};
 use acacia_gpu::compute_shader::{
     ComputeBindingError, ComputeParameterError, ComputeShaderEntry, ComputeShaderRegistry,
 };
-use acacia_gpu::engine::RenderTextureState;
-use acacia_gpu::render_texture::{RenderTextureEntry, RenderTextureRegistry};
+use acacia_gpu::engine::RuntimeRenderTextureState;
+use acacia_gpu::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::conversions::texture_ref;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -227,7 +227,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_storage_texture(
     handle: u64,
     name_ptr: *const u8,
     name_len: i32,
-    render_texture: u64,
+    runtime_render_texture: u64,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
@@ -248,18 +248,18 @@ pub unsafe extern "C" fn acacia_compute_shader_set_storage_texture(
             if !shader_live {
                 return binding_status(Err(ComputeBindingError::InvalidShaderHandle));
             }
-            let rt_handle: Handle<RenderTextureEntry> =
-                Handle::from_bits(render_texture).unwrap_or(Handle::PLACEHOLDER);
-            let Some((format, sample_count)) = (match world.get_resource::<RenderTextureRegistry>() {
-                Some(render_textures) => render_textures
+            let rt_handle: Handle<RuntimeRenderTextureEntry> =
+                Handle::from_bits(runtime_render_texture).unwrap_or(Handle::PLACEHOLDER);
+            let Some((format, sample_count)) = (match world.get_resource::<RuntimeRenderTextureRegistry>() {
+                Some(runtime_render_textures) => runtime_render_textures
                     .get(rt_handle)
-                    .map(|entry| (entry.format, RenderTextureState::of(entry).sample_count)),
+                    .map(|entry| (entry.format, RuntimeRenderTextureState::of(entry).sample_count)),
                 None => {
                     set_last_error("render texture registry missing");
                     return StatusCode::InternalError;
                 }
             }) else {
-                return binding_status(Err(ComputeBindingError::InvalidRenderTextureHandle {
+                return binding_status(Err(ComputeBindingError::InvalidRuntimeRenderTextureHandle {
                     name: name.to_string(),
                 }));
             };

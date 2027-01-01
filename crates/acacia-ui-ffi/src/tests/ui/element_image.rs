@@ -45,7 +45,7 @@ fn the_empty_image_clears_an_element_and_one_for_no_element_is_refused() {
 
         let runtime = FfiUIImage {
             sprite: [0; 16],
-            texture: texture(TextureRefParts::Runtime(7)),
+            texture: texture(TextureRefParts::RuntimeTexture(7)),
         };
         assert_eq!(
             acacia_ui_element_image_set(canvas, element, Some(&runtime)),
@@ -62,7 +62,7 @@ fn bytes_a_script_never_makes_are_refused_before_the_element_is_looked_at() {
     enter_world(&mut world, |scope| {
         let (canvas, element) = canvas_without_a_document(scope);
         let both = FfiUIImage {
-            texture: texture(TextureRefParts::Render(3)),
+            texture: texture(TextureRefParts::RuntimeRenderTexture(3)),
             ..sprite_image()
         };
         assert_eq!(
@@ -71,7 +71,7 @@ fn bytes_a_script_never_makes_are_refused_before_the_element_is_looked_at() {
         );
         assert_eq!(peek_last_error(), "image: an image is a sprite or a texture, not both");
 
-        let mut no_handle = texture(TextureRefParts::Runtime(7));
+        let mut no_handle = texture(TextureRefParts::RuntimeTexture(7));
         no_handle.handle = 0;
         let no_handle = FfiUIImage {
             sprite: [0; 16],

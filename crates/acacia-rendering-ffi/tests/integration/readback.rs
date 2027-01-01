@@ -517,7 +517,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
     use acacia_binary::{Table, Value};
     use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
     use acacia_core::{AssetId, ShaderBackend};
-    use acacia_gpu::render_texture::RenderTextureRegistry;
+    use acacia_gpu::runtime_render_texture::RuntimeRenderTextureRegistry;
     use acacia_image::Texture;
     use acacia_loader::AssetServer;
     use acacia_render::render_texture_asset::{RenderTexture, RenderTextureAssetLoader};
@@ -549,7 +549,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
     let mut world = World::new();
     world.insert_resource(TextureStore::new());
     world.insert_resource(RuntimeTextureRegistry::new());
-    world.insert_resource(RenderTextureRegistry::new());
+    world.insert_resource(RuntimeRenderTextureRegistry::new());
     world.insert_resource(ShaderVariantCache::new(shaders));
     struct RawRgba8TextureLoader;
     impl acacia_loader::loader::AssetLoader for RawRgba8TextureLoader {
@@ -580,9 +580,9 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
 
     let read_rt = |world: &World, handle_bits: u64| -> Vec<u8> {
         let handle = Handle::from_bits(handle_bits).unwrap();
-        let render_textures = world.resource::<RenderTextureRegistry>();
-        let entry = render_textures.get(handle).unwrap();
-        let gpu_tex = acacia_gpu::engine::RenderTextureState::of(entry)
+        let runtime_render_textures = world.resource::<RuntimeRenderTextureRegistry>();
+        let entry = runtime_render_textures.get(handle).unwrap();
+        let gpu_tex = acacia_gpu::engine::RuntimeRenderTextureState::of(entry)
             .color_texture
             .expect("destination GPU color target");
         let textures = world.resource::<TextureStore>();
@@ -643,7 +643,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
                 unsafe { acacia_runtime_texture_set_pixels(rt_red, red_bytes.as_ptr(), red_bytes.len() as i32) };
             assert_eq!(set_red, StatusCode::Ok);
             assert_eq!(acacia_runtime_texture_apply(rt_red), StatusCode::Ok);
-            let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(rt_red)));
+            let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(rt_red)));
             assert_eq!(acacia_graphics_blit(Some(&runtime_ref), dst), StatusCode::Ok);
             scope.with_mut(|w| assert_solid(&read_rt(w, dst), [255, 0, 0, 255], 2, "runtime srgb red"));
 
@@ -661,9 +661,11 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
                 unsafe { acacia_runtime_texture_set_pixels(rt_blue, blue_bytes.as_ptr(), blue_bytes.len() as i32) };
             assert_eq!(set_blue, StatusCode::Ok);
             assert_eq!(acacia_runtime_texture_apply(rt_blue), StatusCode::Ok);
-            let blue_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(rt_blue)));
+            let blue_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(rt_blue)));
             assert_eq!(acacia_graphics_blit(Some(&blue_ref), src_render), StatusCode::Ok);
-            let render_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Render(src_render)));
+            let render_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(
+                src_render,
+            )));
             assert_eq!(acacia_graphics_blit(Some(&render_ref), dst), StatusCode::Ok);
             scope.with_mut(|w| assert_solid(&read_rt(w, dst), [0, 0, 255, 255], 2, "render texture blue"));
 
@@ -690,7 +692,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
                 textures.destroy(probe).unwrap();
                 index
             });
-            let asset_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Asset(asset_id)));
+            let asset_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Texture(asset_id)));
             assert_eq!(acacia_graphics_blit(Some(&asset_ref), dst), StatusCode::Ok);
             scope.with_mut(|w| {
                 assert_solid(&read_rt(w, dst), [0, 255, 0, 255], 2, "imported asset green");
@@ -719,11 +721,11 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
             });
 
             // 4. RenderTexture -> destination RuntimeRenderTexture (write yellow into the asset's target first).
-            let rt_asset_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RenderAsset(rt_asset_id)));
+            let rt_asset_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RenderTexture(rt_asset_id)));
             let asset_target_bits = scope.with_mut(|w| {
                 let gpu_id = acacia_render::resolve_sampled(
                     w,
-                    texture_ref_from_parts(TextureRefParts::RenderAsset(rt_asset_id)),
+                    texture_ref_from_parts(TextureRefParts::RenderTexture(rt_asset_id)),
                     acacia_core::TextureColorSpace::Srgb,
                 )
                 .expect("resolve render texture asset");
@@ -748,9 +750,9 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
                     .unwrap();
                 match acacia_render::render_texture_asset::resolve_camera_target(
                     w,
-                    texture_ref_from_parts(TextureRefParts::RenderAsset(rt_asset_id)),
+                    texture_ref_from_parts(TextureRefParts::RenderTexture(rt_asset_id)),
                 ) {
-                    acacia_render::render_texture_asset::CameraTargetTexture::RenderTexture(bits) => bits,
+                    acacia_render::render_texture_asset::CameraTargetTexture::RuntimeRenderTexture(bits) => bits,
                     other => panic!("expected resolved render asset target, got {other:?}"),
                 }
             });
@@ -772,7 +774,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
                 unsafe { acacia_runtime_texture_set_pixels(rt_grey, grey_bytes.as_ptr(), grey_bytes.len() as i32) };
             assert_eq!(set_grey, StatusCode::Ok);
             assert_eq!(acacia_runtime_texture_apply(rt_grey), StatusCode::Ok);
-            let grey_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(rt_grey)));
+            let grey_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(rt_grey)));
             assert_eq!(acacia_graphics_blit(Some(&grey_ref), dst), StatusCode::Ok);
             scope.with_mut(|w| {
                 let pixels = read_rt(w, dst);
@@ -787,9 +789,9 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
             // 6. Refusals on a live device: nil, same target, dead source, unloaded asset, dead dest.
             let nil_ref = FfiTextureRef::default();
             assert_eq!(acacia_graphics_blit(Some(&nil_ref), dst), StatusCode::InvalidArgument);
-            let same_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Render(dst)));
+            let same_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(dst)));
             assert_eq!(acacia_graphics_blit(Some(&same_ref), dst), StatusCode::InvalidArgument);
-            let missing_asset = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Asset(AssetId::new())));
+            let missing_asset = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Texture(AssetId::new())));
             assert_eq!(acacia_graphics_blit(Some(&missing_asset), dst), StatusCode::NotReady);
             assert_eq!(acacia_runtime_texture_destroy(rt_red), StatusCode::Ok);
             assert_eq!(

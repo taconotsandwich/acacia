@@ -11,7 +11,7 @@ use acacia_ecs::{Phase, World};
 use acacia_gpu::compute_shader::dispatch::{GraphComputeOverrides, record_compute_dispatch_into_pass};
 use acacia_gpu::{
     BufferStore, ComputeBufferHandle, ComputeBufferRegistry, ComputeShaderHandle, ComputeShaderRegistry, GpuBufferId,
-    GpuDevice, RenderTextureRegistry, RuntimeTextureRegistry, ShaderModuleStore, TextureStore,
+    GpuDevice, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, ShaderModuleStore, TextureStore,
 };
 use acacia_loader::AssetServer;
 use acacia_render::engine::{
@@ -57,7 +57,7 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
         };
         let compute_buffers = world.get_resource::<ComputeBufferRegistry>();
         let runtime_textures = world.get_resource::<RuntimeTextureRegistry>();
-        let render_textures = world.get_resource::<RenderTextureRegistry>();
+        let runtime_render_textures = world.get_resource::<RuntimeRenderTextureRegistry>();
 
         let mut buffer_refs: Vec<(String, &acacia_gpu::api::Buffer)> = Vec::new();
         for (idx, &id) in invocation
@@ -128,7 +128,7 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
             resources.buffers,
             resources.textures,
             runtime_textures.as_deref(),
-            render_textures.as_deref(),
+            runtime_render_textures.as_deref(),
             shader_handle,
             invocation.desc.kernel(),
             [
@@ -184,14 +184,14 @@ pub fn resolve_compute_texture_bindings_system(world: &mut World) {
         match resolved {
             Ok(gpu_texture) => {
                 let (owns_texture, keepalive) = match texture_ref_parts(texture) {
-                    TextureRefParts::Asset(id) => (
+                    TextureRefParts::Texture(id) => (
                         true,
                         world
                             .get_resource::<AssetServer>()
                             .and_then(|server| texture_asset_handle(&server, id).ok())
                             .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
                     ),
-                    TextureRefParts::RenderAsset(id) => (
+                    TextureRefParts::RenderTexture(id) => (
                         false,
                         world
                             .get_resource::<AssetServer>()
@@ -243,10 +243,10 @@ pub fn resolve_compute_texture_bindings_system(world: &mut World) {
 fn asset_keepalive(world: &World, texture: acacia_core::TextureRef) -> Option<Arc<dyn Any + Send + Sync>> {
     let server = world.get_resource::<AssetServer>()?;
     match texture_ref_parts(texture) {
-        TextureRefParts::Asset(id) => server
+        TextureRefParts::Texture(id) => server
             .get_handle::<acacia_image::Texture>(id)
             .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
-        TextureRefParts::RenderAsset(id) => server
+        TextureRefParts::RenderTexture(id) => server
             .get_handle::<RenderTexture>(id)
             .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
         _ => None,

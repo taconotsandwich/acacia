@@ -43,7 +43,7 @@ impl ComputeTextureBinding {
     pub(super) fn is_pending_asset(&self) -> bool {
         matches!(
             texture_ref_parts(self.texture),
-            TextureRefParts::Asset(_) | TextureRefParts::RenderAsset(_)
+            TextureRefParts::Texture(_) | TextureRefParts::RenderTexture(_)
         ) && self.resolved.is_none()
             && !self.resolve_failed
     }
@@ -75,7 +75,7 @@ pub enum ComputeBindingError {
     MultisampledStorageTexture { name: String },
 
     #[error("invalid render texture handle for storage texture binding '{name}'")]
-    InvalidRenderTextureHandle { name: String },
+    InvalidRuntimeRenderTextureHandle { name: String },
 }
 
 /// Checks that `texture` can be bound to the sampled texture binding `name`.

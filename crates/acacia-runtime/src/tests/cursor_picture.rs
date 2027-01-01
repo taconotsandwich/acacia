@@ -255,9 +255,9 @@ fn a_failed_or_invalid_texture_restores_the_default_cursor_and_warns_once() {
             .create(257, 1, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
             .unwrap();
         (
-            texture_ref_from_parts(TextureRefParts::Runtime(dead.value())),
-            texture_ref_from_parts(TextureRefParts::Runtime(bad_format.value())),
-            texture_ref_from_parts(TextureRefParts::Runtime(oversized.value())),
+            texture_ref_from_parts(TextureRefParts::RuntimeTexture(dead.value())),
+            texture_ref_from_parts(TextureRefParts::RuntimeTexture(bad_format.value())),
+            texture_ref_from_parts(TextureRefParts::RuntimeTexture(oversized.value())),
         )
     };
     let failed_ref = TextureRef::from(AssetRef::<Texture>::new(failed_id));
@@ -332,7 +332,7 @@ fn a_later_edit_to_a_runtime_texture_does_not_change_a_cursor_already_set() {
         assert!(registry.set_pixels(handle, &initial));
         handle
     };
-    let texture = texture_ref_from_parts(TextureRefParts::Runtime(handle.value()));
+    let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()));
 
     set_picture(&mut app.world, texture, [0.0, 0.0]);
     app.run_once();
@@ -386,7 +386,7 @@ fn a_runtime_texture_destroyed_before_the_next_frame_gives_default_cursor_and_wa
         assert!(registry.set_pixels(handle, &[55u8; 16]));
         handle
     };
-    let texture = texture_ref_from_parts(TextureRefParts::Runtime(handle.value()));
+    let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()));
 
     set_shape(&mut app.world, CursorIcon::Crosshair);
     app.run_once();
@@ -429,7 +429,7 @@ fn a_runtime_texture_edited_before_the_next_frame_reaches_the_cursor() {
         assert!(registry.set_pixels(handle, &initial));
         handle
     };
-    let texture = texture_ref_from_parts(TextureRefParts::Runtime(handle.value()));
+    let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()));
 
     app.run_once();
     set_picture(&mut app.world, texture, [1.0, 0.0]);
@@ -501,7 +501,7 @@ fn an_idle_frame_leaves_cursor_state_and_input_change_stamps_alone() {
         .unwrap();
     set_picture(
         &mut app.world,
-        texture_ref_from_parts(TextureRefParts::Runtime(handle.value())),
+        texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value())),
         [0.0, 0.0],
     );
     app.update();
@@ -692,7 +692,7 @@ fn player_composition_without_rendering_refuses_custom_cursor_pictures() {
     composition.add_plugins(&mut app, PlayerGraphics::Open).unwrap();
     app.world.resource_mut::<PointerCapabilities>().custom_images = true;
 
-    let runtime_ref = texture_ref_from_parts(TextureRefParts::Runtime(7));
+    let runtime_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(7));
     let resolver_installed = app.world.resource::<CursorState>().has_picture_resolver();
     assert!(!resolver_installed);
     assert_eq!(

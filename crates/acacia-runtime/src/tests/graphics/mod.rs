@@ -195,7 +195,7 @@ fn install_without_device_drains_dropped_textures_and_compute_objects() {
     };
     let target = app
         .world
-        .resource_mut::<acacia_gpu::RenderTextureRegistry>()
+        .resource_mut::<acacia_gpu::RuntimeRenderTextureRegistry>()
         .create(4, 4, acacia_gpu::TextureFormat::Rgba8UnormSrgb)
         .unwrap();
     assert_eq!(
@@ -203,7 +203,7 @@ fn install_without_device_drains_dropped_textures_and_compute_objects() {
         acacia_gpu::FinalizeOutcome::Queued
     );
     assert_eq!(
-        acacia_gpu::RenderTextureRegistry::queue_finalized(target),
+        acacia_gpu::RuntimeRenderTextureRegistry::queue_finalized(target),
         acacia_gpu::FinalizeOutcome::Queued
     );
 
@@ -239,7 +239,7 @@ fn install_without_device_drains_dropped_textures_and_compute_objects() {
     );
     assert!(
         app.world
-            .resource::<acacia_gpu::RenderTextureRegistry>()
+            .resource::<acacia_gpu::RuntimeRenderTextureRegistry>()
             .get(target)
             .is_none()
     );

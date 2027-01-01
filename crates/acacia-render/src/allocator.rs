@@ -168,7 +168,8 @@ impl AllocationInputs<'_> {
                 PhysicalResource::ImportedBuffer(buffer)
             }
             VirtualResourceDesc::ImportedGpuBuffer { handle } => PhysicalResource::ImportedGpuBuffer(*handle),
-            VirtualResourceDesc::PendingRenderTexture { .. } | VirtualResourceDesc::PendingComputeBuffer { .. } => {
+            VirtualResourceDesc::PendingRuntimeRenderTexture { .. }
+            | VirtualResourceDesc::PendingComputeBuffer { .. } => {
                 unreachable!("pending imports are rejected before allocation")
             }
         }
@@ -211,7 +212,8 @@ impl ResourceAllocations {
         for &id in compiled.resource_lifetimes.keys() {
             if matches!(
                 graph.resources[id.0 as usize].desc,
-                VirtualResourceDesc::PendingRenderTexture { .. } | VirtualResourceDesc::PendingComputeBuffer { .. }
+                VirtualResourceDesc::PendingRuntimeRenderTexture { .. }
+                    | VirtualResourceDesc::PendingComputeBuffer { .. }
             ) {
                 return Err(RenderGraphError::InvalidHandle);
             }
@@ -463,7 +465,7 @@ fn resolve_size(
                         .map_err(crate::engine::render_graph_error_from_gpu)?;
                     Ok(relative(texture.width(), texture.height(), *scale))
                 }
-                VirtualResourceDesc::PendingRenderTexture { .. } => Err(RenderGraphError::InvalidHandle),
+                VirtualResourceDesc::PendingRuntimeRenderTexture { .. } => Err(RenderGraphError::InvalidHandle),
                 VirtualResourceDesc::Buffer { .. }
                 | VirtualResourceDesc::ImportedBuffer { .. }
                 | VirtualResourceDesc::ImportedGpuBuffer { .. }

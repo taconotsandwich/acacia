@@ -41,8 +41,12 @@ pub(crate) fn install_without_device(app: &mut App, config: &RuntimeConfig) {
     if app.world.get_resource::<acacia_gpu::RuntimeTextureRegistry>().is_none() {
         app.add_resource(acacia_gpu::RuntimeTextureRegistry::new());
     }
-    if app.world.get_resource::<acacia_gpu::RenderTextureRegistry>().is_none() {
-        app.add_resource(acacia_gpu::RenderTextureRegistry::new());
+    if app
+        .world
+        .get_resource::<acacia_gpu::RuntimeRenderTextureRegistry>()
+        .is_none()
+    {
+        app.add_resource(acacia_gpu::RuntimeRenderTextureRegistry::new());
     }
     app.schedule
         .add_frame_end_system_to_set("TextureRelease", acacia_gpu::plugin::drain_dropped_textures_system);

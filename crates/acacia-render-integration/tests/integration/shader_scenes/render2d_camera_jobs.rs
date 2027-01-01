@@ -4,7 +4,7 @@ use acacia_core::Rect;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Phase, RenderLayers};
 use acacia_gpu::{
-    BufferPool, BufferStore, GpuDevice, GpuTextureId, RenderTextureRegistry, TextureFormat as GpuTextureFormat,
+    BufferPool, BufferStore, GpuDevice, GpuTextureId, RuntimeRenderTextureRegistry, TextureFormat as GpuTextureFormat,
     TexturePool, TextureStore,
 };
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderTargetSettings, engine::RhiRenderGraph};
@@ -256,7 +256,7 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
     for tilemap in tilemaps {
         app.world.add_component(tilemap, RenderLayers(1 << 2));
     }
-    let mut targets = RenderTextureRegistry::new();
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let target = targets
         .create_with_gpu(
             32,
@@ -267,8 +267,9 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
         )
         .expect("a render texture");
     app.world.insert_resource(targets);
-    let target_ref =
-        acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(target.value()));
+    let target_ref = acacia_core::engine::texture_ref_from_parts(
+        acacia_core::engine::TextureRefParts::RuntimeRenderTexture(target.value()),
+    );
     // Sees world x in [24, 56] at the texture's 32 pixels; the tile ends at
     // x = 32, texture pixel 8.
     spawn_camera(
@@ -302,9 +303,9 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
     assert_pixels(&window, &[(16, 32, [255, 128, 0, 255]), (48, 32, [255, 128, 0, 255])]);
     let texture = app
         .world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .get(target)
-        .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
+        .and_then(|target| acacia_gpu::engine::RuntimeRenderTextureState::of(target).color_texture)
         .expect("the render texture's colour target");
     let textures = app.world.resource::<TextureStore>();
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(

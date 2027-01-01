@@ -187,7 +187,7 @@ impl RuntimeTexture {
 
 impl From<&RuntimeTexture> for TextureRef {
     fn from(texture: &RuntimeTexture) -> Self {
-        texture_ref_from_parts(TextureRefParts::Runtime(texture.handle.value()))
+        texture_ref_from_parts(TextureRefParts::RuntimeTexture(texture.handle.value()))
     }
 }
 

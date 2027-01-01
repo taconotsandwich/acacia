@@ -4,9 +4,9 @@ use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 
 mod dom;
+mod element_image;
 mod media_preferences;
 mod mount;
-mod render_texture;
 
 #[derive(acacia_ecs::Component)]
 #[component(clone = never)]

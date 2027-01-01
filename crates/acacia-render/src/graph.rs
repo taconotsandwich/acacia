@@ -550,7 +550,7 @@ impl RhiRenderGraph {
         let desc = &self.passes[pass.0 as usize];
         let imported = matches!(
             self.resources[resource.0 as usize].desc,
-            VirtualResourceDesc::ImportedTexture { .. } | VirtualResourceDesc::PendingRenderTexture { .. }
+            VirtualResourceDesc::ImportedTexture { .. } | VirtualResourceDesc::PendingRuntimeRenderTexture { .. }
         );
         let graph_clear = match self.color_start {
             ColorStart::ClearAllocated(_) | ColorStart::LoadImported if imported => {
@@ -585,7 +585,7 @@ impl RhiRenderGraph {
         let desc = &self.passes[pass.0 as usize];
         let imported = matches!(
             self.resources[resource.0 as usize].desc,
-            VirtualResourceDesc::ImportedTexture { .. } | VirtualResourceDesc::PendingRenderTexture { .. }
+            VirtualResourceDesc::ImportedTexture { .. } | VirtualResourceDesc::PendingRuntimeRenderTexture { .. }
         );
         if desc.reads.contains(&resource) {
             LoadOp::Load

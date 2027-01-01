@@ -1,5 +1,5 @@
 use acacia_ecs::WorldTransform3D;
-use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat, TexturePool, TextureStore};
+use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, TextureFormat, TexturePool, TextureStore};
 use acacia_render::{
     AcaciaRenderer, CameraSourceKind, CameraViewport, FrameRenderViews, PlannedRenderView, RenderOutputDescriptor,
     drive_render_pipeline,
@@ -85,7 +85,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             let target = scene
                 .app
                 .world
-                .resource_mut::<RenderTextureRegistry>()
+                .resource_mut::<RuntimeRenderTextureRegistry>()
                 .create(32, 24, TextureFormat::Rgba16Float)
                 .unwrap();
             let texture = crate::capture_outputs::initialize_capture(&mut scene.app.world, gpu, target);

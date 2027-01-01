@@ -11,7 +11,7 @@ use std::sync::{Arc, Weak};
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::World;
-use acacia_gpu::{GpuTextureId, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat, TextureStore};
+use acacia_gpu::{GpuTextureId, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat, TextureStore};
 use acacia_image::Texture;
 use acacia_node::NodeAsset;
 use acacia_render::render_texture_asset::RenderTexture;
@@ -27,12 +27,12 @@ use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
 
 /// The image of the render texture with handle `bits`.
 fn render(bits: u64) -> UIImage {
-    UIImage::from(texture_ref_from_parts(TextureRefParts::Render(bits)))
+    UIImage::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(bits)))
 }
 
 /// The image of the runtime texture with handle `bits`.
 fn runtime(bits: u64) -> UIImage {
-    UIImage::from(texture_ref_from_parts(TextureRefParts::Runtime(bits)))
+    UIImage::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(bits)))
 }
 
 /// A body holding one image element.
@@ -63,7 +63,7 @@ impl Harness {
         let mut store = UIDocumentStore::new();
         store.insert(canvas, instance);
         world.insert_resource(store);
-        world.insert_resource(RenderTextureRegistry::new());
+        world.insert_resource(RuntimeRenderTextureRegistry::new());
         world.insert_resource(RuntimeTextureRegistry::new());
         Self {
             world,
@@ -75,7 +75,7 @@ impl Harness {
 
     fn target(&mut self, format: TextureFormat) -> u64 {
         self.world
-            .resource_mut::<RenderTextureRegistry>()
+            .resource_mut::<RuntimeRenderTextureRegistry>()
             .create(4, 2, format)
             .expect("a render texture with area is created")
             .value()
@@ -84,7 +84,7 @@ impl Harness {
     fn destroy(&mut self, bits: u64) {
         assert!(
             self.world
-                .resource_mut::<RenderTextureRegistry>()
+                .resource_mut::<RuntimeRenderTextureRegistry>()
                 .destroy(acacia_rhi::Handle::from_bits(bits).unwrap())
         );
     }

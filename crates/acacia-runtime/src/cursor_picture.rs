@@ -65,7 +65,7 @@ pub(crate) fn resolve_script_cursor_picture(world: &mut World) {
     };
 
     let slot_asset = match texture_ref_parts(slot_texture) {
-        TextureRefParts::Asset(id) => Some(id),
+        TextureRefParts::Texture(id) => Some(id),
         _ => None,
     };
     let release_held = world
@@ -79,7 +79,7 @@ pub(crate) fn resolve_script_cursor_picture(world: &mut World) {
         return;
     };
 
-    if let TextureRefParts::Asset(id) = texture_ref_parts(pending.texture) {
+    if let TextureRefParts::Texture(id) = texture_ref_parts(pending.texture) {
         hold_asset(world, id);
     }
 

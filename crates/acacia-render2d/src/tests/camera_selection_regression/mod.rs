@@ -200,7 +200,7 @@ fn window_main_camera_2d_skips_render_texture_inactive_and_untransformed_cameras
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    let mut textures = acacia_gpu::RenderTextureRegistry::new();
+    let mut textures = acacia_gpu::RuntimeRenderTextureRegistry::new();
     let rt = textures
         .create(64, 64, acacia_gpu::TextureFormat::Rgba8UnormSrgb)
         .expect("render texture");
@@ -226,7 +226,9 @@ fn window_main_camera_2d_skips_render_texture_inactive_and_untransformed_cameras
     world.add_component(
         to_texture,
         camera([0.0; 4], 20)
-            .with_target_texture(texture_ref_from_parts(TextureRefParts::Render(rt.value())))
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(
+                rt.value(),
+            )))
             .unwrap(),
     );
     world.add_component(to_texture, transform(Vec2::ZERO));

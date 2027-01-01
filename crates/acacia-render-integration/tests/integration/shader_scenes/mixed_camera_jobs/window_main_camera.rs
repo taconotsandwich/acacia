@@ -4,7 +4,7 @@
 use acacia_app::FrameExecution;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_ecs::{Entity, Resource, World, WorldTransform2D, WorldTransform3D};
-use acacia_gpu::{RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};
+use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};
 use acacia_render::{
     CameraClearMode, CameraRenderType, RenderOutputDescriptor, RenderOutputPreparers, window_main_camera,
 };
@@ -95,8 +95,8 @@ fn window_main_camera_matches_last_base_frame_camera_in_driver_plan() {
         app.world
             .resource_mut::<RenderOutputPreparers>()
             .register_frame(record_planned_window_base_cameras);
-        let mut render_textures = RenderTextureRegistry::new();
-        let rt = render_textures
+        let mut runtime_render_textures = RuntimeRenderTextureRegistry::new();
+        let rt = runtime_render_textures
             .create_with_gpu(
                 32,
                 32,
@@ -105,8 +105,8 @@ fn window_main_camera_matches_last_base_frame_camera_in_driver_plan() {
                 &mut app.world.resource_mut::<TextureStore>(),
             )
             .expect("render texture");
-        app.world.insert_resource(render_textures);
-        let rt_ref = texture_ref_from_parts(TextureRefParts::Render(rt.value()));
+        app.world.insert_resource(runtime_render_textures);
+        let rt_ref = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(rt.value()));
 
         let camera2d = spawn_camera_2d(&mut app.world, 1);
         app.world

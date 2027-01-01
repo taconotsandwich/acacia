@@ -91,10 +91,10 @@ fn every_texture_ref_form_round_trips_through_its_ffi_bytes() {
     let id = AssetId::from_stable_name("tests/scripting-core/texture-ref");
     for parts in [
         TextureRefParts::Nil,
-        TextureRefParts::Asset(id),
-        TextureRefParts::RenderAsset(id),
-        TextureRefParts::Runtime(0x0000_0003_0000_0001),
-        TextureRefParts::Render(0x0000_0004_0000_0002),
+        TextureRefParts::Texture(id),
+        TextureRefParts::RenderTexture(id),
+        TextureRefParts::RuntimeTexture(0x0000_0003_0000_0001),
+        TextureRefParts::RuntimeRenderTexture(0x0000_0004_0000_0002),
     ] {
         let texture = texture_ref_from_parts(parts);
         let ffi = FfiTextureRef::from(texture);
@@ -107,13 +107,19 @@ fn texture_ref_bytes_carry_the_csharp_kind_values() {
     let id = AssetId::from_stable_name("tests/scripting-core/texture-ref-bytes");
     let cases = [
         (TextureRefParts::Nil, ffi_texture(0, 0, [0; 16])),
-        (TextureRefParts::Asset(id), ffi_texture(1, 0, *asset_id_as_bytes(&id))),
+        (TextureRefParts::Texture(id), ffi_texture(1, 0, *asset_id_as_bytes(&id))),
         (
-            TextureRefParts::RenderAsset(id),
+            TextureRefParts::RenderTexture(id),
             ffi_texture(2, 0, *asset_id_as_bytes(&id)),
         ),
-        (TextureRefParts::Runtime(9 << 32), ffi_texture(3, 9 << 32, [0; 16])),
-        (TextureRefParts::Render(9 << 32), ffi_texture(4, 9 << 32, [0; 16])),
+        (
+            TextureRefParts::RuntimeTexture(9 << 32),
+            ffi_texture(3, 9 << 32, [0; 16]),
+        ),
+        (
+            TextureRefParts::RuntimeRenderTexture(9 << 32),
+            ffi_texture(4, 9 << 32, [0; 16]),
+        ),
     ];
     for (parts, ffi) in cases {
         assert_eq!(FfiTextureRef::from(texture_ref_from_parts(parts)), ffi, "{parts:?}");

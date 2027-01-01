@@ -222,7 +222,7 @@ fn camera_output_metadata_round_trips() {
                 height: 1.0,
             },
             culling_mask: 0b101,
-            target_texture: texture_ref_from_parts(TextureRefParts::Render(42)),
+            target_texture: texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(42)),
             renderer: AcaciaRenderer3DId(renderer_asset()),
             ..Camera3D::default()
         },
@@ -275,7 +275,7 @@ fn target_texture_asset_round_trips_and_runtime_handle_saves_empty() {
     world.add_component(
         authored,
         Camera3D::default()
-            .with_target_texture(texture_ref_from_parts(TextureRefParts::RenderAsset(asset_id)))
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::RenderTexture(asset_id)))
             .unwrap(),
     );
     let saved = (descriptor.serialize_fn.as_ref().unwrap())(&world, authored)
@@ -287,14 +287,14 @@ fn target_texture_asset_round_trips_and_runtime_handle_saves_empty() {
     (descriptor.deserialize_fn)(&mut world, loaded, &saved).unwrap();
     assert_eq!(
         world.get_component::<Camera3D>(loaded).unwrap().target_texture(),
-        texture_ref_from_parts(TextureRefParts::RenderAsset(asset_id))
+        texture_ref_from_parts(TextureRefParts::RenderTexture(asset_id))
     );
 
     let runtime = world.spawn();
     world.add_component(
         runtime,
         Camera3D::default()
-            .with_target_texture(texture_ref_from_parts(TextureRefParts::Render(42)))
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(42)))
             .unwrap(),
     );
     let saved_runtime = (descriptor.serialize_fn.as_ref().unwrap())(&world, runtime)

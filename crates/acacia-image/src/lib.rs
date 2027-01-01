@@ -53,7 +53,7 @@ impl Asset for Texture {
 
 /// An `AssetRef<Texture>` names an imported texture asset.
 impl acacia_core::engine::TextureAssetType for Texture {
-    const KIND: acacia_core::TextureKind = acacia_core::TextureKind::Asset;
+    const KIND: acacia_core::TextureKind = acacia_core::TextureKind::Texture;
 }
 
 impl Texture {

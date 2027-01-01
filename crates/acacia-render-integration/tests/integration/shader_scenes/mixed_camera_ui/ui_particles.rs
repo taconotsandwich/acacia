@@ -6,7 +6,7 @@ use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Name, Phase, RenderLayers};
 use acacia_gpu::{
-    BufferPool, BufferStore, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
+    BufferPool, BufferStore, RuntimeRenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
 };
 use acacia_loader::AssetServer;
 use acacia_node::NodeAsset;
@@ -35,7 +35,7 @@ use glam::Vec4;
 
 /// The image of the render texture with handle `bits`.
 fn render(bits: u64) -> UIImage {
-    UIImage::from(texture_ref_from_parts(TextureRefParts::Render(bits)))
+    UIImage::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(bits)))
 }
 
 fn overlay_canvas(document: acacia_loader::Handle<NodeAsset>) -> UICanvas {
@@ -121,7 +121,7 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
         scale_factor: 1.0,
         ..Default::default()
     });
-    app.add_resource(RenderTextureRegistry::new());
+    app.add_resource(RuntimeRenderTextureRegistry::new());
     app.add_plugin(SpritePlugin);
     app.add_plugin(UIPlugin);
     app.add_plugin(ParticlePlugin2D);
@@ -138,19 +138,19 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
 
     let rt_a = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(32, 32, GpuTextureFormat::Rgba8UnormSrgb)
         .unwrap()
         .value();
     let rt_b = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(32, 32, GpuTextureFormat::Rgba8UnormSrgb)
         .unwrap()
         .value();
     let rt_hdr = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(32, 32, GpuTextureFormat::Rgba16Float)
         .unwrap()
         .value();
@@ -161,7 +161,7 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
         cam_a,
         Camera2D::default()
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::Render(rt_a),
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(rt_a),
             ))
             .unwrap(),
     );
@@ -172,7 +172,7 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
         cam_b,
         Camera2D::default()
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::Render(rt_b),
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(rt_b),
             ))
             .unwrap(),
     );
@@ -183,7 +183,7 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
         cam_hdr,
         Camera2D::default()
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::Render(rt_hdr),
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(rt_hdr),
             ))
             .unwrap(),
     );
@@ -325,7 +325,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
         format,
     ));
 
-    let mut targets = RenderTextureRegistry::new();
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let particle_target = targets
         .create_with_gpu(
             32,
@@ -369,7 +369,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_background_color([0.0, 0.0, 0.0, 0.0])
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::Render(particle_target.value()),
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(particle_target.value()),
             ))
             .unwrap(),
     );

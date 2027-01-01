@@ -26888,18 +26888,18 @@ internal static partial class NativeMethods
     /// <summary>Bind an owned render texture to a write-only storage texture binding by name for the next dispatch.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_storage_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_set_storage_texture_native(ulong handle, IntPtr name_ptr, int name_len, ulong render_texture);
+    private static partial StatusCode acacia_compute_shader_set_storage_texture_native(ulong handle, IntPtr name_ptr, int name_len, ulong runtime_render_texture);
 
-    internal static StatusCode acacia_compute_shader_set_storage_texture(ulong handle, IntPtr name_ptr, int name_len, ulong render_texture)
+    internal static StatusCode acacia_compute_shader_set_storage_texture(ulong handle, IntPtr name_ptr, int name_len, ulong runtime_render_texture)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_set_storage_texture_native(handle, name_ptr, name_len, render_texture);
+            return acacia_compute_shader_set_storage_texture_native(handle, name_ptr, name_len, runtime_render_texture);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_set_storage_texture_native(handle, name_ptr, name_len, render_texture);
+            return acacia_compute_shader_set_storage_texture_native(handle, name_ptr, name_len, runtime_render_texture);
         }
         finally
         {
@@ -27152,18 +27152,18 @@ internal static partial class NativeMethods
     /// <summary>Request an async GPU-to-CPU readback from a RuntimeRenderTexture. Writes the readback handle and tightly packed byte length.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_request_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_readback_request_texture_native(ulong render_texture_handle, IntPtr out_handle, IntPtr out_byte_length);
+    private static partial StatusCode acacia_readback_request_texture_native(ulong runtime_render_texture_handle, IntPtr out_handle, IntPtr out_byte_length);
 
-    internal static StatusCode acacia_readback_request_texture(ulong render_texture_handle, IntPtr out_handle, IntPtr out_byte_length)
+    internal static StatusCode acacia_readback_request_texture(ulong runtime_render_texture_handle, IntPtr out_handle, IntPtr out_byte_length)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_readback_request_texture_native(render_texture_handle, out_handle, out_byte_length);
+            return acacia_readback_request_texture_native(runtime_render_texture_handle, out_handle, out_byte_length);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_readback_request_texture_native(render_texture_handle, out_handle, out_byte_length);
+            return acacia_readback_request_texture_native(runtime_render_texture_handle, out_handle, out_byte_length);
         }
         finally
         {

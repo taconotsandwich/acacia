@@ -123,7 +123,7 @@ impl<'g> PassBuilder<'g> {
                 self.graph.resources[resource.0 as usize].desc,
                 VirtualResourceDesc::Texture { .. }
                     | VirtualResourceDesc::ImportedTexture { .. }
-                    | VirtualResourceDesc::PendingRenderTexture { .. }
+                    | VirtualResourceDesc::PendingRuntimeRenderTexture { .. }
             ),
             "matching color sizing requires a texture"
         );
@@ -151,7 +151,7 @@ impl<'g> PassBuilder<'g> {
                 self.graph.resources[resource.0 as usize].desc,
                 VirtualResourceDesc::Texture { .. }
                     | VirtualResourceDesc::ImportedTexture { .. }
-                    | VirtualResourceDesc::PendingRenderTexture { .. }
+                    | VirtualResourceDesc::PendingRuntimeRenderTexture { .. }
             ),
             "matching depth sizing requires a texture"
         );

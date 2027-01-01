@@ -50,7 +50,7 @@ public class GizmosApiTests
             // 0x50 Icon: pos(12) + kind(1) + handle(8) + uuidBigEndian(16) + sizePx(4) + color(16)
             Assert.Equal(0x50, bytes[offset++]);
             offset += 12;
-            Assert.Equal((byte)TextureKind.Asset, bytes[offset++]);
+            Assert.Equal((byte)TextureKind.Texture, bytes[offset++]);
             Assert.Equal(0ul, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(offset, 8)));
             offset += 8;
             Span<byte> expectedUuid = stackalloc byte[16];
@@ -101,9 +101,9 @@ public class GizmosApiTests
             foreach (
                 (TextureKind kind, ulong handle) in new[]
                 {
-                    (TextureKind.Runtime, 0x0000_0003_0000_0001ul),
-                    (TextureKind.Render, 0x0000_0004_0000_0002ul),
-                    (TextureKind.RenderAsset, 0ul),
+                    (TextureKind.RuntimeTexture, 0x0000_0003_0000_0001ul),
+                    (TextureKind.RuntimeRenderTexture, 0x0000_0004_0000_0002ul),
+                    (TextureKind.RenderTexture, 0ul),
                 }
             )
             {
@@ -112,7 +112,7 @@ public class GizmosApiTests
                 Assert.Equal((byte)kind, bytes[offset++]);
                 Assert.Equal(handle, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(offset, 8)));
                 offset += 8;
-                byte[] expectedUuid = kind == TextureKind.RenderAsset ? targetUuid : noUuid;
+                byte[] expectedUuid = kind == TextureKind.RenderTexture ? targetUuid : noUuid;
                 Assert.True(expectedUuid.AsSpan().SequenceEqual(bytes.AsSpan(offset, 16)));
                 offset += 16;
                 Assert.Equal(16f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset, 4)));

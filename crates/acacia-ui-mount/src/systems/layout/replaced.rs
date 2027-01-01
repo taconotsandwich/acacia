@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_ecs::World;
-use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry};
+use acacia_gpu::{RuntimeRenderTextureRegistry, RuntimeTextureRegistry};
 use acacia_loader::AssetServer;
 use acacia_rhi::Handle;
 use acacia_text::{FontSystem, PreparedText, TextAttributes, TextShaper};
@@ -113,7 +113,7 @@ pub(crate) fn sync_replaced_intrinsic_sizes(world: &mut World, state: &mut Mount
         let asset_server = resources.borrow::<AssetServer>();
         let image_metrics = resources.borrow::<UIImageMetrics>();
         let element_images = resources.borrow::<UIElementImages>();
-        let render_targets = resources.borrow::<RenderTextureRegistry>();
+        let render_targets = resources.borrow::<RuntimeRenderTextureRegistry>();
         let textures = resources.borrow::<RuntimeTextureRegistry>();
         let fallback_metrics = UIImageMetrics::default();
         let metrics = image_metrics.as_deref().unwrap_or(&fallback_metrics);
@@ -191,7 +191,7 @@ fn resolve_replaced_size(
     asset_server: Option<&AssetServer>,
     metrics: &UIImageMetrics,
     element_images: Option<&UIElementImages>,
-    render_targets: Option<&RenderTextureRegistry>,
+    render_targets: Option<&RuntimeRenderTextureRegistry>,
     textures: Option<&RuntimeTextureRegistry>,
 ) -> Option<[f32; 2]> {
     let node = view.layout_component(idx)?;
@@ -277,21 +277,21 @@ fn element_image_size(
     canvas: Entity,
     element: Entity,
     element_images: Option<&UIElementImages>,
-    render_targets: Option<&RenderTextureRegistry>,
+    render_targets: Option<&RuntimeRenderTextureRegistry>,
     textures: Option<&RuntimeTextureRegistry>,
 ) -> Option<[f32; 2]> {
     match texture_ref_parts(element_images?.image(canvas, element)?.texture()?) {
-        TextureRefParts::Render(bits) => {
+        TextureRefParts::RuntimeRenderTexture(bits) => {
             let handle = Handle::from_bits(bits)?;
             let target = render_targets?.get(handle)?;
             Some([target.width as f32, target.height as f32])
         }
-        TextureRefParts::Runtime(bits) => {
+        TextureRefParts::RuntimeTexture(bits) => {
             let handle = Handle::from_bits(bits)?;
             let texture = textures?.get(handle)?;
             Some([texture.width as f32, texture.height as f32])
         }
-        TextureRefParts::Nil | TextureRefParts::Asset(_) | TextureRefParts::RenderAsset(_) => None,
+        TextureRefParts::Nil | TextureRefParts::Texture(_) | TextureRefParts::RenderTexture(_) => None,
     }
 }
 

@@ -54,7 +54,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-gpu/src/tests/frame_upload_batch/mod.rs",
     "crates/acacia-gpu/src/tests/plugin/mod.rs",
     "crates/acacia-gpu/src/tests/readback/registry/texture.rs",
-    "crates/acacia-gpu/src/tests/render_texture/mod.rs",
+    "crates/acacia-gpu/src/tests/runtime_render_texture/mod.rs",
     "crates/acacia-gpu/src/tests/runtime_texture/mod.rs",
     "crates/acacia-gpu/src/tests/sampler_cache/mod.rs",
     "crates/acacia-gpu/src/tests/streamed_buffer/mod.rs",

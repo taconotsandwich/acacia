@@ -47,10 +47,10 @@ impl CookieKey {
         };
         let (kind, id) = match texture_ref_parts(texture) {
             TextureRefParts::Nil => (0u8, 0u128),
-            TextureRefParts::Asset(id) => (1u8, id.value().as_u128()),
-            TextureRefParts::RenderAsset(id) => (2u8, id.value().as_u128()),
-            TextureRefParts::Runtime(bits) => (3u8, u128::from(bits)),
-            TextureRefParts::Render(bits) => (4u8, u128::from(bits)),
+            TextureRefParts::Texture(id) => (1u8, id.value().as_u128()),
+            TextureRefParts::RenderTexture(id) => (2u8, id.value().as_u128()),
+            TextureRefParts::RuntimeTexture(bits) => (3u8, u128::from(bits)),
+            TextureRefParts::RuntimeRenderTexture(bits) => (4u8, u128::from(bits)),
         };
         (domain, kind, id)
     }

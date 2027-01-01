@@ -5,7 +5,7 @@ use acacia_editor_runtime::{
     RuntimePlayBackend,
     test_support::{enter_with, two_root_world, write_test_manifest},
 };
-use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry};
+use acacia_gpu::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use acacia_loader::AssetServer;
 use acacia_node::{NodeComponentRegistry, NodeData, file::SerializedReferenceTable};
 use acacia_render::render_texture_asset::RenderTexture;
@@ -92,16 +92,18 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
             } else {
                 assert_eq!(
                     target_ref,
-                    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RenderAsset(
+                    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RenderTexture(
                         asset
                     ))
                 );
-                let acacia_render::render_texture_asset::CameraTargetTexture::RenderTexture(bits) = resolved else {
+                let acacia_render::render_texture_asset::CameraTargetTexture::RuntimeRenderTexture(bits) = resolved
+                else {
                     panic!("expected resolved render texture target, got {resolved:?}");
                 };
                 // The handle came from this world's render texture registry.
-                let target: acacia_rhi::Handle<RenderTextureEntry> = acacia_rhi::Handle::from_bits(bits).unwrap();
-                let registry = world.resource::<RenderTextureRegistry>();
+                let target: acacia_rhi::Handle<RuntimeRenderTextureEntry> =
+                    acacia_rhi::Handle::from_bits(bits).unwrap();
+                let registry = world.resource::<RuntimeRenderTextureRegistry>();
                 let target = registry.get(target).unwrap();
                 assert_eq!((target.width, target.height), (96, 64));
             }

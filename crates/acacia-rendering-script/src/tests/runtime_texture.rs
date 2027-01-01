@@ -115,7 +115,7 @@ fn texture_ref_and_drop_queue_destruction_once() {
     let (texture_ref, handle) = harness.ctx(node, |ctx| {
         let texture = RuntimeTexture::new(ctx, 2, 2, TextureFormat::Rgba8Unorm).unwrap();
         let texture_ref = TextureRef::from(&texture);
-        assert_eq!(texture_ref.kind(), Some(TextureKind::Runtime));
+        assert_eq!(texture_ref.kind(), Some(TextureKind::RuntimeTexture));
         let handle = texture.handle();
         drop(texture);
         (texture_ref, handle)

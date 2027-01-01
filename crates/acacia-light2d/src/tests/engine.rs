@@ -296,10 +296,10 @@ fn target_sort_layers_deduplicates_sorts_and_round_trips_bitset_on_every_light()
 fn every_texture_kind() -> [TextureRef; 4] {
     use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
     [
-        TextureRefParts::Asset(acacia_core::AssetId::new()),
-        TextureRefParts::RenderAsset(acacia_core::AssetId::new()),
-        TextureRefParts::Runtime(7),
-        TextureRefParts::Render(9),
+        TextureRefParts::Texture(acacia_core::AssetId::new()),
+        TextureRefParts::RenderTexture(acacia_core::AssetId::new()),
+        TextureRefParts::RuntimeTexture(7),
+        TextureRefParts::RuntimeRenderTexture(9),
     ]
     .map(texture_ref_from_parts)
 }

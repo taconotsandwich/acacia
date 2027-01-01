@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use acacia_app::{App, FrameExecution};
 use acacia_core::color::{linear_to_srgb, srgb_to_linear};
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, ReadbackRegistry, ReadbackStatus, RenderTextureRegistry,
+    GpuDevice, GpuTextureId, ReadbackRegistry, ReadbackStatus, RuntimeRenderTextureRegistry,
     TextureFormat as GpuTextureFormat, TextureStore,
 };
 use acacia_render::{
@@ -182,7 +182,7 @@ fn a_render_texture_and_an_editor_viewport_are_drawn_as_they_are() {
         return;
     };
     let (mut app, output) = stage_app(&gpu, TextureFormat::Rgba8UnormSrgb, GREY);
-    let mut targets = RenderTextureRegistry::new();
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let target = targets
         .create_with_gpu(
             32,
@@ -197,7 +197,7 @@ fn a_render_texture_and_an_editor_viewport_are_drawn_as_they_are() {
         &mut app,
         camera(1, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, GREY)
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::Render(target.value()),
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(target.value()),
             ))
             .unwrap(),
         Vec2::splat(1000.0),
@@ -210,9 +210,9 @@ fn a_render_texture_and_an_editor_viewport_are_drawn_as_they_are() {
     assert_pixels_in(&window, SIZE, &everywhere(SIZE, SIZE, brightened(drawn, 2.0)));
     let texture = app
         .world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .get(target)
-        .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
+        .and_then(|target| acacia_gpu::engine::RuntimeRenderTextureState::of(target).color_texture)
         .expect("the render texture's colour target");
     assert_pixels_in(&read(&app, &gpu, texture, 32, 32), 32, &everywhere(32, 32, drawn));
 

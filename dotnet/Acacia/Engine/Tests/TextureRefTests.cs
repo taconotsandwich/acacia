@@ -23,8 +23,8 @@ public class TextureRefTests
         TextureRef image = AssetRef<TextureAsset>.From(SomeId);
         TextureRef target = AssetRef<RenderTextureAsset>.From(SomeId);
 
-        Assert.Equal(TextureKind.Asset, image.Kind);
-        Assert.Equal(TextureKind.RenderAsset, target.Kind);
+        Assert.Equal(TextureKind.Texture, image.Kind);
+        Assert.Equal(TextureKind.RenderTexture, target.Kind);
         Assert.False(image.IsEmpty);
         Assert.NotEqual(image, target);
         Assert.Equal(image, TextureRef.From(AssetRef<TextureAsset>.From(SomeId)));
@@ -51,8 +51,8 @@ public class TextureRefTests
         TextureRef runtimeRef = runtime;
         TextureRef renderRef = render;
 
-        Assert.Equal(TextureKind.Runtime, runtimeRef.Kind);
-        Assert.Equal(TextureKind.Render, renderRef.Kind);
+        Assert.Equal(TextureKind.RuntimeTexture, runtimeRef.Kind);
+        Assert.Equal(TextureKind.RuntimeRenderTexture, renderRef.Kind);
         Assert.NotEqual(runtimeRef, renderRef);
 
         runtime.Dispose();
@@ -115,6 +115,6 @@ public class TextureRefTests
         Assert.True(first != newer);
         Assert.False(first.Equals((object)newer));
         Assert.True(first.Equals((object)same));
-        Assert.Equal("TextureRef(Runtime, 0x100000002)", first.ToString());
+        Assert.Equal("TextureRef(RuntimeTexture, 0x100000002)", first.ToString());
     }
 }

@@ -20,13 +20,13 @@ pub struct TextureRef {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TextureKind {
     /// An imported texture asset, named by its asset id.
-    Asset,
+    Texture,
     /// An authored render texture asset, named by its asset id.
-    RenderAsset,
+    RenderTexture,
     /// A runtime texture a script created and fills.
-    Runtime,
-    /// A render texture a script created and renders into.
-    Render,
+    RuntimeTexture,
+    /// A runtime render texture a script created and renders into.
+    RuntimeRenderTexture,
 }
 
 impl TextureRef {
@@ -49,10 +49,10 @@ impl TextureRef {
     pub const fn kind(self) -> Option<TextureKind> {
         match self.parts {
             TextureRefParts::Nil => None,
-            TextureRefParts::Asset(_) => Some(TextureKind::Asset),
-            TextureRefParts::RenderAsset(_) => Some(TextureKind::RenderAsset),
-            TextureRefParts::Runtime(_) => Some(TextureKind::Runtime),
-            TextureRefParts::Render(_) => Some(TextureKind::Render),
+            TextureRefParts::Texture(_) => Some(TextureKind::Texture),
+            TextureRefParts::RenderTexture(_) => Some(TextureKind::RenderTexture),
+            TextureRefParts::RuntimeTexture(_) => Some(TextureKind::RuntimeTexture),
+            TextureRefParts::RuntimeRenderTexture(_) => Some(TextureKind::RuntimeRenderTexture),
         }
     }
 
@@ -74,7 +74,7 @@ impl<T: TextureAssetType> From<AssetRef<T>> for TextureRef {
     fn from(asset: AssetRef<T>) -> Self {
         const {
             assert!(
-                matches!(T::KIND, TextureKind::Asset | TextureKind::RenderAsset),
+                matches!(T::KIND, TextureKind::Texture | TextureKind::RenderTexture),
                 "a texture asset type names an asset kind"
             );
         }
@@ -83,8 +83,8 @@ impl<T: TextureAssetType> From<AssetRef<T>> for TextureRef {
         }
         let id = asset.id();
         Self::from_parts(match T::KIND {
-            TextureKind::RenderAsset => TextureRefParts::RenderAsset(id),
-            _ => TextureRefParts::Asset(id),
+            TextureKind::RenderTexture => TextureRefParts::RenderTexture(id),
+            _ => TextureRefParts::Texture(id),
         })
     }
 }

@@ -1,6 +1,6 @@
 use acacia_core::TextureRef;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_gpu::{DroppedHandles, RenderTextureEntry, RenderTextureRegistry, TextureFormat};
+use acacia_gpu::{DroppedHandles, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, TextureFormat};
 use acacia_rhi::Handle;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
@@ -48,7 +48,7 @@ impl RenderTextureDescriptor {
 /// An offscreen render target texture owned by a Rust script, the twin of C#
 /// `RuntimeRenderTexture`.
 ///
-/// It lives in the world's `RenderTextureRegistry`, reached by name through
+/// It lives in the world's `RuntimeRenderTextureRegistry`, reached by name through
 /// the script context, so it works the same from the host and from a plugin
 /// image. Dropping it pushes its handle onto the registry's dropped list, and
 /// `GpuPlugin` destroys the entry in `PostRender`.
@@ -57,18 +57,18 @@ impl RenderTextureDescriptor {
 /// declared-access script declares `call_write(RuntimeRenderTexture)` to create
 /// render textures.
 pub struct RuntimeRenderTexture {
-    handle: Handle<RenderTextureEntry>,
+    handle: Handle<RuntimeRenderTextureEntry>,
     width: u32,
     height: u32,
     format: TextureFormat,
     sample_count: u32,
-    dropped: DroppedHandles<RenderTextureEntry>,
+    dropped: DroppedHandles<RuntimeRenderTextureEntry>,
 }
 
 impl CallAccess for RuntimeRenderTexture {
     const READ: &'static [LayoutClaim] = &[];
-    const WRITE: &'static [LayoutClaim] = &[layout_claim::<RenderTextureRegistry>(
-        "RenderTextureRegistry",
+    const WRITE: &'static [LayoutClaim] = &[layout_claim::<RuntimeRenderTextureRegistry>(
+        "RuntimeRenderTextureRegistry",
         CLAIM_AXIS_RESOURCE_WRITE,
     )];
 }
@@ -79,9 +79,11 @@ impl RuntimeRenderTexture {
         ctx: &mut ScriptCtx<'_>,
         descriptor: RenderTextureDescriptor,
     ) -> Result<Self, RuntimeRenderTextureError> {
-        let mut registry = ctx
-            .resource_mut::<RenderTextureRegistry>()
-            .ok_or(RuntimeRenderTextureError::MissingResource("RenderTextureRegistry"))?;
+        let mut registry =
+            ctx.resource_mut::<RuntimeRenderTextureRegistry>()
+                .ok_or(RuntimeRenderTextureError::MissingResource(
+                    "RuntimeRenderTextureRegistry",
+                ))?;
         let sample_count = 1;
         let handle = registry.create_checked(descriptor.width, descriptor.height, descriptor.format, sample_count)?;
         Ok(Self {
@@ -129,7 +131,7 @@ impl RuntimeRenderTexture {
         .is_hdr()
     }
 
-    pub(crate) fn handle(&self) -> Handle<RenderTextureEntry> {
+    pub(crate) fn handle(&self) -> Handle<RuntimeRenderTextureEntry> {
         self.handle
     }
 
@@ -140,7 +142,7 @@ impl RuntimeRenderTexture {
 
 impl From<&RuntimeRenderTexture> for TextureRef {
     fn from(texture: &RuntimeRenderTexture) -> Self {
-        texture_ref_from_parts(TextureRefParts::Render(texture.handle.value()))
+        texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(texture.handle.value()))
     }
 }
 

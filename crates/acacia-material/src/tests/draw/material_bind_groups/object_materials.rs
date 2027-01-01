@@ -4,7 +4,7 @@
 
 use acacia_core::engine::texture_ref_from_parts;
 use acacia_ecs::{IntoSystem, Res, ResMut, System};
-use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
+use acacia_gpu::{RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat, ImageLoader};
 use acacia_render::material::{MaterialBindingLayout, MaterialPropertyKind};
 use acacia_render3d::engine::{
@@ -76,7 +76,7 @@ fn scene() -> Option<Scene> {
     world.insert_resource(defaults);
     world.insert_resource(MaterialStore::new());
     world.insert_resource(RuntimeTextureRegistry::new());
-    world.insert_resource(RenderTextureRegistry::new());
+    world.insert_resource(RuntimeRenderTextureRegistry::new());
     world.insert_resource(server);
     world.insert_resource(PublishedMaterials::default());
     world.insert_resource(ObjectMaterialStore::default());
@@ -598,7 +598,11 @@ fn an_imported_texture_fills_its_slot_and_stays_in_the_cache_while_it_is_set() {
     let plain_slot = scene.override_slot(entity).unwrap();
     assert_eq!(scene.instance_override_slot(entity), plain_slot);
 
-    scene.set_texture(entity, pbr_material_keys::NORMAL_TEXTURE, TextureRefParts::Asset(image));
+    scene.set_texture(
+        entity,
+        pbr_material_keys::NORMAL_TEXTURE,
+        TextureRefParts::Texture(image),
+    );
     scene.frame();
     assert!(scene.override_slot(entity).is_none());
     assert_eq!(scene.instance_override_slot(entity), 0);
@@ -677,11 +681,11 @@ fn a_texture_that_does_not_resolve_draws_the_materials_own_and_is_reported_once(
         .resource::<AssetServer>()
         .load_from_bytes::<Texture>(broken, b"no image");
     let cases = [
-        TextureRefParts::Asset(AssetId::new()),
-        TextureRefParts::Asset(broken),
-        TextureRefParts::Runtime(0),
-        TextureRefParts::Render(0),
-        TextureRefParts::RenderAsset(AssetId::new()),
+        TextureRefParts::Texture(AssetId::new()),
+        TextureRefParts::Texture(broken),
+        TextureRefParts::RuntimeTexture(0),
+        TextureRefParts::RuntimeRenderTexture(0),
+        TextureRefParts::RenderTexture(AssetId::new()),
     ];
     let entity = scene.mesh(material);
     for (index, parts) in cases.into_iter().enumerate() {
@@ -708,7 +712,7 @@ fn an_asset_that_is_still_loading_falls_back_without_a_report_until_it_is_there(
     scene.set_texture(
         entity,
         unlit_material_keys::ALBEDO_TEXTURE,
-        TextureRefParts::Asset(image),
+        TextureRefParts::Texture(image),
     );
     scene.frame();
     assert_eq!(scene.reported(entity), 1);
@@ -751,13 +755,13 @@ fn runtime_and_render_textures_bind_what_their_registry_holds_now() {
         .unwrap();
     let render = scene
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(4, 4, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
     let mut groups = Vec::new();
     for parts in [
-        TextureRefParts::Runtime(runtime.value()),
-        TextureRefParts::Render(render.value()),
+        TextureRefParts::RuntimeTexture(runtime.value()),
+        TextureRefParts::RuntimeRenderTexture(render.value()),
     ] {
         scene.set_texture(entity, unlit_material_keys::ALBEDO_TEXTURE, parts);
         scene.frame();
@@ -770,7 +774,7 @@ fn runtime_and_render_textures_bind_what_their_registry_holds_now() {
     }
     assert_ne!(groups[0], groups[1]);
 
-    let mut targets = scene.world.remove_resource::<RenderTextureRegistry>().unwrap();
+    let mut targets = scene.world.remove_resource::<RuntimeRenderTextureRegistry>().unwrap();
     assert!(targets.destroy_with_gpu_textures(render, &mut scene.world.resource_mut::<TextureStore>()));
     scene.world.insert_resource(targets);
     scene.frame();

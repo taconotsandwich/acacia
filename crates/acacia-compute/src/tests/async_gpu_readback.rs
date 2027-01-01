@@ -1,4 +1,4 @@
-use acacia_gpu::{BufferReadbackQueue, ComputeBufferType, RenderTextureRegistry, TextureReadbackQueue};
+use acacia_gpu::{BufferReadbackQueue, ComputeBufferType, RuntimeRenderTextureRegistry, TextureReadbackQueue};
 use acacia_rendering_script::{RenderTextureDescriptor, RuntimeRenderTexture};
 use acacia_script_host::test_harness::ScriptHarness;
 
@@ -54,7 +54,7 @@ fn request_buffer_queues_without_a_gpu_device_or_submission_and_refuses_dead_han
 #[test]
 fn request_texture_reports_a_world_without_a_readback_queue() {
     let mut harness = ScriptHarness::new();
-    harness.insert_resource(RenderTextureRegistry::new());
+    harness.insert_resource(RuntimeRenderTextureRegistry::new());
     let node = harness.spawn();
     harness.ctx(node, |ctx| {
         let texture = RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
@@ -69,7 +69,7 @@ fn request_texture_reports_a_world_without_a_readback_queue() {
 #[test]
 fn request_texture_queues_without_a_gpu_device_or_submission() {
     let mut harness = ScriptHarness::new();
-    harness.insert_resource(RenderTextureRegistry::new());
+    harness.insert_resource(RuntimeRenderTextureRegistry::new());
     harness.insert_resource(TextureReadbackQueue::new());
     let node = harness.spawn();
 
@@ -112,7 +112,7 @@ fn declared_access_script_queues_buffer_and_texture_readbacks() {
 
     let mut harness = ScriptHarness::new();
     harness.insert_resource(ComputeBufferRegistry::new());
-    harness.insert_resource(RenderTextureRegistry::new());
+    harness.insert_resource(RuntimeRenderTextureRegistry::new());
     harness.insert_resource(BufferReadbackQueue::new());
     harness.insert_resource(TextureReadbackQueue::new());
     let node = harness.spawn();

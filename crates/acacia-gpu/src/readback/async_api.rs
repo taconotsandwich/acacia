@@ -10,7 +10,7 @@ use crate::buffer_store::BufferStore;
 #[cfg(feature = "compute")]
 use crate::compute_buffer::{ComputeBufferHandle, ComputeBufferRegistry};
 use crate::device::GpuDevice;
-use crate::render_texture::{RenderTextureEntry, RenderTextureRegistry};
+use crate::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use crate::texture_store::TextureStore;
 
 use super::TextureCopy;
@@ -99,7 +99,7 @@ enum ReadbackTarget {
 
 /// A render texture readback waiting for the host to submit its GPU copy.
 pub struct PendingTextureReadback {
-    pub render_texture: Handle<RenderTextureEntry>,
+    pub render_texture: Handle<RuntimeRenderTextureEntry>,
     target: ReadbackTarget,
 }
 
@@ -115,14 +115,14 @@ impl TextureReadbackQueue {
         Self { pending: Vec::new() }
     }
 
-    /// Queue a readback of `render_texture` for a Rust script without making
+    /// Queue a readback of `runtime_render_texture` for a Rust script without making
     /// any GPU call.
     ///
     /// The host submits the copy at frame end (`Phase::PostRender` on rendered
     /// frames, or `end_unrendered_frame` on update-only frames), after this
     /// frame's compute dispatches and rendering, so the request reads the
     /// picture of the frame in which it was asked for.
-    pub fn enqueue(&mut self, render_texture: Handle<RenderTextureEntry>) -> GpuReadbackRequest {
+    pub fn enqueue(&mut self, render_texture: Handle<RuntimeRenderTextureEntry>) -> GpuReadbackRequest {
         let request = GpuReadbackRequest::queued();
         self.pending.push(PendingTextureReadback {
             render_texture,
@@ -131,11 +131,11 @@ impl TextureReadbackQueue {
         request
     }
 
-    /// Queue a readback of `render_texture` that fulfils a pending
+    /// Queue a readback of `runtime_render_texture` that fulfils a pending
     /// [`ReadbackRegistry`] slot at frame end (`Phase::PostRender` on rendered
     /// frames, or `end_unrendered_frame` on update-only frames), matching the
     /// Rust script path.
-    pub fn enqueue_registry(&mut self, render_texture: Handle<RenderTextureEntry>, handle: ReadbackHandle) {
+    pub fn enqueue_registry(&mut self, render_texture: Handle<RuntimeRenderTextureEntry>, handle: ReadbackHandle) {
         self.pending.push(PendingTextureReadback {
             render_texture,
             target: ReadbackTarget::Registry(handle),
@@ -164,13 +164,13 @@ impl Default for TextureReadbackQueue {
     }
 }
 
-/// Submit every queued render texture readback against `render_textures`,
+/// Submit every queued render texture readback against `runtime_render_textures`,
 /// allocating a GPU color target first if nothing has drawn to the texture
 /// yet. Requests whose handle is gone, multisampled, zero-sized, or in an
 /// unsupported format are marked failed without allocating a target.
 pub fn execute_texture_readbacks(
     queue: &mut TextureReadbackQueue,
-    render_textures: &mut RenderTextureRegistry,
+    runtime_render_textures: &mut RuntimeRenderTextureRegistry,
     mut readbacks: Option<&mut ReadbackRegistry>,
     gpu: &GpuDevice,
     textures: &mut TextureStore,
@@ -186,8 +186,12 @@ pub fn execute_texture_readbacks(
                 if Arc::strong_count(&request) == 1 {
                     continue;
                 }
-                let started =
-                    prepare_and_start_render_texture_copy(render_textures, pending.render_texture, gpu, textures);
+                let started = prepare_and_start_runtime_render_texture_copy(
+                    runtime_render_textures,
+                    pending.render_texture,
+                    gpu,
+                    textures,
+                );
                 let mut shared = request.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 match started {
                     Some((gpu, entry)) => {
@@ -206,7 +210,12 @@ pub fn execute_texture_readbacks(
                 if readbacks.status(handle) != Some(ReadbackStatus::Pending) {
                     continue;
                 }
-                match prepare_and_start_render_texture_copy(render_textures, pending.render_texture, gpu, textures) {
+                match prepare_and_start_runtime_render_texture_copy(
+                    runtime_render_textures,
+                    pending.render_texture,
+                    gpu,
+                    textures,
+                ) {
                     Some((gpu, entry)) => {
                         let _ = readbacks.attach_entry(handle, &gpu, entry);
                     }
@@ -355,13 +364,13 @@ fn prepare_and_start_buffer_copy(
     Some((gpu.clone(), ReadbackEntry::from_buffer_read(gpu, source, size)))
 }
 
-fn prepare_and_start_render_texture_copy(
-    render_textures: &mut RenderTextureRegistry,
-    handle: Handle<RenderTextureEntry>,
+fn prepare_and_start_runtime_render_texture_copy(
+    runtime_render_textures: &mut RuntimeRenderTextureRegistry,
+    handle: Handle<RuntimeRenderTextureEntry>,
     gpu: &GpuDevice,
     textures: &mut TextureStore,
 ) -> Option<(GpuDevice, ReadbackEntry)> {
-    let source = render_textures.get(handle)?;
+    let source = runtime_render_textures.get(handle)?;
     if source.width == 0
         || source.height == 0
         || source.state.sample_count != 1
@@ -370,12 +379,12 @@ fn prepare_and_start_render_texture_copy(
         return None;
     }
     if source.state.gpu_backing.is_none() {
-        render_textures.ensure_gpu_target(handle, gpu, textures)?;
+        runtime_render_textures.ensure_gpu_target(handle, gpu, textures)?;
     }
-    start_render_texture_copy(render_textures.get(handle)?)
+    start_runtime_render_texture_copy(runtime_render_textures.get(handle)?)
 }
 
-fn start_render_texture_copy(source: &RenderTextureEntry) -> Option<(GpuDevice, ReadbackEntry)> {
+fn start_runtime_render_texture_copy(source: &RuntimeRenderTextureEntry) -> Option<(GpuDevice, ReadbackEntry)> {
     if source.width == 0
         || source.height == 0
         || source.state.sample_count != 1

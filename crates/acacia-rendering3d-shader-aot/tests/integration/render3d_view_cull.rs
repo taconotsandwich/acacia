@@ -4,7 +4,7 @@ use acacia_app::{App, DefaultPlugins, FrameExecution, RenderLayerMask};
 use acacia_core::AlphaMode;
 use acacia_core::{Aabb3D, AssetId, Color, ShaderBackend};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
-use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat, TextureStore};
+use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, TextureFormat, TextureStore};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeUpdate};
 use acacia_material::{LitPlugin, MaterialStore, PbrMaterial, PbrPlugin, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::Mesh;
@@ -141,14 +141,14 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
 
     let extra_rt = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(SIZE, SIZE, TextureFormat::Rgba8UnormSrgb)
         .expect("extra camera render texture");
     let extra_camera_cfg = Camera3D::default()
         .with_priority(0)
         .with_culling_mask(RenderLayerMask::new((1 << 1) | (1 << 2)))
         .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-            acacia_core::engine::TextureRefParts::Render(extra_rt.value()),
+            acacia_core::engine::TextureRefParts::RuntimeRenderTexture(extra_rt.value()),
         ))
         .unwrap()
         .with_clear_mode(CameraClearMode::SolidColor)
@@ -241,9 +241,9 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
 
     let extra_tex = app
         .world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .get(extra_rt)
-        .and_then(|rt| acacia_gpu::engine::RenderTextureState::of(rt).color_texture)
+        .and_then(|rt| acacia_gpu::engine::RuntimeRenderTextureState::of(rt).color_texture)
         .expect("extra camera color texture");
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
         gpu,

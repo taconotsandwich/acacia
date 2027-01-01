@@ -119,13 +119,13 @@ fn a_texture_attaches_only_to_a_pending_request() {
 #[test]
 fn queued_render_texture_readback_reads_rgba8_and_rgba16f_textures() {
     use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
-    use crate::render_texture::RenderTextureRegistry;
+    use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
     use crate::texture_format::TextureFormat as GpuTexFormat;
     use crate::texture_store::TextureStore;
 
     let Some(gpu) = try_init_gpu() else { return };
     let mut registry = ReadbackRegistry::new();
-    let mut rt_registry = RenderTextureRegistry::new();
+    let mut rt_registry = RuntimeRenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let mut queue = TextureReadbackQueue::new();
 
@@ -133,7 +133,7 @@ fn queued_render_texture_readback_reads_rgba8_and_rgba16f_textures() {
     let rt8 = rt_registry
         .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb, &gpu, &mut textures)
         .unwrap();
-    let color8 = crate::engine::RenderTextureState::of(rt_registry.get(rt8).unwrap())
+    let color8 = crate::engine::RuntimeRenderTextureState::of(rt_registry.get(rt8).unwrap())
         .color_texture
         .unwrap();
     gpu.write_texture(
@@ -164,7 +164,7 @@ fn queued_render_texture_readback_reads_rgba8_and_rgba16f_textures() {
     let rt16 = rt_registry
         .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba16Float, &gpu, &mut textures)
         .unwrap();
-    let color16 = crate::engine::RenderTextureState::of(rt_registry.get(rt16).unwrap())
+    let color16 = crate::engine::RuntimeRenderTextureState::of(rt_registry.get(rt16).unwrap())
         .color_texture
         .unwrap();
     gpu.write_texture(
@@ -214,12 +214,12 @@ fn queued_render_texture_readback_reads_rgba8_and_rgba16f_textures() {
 #[test]
 fn queued_render_texture_readback_fails_for_a_destroyed_render_texture() {
     use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
-    use crate::render_texture::RenderTextureRegistry;
+    use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
     use crate::texture_format::TextureFormat as GpuTexFormat;
     use crate::texture_store::TextureStore;
 
     let gpu = crate::test_helpers::backend::Fixture::new().gpu;
-    let mut rt_registry = RenderTextureRegistry::new();
+    let mut rt_registry = RuntimeRenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let mut queue = TextureReadbackQueue::new();
     let handle = rt_registry.create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb).unwrap();
@@ -237,7 +237,7 @@ fn queued_render_texture_readback_waits_for_the_host_and_runs_before_release() {
 
     use crate::plugin::GpuPlugin;
     use crate::readback::TextureReadbackQueue;
-    use crate::render_texture::RenderTextureRegistry;
+    use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
     use crate::texture_format::TextureFormat as GpuTexFormat;
     use crate::texture_store::TextureStore;
 
@@ -249,11 +249,11 @@ fn queued_render_texture_readback_waits_for_the_host_and_runs_before_release() {
         let (handle, color_id) = {
             let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
             let result = {
-                let mut rt_registry = app.world.resource_mut::<RenderTextureRegistry>();
+                let mut rt_registry = app.world.resource_mut::<RuntimeRenderTextureRegistry>();
                 let handle = rt_registry
                     .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb, &gpu, &mut textures)
                     .unwrap();
-                let color_id = crate::engine::RenderTextureState::of(rt_registry.get(handle).unwrap())
+                let color_id = crate::engine::RuntimeRenderTextureState::of(rt_registry.get(handle).unwrap())
                     .color_texture
                     .unwrap();
                 (handle, color_id)
@@ -288,7 +288,7 @@ fn queued_render_texture_readback_waits_for_the_host_and_runs_before_release() {
 
     let request = app.world.resource_mut::<TextureReadbackQueue>().enqueue(handle);
     app.world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .dropped_handles()
         .push(handle);
     assert_eq!(app.world.resource::<TextureReadbackQueue>().len(), 1);
@@ -298,7 +298,12 @@ fn queued_render_texture_readback_waits_for_the_host_and_runs_before_release() {
     app.update();
 
     assert!(app.world.resource::<TextureReadbackQueue>().is_empty());
-    assert!(app.world.resource::<RenderTextureRegistry>().get(handle).is_none());
+    assert!(
+        app.world
+            .resource::<RuntimeRenderTextureRegistry>()
+            .get(handle)
+            .is_none()
+    );
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));
@@ -311,14 +316,14 @@ fn queued_render_texture_readback_waits_for_the_host_and_runs_before_release() {
 #[test]
 fn queued_readback_makes_no_gpu_submission_before_host_executes() {
     use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
-    use crate::render_texture::RenderTextureRegistry;
+    use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
     use crate::test_helpers::backend::Fixture;
     use crate::texture_format::TextureFormat as GpuTexFormat;
     use crate::texture_store::TextureStore;
 
     let fixture = Fixture::with_resources();
     fixture.raw.state().map_bytes = vec![0; (256 * HEIGHT) as usize];
-    let mut rt_registry = RenderTextureRegistry::new();
+    let mut rt_registry = RuntimeRenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let handle = rt_registry
         .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb, &fixture.gpu, &mut textures)
@@ -344,7 +349,7 @@ fn queued_readback_of_new_render_texture_creates_target_and_returns_bytes() {
 
     use crate::plugin::GpuPlugin;
     use crate::readback::TextureReadbackQueue;
-    use crate::render_texture::RenderTextureRegistry;
+    use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
     use crate::texture_format::TextureFormat as GpuTexFormat;
 
     let Some(gpu) = try_init_gpu() else { return };
@@ -352,13 +357,18 @@ fn queued_readback_of_new_render_texture_creates_target_and_returns_bytes() {
     GpuPlugin::insert_device(&mut app, gpu);
     let handle = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb)
         .unwrap();
     assert!(
-        crate::engine::RenderTextureState::of(app.world.resource::<RenderTextureRegistry>().get(handle).unwrap())
-            .gpu_backing
-            .is_none()
+        crate::engine::RuntimeRenderTextureState::of(
+            app.world
+                .resource::<RuntimeRenderTextureRegistry>()
+                .get(handle)
+                .unwrap()
+        )
+        .gpu_backing
+        .is_none()
     );
 
     let request = app.world.resource_mut::<TextureReadbackQueue>().enqueue(handle);
@@ -368,9 +378,14 @@ fn queued_readback_of_new_render_texture_creates_target_and_returns_bytes() {
     app.update();
 
     assert!(
-        crate::engine::RenderTextureState::of(app.world.resource::<RenderTextureRegistry>().get(handle).unwrap())
-            .gpu_backing
-            .is_some()
+        crate::engine::RuntimeRenderTextureState::of(
+            app.world
+                .resource::<RuntimeRenderTextureRegistry>()
+                .get(handle)
+                .unwrap()
+        )
+        .gpu_backing
+        .is_some()
     );
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
@@ -387,14 +402,14 @@ fn queued_readback_of_new_render_texture_creates_target_and_returns_bytes() {
 #[test]
 fn queued_readback_fails_dead_and_multisampled_handles_without_submitting() {
     use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
-    use crate::render_texture::RenderTextureRegistry;
+    use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
     use crate::test_helpers::backend::Fixture;
     use crate::texture_format::TextureFormat as GpuTexFormat;
     use crate::texture_store::TextureStore;
 
     let fixture = Fixture::with_resources();
     fixture.raw.state().map_bytes = vec![0; (256 * HEIGHT) as usize];
-    let mut rt_registry = RenderTextureRegistry::new();
+    let mut rt_registry = RuntimeRenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let dead = rt_registry.create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb).unwrap();
     assert!(rt_registry.destroy(dead));
@@ -414,7 +429,7 @@ fn queued_readback_fails_dead_and_multisampled_handles_without_submitting() {
     assert!(msaa_request.has_error());
     assert!(!msaa_request.done());
     assert!(
-        crate::engine::RenderTextureState::of(rt_registry.get(msaa).unwrap())
+        crate::engine::RuntimeRenderTextureState::of(rt_registry.get(msaa).unwrap())
             .gpu_backing
             .is_none()
     );
@@ -423,14 +438,14 @@ fn queued_readback_fails_dead_and_multisampled_handles_without_submitting() {
 #[test]
 fn queued_registry_texture_readback_skips_released_handles_and_fails_dead_ones() {
     use crate::readback::{ReadbackRegistry, ReadbackStatus, TextureReadbackQueue, execute_texture_readbacks};
-    use crate::render_texture::RenderTextureRegistry;
+    use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
     use crate::test_helpers::backend::Fixture;
     use crate::texture_format::TextureFormat as GpuTexFormat;
     use crate::texture_store::TextureStore;
 
     let fixture = Fixture::with_resources();
     fixture.raw.state().map_bytes = vec![0; (256 * HEIGHT) as usize];
-    let mut rt_registry = RenderTextureRegistry::new();
+    let mut rt_registry = RuntimeRenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let mut readbacks = ReadbackRegistry::new();
     let live = rt_registry

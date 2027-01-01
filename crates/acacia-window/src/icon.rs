@@ -136,7 +136,7 @@ impl CheckedWindowIcon {
 /// Pure value check for a window icon request: refuses render texture kinds
 /// that hold no CPU pixels.
 pub fn check_set_window_icon_values(texture: TextureRef) -> Result<(), WindowError> {
-    if let Some(kind @ (TextureKind::Render | TextureKind::RenderAsset)) = texture.kind() {
+    if let Some(kind @ (TextureKind::RuntimeRenderTexture | TextureKind::RenderTexture)) = texture.kind() {
         return Err(WindowError::UnsupportedWindowIcon(format!(
             "a {kind:?} texture holds no CPU pixels and cannot be a window icon"
         )));

@@ -170,11 +170,11 @@ fn cookie_and_ies_profile_round_trip_in_components_and_serde() {
     let cookie_id = AssetId::from_uuid(uuid::Uuid::from_u128(0x1111_2222_3333_4444_5555_6666_7777_8888));
     let render_asset_id = AssetId::from_uuid(uuid::Uuid::from_u128(0x2222_3333_4444_5555_6666_7777_8888_9999));
     let ies_id = AssetId::from_uuid(uuid::Uuid::from_u128(0xAAAA_BBBB_CCCC_DDDD_EEEE_FFFF_0000_1111));
-    let asset_cookie = texture_ref_from_parts(TextureRefParts::Asset(cookie_id));
-    let render_asset_cookie = texture_ref_from_parts(TextureRefParts::RenderAsset(render_asset_id));
-    let ies = texture_ref_from_parts(TextureRefParts::Asset(ies_id));
-    let runtime = texture_ref_from_parts(TextureRefParts::Runtime(42));
-    let render_tex = texture_ref_from_parts(TextureRefParts::Render(99));
+    let asset_cookie = texture_ref_from_parts(TextureRefParts::Texture(cookie_id));
+    let render_asset_cookie = texture_ref_from_parts(TextureRefParts::RenderTexture(render_asset_id));
+    let ies = texture_ref_from_parts(TextureRefParts::Texture(ies_id));
+    let runtime = texture_ref_from_parts(TextureRefParts::RuntimeTexture(42));
+    let render_tex = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(99));
 
     // All 5 TextureRefParts kinds round-trip or omit cleanly on cookie fields.
     for (input, expected, expected_present) in [

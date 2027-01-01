@@ -61,9 +61,9 @@ fn punctual_lights_round_trip_through_their_own_exports() {
     world.add_component(entity, SpotLight3D::default());
     enter_world(&mut world, |scope| {
         use acacia_core::engine::{TextureRefParts, asset_id_from_bytes, texture_ref_from_parts};
-        let cookie_asset = texture_ref_from_parts(TextureRefParts::Asset(asset_id_from_bytes([7; 16])));
-        let ies_asset = texture_ref_from_parts(TextureRefParts::Asset(asset_id_from_bytes([9; 16])));
-        let runtime_cookie = texture_ref_from_parts(TextureRefParts::Runtime(0x0001_0000_0000_0005));
+        let cookie_asset = texture_ref_from_parts(TextureRefParts::Texture(asset_id_from_bytes([7; 16])));
+        let ies_asset = texture_ref_from_parts(TextureRefParts::Texture(asset_id_from_bytes([9; 16])));
+        let runtime_cookie = texture_ref_from_parts(TextureRefParts::RuntimeTexture(0x0001_0000_0000_0005));
         let directional_data = FfiDirectionalLight3D {
             cookie: FfiTextureRef::from(cookie_asset),
             color_r: 1.0,

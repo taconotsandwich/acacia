@@ -3,8 +3,8 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, RenderTextureEntry,
-    RenderTextureRegistry, SamplerCache, TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, RuntimeRenderTextureEntry,
+    RuntimeRenderTextureRegistry, SamplerCache, TexturePool, TextureStore,
 };
 
 mod execute;
@@ -554,8 +554,8 @@ impl RenderFrame<'_> {
             Ok(()) if writes_frame => self.frame_target.record_rendered(),
             Ok(()) => {
                 if let Some(handle_bits) = output.target_texture
-                    && let Some(handle) = acacia_rhi::Handle::<RenderTextureEntry>::from_bits(handle_bits)
-                    && let Some(mut targets) = world.get_resource_mut::<RenderTextureRegistry>()
+                    && let Some(handle) = acacia_rhi::Handle::<RuntimeRenderTextureEntry>::from_bits(handle_bits)
+                    && let Some(mut targets) = world.get_resource_mut::<RuntimeRenderTextureRegistry>()
                 {
                     targets.mark_written(handle);
                 }
@@ -953,24 +953,24 @@ fn resolve_output_target(
 
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<TextureStore>().is_none()
-        || world.get_resource::<RenderTextureRegistry>().is_none()
+        || world.get_resource::<RuntimeRenderTextureRegistry>().is_none()
     {
-        tracing::error!("camera render target requires GpuDevice, TextureStore, and RenderTextureRegistry");
+        tracing::error!("camera render target requires GpuDevice, TextureStore, and RuntimeRenderTextureRegistry");
         return None;
     }
 
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
-    let mut render_textures = world.remove_resource::<RenderTextureRegistry>().unwrap();
-    let handle: acacia_rhi::Handle<RenderTextureEntry> =
+    let mut runtime_render_textures = world.remove_resource::<RuntimeRenderTextureRegistry>().unwrap();
+    let handle: acacia_rhi::Handle<RuntimeRenderTextureEntry> =
         acacia_rhi::Handle::from_bits(handle_bits).unwrap_or(acacia_rhi::Handle::PLACEHOLDER);
-    let target = render_textures.ensure_gpu_target(handle, &gpu, &mut textures);
+    let target = runtime_render_textures.ensure_gpu_target(handle, &gpu, &mut textures);
     if target.is_none() {
         tracing::error!("camera render target handle {handle_bits} is invalid");
     }
     world.insert_resource(gpu);
     world.insert_resource(textures);
-    world.insert_resource(render_textures);
+    world.insert_resource(runtime_render_textures);
     target.map(|target| (target.color_texture, target.width, target.height))
 }
 

@@ -372,7 +372,7 @@ pub extern "C" fn acacia_test_compute_readback_step(handle: u64, unrendered: u8)
 }
 
 /// Upload `len` tightly packed pixel bytes into the GPU color texture of
-/// `render_texture_handle`, allocating its GPU target first if needed.
+/// `runtime_render_texture_handle`, allocating its GPU target first if needed.
 ///
 /// # Safety
 ///
@@ -381,12 +381,12 @@ pub extern "C" fn acacia_test_compute_readback_step(handle: u64, unrendered: u8)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_compute_readback_fill_texture(
-    render_texture_handle: u64,
+    runtime_render_texture_handle: u64,
     pixels: *const u8,
     len: i32,
 ) -> acacia_scripting_core::StatusCode {
     use acacia_gpu::api::TexelCopyTextureInfo;
-    use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureStore};
+    use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, TextureStore};
     use acacia_rhi::{BufferDataLayout, Extent3d, Handle, Origin3d, TextureAspect};
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::ffi::world_ptr::with_world_mut;
@@ -403,9 +403,9 @@ pub unsafe extern "C" fn acacia_test_compute_readback_fill_texture(
                 set_last_error("no GpuDevice installed");
                 return StatusCode::InternalError;
             };
-            let rt_h = Handle::from_bits(render_texture_handle).unwrap_or(Handle::PLACEHOLDER);
+            let rt_h = Handle::from_bits(runtime_render_texture_handle).unwrap_or(Handle::PLACEHOLDER);
             let result = world.resource_scope::<TextureStore, _>(|world, mut textures| {
-                let mut rt_reg = world.resource_mut::<RenderTextureRegistry>();
+                let mut rt_reg = world.resource_mut::<RuntimeRenderTextureRegistry>();
                 let Some(target) = rt_reg.ensure_gpu_target(rt_h, &gpu, &mut textures) else {
                     return Err("invalid RuntimeRenderTexture handle".to_owned());
                 };

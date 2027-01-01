@@ -284,18 +284,18 @@ fn a_recorded_image_of_every_kind_replays_onto_its_element() {
     let id = acacia_core::AssetId::new();
     let texture = |parts| Some(UIImage::from(texture_ref_from_parts(parts)));
     let kinds = [
-        (EditorElementImage::Asset { id }, texture(TextureRefParts::Asset(id))),
+        (EditorElementImage::Asset { id }, texture(TextureRefParts::Texture(id))),
         (
             EditorElementImage::RenderAsset { id },
-            texture(TextureRefParts::RenderAsset(id)),
+            texture(TextureRefParts::RenderTexture(id)),
         ),
         (
             EditorElementImage::Runtime { handle: 7 },
-            texture(TextureRefParts::Runtime(7)),
+            texture(TextureRefParts::RuntimeTexture(7)),
         ),
         (
             EditorElementImage::Render { handle: 8 },
-            texture(TextureRefParts::Render(8)),
+            texture(TextureRefParts::RuntimeRenderTexture(8)),
         ),
         (
             EditorElementImage::Sprite { id },
@@ -340,7 +340,7 @@ fn rgba8_element_images_interleave_with_ui_images_validate_and_free_dynamic_sour
     let c_bits = entity_to_u64(canvas);
     let e_bits = entity_to_u64(go);
     let id = acacia_core::AssetId::new();
-    let catalog_ui = UIImage::from(texture_ref_from_parts(TextureRefParts::Asset(id)));
+    let catalog_ui = UIImage::from(texture_ref_from_parts(TextureRefParts::Texture(id)));
 
     // Invalid RGBA8 payloads are refused on the session thread before replay.
     for invalid in [

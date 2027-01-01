@@ -7,7 +7,7 @@ use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{TextureColorSpace, TextureRef};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor};
-use acacia_gpu::{GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, TextureStore};
+use acacia_gpu::{GpuDevice, GpuTextureId, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, TextureStore};
 use acacia_rhi::{
     AttachmentOps, Color, Handle, LoadOp, StoreOp, TextureFormatFeatures, TextureUsages, TextureViewDescriptor,
 };
@@ -23,7 +23,7 @@ use crate::texture_resolve::{TextureResolveError, resolve_sampled};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingGraphicsBlit {
     pub source: TextureRef,
-    pub destination: Handle<RenderTextureEntry>,
+    pub destination: Handle<RuntimeRenderTextureEntry>,
 }
 
 /// Queue of GPU texture blits submitted by Rust scripts through
@@ -42,7 +42,7 @@ impl GraphicsBlitQueue {
         Self::default()
     }
 
-    pub fn enqueue(&mut self, source: TextureRef, destination: Handle<RenderTextureEntry>) {
+    pub fn enqueue(&mut self, source: TextureRef, destination: Handle<RuntimeRenderTextureEntry>) {
         self.pending.push(PendingGraphicsBlit { source, destination });
     }
 
@@ -86,21 +86,21 @@ impl Resource for GraphicsBlitUniform {}
 /// destination's format how they are written, matching render-graph blits.
 /// Any temporary [`TextureStore`] texture uploaded for an imported `Asset` is
 /// destroyed after the blit submission finishes recording.
-pub fn blit_texture_to_render_texture(
+pub fn blit_texture_to_runtime_render_texture(
     world: &mut World,
     source: TextureRef,
-    destination: Handle<RenderTextureEntry>,
+    destination: Handle<RuntimeRenderTextureEntry>,
 ) -> Result<(), GraphicsError> {
     if source.is_nil() {
         return Err(GraphicsError::NilBlitSource);
     }
-    if matches!(texture_ref_parts(source), TextureRefParts::Render(bits) if bits == destination.value()) {
+    if matches!(texture_ref_parts(source), TextureRefParts::RuntimeRenderTexture(bits) if bits == destination.value()) {
         return Err(GraphicsError::SameBlitTarget);
     }
     {
         let targets = world
-            .get_resource::<RenderTextureRegistry>()
-            .ok_or(GraphicsError::MissingResource("RenderTextureRegistry"))?;
+            .get_resource::<RuntimeRenderTextureRegistry>()
+            .ok_or(GraphicsError::MissingResource("RuntimeRenderTextureRegistry"))?;
         if targets.get(destination).is_none() {
             return Err(GraphicsError::StaleBlitDestination);
         }
@@ -116,7 +116,7 @@ pub fn blit_texture_to_render_texture(
     let filters = resolve_filter_gpu(world, &gpu)?;
 
     let src_gpu = resolve_sampled(world, source, TextureColorSpace::Srgb).map_err(map_resolve_error)?;
-    let destroy_temp = matches!(texture_ref_parts(source), TextureRefParts::Asset(_));
+    let destroy_temp = matches!(texture_ref_parts(source), TextureRefParts::Texture(_));
     let outcome = execute_blit_on_gpu(world, &gpu, &filters, src_gpu, destination);
     if destroy_temp && let Some(mut textures) = world.get_resource_mut::<TextureStore>() {
         let _ = textures.destroy(src_gpu);
@@ -145,7 +145,7 @@ fn execute_blit_on_gpu(
     gpu: &GpuDevice,
     filters: &FilterGpu,
     src_gpu: GpuTextureId,
-    destination: Handle<RenderTextureEntry>,
+    destination: Handle<RuntimeRenderTextureEntry>,
 ) -> Result<(), GraphicsError> {
     if world.get_resource::<GraphicsBlitUniform>().is_none() {
         world.insert_resource(GraphicsBlitUniform(FilterUniformSlot::new("acacia_graphics_blit")));
@@ -155,10 +155,10 @@ fn execute_blit_on_gpu(
     world
         .resource_scope::<TextureStore, _>(|world, mut textures| {
             let target = {
-                let mut render_textures = world
-                    .get_resource_mut::<RenderTextureRegistry>()
-                    .ok_or(GraphicsError::MissingResource("RenderTextureRegistry"))?;
-                render_textures
+                let mut runtime_render_textures = world
+                    .get_resource_mut::<RuntimeRenderTextureRegistry>()
+                    .ok_or(GraphicsError::MissingResource("RuntimeRenderTextureRegistry"))?;
+                runtime_render_textures
                     .ensure_gpu_target(destination, gpu, &mut textures)
                     .ok_or(GraphicsError::StaleBlitDestination)?
             };
@@ -237,8 +237,8 @@ fn execute_blit_on_gpu(
             }
             let cmd = encoder.finish();
             gpu.submit(cmd).map_err(|_| GraphicsError::GpuUnavailable)?;
-            if let Some(mut render_textures) = world.get_resource_mut::<RenderTextureRegistry>() {
-                render_textures.mark_written(destination);
+            if let Some(mut runtime_render_textures) = world.get_resource_mut::<RuntimeRenderTextureRegistry>() {
+                runtime_render_textures.mark_written(destination);
             }
             Ok(())
         })
@@ -298,7 +298,7 @@ pub fn execute_graphics_blits_system(world: &mut World) {
         .map(|mut queue| queue.drain())
         .unwrap_or_default();
     for blit in pending {
-        if let Err(error) = blit_texture_to_render_texture(world, blit.source, blit.destination) {
+        if let Err(error) = blit_texture_to_runtime_render_texture(world, blit.source, blit.destination) {
             let should_log = world
                 .get_resource_mut::<GraphicsBlitQueue>()
                 .is_none_or(|mut queue| queue.record_failure_once(blit.source, failure_tag(error)));

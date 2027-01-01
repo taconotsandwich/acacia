@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_gpu::TextureFormat as GpuTextureFormat;
 use acacia_gpu::TextureStore;
-use acacia_gpu::render_texture::RenderTextureRegistry;
+use acacia_gpu::runtime_render_texture::RuntimeRenderTextureRegistry;
 use acacia_gpu::runtime_texture::RuntimeTextureRegistry;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -18,7 +18,7 @@ fn graphics_blit_refuses_null_nil_bad_wire_same_target_missing_gpu_and_no_world(
     let mut world = World::new();
     world.insert_resource(TextureStore::new());
     world.insert_resource(RuntimeTextureRegistry::new());
-    world.insert_resource(RenderTextureRegistry::new());
+    world.insert_resource(RuntimeRenderTextureRegistry::new());
 
     enter_world(&mut world, |_| {
         let mut src = 0_u64;
@@ -46,9 +46,9 @@ fn graphics_blit_refuses_null_nil_bad_wire_same_target_missing_gpu_and_no_world(
             kind: 99,
             ..FfiTextureRef::default()
         };
-        let same_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Render(dst)));
-        let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(src)));
-        let unloaded_asset = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Asset(AssetId::new())));
+        let same_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(dst)));
+        let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(src)));
+        let unloaded_asset = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Texture(AssetId::new())));
 
         assert_eq!(acacia_graphics_blit(None, dst), StatusCode::InvalidArgument);
         assert_eq!(acacia_graphics_blit(Some(&nil_ref), dst), StatusCode::InvalidArgument);
@@ -63,7 +63,7 @@ fn graphics_blit_refuses_null_nil_bad_wire_same_target_missing_gpu_and_no_world(
         );
     })
     .expect("no world is bound");
-    let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(0x1_0000_0001)));
+    let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(0x1_0000_0001)));
     assert_eq!(
         acacia_graphics_blit(Some(&runtime_ref), 0x1_0000_0002),
         StatusCode::InternalError

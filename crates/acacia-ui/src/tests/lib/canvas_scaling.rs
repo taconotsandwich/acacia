@@ -612,7 +612,7 @@ fn integer_scale_quantizes_layout_hit_testing_and_preview_to_physical_pixels() {
 
 #[test]
 fn camera_frame_overlay_covers_layout_relayout_fallbacks_split_screen_and_bar_passthrough() {
-    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+    use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
     use acacia_render::{CameraSourceKind, CameraViewport, CameraViewportProviders};
     use acacia_ui_mount::CanvasFrameMode;
     use acacia_ui_mount::systems::window_hit::{UICanvasTarget, hit_test_window};
@@ -684,7 +684,7 @@ fn camera_frame_overlay_covers_layout_relayout_fallbacks_split_screen_and_bar_pa
     world.insert_resource(UIScreenCameraDrawList::new());
     world.insert_resource(UIWorldSpaceDrawList::new());
 
-    let mut rt_registry = RenderTextureRegistry::new();
+    let mut rt_registry = RuntimeRenderTextureRegistry::new();
     let rt = rt_registry
         .create(256, 256, TextureFormat::Rgba8UnormSrgb)
         .expect("render texture");

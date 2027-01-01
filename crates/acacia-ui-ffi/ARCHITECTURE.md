@@ -19,7 +19,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `ui/canvas`, `ui/mount`, `ui/render_texture` | `UICanvas`, `UICanvasMount` and element-image exports |
+| `ui/canvas`, `ui/mount`, `ui/element_image` | `UICanvas`, `UICanvasMount` and element-image exports |
 | `ui/media_preferences` | `acacia_ui_media_preferences_*`: the text scale and reduced motion a script reads, sets and resets on `UIMediaPreferences`, through the script overlay while dispatch is deferred |
 | `ui/document` | `acacia_ui_document_*` queries, root, active element, state resolution, focus navigation |
 | `ui/element`, `ui/element_style` | `acacia_ui_element_*` attributes, text, parent, `classList` and inline `style` |

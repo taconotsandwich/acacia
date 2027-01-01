@@ -21,7 +21,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             .get_component_mut::<Camera3D>(camera3d)
             .unwrap()
             .set_culling_mask(acacia_app::RenderLayerMask::new(0));
-        let mut textures = acacia_gpu::RenderTextureRegistry::new();
+        let mut textures = acacia_gpu::RuntimeRenderTextureRegistry::new();
         let target = textures
             .create_with_gpu(
                 64,
@@ -38,7 +38,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             Camera2D::default()
                 .with_priority(1)
                 .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                    acacia_core::engine::TextureRefParts::Render(target.value()),
+                    acacia_core::engine::TextureRefParts::RuntimeRenderTexture(target.value()),
                 ))
                 .unwrap()
                 .with_clear_mode(CameraClearMode::SolidColor)
@@ -59,9 +59,9 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             );
         }
         render(&mut app, &window, &gpu);
-        let handle = acacia_gpu::engine::RenderTextureState::of(
+        let handle = acacia_gpu::engine::RuntimeRenderTextureState::of(
             app.world
-                .resource::<acacia_gpu::RenderTextureRegistry>()
+                .resource::<acacia_gpu::RuntimeRenderTextureRegistry>()
                 .get(target)
                 .unwrap(),
         )

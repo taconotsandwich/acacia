@@ -9,7 +9,7 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::{AssetId, HeightmapFormat};
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::hierarchy::Parent;
-use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};
+use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -197,8 +197,8 @@ fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
     )
     .create(&gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(window);
-    let mut render_textures = RenderTextureRegistry::new();
-    let render_texture = render_textures
+    let mut runtime_render_textures = RuntimeRenderTextureRegistry::new();
+    let render_texture = runtime_render_textures
         .create_with_gpu(
             SIZE,
             SIZE,
@@ -207,12 +207,12 @@ fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
             &mut app.world.resource_mut::<TextureStore>(),
         )
         .expect("a render texture");
-    app.world.insert_resource(render_textures);
+    app.world.insert_resource(runtime_render_textures);
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
         .set_target_texture(acacia_core::engine::texture_ref_from_parts(
-            acacia_core::engine::TextureRefParts::Render(render_texture.value()),
+            acacia_core::engine::TextureRefParts::RuntimeRenderTexture(render_texture.value()),
         ))
         .unwrap();
 
@@ -220,9 +220,9 @@ fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
 
     let texture = app
         .world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .get(render_texture)
-        .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
+        .and_then(|target| acacia_gpu::engine::RuntimeRenderTextureState::of(target).color_texture)
         .expect("the render texture's colour target");
     let textures = app.world.resource::<TextureStore>();
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(

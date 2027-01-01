@@ -1,7 +1,7 @@
 //! Engine-facing accessors for [`RuntimeTexture`] and [`RuntimeRenderTexture`]
 //! owners that stay outside the game script API.
 
-use acacia_gpu::{RenderTextureEntry, RuntimeTextureEntry, TextureFormat};
+use acacia_gpu::{RuntimeRenderTextureEntry, RuntimeTextureEntry, TextureFormat};
 use acacia_rhi::Handle;
 
 use crate::{RuntimeRenderTexture, RuntimeTexture};
@@ -30,7 +30,7 @@ pub fn runtime_texture_sample_count(texture: &RuntimeTexture) -> u32 {
 }
 
 /// The registry handle owned by `texture`.
-pub fn runtime_render_texture_handle(texture: &RuntimeRenderTexture) -> Handle<RenderTextureEntry> {
+pub fn runtime_render_texture_handle(texture: &RuntimeRenderTexture) -> Handle<RuntimeRenderTextureEntry> {
     texture.handle()
 }
 

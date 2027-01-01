@@ -13,7 +13,7 @@ mod sprite;
 /// [`setup`] with a render texture to show, returning its handle bits.
 fn texture_world() -> (World, u64) {
     let mut world = setup();
-    let mut registry = acacia_gpu::RenderTextureRegistry::new();
+    let mut registry = acacia_gpu::RuntimeRenderTextureRegistry::new();
     let texture = registry
         .create(4, 2, acacia_gpu::TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture with area is created")
@@ -36,7 +36,7 @@ fn set(canvas: acacia_core::Entity, element: acacia_core::Entity, image: FfiUIIm
 
 /// What a script reads back as the image of `element`.
 fn get(canvas: acacia_core::Entity, element: acacia_core::Entity) -> FfiUIImage {
-    let mut image = texture_bytes(TextureRefParts::Render(u64::MAX));
+    let mut image = texture_bytes(TextureRefParts::RuntimeRenderTexture(u64::MAX));
     assert_eq!(
         acacia_ui_element_image_get(FfiEntity::from(canvas), FfiEntity::from(element), Out::from(&mut image)),
         StatusCode::Ok
@@ -59,12 +59,12 @@ fn element_image_set_shows_a_render_texture_until_the_empty_image_clears_it() {
     let (mut world, texture) = texture_world();
     enter_world(&mut world, |scope| {
         let (canvas, element) = scope.with_mut(mount_test_document);
-        let render = texture_bytes(TextureRefParts::Render(texture));
+        let render = texture_bytes(TextureRefParts::RuntimeRenderTexture(texture));
         assert_eq!(set(canvas, element, render), StatusCode::Ok);
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(texture_image(TextureRefParts::Render(texture)))
+                Some(texture_image(TextureRefParts::RuntimeRenderTexture(texture)))
             );
         });
         assert_eq!(get(canvas, element), render);
@@ -84,7 +84,7 @@ fn an_element_without_its_canvas_shows_and_reads_its_image() {
     let (mut world, texture) = texture_world();
     enter_world(&mut world, |scope| {
         let (canvas, element) = scope.with_mut(mount_test_document);
-        let render = texture_bytes(TextureRefParts::Render(texture));
+        let render = texture_bytes(TextureRefParts::RuntimeRenderTexture(texture));
         let element_bits = FfiEntity::from(element);
         assert_eq!(
             acacia_ui_element_image_set(FfiEntity(0), element_bits, Some(&render)),
@@ -115,7 +115,7 @@ fn element_image_set_refuses_what_it_cannot_show() {
     let (mut world, texture) = texture_world();
     enter_world(&mut world, |scope| {
         let (canvas, element) = scope.with_mut(mount_test_document);
-        let render = texture_bytes(TextureRefParts::Render(texture));
+        let render = texture_bytes(TextureRefParts::RuntimeRenderTexture(texture));
         let stale = acacia_core::Entity::new(element.index(), element.generation() + 1);
         let plain = scope.with_mut(|world| world.spawn());
         assert_eq!(
@@ -152,7 +152,7 @@ fn element_image_without_a_world_is_an_internal_error() {
 /// A 4x2 render texture in a format no element can draw.
 fn half_float_texture(world: &mut World) -> u64 {
     world
-        .resource_mut::<acacia_gpu::RenderTextureRegistry>()
+        .resource_mut::<acacia_gpu::RuntimeRenderTextureRegistry>()
         .create(4, 2, acacia_gpu::TextureFormat::Rgba16Float)
         .expect("a render texture with area is created")
         .value()
@@ -187,7 +187,7 @@ fn an_image_a_script_sets_every_frame_is_reported_once() {
             let subscriber = tracing_subscriber::registry().with(reports.clone());
             acacia_tracing_test_support::with_subscriber(subscriber, || {
                 for _ in 0..3 {
-                    let image = texture_bytes(TextureRefParts::Render(texture));
+                    let image = texture_bytes(TextureRefParts::RuntimeRenderTexture(texture));
                     assert_eq!(set(canvas, element, image), StatusCode::Ok);
                     scope.with_mut(ui_element_image_system);
                 }
@@ -220,12 +220,12 @@ fn an_element_offers_paint_only_an_image_it_can_draw() {
                 world.resource::<UIDynamicImageSources>().contains(source)
             })
         };
-        let unloaded = TextureRefParts::RenderAsset(acacia_core::AssetId::new());
-        for parts in [TextureRefParts::Render(undrawable), unloaded] {
-            assert!(offers(TextureRefParts::Render(drawable)));
+        let unloaded = TextureRefParts::RenderTexture(acacia_core::AssetId::new());
+        for parts in [TextureRefParts::RuntimeRenderTexture(undrawable), unloaded] {
+            assert!(offers(TextureRefParts::RuntimeRenderTexture(drawable)));
             assert!(!offers(parts), "{parts:?} leaves nothing of the image before it");
         }
-        assert!(offers(TextureRefParts::Render(drawable)));
+        assert!(offers(TextureRefParts::RuntimeRenderTexture(drawable)));
     })
     .expect("no world is bound");
 }
@@ -257,12 +257,12 @@ fn element_image_set_shows_a_runtime_texture_until_the_empty_image_clears_it() {
     let texture = runtime_texture(&mut world);
     enter_world(&mut world, |scope| {
         let (canvas, element) = scope.with_mut(mount_test_document);
-        let runtime = texture_bytes(TextureRefParts::Runtime(texture));
+        let runtime = texture_bytes(TextureRefParts::RuntimeTexture(texture));
         assert_eq!(set(canvas, element, runtime), StatusCode::Ok);
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(texture_image(TextureRefParts::Runtime(texture)))
+                Some(texture_image(TextureRefParts::RuntimeTexture(texture)))
             );
         });
         assert_eq!(get(canvas, element), runtime);
@@ -282,12 +282,12 @@ fn element_image_set_draws_a_texture_asset_by_its_id() {
     let id = acacia_core::AssetId::new();
     enter_world(&mut world, |scope| {
         let (canvas, element) = scope.with_mut(mount_test_document);
-        let asset = texture_bytes(TextureRefParts::Asset(id));
+        let asset = texture_bytes(TextureRefParts::Texture(id));
         assert_eq!(set(canvas, element, asset), StatusCode::Ok);
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(texture_image(TextureRefParts::Asset(id)))
+                Some(texture_image(TextureRefParts::Texture(id)))
             );
             assert!(
                 world
@@ -336,13 +336,13 @@ fn an_image_decoded_on_a_gpu_is_shown_at_once() {
         });
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
-            set(canvas, element, texture_bytes(TextureRefParts::Runtime(texture))),
+            set(canvas, element, texture_bytes(TextureRefParts::RuntimeTexture(texture))),
             StatusCode::Ok
         );
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(texture_image(TextureRefParts::Runtime(texture)))
+                Some(texture_image(TextureRefParts::RuntimeTexture(texture)))
             );
         });
     })

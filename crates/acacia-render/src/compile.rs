@@ -167,7 +167,7 @@ impl RhiRenderGraph {
                         VirtualResourceDesc::ImportedTexture { .. }
                             | VirtualResourceDesc::ImportedBuffer { .. }
                             | VirtualResourceDesc::ImportedGpuBuffer { .. }
-                            | VirtualResourceDesc::PendingRenderTexture { .. }
+                            | VirtualResourceDesc::PendingRuntimeRenderTexture { .. }
                             | VirtualResourceDesc::PendingComputeBuffer { .. }
                     )
                 {
@@ -295,7 +295,7 @@ impl RhiRenderGraph {
                 VirtualResourceDesc::ImportedGpuBuffer { .. } => {
                     4u8.hash(&mut hasher);
                 }
-                VirtualResourceDesc::PendingRenderTexture { .. } => {
+                VirtualResourceDesc::PendingRuntimeRenderTexture { .. } => {
                     5u8.hash(&mut hasher);
                 }
                 VirtualResourceDesc::PendingComputeBuffer { .. } => {

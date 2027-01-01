@@ -13,7 +13,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `set_pixels`, `get_pixels`), `apply`, `set_filter_mode` and
   `set_wrap_mode` run against `RuntimeTextureRegistry`.
 - `RuntimeRenderTexture::new`, `create_hdr` and `create_ldr` run against
-  `RenderTextureRegistry::create_checked` with `RenderTextureDescriptor`.
+  `RuntimeRenderTextureRegistry::create_checked` with `RenderTextureDescriptor`.
 - `CameraRefScriptExt` extends `acacia_render::CameraRef` with checked
   `CameraRef::from_entity(ctx, entity)` over `acacia_render::is_camera_target`.
 - `GraphicsScriptExt` extends `acacia_render::Graphics` with
@@ -53,7 +53,7 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Key types
 
 - `RuntimeTexture`, `RuntimeRenderTexture`, `ScreenCaptureRequest`: owning script
-  handles over `RuntimeTextureEntry`, `RenderTextureEntry` and
+  handles over `RuntimeTextureEntry`, `RuntimeRenderTextureEntry` and
   `ReadbackEntry`.
 - `ScreenCapture`: entry point requesting a frame capture into
   `ScreenCaptureRequests`.
@@ -112,7 +112,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `RuntimeTexture`, `RuntimeRenderTexture`, `RenderTextureDescriptor`, `ScreenCapture`,
   `ScreenCaptureRequest`, `RuntimeTextureError`, `RuntimeRenderTextureError` and
   `ScreenCaptureError`, re-exported by the `rendering` module of `acacia`.
-- The host exposes `RuntimeTextureRegistry`, `RenderTextureRegistry`,
+- The host exposes `RuntimeTextureRegistry`, `RuntimeRenderTextureRegistry`,
   `ReadbackRegistry`, `ScreenCaptureRequests`, `GraphicsBlitQueue`,
   `CameraRenderers`, `RenderTargetSettings` and `GpuDevice` in
   `acacia-runtime`'s `build_resource_access_registry`.

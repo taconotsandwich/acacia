@@ -23,18 +23,18 @@ fn a_texture_asset_and_a_render_texture_asset_name_their_kinds() {
     let target = UIImage::from(AssetRef::<RenderTexture>::new(id));
     assert_eq!(
         texture,
-        UIImage::Texture(texture_ref_from_parts(TextureRefParts::Asset(id)))
+        UIImage::Texture(texture_ref_from_parts(TextureRefParts::Texture(id)))
     );
     assert_eq!(
         target,
-        UIImage::Texture(texture_ref_from_parts(TextureRefParts::RenderAsset(id)))
+        UIImage::Texture(texture_ref_from_parts(TextureRefParts::RenderTexture(id)))
     );
     assert_ne!(texture, target);
     assert!(!texture.is_nil());
-    let runtime = UIImage::from(texture_ref_from_parts(TextureRefParts::Runtime(7)));
+    let runtime = UIImage::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(7)));
     assert_eq!(
         runtime,
-        UIImage::Texture(texture_ref_from_parts(TextureRefParts::Runtime(7)))
+        UIImage::Texture(texture_ref_from_parts(TextureRefParts::RuntimeTexture(7)))
     );
     assert!(!runtime.is_nil());
 }
@@ -58,10 +58,10 @@ fn every_texture_image_comes_back_from_its_parts() {
     let id = AssetId::new();
     for parts in [
         TextureRefParts::Nil,
-        TextureRefParts::Asset(id),
-        TextureRefParts::RenderAsset(id),
-        TextureRefParts::Runtime(3),
-        TextureRefParts::Render(4),
+        TextureRefParts::Texture(id),
+        TextureRefParts::RenderTexture(id),
+        TextureRefParts::RuntimeTexture(3),
+        TextureRefParts::RuntimeRenderTexture(4),
     ] {
         let texture = texture_ref_from_parts(parts);
         let image = UIImage::from(texture);

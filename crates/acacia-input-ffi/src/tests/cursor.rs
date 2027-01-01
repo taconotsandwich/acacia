@@ -18,8 +18,8 @@ fn ffi_nil() -> FfiTextureRef {
 fn unsupported_custom_cursor_does_not_create_pending_state() {
     let mut world = World::new();
     world.insert_resource(PointerCapabilities::default());
-    let runtime = ffi_ref(TextureRefParts::Runtime(42));
-    let asset = ffi_ref(TextureRefParts::Asset(AssetId::new()));
+    let runtime = ffi_ref(TextureRefParts::RuntimeTexture(42));
+    let asset = ffi_ref(TextureRefParts::Texture(AssetId::new()));
     let empty = ffi_nil();
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_cursor_set(Some(&runtime), 0.0, 0.0, 0), StatusCode::Unsupported);
@@ -45,8 +45,8 @@ fn malformed_custom_cursor_requests_are_invalid() {
         handle: 7,
         asset_id: [0; 16],
     };
-    let render = ffi_ref(TextureRefParts::Render(7));
-    let render_asset = ffi_ref(TextureRefParts::RenderAsset(AssetId::new()));
+    let render = ffi_ref(TextureRefParts::RuntimeRenderTexture(7));
+    let render_asset = ffi_ref(TextureRefParts::RenderTexture(AssetId::new()));
 
     assert_eq!(acacia_cursor_set(None, 0.0, 0.0, 0), StatusCode::InvalidArgument);
     assert_eq!(
@@ -279,8 +279,8 @@ mod window {
             ..PointerCapabilities::default()
         });
         world.insert_resource(acacia_input::CursorState::new());
-        let runtime = ffi_ref(TextureRefParts::Runtime(42));
-        let asset = ffi_ref(TextureRefParts::Asset(AssetId::new()));
+        let runtime = ffi_ref(TextureRefParts::RuntimeTexture(42));
+        let asset = ffi_ref(TextureRefParts::Texture(AssetId::new()));
         let empty = ffi_nil();
 
         enter_world(&mut world, |_| {
@@ -303,9 +303,9 @@ mod window {
     #[test]
     fn a_runtime_or_asset_texture_becomes_pending_on_cursor_state() {
         let mut world = world_with_custom_images();
-        let runtime_parts = TextureRefParts::Runtime(42);
+        let runtime_parts = TextureRefParts::RuntimeTexture(42);
         let runtime = ffi_ref(runtime_parts);
-        let asset_parts = TextureRefParts::Asset(AssetId::new());
+        let asset_parts = TextureRefParts::Texture(AssetId::new());
         let asset = ffi_ref(asset_parts);
 
         enter_world(&mut world, |_| {
@@ -345,7 +345,7 @@ mod window {
     #[test]
     fn no_texture_puts_the_platform_cursor_back() {
         let mut world = world_with_custom_images();
-        let asset = ffi_ref(TextureRefParts::Asset(AssetId::new()));
+        let asset = ffi_ref(TextureRefParts::Texture(AssetId::new()));
         let empty = ffi_nil();
         enter_world(&mut world, |_| {
             assert_eq!(acacia_cursor_set_icon(CursorIcon::Pointer as u8), StatusCode::Ok);
@@ -400,7 +400,7 @@ mod window {
     #[test]
     fn a_shape_replaces_the_scripts_picture() {
         let mut world = world_with_custom_images();
-        let asset = ffi_ref(TextureRefParts::Asset(AssetId::new()));
+        let asset = ffi_ref(TextureRefParts::Texture(AssetId::new()));
         enter_world(&mut world, |_| {
             assert_eq!(acacia_cursor_set(Some(&asset), 0.0, 0.0, 0), StatusCode::Ok);
             assert_eq!(acacia_cursor_set_icon(CursorIcon::Help as u8), StatusCode::Ok);

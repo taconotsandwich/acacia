@@ -3,7 +3,7 @@ use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_gpu::FinalizeOutcome;
 use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
 use acacia_gpu::readback::{BufferReadbackQueue, ReadbackEntry, ReadbackRegistry, TextureReadbackQueue};
-use acacia_gpu::render_texture::{RenderTextureEntry, RenderTextureRegistry};
+use acacia_gpu::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rhi::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -303,7 +303,7 @@ pub extern "C" fn acacia_readback_request_buffer(buffer_handle: u64, out_handle:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_readback_request_texture(
-    render_texture_handle: u64,
+    runtime_render_texture_handle: u64,
     out_handle: Out<'_, u64>,
     out_byte_length: Out<'_, i32>,
 ) -> StatusCode {
@@ -316,11 +316,11 @@ pub extern "C" fn acacia_readback_request_texture(
         }
 
         match with_world_mut(|world| {
-            let rt_h: Handle<RenderTextureEntry> =
-                Handle::from_bits(render_texture_handle).unwrap_or(Handle::PLACEHOLDER);
+            let rt_h: Handle<RuntimeRenderTextureEntry> =
+                Handle::from_bits(runtime_render_texture_handle).unwrap_or(Handle::PLACEHOLDER);
             let byte_length = {
-                let Some(rt_reg) = world.get_resource::<RenderTextureRegistry>() else {
-                    set_last_error("GPU texture readback requires RenderTextureRegistry resource");
+                let Some(rt_reg) = world.get_resource::<RuntimeRenderTextureRegistry>() else {
+                    set_last_error("GPU texture readback requires RuntimeRenderTextureRegistry resource");
                     return StatusCode::InternalError;
                 };
                 let Some(rt) = rt_reg.get(rt_h) else {
@@ -331,7 +331,7 @@ pub extern "C" fn acacia_readback_request_texture(
                     set_last_error("cannot read back a zero-sized RuntimeRenderTexture");
                     return StatusCode::InvalidArgument;
                 }
-                if acacia_gpu::engine::RenderTextureState::of(rt).sample_count != 1 {
+                if acacia_gpu::engine::RuntimeRenderTextureState::of(rt).sample_count != 1 {
                     set_last_error("cannot read back a multisampled RuntimeRenderTexture");
                     return StatusCode::InvalidArgument;
                 }

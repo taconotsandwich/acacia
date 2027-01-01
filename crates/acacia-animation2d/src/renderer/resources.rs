@@ -533,7 +533,7 @@ pub(crate) fn upload_skeleton_textures(world: &mut World) {
                 if !active_overrides.contains(&renderer.texture_override) {
                     active_overrides.push(renderer.texture_override);
                 }
-                if let TextureRefParts::Asset(id) = texture_ref_parts(renderer.texture_override) {
+                if let TextureRefParts::Texture(id) = texture_ref_parts(renderer.texture_override) {
                     active_asset_override_ids.insert(id);
                 }
                 return;
@@ -694,7 +694,7 @@ fn resolve_texture_overrides(
     for tex_ref in active_overrides {
         match texture_ref_parts(tex_ref) {
             TextureRefParts::Nil => {}
-            TextureRefParts::Asset(id) => {
+            TextureRefParts::Texture(id) => {
                 if let Some(&(_, gpu_id)) = tex_cache.asset_overrides.get(&id) {
                     tex_cache.frame_resolved.insert(tex_ref, gpu_id);
                     continue;
@@ -707,7 +707,9 @@ fn resolve_texture_overrides(
                     tex_cache.frame_resolved.insert(tex_ref, gpu_id);
                 }
             }
-            TextureRefParts::RenderAsset(_) | TextureRefParts::Runtime(_) | TextureRefParts::Render(_) => {
+            TextureRefParts::RenderTexture(_)
+            | TextureRefParts::RuntimeTexture(_)
+            | TextureRefParts::RuntimeRenderTexture(_) => {
                 if let Ok(gpu_id) = acacia_render::resolve_sampled(world, tex_ref, TextureColorSpace::Srgb) {
                     tex_cache.frame_resolved.insert(tex_ref, gpu_id);
                 }

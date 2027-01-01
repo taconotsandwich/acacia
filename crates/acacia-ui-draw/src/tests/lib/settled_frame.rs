@@ -514,9 +514,9 @@ fn windows_named_after_a_frame(world: &mut World) -> Vec<acacia_window::WindowId
 fn a_texture_an_element_copies_names_its_window_until_it_is_taken_back() {
     let (mut world, [_, second]) = canvas_on_each_window();
     for parts in [
-        TextureRefParts::Runtime(7),
-        TextureRefParts::Render(7),
-        TextureRefParts::RenderAsset(AssetId::new()),
+        TextureRefParts::RuntimeTexture(7),
+        TextureRefParts::RuntimeRenderTexture(7),
+        TextureRefParts::RenderTexture(AssetId::new()),
     ] {
         hand(&mut world, second, parts);
         for _ in 0..2 {
@@ -532,7 +532,7 @@ fn a_texture_an_element_copies_names_its_window_until_it_is_taken_back() {
 #[test]
 fn a_texture_that_is_gone_names_its_window_once_more() {
     let (mut world, [_, second]) = canvas_on_each_window();
-    hand(&mut world, second, TextureRefParts::Runtime(7));
+    hand(&mut world, second, TextureRefParts::RuntimeTexture(7));
     assert_eq!(windows_named_after_a_frame(&mut world), [SECOND_WINDOW]);
 
     // No registry holds the texture, so the element shows its content again.
@@ -544,7 +544,7 @@ fn a_texture_that_is_gone_names_its_window_once_more() {
 #[test]
 fn a_texture_asset_names_its_window_when_it_is_set_and_when_it_is_taken_back() {
     let (mut world, [_, second]) = canvas_on_each_window();
-    for parts in [TextureRefParts::Asset(AssetId::new()), TextureRefParts::Nil] {
+    for parts in [TextureRefParts::Texture(AssetId::new()), TextureRefParts::Nil] {
         hand(&mut world, second, parts);
         assert_eq!(windows_of_the_next_frame(&mut world), [SECOND_WINDOW]);
         assert_eq!(windows_of_the_next_frame(&mut world), []);

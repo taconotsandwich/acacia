@@ -1,7 +1,7 @@
 use acacia_ffi_abi::{In, required};
-use acacia_gpu::render_texture::RenderTextureEntry;
+use acacia_gpu::runtime_render_texture::RuntimeRenderTextureEntry;
 use acacia_render::GraphicsError;
-use acacia_render::engine::blit_texture_to_render_texture;
+use acacia_render::engine::blit_texture_to_runtime_render_texture;
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::conversions::texture_ref_value;
@@ -23,11 +23,11 @@ pub extern "C" fn acacia_graphics_blit(src: In<'_, FfiTextureRef>, dst: u64) -> 
             Ok(source) => source,
             Err(status) => return status,
         };
-        let Some(dst_handle) = Handle::<RenderTextureEntry>::from_bits(dst) else {
+        let Some(dst_handle) = Handle::<RuntimeRenderTextureEntry>::from_bits(dst) else {
             set_last_error("invalid destination render texture handle");
             return StatusCode::InvalidArgument;
         };
-        match with_world_mut(|world| blit_texture_to_render_texture(world, source, dst_handle)) {
+        match with_world_mut(|world| blit_texture_to_runtime_render_texture(world, source, dst_handle)) {
             Some(Ok(())) => StatusCode::Ok,
             Some(Err(err)) => {
                 set_last_error(&err.to_string());

@@ -14,7 +14,7 @@ fn prepare_lights_uploads_cloud_shadow_flag_only_for_selected_directional_and_pr
     let cookie_handle = runtime_reg
         .create(2, 2, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
         .unwrap();
-    let cookie_ref = texture_ref_from_parts(TextureRefParts::Runtime(cookie_handle.value()));
+    let cookie_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(cookie_handle.value()));
     world.insert_resource(runtime_reg);
     world.insert_resource(crate::light_cookies::LightCookies3D::new());
 

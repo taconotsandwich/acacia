@@ -49,7 +49,7 @@ fn world_with(gpu: GpuDevice) -> World {
     world.insert_resource(gpu);
     world.insert_resource(TextureStore::new());
     world.insert_resource(RuntimeTextureRegistry::new());
-    world.insert_resource(RenderTextureRegistry::new());
+    world.insert_resource(RuntimeRenderTextureRegistry::new());
     world.insert_resource(asset_server());
     world
 }
@@ -86,10 +86,10 @@ fn a_render_texture_resolves_to_its_registry_color_target_every_time() {
     let Fixture { gpu, raw: _raw } = Fixture::with_resources();
     let mut world = world_with(gpu);
     let handle = world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(8, 4, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
-    let texture = texture_ref_from_parts(TextureRefParts::Render(handle.value()));
+    let texture = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(handle.value()));
 
     let first = resolve(&mut world, texture).unwrap();
     assert_eq!(resolve(&mut world, texture), Ok(first));
@@ -118,10 +118,10 @@ fn a_destroyed_or_never_issued_handle_is_stale() {
     let Fixture { gpu, raw: _raw } = Fixture::with_resources();
     let mut world = world_with(gpu);
     let render = world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(4, 4, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
-    assert!(world.resource_mut::<RenderTextureRegistry>().destroy(render));
+    assert!(world.resource_mut::<RuntimeRenderTextureRegistry>().destroy(render));
     let runtime = world
         .resource_mut::<RuntimeTextureRegistry>()
         .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
@@ -129,10 +129,10 @@ fn a_destroyed_or_never_issued_handle_is_stale() {
     assert!(world.resource_mut::<RuntimeTextureRegistry>().destroy(runtime));
 
     for parts in [
-        TextureRefParts::Render(render.value()),
-        TextureRefParts::Runtime(runtime.value()),
-        TextureRefParts::Render(0),
-        TextureRefParts::Runtime(0),
+        TextureRefParts::RuntimeRenderTexture(render.value()),
+        TextureRefParts::RuntimeTexture(runtime.value()),
+        TextureRefParts::RuntimeRenderTexture(0),
+        TextureRefParts::RuntimeTexture(0),
     ] {
         let texture = texture_ref_from_parts(parts);
         assert_eq!(
@@ -143,7 +143,7 @@ fn a_destroyed_or_never_issued_handle_is_stale() {
     }
 
     let replacement_render = world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(8, 8, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
     let replacement_runtime = world
@@ -153,8 +153,8 @@ fn a_destroyed_or_never_issued_handle_is_stale() {
     assert_ne!(render, replacement_render);
     assert_ne!(runtime, replacement_runtime);
 
-    let stale_render = texture_ref_from_parts(TextureRefParts::Render(render.value()));
-    let stale_runtime = texture_ref_from_parts(TextureRefParts::Runtime(runtime.value()));
+    let stale_render = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(render.value()));
+    let stale_runtime = texture_ref_from_parts(TextureRefParts::RuntimeTexture(runtime.value()));
     assert_eq!(
         resolve(&mut world, stale_render),
         Err(TextureResolveError::StaleHandle(stale_render))
@@ -166,7 +166,7 @@ fn a_destroyed_or_never_issued_handle_is_stale() {
     assert!(
         resolve(
             &mut world,
-            texture_ref_from_parts(TextureRefParts::Render(replacement_render.value()))
+            texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(replacement_render.value()))
         )
         .is_ok()
     );
@@ -191,29 +191,29 @@ fn an_asset_kind_needs_its_own_asset_type_and_a_finished_load() {
 
     let cases = [
         (
-            TextureRefParts::Asset(unknown),
+            TextureRefParts::Texture(unknown),
             TextureResolveError::UnknownAsset(unknown),
         ),
         (
-            TextureRefParts::RenderAsset(unknown),
+            TextureRefParts::RenderTexture(unknown),
             TextureResolveError::UnknownAsset(unknown),
         ),
         (
-            TextureRefParts::Asset(target),
+            TextureRefParts::Texture(target),
             TextureResolveError::WrongAssetType {
                 id: target,
                 expected: Texture::TYPE_NAME,
             },
         ),
         (
-            TextureRefParts::RenderAsset(image),
+            TextureRefParts::RenderTexture(image),
             TextureResolveError::WrongAssetType {
                 id: image,
                 expected: RenderTexture::TYPE_NAME,
             },
         ),
         (
-            TextureRefParts::Asset(broken),
+            TextureRefParts::Texture(broken),
             TextureResolveError::AssetNotLoaded {
                 id: broken,
                 state: AssetState::Failed,
@@ -292,11 +292,11 @@ fn each_missing_resource_is_named() {
 
     let Fixture { gpu, raw: _raw } = Fixture::with_resources();
     world.insert_resource(gpu);
-    let render = texture_ref_from_parts(TextureRefParts::Render(1 << 32));
-    let runtime = texture_ref_from_parts(TextureRefParts::Runtime(1 << 32));
+    let render = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(1 << 32));
+    let runtime = texture_ref_from_parts(TextureRefParts::RuntimeTexture(1 << 32));
     assert_eq!(
         resolve(&mut world, render),
-        Err(TextureResolveError::MissingResource("RenderTextureRegistry"))
+        Err(TextureResolveError::MissingResource("RuntimeRenderTextureRegistry"))
     );
     assert_eq!(
         resolve(&mut world, runtime),
@@ -308,7 +308,7 @@ fn each_missing_resource_is_named() {
         .load_from_bytes::<RenderTexture>(target, &render_texture_asset(4, 4));
     assert_eq!(
         resolve(&mut world, TextureRef::from(AssetRef::<RenderTexture>::new(target))),
-        Err(TextureResolveError::MissingResource("RenderTextureRegistry"))
+        Err(TextureResolveError::MissingResource("RuntimeRenderTextureRegistry"))
     );
 }
 
@@ -378,7 +378,7 @@ fn resolve_rgba8_pixels_reads_both_rgba8_runtime_texture_formats() {
         assert!(registry.set_pixels(handle, &pixels));
         world.insert_resource(registry);
 
-        let texture = texture_ref_from_parts(TextureRefParts::Runtime(handle.value()));
+        let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()));
         let resolved = resolve_rgba8_pixels(&world, texture, 256).unwrap();
         assert_eq!((resolved.width, resolved.height), (3, 2), "{format:?}");
         assert_eq!(&*resolved.rgba, pixels.as_slice(), "{format:?}");
@@ -393,7 +393,7 @@ fn resolve_rgba8_pixels_refuses_nil_and_render_kinds() {
         Err(TextureResolveError::Nil)
     );
 
-    let render = texture_ref_from_parts(TextureRefParts::Render(1 << 32));
+    let render = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(1 << 32));
     let render_asset = TextureRef::from(AssetRef::<RenderTexture>::new(AssetId::new()));
     assert_eq!(
         resolve_rgba8_pixels(&world, render, 256),
@@ -409,7 +409,7 @@ fn resolve_rgba8_pixels_refuses_nil_and_render_kinds() {
 fn resolve_rgba8_pixels_reports_missing_resources_and_asset_errors() {
     let id = AssetId::new();
     let asset = TextureRef::from(AssetRef::<Texture>::new(id));
-    let runtime = texture_ref_from_parts(TextureRefParts::Runtime(1 << 32));
+    let runtime = texture_ref_from_parts(TextureRefParts::RuntimeTexture(1 << 32));
     assert_eq!(
         resolve_rgba8_pixels(&World::new(), asset, 256),
         Err(TextureResolveError::MissingResource("AssetServer"))
@@ -491,8 +491,8 @@ fn resolve_rgba8_pixels_refuses_stale_format_size_and_incomplete_data() {
     world.insert_resource(registry);
 
     for stale in [
-        texture_ref_from_parts(TextureRefParts::Runtime(dead.value())),
-        texture_ref_from_parts(TextureRefParts::Runtime(0)),
+        texture_ref_from_parts(TextureRefParts::RuntimeTexture(dead.value())),
+        texture_ref_from_parts(TextureRefParts::RuntimeTexture(0)),
     ] {
         assert_eq!(
             resolve_rgba8_pixels(&world, stale, 256),
@@ -501,14 +501,14 @@ fn resolve_rgba8_pixels_refuses_stale_format_size_and_incomplete_data() {
     }
 
     for bad_format in [r8, f16] {
-        let texture = texture_ref_from_parts(TextureRefParts::Runtime(bad_format.value()));
+        let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(bad_format.value()));
         assert_eq!(
             resolve_rgba8_pixels(&world, texture, 256),
             Err(TextureResolveError::UnsupportedPixelFormat(texture))
         );
     }
 
-    let wide_ref = texture_ref_from_parts(TextureRefParts::Runtime(wide.value()));
+    let wide_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(wide.value()));
     assert_eq!(
         resolve_rgba8_pixels(&world, wide_ref, 256),
         Err(TextureResolveError::DimensionsOutOfRange {
@@ -518,7 +518,7 @@ fn resolve_rgba8_pixels_refuses_stale_format_size_and_incomplete_data() {
             max_side: 256,
         })
     );
-    let tall_ref = texture_ref_from_parts(TextureRefParts::Runtime(tall.value()));
+    let tall_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(tall.value()));
     assert_eq!(
         resolve_rgba8_pixels(&world, tall_ref, 256),
         Err(TextureResolveError::DimensionsOutOfRange {
@@ -528,12 +528,12 @@ fn resolve_rgba8_pixels_refuses_stale_format_size_and_incomplete_data() {
             max_side: 256,
         })
     );
-    let truncated_ref = texture_ref_from_parts(TextureRefParts::Runtime(truncated.value()));
+    let truncated_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(truncated.value()));
     assert_eq!(
         resolve_rgba8_pixels(&world, truncated_ref, 256),
         Err(TextureResolveError::IncompletePixelData(truncated_ref))
     );
-    let zero_wide_ref = texture_ref_from_parts(TextureRefParts::Runtime(zero_wide.value()));
+    let zero_wide_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(zero_wide.value()));
     assert_eq!(
         resolve_rgba8_pixels(&world, zero_wide_ref, 256),
         Err(TextureResolveError::DimensionsOutOfRange {
@@ -543,7 +543,7 @@ fn resolve_rgba8_pixels_refuses_stale_format_size_and_incomplete_data() {
             max_side: 256,
         })
     );
-    let zero_tall_ref = texture_ref_from_parts(TextureRefParts::Runtime(zero_tall.value()));
+    let zero_tall_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(zero_tall.value()));
     assert_eq!(
         resolve_rgba8_pixels(&world, zero_tall_ref, 256),
         Err(TextureResolveError::DimensionsOutOfRange {
@@ -602,7 +602,7 @@ fn a_runtime_texture_resolves_to_its_registry_texture_every_time() {
         .resource_mut::<RuntimeTextureRegistry>()
         .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
         .unwrap();
-    let texture = texture_ref_from_parts(TextureRefParts::Runtime(handle.value()));
+    let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()));
 
     let first = resolve(&mut world, texture).unwrap();
     assert_eq!(resolve(&mut world, texture), Ok(first));

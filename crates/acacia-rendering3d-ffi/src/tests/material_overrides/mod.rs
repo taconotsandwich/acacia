@@ -120,10 +120,10 @@ fn a_texture_override_reads_back_every_kind_and_refuses_the_empty_one() {
         };
         assert_eq!(read(), (0, TextureRef::nil()));
         for parts in [
-            TextureRefParts::Asset(AssetId::new()),
-            TextureRefParts::RenderAsset(AssetId::new()),
-            TextureRefParts::Runtime(7),
-            TextureRefParts::Render(9),
+            TextureRefParts::Texture(AssetId::new()),
+            TextureRefParts::RenderTexture(AssetId::new()),
+            TextureRefParts::RuntimeTexture(7),
+            TextureRefParts::RuntimeRenderTexture(9),
         ] {
             let texture = texture_ref_from_parts(parts);
             let ffi = FfiTextureRef::from(texture);
@@ -142,7 +142,7 @@ fn a_texture_override_reads_back_every_kind_and_refuses_the_empty_one() {
         assert!(peek_last_error().contains("is nil"), "{}", peek_last_error());
         let stale = FfiTextureRef {
             handle: 0,
-            ..FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(7)))
+            ..FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(7)))
         };
         assert_eq!(
             acacia_material_overrides_set_texture(entity, slot, Some(&stale)),

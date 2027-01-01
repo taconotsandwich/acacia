@@ -10,8 +10,8 @@ use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{Asset, AssetId, AssetRef, Entity};
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuDevice, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat as GpuTextureFormat,
-    TextureStore,
+    GpuDevice, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, RuntimeTextureRegistry,
+    TextureFormat as GpuTextureFormat, TextureStore,
 };
 use acacia_loader::{AssetError, AssetProvider, AssetServer, CatalogEntry, DevelopmentCatalog, GroupDescriptor};
 use acacia_render::render_texture_asset::{RenderTexture, RenderTextureAssetLoader};
@@ -79,7 +79,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         scale_factor: 2.0,
         ..Default::default()
     });
-    let mut targets = RenderTextureRegistry::new();
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let target = targets
         .create(SIZE, SIZE / 2, GpuTextureFormat::Rgba8UnormSrgb)
         .expect("a render texture with area is created");
@@ -165,11 +165,11 @@ fn a_canvas_drawn_into_a_render_texture_draws_in_its_pixels() {
 
 /// Fill a 4x2 render texture with `top` over `bottom`, as a camera drawing
 /// into it would.
-fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RenderTextureEntry>, top: [u8; 4], bottom: [u8; 4]) {
+fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RuntimeRenderTextureEntry>, top: [u8; 4], bottom: [u8; 4]) {
     let color = world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .get(target)
-        .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
+        .and_then(|target| acacia_gpu::engine::RuntimeRenderTextureState::of(target).color_texture)
         .expect("the render texture has a color target");
     let textures = world.resource::<TextureStore>();
     let pixels = [top.repeat(4), bottom.repeat(4)].concat();
@@ -240,7 +240,7 @@ fn an_element_shows_the_render_texture_it_was_handed() {
         return;
     };
     let mut authored = gallery::authored("", "", false, SIZE);
-    let mut targets = RenderTextureRegistry::new();
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let target = targets
         .create_with_gpu(4, 2, GpuTextureFormat::Rgba8UnormSrgb, &gpu, &mut textures)
@@ -252,7 +252,9 @@ fn an_element_shows_the_render_texture_it_was_handed() {
         &mut authored,
         canvas,
         element,
-        UIImage::from(texture_ref_from_parts(TextureRefParts::Render(target.value()))),
+        UIImage::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(
+            target.value(),
+        ))),
     )
     .unwrap();
     let (mut world, feature) = showing(&gpu, &mut authored, |world| {
@@ -279,8 +281,10 @@ const GREEN: [u8; 4] = [0, 255, 0, 255];
 const BLACK: [u8; 4] = [0, 0, 0, 255];
 
 /// The image of the render texture `target`.
-fn render_image(target: Handle<RenderTextureEntry>) -> UIImage {
-    UIImage::from(texture_ref_from_parts(TextureRefParts::Render(target.value())))
+fn render_image(target: Handle<RuntimeRenderTextureEntry>) -> UIImage {
+    UIImage::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(
+        target.value(),
+    )))
 }
 
 /// The image of the render texture asset `id`.
@@ -293,8 +297,8 @@ fn two_targets(
     gpu: &GpuDevice,
     authored: &mut World,
     formats: [GpuTextureFormat; 2],
-) -> [Handle<RenderTextureEntry>; 2] {
-    let mut targets = RenderTextureRegistry::new();
+) -> [Handle<RuntimeRenderTextureEntry>; 2] {
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let made = formats.map(|format| {
         targets
@@ -507,7 +511,7 @@ fn changing_a_copied_ui_image_every_frame_reuses_exchange_slots_and_bind_groups(
     // Switching to a different-sized render texture draws the new pixels and
     // reuses slots at the new size too.
     let wider = world
-        .resource_scope::<RenderTextureRegistry, _>(|world, mut targets| {
+        .resource_scope::<RuntimeRenderTextureRegistry, _>(|world, mut targets| {
             let mut textures = world.resource_mut::<TextureStore>();
             targets
                 .create_with_gpu(8, 4, GpuTextureFormat::Rgba8UnormSrgb, &gpu, &mut textures)
@@ -516,9 +520,9 @@ fn changing_a_copied_ui_image_every_frame_reuses_exchange_slots_and_bind_groups(
         .unwrap();
     {
         let color = world
-            .resource::<RenderTextureRegistry>()
+            .resource::<RuntimeRenderTextureRegistry>()
             .get(wider)
-            .and_then(|t| acacia_gpu::engine::RenderTextureState::of(t).color_texture)
+            .and_then(|t| acacia_gpu::engine::RuntimeRenderTextureState::of(t).color_texture)
             .unwrap();
         let textures = world.resource::<TextureStore>();
         let blue = [0u8, 0, 255, 255].repeat(8 * 4);
@@ -563,7 +567,7 @@ fn a_render_texture_asset_is_drawn_while_it_is_loaded() {
     ])))
     .unwrap();
     let mut authored = gallery::authored("", "", false, SIZE);
-    authored.insert_resource(RenderTextureRegistry::new());
+    authored.insert_resource(RuntimeRenderTextureRegistry::new());
     authored.insert_resource(TextureStore::new());
     let (canvas, element) = image_element(&authored);
     set_element_image(&mut authored, canvas, element, asset_image(id)).unwrap();
@@ -650,7 +654,7 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
         &mut authored,
         canvas,
         element,
-        UIImage::from(texture_ref_from_parts(TextureRefParts::Runtime(texture.value()))),
+        UIImage::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(texture.value()))),
     )
     .unwrap();
     let (world, feature) = showing(&gpu, &mut authored, |_| {});

@@ -4,8 +4,8 @@
 use acacia_app::App;
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::engine::world_transform_3d;
-use acacia_gpu::engine::RenderTextureState;
-use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat, TextureStore};
+use acacia_gpu::engine::RuntimeRenderTextureState;
+use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, TextureFormat, TextureStore};
 use acacia_material::MaterialStore;
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::AcaciaRenderer;
@@ -123,8 +123,8 @@ fn outputs<M: Authored>(gpu: &GpuDevice, material: &M, drawn: Drawn) -> [Vec<u8>
         .get_component_mut::<Camera3D>(primary)
         .unwrap()
         .set_priority(20);
-    let mut render_textures = RenderTextureRegistry::new();
-    let render_texture = render_textures
+    let mut runtime_render_textures = RuntimeRenderTextureRegistry::new();
+    let render_texture = runtime_render_textures
         .create_with_gpu(
             SIZE,
             SIZE,
@@ -133,14 +133,14 @@ fn outputs<M: Authored>(gpu: &GpuDevice, material: &M, drawn: Drawn) -> [Vec<u8>
             &mut app.world.resource_mut::<TextureStore>(),
         )
         .unwrap();
-    let texture = RenderTextureState::of(render_textures.get(render_texture).unwrap())
+    let texture = RuntimeRenderTextureState::of(runtime_render_textures.get(render_texture).unwrap())
         .color_texture
         .unwrap();
-    app.world.insert_resource(render_textures);
+    app.world.insert_resource(runtime_render_textures);
     camera.set_priority(0);
     camera
         .set_target_texture(acacia_core::engine::texture_ref_from_parts(
-            acacia_core::engine::TextureRefParts::Render(render_texture.value()),
+            acacia_core::engine::TextureRefParts::RuntimeRenderTexture(render_texture.value()),
         ))
         .unwrap();
     let secondary = app.world.spawn();

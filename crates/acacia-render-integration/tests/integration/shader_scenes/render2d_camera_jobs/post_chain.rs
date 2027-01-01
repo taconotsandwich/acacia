@@ -273,7 +273,7 @@ fn read_rgba16(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture) -> Vec<[u16;
 #[test]
 fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
     use acacia_app::FrameExecution;
-    use acacia_gpu::{RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};
+    use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};
     use acacia_render::{
         CameraSourceKind, CurrentRenderView, FrameTarget, FrameTargetKind, RenderCorePlugin, RenderViewSpace,
         engine::RhiRenderGraph,
@@ -335,7 +335,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
 
         let capture_handle = app
             .world
-            .resource_mut::<RenderTextureRegistry>()
+            .resource_mut::<RuntimeRenderTextureRegistry>()
             .create(SIZE, SIZE, GpuTextureFormat::Rgba16Float)
             .unwrap();
         let capture_tex = app.world.resource_mut::<TextureStore>().create(
@@ -356,9 +356,9 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
             .with_label("smooth_camera_capture_target"),
         );
         {
-            let mut registry = app.world.resource_mut::<RenderTextureRegistry>();
+            let mut registry = app.world.resource_mut::<RuntimeRenderTextureRegistry>();
             let entry = registry.get_mut(capture_handle).unwrap();
-            acacia_gpu::engine::RenderTextureState::of_mut(entry).color_texture = Some(capture_tex);
+            acacia_gpu::engine::RuntimeRenderTextureState::of_mut(entry).color_texture = Some(capture_tex);
         }
 
         let cam_comp = camera(

@@ -4,7 +4,8 @@
 use acacia_ecs::World;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, ComputeShaderHandle, ComputeShaderRegistry, GpuDevice, GpuTextureId,
-    PipelineCache, RenderTextureRegistry, SamplerCache, ShaderModuleStore, TextureFormat, TexturePool, TextureStore,
+    PipelineCache, RuntimeRenderTextureRegistry, SamplerCache, ShaderModuleStore, TextureFormat, TexturePool,
+    TextureStore,
 };
 use acacia_render::ComputeDispatchDesc;
 use acacia_render::engine::{RhiRenderGraph, unwrap_rhi_graph, wrap_rhi_graph};
@@ -40,7 +41,11 @@ fn load(gpu: &GpuDevice, modules: &mut ShaderModuleStore) -> (ComputeShaderRegis
     (shaders, shader)
 }
 
-fn bridge_world(modules: ShaderModuleStore, shaders: ComputeShaderRegistry, images: RenderTextureRegistry) -> World {
+fn bridge_world(
+    modules: ShaderModuleStore,
+    shaders: ComputeShaderRegistry,
+    images: RuntimeRenderTextureRegistry,
+) -> World {
     let mut world = World::new();
     world.insert_resource(modules);
     world.insert_resource(shaders);
@@ -111,7 +116,7 @@ fn graph_writes_reach_the_storage_textures_of_their_names() {
     };
     let mut modules = ShaderModuleStore::new();
     let (shaders, shader) = load(&gpu, &mut modules);
-    let world = bridge_world(modules, shaders, RenderTextureRegistry::new());
+    let world = bridge_world(modules, shaders, RuntimeRenderTextureRegistry::new());
     let mut textures = TextureStore::new();
     let mask = storage_texture(&gpu, &mut textures);
     let image = storage_texture(&gpu, &mut textures);
@@ -130,7 +135,7 @@ fn a_storage_texture_no_write_names_takes_the_script_render_texture() {
     let mut modules = ShaderModuleStore::new();
     let (mut shaders, shader) = load(&gpu, &mut modules);
     let mut textures = TextureStore::new();
-    let mut images = RenderTextureRegistry::new();
+    let mut images = RuntimeRenderTextureRegistry::new();
     let image = images.create(SIDE, SIDE, TextureFormat::R32Float).unwrap();
     let color = images
         .ensure_gpu_target(image, &gpu, &mut textures)
@@ -203,10 +208,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         .unwrap();
     let output = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(SIDE, SIDE, TextureFormat::R32Float)
         .unwrap();
-    let asset_ref = texture_ref_from_parts(TextureRefParts::Asset(id));
+    let asset_ref = texture_ref_from_parts(TextureRefParts::Texture(id));
     {
         let mut shaders = app.world.resource_mut::<ComputeShaderRegistry>();
         assert_eq!(shaders.set_texture_binding(shader, "src", asset_ref), Ok(()));
@@ -268,10 +273,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         .unwrap()
         .resolved
         .expect("asset texture resolved");
-    let color =
-        acacia_gpu::engine::RenderTextureState::of(app.world.resource::<RenderTextureRegistry>().get(output).unwrap())
-            .color_texture
-            .unwrap();
+    let color = acacia_gpu::engine::RuntimeRenderTextureState::of(
+        app.world
+            .resource::<RuntimeRenderTextureRegistry>()
+            .get(output)
+            .unwrap(),
+    )
+    .color_texture
+    .unwrap();
     let expected: Vec<f32> = (0..SIDE * SIDE).map(|i| (i * 10) as f32).collect();
     let got = texels(&gpu, &app.world.resource::<TextureStore>(), color);
     for (a, b) in got.iter().zip(&expected) {
@@ -300,7 +309,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
             shader,
             "src",
-            texture_ref_from_parts(TextureRefParts::Asset(second_id))
+            texture_ref_from_parts(TextureRefParts::Texture(second_id))
         ),
         Ok(())
     );

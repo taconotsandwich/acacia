@@ -13,7 +13,7 @@ use crate::{
 };
 
 fn icon_texture(name: &str) -> TextureRef {
-    texture_ref_from_parts(TextureRefParts::Asset(AssetId::from_stable_name(name)))
+    texture_ref_from_parts(TextureRefParts::Texture(AssetId::from_stable_name(name)))
 }
 
 #[test]
@@ -756,10 +756,10 @@ fn gizmos_2d_and_3d_with_join_override_and_restore() {
 fn an_icon_takes_every_texture_kind_and_a_nil_texture_records_nothing() {
     let id = AssetId::from_stable_name("test://icon-kinds");
     let textures = [
-        texture_ref_from_parts(TextureRefParts::Asset(id)),
-        texture_ref_from_parts(TextureRefParts::RenderAsset(id)),
-        texture_ref_from_parts(TextureRefParts::Runtime(0x0000_0002_0000_0005)),
-        texture_ref_from_parts(TextureRefParts::Render(0x0000_0003_0000_0006)),
+        texture_ref_from_parts(TextureRefParts::Texture(id)),
+        texture_ref_from_parts(TextureRefParts::RenderTexture(id)),
+        texture_ref_from_parts(TextureRefParts::RuntimeTexture(0x0000_0002_0000_0005)),
+        texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(0x0000_0003_0000_0006)),
     ];
 
     let mut g3 = Gizmos3D::new();

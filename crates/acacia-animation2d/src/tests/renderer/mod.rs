@@ -676,7 +676,7 @@ fn texture_override_preserves_sprite_region_uvs_and_uses_renderer_pma_flag() {
         let mut animator = Animator2D::new(skel_handle);
         *animator.pose_mut() = crate::skeleton::SkeletonPose2D::new(&skel_arc);
 
-        let override_ref = texture_ref_from_parts(TextureRefParts::Runtime(42));
+        let override_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(42));
         let renderer = SkeletonRenderer::new()
             .with_texture_override(override_ref)
             .with_premultiplied_alpha(renderer_pma);

@@ -25,7 +25,7 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
     enter_world(&mut world, |scope| {
         use acacia_core::engine::{TextureRefParts, asset_id_from_bytes, texture_ref_from_parts};
         let power = 600.0 * std::f32::consts::PI;
-        let cookie_asset = texture_ref_from_parts(TextureRefParts::Asset(asset_id_from_bytes([11; 16])));
+        let cookie_asset = texture_ref_from_parts(TextureRefParts::Texture(asset_id_from_bytes([11; 16])));
         let data = FfiRectLight {
             cookie: FfiTextureRef::from(cookie_asset),
             color_r: 1.0,
