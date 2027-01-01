@@ -156,7 +156,7 @@ public abstract class EditorWindow
 
     internal void BecameInvisible() => OnBecameInvisible();
 
-    internal void AssetOpened(string assetId, string path) => OnAssetOpened(assetId, path);
+    internal void AssetOpened(AssetId asset, string path) => OnAssetOpened(asset, path);
 
     public void Repaint() => EditorApi.Invoke(RouteIds.EDITOR_WINDOW_WINDOWS_REPAINT, EditorApi.Arg("window", this));
 

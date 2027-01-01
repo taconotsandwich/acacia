@@ -79,6 +79,7 @@
     <Compile Include="EditorLighting.cs" />
     <Compile Include="LightingBakeProfileAsset.cs" />
     <Compile Include="EditorReports.cs" />
+    <Compile Include="EditorRevision.cs" />
     <Compile Include="EditorSessionContext.cs" />
     <Compile Include="RouteIds.g.cs" />
     <Compile Include="Inspection/InspectorFieldKind.cs" />
@@ -246,6 +247,7 @@
     <Compile Include="AssetPreviewProviderDeclaration.cs" />
     <Compile Include="AssetPreviewCall.cs" />
     <Compile Include="AssetPreviewCallArguments.cs" />
+    <Compile Include="AssetPreviewCallAsset.cs" />
     <Compile Include="AssetPreviewReply.cs" />
     <Compile Include="EditorOverlayDeclaration.cs" />
     <Compile Include="ComponentTypeDeclaration.cs" />

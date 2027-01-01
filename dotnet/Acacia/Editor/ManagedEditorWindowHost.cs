@@ -858,7 +858,7 @@ internal sealed partial class ManagedEditorWindowHost
     /// <summary>
     /// Hands the open window the asset it declared it opens; what the window throws reaches the caller.
     /// </summary>
-    internal void AssetOpened(string id, string assetId, string path)
+    internal void AssetOpened(string id, AssetId asset, string path)
     {
         if (!_openWindows.TryGetValue(id, out var open))
             throw new ArgumentException($"Editor window '{id}' is not open.");

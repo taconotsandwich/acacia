@@ -106,8 +106,8 @@ public static partial class EditorAssets
         );
 
     /// <summary>The revision of the asset's source file, to pass to <see cref="EditFields"/>.</summary>
-    public static string GetSourceRevision(AssetId id) =>
-        EditorApi.Invoke<string>(RouteIds.EDITOR_SESSION_ASSETS_GET_SOURCE_REVISION, EditorApi.Arg("id", id));
+    public static EditorRevision GetSourceRevision(AssetId id) =>
+        EditorApi.Invoke<EditorRevision>(RouteIds.EDITOR_SESSION_ASSETS_GET_SOURCE_REVISION, EditorApi.Arg("id", id));
 
     /// <summary>
     /// Apply <paramref name="edits"/> to the fields of a typed data asset as one undo step.
@@ -115,7 +115,7 @@ public static partial class EditorAssets
     /// </summary>
     public static void EditFields(
         AssetId id,
-        string? revision,
+        EditorRevision? expectedRevision,
         string undoLabel,
         IReadOnlyList<AssetFieldEdit> edits
     ) =>

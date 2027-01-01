@@ -39,7 +39,7 @@ impl AssetPreviewProvider for SwatchPreview {
     ) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         let data_type = request.asset.data_type.as_deref().unwrap_or("none");
         log(format!("open:{}:{}:{data_type}", request.request, request.asset.id));
-        if request.asset.id == "broken" {
+        if request.asset.path.contains("broken") {
             return Err("no decoder".into());
         }
         self.opened.push_back((request.request, request.asset.id.clone()));

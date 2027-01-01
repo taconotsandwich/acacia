@@ -156,6 +156,7 @@ internal static partial class NativeEditorHostWire
                 }
             ),
             PropertyPath typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
+            EditorRevision typed => EditorHostWireValue.String(typed.ToString()),
             ViewportId typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
             ViewportTool typed => EditorHostWireValue.String(typed.Id ?? string.Empty),
             SnapSettings typed => EditorHostWireValue.Object(

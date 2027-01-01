@@ -1,3 +1,5 @@
+using Acacia.Engine;
+
 namespace Acacia.Editor.Authoring;
 
 /// <summary>The asset a provider is asked to preview.</summary>
@@ -6,4 +8,4 @@ namespace Acacia.Editor.Authoring;
 /// <param name="Kind">The asset's kind.</param>
 /// <param name="DataType">The data type of a data asset, and null for a source file.</param>
 /// <param name="Revision">Changes when the asset is imported again.</param>
-public sealed record AssetPreviewAsset(string Id, string Path, string Kind, string? DataType, string Revision);
+public sealed record AssetPreviewAsset(AssetId Id, string Path, string Kind, string? DataType, EditorRevision Revision);

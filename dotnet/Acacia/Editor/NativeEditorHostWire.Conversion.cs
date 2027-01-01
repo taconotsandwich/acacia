@@ -188,6 +188,11 @@ internal static partial class NativeEditorHostWire
             return value.AsU64();
         }
 
+        if (nonNullableExpectedType == typeof(EditorRevision))
+        {
+            return new EditorRevision(value.AsString());
+        }
+
         if (nonNullableExpectedType == typeof(AssetId))
         {
             return AssetId.Parse(value.AsString());

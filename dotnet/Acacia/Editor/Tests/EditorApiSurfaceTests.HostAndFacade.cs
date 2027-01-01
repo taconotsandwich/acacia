@@ -206,7 +206,7 @@ public sealed partial class EditorApiSurfaceTests
 
             var context = Inspector.Inspect(default(NodeRef));
             Assert.Single(context.Nodes);
-            Assert.Equal(7UL, context.Revision);
+            Assert.Equal(new EditorRevision(7), context.Revision);
             Assert.Equal("Audio Emitter", context.Components[0].Schema.DisplayName);
             Assert.Equal(PropertyValueKind.Float, context.Components[0].Properties[0].Value.Kind);
         }
@@ -253,7 +253,7 @@ public sealed partial class EditorApiSurfaceTests
         using (EditorApi.InstallNativeHost(transport))
         {
             var batch = Inspector.GetValues(nodes, [new PropertyQuery(component, new PropertyPath("gain"))]);
-            Assert.Equal(12UL, batch.Revision);
+            Assert.Equal(new EditorRevision(12), batch.Revision);
             Assert.True(Assert.Single(batch.Values).HasMultipleValues);
 
             Inspector.SetValue(nodes, component, new PropertyPath("gain"), PropertyValue.Float(1.0));

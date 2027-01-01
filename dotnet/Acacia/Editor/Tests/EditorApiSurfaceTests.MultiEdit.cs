@@ -235,7 +235,9 @@ public sealed partial class EditorApiSurfaceTests
                 var nodes = ((IEnumerable<NodeRef>)request.Arguments["nodes"]!).Select(node => node.Value).ToArray();
                 var first = values[nodes[0]];
                 bool mixed = nodes.Skip(1).Any(node => !Same(first, values[node]));
-                return EditorHostResponse.Success(new PropertyBatch(1, [new PropertyRead(first, mixed)]));
+                return EditorHostResponse.Success(
+                    new PropertyBatch(new EditorRevision(1), [new PropertyRead(first, mixed)])
+                );
             }
 
             return EditorHostResponse.Success();

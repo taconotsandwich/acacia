@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using Acacia.Editor;
 using Acacia.Editor.Authoring;
+using Acacia.Engine;
 
 public static class SwatchPreviewHooks
 {
@@ -20,7 +21,7 @@ public static class SwatchPreviewHooks
 // that does not hear about a release, as a real background load does not.
 public sealed class SwatchPreview : AssetPreviewProvider
 {
-    private readonly Queue<(ulong Request, string Asset)> opened = new();
+    private readonly Queue<(ulong Request, AssetId Asset)> opened = new();
 
     protected override AssetPreviewProviderDescriptor Descriptor =>
         new("fixture.preview", "Swatch Preview", new[] { ".wavefixture", ".acaciadata" }, 0, new[] { "PaletteSwatch" });
@@ -28,7 +29,7 @@ public sealed class SwatchPreview : AssetPreviewProvider
     protected override AssetPreviewAnswer Open(AssetPreviewRequest request)
     {
         SwatchPreviewHooks.Log($"open:{request.Request}:{request.Asset.Id}:{request.Asset.DataType ?? "none"}");
-        if (request.Asset.Id == "broken")
+        if (request.Asset.Path.Contains("broken"))
         {
             throw new System.InvalidOperationException("no decoder");
         }

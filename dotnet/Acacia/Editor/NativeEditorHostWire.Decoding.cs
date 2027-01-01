@@ -329,7 +329,7 @@ internal static partial class NativeEditorHostWire
         return new InspectorContext(
             RequiredList(fields, "nodes").Select(NodeValue).ToArray(),
             RequiredList(fields, "components").Select(item => InspectorComponentStateValue(item, entities)).ToArray(),
-            RequiredU64(fields, "revision")
+            new EditorRevision(RequiredU64(fields, "revision"))
         );
     }
 
@@ -337,7 +337,7 @@ internal static partial class NativeEditorHostWire
     {
         var fields = value.AsObject();
         return new PropertyBatch(
-            RequiredU64(fields, "revision"),
+            new EditorRevision(RequiredU64(fields, "revision")),
             RequiredList(fields, "values").Select(item => PropertyReadValue(item, entities)).ToArray()
         );
     }

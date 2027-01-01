@@ -95,7 +95,7 @@ public static class Inspector
     public static void SetValues(
         NodeRef node,
         IReadOnlyList<PropertyWrite> writes,
-        ulong? expectedRevision = null,
+        EditorRevision? expectedRevision = null,
         string? undoLabel = null
     )
     {
@@ -114,7 +114,7 @@ public static class Inspector
     public static void SetValues(
         IReadOnlyList<NodeRef> nodes,
         IReadOnlyList<PropertyWrite> writes,
-        ulong? expectedRevision = null,
+        EditorRevision? expectedRevision = null,
         string? undoLabel = null
     )
     {

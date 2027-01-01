@@ -29,7 +29,7 @@ public sealed class AudioDocumentsWindow : EditorWindow
     private string path = "";
     private string saved = "";
     private string? draft;
-    private string revision = "";
+    private EditorRevision revision;
     private bool conflict;
     private string diagnostics = "";
 

@@ -27,7 +27,7 @@ internal static partial class EditorPluginBootstrap
             using var request = JsonDocument.Parse(json);
             _startupSession!.Windows.AssetOpened(
                 request.RootElement.GetProperty("id").GetString()!,
-                request.RootElement.GetProperty("asset").GetString()!,
+                AssetId.Parse(request.RootElement.GetProperty("asset").GetString()!),
                 request.RootElement.GetProperty("path").GetString()!
             );
         });

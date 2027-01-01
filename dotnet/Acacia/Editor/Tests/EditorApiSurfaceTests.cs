@@ -137,6 +137,15 @@ public sealed partial class EditorApiSurfaceTests
     public void NodeAssets_CreateNodeAssetSavesTheSubtreeAndReturnsItsPath()
     {
         var bridge = new RecordingBridge();
+        var crate = AssetId.New();
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_ASSETS_GET_ASSET_AT_PATH] = new AssetInfo(
+            crate,
+            "Crate",
+            "assets/node-assets/Crate.acacia",
+            "NodeAsset",
+            [],
+            AssetState.Loaded
+        );
         bridge.ReturnValues[RouteIds.EDITOR_SESSION_NODE_ASSETS_CREATE_NODE_ASSET] = "assets/node-assets/Crate.acacia";
 
         using (EditorApi.InstallBridge(bridge))
@@ -149,6 +158,50 @@ public sealed partial class EditorApiSurfaceTests
         );
         Assert.Equal(default(NodeRef), create.Arguments["node"]);
         Assert.Equal("Crate", create.Arguments["name"]);
+        var lookup = Assert.Single(bridge.Calls, call => call.Api == RouteIds.EDITOR_SESSION_ASSETS_GET_ASSET_AT_PATH);
+        Assert.Equal("assets/node-assets/Crate.acacia", lookup.Arguments["path"]);
+    }
+
+    [Fact]
+    public void AssetsAreNamedByIdAndReachTheHostAsPaths()
+    {
+        var bridge = new RecordingBridge();
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_ASSETS_GET_PATH] = "assets/source";
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_NODE_ASSETS_INSTANTIATE] = new NodeRef("instance");
+        bridge.ReturnValues[RouteIds.PROJECT_LIGHTING_BAKE] = new EditorJobStart("job-1", "Baking scene lighting.");
+        var nodeAsset = AssetId.New();
+        var profile = AssetId.New();
+
+        using (EditorApi.InstallBridge(bridge))
+        {
+            Assert.Equal(new NodeRef("instance"), NodeAssets.Instantiate(nodeAsset));
+            EditorLighting.BakeScene(profile);
+        }
+
+        Assert.Equal(
+            new object?[] { nodeAsset, profile },
+            bridge
+                .Calls.Where(call => call.Api == RouteIds.EDITOR_SESSION_ASSETS_GET_PATH)
+                .Select(call => call.Arguments["id"])
+        );
+        var instantiate = Assert.Single(bridge.Calls, call =>
+            call.Api == RouteIds.EDITOR_SESSION_NODE_ASSETS_INSTANTIATE
+        );
+        Assert.Equal("assets/source", instantiate.Arguments["nodeAssetPath"]);
+        var bake = Assert.Single(bridge.Calls, call => call.Api == RouteIds.PROJECT_LIGHTING_BAKE);
+        Assert.Equal("assets/source", bake.Arguments["profile"]);
+    }
+
+    [Fact]
+    public void AnAssetsRevisionIsNoInspectorRevision()
+    {
+        using (EditorApi.InstallBridge(new RecordingBridge()))
+        {
+            var error = Assert.Throws<ArgumentException>(() =>
+                Inspector.SetValues(default(NodeRef), [], new EditorRevision("3fa9c0"))
+            );
+            Assert.Equal("'3fa9c0' is not a revision read through Inspector.", error.Message);
+        }
     }
 
     [Fact]
@@ -302,6 +355,10 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("Acacia.Editor", typeof(EditorJobStart).Namespace);
 
         var transport = new RecordingTransport();
+        var profile = AssetId.New();
+        transport.ResponsesByApi[RouteIds.EDITOR_SESSION_ASSETS_GET_PATH] = HostSuccessString(
+            "assets/lighting/high.acaciadata"
+        );
         transport.ResponseJson = HostSuccessJobStart("\"session-1:4\"", "Baking reflection probes.");
 
         using (EditorApi.InstallNativeHost(transport))
@@ -317,7 +374,7 @@ public sealed partial class EditorApiSurfaceTests
             transport.ResponseJson = HostSuccessJobStart("\"session-1:5\"", "Baking scene lighting.");
             Assert.Equal(
                 new EditorJobStart("session-1:5", "Baking scene lighting."),
-                EditorLighting.BakeScene("assets/lighting/high.acaciadata")
+                EditorLighting.BakeScene(profile)
             );
         }
 

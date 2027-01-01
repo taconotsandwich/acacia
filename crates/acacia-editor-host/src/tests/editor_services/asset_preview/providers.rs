@@ -61,8 +61,8 @@ impl ProviderFixture {
             data_asset("first", "PaletteSwatch"),
             data_asset("second", "PaletteSwatch"),
             data_asset("broken", "PaletteSwatch"),
-            AssetEntry::new("wave", "wave", "acacia.audio", "assets/wave.wavefixture"),
-            AssetEntry::new("plain", "plain", "acacia.audio", "assets/plain.other"),
+            AssetEntry::new(asset_id("wave"), "wave", "acacia.audio", "assets/wave.wavefixture"),
+            AssetEntry::new(asset_id("plain"), "plain", "acacia.audio", "assets/plain.other"),
         ]);
         let services = crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
         services.dock().borrow_mut().select_panel(ASSET_PREVIEW);
@@ -116,13 +116,13 @@ impl ProviderFixture {
             .strip_prefix("open:")
             .and_then(|opened| opened.split_once(':'))
             .unwrap_or_else(|| panic!("Expected an open, got {calls:?}"));
-        assert_eq!(rest, format!("{selected}:{data_type}"));
+        assert_eq!(rest, format!("{}:{data_type}", asset_id(selected)));
         request.parse().unwrap()
     }
 
     fn snapshot(&self, selected: &str) -> EditorPanelSnapshot {
         let mut session = self.services.session().borrow_mut();
-        assert!(session.select_asset(selected).is_success());
+        assert!(session.select_asset(&asset_id(selected)).is_success());
         session.snapshot()
     }
 
@@ -150,8 +150,14 @@ impl Drop for ProviderFixture {
     }
 }
 
-fn data_asset(id: &str, data_type: &str) -> AssetEntry {
-    AssetEntry::new(id, id, "acacia.data", format!("assets/{id}.acaciadata")).with_data_type_name(data_type)
+/// The id of the project asset `name`.
+fn asset_id(name: &str) -> String {
+    acacia_core::AssetId::from_stable_name(name).to_string()
+}
+
+fn data_asset(name: &str, data_type: &str) -> AssetEntry {
+    AssetEntry::new(asset_id(name), name, "acacia.data", format!("assets/{name}.acaciadata"))
+        .with_data_type_name(data_type)
 }
 
 /// A preview that finishes after the asset changed must not replace the current
@@ -165,18 +171,22 @@ fn late_completion_cannot_replace_the_current_preview(fixture: &ProviderFixture)
         fixture.take(),
         [
             format!("release:{first}"),
-            format!("open:{second}:second:PaletteSwatch")
+            format!("open:{second}:{}:PaletteSwatch", asset_id("second"))
         ]
     );
 
     assert!(!fixture.sync("second"));
     assert_eq!(fixture.take(), [format!("poll:{second}"), format!("release:{first}")]);
     assert_eq!(fixture.outcome(), Some(AssetPreviewOutcome::Pending));
-    assert!(!fixture.panel_detail().contains("preview of first"));
+    assert!(
+        !fixture
+            .panel_detail()
+            .contains(&format!("preview of {}", asset_id("first")))
+    );
 
     assert!(fixture.sync("second"));
     assert_eq!(fixture.take(), [format!("poll:{second}")]);
-    assert_eq!(fixture.panel_detail(), "preview of second");
+    assert_eq!(fixture.panel_detail(), format!("preview of {}", asset_id("second")));
     assert!(!fixture.sync("second"));
     assert_eq!(fixture.take(), Vec::<String>::new());
 }
@@ -197,7 +207,7 @@ fn a_failure_appears_in_the_panel(fixture: &ProviderFixture) {
     let next = fixture.open("wave", "none");
     assert!(fixture.sync("wave"));
     assert_eq!(fixture.take(), [format!("poll:{next}")]);
-    assert_eq!(fixture.panel_detail(), "preview of wave");
+    assert_eq!(fixture.panel_detail(), format!("preview of {}", asset_id("wave")));
     fixture.sync("plain");
     fixture.take();
 }
@@ -226,7 +236,7 @@ fn an_asset_switch_releases_the_preview(fixture: &ProviderFixture) {
         fixture.take(),
         [
             format!("release:{first}"),
-            format!("open:{}:second:PaletteSwatch", first + 1)
+            format!("open:{}:{}:PaletteSwatch", first + 1, asset_id("second"))
         ]
     );
 }

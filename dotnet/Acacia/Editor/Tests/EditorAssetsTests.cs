@@ -33,7 +33,7 @@ public sealed partial class EditorAssetsTests
     {
         var transport = new FieldEditTransport();
         var id = AssetId.New();
-        string revision;
+        EditorRevision revision;
 
         using (EditorApi.InstallNativeHost(transport))
         {
