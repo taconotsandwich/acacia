@@ -525,10 +525,10 @@ fn an_image_editor_code_sets_reaches_the_element_in_the_shell_world() {
     let go = element(&world, canvas, "go");
     let id = acacia_core::AssetId::new();
     let textures = [
-        TextureRefParts::Asset(id),
-        TextureRefParts::RenderAsset(id),
-        TextureRefParts::Runtime(7),
-        TextureRefParts::Render(8),
+        TextureRefParts::Texture(id),
+        TextureRefParts::RenderTexture(id),
+        TextureRefParts::RuntimeTexture(7),
+        TextureRefParts::RuntimeRenderTexture(8),
         TextureRefParts::Nil,
     ];
     let images = textures

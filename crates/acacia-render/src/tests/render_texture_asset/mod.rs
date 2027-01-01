@@ -63,7 +63,7 @@ fn saved_field_round_trips_asset_and_nil_and_saves_runtime_render_targets_as_nil
         TextureRef::nil()
     );
 
-    let runtime_rt = texture_ref_from_parts(TextureRefParts::Render(42));
+    let runtime_rt = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(42));
     let mut rt_table = Table::new();
     RenderTextureAssetField::encode_group(&runtime_rt, "TargetTexture", &mut rt_table);
     assert_eq!(rt_table.get("TargetTexture").and_then(Value::as_str), Some(""));
@@ -85,35 +85,35 @@ fn resolve_camera_target_answers_frame_render_texture_or_not_ready() {
     );
 
     let rgba_handle = world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(32, 32, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
-    let rgba_ref = texture_ref_from_parts(TextureRefParts::Render(rgba_handle.value()));
+    let rgba_ref = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(rgba_handle.value()));
     assert_eq!(
         resolve_camera_target(world, rgba_ref),
-        CameraTargetTexture::RenderTexture(rgba_handle.value())
+        CameraTargetTexture::RuntimeRenderTexture(rgba_handle.value())
     );
 
     let r32_handle = world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(32, 32, TextureFormat::R32Float)
         .unwrap();
-    let r32_ref = texture_ref_from_parts(TextureRefParts::Render(r32_handle.value()));
+    let r32_ref = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(r32_handle.value()));
     assert_eq!(
         check_camera_target_texture_in_world(world, r32_ref),
         Err(TargetTextureError::UnsupportedFormat)
     );
     assert_eq!(resolve_camera_target(world, r32_ref), CameraTargetTexture::NotReady);
 
-    let asset_tex = texture_ref_from_parts(TextureRefParts::Asset(AssetId::from_stable_name("img")));
-    let runtime_tex = texture_ref_from_parts(TextureRefParts::Runtime(99));
+    let asset_tex = texture_ref_from_parts(TextureRefParts::Texture(AssetId::from_stable_name("img")));
+    let runtime_tex = texture_ref_from_parts(TextureRefParts::RuntimeTexture(99));
     assert_eq!(
         check_camera_target_texture(asset_tex),
-        Err(TargetTextureError::UnsupportedKind(TextureKind::Asset))
+        Err(TargetTextureError::UnsupportedKind(TextureKind::Texture))
     );
     assert_eq!(
         check_camera_target_texture(runtime_tex),
-        Err(TargetTextureError::UnsupportedKind(TextureKind::Runtime))
+        Err(TargetTextureError::UnsupportedKind(TextureKind::RuntimeTexture))
     );
     assert_eq!(resolve_camera_target(world, asset_tex), CameraTargetTexture::NotReady);
     assert_eq!(resolve_camera_target(world, runtime_tex), CameraTargetTexture::NotReady);
@@ -132,7 +132,7 @@ fn resolve_camera_target_answers_frame_render_texture_or_not_ready() {
     let resolved_bits = resolve_target(world, loaded_id).expect("loaded asset resolves");
     assert_eq!(
         resolve_camera_target(world, loaded_ref),
-        CameraTargetTexture::RenderTexture(resolved_bits)
+        CameraTargetTexture::RuntimeRenderTexture(resolved_bits)
     );
 }
 
@@ -171,7 +171,7 @@ fn only_active_cameras_drawing_into_a_ready_render_texture_report_their_target()
     world.add_component(
         drawing,
         Lens {
-            target: texture_ref_from_parts(TextureRefParts::Render(7)),
+            target: texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(7)),
         },
     );
     let unready = world.spawn();
@@ -187,7 +187,7 @@ fn only_active_cameras_drawing_into_a_ready_render_texture_report_their_target()
     world.add_component(
         inactive,
         Lens {
-            target: texture_ref_from_parts(TextureRefParts::Render(9)),
+            target: texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(9)),
         },
     );
     world.set_active(inactive, false);
@@ -245,11 +245,11 @@ fn target_set_in_update_resolves_in_the_same_frame_and_idle_frames_do_not_stamp_
     // Frame 1: target set during Update must already be resolved by Render of the same frame.
     app.update();
     let seen = app.world.resource::<FrameState>().seen_in_render;
-    let Some(CameraTargetTexture::RenderTexture(bits)) = seen else {
+    let Some(CameraTargetTexture::RuntimeRenderTexture(bits)) = seen else {
         panic!("target assigned in Update must resolve to RenderTexture in the same frame, got {seen:?}");
     };
-    let handle = acacia_rhi::Handle::<RenderTextureEntry>::from_bits(bits).unwrap();
-    let registry = app.world.resource::<RenderTextureRegistry>();
+    let handle = acacia_rhi::Handle::<RuntimeRenderTextureEntry>::from_bits(bits).unwrap();
+    let registry = app.world.resource::<RuntimeRenderTextureRegistry>();
     let entry = registry.get(handle).unwrap();
     assert_eq!((entry.width, entry.height), (80, 40));
     drop(registry);

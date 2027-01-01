@@ -44,7 +44,10 @@ fn runtime_cookie(
         }
     }
     assert!(registry.set_pixels(handle, &pixels));
-    (handle, texture_ref_from_parts(TextureRefParts::Runtime(handle.value())))
+    (
+        handle,
+        texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value())),
+    )
 }
 
 /// White in the top-right quadrant of an 8-texel cookie, black elsewhere.

@@ -341,7 +341,8 @@ fn camera_2d_zone_layers_reach_the_live_component_and_deferred_overlay() {
 #[test]
 fn camera_2d_round_trips_every_field_through_the_live_component() {
     let (mut world, entity) = setup();
-    let target_ref = acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(0xfeed));
+    let target_ref =
+        acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeRenderTexture(0xfeed));
     let written = FfiCamera2D {
         zoom: 1.75,
         background_color_r: 0.125,
@@ -486,10 +487,10 @@ fn camera_2d_target_texture_accepts_render_and_asset_and_refuses_bad_kinds() {
     use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 
     let (mut world, entity) = setup();
-    let render_ref = texture_ref_from_parts(TextureRefParts::Render(0x1000_0001));
-    let asset_ref = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
-    let image_ref = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
-    let runtime_ref = texture_ref_from_parts(TextureRefParts::Runtime(9));
+    let render_ref = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(0x1000_0001));
+    let asset_ref = texture_ref_from_parts(TextureRefParts::RenderTexture(AssetId::new()));
+    let image_ref = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
+    let runtime_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(9));
 
     enter_world(&mut world, |_| {
         let mut cam = camera(1.0, 0);

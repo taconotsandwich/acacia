@@ -53,11 +53,14 @@ fn unrendered_frames_submit_texture_readbacks_and_drain_dropped_textures() {
     for frame in 0..3 {
         let rt = app
             .world
-            .resource_mut::<RenderTextureRegistry>()
+            .resource_mut::<RuntimeRenderTextureRegistry>()
             .create(2, 2, TextureFormat::Rgba8UnormSrgb)
             .unwrap();
         let tex_req = app.world.resource_mut::<TextureReadbackQueue>().enqueue(rt);
-        app.world.resource::<RenderTextureRegistry>().dropped_handles().push(rt);
+        app.world
+            .resource::<RuntimeRenderTextureRegistry>()
+            .dropped_handles()
+            .push(rt);
 
         app.run_frame(FrameExecution::UpdateOnly);
         app.end_unrendered_frame();
@@ -72,7 +75,7 @@ fn unrendered_frames_submit_texture_readbacks_and_drain_dropped_textures() {
             "unrendered frame {frame} texture readback must complete"
         );
         assert!(
-            app.world.resource::<RenderTextureRegistry>().get(rt).is_none(),
+            app.world.resource::<RuntimeRenderTextureRegistry>().get(rt).is_none(),
             "unrendered frame {frame} must release dropped render texture"
         );
     }
@@ -87,11 +90,14 @@ fn post_render_schedule_orders_texture_readback_before_texture_release() {
 
     let rt = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(2, 2, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
     let tex_req = app.world.resource_mut::<TextureReadbackQueue>().enqueue(rt);
-    app.world.resource::<RenderTextureRegistry>().dropped_handles().push(rt);
+    app.world
+        .resource::<RuntimeRenderTextureRegistry>()
+        .dropped_handles()
+        .push(rt);
 
     app.update();
 
@@ -100,7 +106,7 @@ fn post_render_schedule_orders_texture_readback_before_texture_release() {
         tex_req.done(),
         "TextureReadback must copy before TextureRelease drops the texture"
     );
-    assert!(app.world.resource::<RenderTextureRegistry>().get(rt).is_none());
+    assert!(app.world.resource::<RuntimeRenderTextureRegistry>().get(rt).is_none());
 
     let texture_reverse = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let f = Fixture::with_resources();
@@ -133,7 +139,7 @@ fn unrendered_frames_submit_readbacks_and_drain_dropped_objects() {
             .unwrap();
         let rt = app
             .world
-            .resource_mut::<RenderTextureRegistry>()
+            .resource_mut::<RuntimeRenderTextureRegistry>()
             .create(2, 2, TextureFormat::Rgba8UnormSrgb)
             .unwrap();
 
@@ -152,7 +158,10 @@ fn unrendered_frames_submit_readbacks_and_drain_dropped_objects() {
             .resource::<ComputeBufferRegistry>()
             .dropped_handles()
             .push(buf);
-        app.world.resource::<RenderTextureRegistry>().dropped_handles().push(rt);
+        app.world
+            .resource::<RuntimeRenderTextureRegistry>()
+            .dropped_handles()
+            .push(rt);
 
         app.run_frame(FrameExecution::UpdateOnly);
         app.end_unrendered_frame();
@@ -183,7 +192,7 @@ fn unrendered_frames_submit_readbacks_and_drain_dropped_objects() {
             "unrendered frame {frame} must release dropped compute buffer"
         );
         assert!(
-            app.world.resource::<RenderTextureRegistry>().get(rt).is_none(),
+            app.world.resource::<RuntimeRenderTextureRegistry>().get(rt).is_none(),
             "unrendered frame {frame} must release dropped render texture"
         );
     }
@@ -303,12 +312,12 @@ fn in_memory_fixture_round_trips_buffer_and_texture_readback_bytes() {
 
     let rt = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(2, 1, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
     let pixels = [10u8, 20, 30, 255, 40, 50, 60, 255];
     app.world.resource_scope::<TextureStore, _>(|world, mut textures| {
-        let mut reg = world.resource_mut::<RenderTextureRegistry>();
+        let mut reg = world.resource_mut::<RuntimeRenderTextureRegistry>();
         let target = reg.ensure_gpu_target(rt, &fixture.gpu, &mut textures).unwrap();
         let tex = textures.texture(target.color_texture).unwrap();
         fixture
@@ -335,7 +344,10 @@ fn in_memory_fixture_round_trips_buffer_and_texture_readback_bytes() {
             .unwrap();
     });
     let tex_req = app.world.resource_mut::<TextureReadbackQueue>().enqueue(rt);
-    app.world.resource::<RenderTextureRegistry>().dropped_handles().push(rt);
+    app.world
+        .resource::<RuntimeRenderTextureRegistry>()
+        .dropped_handles()
+        .push(rt);
 
     app.update();
 
@@ -346,5 +358,5 @@ fn in_memory_fixture_round_trips_buffer_and_texture_readback_bytes() {
     assert_eq!(buf_req.get_data().unwrap().collect::<Vec<_>>(), vec![11, 22, 33, 44]);
     assert_eq!(tex_req.get_data().unwrap().collect::<Vec<_>>(), pixels.to_vec());
     assert!(app.world.resource::<ComputeBufferRegistry>().get(buf).is_none());
-    assert!(app.world.resource::<RenderTextureRegistry>().get(rt).is_none());
+    assert!(app.world.resource::<RuntimeRenderTextureRegistry>().get(rt).is_none());
 }

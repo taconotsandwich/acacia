@@ -117,7 +117,7 @@ fn a_drawn_texture_is_the_override_or_the_materials_own() {
     enter_world(&mut world, |_| {
         assert_eq!(drawn_texture(entity, "foam"), Ok(TextureRef::from(foam)));
         assert_eq!(drawn_texture(entity, "ripple"), Ok(TextureRef::nil()));
-        let runtime = texture_ref_from_parts(TextureRefParts::Runtime(7));
+        let runtime = texture_ref_from_parts(TextureRefParts::RuntimeTexture(7));
         let ffi = FfiTextureRef::from(runtime);
         assert_eq!(
             acacia_material_overrides_set_texture(entity, key("foam"), Some(&ffi)),

@@ -39,10 +39,10 @@ fn window_icon_image_validates_bounds_and_byte_length() {
 
 #[test]
 fn set_window_icon_refuses_render_textures_and_missing_rendering_resolver() {
-    let render_tex = texture_ref_from_parts(TextureRefParts::Render(1));
-    let render_asset = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::from_stable_name("render-icon")));
-    let runtime_tex = texture_ref_from_parts(TextureRefParts::Runtime(2));
-    let asset_tex = texture_ref_from_parts(TextureRefParts::Asset(AssetId::from_stable_name("asset-icon")));
+    let render_tex = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(1));
+    let render_asset = texture_ref_from_parts(TextureRefParts::RenderTexture(AssetId::from_stable_name("render-icon")));
+    let runtime_tex = texture_ref_from_parts(TextureRefParts::RuntimeTexture(2));
+    let asset_tex = texture_ref_from_parts(TextureRefParts::Texture(AssetId::from_stable_name("asset-icon")));
 
     let mut without_rendering = world(false);
     assert!(matches!(
@@ -78,7 +78,7 @@ fn set_window_icon_refuses_render_textures_and_missing_rendering_resolver() {
 #[test]
 fn set_window_icon_stages_pending_texture_and_nil_clears_it() {
     let mut world = world(true);
-    let runtime_tex = texture_ref_from_parts(TextureRefParts::Runtime(42));
+    let runtime_tex = texture_ref_from_parts(TextureRefParts::RuntimeTexture(42));
 
     assert_eq!(
         set_window_icon(&mut world, WindowId(99), runtime_tex),

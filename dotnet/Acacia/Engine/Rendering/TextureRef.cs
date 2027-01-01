@@ -41,20 +41,20 @@ public readonly struct TextureRef : IEquatable<TextureRef>
     /// <summary>
     /// The imported texture asset <paramref name="asset"/> names; an empty one gives <see cref="Empty"/>.
     /// </summary>
-    public static TextureRef From(AssetRef<TextureAsset> asset) => FromAsset(TextureKind.Asset, asset.Id);
+    public static TextureRef From(AssetRef<TextureAsset> asset) => FromAsset(TextureKind.Texture, asset.Id);
 
     /// <summary>
     /// The render texture asset <paramref name="asset"/> names; an empty one gives <see cref="Empty"/>.
     /// </summary>
-    public static TextureRef From(AssetRef<RenderTextureAsset> asset) => FromAsset(TextureKind.RenderAsset, asset.Id);
+    public static TextureRef From(AssetRef<RenderTextureAsset> asset) => FromAsset(TextureKind.RenderTexture, asset.Id);
 
     /// <summary>The runtime texture <paramref name="texture"/> owns; <c>null</c> gives <see cref="Empty"/>.</summary>
     public static TextureRef From(RuntimeTexture? texture) =>
-        texture is null ? Empty : new TextureRef(TextureKind.Runtime, texture.LastHandle, default);
+        texture is null ? Empty : new TextureRef(TextureKind.RuntimeTexture, texture.LastHandle, default);
 
     /// <summary>The render texture <paramref name="texture"/> owns; <c>null</c> gives <see cref="Empty"/>.</summary>
     public static TextureRef From(RuntimeRenderTexture? texture) =>
-        texture is null ? Empty : new TextureRef(TextureKind.Render, texture.LastHandle, default);
+        texture is null ? Empty : new TextureRef(TextureKind.RuntimeRenderTexture, texture.LastHandle, default);
 
     public static implicit operator TextureRef(AssetRef<TextureAsset> asset) => From(asset);
 
@@ -98,7 +98,7 @@ public readonly struct TextureRef : IEquatable<TextureRef>
         Kind switch
         {
             null => "TextureRef.Empty",
-            TextureKind.Runtime or TextureKind.Render => $"TextureRef({Kind}, 0x{_handle:x})",
+            TextureKind.RuntimeTexture or TextureKind.RuntimeRenderTexture => $"TextureRef({Kind}, 0x{_handle:x})",
             _ => $"TextureRef({Kind}, {_asset})",
         };
 }

@@ -2,7 +2,7 @@ use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
 use acacia_core::{AssetId, FilterMode, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{RenderLayers, World};
-use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
 use acacia_loader::Handle;
 
 use crate::camera_selection::{Render2DView, RenderCamera2D};
@@ -262,7 +262,7 @@ fn collect_draws_only_the_layers_in_the_cameras_culling_mask() {
 #[test]
 fn collect_culls_against_the_cameras_target_texture() {
     let mut world = world_with_camera((800, 600));
-    let mut targets = RenderTextureRegistry::new();
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let target = targets
         .create(100, 100, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture");
@@ -272,8 +272,9 @@ fn collect_culls_against_the_cameras_target_texture() {
     world.add_component(e, SpriteRenderer::new(loaded_sprite(loaded_atlas())));
     world.add_component(e, make_global(Vec2::new(3.0, 0.0)));
 
-    let target_ref =
-        acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(target.value()));
+    let target_ref = acacia_core::engine::texture_ref_from_parts(
+        acacia_core::engine::TextureRefParts::RuntimeRenderTexture(target.value()),
+    );
     for (target_texture, expected) in [(acacia_core::TextureRef::nil(), 1), (target_ref, 0)] {
         let camera = RenderCamera2D {
             entity: world.spawn(),

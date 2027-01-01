@@ -149,7 +149,7 @@ struct StorageDispatch {
     buffer_store: BufferStore,
     texture_store: TextureStore,
     runtime_textures: RuntimeTextureRegistry,
-    render_textures: RenderTextureRegistry,
+    runtime_render_textures: RuntimeRenderTextureRegistry,
     sampler_cache: SamplerCache,
     pipeline_cache: PipelineCache,
     shader: ComputeShaderHandle,
@@ -174,7 +174,7 @@ impl StorageDispatch {
             buffer_store: BufferStore::new(),
             texture_store: TextureStore::new(),
             runtime_textures: RuntimeTextureRegistry::new(),
-            render_textures: RenderTextureRegistry::new(),
+            runtime_render_textures: RuntimeRenderTextureRegistry::new(),
             sampler_cache: SamplerCache::new(),
             pipeline_cache: PipelineCache::new(),
             shader,
@@ -182,8 +182,8 @@ impl StorageDispatch {
     }
 
     /// Binds a new 4x4 render texture of `format` to `name`.
-    fn bind(&mut self, name: &str, format: crate::TextureFormat) -> Handle<crate::RenderTextureEntry> {
-        let texture = self.render_textures.create(4, 4, format).unwrap();
+    fn bind(&mut self, name: &str, format: crate::TextureFormat) -> Handle<crate::RuntimeRenderTextureEntry> {
+        let texture = self.runtime_render_textures.create(4, 4, format).unwrap();
         assert_eq!(
             self.shaders
                 .set_storage_texture_binding(self.shader, name, texture, format, 1),
@@ -206,15 +206,15 @@ impl StorageDispatch {
             buffer_store: &mut self.buffer_store,
             texture_store: &mut self.texture_store,
             runtime_textures: &mut self.runtime_textures,
-            render_textures: &mut self.render_textures,
+            runtime_render_textures: &mut self.runtime_render_textures,
             sampler_cache: &self.sampler_cache,
             pipeline_cache: &mut self.pipeline_cache,
         };
         execute_compute_dispatches(&mut queue, &mut self.shaders, &mut self.compute_buffers, &mut context)
     }
 
-    fn color_texture(&self, texture: Handle<crate::RenderTextureEntry>) -> Option<crate::GpuTextureId> {
-        crate::engine::RenderTextureState::of(self.render_textures.get(texture).unwrap()).color_texture
+    fn color_texture(&self, texture: Handle<crate::RuntimeRenderTextureEntry>) -> Option<crate::GpuTextureId> {
+        crate::engine::RuntimeRenderTextureState::of(self.runtime_render_textures.get(texture).unwrap()).color_texture
     }
 
     /// The layout entries the kernel's bind group was made from.
@@ -301,7 +301,7 @@ fn write_only_entry(binding: u32, format: acacia_rhi::TextureFormat) -> acacia_r
 fn storage_texture_binding_takes_only_a_storage_texture_name_of_a_live_shader() {
     let mut fixture = StorageDispatch::new(&[0, 1]);
     let texture = fixture
-        .render_textures
+        .runtime_render_textures
         .create(4, 4, crate::TextureFormat::Rgba16Float)
         .unwrap();
     let shader = fixture.shader;
@@ -386,7 +386,7 @@ fn direct_dispatch_refuses_a_render_texture_handle_that_names_nothing() {
     assert_image_error(fixture.dispatch(), invalid);
 
     fixture.bind("image", crate::TextureFormat::Rgba16Float);
-    fixture.render_textures = RenderTextureRegistry::new();
+    fixture.runtime_render_textures = RuntimeRenderTextureRegistry::new();
     assert_image_error(fixture.dispatch(), invalid);
     assert!(fixture.dispatched_groups().is_empty());
 }
@@ -395,7 +395,7 @@ fn direct_dispatch_refuses_a_render_texture_handle_that_names_nothing() {
 fn direct_dispatch_refuses_a_render_texture_of_another_format() {
     let mut fixture = StorageDispatch::new(&[0]);
     let texture = fixture
-        .render_textures
+        .runtime_render_textures
         .create(4, 4, crate::TextureFormat::Rgba32Float)
         .unwrap();
     assert_eq!(
@@ -423,7 +423,8 @@ fn direct_dispatch_refuses_a_render_texture_of_another_format() {
 fn direct_dispatch_refuses_a_multisampled_render_texture() {
     let mut fixture = StorageDispatch::new(&[0]);
     let texture = fixture.bind("image", crate::TextureFormat::Rgba16Float);
-    crate::engine::RenderTextureState::of_mut(fixture.render_textures.get_mut(texture).unwrap()).sample_count = 4;
+    let entry = fixture.runtime_render_textures.get_mut(texture).unwrap();
+    crate::engine::RuntimeRenderTextureState::of_mut(entry).sample_count = 4;
     assert_image_error(fixture.dispatch(), multisampled);
     assert_eq!(fixture.color_texture(texture), None);
 }
@@ -456,7 +457,7 @@ impl StorageDispatch {
     fn record_in_graph(
         &mut self,
         writes: &[(&str, acacia_rhi::TextureFormat)],
-        render_textures: bool,
+        runtime_render_textures: bool,
     ) -> Result<(), ComputeDispatchError> {
         let ids: Vec<_> = writes
             .iter()
@@ -492,7 +493,7 @@ impl StorageDispatch {
                 &self.buffer_store,
                 &self.texture_store,
                 None,
-                render_textures.then_some(&self.render_textures),
+                runtime_render_textures.then_some(&self.runtime_render_textures),
                 self.shader,
                 "main",
                 [2, 3, 1],
@@ -540,7 +541,7 @@ fn graph_dispatch_binds_the_script_render_texture_where_no_write_has_the_name() 
     assert_image_error(fixture.record_in_graph(&writes, false), invalid);
 
     let target = fixture
-        .render_textures
+        .runtime_render_textures
         .ensure_gpu_target(image, &fixture.gpu, &mut fixture.texture_store)
         .unwrap();
     assert_eq!(target.format, acacia_rhi::TextureFormat::Rgba16Float);
@@ -553,21 +554,21 @@ fn graph_dispatch_binds_the_script_render_texture_where_no_write_has_the_name() 
 fn graph_dispatch_refuses_a_script_render_texture_it_cannot_store_to() {
     let mut fixture = StorageDispatch::new(&[0]);
     let texture = fixture
-        .render_textures
+        .runtime_render_textures
         .create(4, 4, crate::TextureFormat::Rgba32Float)
         .unwrap();
     fixture
         .shaders
         .apply_set_storage_texture(fixture.shader, "image", texture);
     fixture
-        .render_textures
+        .runtime_render_textures
         .ensure_gpu_target(texture, &fixture.gpu, &mut fixture.texture_store)
         .unwrap();
     assert_image_error(fixture.record_in_graph(&[], true), rgba32_for_rgba16);
 
     let multisampled_texture = fixture.bind("image", crate::TextureFormat::Rgba16Float);
-    crate::engine::RenderTextureState::of_mut(fixture.render_textures.get_mut(multisampled_texture).unwrap())
-        .sample_count = 4;
+    let entry = fixture.runtime_render_textures.get_mut(multisampled_texture).unwrap();
+    crate::engine::RuntimeRenderTextureState::of_mut(entry).sample_count = 4;
     assert_image_error(fixture.record_in_graph(&[], true), multisampled);
 
     let unbound = StorageDispatch::new(&[0]).record_in_graph(&[], true);
@@ -578,19 +579,19 @@ fn graph_dispatch_refuses_a_script_render_texture_it_cannot_store_to() {
 fn compute_storage_writes_bump_render_texture_revision_on_direct_and_graph_dispatch() {
     let mut direct = StorageDispatch::new(&[0]);
     let direct_tex = direct.bind("image", crate::TextureFormat::Rgba16Float);
-    let before_direct = direct.render_textures.revision(direct_tex).unwrap();
+    let before_direct = direct.runtime_render_textures.revision(direct_tex).unwrap();
     direct.dispatch().unwrap();
-    let after_direct = direct.render_textures.revision(direct_tex).unwrap();
+    let after_direct = direct.runtime_render_textures.revision(direct_tex).unwrap();
     assert_eq!(after_direct, before_direct + 1);
 
     let mut graph = StorageDispatch::new(&[0]);
     let graph_tex = graph.bind("image", crate::TextureFormat::Rgba16Float);
     graph
-        .render_textures
+        .runtime_render_textures
         .ensure_gpu_target(graph_tex, &graph.gpu, &mut graph.texture_store)
         .unwrap();
-    let before_graph = graph.render_textures.revision(graph_tex).unwrap();
+    let before_graph = graph.runtime_render_textures.revision(graph_tex).unwrap();
     graph.record_in_graph(&[], true).unwrap();
-    let after_graph = graph.render_textures.revision(graph_tex).unwrap();
+    let after_graph = graph.runtime_render_textures.revision(graph_tex).unwrap();
     assert_eq!(after_graph, before_graph + 1);
 }

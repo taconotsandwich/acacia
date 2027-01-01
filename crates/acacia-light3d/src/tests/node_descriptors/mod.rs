@@ -282,8 +282,8 @@ fn node_asset_reference_collector_discovers_asset_and_render_asset_cookies_and_i
     };
 
     let with_asset = crate::SpotLight3D {
-        cookie: texture_ref_from_parts(TextureRefParts::Asset(asset_cookie)),
-        ies_profile: texture_ref_from_parts(TextureRefParts::Asset(ies_asset)),
+        cookie: texture_ref_from_parts(TextureRefParts::Texture(asset_cookie)),
+        ies_profile: texture_ref_from_parts(TextureRefParts::Texture(ies_asset)),
         ..Default::default()
     };
     let refs = collect(&with_asset);
@@ -291,14 +291,14 @@ fn node_asset_reference_collector_discovers_asset_and_render_asset_cookies_and_i
     assert!(refs.contains(&ies_asset), "missing IES profile: {refs:?}");
 
     let with_render_asset = crate::SpotLight3D {
-        cookie: texture_ref_from_parts(TextureRefParts::RenderAsset(render_cookie)),
+        cookie: texture_ref_from_parts(TextureRefParts::RenderTexture(render_cookie)),
         ies_profile: acacia_core::TextureRef::nil(),
         ..Default::default()
     };
     assert_eq!(collect(&with_render_asset), vec![render_cookie]);
 
     let with_none_and_runtime = crate::SpotLight3D {
-        cookie: texture_ref_from_parts(TextureRefParts::Runtime(7)),
+        cookie: texture_ref_from_parts(TextureRefParts::RuntimeTexture(7)),
         ies_profile: acacia_core::TextureRef::nil(),
         ..Default::default()
     };

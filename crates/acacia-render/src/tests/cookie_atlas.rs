@@ -1,7 +1,7 @@
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{AssetId, TextureRef};
 use acacia_ecs::World;
-use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
+use acacia_gpu::{RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
 use acacia_loader::AssetServer;
 use acacia_rhi::GraphicsLimits;
 
@@ -18,7 +18,7 @@ fn key(id: u128) -> CookieKey {
         &hex[20..32]
     );
     let asset: AssetId = formatted.parse().unwrap();
-    CookieKey::Cookie(texture_ref_from_parts(TextureRefParts::Asset(asset)))
+    CookieKey::Cookie(texture_ref_from_parts(TextureRefParts::Texture(asset)))
 }
 
 #[test]
@@ -95,13 +95,13 @@ fn runtime_and_render_texture_change_stamps_bump_only_on_write() {
     let rt_handle = runtime_reg
         .create(4, 4, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
         .unwrap();
-    let mut render_reg = RenderTextureRegistry::new();
+    let mut render_reg = RuntimeRenderTextureRegistry::new();
     let render_handle = render_reg.create(4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
     world.insert_resource(runtime_reg);
     world.insert_resource(render_reg);
 
-    let runtime_ref = texture_ref_from_parts(TextureRefParts::Runtime(rt_handle.value()));
-    let render_ref = texture_ref_from_parts(TextureRefParts::Render(render_handle.value()));
+    let runtime_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(rt_handle.value()));
+    let render_ref = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(render_handle.value()));
 
     let mut packer = CookieAtlasPacker::new(256, 128);
     packer.begin_frame();
@@ -127,7 +127,7 @@ fn runtime_and_render_texture_change_stamps_bump_only_on_write() {
     );
     assert!(
         world
-            .resource_mut::<RenderTextureRegistry>()
+            .resource_mut::<RuntimeRenderTextureRegistry>()
             .mark_written(render_handle)
     );
 
@@ -155,7 +155,7 @@ fn loading_asset_returns_not_ready_without_allocating_atlas_space() {
     let mut world = World::new();
     world.insert_resource(AssetServer::new());
     let id = AssetId::new();
-    let tex_ref = texture_ref_from_parts(TextureRefParts::Asset(id));
+    let tex_ref = texture_ref_from_parts(TextureRefParts::Texture(id));
 
     let mut atlas = CookieAtlas::with_limits(128, 64);
     atlas.begin_frame();
@@ -284,13 +284,13 @@ fn unsupported_cookie_copy_does_not_register_slot_or_report_unchanged() {
         crate::timestamp_test_support::Fixture::with_resources();
     let mut world = World::new();
     world.insert_resource(gpu);
-    let mut render_reg = RenderTextureRegistry::new();
+    let mut render_reg = RuntimeRenderTextureRegistry::new();
     // Without FilterGpu in the world, CookieAtlas uses the CPU fallback which
     // rejects RenderTextures (no CPU pixels) as Unsupported.
     let rt_handle = render_reg.create(8, 8, TextureFormat::Rgba8UnormSrgb).unwrap();
     world.insert_resource(render_reg);
 
-    let tex_ref = texture_ref_from_parts(TextureRefParts::Render(rt_handle.value()));
+    let tex_ref = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(rt_handle.value()));
     let mut atlas = CookieAtlas::with_limits(128, 64);
 
     atlas.begin_frame();
@@ -322,7 +322,7 @@ fn clear_and_idle_eviction_release_gpu_atlas_when_empty() {
         .unwrap();
     world.insert_resource(runtime_reg);
 
-    let tex_ref = texture_ref_from_parts(TextureRefParts::Runtime(rt_handle.value()));
+    let tex_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(rt_handle.value()));
     let mut atlas = CookieAtlas::with_limits(128, 64);
 
     atlas.begin_frame();

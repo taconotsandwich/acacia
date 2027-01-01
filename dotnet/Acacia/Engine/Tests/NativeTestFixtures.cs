@@ -352,13 +352,13 @@ internal static partial class NativeTestFixtures
     internal static partial byte acacia_test_compute_readback_step(ulong handle, byte unrendered);
 
     /// <summary>
-    /// Allocate the GPU target of <paramref name="render_texture_handle"/> if needed and upload
+    /// Allocate the GPU target of <paramref name="runtime_render_texture_handle"/> if needed and upload
     /// tightly packed pixel bytes into it.
     /// </summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial StatusCode acacia_test_compute_readback_fill_texture(
-        ulong render_texture_handle,
+        ulong runtime_render_texture_handle,
         nint pixels,
         int len
     );

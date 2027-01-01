@@ -39,7 +39,7 @@ fn texture_camera_target(
 
 #[test]
 fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
-    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+    use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
 
     let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
@@ -82,7 +82,7 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
         scale_factor: 2.0,
         ..WindowState::default()
     });
-    let mut registry = RenderTextureRegistry::new();
+    let mut registry = RuntimeRenderTextureRegistry::new();
     let texture = registry
         .create(256, 128, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture with area is created");
@@ -128,7 +128,7 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
     );
 
     // With the texture gone the canvas is drawn nowhere.
-    assert!(world.resource_mut::<RenderTextureRegistry>().destroy(texture));
+    assert!(world.resource_mut::<RuntimeRenderTextureRegistry>().destroy(texture));
     ui_layout_system(&mut world);
     ui_paint_system(&mut world);
     assert_eq!(drawn(&world), vec![([128.0, 128.0], None)]);

@@ -120,21 +120,23 @@ fn resolve_pending_imports(
     let mut pending_buffers = Vec::new();
     for (index, resource) in graph.resources.iter().enumerate() {
         match resource.desc {
-            VirtualResourceDesc::PendingRenderTexture { handle_bits } => pending_textures.push((index, handle_bits)),
+            VirtualResourceDesc::PendingRuntimeRenderTexture { handle_bits } => {
+                pending_textures.push((index, handle_bits))
+            }
             VirtualResourceDesc::PendingComputeBuffer { handle_bits } => pending_buffers.push((index, handle_bits)),
             _ => {}
         }
     }
 
     if !pending_textures.is_empty() {
-        let Some(mut registry) = world.remove_resource::<RenderTextureRegistry>() else {
+        let Some(mut registry) = world.remove_resource::<RuntimeRenderTextureRegistry>() else {
             return Err(crate::RenderGraphError::InvalidHandle);
         };
         let mut resolved = Vec::with_capacity(pending_textures.len());
         let mut error = None;
         let mut written_handles = Vec::new();
         for (index, handle_bits) in pending_textures {
-            let Some(handle) = acacia_rhi::Handle::<RenderTextureEntry>::from_bits(handle_bits) else {
+            let Some(handle) = acacia_rhi::Handle::<RuntimeRenderTextureEntry>::from_bits(handle_bits) else {
                 error = Some(crate::RenderGraphError::InvalidHandle);
                 break;
             };

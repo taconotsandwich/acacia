@@ -78,15 +78,15 @@ pub enum RuntimeRenderTextureError {
     InvalidSampleCount { sample_count: u32 },
 }
 
-impl From<acacia_gpu::RenderTextureError> for RuntimeRenderTextureError {
-    fn from(error: acacia_gpu::RenderTextureError) -> Self {
+impl From<acacia_gpu::RuntimeRenderTextureError> for RuntimeRenderTextureError {
+    fn from(error: acacia_gpu::RuntimeRenderTextureError) -> Self {
         match error {
-            acacia_gpu::RenderTextureError::ZeroSize { width, height } => Self::ZeroSize { width, height },
-            acacia_gpu::RenderTextureError::UnsupportedFormat { format } => Self::UnsupportedFormat { format },
-            acacia_gpu::RenderTextureError::SideOverLimit { width, height, limit } => {
+            acacia_gpu::RuntimeRenderTextureError::ZeroSize { width, height } => Self::ZeroSize { width, height },
+            acacia_gpu::RuntimeRenderTextureError::UnsupportedFormat { format } => Self::UnsupportedFormat { format },
+            acacia_gpu::RuntimeRenderTextureError::SideOverLimit { width, height, limit } => {
                 Self::SideOverLimit { width, height, limit }
             }
-            acacia_gpu::RenderTextureError::InvalidSampleCount { sample_count } => {
+            acacia_gpu::RuntimeRenderTextureError::InvalidSampleCount { sample_count } => {
                 Self::InvalidSampleCount { sample_count }
             }
         }

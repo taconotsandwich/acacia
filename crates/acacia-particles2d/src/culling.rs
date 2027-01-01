@@ -18,15 +18,15 @@ impl CameraView2D {
         screen: Option<&ScreenSize>,
         settings: Render2DSettings,
         asset_targets: Option<&AssetTargets>,
-        targets: Option<&acacia_gpu::RenderTextureRegistry>,
+        targets: Option<&acacia_gpu::RuntimeRenderTextureRegistry>,
     ) -> Option<Self> {
         let views: Vec<_> = cameras
             .into_iter()
             .filter_map(|(_, camera, transform)| {
                 let target = match resolve_camera_target_from(camera.target_texture(), asset_targets, targets) {
                     CameraTargetTexture::Frame => screen.copied(),
-                    CameraTargetTexture::RenderTexture(bits) => {
-                        acacia_rhi::Handle::<acacia_gpu::RenderTextureEntry>::from_bits(bits)
+                    CameraTargetTexture::RuntimeRenderTexture(bits) => {
+                        acacia_rhi::Handle::<acacia_gpu::RuntimeRenderTextureEntry>::from_bits(bits)
                             .and_then(|handle| targets.and_then(|targets| targets.get(handle)))
                             .map(|target| ScreenSize::new(target.width, target.height))
                     }

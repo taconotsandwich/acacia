@@ -27,10 +27,10 @@ fn editor_image(image: UIImage) -> EditorElementImage {
         UIImageParts::Sprite(id) => EditorElementImage::Sprite { id },
         UIImageParts::Texture(texture) => match texture_ref_parts(texture) {
             TextureRefParts::Nil => EditorElementImage::Nil,
-            TextureRefParts::Asset(id) => EditorElementImage::Asset { id },
-            TextureRefParts::RenderAsset(id) => EditorElementImage::RenderAsset { id },
-            TextureRefParts::Runtime(handle) => EditorElementImage::Runtime { handle },
-            TextureRefParts::Render(handle) => EditorElementImage::Render { handle },
+            TextureRefParts::Texture(id) => EditorElementImage::Asset { id },
+            TextureRefParts::RenderTexture(id) => EditorElementImage::RenderAsset { id },
+            TextureRefParts::RuntimeTexture(handle) => EditorElementImage::Runtime { handle },
+            TextureRefParts::RuntimeRenderTexture(handle) => EditorElementImage::Render { handle },
         },
     }
 }

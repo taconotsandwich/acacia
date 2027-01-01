@@ -56,7 +56,7 @@ pub(crate) fn resolve_script_window_icons(world: &mut World) {
                     .iter()
                     .filter_map(|(&window_id, (held_id, _))| {
                         let current = match texture_ref_parts(icons.texture(window_id)) {
-                            TextureRefParts::Asset(id) => Some(id),
+                            TextureRefParts::Texture(id) => Some(id),
                             _ => None,
                         };
                         (current != Some(*held_id)).then_some(window_id)
@@ -91,7 +91,7 @@ pub(crate) fn resolve_script_window_icons(world: &mut World) {
             continue;
         }
 
-        if let TextureRefParts::Asset(id) = texture_ref_parts(texture) {
+        if let TextureRefParts::Texture(id) = texture_ref_parts(texture) {
             hold_asset(world, window_id, id);
         }
 

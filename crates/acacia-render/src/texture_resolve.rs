@@ -7,8 +7,8 @@ use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{Asset, AssetId, AssetState, TextureColorSpace, TextureRef};
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry,
-    TextureFormat, TextureStore,
+    GpuDevice, GpuTextureId, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, RuntimeTextureEntry,
+    RuntimeTextureRegistry, TextureFormat, TextureStore,
 };
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::{AssetServer, Handle as AssetHandle};
@@ -73,7 +73,7 @@ pub enum TextureResolveError {
 ///   again, so a consumer keeps the result for as long as it holds the ref.
 /// - A render texture asset resolves to the one registry render texture
 ///   its id draws into, a runtime texture to its [`RuntimeTextureRegistry`]
-///   entry, and a render texture to its [`RenderTextureRegistry`] entry. Those
+///   entry, and a render texture to its [`RuntimeRenderTextureRegistry`] entry. Those
 ///   textures belong to their registry, and the caller never destroys them.
 ///   `color_space` is for imported assets only: a runtime or render texture's
 ///   format already says how it samples.
@@ -86,19 +86,19 @@ pub fn resolve_sampled(
 ) -> Result<GpuTextureId, TextureResolveError> {
     match texture_ref_parts(texture) {
         TextureRefParts::Nil => Err(TextureResolveError::Nil),
-        TextureRefParts::Asset(id) => {
+        TextureRefParts::Texture(id) => {
             let image = loaded_image(world, id)?;
             with_gpu(world, |_, gpu, textures| {
                 upload_image_texture(gpu, textures, &image, color_space, "sampled_texture")
                     .ok_or(TextureResolveError::UnsampleableImage(id))
             })
         }
-        TextureRefParts::RenderAsset(id) => {
+        TextureRefParts::RenderTexture(id) => {
             let bits = render_asset_target(world, id)?;
             render_texture(world, texture, bits)
         }
-        TextureRefParts::Runtime(bits) => runtime_texture(world, texture, bits),
-        TextureRefParts::Render(bits) => render_texture(world, texture, bits),
+        TextureRefParts::RuntimeTexture(bits) => runtime_texture(world, texture, bits),
+        TextureRefParts::RuntimeRenderTexture(bits) => render_texture(world, texture, bits),
     }
 }
 
@@ -117,9 +117,11 @@ pub fn resolve_rgba8_pixels(
 ) -> Result<ResolvedTexturePixels, TextureResolveError> {
     match texture_ref_parts(texture) {
         TextureRefParts::Nil => Err(TextureResolveError::Nil),
-        TextureRefParts::RenderAsset(_) | TextureRefParts::Render(_) => Err(TextureResolveError::NoCpuPixels(texture)),
-        TextureRefParts::Asset(id) => asset_rgba8_pixels(world, texture, id, max_side),
-        TextureRefParts::Runtime(bits) => runtime_rgba8_pixels(world, texture, bits, max_side),
+        TextureRefParts::RenderTexture(_) | TextureRefParts::RuntimeRenderTexture(_) => {
+            Err(TextureResolveError::NoCpuPixels(texture))
+        }
+        TextureRefParts::Texture(id) => asset_rgba8_pixels(world, texture, id, max_side),
+        TextureRefParts::RuntimeTexture(bits) => runtime_rgba8_pixels(world, texture, bits, max_side),
     }
 }
 
@@ -250,8 +252,8 @@ fn render_asset_target(world: &mut World, id: AssetId) -> Result<u64, TextureRes
             });
         }
     }
-    if world.get_resource::<RenderTextureRegistry>().is_none() {
-        return Err(TextureResolveError::MissingResource("RenderTextureRegistry"));
+    if world.get_resource::<RuntimeRenderTextureRegistry>().is_none() {
+        return Err(TextureResolveError::MissingResource("RuntimeRenderTextureRegistry"));
     }
     resolve_target(world, id).ok_or(TextureResolveError::InvalidRenderTextureAsset(id))
 }
@@ -272,11 +274,12 @@ fn runtime_texture(world: &mut World, texture: TextureRef, bits: u64) -> Result<
 }
 
 fn render_texture(world: &mut World, texture: TextureRef, bits: u64) -> Result<GpuTextureId, TextureResolveError> {
-    let handle = Handle::<RenderTextureEntry>::from_bits(bits).ok_or(TextureResolveError::StaleHandle(texture))?;
+    let handle =
+        Handle::<RuntimeRenderTextureEntry>::from_bits(bits).ok_or(TextureResolveError::StaleHandle(texture))?;
     with_gpu(world, |world, gpu, textures| {
         let mut registry = world
-            .get_resource_mut::<RenderTextureRegistry>()
-            .ok_or(TextureResolveError::MissingResource("RenderTextureRegistry"))?;
+            .get_resource_mut::<RuntimeRenderTextureRegistry>()
+            .ok_or(TextureResolveError::MissingResource("RuntimeRenderTextureRegistry"))?;
         if registry.get(handle).is_none() {
             return Err(TextureResolveError::StaleHandle(texture));
         }

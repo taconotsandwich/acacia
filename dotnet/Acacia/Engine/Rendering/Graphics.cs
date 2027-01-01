@@ -201,7 +201,7 @@ public static class Graphics
             throw new ArgumentException("Blit source texture reference cannot be empty.", nameof(source));
         FfiTextureRef rawSource = source.ToFfi();
         ulong destHandle = dest.Handle;
-        if (source.Kind == TextureKind.Render && rawSource.Handle == destHandle)
+        if (source.Kind == TextureKind.RuntimeRenderTexture && rawSource.Handle == destHandle)
             throw new ArgumentException(
                 "Blit source and destination cannot be the same RuntimeRenderTexture.",
                 nameof(source)

@@ -56,7 +56,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
             .with_debug_readback()
             .create(&gpu, &mut app.world.resource_mut::<TextureStore>());
             app.add_resource(window);
-            let mut targets = acacia_gpu::RenderTextureRegistry::new();
+            let mut targets = acacia_gpu::RuntimeRenderTextureRegistry::new();
             let target = targets
                 .create_with_gpu(
                     SIZE,
@@ -66,11 +66,13 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
                     &mut app.world.resource_mut::<TextureStore>(),
                 )
                 .unwrap();
-            output = acacia_gpu::engine::RenderTextureState::of(targets.get(target).unwrap())
+            output = acacia_gpu::engine::RuntimeRenderTextureState::of(targets.get(target).unwrap())
                 .color_texture
                 .unwrap();
             app.add_resource(targets);
-            acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(target.value()))
+            acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeRenderTexture(
+                target.value(),
+            ))
         } else {
             acacia_core::TextureRef::nil()
         };

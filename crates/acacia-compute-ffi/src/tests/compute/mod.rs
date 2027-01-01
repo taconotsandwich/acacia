@@ -219,7 +219,7 @@ fn readback_ffi_rejects_invalid_arguments() {
 #[test]
 fn readback_request_texture_validates_arguments_and_requires_gpu_resources() {
     use acacia_gpu::TextureFormat;
-    use acacia_gpu::render_texture::RenderTextureRegistry;
+    use acacia_gpu::runtime_render_texture::RuntimeRenderTextureRegistry;
 
     let mut world = setup_world();
     let _lock = WORLD_PTR_LOCK.lock().unwrap();
@@ -237,14 +237,14 @@ fn readback_request_texture_validates_arguments_and_requires_gpu_resources() {
         );
         assert_eq!(peek_last_error(), "out_byte_length: null pointer");
 
-        // Missing RenderTextureRegistry yields InternalError.
+        // Missing RuntimeRenderTextureRegistry yields InternalError.
         assert_eq!(
             acacia_readback_request_texture(123, Out::from(&mut handle), Out::from(&mut byte_len)),
             StatusCode::InternalError
         );
 
         let rt_handle = scope.with_mut(|world| {
-            let mut reg = RenderTextureRegistry::new();
+            let mut reg = RuntimeRenderTextureRegistry::new();
             let h = reg.create(4, 2, TextureFormat::Rgba8UnormSrgb).unwrap();
             world.insert_resource(reg);
             h.value()
@@ -267,9 +267,9 @@ fn readback_request_texture_validates_arguments_and_requires_gpu_resources() {
         // Multisampled RuntimeRenderTexture is rejected with InvalidArgument.
         scope.with_mut(|world| {
             let h = acacia_rhi::Handle::from_bits(rt_handle).unwrap();
-            let mut render_texture_registry = world.resource_mut::<RenderTextureRegistry>();
-            let rt = render_texture_registry.get_mut(h).unwrap();
-            acacia_gpu::engine::RenderTextureState::of_mut(rt).sample_count = 4;
+            let mut runtime_render_texture_registry = world.resource_mut::<RuntimeRenderTextureRegistry>();
+            let rt = runtime_render_texture_registry.get_mut(h).unwrap();
+            acacia_gpu::engine::RuntimeRenderTextureState::of_mut(rt).sample_count = 4;
         });
         assert_eq!(
             acacia_readback_request_texture(rt_handle, Out::from(&mut handle), Out::from(&mut byte_len)),
@@ -315,7 +315,7 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
         ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage, ComputeStorageTextureLayout,
         ComputeTextureLayout,
     };
-    use acacia_gpu::render_texture::RenderTextureRegistry;
+    use acacia_gpu::runtime_render_texture::RuntimeRenderTextureRegistry;
     use acacia_rhi::{
         ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
         TextureSampleClass,
@@ -324,13 +324,17 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
 
     let mut world = setup_world();
     world.insert_resource(ComputeDispatchQueue::new());
-    let mut render_textures = RenderTextureRegistry::new();
-    let rt_rgba16 = render_textures.create(4, 4, TextureFormat::Rgba16Float).unwrap();
-    let rt_rgba32 = render_textures.create(4, 4, TextureFormat::Rgba32Float).unwrap();
-    let rt_msaa = render_textures
+    let mut runtime_render_textures = RuntimeRenderTextureRegistry::new();
+    let rt_rgba16 = runtime_render_textures
+        .create(4, 4, TextureFormat::Rgba16Float)
+        .unwrap();
+    let rt_rgba32 = runtime_render_textures
+        .create(4, 4, TextureFormat::Rgba32Float)
+        .unwrap();
+    let rt_msaa = runtime_render_textures
         .create_checked(4, 4, TextureFormat::Rgba16Float, 4)
         .unwrap();
-    world.insert_resource(render_textures);
+    world.insert_resource(runtime_render_textures);
 
     let shader_pkg = {
         let shader = ShaderArtifactPackage::new(
@@ -425,7 +429,7 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
         assert_eq!(status, StatusCode::InvalidArgument);
 
         // Bind a valid TextureRef (runtime and asset kinds).
-        let runtime_ref = texture_ref_from_parts(TextureRefParts::Runtime(17));
+        let runtime_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(17));
         let runtime_ffi = FfiTextureRef::from(runtime_ref);
         // SAFETY: `source` and `runtime_ffi` are valid.
         let status = unsafe {
@@ -438,7 +442,7 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
         };
         assert_eq!(status, StatusCode::Ok);
 
-        let asset_ref = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+        let asset_ref = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
         let asset_ffi = FfiTextureRef::from(asset_ref);
         // SAFETY: `source` and `asset_ffi` are valid.
         let status = unsafe {

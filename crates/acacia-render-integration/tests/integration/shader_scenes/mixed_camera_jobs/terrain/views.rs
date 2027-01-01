@@ -31,8 +31,8 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
         transform.rotation(),
         transform.scale(),
     );
-    let mut render_textures = RenderTextureRegistry::new();
-    let render_texture = render_textures
+    let mut runtime_render_textures = RuntimeRenderTextureRegistry::new();
+    let render_texture = runtime_render_textures
         .create_with_gpu(
             SIZE,
             SIZE,
@@ -41,13 +41,14 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
             &mut app.world.resource_mut::<TextureStore>(),
         )
         .expect("secondary terrain target");
-    let texture = acacia_gpu::engine::RenderTextureState::of(render_textures.get(render_texture).unwrap())
-        .color_texture
-        .unwrap();
-    app.world.insert_resource(render_textures);
+    let texture =
+        acacia_gpu::engine::RuntimeRenderTextureState::of(runtime_render_textures.get(render_texture).unwrap())
+            .color_texture
+            .unwrap();
+    app.world.insert_resource(runtime_render_textures);
     camera
         .set_target_texture(acacia_core::engine::texture_ref_from_parts(
-            acacia_core::engine::TextureRefParts::Render(render_texture.value()),
+            acacia_core::engine::TextureRefParts::RuntimeRenderTexture(render_texture.value()),
         ))
         .unwrap();
     let secondary = app.world.spawn();

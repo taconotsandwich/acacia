@@ -197,10 +197,10 @@ fn a_shape_the_pointer_cannot_take_is_refused() {
 #[test]
 fn check_set_cursor_refuses_non_finite_hotspot_software_mode_render_kinds_and_unsupported_pointer() {
     let caps = every_pointer_capability();
-    let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
-    let runtime = texture_ref_from_parts(TextureRefParts::Runtime(1 << 32));
-    let render = texture_ref_from_parts(TextureRefParts::Render(1 << 32));
-    let render_asset = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
+    let asset = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
+    let runtime = texture_ref_from_parts(TextureRefParts::RuntimeTexture(1 << 32));
+    let render = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(1 << 32));
+    let render_asset = texture_ref_from_parts(TextureRefParts::RenderTexture(AssetId::new()));
 
     for bad_hotspot in [
         [f32::NAN, 0.0],
@@ -226,11 +226,11 @@ fn check_set_cursor_refuses_non_finite_hotspot_software_mode_render_kinds_and_un
 
     assert_eq!(
         check_set_cursor(caps, true, render, [0.0, 0.0], CursorMode::Auto),
-        Err(CursorError::NoCpuPixels(TextureKind::Render))
+        Err(CursorError::NoCpuPixels(TextureKind::RuntimeRenderTexture))
     );
     assert_eq!(
         check_set_cursor(caps, true, render_asset, [0.0, 0.0], CursorMode::Auto),
-        Err(CursorError::NoCpuPixels(TextureKind::RenderAsset))
+        Err(CursorError::NoCpuPixels(TextureKind::RenderTexture))
     );
 
     let no_images = PointerCapabilities::default();
@@ -267,7 +267,7 @@ fn check_set_cursor_refuses_non_finite_hotspot_software_mode_render_kinds_and_un
 #[test]
 fn apply_set_cursor_nil_clears_at_once_and_last_call_wins_with_shape() {
     let caps = every_pointer_capability();
-    let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+    let asset = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
     let mut input = Input::new();
     let mut cursor = CursorState::new();
 

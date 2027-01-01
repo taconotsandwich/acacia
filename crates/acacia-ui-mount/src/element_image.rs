@@ -31,8 +31,8 @@ use acacia_core::{AssetId, AssetRef, AssetState, Entity, TextureColorSpace, Text
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture as GpuTexture};
 use acacia_gpu::{
-    GpuDevice, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry, TextureConsumer,
-    TextureExchangeDescriptor, TextureProducer, TextureStore, texture_exchange,
+    GpuDevice, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry,
+    TextureConsumer, TextureExchangeDescriptor, TextureProducer, TextureStore, texture_exchange,
 };
 use acacia_image::Texture;
 use acacia_render::render_texture_asset::RenderTexture;
@@ -103,7 +103,7 @@ impl UIImage {
     fn catalog_id(self) -> Option<AssetId> {
         match self {
             Self::Texture(texture) => match texture_ref_parts(texture) {
-                TextureRefParts::Asset(id) => Some(id),
+                TextureRefParts::Texture(id) => Some(id),
                 _ => None,
             },
             #[cfg(feature = "rendering2d")]
@@ -651,19 +651,23 @@ fn release_departed(shown: Option<Shown>, sources: &mut UIDynamicImageSources) {
 
 /// Whether the runtime or render texture `image` names is still registered.
 /// Every other image is live: an asset may load later.
-fn is_live(image: UIImage, targets: Option<&RenderTextureRegistry>, textures: Option<&RuntimeTextureRegistry>) -> bool {
+fn is_live(
+    image: UIImage,
+    targets: Option<&RuntimeRenderTextureRegistry>,
+    textures: Option<&RuntimeTextureRegistry>,
+) -> bool {
     let Some(texture) = image.texture() else {
         return true;
     };
     match texture_ref_parts(texture) {
-        TextureRefParts::Runtime(bits) => textures.is_some_and(|textures| {
+        TextureRefParts::RuntimeTexture(bits) => textures.is_some_and(|textures| {
             textures
                 .get(Handle::<RuntimeTextureEntry>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                 .is_some()
         }),
-        TextureRefParts::Render(bits) => targets.is_some_and(|targets| {
+        TextureRefParts::RuntimeRenderTexture(bits) => targets.is_some_and(|targets| {
             targets
-                .get(Handle::<RenderTextureEntry>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
+                .get(Handle::<RuntimeRenderTextureEntry>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                 .is_some()
         }),
         _ => true,
@@ -702,7 +706,7 @@ pub fn ui_element_image_system(world: &mut World) {
     let mut to_clear: Vec<(Entity, Entity)> = Vec::new();
     {
         let resources = world.resources();
-        let targets = resources.borrow::<RenderTextureRegistry>();
+        let targets = resources.borrow::<RuntimeRenderTextureRegistry>();
         let textures = resources.borrow::<RuntimeTextureRegistry>();
         images.shown.retain(|&(canvas, element), shown| {
             let resolved = store

@@ -175,7 +175,7 @@ impl DescriptorFieldGroup for LightCookieField {
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
         let encoded = match texture_ref_parts(*value) {
-            TextureRefParts::Asset(id) => id.encode_field(),
+            TextureRefParts::Texture(id) => id.encode_field(),
             _ => String::new().encode_field(),
         };
         table.insert(field.to_string(), encoded);
@@ -189,7 +189,7 @@ impl DescriptorFieldGroup for LightCookieField {
         Ok(if id == AssetId::NIL {
             TextureRef::nil()
         } else {
-            texture_ref_from_parts(TextureRefParts::Asset(id))
+            texture_ref_from_parts(TextureRefParts::Texture(id))
         })
     }
 }

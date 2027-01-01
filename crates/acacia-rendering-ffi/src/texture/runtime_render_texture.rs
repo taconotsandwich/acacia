@@ -1,6 +1,6 @@
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_gpu::FinalizeOutcome;
-use acacia_gpu::render_texture::{RenderTextureEntry, RenderTextureRegistry};
+use acacia_gpu::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use acacia_rhi::{GraphicsLimits, Handle};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -34,7 +34,7 @@ pub extern "C" fn acacia_runtime_render_texture_create(
             let mut gpu_resources =
                 RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
             let world = &mut *gpu_resources.world;
-            let mut reg = world.resource_mut::<RenderTextureRegistry>();
+            let mut reg = world.resource_mut::<RuntimeRenderTextureRegistry>();
             let (created, limit) = if let (Some(gpu), Some(texture_store)) =
                 (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut())
             {
@@ -75,8 +75,8 @@ pub extern "C" fn acacia_runtime_render_texture_create(
 pub extern "C" fn acacia_runtime_render_texture_destroy(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         match with_world(|world| {
-            let reg = world.resource::<RenderTextureRegistry>();
-            let h: Handle<RenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let reg = world.resource::<RuntimeRenderTextureRegistry>();
+            let h: Handle<RuntimeRenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             if reg.get(h).is_some() {
                 reg.dropped_handles().push(h);
                 StatusCode::Ok
@@ -87,7 +87,7 @@ pub extern "C" fn acacia_runtime_render_texture_destroy(handle: u64) -> StatusCo
         }) {
             Some(status) => status,
             None => match Handle::from_bits(handle)
-                .map(RenderTextureRegistry::queue_finalized)
+                .map(RuntimeRenderTextureRegistry::queue_finalized)
                 .unwrap_or(FinalizeOutcome::Unknown)
             {
                 FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => StatusCode::Ok,
@@ -109,8 +109,8 @@ pub extern "C" fn acacia_runtime_render_texture_get_width(handle: u64, out: Out<
             return report("out", ArgError::Null { len: None });
         }
         match with_world(|world| {
-            let reg = world.resource::<RenderTextureRegistry>();
-            let h: Handle<RenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let reg = world.resource::<RuntimeRenderTextureRegistry>();
+            let h: Handle<RuntimeRenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get(h) {
                 Some(rt) => {
                     out.write(rt.width);
@@ -140,8 +140,8 @@ pub extern "C" fn acacia_runtime_render_texture_get_height(handle: u64, out: Out
             return report("out", ArgError::Null { len: None });
         }
         match with_world(|world| {
-            let reg = world.resource::<RenderTextureRegistry>();
-            let h: Handle<RenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let reg = world.resource::<RuntimeRenderTextureRegistry>();
+            let h: Handle<RuntimeRenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get(h) {
                 Some(rt) => {
                     out.write(rt.height);

@@ -19,7 +19,7 @@ fn new_returns_defaults() {
 #[test]
 fn set_custom_updates_fields_and_marks_dirty() {
     let mut state = CursorState::new();
-    let texture = texture_ref_from_parts(TextureRefParts::Runtime(42));
+    let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(42));
     state.set_custom(0, texture, 10.0, 20.0, CursorMode::ForceSoftware);
     assert_eq!(state.texture, texture);
     assert_eq!(state.hotspot, (10.0, 20.0));
@@ -39,7 +39,7 @@ fn set_custom_updates_fields_and_marks_dirty() {
 #[test]
 fn reset_restores_defaults_and_marks_dirty() {
     let mut state = CursorState::new();
-    let texture = texture_ref_from_parts(TextureRefParts::Runtime(42));
+    let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(42));
     state.set_custom(0, texture, 10.0, 20.0, CursorMode::ForceSoftware);
     state.dirty = false;
     state.reset();
@@ -56,7 +56,7 @@ fn finish_and_withdraw_picture_track_pending_resolution() {
     assert!(!state.has_picture_resolver());
     state.enable_picture_resolver();
     assert!(state.has_picture_resolver());
-    let texture = texture_ref_from_parts(TextureRefParts::Runtime(7));
+    let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(7));
     state.set_custom(3, texture, 2.0, 4.0, CursorMode::Auto);
     assert_eq!(
         state.pending_picture(),
@@ -104,7 +104,7 @@ fn set_custom_with_nil_texture_acts_as_reset_texture() {
     let mut state = CursorState::new();
     state.set_custom(
         0,
-        texture_ref_from_parts(TextureRefParts::Runtime(42)),
+        texture_ref_from_parts(TextureRefParts::RuntimeTexture(42)),
         10.0,
         20.0,
         CursorMode::Auto,

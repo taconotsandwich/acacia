@@ -12,7 +12,7 @@ fn headless_texture_release_drains_dropped_textures_and_preserves_idle_change_st
 
     fn check_changed(
         runtime: Res<'_, RuntimeTextureRegistry>,
-        render: Res<'_, RenderTextureRegistry>,
+        render: Res<'_, RuntimeRenderTextureRegistry>,
         mut out: ResMut<'_, Changed>,
     ) {
         out.0 = [runtime.is_changed(), render.is_changed()];
@@ -20,7 +20,7 @@ fn headless_texture_release_drains_dropped_textures_and_preserves_idle_change_st
 
     let mut app = App::new();
     app.add_resource(RuntimeTextureRegistry::new());
-    app.add_resource(RenderTextureRegistry::new());
+    app.add_resource(RuntimeRenderTextureRegistry::new());
     app.schedule
         .add_frame_end_system_to_set("TextureRelease", drain_dropped_textures_system);
     app.world.insert_resource(Changed([false; 2]));
@@ -33,7 +33,7 @@ fn headless_texture_release_drains_dropped_textures_and_preserves_idle_change_st
         let rt = runtime.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap();
         let target = app
             .world
-            .resource_mut::<RenderTextureRegistry>()
+            .resource_mut::<RuntimeRenderTextureRegistry>()
             .create(4, 4, TextureFormat::Rgba8UnormSrgb)
             .unwrap();
         (rt, target)
@@ -46,7 +46,12 @@ fn headless_texture_release_drains_dropped_textures_and_preserves_idle_change_st
     reader.run(&mut app.world);
     assert_eq!(app.world.resource::<Changed>().0, [false, false]);
     assert!(app.world.resource::<RuntimeTextureRegistry>().get(rt).is_some());
-    assert!(app.world.resource::<RenderTextureRegistry>().get(target).is_some());
+    assert!(
+        app.world
+            .resource::<RuntimeRenderTextureRegistry>()
+            .get(target)
+            .is_some()
+    );
 
     // Finalizer-queued handles drain cleanly without a TextureStore.
     assert_eq!(
@@ -54,12 +59,17 @@ fn headless_texture_release_drains_dropped_textures_and_preserves_idle_change_st
         crate::FinalizeOutcome::Queued
     );
     assert_eq!(
-        RenderTextureRegistry::queue_finalized(target),
+        RuntimeRenderTextureRegistry::queue_finalized(target),
         crate::FinalizeOutcome::Queued
     );
     app.update();
     assert!(app.world.resource::<RuntimeTextureRegistry>().get(rt).is_none());
-    assert!(app.world.resource::<RenderTextureRegistry>().get(target).is_none());
+    assert!(
+        app.world
+            .resource::<RuntimeRenderTextureRegistry>()
+            .get(target)
+            .is_none()
+    );
 }
 
 #[cfg(feature = "compute")]

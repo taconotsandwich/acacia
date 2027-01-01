@@ -15,7 +15,8 @@ use acacia_gpu::api::{
     VertexState,
 };
 use acacia_gpu::{
-    GpuDevice, RenderTextureEntry, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
+    GpuDevice, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool,
+    TextureStore,
 };
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, CurrentViewHistory,
@@ -264,7 +265,7 @@ fn camera_seen_from(
 struct TemporalApp {
     app: App,
     gpu: GpuDevice,
-    render_texture: Handle<RenderTextureEntry>,
+    render_texture: Handle<RuntimeRenderTextureEntry>,
 }
 
 impl TemporalApp {
@@ -288,7 +289,7 @@ impl TemporalApp {
         app.add_exclusive_system(Phase::Render, render_frame_outputs);
         let render_texture = app
             .world
-            .resource_mut::<RenderTextureRegistry>()
+            .resource_mut::<RuntimeRenderTextureRegistry>()
             .create(TEXTURE_SIZE, TEXTURE_SIZE, GpuTextureFormat::Rgba8UnormSrgb)
             .expect("a render texture");
         let mut temporal = Self {
@@ -337,9 +338,9 @@ impl TemporalApp {
         let texture = self
             .app
             .world
-            .resource::<RenderTextureRegistry>()
+            .resource::<RuntimeRenderTextureRegistry>()
             .get(self.render_texture)
-            .and_then(|texture| acacia_gpu::engine::RenderTextureState::of(texture).color_texture)
+            .and_then(|texture| acacia_gpu::engine::RuntimeRenderTextureState::of(texture).color_texture)
             .expect("the render texture was drawn");
         halves(&self.read(texture, TEXTURE_SIZE, TEXTURE_SIZE))
     }

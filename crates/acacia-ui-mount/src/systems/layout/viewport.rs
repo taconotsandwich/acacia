@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use acacia_ecs::World;
-use acacia_gpu::RenderTextureRegistry;
+use acacia_gpu::RuntimeRenderTextureRegistry;
 use acacia_render::CameraViewport;
 use acacia_rhi::Handle;
 use acacia_ui_paint::{UIScreenCameraAuthoringPreview, UIScreenCameraAuthoringTarget};
@@ -196,7 +196,7 @@ pub fn screen_camera_viewports_into(
     }
     let mut targets: HashMap<acacia_core::Entity, u64> = HashMap::new();
     acacia_render::collect_camera_target_textures(world, &mut targets);
-    let registry = world.get_resource::<RenderTextureRegistry>();
+    let registry = world.get_resource::<RuntimeRenderTextureRegistry>();
     target_sizes.clear();
     for (entity, bits) in targets {
         let size = registry

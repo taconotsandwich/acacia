@@ -3,7 +3,7 @@ mod support;
 use acacia_app::{FrameExecution, RenderLayerMask};
 use acacia_core::Color;
 use acacia_ecs::WorldTransform3D;
-use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat};
+use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, TextureFormat};
 use acacia_material::DrawLists;
 use acacia_mesh::primitives::{cube_mesh, sphere_mesh};
 use acacia_render::camera::CameraClearMode;
@@ -423,7 +423,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
     let extra_rt = scene
         .app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(SIZE, SIZE, TextureFormat::Rgba8UnormSrgb)
         .expect("extra camera render texture");
     let extra_cam = scene.app.world.spawn();
@@ -432,7 +432,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         Camera3D::default()
             .with_priority(0)
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::Render(extra_rt.value()),
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(extra_rt.value()),
             ))
             .unwrap()
             .with_projection_type(ProjectionType::Orthographic {
@@ -467,9 +467,9 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
     let extra_tex = scene
         .app
         .world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .get(extra_rt)
-        .and_then(|rt| acacia_gpu::engine::RenderTextureState::of(rt).color_texture)
+        .and_then(|rt| acacia_gpu::engine::RuntimeRenderTextureState::of(rt).color_texture)
         .expect("extra camera color texture");
     let extra_px = read_center_pixel(&gpu, &scene.app.world, extra_tex);
 

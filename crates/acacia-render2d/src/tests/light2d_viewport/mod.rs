@@ -163,7 +163,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
 
 #[test]
 fn a_camera_with_a_target_texture_lights_the_targets_extent() {
-    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+    use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
     use glam::Vec2;
 
     let mut world = World::new();
@@ -173,7 +173,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize::new(800, 600));
     world.insert_resource(PixelsPerUnit(100.0));
-    let mut targets = RenderTextureRegistry::new();
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let target = targets
         .create(200, 100, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture");
@@ -185,7 +185,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
         entity,
         Camera2D::default()
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::Render(target.value()),
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(target.value()),
             ))
             .unwrap(),
     );

@@ -4,7 +4,7 @@ use super::dispatch::{
 };
 use super::*;
 use crate::compute_buffer::ComputeBufferRegistry;
-use crate::render_texture::RenderTextureRegistry;
+use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
 use crate::runtime_texture::RuntimeTextureRegistry;
 use crate::{SamplerCache, TextureStore};
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};

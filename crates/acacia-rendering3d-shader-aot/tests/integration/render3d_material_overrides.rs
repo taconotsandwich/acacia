@@ -185,7 +185,7 @@ impl<'a> Scene<'a> {
         let format = TextureFormat::Rgba8UnormSrgb;
         let texture = registry.create(2, 2, format, &GraphicsLimits::default()).unwrap();
         assert!(registry.set_pixels(texture, &texel.repeat(4)));
-        let texture = texture_ref_from_parts(TextureRefParts::Runtime(texture.value()));
+        let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(texture.value()));
         self.set(entity, key, MaterialOverrideValue::Texture(texture));
     }
 

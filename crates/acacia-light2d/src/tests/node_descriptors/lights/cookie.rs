@@ -103,7 +103,7 @@ fn the_cookie_key_is_a_texture_asset_reference<L: CookieLight>() {
 fn a_texture_asset_cookie_round_trips<L: CookieLight>() {
     let mut saved = Saved::of::<L>();
     let id = AssetId::from_stable_name("light2d-cookie");
-    let cookie = texture_ref_from_parts(TextureRefParts::Asset(id));
+    let cookie = texture_ref_from_parts(TextureRefParts::Texture(id));
 
     let value = saved.save::<L>(cookie);
     assert_eq!(value["Cookie"].as_str(), Some(id.to_string().as_str()), "{}", L::NAME);
@@ -115,9 +115,9 @@ fn a_cookie_no_file_can_name_saves_as_none<L: CookieLight>() {
     let id = AssetId::from_stable_name("light2d-cookie-target");
     for parts in [
         TextureRefParts::Nil,
-        TextureRefParts::RenderAsset(id),
-        TextureRefParts::Runtime(7),
-        TextureRefParts::Render(9),
+        TextureRefParts::RenderTexture(id),
+        TextureRefParts::RuntimeTexture(7),
+        TextureRefParts::RuntimeRenderTexture(9),
     ] {
         let value = saved.save::<L>(texture_ref_from_parts(parts));
         assert_eq!(value["Cookie"].as_str(), Some(""), "{} {parts:?}", L::NAME);

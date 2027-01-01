@@ -17,8 +17,8 @@ pub mod handle;
 pub mod pipeline_cache;
 pub mod plugin;
 pub mod readback;
-pub mod render_texture;
 mod runtime_info;
+pub mod runtime_render_texture;
 pub mod runtime_texture;
 pub mod sampler_cache;
 mod selection;
@@ -82,8 +82,10 @@ pub use readback::{
     GpuReadbackRequest, PendingTextureReadback, ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus,
     TextureReadbackQueue, execute_texture_readbacks, read_exchange_nv12, read_texture_rgba8, read_texture_rgba8_into,
 };
-pub use render_texture::{RenderTextureEntry, RenderTextureError, RenderTextureRegistry, RenderTextureTarget};
 pub use runtime_info::GraphicsRuntimeInfo;
+pub use runtime_render_texture::{
+    RuntimeRenderTextureEntry, RuntimeRenderTextureError, RuntimeRenderTextureRegistry, RuntimeRenderTextureTarget,
+};
 pub use runtime_texture::{
     RuntimeTextureEntry, RuntimeTextureError, RuntimeTextureHandle, RuntimeTextureRegistry, TextureFilterMode,
 };

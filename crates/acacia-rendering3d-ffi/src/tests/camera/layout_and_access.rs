@@ -95,7 +95,9 @@
                 has_exposure_mode: 1,
                 exposure_metering: FfiExposureMetering::SPOT,
                 target_texture: acacia_scripting_core::types::FfiTextureRef::from(
-                    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(99)),
+                    acacia_core::engine::texture_ref_from_parts(
+                        acacia_core::engine::TextureRefParts::RuntimeRenderTexture(99),
+                    ),
                 ),
                 zone_anchor: FfiEntity::from(acacia_core::Entity::new(9, 2)),
                 culling_mask: 0b101,
@@ -146,7 +148,9 @@
             assert_eq!(
                 out.target_texture,
                 acacia_scripting_core::types::FfiTextureRef::from(
-                    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(99))
+                    acacia_core::engine::texture_ref_from_parts(
+                        acacia_core::engine::TextureRefParts::RuntimeRenderTexture(99),
+                    )
                 )
             );
             assert_eq!(out.zone_anchor, FfiEntity::from(acacia_core::Entity::new(9, 2)));
@@ -544,7 +548,7 @@
     fn camera_3d_target_texture_accepts_render_and_asset_and_refuses_bad_kinds_and_r32float() {
         use acacia_core::AssetId;
         use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-        use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+        use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
         use acacia_scripting_core::script_commands::{
             begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
         };
@@ -557,16 +561,17 @@
         end_script_overlay();
 
         let mut world = setup_world();
-        let mut targets = RenderTextureRegistry::new();
+        let mut targets = RuntimeRenderTextureRegistry::new();
         let color = targets.create(16, 16, TextureFormat::Rgba8UnormSrgb).unwrap();
         let r32 = targets.create(16, 16, TextureFormat::R32Float).unwrap();
         world.insert_resource(targets);
 
-        let render_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Render(color.value())));
-        let asset_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new())));
-        let image_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Asset(AssetId::new())));
-        let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(9)));
-        let r32_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Render(r32.value())));
+        let render_parts = TextureRefParts::RuntimeRenderTexture(color.value());
+        let render_ref = FfiTextureRef::from(texture_ref_from_parts(render_parts));
+        let asset_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RenderTexture(AssetId::new())));
+        let image_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Texture(AssetId::new())));
+        let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(9)));
+        let r32_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(r32.value())));
 
         let mut created = FfiEntity(0);
         enter_world(&mut world, |_| {

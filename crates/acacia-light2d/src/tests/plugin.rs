@@ -133,7 +133,7 @@ fn light2d_plugin_prepares_cookies_in_every_render_frame() {
     app.add_plugins(acacia_app::DefaultPlugins);
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(LightPlugin2D);
-    let stale = texture_ref_from_parts(TextureRefParts::Runtime(1));
+    let stale = texture_ref_from_parts(TextureRefParts::RuntimeTexture(1));
     app.world
         .resource_mut::<crate::LightCookies2D>()
         .resolved

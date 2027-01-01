@@ -9,7 +9,7 @@
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
-use acacia_gpu::RenderTextureRegistry;
+use acacia_gpu::RuntimeRenderTextureRegistry;
 use acacia_render::camera::CameraRenderType;
 use acacia_render::render_texture_asset::AssetTargets;
 use acacia_render::settings::AcaciaRenderPipelineAsset;
@@ -34,7 +34,7 @@ impl CallAccess for Camera3D {
         layout_claim::<AutomaticExposure>("AutomaticExposure", CLAIM_AXIS_RESOURCE_READ),
         layout_claim::<AcaciaRenderPipelineAsset>("AcaciaRenderPipelineAsset", CLAIM_AXIS_RESOURCE_READ),
         layout_claim::<ExclusiveCamera3D>("ExclusiveCamera3D", CLAIM_AXIS_RESOURCE_READ),
-        layout_claim::<RenderTextureRegistry>("RenderTextureRegistry", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<RuntimeRenderTextureRegistry>("RuntimeRenderTextureRegistry", CLAIM_AXIS_RESOURCE_READ),
         layout_claim::<AssetTargets>("AssetTargets", CLAIM_AXIS_RESOURCE_READ),
         layout_claim::<Time>("Time", CLAIM_AXIS_RESOURCE_READ),
         layout_claim::<Zones>("Zones", CLAIM_AXIS_RESOURCE_READ),

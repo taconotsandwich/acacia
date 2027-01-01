@@ -1,5 +1,5 @@
 use acacia_core::{TextureKind, TextureRef};
-use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
 use acacia_rhi::GraphicsLimits;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{Update, script};
@@ -9,7 +9,7 @@ use crate::script::RuntimeRenderTexture as ScriptRuntimeRenderTexture;
 
 fn harness_with(limits: GraphicsLimits) -> (ScriptHarness, acacia_ecs::Entity) {
     let mut harness = ScriptHarness::new();
-    harness.insert_resource(RenderTextureRegistry::with_limits(limits));
+    harness.insert_resource(RuntimeRenderTextureRegistry::with_limits(limits));
     let node = harness.spawn();
     (harness, node)
 }
@@ -62,7 +62,9 @@ fn missing_registry_returns_error() {
     harness.ctx(node, |ctx| {
         assert_eq!(
             RuntimeRenderTexture::create_ldr(ctx, 4, 4).err(),
-            Some(RuntimeRenderTextureError::MissingResource("RenderTextureRegistry"))
+            Some(RuntimeRenderTextureError::MissingResource(
+                "RuntimeRenderTextureRegistry"
+            ))
         );
     });
 }
@@ -90,14 +92,14 @@ fn texture_ref_and_drop_queue_destruction_once() {
     let (texture_ref, handle) = harness.ctx(node, |ctx| {
         let texture = RuntimeRenderTexture::create_ldr(ctx, 4, 4).unwrap();
         let texture_ref = TextureRef::from(&texture);
-        assert_eq!(texture_ref.kind(), Some(TextureKind::Render));
+        assert_eq!(texture_ref.kind(), Some(TextureKind::RuntimeRenderTexture));
         let handle = texture.handle();
         drop(texture);
         (texture_ref, handle)
     });
 
     let next_ref = harness.ctx(node, |ctx| {
-        let mut registry = ctx.resource_mut::<RenderTextureRegistry>().unwrap();
+        let mut registry = ctx.resource_mut::<RuntimeRenderTextureRegistry>().unwrap();
         let dropped = registry.dropped_handles().take();
         assert_eq!(dropped, [handle]);
         assert!(registry.destroy(handle));
@@ -116,7 +118,10 @@ struct TargetScript;
 impl Update for TargetScript {
     fn update(&mut self, ctx: &mut ScriptCtx<'_>) {
         let texture = ScriptRuntimeRenderTexture::create_hdr(ctx, 4, 4).unwrap();
-        assert_eq!(TextureRef::from(&texture).kind(), Some(TextureKind::Render));
+        assert_eq!(
+            TextureRef::from(&texture).kind(),
+            Some(TextureKind::RuntimeRenderTexture)
+        );
     }
 }
 

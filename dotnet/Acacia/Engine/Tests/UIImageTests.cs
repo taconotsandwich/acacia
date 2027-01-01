@@ -43,7 +43,7 @@ public class UIImageTests
         Assert.Equal(fromRender, UIImage.From(render));
         Assert.True(fromAsset.Sprite.Id.IsEmpty);
         Assert.False(fromAsset.IsEmpty);
-        Assert.Equal("UIImage(TextureRef(Runtime, 0x100000007))", fromRuntime.ToString());
+        Assert.Equal("UIImage(TextureRef(RuntimeTexture, 0x100000007))", fromRuntime.ToString());
     }
 
     [Fact]

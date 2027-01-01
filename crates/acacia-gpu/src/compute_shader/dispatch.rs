@@ -16,12 +16,12 @@ use crate::bind_group_store::{BindGroupStore, CachedBindGroupEntry};
 use crate::buffer_store::BufferStore;
 use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType};
 use crate::device::GpuDevice;
-use crate::engine::{RenderTextureState, texture_format_to_rhi};
+use crate::engine::{RuntimeRenderTextureState, texture_format_to_rhi};
 use crate::handle::{
     GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId,
 };
 use crate::pipeline_cache::{CachedComputePipelineDesc, PipelineCache};
-use crate::render_texture::{RenderTextureEntry, RenderTextureRegistry};
+use crate::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use crate::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
 use crate::shader_module_store::ShaderModuleStore;
 use crate::{SamplerCache, TextureStore};
@@ -132,7 +132,7 @@ pub struct ComputeDispatchContext<'a> {
     pub buffer_store: &'a mut BufferStore,
     pub texture_store: &'a mut TextureStore,
     pub runtime_textures: &'a mut RuntimeTextureRegistry,
-    pub render_textures: &'a mut RenderTextureRegistry,
+    pub runtime_render_textures: &'a mut RuntimeRenderTextureRegistry,
     pub sampler_cache: &'a SamplerCache,
     pub pipeline_cache: &'a mut PipelineCache,
 }
@@ -269,7 +269,7 @@ pub(crate) fn execute_single_dispatch(
 
     if result.is_ok() {
         for storage in &plan.storage_textures {
-            context.render_textures.mark_written(storage.render_texture);
+            context.runtime_render_textures.mark_written(storage.render_texture);
         }
     }
 
@@ -333,7 +333,7 @@ struct ResolvedStorageTexture {
     binding: u32,
     format: RhiTextureFormat,
     texture: GpuTextureId,
-    render_texture: Handle<RenderTextureEntry>,
+    render_texture: Handle<RuntimeRenderTextureEntry>,
 }
 
 fn build_dispatch_plan(
@@ -346,7 +346,7 @@ fn build_dispatch_plan(
     let buffer_store = &mut *context.buffer_store;
     let texture_store = &mut *context.texture_store;
     let runtime_textures = &mut *context.runtime_textures;
-    let render_textures = &mut *context.render_textures;
+    let runtime_render_textures = &mut *context.runtime_render_textures;
     let entry = shaders
         .get_mut(dispatch.shader_handle)
         .ok_or(ComputeDispatchError::InvalidShaderHandle)?;
@@ -421,7 +421,7 @@ fn build_dispatch_plan(
                     name: layout.name.clone(),
                 });
             }
-            TextureRefParts::Runtime(bits) => {
+            TextureRefParts::RuntimeTexture(bits) => {
                 let Some(handle) = Handle::<RuntimeTextureEntry>::from_bits(bits) else {
                     return Err(ComputeDispatchError::InvalidTextureHandle {
                         name: layout.name.clone(),
@@ -433,20 +433,20 @@ fn build_dispatch_plan(
                         name: layout.name.clone(),
                     })?
             }
-            TextureRefParts::Render(bits) => {
-                let Some(handle) = Handle::<RenderTextureEntry>::from_bits(bits) else {
+            TextureRefParts::RuntimeRenderTexture(bits) => {
+                let Some(handle) = Handle::<RuntimeRenderTextureEntry>::from_bits(bits) else {
                     return Err(ComputeDispatchError::InvalidTextureHandle {
                         name: layout.name.clone(),
                     });
                 };
-                render_textures
+                runtime_render_textures
                     .ensure_gpu_target(handle, gpu, texture_store)
                     .map(|target| target.color_texture)
                     .ok_or_else(|| ComputeDispatchError::InvalidTextureHandle {
                         name: layout.name.clone(),
                     })?
             }
-            TextureRefParts::Asset(_) | TextureRefParts::RenderAsset(_) => {
+            TextureRefParts::Texture(_) | TextureRefParts::RenderTexture(_) => {
                 if let Some(reason) = &binding.resolve_error {
                     return Err(ComputeDispatchError::TextureAssetUnresolved {
                         name: layout.name.clone(),
@@ -479,8 +479,8 @@ fn build_dispatch_plan(
         let invalid = || ComputeDispatchError::InvalidStorageTextureHandle {
             name: layout.name.clone(),
         };
-        check_storage_render_texture(layout, render_textures.get(handle).ok_or_else(invalid)?)?;
-        let target = render_textures
+        check_storage_runtime_render_texture(layout, runtime_render_textures.get(handle).ok_or_else(invalid)?)?;
+        let target = runtime_render_textures
             .ensure_gpu_target(handle, gpu, texture_store)
             .ok_or_else(invalid)?;
         storage_textures.push(ResolvedStorageTexture {
@@ -507,7 +507,7 @@ fn build_dispatch_plan(
 fn storage_texture_binding(
     entry: &ComputeShaderEntry,
     layout: &ComputeStorageTextureLayout,
-) -> Result<Handle<RenderTextureEntry>, ComputeDispatchError> {
+) -> Result<Handle<RuntimeRenderTextureEntry>, ComputeDispatchError> {
     let bits = entry.storage_texture_bindings.get(&layout.name).ok_or_else(|| {
         ComputeDispatchError::MissingStorageTextureBinding {
             name: layout.name.clone(),
@@ -520,11 +520,11 @@ fn storage_texture_binding(
 
 /// Checks that `texture` can be bound to the storage texture binding
 /// `layout`: single sample, and of the format the shader declares.
-fn check_storage_render_texture(
+fn check_storage_runtime_render_texture(
     layout: &ComputeStorageTextureLayout,
-    texture: &RenderTextureEntry,
+    texture: &RuntimeRenderTextureEntry,
 ) -> Result<(), ComputeDispatchError> {
-    if RenderTextureState::of(texture).sample_count != 1 {
+    if RuntimeRenderTextureState::of(texture).sample_count != 1 {
         return Err(ComputeDispatchError::MultisampledStorageTexture {
             name: layout.name.clone(),
         });

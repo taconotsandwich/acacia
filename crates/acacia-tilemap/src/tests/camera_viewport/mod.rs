@@ -1,7 +1,7 @@
 use acacia_core::ComponentTypeId;
 use acacia_core::Rect;
 use acacia_ecs::{World, WorldTransform2D};
-use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
 use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, active_render_camera_2d};
 use glam::Vec2;
 
@@ -84,7 +84,7 @@ fn viewport_ignores_disabled_high_priority_camera() {
 #[test]
 fn a_camera_with_a_target_texture_sees_the_targets_extent() {
     let mut world = world();
-    let mut targets = RenderTextureRegistry::new();
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let target = targets
         .create(40, 20, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture");
@@ -93,7 +93,7 @@ fn a_camera_with_a_target_texture_sees_the_targets_extent() {
         entity: world.spawn(),
         camera: Camera2D::default()
             .with_target_texture(acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::Render(target.value()),
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(target.value()),
             ))
             .unwrap(),
         transform: transform(Vec2::ZERO),

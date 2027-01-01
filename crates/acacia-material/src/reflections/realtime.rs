@@ -1,6 +1,6 @@
 use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBakeEvent};
 use super::*;
-use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry, TextureStore};
+use acacia_gpu::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, TextureStore};
 use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE};
 use acacia_render::RenderFrame;
 use acacia_rhi::Handle as GpuHandle;
@@ -26,7 +26,7 @@ struct ActiveBake {
 pub(super) struct RuntimeState {
     probes: HashMap<Entity, RuntimeProbe>,
     bakes: HashMap<Entity, ActiveBake>,
-    target: Option<GpuHandle<RenderTextureEntry>>,
+    target: Option<GpuHandle<RuntimeRenderTextureEntry>>,
     filter: Option<Arc<IblFilter>>,
 }
 
@@ -77,12 +77,14 @@ impl RuntimeState {
     }
 
     pub fn retire_target(&mut self, world: &mut World) {
-        if world.get_resource::<RenderTextureRegistry>().is_none() || world.get_resource::<TextureStore>().is_none() {
+        if world.get_resource::<RuntimeRenderTextureRegistry>().is_none()
+            || world.get_resource::<TextureStore>().is_none()
+        {
             return;
         }
         if let Some(target) = self.target.take()
             && let (Some(mut registry), Some(mut textures)) = (
-                world.remove_resource::<RenderTextureRegistry>(),
+                world.remove_resource::<RuntimeRenderTextureRegistry>(),
                 world.remove_resource::<TextureStore>(),
             )
         {
@@ -358,14 +360,14 @@ fn ensure_gpu(
         .filter(|format| format.supports_render_texture())
         .ok_or_else(|| acacia_gpu::GpuError::Command("unsupported reflection capture color format".into()))?;
     let target_matches = match (
-        world.get_resource::<RenderTextureRegistry>(),
+        world.get_resource::<RuntimeRenderTextureRegistry>(),
         world.get_resource::<TextureStore>(),
     ) {
         (Some(registry), Some(textures)) => state
             .runtime
             .target
             .and_then(|target| registry.get(target))
-            .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
+            .and_then(|target| acacia_gpu::engine::RuntimeRenderTextureState::of(target).color_texture)
             .and_then(|texture| textures.texture(texture).ok())
             .is_some_and(|texture| texture.format() == hdr_format),
         _ => return Ok(()),
@@ -374,11 +376,13 @@ fn ensure_gpu(
         state.runtime.retire_target(world);
     }
     if state.runtime.target.is_none() {
-        if world.get_resource::<RenderTextureRegistry>().is_none() || world.get_resource::<TextureStore>().is_none() {
+        if world.get_resource::<RuntimeRenderTextureRegistry>().is_none()
+            || world.get_resource::<TextureStore>().is_none()
+        {
             return Ok(());
         }
         let (Some(mut registry), Some(mut textures)) = (
-            world.remove_resource::<RenderTextureRegistry>(),
+            world.remove_resource::<RuntimeRenderTextureRegistry>(),
             world.remove_resource::<TextureStore>(),
         ) else {
             return Ok(());
@@ -431,10 +435,10 @@ fn capture_probe(
             return Err("probe face graph or scene-color copy failed".into());
         }
         let texture = {
-            let registry = world.resource::<RenderTextureRegistry>();
+            let registry = world.resource::<RuntimeRenderTextureRegistry>();
             registry
                 .get(target)
-                .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
+                .and_then(|target| acacia_gpu::engine::RuntimeRenderTextureState::of(target).color_texture)
                 .ok_or("reflection face target disappeared")?
         };
         let source = world

@@ -276,7 +276,7 @@ fn check_kernel_refuses_unbound_active_bindings_of_every_kind() {
     ));
 
     let source_tex =
-        acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Runtime(1));
+        acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeTexture(1));
     assert_eq!(registry.set_texture_binding(handle, "source", source_tex), Ok(()));
     assert!(matches!(
         registry.check_kernel(handle, 0),
@@ -337,7 +337,7 @@ fn texture_and_storage_setters_enforce_rule_two_and_preserve_previous_bindings()
     let mut registry = ComputeShaderRegistry::new();
     let handle = registry.register_package(ComputeShaderPackage::new(shader, metadata).unwrap());
 
-    let tex_a = texture_ref_from_parts(TextureRefParts::Runtime(11));
+    let tex_a = texture_ref_from_parts(TextureRefParts::RuntimeTexture(11));
     let rt_a = Handle::from_parts(1, 1).unwrap();
     assert_eq!(registry.set_texture_binding(handle, "source", tex_a), Ok(()));
     assert_eq!(

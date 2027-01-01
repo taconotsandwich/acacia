@@ -90,9 +90,9 @@ fn rendering_scripts_reach_the_texture_registries_by_their_bare_type_names() {
     );
     assert_eq!(
         resources
-            .resolve("RenderTextureRegistry")
+            .resolve("RuntimeRenderTextureRegistry")
             .map(|accessor| accessor.type_id()),
-        Some(TypeId::of::<acacia_gpu::RenderTextureRegistry>())
+        Some(TypeId::of::<acacia_gpu::RuntimeRenderTextureRegistry>())
     );
     assert_eq!(
         resources

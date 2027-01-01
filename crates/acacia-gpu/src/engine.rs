@@ -8,12 +8,12 @@ use acacia_rhi::TextureFormat as RhiTextureFormat;
 #[cfg(feature = "compute")]
 use crate::compute_buffer::ComputeBufferType;
 use crate::handle::GpuTextureId;
-use crate::render_texture::RenderTextureEntry;
+use crate::runtime_render_texture::RuntimeRenderTextureEntry;
 use crate::runtime_texture::{RuntimeTextureEntry, TextureFilterMode};
 use crate::texture_format::TextureFormat;
 
-/// Engine-only backing state for a [`RenderTextureEntry`].
-pub struct RenderTextureState {
+/// Engine-only backing state for a [`RuntimeRenderTextureEntry`].
+pub struct RuntimeRenderTextureState {
     pub sample_count: u32,
     pub color_texture: Option<GpuTextureId>,
     pub(crate) depth_texture: Option<GpuTextureId>,
@@ -21,12 +21,12 @@ pub struct RenderTextureState {
     pub(crate) revision: AtomicU64,
 }
 
-impl RenderTextureState {
-    pub fn of(texture: &RenderTextureEntry) -> &Self {
+impl RuntimeRenderTextureState {
+    pub fn of(texture: &RuntimeRenderTextureEntry) -> &Self {
         &texture.state
     }
 
-    pub fn of_mut(texture: &mut RenderTextureEntry) -> &mut Self {
+    pub fn of_mut(texture: &mut RuntimeRenderTextureEntry) -> &mut Self {
         &mut texture.state
     }
 }

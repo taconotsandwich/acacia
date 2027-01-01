@@ -2,7 +2,7 @@ use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
 use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, Phase, Query, Res, ResMut, Resource};
-use acacia_gpu::{BufferStore, RenderTextureRegistry};
+use acacia_gpu::{BufferStore, RuntimeRenderTextureRegistry};
 use acacia_light3d::LightPlugin3D;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::camera::CameraViewportProviders;
@@ -258,7 +258,7 @@ fn install_render3d_domain(app: &mut App) {
 fn update_camera_aspect_system(
     frame_target: Option<Res<FrameTarget>>,
     asset_targets: Option<Res<AssetTargets>>,
-    render_textures: Option<Res<RenderTextureRegistry>>,
+    runtime_render_textures: Option<Res<RuntimeRenderTextureRegistry>>,
     mut cameras: Query<&mut Camera3D, IncludeInactive>,
 ) {
     let Some(frame_target) = frame_target else {
@@ -271,7 +271,7 @@ fn update_camera_aspect_system(
         if resolve_camera_target_from(
             camera.target_texture,
             asset_targets.as_deref(),
-            render_textures.as_deref(),
+            runtime_render_textures.as_deref(),
         ) != CameraTargetTexture::Frame
         {
             continue;

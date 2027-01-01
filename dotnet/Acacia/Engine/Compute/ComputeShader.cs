@@ -204,7 +204,7 @@ public sealed class ComputeShader : IDisposable
         var bytes = GetNameBytes(name, nameof(name));
         ArgumentNullException.ThrowIfNull(texture);
         ulong handle = Handle;
-        ulong renderTextureHandle = texture.Handle;
+        ulong runtimeRenderTextureHandle = texture.Handle;
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -214,7 +214,7 @@ public sealed class ComputeShader : IDisposable
                         handle,
                         (nint)ptr,
                         bytes.Length,
-                        renderTextureHandle
+                        runtimeRenderTextureHandle
                     ),
                     "failed to bind compute shader storage texture"
                 );

@@ -234,7 +234,7 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
         let baseline = (scratch.resolved_text_instances[0].position[1] + 10.0) * grid.scale[1] + grid.offset[1];
         assert!((baseline - baseline.round()).abs() < 0.00001, "{scale}: {baseline}");
     }
-    let mut targets = acacia_gpu::RenderTextureRegistry::new();
+    let mut targets = acacia_gpu::RuntimeRenderTextureRegistry::new();
     let target = targets
         .create(128, 128, acacia_gpu::TextureFormat::Rgba8UnormSrgb)
         .unwrap();

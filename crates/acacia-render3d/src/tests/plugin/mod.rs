@@ -283,9 +283,9 @@ fn an_orthographic_camera_and_one_with_its_own_target_keep_their_projection() {
         textured,
         Camera3D {
             projection_type: ProjectionType::Perspective { aspect: 1.5 },
-            target_texture: acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(
-                7,
-            )),
+            target_texture: acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::RuntimeRenderTexture(7),
+            ),
             ..Default::default()
         },
     );
@@ -295,7 +295,7 @@ fn an_orthographic_camera_and_one_with_its_own_target_keep_their_projection() {
         Camera3D {
             projection_type: ProjectionType::Perspective { aspect: 1.25 },
             target_texture: acacia_core::engine::texture_ref_from_parts(
-                acacia_core::engine::TextureRefParts::RenderAsset(AssetId::new()),
+                acacia_core::engine::TextureRefParts::RenderTexture(AssetId::new()),
             ),
             ..Default::default()
         },

@@ -31,9 +31,9 @@ pub use canvas::{
 mod mount;
 pub use mount::{acacia_ui_canvas_mount_get, acacia_ui_canvas_mount_set};
 
-#[path = "ui/render_texture.rs"]
-mod render_texture;
-pub use render_texture::{acacia_ui_element_image_get, acacia_ui_element_image_set};
+#[path = "ui/element_image.rs"]
+mod element_image;
+pub use element_image::{acacia_ui_element_image_get, acacia_ui_element_image_set};
 
 #[path = "ui/document.rs"]
 mod document;

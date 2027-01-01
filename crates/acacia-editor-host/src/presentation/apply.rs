@@ -123,10 +123,10 @@ fn operation_name(op: &EditorDomOp) -> String {
 fn replayed_image(image: &EditorElementImage) -> Result<UIImage, ReplayError> {
     let texture = match *image {
         EditorElementImage::Nil => TextureRefParts::Nil,
-        EditorElementImage::Asset { id } => TextureRefParts::Asset(id),
-        EditorElementImage::RenderAsset { id } => TextureRefParts::RenderAsset(id),
-        EditorElementImage::Runtime { handle } => TextureRefParts::Runtime(handle),
-        EditorElementImage::Render { handle } => TextureRefParts::Render(handle),
+        EditorElementImage::Asset { id } => TextureRefParts::Texture(id),
+        EditorElementImage::RenderAsset { id } => TextureRefParts::RenderTexture(id),
+        EditorElementImage::Runtime { handle } => TextureRefParts::RuntimeTexture(handle),
+        EditorElementImage::Render { handle } => TextureRefParts::RuntimeRenderTexture(handle),
         EditorElementImage::Sprite { id } => {
             return ui_image_from_parts(UIImageParts::Sprite(id)).ok_or(ReplayError::SpriteUnavailable);
         }

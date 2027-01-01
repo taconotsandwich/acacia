@@ -129,7 +129,7 @@ fn cookie_world(resident: TextureRef, loading: TextureRef) -> World {
 const RECT: [f32; 4] = [0.25, 0.5, 0.125, 0.0625];
 
 fn cookie_texture(bits: u64) -> TextureRef {
-    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Runtime(bits))
+    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeTexture(bits))
 }
 
 #[test]

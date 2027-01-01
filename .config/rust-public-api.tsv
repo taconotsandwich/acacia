@@ -3776,10 +3776,10 @@ acacia-core	Acacia.Engine	variant	SkinInfluencesError	WeightAboveOne	data	script
 acacia-core	Acacia.Engine	variant	SkinInfluencesError	WeightNegative	data	script
 acacia-core	Acacia.Engine	variant	SkinInfluencesError	WeightNotFinite	data	script
 acacia-core	Acacia.Engine	variant	SkinInfluencesError	WeightSumNotFinite	data	script
-acacia-core	Acacia.Engine	variant	TextureKind	Asset	unit	script
-acacia-core	Acacia.Engine	variant	TextureKind	Render	unit	script
-acacia-core	Acacia.Engine	variant	TextureKind	RenderAsset	unit	script
-acacia-core	Acacia.Engine	variant	TextureKind	Runtime	unit	script
+acacia-core	Acacia.Engine	variant	TextureKind	RenderTexture	unit	script
+acacia-core	Acacia.Engine	variant	TextureKind	RuntimeRenderTexture	unit	script
+acacia-core	Acacia.Engine	variant	TextureKind	RuntimeTexture	unit	script
+acacia-core	Acacia.Engine	variant	TextureKind	Texture	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Clamp	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Mirror	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Repeat	unit	script

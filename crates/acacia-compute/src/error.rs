@@ -74,7 +74,7 @@ impl From<ComputeBindingError> for ComputeShaderError {
                 Self::StorageFormatMismatch { name, expected, found }
             }
             ComputeBindingError::MultisampledStorageTexture { name } => Self::MultisampledStorageTexture(name),
-            ComputeBindingError::InvalidRenderTextureHandle { name } => Self::Dispatch(format!(
+            ComputeBindingError::InvalidRuntimeRenderTextureHandle { name } => Self::Dispatch(format!(
                 "invalid render texture handle for storage texture binding '{name}'"
             )),
         }

@@ -61,7 +61,7 @@ fn a_refused_script_reload_keeps_the_shape_a_script_asked_for() {
     assert_eq!(ask(&mut backend, CursorIcon::Crosshair), CursorIcon::Crosshair);
     #[cfg(feature = "host")]
     {
-        let picture = acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Asset(
+        let picture = acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Texture(
             acacia_core::AssetId::from_stable_name("assets/cursor.png"),
         ));
         let world = backend.play_session_mut().unwrap().world_mut();

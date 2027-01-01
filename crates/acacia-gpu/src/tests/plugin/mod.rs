@@ -55,7 +55,7 @@ fn plugin_inserts_only_rendering_resources() {
     let _ = app.world.resource::<BindGroupStore>();
     let _ = app.world.resource::<PipelineCache>();
     let _ = app.world.resource::<RuntimeTextureRegistry>();
-    let _ = app.world.resource::<RenderTextureRegistry>();
+    let _ = app.world.resource::<RuntimeRenderTextureRegistry>();
     let _ = app.world.resource::<crate::readback::TextureReadbackQueue>();
     #[cfg(feature = "compute")]
     {
@@ -291,7 +291,9 @@ fn compute_dispatch_skips_destroyed_texture_logs_once_and_runs_next_dispatch() {
         app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
             broken_shader,
             "source",
-            acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Runtime(tex.value()))
+            acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeTexture(
+                tex.value()
+            ))
         ),
         Ok(())
     );
@@ -357,7 +359,7 @@ fn plugin_destroys_dropped_runtime_and_render_textures_once() {
         (kept, dropped)
     };
     let (kept_target, dropped_target) = {
-        let mut reg = app.world.resource_mut::<RenderTextureRegistry>();
+        let mut reg = app.world.resource_mut::<RuntimeRenderTextureRegistry>();
         let kept = reg.create(4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
         let dropped = reg.create(4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
         reg.dropped_handles().push(dropped);
@@ -377,7 +379,7 @@ fn plugin_destroys_dropped_runtime_and_render_textures_once() {
         assert!(rt_reg.get(dropped_rt).is_none());
         rt_reg.dropped_handles().push(dropped_rt);
 
-        let mut target_reg = app.world.resource_mut::<RenderTextureRegistry>();
+        let mut target_reg = app.world.resource_mut::<RuntimeRenderTextureRegistry>();
         assert!(target_reg.get(kept_target).is_some());
         assert!(target_reg.get(dropped_target).is_none());
         assert!(target_reg.dropped_handles().take().is_empty());
@@ -392,7 +394,7 @@ fn plugin_destroys_dropped_runtime_and_render_textures_once() {
     assert!(app.world.resource::<RuntimeTextureRegistry>().get(reused_rt).is_some());
     assert!(
         app.world
-            .resource::<RenderTextureRegistry>()
+            .resource::<RuntimeRenderTextureRegistry>()
             .get(reused_target)
             .is_some()
     );
@@ -411,10 +413,10 @@ fn empty_texture_readback_queue_leaves_change_stamps_alone() {
 
     fn read_written(
         queue: Res<'_, TextureReadbackQueue>,
-        render_textures: Res<'_, RenderTextureRegistry>,
+        runtime_render_textures: Res<'_, RuntimeRenderTextureRegistry>,
         mut written: ResMut<'_, Written>,
     ) {
-        written.0 = [queue.is_changed(), render_textures.is_changed()];
+        written.0 = [queue.is_changed(), runtime_render_textures.is_changed()];
     }
 
     let fixture = crate::test_helpers::backend::Fixture::new();
@@ -422,7 +424,7 @@ fn empty_texture_readback_queue_leaves_change_stamps_alone() {
     GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
     let _handle = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(4, 4, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
     app.world.insert_resource(Written([false; 2]));
@@ -438,7 +440,7 @@ fn empty_texture_readback_queue_leaves_change_stamps_alone() {
     assert_eq!(
         written(&mut app.world),
         [false, false],
-        "empty queue must not mark TextureReadbackQueue or RenderTextureRegistry changed"
+        "empty queue must not mark TextureReadbackQueue or RuntimeRenderTextureRegistry changed"
     );
 }
 
@@ -458,7 +460,7 @@ fn idle_frames_leave_gpu_pool_store_and_upload_change_stamps_alone() {
         buffer_store: Res<'_, BufferStore>,
         uploads: Res<'_, FrameUploadBatch>,
         runtime_textures: Res<'_, RuntimeTextureRegistry>,
-        render_textures: Res<'_, RenderTextureRegistry>,
+        runtime_render_textures: Res<'_, RuntimeRenderTextureRegistry>,
         mut written: ResMut<'_, Written>,
     ) {
         written.0 = [
@@ -468,7 +470,7 @@ fn idle_frames_leave_gpu_pool_store_and_upload_change_stamps_alone() {
             buffer_store.is_changed(),
             uploads.is_changed(),
             runtime_textures.is_changed(),
-            render_textures.is_changed(),
+            runtime_render_textures.is_changed(),
         ];
     }
 
@@ -613,13 +615,13 @@ fn dropped_cpu_only_or_stale_textures_leave_texture_store_unchanged() {
 
     fn read_written(
         runtime_textures: Res<'_, RuntimeTextureRegistry>,
-        render_textures: Res<'_, RenderTextureRegistry>,
+        runtime_render_textures: Res<'_, RuntimeRenderTextureRegistry>,
         textures: Res<'_, TextureStore>,
         mut written: ResMut<'_, Written>,
     ) {
         written.0 = [
             runtime_textures.is_changed(),
-            render_textures.is_changed(),
+            runtime_render_textures.is_changed(),
             textures.is_changed(),
         ];
     }
@@ -646,12 +648,12 @@ fn dropped_cpu_only_or_stale_textures_leave_texture_store_unchanged() {
         .unwrap();
     let cpu_target = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(4, 4, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
     let (gpu_target, backing_id) = app
         .world
-        .resource_scope::<RenderTextureRegistry, _>(|world, mut reg| {
+        .resource_scope::<RuntimeRenderTextureRegistry, _>(|world, mut reg| {
             let mut textures = world.resource_mut::<TextureStore>();
             let handle = reg
                 .create_with_gpu(4, 4, TextureFormat::Rgba8UnormSrgb, &gpu, &mut textures)
@@ -706,7 +708,7 @@ fn dropped_cpu_only_or_stale_textures_leave_texture_store_unchanged() {
     assert!(app.world.resource::<TextureStore>().view(rt_backing_id).is_err());
 
     app.world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .dropped_handles()
         .push(cpu_target);
     app.update();
@@ -717,7 +719,7 @@ fn dropped_cpu_only_or_stale_textures_leave_texture_store_unchanged() {
     );
 
     app.world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .dropped_handles()
         .push(cpu_target);
     app.update();
@@ -728,7 +730,7 @@ fn dropped_cpu_only_or_stale_textures_leave_texture_store_unchanged() {
     );
 
     app.world
-        .resource::<RenderTextureRegistry>()
+        .resource::<RuntimeRenderTextureRegistry>()
         .dropped_handles()
         .push(gpu_target);
     app.update();

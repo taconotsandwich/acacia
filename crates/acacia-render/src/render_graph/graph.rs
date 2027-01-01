@@ -176,9 +176,10 @@ impl RenderGraph {
         if texture == 0 {
             return Err(RenderGraphError::InvalidHandle);
         }
-        let id = self
-            .rhi
-            .declare_virtual_resource(name, VirtualResourceDesc::PendingRenderTexture { handle_bits: texture })?;
+        let id = self.rhi.declare_virtual_resource(
+            name,
+            VirtualResourceDesc::PendingRuntimeRenderTexture { handle_bits: texture },
+        )?;
         Ok(RenderTextureHandle::new(self.id, id))
     }
 
@@ -321,7 +322,7 @@ impl RenderGraph {
                 res.desc,
                 VirtualResourceDesc::Texture { .. }
                     | VirtualResourceDesc::ImportedTexture { .. }
-                    | VirtualResourceDesc::PendingRenderTexture { .. }
+                    | VirtualResourceDesc::PendingRuntimeRenderTexture { .. }
             )
         })
     }

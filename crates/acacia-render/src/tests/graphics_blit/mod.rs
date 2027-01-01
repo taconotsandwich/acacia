@@ -2,7 +2,7 @@ use acacia_app::App;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{AssetId, TextureRef};
 use acacia_ecs::{IntoSystemConfig, Phase, ResMut, Resource, World, resource_changed};
-use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry, TextureFormat};
+use acacia_gpu::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, TextureFormat};
 use acacia_rhi::Handle;
 
 use super::*;
@@ -19,13 +19,13 @@ fn graphics_blit_runs_before_compute_dispatch_in_pre_render() {
     let mut app = App::new();
     app.add_plugin(RenderCorePlugin);
     app.add_resource(Order::default());
-    app.add_resource(RenderTextureRegistry::new());
+    app.add_resource(RuntimeRenderTextureRegistry::new());
     let dest = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(4, 4, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
-    let src = texture_ref_from_parts(TextureRefParts::Render(dest.value()));
+    let src = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(dest.value()));
     app.world.resource_mut::<GraphicsBlitQueue>().enqueue(src, dest);
 
     app.schedule
@@ -73,14 +73,14 @@ fn idle_frame_does_not_mark_graphics_blit_queue_changed() {
 #[test]
 fn queued_blit_failure_logs_once_per_source_and_reason_without_panicking() {
     let mut world = World::new();
-    world.insert_resource(RenderTextureRegistry::new());
+    world.insert_resource(RuntimeRenderTextureRegistry::new());
     world.insert_resource(GraphicsBlitQueue::new());
     let dest = world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(4, 4, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
-    let stale_src = texture_ref_from_parts(TextureRefParts::Runtime(0x1_0000_0001));
-    let other_src = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+    let stale_src = texture_ref_from_parts(TextureRefParts::RuntimeTexture(0x1_0000_0001));
+    let other_src = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
 
     let logs = crate::test_logs::logged(tracing::Level::WARN, || {
         world.resource_mut::<GraphicsBlitQueue>().enqueue(stale_src, dest);
@@ -103,27 +103,27 @@ fn queued_blit_failure_logs_once_per_source_and_reason_without_panicking() {
 #[test]
 fn blit_refuses_nil_same_target_and_stale_destination() {
     let mut world = World::new();
-    let mut targets = RenderTextureRegistry::new();
+    let mut targets = RuntimeRenderTextureRegistry::new();
     let dest = targets.create(4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
     world.insert_resource(targets);
 
     assert_eq!(
-        blit_texture_to_render_texture(&mut world, TextureRef::nil(), dest),
+        blit_texture_to_runtime_render_texture(&mut world, TextureRef::nil(), dest),
         Err(GraphicsError::NilBlitSource)
     );
     assert_eq!(
-        blit_texture_to_render_texture(
+        blit_texture_to_runtime_render_texture(
             &mut world,
-            texture_ref_from_parts(TextureRefParts::Render(dest.value())),
+            texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(dest.value())),
             dest,
         ),
         Err(GraphicsError::SameBlitTarget)
     );
     assert_eq!(
-        blit_texture_to_render_texture(
+        blit_texture_to_runtime_render_texture(
             &mut world,
-            texture_ref_from_parts(TextureRefParts::Runtime(0x1_0000_0001)),
-            Handle::<RenderTextureEntry>::PLACEHOLDER,
+            texture_ref_from_parts(TextureRefParts::RuntimeTexture(0x1_0000_0001)),
+            Handle::<RuntimeRenderTextureEntry>::PLACEHOLDER,
         ),
         Err(GraphicsError::StaleBlitDestination)
     );

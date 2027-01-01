@@ -151,13 +151,13 @@ fn keep_screen_awake_and_set_icon_follow_window_contracts() {
         // Without acacia-rendering resolver, non-nil fails with RenderingUnavailable,
         // render textures fail with UnsupportedWindowIcon, and nil succeeds.
         assert!(matches!(
-            main.set_icon(ctx, texture_ref_from_parts(TextureRefParts::Render(1))),
+            main.set_icon(ctx, texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(1))),
             Err(WindowError::UnsupportedWindowIcon(_))
         ));
         assert_eq!(
             main.set_icon(
                 ctx,
-                texture_ref_from_parts(TextureRefParts::Asset(AssetId::from_stable_name("window-icon")))
+                texture_ref_from_parts(TextureRefParts::Texture(AssetId::from_stable_name("window-icon")))
             ),
             Err(WindowError::RenderingUnavailable)
         );
@@ -174,7 +174,7 @@ fn keep_screen_awake_and_set_icon_follow_window_contracts() {
     let (mut harness, node) = harness_with_dialogs(true, true);
     harness.ctx(node, |ctx| {
         let main = Window::main();
-        let tex = texture_ref_from_parts(TextureRefParts::Runtime(5));
+        let tex = texture_ref_from_parts(TextureRefParts::RuntimeTexture(5));
         assert_eq!(main.set_icon(ctx, tex), Ok(()));
         assert_eq!(ctx.resource::<WindowIcons>().unwrap().texture(WindowId::PRIMARY), tex);
         assert!(ctx.resource::<WindowIcons>().unwrap().has_pending());

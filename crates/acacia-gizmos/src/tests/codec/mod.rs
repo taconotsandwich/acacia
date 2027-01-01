@@ -10,7 +10,7 @@ use crate::{
 
 #[test]
 fn binary_stream_roundtrip_3d_and_2d() {
-    let icon = texture_ref_from_parts(TextureRefParts::Asset(AssetId::from_stable_name("test://gizmo/icon")));
+    let icon = texture_ref_from_parts(TextureRefParts::Texture(AssetId::from_stable_name("test://gizmo/icon")));
     let mut enc3 = GizmoCommandEncoder::new(false);
     enc3.push_style(
         GizmoStyle::default()
@@ -230,13 +230,13 @@ fn icon_payload_is_the_texture_wire_kind_handle_and_id() {
     let mut enc = GizmoCommandEncoder::new(false);
     enc.icon(
         Vec3::new(1.0, 2.0, 3.0),
-        texture_ref_from_parts(TextureRefParts::Render(0x0000_0007_0000_0002)),
+        texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(0x0000_0007_0000_0002)),
         24.0,
         Color::RED,
     );
     enc.icon(
         Vec3::ZERO,
-        texture_ref_from_parts(TextureRefParts::RenderAsset(id)),
+        texture_ref_from_parts(TextureRefParts::RenderTexture(id)),
         8.0,
         Color::WHITE,
     );
@@ -261,10 +261,10 @@ fn icon_payload_is_the_texture_wire_kind_handle_and_id() {
 fn every_icon_texture_kind_decodes_in_both_dimensions_and_nil_records_nothing() {
     let id = AssetId::from_stable_name("test://gizmo/icon-kinds");
     let textures = [
-        texture_ref_from_parts(TextureRefParts::Asset(id)),
-        texture_ref_from_parts(TextureRefParts::RenderAsset(id)),
-        texture_ref_from_parts(TextureRefParts::Runtime(0x0000_0001_0000_0004)),
-        texture_ref_from_parts(TextureRefParts::Render(0x0000_0002_0000_0009)),
+        texture_ref_from_parts(TextureRefParts::Texture(id)),
+        texture_ref_from_parts(TextureRefParts::RenderTexture(id)),
+        texture_ref_from_parts(TextureRefParts::RuntimeTexture(0x0000_0001_0000_0004)),
+        texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(0x0000_0002_0000_0009)),
     ];
     let mut enc3 = GizmoCommandEncoder::new(false);
     let mut enc2 = GizmoCommandEncoder::new(true);

@@ -31,24 +31,26 @@ struct SerializedTextureRef {
 pub(crate) fn is_omitted(value: &TextureRef) -> bool {
     !matches!(
         texture_ref_parts(*value),
-        TextureRefParts::Asset(_) | TextureRefParts::RenderAsset(_)
+        TextureRefParts::Texture(_) | TextureRefParts::RenderTexture(_)
     )
 }
 
 pub(crate) fn serialize<S: Serializer>(value: &TextureRef, serializer: S) -> Result<S::Ok, S::Error> {
     let encoded = match texture_ref_parts(*value) {
-        TextureRefParts::Asset(id) => SerializedTextureRef {
+        TextureRefParts::Texture(id) => SerializedTextureRef {
             kind: SerializedTextureKind::Asset,
             id: id.to_string(),
         },
-        TextureRefParts::RenderAsset(id) => SerializedTextureRef {
+        TextureRefParts::RenderTexture(id) => SerializedTextureRef {
             kind: SerializedTextureKind::RenderAsset,
             id: id.to_string(),
         },
-        TextureRefParts::Nil | TextureRefParts::Runtime(_) | TextureRefParts::Render(_) => SerializedTextureRef {
-            kind: SerializedTextureKind::Asset,
-            id: String::new(),
-        },
+        TextureRefParts::Nil | TextureRefParts::RuntimeTexture(_) | TextureRefParts::RuntimeRenderTexture(_) => {
+            SerializedTextureRef {
+                kind: SerializedTextureKind::Asset,
+                id: String::new(),
+            }
+        }
     };
     encoded.serialize(serializer)
 }
@@ -66,8 +68,8 @@ pub(crate) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
         return Ok(TextureRef::nil());
     }
     let parts = match entry.kind {
-        SerializedTextureKind::Asset => TextureRefParts::Asset(id),
-        SerializedTextureKind::RenderAsset => TextureRefParts::RenderAsset(id),
+        SerializedTextureKind::Asset => TextureRefParts::Texture(id),
+        SerializedTextureKind::RenderAsset => TextureRefParts::RenderTexture(id),
     };
     Ok(texture_ref_from_parts(parts))
 }
@@ -76,16 +78,16 @@ pub(crate) mod asset_only {
     use super::*;
 
     pub(crate) fn is_omitted(value: &TextureRef) -> bool {
-        !matches!(texture_ref_parts(*value), TextureRefParts::Asset(_))
+        !matches!(texture_ref_parts(*value), TextureRefParts::Texture(_))
     }
 
     pub(crate) fn serialize<S: Serializer>(value: &TextureRef, serializer: S) -> Result<S::Ok, S::Error> {
         match texture_ref_parts(*value) {
-            TextureRefParts::Asset(id) => serializer.serialize_str(&id.to_string()),
+            TextureRefParts::Texture(id) => serializer.serialize_str(&id.to_string()),
             TextureRefParts::Nil
-            | TextureRefParts::RenderAsset(_)
-            | TextureRefParts::Runtime(_)
-            | TextureRefParts::Render(_) => serializer.serialize_str(""),
+            | TextureRefParts::RenderTexture(_)
+            | TextureRefParts::RuntimeTexture(_)
+            | TextureRefParts::RuntimeRenderTexture(_) => serializer.serialize_str(""),
         }
     }
 
@@ -101,6 +103,6 @@ pub(crate) mod asset_only {
         if id == AssetId::NIL {
             return Ok(TextureRef::nil());
         }
-        Ok(texture_ref_from_parts(TextureRefParts::Asset(id)))
+        Ok(texture_ref_from_parts(TextureRefParts::Texture(id)))
     }
 }

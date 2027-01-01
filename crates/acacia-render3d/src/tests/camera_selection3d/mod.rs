@@ -166,7 +166,8 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     });
     draw(&mut world, probe);
     assert_eq!(render_entity(&world), None);
-    let target_ref = acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(7));
+    let target_ref =
+        acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeRenderTexture(7));
     let camera = Camera3D {
         target_texture: target_ref,
         ..Default::default()
@@ -246,7 +247,7 @@ fn window_main_camera_3d_skips_render_texture_overlay_inactive_and_untransformed
     use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 
     let mut world = world();
-    let mut textures = acacia_gpu::RenderTextureRegistry::new();
+    let mut textures = acacia_gpu::RuntimeRenderTextureRegistry::new();
     let rt = textures
         .create(64, 64, acacia_gpu::TextureFormat::Rgba8UnormSrgb)
         .expect("render texture");
@@ -274,7 +275,9 @@ fn window_main_camera_3d_skips_render_texture_overlay_inactive_and_untransformed
     world
         .get_component_mut::<Camera3D>(to_texture)
         .unwrap()
-        .set_target_texture(texture_ref_from_parts(TextureRefParts::Render(rt.value())))
+        .set_target_texture(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(
+            rt.value(),
+        )))
         .unwrap();
 
     // Per-kind main_camera_3d keeps including render-texture cameras.

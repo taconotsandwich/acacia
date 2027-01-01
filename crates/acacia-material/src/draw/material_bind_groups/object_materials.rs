@@ -327,7 +327,7 @@ impl ObjectMaterial {
                 ..
             } = self.textures[index];
             let resolved = match texture_ref_parts(texture) {
-                TextureRefParts::Asset(id) => {
+                TextureRefParts::Texture(id) => {
                     if self.textures[index].handle.is_some() {
                         continue;
                     }

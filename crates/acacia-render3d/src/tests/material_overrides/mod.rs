@@ -32,7 +32,7 @@ fn words(values: &[f32]) -> [u32; 4] {
 }
 
 fn texture() -> TextureRef {
-    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Asset(AssetId::new()))
+    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Texture(AssetId::new()))
 }
 
 /// A layout of two uniforms and a texture, under the project domain.

@@ -30,13 +30,13 @@ pub enum TextureRefParts {
     #[default]
     Nil,
     /// An imported texture asset.
-    Asset(AssetId),
+    Texture(AssetId),
     /// An authored render texture asset.
-    RenderAsset(AssetId),
+    RenderTexture(AssetId),
     /// The generational handle bits of a `RuntimeTextureRegistry` entry.
-    Runtime(u64),
-    /// The generational handle bits of a `RenderTextureRegistry` entry.
-    Render(u64),
+    RuntimeTexture(u64),
+    /// The generational handle bits of a `RuntimeRenderTextureRegistry` entry.
+    RuntimeRenderTexture(u64),
 }
 
 /// Split a [`TextureRef`] into what it names.
@@ -56,10 +56,10 @@ pub const fn texture_ref_from_parts(parts: TextureRefParts) -> TextureRef {
 // The kind byte of each `TextureRef` form on the wire: the values of C#
 // `TextureKind`, with 0 for nil.
 const TEXTURE_WIRE_NIL: u8 = 0;
-const TEXTURE_WIRE_ASSET: u8 = 1;
-const TEXTURE_WIRE_RENDER_ASSET: u8 = 2;
-const TEXTURE_WIRE_RUNTIME: u8 = 3;
-const TEXTURE_WIRE_RENDER: u8 = 4;
+const TEXTURE_WIRE_TEXTURE: u8 = 1;
+const TEXTURE_WIRE_RENDER_TEXTURE: u8 = 2;
+const TEXTURE_WIRE_RUNTIME_TEXTURE: u8 = 3;
+const TEXTURE_WIRE_RUNTIME_RENDER_TEXTURE: u8 = 4;
 
 /// Why the wire fields of a texture reference name no [`TextureRef`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -87,10 +87,10 @@ pub enum TextureRefWireError {
 pub const fn texture_ref_to_wire(texture: TextureRef) -> (u8, u64, AssetId) {
     match texture.parts() {
         TextureRefParts::Nil => (TEXTURE_WIRE_NIL, 0, AssetId::NIL),
-        TextureRefParts::Asset(id) => (TEXTURE_WIRE_ASSET, 0, id),
-        TextureRefParts::RenderAsset(id) => (TEXTURE_WIRE_RENDER_ASSET, 0, id),
-        TextureRefParts::Runtime(bits) => (TEXTURE_WIRE_RUNTIME, bits, AssetId::NIL),
-        TextureRefParts::Render(bits) => (TEXTURE_WIRE_RENDER, bits, AssetId::NIL),
+        TextureRefParts::Texture(id) => (TEXTURE_WIRE_TEXTURE, 0, id),
+        TextureRefParts::RenderTexture(id) => (TEXTURE_WIRE_RENDER_TEXTURE, 0, id),
+        TextureRefParts::RuntimeTexture(bits) => (TEXTURE_WIRE_RUNTIME_TEXTURE, bits, AssetId::NIL),
+        TextureRefParts::RuntimeRenderTexture(bits) => (TEXTURE_WIRE_RUNTIME_RENDER_TEXTURE, bits, AssetId::NIL),
     }
 }
 
@@ -106,20 +106,22 @@ pub fn texture_ref_from_wire(kind: u8, handle: u64, asset_id: AssetId) -> Result
     let parts = match kind {
         TEXTURE_WIRE_NIL if handle == 0 && asset_id == AssetId::NIL => TextureRefParts::Nil,
         TEXTURE_WIRE_NIL => return Err(TextureRefWireError::EmptyWithPayload),
-        TEXTURE_WIRE_ASSET | TEXTURE_WIRE_RENDER_ASSET if handle != 0 => {
+        TEXTURE_WIRE_TEXTURE | TEXTURE_WIRE_RENDER_TEXTURE if handle != 0 => {
             return Err(TextureRefWireError::AssetWithHandle);
         }
-        TEXTURE_WIRE_ASSET | TEXTURE_WIRE_RENDER_ASSET if asset_id == AssetId::NIL => {
+        TEXTURE_WIRE_TEXTURE | TEXTURE_WIRE_RENDER_TEXTURE if asset_id == AssetId::NIL => {
             return Err(TextureRefWireError::AssetWithoutId);
         }
-        TEXTURE_WIRE_ASSET => TextureRefParts::Asset(asset_id),
-        TEXTURE_WIRE_RENDER_ASSET => TextureRefParts::RenderAsset(asset_id),
-        TEXTURE_WIRE_RUNTIME | TEXTURE_WIRE_RENDER if handle == 0 => return Err(TextureRefWireError::MissingHandle),
-        TEXTURE_WIRE_RUNTIME | TEXTURE_WIRE_RENDER if asset_id != AssetId::NIL => {
+        TEXTURE_WIRE_TEXTURE => TextureRefParts::Texture(asset_id),
+        TEXTURE_WIRE_RENDER_TEXTURE => TextureRefParts::RenderTexture(asset_id),
+        TEXTURE_WIRE_RUNTIME_TEXTURE | TEXTURE_WIRE_RUNTIME_RENDER_TEXTURE if handle == 0 => {
+            return Err(TextureRefWireError::MissingHandle);
+        }
+        TEXTURE_WIRE_RUNTIME_TEXTURE | TEXTURE_WIRE_RUNTIME_RENDER_TEXTURE if asset_id != AssetId::NIL => {
             return Err(TextureRefWireError::HandleWithAssetId);
         }
-        TEXTURE_WIRE_RUNTIME => TextureRefParts::Runtime(handle),
-        TEXTURE_WIRE_RENDER => TextureRefParts::Render(handle),
+        TEXTURE_WIRE_RUNTIME_TEXTURE => TextureRefParts::RuntimeTexture(handle),
+        TEXTURE_WIRE_RUNTIME_RENDER_TEXTURE => TextureRefParts::RuntimeRenderTexture(handle),
         kind => return Err(TextureRefWireError::UnknownKind(kind)),
     };
     Ok(TextureRef::from_parts(parts))

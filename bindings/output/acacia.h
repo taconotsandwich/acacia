@@ -4653,7 +4653,7 @@ acacia_status_code acacia_compute_shader_set_int(uint64_t handle, const uint8_t*
 acacia_status_code acacia_compute_shader_set_vector(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, float x, float y, float z, float w);
 acacia_status_code acacia_compute_shader_set_buffer(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, uint64_t buffer_handle);
 acacia_status_code acacia_compute_shader_set_texture(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, const acacia_texture_ref* texture);
-acacia_status_code acacia_compute_shader_set_storage_texture(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, uint64_t render_texture);
+acacia_status_code acacia_compute_shader_set_storage_texture(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, uint64_t runtime_render_texture);
 acacia_status_code acacia_compute_shader_dispatch(uint64_t handle, int32_t kernel_index, int32_t x, int32_t y, int32_t z);
 acacia_status_code acacia_compute_shader_dispatch_indirect(uint64_t handle, int32_t kernel_index, uint64_t args_buffer, uint32_t args_offset);
 acacia_status_code acacia_compute_shader_destroy(uint64_t handle);
@@ -4664,7 +4664,7 @@ acacia_status_code acacia_compute_buffer_get_count(uint64_t handle, int32_t* out
 acacia_status_code acacia_compute_buffer_get_stride(uint64_t handle, int32_t* out_stride);
 acacia_status_code acacia_compute_buffer_destroy(uint64_t handle);
 acacia_status_code acacia_readback_request_buffer(uint64_t buffer_handle, uint64_t* out_handle);
-acacia_status_code acacia_readback_request_texture(uint64_t render_texture_handle, uint64_t* out_handle, int32_t* out_byte_length);
+acacia_status_code acacia_readback_request_texture(uint64_t runtime_render_texture_handle, uint64_t* out_handle, int32_t* out_byte_length);
 acacia_status_code acacia_readback_poll(uint64_t handle, uint8_t* out_status);
 acacia_status_code acacia_readback_get_data(uint64_t handle, uint8_t* out_ptr, int32_t buf_len);
 acacia_status_code acacia_readback_release(uint64_t handle);

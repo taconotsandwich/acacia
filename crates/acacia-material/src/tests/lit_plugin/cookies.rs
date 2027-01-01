@@ -71,7 +71,7 @@ fn full_atlas_skips_overflowing_light_and_warns_once_per_light() {
         let entity = world.spawn();
         world.insert(
             entity,
-            SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Runtime(handle.value()))),
+            SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()))),
         );
         world.insert(entity, WorldTransform3D::identity());
         entities.push(entity);
@@ -121,7 +121,8 @@ fn changing_runtime_cookie_copies_on_change_and_not_on_idle_frames() {
     let entity = world.spawn();
     world.insert(
         entity,
-        DirectionalLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Runtime(handle.value()))),
+        DirectionalLight3D::default()
+            .with_cookie(texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()))),
     );
     world.insert(entity, WorldTransform3D::identity());
 
@@ -158,7 +159,7 @@ fn loading_cookie_and_valid_ies_runtime_texture_behave_as_specified() {
     let pending_entity = world.spawn();
     world.insert(
         pending_entity,
-        PointLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Asset(pending_id))),
+        PointLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Texture(pending_id))),
     );
     world.insert(pending_entity, WorldTransform3D::identity());
 
@@ -186,7 +187,9 @@ fn loading_cookie_and_valid_ies_runtime_texture_behave_as_specified() {
     let ies_entity = world.spawn();
     world.insert(
         ies_entity,
-        PointLight3D::default().with_ies_profile(texture_ref_from_parts(TextureRefParts::Runtime(ies_handle.value()))),
+        PointLight3D::default().with_ies_profile(texture_ref_from_parts(TextureRefParts::RuntimeTexture(
+            ies_handle.value(),
+        ))),
     );
     world.insert(ies_entity, WorldTransform3D::identity());
 
@@ -227,7 +230,7 @@ fn atlas_repack_recopies_earlier_active_lights_in_the_same_frame() {
         let entity = world.spawn();
         world.insert(
             entity,
-            SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Runtime(handle.value()))),
+            SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()))),
         );
         world.insert(entity, WorldTransform3D::identity());
         entities.push(entity);
@@ -249,7 +252,7 @@ fn atlas_repack_recopies_earlier_active_lights_in_the_same_frame() {
     let newcomer = world.spawn();
     world.insert(
         newcomer,
-        SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Runtime(
+        SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::RuntimeTexture(
             newcomer_handle.value(),
         ))),
     );
@@ -288,7 +291,8 @@ fn removing_last_cookie_light_releases_gpu_atlas_and_table_buffer() {
     let entity = world.spawn();
     world.insert(
         entity,
-        DirectionalLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Runtime(handle.value()))),
+        DirectionalLight3D::default()
+            .with_cookie(texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()))),
     );
     world.insert(entity, WorldTransform3D::identity());
 
@@ -316,14 +320,16 @@ fn unsupported_cookie_warns_once_and_never_allocates_slot() {
     let Some(mut world) = test_world_with_limits(128, 64) else {
         return;
     };
-    let mut render_reg = acacia_gpu::RenderTextureRegistry::new();
+    let mut render_reg = acacia_gpu::RuntimeRenderTextureRegistry::new();
     let rt_handle = render_reg.create(8, 8, TextureFormat::Rgba8UnormSrgb).unwrap();
     world.insert_resource(render_reg);
 
     let entity = world.spawn();
     world.insert(
         entity,
-        SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Render(rt_handle.value()))),
+        SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(
+            rt_handle.value(),
+        ))),
     );
     world.insert(entity, WorldTransform3D::identity());
 

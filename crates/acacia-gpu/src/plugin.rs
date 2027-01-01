@@ -22,8 +22,8 @@ use crate::pipeline_cache::PipelineCache;
 #[cfg(feature = "compute")]
 use crate::readback::{BufferReadbackQueue, execute_buffer_readbacks};
 use crate::readback::{ReadbackRegistry, TextureReadbackQueue, execute_texture_readbacks};
-use crate::render_texture::RenderTextureRegistry;
 use crate::runtime_info::GraphicsRuntimeInfo;
+use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
 use crate::runtime_texture::RuntimeTextureRegistry;
 use crate::sampler_cache::SamplerCache;
 use crate::shader_module_store::ShaderModuleStore;
@@ -70,7 +70,7 @@ impl GpuPlugin {
         let limits = app.world.resource::<GpuDevice>().limits().clone();
         app.add_resource(pipelines);
         app.add_resource(RuntimeTextureRegistry::with_limits(limits.clone()));
-        app.add_resource(RenderTextureRegistry::with_limits(limits));
+        app.add_resource(RuntimeRenderTextureRegistry::with_limits(limits));
         app.add_resource(TextureReadbackQueue::new());
         app.add_system(Phase::PreRender, texture_pool_evict_system);
         app.add_system(Phase::PreRender, buffer_pool_evict_system);
@@ -102,7 +102,7 @@ impl Plugin for GpuComputePlugin {
                 && app.world.get_resource::<BufferStore>().is_some()
                 && app.world.get_resource::<TextureStore>().is_some()
                 && app.world.get_resource::<RuntimeTextureRegistry>().is_some()
-                && app.world.get_resource::<RenderTextureRegistry>().is_some()
+                && app.world.get_resource::<RuntimeRenderTextureRegistry>().is_some()
                 && app.world.get_resource::<PipelineCache>().is_some(),
             "GpuComputePlugin requires the stores installed by GpuPlugin"
         );
@@ -196,12 +196,12 @@ fn execute_texture_readbacks_system(world: &mut World) {
         return;
     };
     world.resource_scope::<TextureReadbackQueue, _>(|world, mut queue| {
-        world.resource_scope::<RenderTextureRegistry, _>(|world, mut render_textures| {
+        world.resource_scope::<RuntimeRenderTextureRegistry, _>(|world, mut runtime_render_textures| {
             world.resource_scope::<TextureStore, _>(|world, mut textures| {
                 let mut readbacks = world.get_resource_mut::<ReadbackRegistry>();
                 execute_texture_readbacks(
                     &mut queue,
-                    &mut render_textures,
+                    &mut runtime_render_textures,
                     readbacks.as_deref_mut(),
                     &gpu,
                     &mut textures,
@@ -284,11 +284,11 @@ pub fn drain_dropped_textures_system(world: &mut World) {
     }
 
     let dropped_render = world
-        .get_resource::<RenderTextureRegistry>()
+        .get_resource::<RuntimeRenderTextureRegistry>()
         .map_or_else(Vec::new, |reg| reg.dropped_handles().take());
     if !dropped_render.is_empty() {
         let live: Vec<_> = world
-            .get_resource::<RenderTextureRegistry>()
+            .get_resource::<RuntimeRenderTextureRegistry>()
             .map(|reg| {
                 dropped_render
                     .into_iter()
@@ -299,11 +299,11 @@ pub fn drain_dropped_textures_system(world: &mut World) {
         if !live.is_empty() {
             let has_store = world.get_resource::<TextureStore>().is_some();
             let mut gpu_textures = Vec::new();
-            if let Some(mut render_textures) = world.get_resource_mut::<RenderTextureRegistry>() {
+            if let Some(mut runtime_render_textures) = world.get_resource_mut::<RuntimeRenderTextureRegistry>() {
                 for handle in live {
                     if !has_store {
-                        render_textures.destroy(handle);
-                    } else if let Some(removed) = render_textures.remove_entry(handle) {
+                        runtime_render_textures.destroy(handle);
+                    } else if let Some(removed) = runtime_render_textures.remove_entry(handle) {
                         gpu_textures.extend(removed.into_iter().flatten());
                     }
                 }
@@ -331,7 +331,7 @@ type ComputeDispatchSystemParams<'w> = (
     ResMut<'w, BufferStore>,
     ResMut<'w, TextureStore>,
     ResMut<'w, RuntimeTextureRegistry>,
-    ResMut<'w, RenderTextureRegistry>,
+    ResMut<'w, RuntimeRenderTextureRegistry>,
     ResMut<'w, PipelineCache>,
 );
 
@@ -348,7 +348,7 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         buffer_store,
         texture_store,
         runtime_textures,
-        render_textures,
+        runtime_render_textures,
         pipeline_cache,
     ) = params;
     // Avoid dereferencing `ResMut` when nothing is queued so idle frames do
@@ -363,7 +363,7 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
     let mut buffer_store = buffer_store;
     let mut texture_store = texture_store;
     let mut runtime_textures = runtime_textures;
-    let mut render_textures = render_textures;
+    let mut runtime_render_textures = runtime_render_textures;
     let mut pipeline_cache = pipeline_cache;
     let mut context = ComputeDispatchContext {
         gpu: &gpu,
@@ -372,7 +372,7 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
-        render_textures: &mut render_textures,
+        runtime_render_textures: &mut runtime_render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };

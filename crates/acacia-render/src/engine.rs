@@ -43,7 +43,7 @@ pub use crate::graphics::{
     check_set_render_scale, graphics_device_limits_from_rhi, msaa_sample_count_from_u32,
 };
 pub use crate::graphics_blit::{
-    GraphicsBlitQueue, PendingGraphicsBlit, blit_texture_to_render_texture, execute_graphics_blits_system,
+    GraphicsBlitQueue, PendingGraphicsBlit, blit_texture_to_runtime_render_texture, execute_graphics_blits_system,
 };
 /// Imported image texture asset type re-exported for engine crates that cannot
 /// depend on `acacia-image` directly.

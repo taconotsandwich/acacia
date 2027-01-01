@@ -15,7 +15,7 @@ use acacia_gpu::compute_shader::{
     ComputeStorageTextureLayout, ComputeTextureLayout,
 };
 use acacia_gpu::engine::texture_format_from_u8;
-use acacia_gpu::render_texture::RenderTextureRegistry;
+use acacia_gpu::runtime_render_texture::RuntimeRenderTextureRegistry;
 use acacia_gpu::runtime_texture::RuntimeTextureRegistry;
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage, TextureSampleClass,
@@ -44,8 +44,8 @@ pub extern "C" fn acacia_test_compute_shader_install() -> u64 {
             if world.get_resource::<RuntimeTextureRegistry>().is_none() {
                 world.insert_resource(RuntimeTextureRegistry::new());
             }
-            if world.get_resource::<RenderTextureRegistry>().is_none() {
-                world.insert_resource(RenderTextureRegistry::new());
+            if world.get_resource::<RuntimeRenderTextureRegistry>().is_none() {
+                world.insert_resource(RuntimeRenderTextureRegistry::new());
             }
             let shader = ShaderArtifactPackage::new(
                 vec![ShaderDescriptor {
@@ -106,7 +106,7 @@ pub extern "C" fn acacia_test_compute_shader_install() -> u64 {
 }
 
 /// Create a 4x4 render texture entry with `format` and `sample_count` in the
-/// pinned test world's `RenderTextureRegistry`. Returns its handle, or 0 on
+/// pinned test world's `RuntimeRenderTextureRegistry`. Returns its handle, or 0 on
 /// error.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -117,7 +117,7 @@ pub extern "C" fn acacia_test_compute_render_texture_create(format: u8, sample_c
             return 0;
         };
         match write_world(|world| {
-            let Some(mut registry) = world.get_resource_mut::<RenderTextureRegistry>() else {
+            let Some(mut registry) = world.get_resource_mut::<RuntimeRenderTextureRegistry>() else {
                 set_last_error("render texture registry missing");
                 return 0;
             };

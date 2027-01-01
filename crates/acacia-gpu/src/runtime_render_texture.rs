@@ -9,23 +9,23 @@ use acacia_rhi::{
 
 use crate::device::GpuDevice;
 use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
-use crate::engine::{RenderTextureState, texture_format_to_rhi};
+use crate::engine::{RuntimeRenderTextureState, texture_format_to_rhi};
 use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
 use crate::texture_format::TextureFormat;
 use crate::texture_store::TextureStore;
 
 /// A render target texture entry for offscreen rendering.
-pub struct RenderTextureEntry {
+pub struct RuntimeRenderTextureEntry {
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
-    pub(crate) state: RenderTextureState,
+    pub(crate) state: RuntimeRenderTextureState,
 }
 
 /// GPU-backed color target for an offscreen render texture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RenderTextureTarget {
+pub struct RuntimeRenderTextureTarget {
     pub color_texture: GpuTextureId,
     pub width: u32,
     pub height: u32,
@@ -33,9 +33,9 @@ pub struct RenderTextureTarget {
     pub sample_count: u32,
 }
 
-/// Why [`RenderTextureRegistry::create_checked`] made no texture.
+/// Why [`RuntimeRenderTextureRegistry::create_checked`] made no texture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum RenderTextureError {
+pub enum RuntimeRenderTextureError {
     #[error("a render texture needs a non-zero width and height, not {width}x{height}")]
     ZeroSize { width: u32, height: u32 },
     #[error("{format:?} is not a render texture format")]
@@ -48,18 +48,18 @@ pub enum RenderTextureError {
     InvalidSampleCount { sample_count: u32 },
 }
 
-static FINALIZERS: FinalizerRouter<RenderTextureEntry> = FinalizerRouter::new();
+static FINALIZERS: FinalizerRouter<RuntimeRenderTextureEntry> = FinalizerRouter::new();
 
 /// Registry for render textures, backed by a generational slot map.
-pub struct RenderTextureRegistry {
-    targets: SlotMap<RenderTextureEntry>,
-    dropped: RegisteredDroppedHandles<RenderTextureEntry>,
+pub struct RuntimeRenderTextureRegistry {
+    targets: SlotMap<RuntimeRenderTextureEntry>,
+    dropped: RegisteredDroppedHandles<RuntimeRenderTextureEntry>,
     limits: GraphicsLimits,
 }
 
-impl Resource for RenderTextureRegistry {}
+impl Resource for RuntimeRenderTextureRegistry {}
 
-impl RenderTextureRegistry {
+impl RuntimeRenderTextureRegistry {
     pub fn new() -> Self {
         Self::with_limits(GraphicsLimits::default())
     }
@@ -68,7 +68,7 @@ impl RenderTextureRegistry {
     pub fn with_limits(limits: GraphicsLimits) -> Self {
         let (dropped, first_gen, last_gen) = FINALIZERS.register();
         Self {
-            targets: SlotMap::with_generation_range("render_texture", first_gen, last_gen),
+            targets: SlotMap::with_generation_range("runtime_render_texture", first_gen, last_gen),
             dropped,
             limits,
         }
@@ -81,20 +81,25 @@ impl RenderTextureRegistry {
 
     /// The list an owner that cannot reach the registry pushes its handle onto
     /// as it drops; `GpuPlugin` destroys those entries in `PostRender`.
-    pub fn dropped_handles(&self) -> DroppedHandles<RenderTextureEntry> {
+    pub fn dropped_handles(&self) -> DroppedHandles<RuntimeRenderTextureEntry> {
         self.dropped.handles()
     }
 
     /// Queue `handle` for destruction on the registry that created it, safe to
     /// call from threads with no bound world (such as the CLR finalizer thread).
-    pub fn queue_finalized(handle: Handle<RenderTextureEntry>) -> FinalizeOutcome {
+    pub fn queue_finalized(handle: Handle<RuntimeRenderTextureEntry>) -> FinalizeOutcome {
         FINALIZERS.queue_drop(handle)
     }
 
     /// Create a new render texture. Returns `None` if width or height is zero,
     /// a side is past [`GraphicsLimits::default`], which every device holds,
     /// or the format is not supported for render textures.
-    pub fn create(&mut self, width: u32, height: u32, format: TextureFormat) -> Option<Handle<RenderTextureEntry>> {
+    pub fn create(
+        &mut self,
+        width: u32,
+        height: u32,
+        format: TextureFormat,
+    ) -> Option<Handle<RuntimeRenderTextureEntry>> {
         self.insert_checked(
             width,
             height,
@@ -113,7 +118,7 @@ impl RenderTextureRegistry {
         height: u32,
         format: TextureFormat,
         sample_count: u32,
-    ) -> Result<Handle<RenderTextureEntry>, RenderTextureError> {
+    ) -> Result<Handle<RuntimeRenderTextureEntry>, RuntimeRenderTextureError> {
         self.insert_checked(
             width,
             height,
@@ -131,24 +136,24 @@ impl RenderTextureRegistry {
         format: TextureFormat,
         sample_count: u32,
         limit: u32,
-    ) -> Result<Handle<RenderTextureEntry>, RenderTextureError> {
+    ) -> Result<Handle<RuntimeRenderTextureEntry>, RuntimeRenderTextureError> {
         if width == 0 || height == 0 {
-            return Err(RenderTextureError::ZeroSize { width, height });
+            return Err(RuntimeRenderTextureError::ZeroSize { width, height });
         }
         if !format.supports_render_texture() {
-            return Err(RenderTextureError::UnsupportedFormat { format });
+            return Err(RuntimeRenderTextureError::UnsupportedFormat { format });
         }
         if width > limit || height > limit {
-            return Err(RenderTextureError::SideOverLimit { width, height, limit });
+            return Err(RuntimeRenderTextureError::SideOverLimit { width, height, limit });
         }
         if !matches!(sample_count, 1 | 2 | 4 | 8) {
-            return Err(RenderTextureError::InvalidSampleCount { sample_count });
+            return Err(RuntimeRenderTextureError::InvalidSampleCount { sample_count });
         }
-        let rt = RenderTextureEntry {
+        let rt = RuntimeRenderTextureEntry {
             width,
             height,
             format,
-            state: RenderTextureState {
+            state: RuntimeRenderTextureState {
                 sample_count,
                 color_texture: None,
                 depth_texture: None,
@@ -169,7 +174,7 @@ impl RenderTextureRegistry {
         format: TextureFormat,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-    ) -> Option<Handle<RenderTextureEntry>> {
+    ) -> Option<Handle<RuntimeRenderTextureEntry>> {
         let handle = self
             .insert_checked(width, height, format, 1, gpu.limits().max_texture_dimension_2d)
             .ok()?;
@@ -184,7 +189,7 @@ impl RenderTextureRegistry {
     ///
     /// Returns `false` for GPU-backed render textures. Use
     /// [`Self::destroy_with_gpu_textures`] when a `TextureStore` is available.
-    pub fn destroy(&mut self, handle: Handle<RenderTextureEntry>) -> bool {
+    pub fn destroy(&mut self, handle: Handle<RuntimeRenderTextureEntry>) -> bool {
         let Ok(rt) = self.targets.get(handle) else {
             return false;
         };
@@ -197,7 +202,7 @@ impl RenderTextureRegistry {
     /// Destroy a render texture and its GPU backing textures, if any.
     pub fn destroy_with_gpu_textures(
         &mut self,
-        handle: Handle<RenderTextureEntry>,
+        handle: Handle<RuntimeRenderTextureEntry>,
         textures: &mut TextureStore,
     ) -> bool {
         let Some(gpu_textures) = self.remove_entry(handle) else {
@@ -209,7 +214,10 @@ impl RenderTextureRegistry {
         true
     }
 
-    pub(crate) fn remove_entry(&mut self, handle: Handle<RenderTextureEntry>) -> Option<[Option<GpuTextureId>; 2]> {
+    pub(crate) fn remove_entry(
+        &mut self,
+        handle: Handle<RuntimeRenderTextureEntry>,
+    ) -> Option<[Option<GpuTextureId>; 2]> {
         let rt = self.targets.remove(handle).ok()?;
         Some([rt.state.color_texture, rt.state.depth_texture])
     }
@@ -219,10 +227,10 @@ impl RenderTextureRegistry {
     /// it refuses.
     pub fn ensure_gpu_target(
         &mut self,
-        handle: Handle<RenderTextureEntry>,
+        handle: Handle<RuntimeRenderTextureEntry>,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-    ) -> Option<RenderTextureTarget> {
+    ) -> Option<RuntimeRenderTextureTarget> {
         let rt = self.targets.get_mut(handle).ok()?;
         let color_texture = match rt.state.color_texture {
             Some(color_texture) => color_texture,
@@ -265,7 +273,7 @@ impl RenderTextureRegistry {
             rt.state.gpu_backing = Some((gpu.clone(), texture.clone()));
         }
 
-        Some(RenderTextureTarget {
+        Some(RuntimeRenderTextureTarget {
             color_texture,
             width: rt.width,
             height: rt.height,
@@ -275,19 +283,19 @@ impl RenderTextureRegistry {
     }
 
     /// Get an immutable reference to a render texture.
-    pub fn get(&self, handle: Handle<RenderTextureEntry>) -> Option<&RenderTextureEntry> {
+    pub fn get(&self, handle: Handle<RuntimeRenderTextureEntry>) -> Option<&RuntimeRenderTextureEntry> {
         self.targets.get(handle).ok()
     }
 
     /// Get a mutable reference to a render texture.
     #[allow(dead_code)]
-    pub fn get_mut(&mut self, handle: Handle<RenderTextureEntry>) -> Option<&mut RenderTextureEntry> {
+    pub fn get_mut(&mut self, handle: Handle<RuntimeRenderTextureEntry>) -> Option<&mut RuntimeRenderTextureEntry> {
         self.targets.get_mut(handle).ok()
     }
 
     /// Monotonic revision stamp bumped whenever a pass, blit, or compute
     /// storage write updates this render texture.
-    pub fn revision(&self, handle: Handle<RenderTextureEntry>) -> Option<u64> {
+    pub fn revision(&self, handle: Handle<RuntimeRenderTextureEntry>) -> Option<u64> {
         self.targets
             .get(handle)
             .ok()
@@ -295,14 +303,14 @@ impl RenderTextureRegistry {
     }
 
     /// Record that the render texture's contents changed.
-    pub fn mark_written(&mut self, handle: Handle<RenderTextureEntry>) -> bool {
+    pub fn mark_written(&mut self, handle: Handle<RuntimeRenderTextureEntry>) -> bool {
         self.mark_written_shared(handle)
     }
 
     /// Record a write through a shared registry reference (used by render-graph
     /// compute dispatches writing directly to a bound render texture).
     #[cfg_attr(not(feature = "compute"), allow(dead_code))]
-    pub(crate) fn mark_written_shared(&self, handle: Handle<RenderTextureEntry>) -> bool {
+    pub(crate) fn mark_written_shared(&self, handle: Handle<RuntimeRenderTextureEntry>) -> bool {
         let Ok(entry) = self.targets.get(handle) else {
             return false;
         };
@@ -311,12 +319,12 @@ impl RenderTextureRegistry {
     }
 }
 
-impl Default for RenderTextureRegistry {
+impl Default for RuntimeRenderTextureRegistry {
     fn default() -> Self {
         Self::new()
     }
 }
 
 #[cfg(test)]
-#[path = "tests/render_texture/mod.rs"]
+#[path = "tests/runtime_render_texture/mod.rs"]
 mod tests;

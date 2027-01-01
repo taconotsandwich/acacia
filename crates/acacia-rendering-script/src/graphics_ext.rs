@@ -1,6 +1,8 @@
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{AssetRef, TextureRef};
-use acacia_gpu::{GpuDevice, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry};
+use acacia_gpu::{
+    GpuDevice, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry,
+};
 use acacia_render::engine::{
     GraphicsBlitQueue, ImageTexture, graphics_device_limits_from_rhi, msaa_sample_count_from_u32,
 };
@@ -59,20 +61,22 @@ impl GraphicsScriptExt for Graphics {
             return Err(GraphicsError::NilBlitSource);
         }
         let dest_handle = runtime_render_texture_handle(dest);
-        if matches!(texture_ref_parts(source), TextureRefParts::Render(bits) if bits == dest_handle.value()) {
+        let dest_bits = dest_handle.value();
+        if matches!(texture_ref_parts(source), TextureRefParts::RuntimeRenderTexture(bits) if bits == dest_bits) {
             return Err(GraphicsError::SameBlitTarget);
         }
 
         {
-            let render_textures = ctx
-                .resource::<RenderTextureRegistry>()
-                .ok_or(GraphicsError::MissingResource("RenderTextureRegistry"))?;
-            if render_textures.get(dest_handle).is_none() {
+            let runtime_render_textures = ctx
+                .resource::<RuntimeRenderTextureRegistry>()
+                .ok_or(GraphicsError::MissingResource("RuntimeRenderTextureRegistry"))?;
+            if runtime_render_textures.get(dest_handle).is_none() {
                 return Err(GraphicsError::StaleBlitDestination);
             }
-            if let TextureRefParts::Render(bits) = texture_ref_parts(source) {
-                let src_handle = Handle::<RenderTextureEntry>::from_bits(bits).ok_or(GraphicsError::StaleBlitSource)?;
-                if render_textures.get(src_handle).is_none() {
+            if let TextureRefParts::RuntimeRenderTexture(bits) = texture_ref_parts(source) {
+                let src_handle =
+                    Handle::<RuntimeRenderTextureEntry>::from_bits(bits).ok_or(GraphicsError::StaleBlitSource)?;
+                if runtime_render_textures.get(src_handle).is_none() {
                     return Err(GraphicsError::StaleBlitSource);
                 }
             }
@@ -80,8 +84,8 @@ impl GraphicsScriptExt for Graphics {
 
         match texture_ref_parts(source) {
             TextureRefParts::Nil => return Err(GraphicsError::NilBlitSource),
-            TextureRefParts::Render(_) => {}
-            TextureRefParts::Runtime(bits) => {
+            TextureRefParts::RuntimeRenderTexture(_) => {}
+            TextureRefParts::RuntimeTexture(bits) => {
                 let runtime_textures = ctx
                     .resource::<RuntimeTextureRegistry>()
                     .ok_or(GraphicsError::MissingResource("RuntimeTextureRegistry"))?;
@@ -91,12 +95,12 @@ impl GraphicsScriptExt for Graphics {
                     return Err(GraphicsError::StaleBlitSource);
                 }
             }
-            TextureRefParts::Asset(id) => {
+            TextureRefParts::Texture(id) => {
                 if !matches!(Assets::get_loaded::<ImageTexture>(ctx, AssetRef::new(id)), Ok(Some(_))) {
                     return Err(GraphicsError::BlitAssetNotLoaded);
                 }
             }
-            TextureRefParts::RenderAsset(id) => {
+            TextureRefParts::RenderTexture(id) => {
                 if !matches!(Assets::get_loaded::<RenderTexture>(ctx, AssetRef::new(id)), Ok(Some(_))) {
                     return Err(GraphicsError::BlitAssetNotLoaded);
                 }

@@ -68,7 +68,7 @@ fn runtime_texture_resolves_to_set_icon_command_and_nil_resets() {
         assert!(registry.set_pixels(handle, &pixels));
         handle.value()
     };
-    let tex = texture_ref_from_parts(TextureRefParts::Runtime(handle));
+    let tex = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle));
     set_window_icon(&mut app.world, PRIMARY_WINDOW_ID, tex).unwrap();
 
     app.run_once();
@@ -96,7 +96,7 @@ fn runtime_texture_resolves_to_set_icon_command_and_nil_resets() {
 #[test]
 fn missing_runtime_texture_warns_once_and_falls_back_to_default_icon() {
     let mut app = app_with_window_icon_resolver();
-    let bad = texture_ref_from_parts(TextureRefParts::Runtime(9999));
+    let bad = texture_ref_from_parts(TextureRefParts::RuntimeTexture(9999));
     set_window_icon(&mut app.world, PRIMARY_WINDOW_ID, bad).unwrap();
 
     let logs = capture_warnings(|| app.run_once());

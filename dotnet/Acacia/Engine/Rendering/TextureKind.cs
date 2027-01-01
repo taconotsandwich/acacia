@@ -4,14 +4,14 @@ namespace Acacia.Engine.Rendering;
 public enum TextureKind : byte
 {
     /// <summary>An imported texture asset, named by its asset id.</summary>
-    Asset = 1,
+    Texture = 1,
 
     /// <summary>An authored render texture asset, named by its asset id.</summary>
-    RenderAsset = 2,
+    RenderTexture = 2,
 
     /// <summary>A <c>RuntimeTexture</c> a script created and fills.</summary>
-    Runtime = 3,
+    RuntimeTexture = 3,
 
     /// <summary>A <c>RuntimeRenderTexture</c> a script created and renders into.</summary>
-    Render = 4,
+    RuntimeRenderTexture = 4,
 }

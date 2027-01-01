@@ -29,8 +29,8 @@ use acacia_gpu::api::{
     Texture as ApiTexture, TextureView as ApiTextureView,
 };
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry,
-    TextureStore,
+    GpuDevice, GpuTextureId, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, RuntimeTextureEntry,
+    RuntimeTextureRegistry, TextureStore,
 };
 use acacia_loader::AssetServer;
 use acacia_rhi::{
@@ -463,7 +463,7 @@ fn prepare_cookie_copy_source(
 ) -> Result<PreparedCookieCopy, CookieAtlasError> {
     if let Some(filters) = try_resolve_filter_gpu(world, gpu) {
         let src_gpu = resolve_sampled(world, texture, TextureColorSpace::Srgb).map_err(map_resolve_err)?;
-        let destroy_temp = matches!(texture_ref_parts(texture), TextureRefParts::Asset(_));
+        let destroy_temp = matches!(texture_ref_parts(texture), TextureRefParts::Texture(_));
         let valid = validate_sampled_cookie_source(world, gpu, src_gpu);
         if let Err(err) = valid {
             if destroy_temp && let Some(mut textures) = world.get_resource_mut::<TextureStore>() {
@@ -526,10 +526,10 @@ fn try_resolve_filter_gpu(world: &mut World, gpu: &GpuDevice) -> Option<FilterGp
 fn inspect_cookie_source(world: &World, texture: TextureRef) -> Result<(CookieStamp, u32, u32), CookieAtlasError> {
     match texture_ref_parts(texture) {
         TextureRefParts::Nil => Err(CookieAtlasError::NotReady),
-        TextureRefParts::Asset(id) => inspect_asset(world, id),
-        TextureRefParts::RenderAsset(id) => inspect_render_asset(world, texture, id),
-        TextureRefParts::Runtime(bits) => inspect_runtime(world, bits),
-        TextureRefParts::Render(bits) => inspect_render(world, bits),
+        TextureRefParts::Texture(id) => inspect_asset(world, id),
+        TextureRefParts::RenderTexture(id) => inspect_render_asset(world, texture, id),
+        TextureRefParts::RuntimeTexture(bits) => inspect_runtime(world, bits),
+        TextureRefParts::RuntimeRenderTexture(bits) => inspect_render(world, bits),
     }
 }
 
@@ -577,9 +577,9 @@ fn inspect_runtime(world: &World, bits: u64) -> Result<(CookieStamp, u32, u32), 
 }
 
 fn inspect_render(world: &World, bits: u64) -> Result<(CookieStamp, u32, u32), CookieAtlasError> {
-    let handle = Handle::<RenderTextureEntry>::from_bits(bits).ok_or(CookieAtlasError::Unsupported)?;
+    let handle = Handle::<RuntimeRenderTextureEntry>::from_bits(bits).ok_or(CookieAtlasError::Unsupported)?;
     let registry = world
-        .get_resource::<RenderTextureRegistry>()
+        .get_resource::<RuntimeRenderTextureRegistry>()
         .ok_or(CookieAtlasError::NotReady)?;
     let entry = registry.get(handle).ok_or(CookieAtlasError::NotReady)?;
     let revision = registry.revision(handle).ok_or(CookieAtlasError::NotReady)?;

@@ -4,11 +4,11 @@
 #[path = "../../../acacia-shader-test-support/src/fixtures/compute_kernel.rs"]
 mod compute_kernel;
 
-use acacia_gpu::engine::RenderTextureState;
+use acacia_gpu::engine::RuntimeRenderTextureState;
 use acacia_gpu::{
     BindGroupStore, BufferStore, ComputeBufferRegistry, ComputeDispatchContext, ComputeDispatchQueue,
     ComputeDispatchSize, ComputeShaderRegistry, ComputeStorageTextureLayout, PendingDispatch, PipelineCache,
-    RenderTextureRegistry, RuntimeTextureRegistry, SamplerCache, ShaderModuleStore, TextureFormat, TextureStore,
+    RuntimeRenderTextureRegistry, RuntimeTextureRegistry, SamplerCache, ShaderModuleStore, TextureFormat, TextureStore,
     execute_compute_dispatches,
 };
 use compute_kernel::{SIDE, compute_package, texels};
@@ -40,8 +40,10 @@ fn project_compute_shader_writes_a_render_texture_through_its_storage_binding() 
     let mut modules = ShaderModuleStore::new();
     let mut shaders = ComputeShaderRegistry::new();
     let shader = shaders.load_package(package, &gpu, &mut modules).unwrap();
-    let mut render_textures = RenderTextureRegistry::new();
-    let image = render_textures.create(SIDE, SIDE, TextureFormat::R32Float).unwrap();
+    let mut runtime_render_textures = RuntimeRenderTextureRegistry::new();
+    let image = runtime_render_textures
+        .create(SIDE, SIDE, TextureFormat::R32Float)
+        .unwrap();
     assert_eq!(
         shaders.set_storage_texture_binding(shader, "image", image, TextureFormat::R32Float, 1),
         Ok(())
@@ -66,7 +68,7 @@ fn project_compute_shader_writes_a_render_texture_through_its_storage_binding() 
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
-        render_textures: &mut render_textures,
+        runtime_render_textures: &mut runtime_render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };
@@ -78,7 +80,7 @@ fn project_compute_shader_writes_a_render_texture_through_its_storage_binding() 
     );
     assert_eq!(dispatched.unwrap(), 1);
 
-    let color = RenderTextureState::of(render_textures.get(image).unwrap())
+    let color = RuntimeRenderTextureState::of(runtime_render_textures.get(image).unwrap())
         .color_texture
         .unwrap();
     let expected: Vec<f32> = (0..SIDE * SIDE).map(|index| index as f32 + 0.5).collect();
@@ -114,7 +116,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let mut texture_store = TextureStore::new();
     let mut runtime_textures = RuntimeTextureRegistry::new();
-    let mut render_textures = RenderTextureRegistry::new();
+    let mut runtime_render_textures = RuntimeRenderTextureRegistry::new();
 
     let runtime_tex = runtime_textures
         .create(SIDE, SIDE, TextureFormat::Rgba8Unorm, gpu.limits())
@@ -122,10 +124,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let runtime_pixels = [200u8, 10, 50, 255].repeat((SIDE * SIDE) as usize);
     assert!(runtime_textures.set_pixels(runtime_tex, &runtime_pixels));
 
-    let render_tex = render_textures
+    let render_tex = runtime_render_textures
         .create_with_gpu(SIDE, SIDE, TextureFormat::R32Float, &gpu, &mut texture_store)
         .unwrap();
-    let render_gpu = RenderTextureState::of(render_textures.get(render_tex).unwrap())
+    let render_gpu = RuntimeRenderTextureState::of(runtime_render_textures.get(render_tex).unwrap())
         .color_texture
         .unwrap();
     let render_pixels = 150.0f32.to_le_bytes().repeat((SIDE * SIDE) as usize);
@@ -147,13 +149,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         )
         .unwrap();
 
-    let output_tex = render_textures.create(SIDE, SIDE, TextureFormat::R32Float).unwrap();
+    let output_tex = runtime_render_textures
+        .create(SIDE, SIDE, TextureFormat::R32Float)
+        .unwrap();
 
     assert_eq!(
         shaders.set_texture_binding(
             shader,
             "runtime_tex",
-            texture_ref_from_parts(TextureRefParts::Runtime(runtime_tex.value()))
+            texture_ref_from_parts(TextureRefParts::RuntimeTexture(runtime_tex.value()))
         ),
         Ok(())
     );
@@ -161,7 +165,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         shaders.set_texture_binding(
             shader,
             "render_tex",
-            texture_ref_from_parts(TextureRefParts::Render(render_tex.value()))
+            texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(render_tex.value()))
         ),
         Ok(())
     );
@@ -187,7 +191,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
-        render_textures: &mut render_textures,
+        runtime_render_textures: &mut runtime_render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };
@@ -199,7 +203,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     );
     assert_eq!(dispatched.unwrap(), 1);
 
-    let color = RenderTextureState::of(render_textures.get(output_tex).unwrap())
+    let color = RuntimeRenderTextureState::of(runtime_render_textures.get(output_tex).unwrap())
         .color_texture
         .unwrap();
     let expected = vec![200.0 + 150.0 * 256.0 + 50.0 * 65536.0; (SIDE * SIDE) as usize];
@@ -350,12 +354,12 @@ fn render_texture_readbacks_requested_in_dispatch_frame_read_current_frame_in_bo
         .unwrap();
     let image = app
         .world
-        .resource_scope::<RenderTextureRegistry, _>(|world, mut render_textures| {
+        .resource_scope::<RuntimeRenderTextureRegistry, _>(|world, mut runtime_render_textures| {
             let mut textures = world.resource_mut::<TextureStore>();
-            let handle = render_textures
+            let handle = runtime_render_textures
                 .create_with_gpu(SIDE, SIDE, TextureFormat::R32Float, &gpu, &mut textures)
                 .unwrap();
-            let color = RenderTextureState::of(render_textures.get(handle).unwrap())
+            let color = RuntimeRenderTextureState::of(runtime_render_textures.get(handle).unwrap())
                 .color_texture
                 .unwrap();
             let zeros = vec![0u8; (SIDE * SIDE * 4) as usize];

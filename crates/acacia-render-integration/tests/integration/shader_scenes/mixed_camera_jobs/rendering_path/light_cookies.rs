@@ -7,14 +7,14 @@ use acacia_app::App;
 use acacia_core::TextureRef;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_gpu::api::{BufferInitDescriptor, TexelCopyTextureInfo};
-use acacia_gpu::{GpuDevice, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
+use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
 use acacia_light3d::engine::{IES_THETA_SAMPLES, IesSymmetry, IesTable, encode_ies_rgba8};
 use acacia_light3d::{
     AtmosphereLight, CloudShadowSun, CloudShadowView, DirectionalLight3D, GpuCloudShadow, PointLight3D, RectLight,
     SpotLight3D,
 };
 use acacia_material::LightCookies3D;
-use acacia_render::engine::blit_texture_to_render_texture;
+use acacia_render::engine::blit_texture_to_runtime_render_texture;
 use acacia_rhi::{
     BufferDataLayout, BufferUsages, Extent3d, GraphicsLimits, MemoryIntent, Origin3d, TextureAspect, TextureDescriptor,
     TextureDimension, TextureFormat as RhiTextureFormat, TextureUsages, TextureViewDescriptor,
@@ -33,7 +33,7 @@ fn create_runtime_rgba8(app: &mut App, width: u32, height: u32, format: TextureF
     let mut reg = app.world.resource_mut::<RuntimeTextureRegistry>();
     let handle = reg.create(width, height, format, &GraphicsLimits::default()).unwrap();
     assert!(reg.set_pixels(handle, pixels));
-    texture_ref_from_parts(TextureRefParts::Runtime(handle.value()))
+    texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()))
 }
 
 fn solid_rgba8(width: u32, height: u32, rgba: [u8; 4]) -> Vec<u8> {
@@ -605,7 +605,7 @@ fn dynamic_runtime_and_render_texture_cookies_update_on_change_only() {
             .resource_mut::<RuntimeTextureRegistry>()
             .set_pixels(runtime_handle, &solid_rgba8(4, 4, [255, 0, 0, 255]))
     );
-    let runtime_ref = texture_ref_from_parts(TextureRefParts::Runtime(runtime_handle.value()));
+    let runtime_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(runtime_handle.value()));
 
     let sun = app.world.spawn();
     app.world.add_component(
@@ -643,10 +643,10 @@ fn dynamic_runtime_and_render_texture_cookies_update_on_change_only() {
     assert!(p3[1] >= p3[0].saturating_add(40), "frame 3 green: {p3:?}");
     assert_eq!(app.world.resource::<LightCookies3D>().atlas_stats().copy_count, 2);
 
-    // Switch to a render texture cookie blitted via blit_texture_to_render_texture.
+    // Switch to a render texture cookie blitted via blit_texture_to_runtime_render_texture.
     let rt_handle = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(8, 8, TextureFormat::Rgba8UnormSrgb)
         .unwrap();
     let red_src = create_runtime_rgba8(
@@ -663,11 +663,13 @@ fn dynamic_runtime_and_render_texture_cookies_update_on_change_only() {
         TextureFormat::Rgba8UnormSrgb,
         &solid_rgba8(4, 4, [0, 0, 255, 255]),
     );
-    blit_texture_to_render_texture(&mut app.world, red_src, rt_handle).unwrap();
+    blit_texture_to_runtime_render_texture(&mut app.world, red_src, rt_handle).unwrap();
     app.world
         .get_component_mut::<DirectionalLight3D>(sun)
         .unwrap()
-        .set_cookie(texture_ref_from_parts(TextureRefParts::Render(rt_handle.value())));
+        .set_cookie(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(
+            rt_handle.value(),
+        )));
 
     let rt_red = pixel_at(&render(&mut app, &target, &gpu), SIZE / 2, SIZE / 2);
     assert!(rt_red[0] >= rt_red[2].saturating_add(40), "RT red: {rt_red:?}");
@@ -681,7 +683,7 @@ fn dynamic_runtime_and_render_texture_cookies_update_on_change_only() {
     );
 
     // Blit blue into render texture -> marks written, re-copies once, turns blue.
-    blit_texture_to_render_texture(&mut app.world, blue_src, rt_handle).unwrap();
+    blit_texture_to_runtime_render_texture(&mut app.world, blue_src, rt_handle).unwrap();
     let rt_blue = pixel_at(&render(&mut app, &target, &gpu), SIZE / 2, SIZE / 2);
     assert!(rt_blue[2] >= rt_blue[0].saturating_add(40), "RT blue: {rt_blue:?}");
     assert_eq!(
@@ -888,7 +890,7 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let rt_handle = app
         .world
-        .resource_mut::<RenderTextureRegistry>()
+        .resource_mut::<RuntimeRenderTextureRegistry>()
         .create(4, 4, TextureFormat::Rgba16Float)
         .unwrap();
     let mut modules = ShaderModuleStore::new();
@@ -921,7 +923,7 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
         let mut buffer_store = world.remove_resource::<BufferStore>().unwrap();
         let mut texture_store = world.remove_resource::<TextureStore>().unwrap();
         let mut runtime_textures = world.remove_resource::<RuntimeTextureRegistry>().unwrap();
-        let mut render_textures = world.remove_resource::<RenderTextureRegistry>().unwrap();
+        let mut runtime_render_textures = world.remove_resource::<RuntimeRenderTextureRegistry>().unwrap();
         let mut pipeline_cache = world.remove_resource::<PipelineCache>().unwrap();
         let sampler_cache = world.resource::<SamplerCache>();
         let mut ctx = ComputeDispatchContext {
@@ -931,7 +933,7 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
             buffer_store: &mut buffer_store,
             texture_store: &mut texture_store,
             runtime_textures: &mut runtime_textures,
-            render_textures: &mut render_textures,
+            runtime_render_textures: &mut runtime_render_textures,
             sampler_cache: &sampler_cache,
             pipeline_cache: &mut pipeline_cache,
         };
@@ -941,7 +943,7 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
         world.insert_resource(buffer_store);
         world.insert_resource(texture_store);
         world.insert_resource(runtime_textures);
-        world.insert_resource(render_textures);
+        world.insert_resource(runtime_render_textures);
         world.insert_resource(pipeline_cache);
     };
 
@@ -952,7 +954,9 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
             .with_intensity(4.0)
             .unwrap()
             .with_casts_shadows(false)
-            .with_cookie(texture_ref_from_parts(TextureRefParts::Render(rt_handle.value()))),
+            .with_cookie(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(
+                rt_handle.value(),
+            ))),
     );
     app.world.add_component(
         sun,

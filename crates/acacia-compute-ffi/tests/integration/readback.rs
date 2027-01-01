@@ -13,7 +13,7 @@ use acacia_gpu::compute_shader::ComputeShaderRegistry;
 use acacia_gpu::readback::{
     BufferReadbackQueue, ReadbackRegistry, TextureReadbackQueue, execute_buffer_readbacks, execute_texture_readbacks,
 };
-use acacia_gpu::{BufferStore, GpuDevice, ReadbackStatus, RenderTextureRegistry, TextureFormat, TextureStore};
+use acacia_gpu::{BufferStore, GpuDevice, ReadbackStatus, RuntimeRenderTextureRegistry, TextureFormat, TextureStore};
 use acacia_rendering_ffi::texture::acacia_runtime_render_texture_destroy;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -52,19 +52,19 @@ fn flush_buffer_readbacks(world: &mut World) {
 fn flush_texture_readbacks(world: &mut World) {
     let gpu = world.resource::<GpuDevice>().clone();
     let mut queue = world.remove_resource::<TextureReadbackQueue>().unwrap();
-    let mut render_textures = world.remove_resource::<RenderTextureRegistry>().unwrap();
+    let mut runtime_render_textures = world.remove_resource::<RuntimeRenderTextureRegistry>().unwrap();
     let mut readbacks = world.remove_resource::<ReadbackRegistry>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     execute_texture_readbacks(
         &mut queue,
-        &mut render_textures,
+        &mut runtime_render_textures,
         Some(&mut readbacks),
         &gpu,
         &mut textures,
     );
     world.insert_resource(textures);
     world.insert_resource(readbacks);
-    world.insert_resource(render_textures);
+    world.insert_resource(runtime_render_textures);
     world.insert_resource(queue);
 }
 
@@ -161,7 +161,7 @@ fn compute_readback_roundtrips_render_textures() {
     let mut world = compute_world();
     world.insert_resource(gpu);
     world.insert_resource(TextureStore::new());
-    world.insert_resource(RenderTextureRegistry::new());
+    world.insert_resource(RuntimeRenderTextureRegistry::new());
 
     let cases: [(TextureFormat, u32, u32); 2] = [
         (TextureFormat::Rgba8UnormSrgb, 3, 2),
@@ -181,13 +181,15 @@ fn compute_readback_roundtrips_render_textures() {
                     let gpu = world.remove_resource::<GpuDevice>().unwrap();
                     let mut textures = world.remove_resource::<TextureStore>().unwrap();
                     let rt_h = world
-                        .resource_mut::<RenderTextureRegistry>()
+                        .resource_mut::<RuntimeRenderTextureRegistry>()
                         .create_with_gpu(width, height, format, &gpu, &mut textures)
                         .expect("render texture creates");
                     let color_id = {
-                        let rt_reg = world.resource::<RenderTextureRegistry>();
+                        let rt_reg = world.resource::<RuntimeRenderTextureRegistry>();
                         let rt = rt_reg.get(rt_h).unwrap();
-                        acacia_gpu::engine::RenderTextureState::of(rt).color_texture.unwrap()
+                        acacia_gpu::engine::RuntimeRenderTextureState::of(rt)
+                            .color_texture
+                            .unwrap()
                     };
                     let tex = textures.texture(color_id).unwrap();
                     gpu.write_texture(
@@ -279,7 +281,7 @@ fn readback_request_texture_reads_pixels_written_later_in_the_same_frame() {
     let mut world = compute_world();
     world.insert_resource(gpu);
     world.insert_resource(TextureStore::new());
-    world.insert_resource(RenderTextureRegistry::new());
+    world.insert_resource(RuntimeRenderTextureRegistry::new());
 
     let width = 2_u32;
     let height = 2_u32;
@@ -291,13 +293,14 @@ fn readback_request_texture_reads_pixels_written_later_in_the_same_frame() {
         let gpu = world.remove_resource::<GpuDevice>().unwrap();
         let mut textures = world.remove_resource::<TextureStore>().unwrap();
         let rt_h = world
-            .resource_mut::<RenderTextureRegistry>()
+            .resource_mut::<RuntimeRenderTextureRegistry>()
             .create_with_gpu(width, height, format, &gpu, &mut textures)
             .expect("render texture creates");
-        let color_id =
-            acacia_gpu::engine::RenderTextureState::of(world.resource::<RenderTextureRegistry>().get(rt_h).unwrap())
-                .color_texture
-                .unwrap();
+        let color_id = acacia_gpu::engine::RuntimeRenderTextureState::of(
+            world.resource::<RuntimeRenderTextureRegistry>().get(rt_h).unwrap(),
+        )
+        .color_texture
+        .unwrap();
         let tex = textures.texture(color_id).unwrap();
         gpu.write_texture(
             acacia_gpu::api::TexelCopyTextureInfo {
@@ -483,7 +486,7 @@ fn destroy_right_after_readback_request_still_returns_buffer_and_texture_data() 
     world.insert_resource(gpu);
     world.insert_resource(BufferStore::new());
     world.insert_resource(TextureStore::new());
-    world.insert_resource(RenderTextureRegistry::new());
+    world.insert_resource(RuntimeRenderTextureRegistry::new());
 
     let expected_buf = [11_u8, 22, 33, 44, 55];
     let width = 2_u32;
@@ -500,11 +503,11 @@ fn destroy_right_after_readback_request_still_returns_buffer_and_texture_data() 
                 let gpu = world.remove_resource::<GpuDevice>().unwrap();
                 let mut textures = world.remove_resource::<TextureStore>().unwrap();
                 let rt_h = world
-                    .resource_mut::<RenderTextureRegistry>()
+                    .resource_mut::<RuntimeRenderTextureRegistry>()
                     .create_with_gpu(width, height, TextureFormat::Rgba8UnormSrgb, &gpu, &mut textures)
                     .unwrap();
-                let color_id = acacia_gpu::engine::RenderTextureState::of(
-                    world.resource::<RenderTextureRegistry>().get(rt_h).unwrap(),
+                let color_id = acacia_gpu::engine::RuntimeRenderTextureState::of(
+                    world.resource::<RuntimeRenderTextureRegistry>().get(rt_h).unwrap(),
                 )
                 .color_texture
                 .unwrap();
@@ -605,7 +608,7 @@ fn destroy_right_after_readback_request_still_returns_buffer_and_texture_data() 
                 );
                 assert!(
                     world
-                        .resource::<RenderTextureRegistry>()
+                        .resource::<RuntimeRenderTextureRegistry>()
                         .get(acacia_rhi::Handle::from_bits(rt_handle).unwrap())
                         .is_none(),
                     "TextureRelease must destroy the deferred render texture"

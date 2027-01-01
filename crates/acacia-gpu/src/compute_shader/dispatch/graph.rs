@@ -8,14 +8,14 @@ use crate::TextureStore;
 use crate::buffer_store::BufferStore;
 use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
 use crate::device::GpuDevice;
-use crate::engine::{RenderTextureState, texture_format_to_rhi};
-use crate::render_texture::{RenderTextureEntry, RenderTextureRegistry};
+use crate::engine::{RuntimeRenderTextureState, texture_format_to_rhi};
+use crate::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use crate::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
 use crate::shader_module_store::ShaderModuleStore;
 
 use super::super::{ComputeDispatchError, ComputeShaderHandle, ComputeShaderRegistry};
 use super::{
-    check_storage_format, check_storage_render_texture, ensure_unique_bindings, storage_texture_binding,
+    check_storage_format, check_storage_runtime_render_texture, ensure_unique_bindings, storage_texture_binding,
     storage_texture_layout_entry, texture_sample_type,
 };
 
@@ -49,7 +49,7 @@ pub fn record_compute_dispatch_into_pass(
     buffer_store: &BufferStore,
     texture_store: &TextureStore,
     runtime_textures: Option<&RuntimeTextureRegistry>,
-    render_textures: Option<&RenderTextureRegistry>,
+    runtime_render_textures: Option<&RuntimeRenderTextureRegistry>,
     shader_handle: ComputeShaderHandle,
     kernel_name: &str,
     groups: [u32; 3],
@@ -164,17 +164,17 @@ pub fn record_compute_dispatch_into_pass(
                 let binding = entry.texture_bindings.get(&layout.name)?;
                 let gpu_id = match texture_ref_parts(binding.texture) {
                     TextureRefParts::Nil => return None,
-                    TextureRefParts::Runtime(bits) => {
+                    TextureRefParts::RuntimeTexture(bits) => {
                         let handle = Handle::<RuntimeTextureEntry>::from_bits(bits)?;
                         let rt = runtime_textures?.get(handle)?;
                         crate::engine::RuntimeTextureState::of(rt).gpu_texture?
                     }
-                    TextureRefParts::Render(bits) => {
-                        let handle = Handle::<RenderTextureEntry>::from_bits(bits)?;
-                        let rt = render_textures?.get(handle)?;
-                        RenderTextureState::of(rt).color_texture?
+                    TextureRefParts::RuntimeRenderTexture(bits) => {
+                        let handle = Handle::<RuntimeRenderTextureEntry>::from_bits(bits)?;
+                        let rt = runtime_render_textures?.get(handle)?;
+                        RuntimeRenderTextureState::of(rt).color_texture?
                     }
-                    TextureRefParts::Asset(_) | TextureRefParts::RenderAsset(_) => binding.resolved?,
+                    TextureRefParts::Texture(_) | TextureRefParts::RenderTexture(_) => binding.resolved?,
                 };
                 texture_store.view(gpu_id).ok()
             })
@@ -227,9 +227,9 @@ pub fn record_compute_dispatch_into_pass(
             count: None,
         });
     }
-    // Resolve storage textures (graph write named after the binding -> RenderTextureRegistry).
+    // Resolve storage textures (graph write named after the binding -> RuntimeRenderTextureRegistry).
     let mut resolved_storage_textures: Vec<(u32, &crate::api::TextureView)> = Vec::new();
-    let mut written_render_textures: Vec<Handle<RenderTextureEntry>> = Vec::new();
+    let mut written_runtime_render_textures: Vec<Handle<RuntimeRenderTextureEntry>> = Vec::new();
     for layout in entry
         .storage_texture_layouts
         .iter()
@@ -249,12 +249,14 @@ pub fn record_compute_dispatch_into_pass(
                 let invalid = || ComputeDispatchError::InvalidStorageTextureHandle {
                     name: layout.name.clone(),
                 };
-                let texture = render_textures
+                let texture = runtime_render_textures
                     .and_then(|textures| textures.get(handle))
                     .ok_or_else(invalid)?;
-                check_storage_render_texture(layout, texture)?;
-                let color_texture = RenderTextureState::of(texture).color_texture.ok_or_else(invalid)?;
-                written_render_textures.push(handle);
+                check_storage_runtime_render_texture(layout, texture)?;
+                let color_texture = RuntimeRenderTextureState::of(texture)
+                    .color_texture
+                    .ok_or_else(invalid)?;
+                written_runtime_render_textures.push(handle);
                 texture_store.view(color_texture).map_err(|_| invalid())?
             }
         };
@@ -346,9 +348,9 @@ pub fn record_compute_dispatch_into_pass(
         pass.set_bind_group(0, bg, &[]);
     }
     pass.dispatch_workgroups(groups[0], groups[1], groups[2]);
-    if let Some(render_textures) = render_textures {
-        for handle in written_render_textures {
-            render_textures.mark_written_shared(handle);
+    if let Some(runtime_render_textures) = runtime_render_textures {
+        for handle in written_runtime_render_textures {
+            runtime_render_textures.mark_written_shared(handle);
         }
     }
     Ok(())

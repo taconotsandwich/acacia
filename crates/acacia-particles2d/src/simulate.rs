@@ -39,7 +39,7 @@ type Camera2dInputs<'w> = (
     Option<Res<'w, PixelsPerUnit>>,
     Option<Res<'w, PixelPerfectDefaults>>,
     Option<Res<'w, acacia_render::render_texture_asset::AssetTargets>>,
-    Option<Res<'w, acacia_gpu::RenderTextureRegistry>>,
+    Option<Res<'w, acacia_gpu::RuntimeRenderTextureRegistry>>,
 );
 
 /// The frame clock and asset resolver both simulate systems need before they

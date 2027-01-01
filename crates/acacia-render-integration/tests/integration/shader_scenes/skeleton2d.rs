@@ -447,7 +447,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         assert!(registry.set_pixels(h, &recoloured_rgba));
         h
     };
-    let override_ref = texture_ref_from_parts(TextureRefParts::Runtime(runtime_handle.value()));
+    let override_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(runtime_handle.value()));
     skel_app
         .world
         .get_component_mut::<SkeletonRenderer>(skel_entity)

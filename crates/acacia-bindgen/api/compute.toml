@@ -85,7 +85,7 @@ params = [
     { name = "handle", type = "u64" },
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
-    { name = "render_texture", type = "u64" },
+    { name = "runtime_render_texture", type = "u64" },
 ]
 doc = "Bind an owned render texture to a write-only storage texture binding by name for the next dispatch."
 
@@ -190,7 +190,7 @@ doc = "Request an async readback from a compute buffer."
 name = "acacia_readback_request_texture"
 returns = "StatusCode"
 params = [
-    { name = "render_texture_handle", type = "u64" },
+    { name = "runtime_render_texture_handle", type = "u64" },
     { name = "out_handle", type = "*mut u64", web_single_value = true },
     { name = "out_byte_length", type = "*mut i32", web_single_value = true },
 ]

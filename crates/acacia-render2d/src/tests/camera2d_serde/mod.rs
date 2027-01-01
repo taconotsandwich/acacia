@@ -144,7 +144,7 @@ fn descriptor_round_trips() {
             zoom: 2.0,
             background_color: [0.1, 0.2, 0.3, 1.0],
             viewport: [0.25, 0.0, 0.5, 1.0],
-            target_texture: texture_ref_from_parts(TextureRefParts::Render(9)),
+            target_texture: texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(9)),
             culling_mask: 0xff,
             zone_layers: 0b1010,
             priority: 7,
@@ -367,7 +367,7 @@ fn target_texture_asset_round_trips_and_runtime_handle_saves_empty() {
     world.add_component(
         authored,
         Camera2D::default()
-            .with_target_texture(texture_ref_from_parts(TextureRefParts::RenderAsset(asset_id)))
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::RenderTexture(asset_id)))
             .unwrap(),
     );
     let saved = (descriptor.serialize_fn.as_ref().unwrap())(&world, authored)
@@ -379,14 +379,14 @@ fn target_texture_asset_round_trips_and_runtime_handle_saves_empty() {
     (descriptor.deserialize_fn)(&mut world, loaded, &saved).unwrap();
     assert_eq!(
         world.get_component::<Camera2D>(loaded).unwrap().target_texture(),
-        texture_ref_from_parts(TextureRefParts::RenderAsset(asset_id))
+        texture_ref_from_parts(TextureRefParts::RenderTexture(asset_id))
     );
 
     let runtime = world.spawn();
     world.add_component(
         runtime,
         Camera2D::default()
-            .with_target_texture(texture_ref_from_parts(TextureRefParts::Render(42)))
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(42)))
             .unwrap(),
     );
     let saved_runtime = (descriptor.serialize_fn.as_ref().unwrap())(&world, runtime)

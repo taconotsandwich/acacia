@@ -344,12 +344,12 @@ fn keep_screen_awake_and_set_icon_exports_match_engine_rules() {
 
         // SetIcon without rendering resolver: render texture -> InvalidArgument,
         // runtime texture -> Unsupported, nil -> Ok.
-        let render_ffi = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Render(1)));
+        let render_ffi = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(1)));
         assert_eq!(
             acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.0, In::from(&render_ffi)),
             StatusCode::InvalidArgument
         );
-        let runtime_ffi = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(7)));
+        let runtime_ffi = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RuntimeTexture(7)));
         assert_eq!(
             acacia_window_set_icon_by_id(PRIMARY_WINDOW_ID.0, In::from(&runtime_ffi)),
             StatusCode::Unsupported

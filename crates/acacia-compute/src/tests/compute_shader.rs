@@ -381,12 +381,12 @@ fn texture_package() -> ComputeShaderPackage {
 fn set_texture_and_set_storage_texture_bind_and_report_each_error() {
     use acacia_core::AssetId;
     use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-    use acacia_gpu::{ComputeBindingError, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
+    use acacia_gpu::{ComputeBindingError, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
     use acacia_rendering_script::{RenderTextureDescriptor, RuntimeTexture};
 
     let (mut harness, node) = harness();
     harness.insert_resource(RuntimeTextureRegistry::new());
-    harness.insert_resource(RenderTextureRegistry::new());
+    harness.insert_resource(RuntimeRenderTextureRegistry::new());
 
     harness.ctx(node, |ctx| {
         let shader = registered(ctx, texture_package());
@@ -395,8 +395,8 @@ fn set_texture_and_set_storage_texture_bind_and_report_each_error() {
         let runtime_tex = RuntimeTexture::new(ctx, 4, 4, TextureFormat::Rgba8Unorm).unwrap();
         let matching_rt = RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::hdr(4, 4)).unwrap();
         let wrong_format_rt = RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
-        let asset_ref = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
-        let render_asset_ref = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
+        let asset_ref = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
+        let render_asset_ref = texture_ref_from_parts(TextureRefParts::RenderTexture(AssetId::new()));
 
         // Rule 3: missing buffer, sampled texture and storage texture refuse dispatches at queue time.
         assert_eq!(

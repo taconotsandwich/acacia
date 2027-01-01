@@ -91,7 +91,7 @@ fn lights_round_trip_through_their_own_exports() {
             shadow_softness: 0.4,
             target_sort_layers: [1 << 3, 0, 0, 0, 0, 0, 0, 1 << 31],
             casts_shadows: 0,
-            cookie: cookie(TextureRefParts::Asset(AssetId::new())),
+            cookie: cookie(TextureRefParts::Texture(AssetId::new())),
         };
         let spot_data = FfiSpotLight2D {
             color_r: 0.25,
@@ -108,7 +108,7 @@ fn lights_round_trip_through_their_own_exports() {
             shadow_softness: 0.3,
             target_sort_layers: [1 << 1, 1, 0, 0, 0, 0, 0, 0],
             casts_shadows: 1,
-            cookie: cookie(TextureRefParts::Runtime(7)),
+            cookie: cookie(TextureRefParts::RuntimeTexture(7)),
         };
         let directional_data = FfiDirectionalLight2D {
             color_r: 0.9,
@@ -352,7 +352,7 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
                 FfiPointLight2D {
                     cookie: FfiTextureRef {
                         handle: 3,
-                        ..cookie(TextureRefParts::Asset(AssetId::new()))
+                        ..cookie(TextureRefParts::Texture(AssetId::new()))
                     },
                     ..point_data
                 },
@@ -410,7 +410,7 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
                 FfiSpotLight2D {
                     cookie: FfiTextureRef {
                         handle: 3,
-                        ..cookie(TextureRefParts::Asset(AssetId::new()))
+                        ..cookie(TextureRefParts::Texture(AssetId::new()))
                     },
                     ..spot_data
                 },
@@ -505,7 +505,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             shadow_softness: 0.3,
             target_sort_layers: [1 << 5, 0, 0, 0, 0, 0, 0, 0],
             casts_shadows: 0,
-            cookie: cookie(TextureRefParts::RenderAsset(AssetId::new())),
+            cookie: cookie(TextureRefParts::RenderTexture(AssetId::new())),
         };
         let written_spot = FfiSpotLight2D {
             color_r: 0.2,
@@ -522,7 +522,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             shadow_softness: 0.2,
             target_sort_layers: [1 << 2, 0, 0, 0, 0, 0, 0, 0],
             casts_shadows: 0,
-            cookie: cookie(TextureRefParts::Render(9)),
+            cookie: cookie(TextureRefParts::RuntimeRenderTexture(9)),
         };
         enter_deferred();
         begin_script_overlay();

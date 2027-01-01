@@ -12,7 +12,7 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Responsibilities
 
 - Exports RuntimeTexture creation, pixel access and sampling state over
-  `RuntimeTextureRegistry`, render textures over `RenderTextureRegistry`, and
+  `RuntimeTextureRegistry`, render textures over `RuntimeRenderTextureRegistry`, and
   `acacia_graphics_blit` from any `FfiTextureRef` into a render texture on the GPU.
 - Exports screen captures (`acacia_screen_capture_request`, poll, size,
   data, release) over `acacia-render`'s `ScreenCaptureRequests`.

@@ -9,7 +9,7 @@ use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Entity, Rect, TextureRef};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
-use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry};
+use acacia_gpu::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 pub use acacia_render::ScreenSize;
 use acacia_render::TargetTextureError;
 use acacia_render::camera::{AcaciaRenderer2DId, CameraClearMode};
@@ -446,7 +446,7 @@ pub fn camera_2d_target_size(world: &World, camera: &Camera2D) -> ScreenSize {
         .map(|screen| *screen)
         .unwrap_or_default();
     let assets = world.get_resource::<AssetTargets>();
-    let targets = world.get_resource::<RenderTextureRegistry>();
+    let targets = world.get_resource::<RuntimeRenderTextureRegistry>();
     target_size(camera, screen, assets.as_deref(), targets.as_deref())
 }
 
@@ -454,13 +454,14 @@ pub(crate) fn target_size(
     camera: &Camera2D,
     screen: ScreenSize,
     assets: Option<&AssetTargets>,
-    targets: Option<&RenderTextureRegistry>,
+    targets: Option<&RuntimeRenderTextureRegistry>,
 ) -> ScreenSize {
-    let CameraTargetTexture::RenderTexture(bits) = resolve_camera_target_from(camera.target_texture, assets, targets)
+    let CameraTargetTexture::RuntimeRenderTexture(bits) =
+        resolve_camera_target_from(camera.target_texture, assets, targets)
     else {
         return screen;
     };
-    let handle: Handle<RenderTextureEntry> = Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER);
+    let handle: Handle<RuntimeRenderTextureEntry> = Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER);
     targets
         .and_then(|targets| targets.get(handle))
         .map_or(screen, |target| ScreenSize::new(target.width, target.height))

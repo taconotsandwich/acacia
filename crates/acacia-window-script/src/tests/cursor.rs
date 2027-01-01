@@ -262,8 +262,8 @@ mod input {
         let mut cursor_state = CursorState::new();
         cursor_state.enable_picture_resolver();
         harness.insert_resource(cursor_state);
-        let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
-        let runtime = texture_ref_from_parts(TextureRefParts::Runtime(42));
+        let asset = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
+        let runtime = texture_ref_from_parts(TextureRefParts::RuntimeTexture(42));
 
         harness.ctx(node, |ctx| {
             assert_eq!(
@@ -336,10 +336,10 @@ mod input {
         let mut cursor_state = CursorState::new();
         cursor_state.enable_picture_resolver();
         harness.insert_resource(cursor_state);
-        let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
-        let runtime = texture_ref_from_parts(TextureRefParts::Runtime(7));
-        let render = texture_ref_from_parts(TextureRefParts::Render(7));
-        let render_asset = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
+        let asset = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
+        let runtime = texture_ref_from_parts(TextureRefParts::RuntimeTexture(7));
+        let render = texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(7));
+        let render_asset = texture_ref_from_parts(TextureRefParts::RenderTexture(AssetId::new()));
 
         harness.ctx(node, |ctx| {
             assert_eq!(
@@ -356,11 +356,11 @@ mod input {
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, render, Vec2::ZERO, CursorMode::Auto),
-                Err(CursorError::NoCpuPixels(TextureKind::Render))
+                Err(CursorError::NoCpuPixels(TextureKind::RuntimeRenderTexture))
             );
             assert_eq!(
                 Cursor::set_cursor(ctx, render_asset, Vec2::ZERO, CursorMode::Auto),
-                Err(CursorError::NoCpuPixels(TextureKind::RenderAsset))
+                Err(CursorError::NoCpuPixels(TextureKind::RenderTexture))
             );
             assert!(ctx.resource::<CursorState>().unwrap().texture.is_nil());
         });

@@ -11,7 +11,7 @@ fn light_world() -> World {
 }
 
 fn texture(bits: u64) -> TextureRef {
-    texture_ref_from_parts(TextureRefParts::Runtime(bits))
+    texture_ref_from_parts(TextureRefParts::RuntimeTexture(bits))
 }
 
 fn placed() -> WorldTransform2D {

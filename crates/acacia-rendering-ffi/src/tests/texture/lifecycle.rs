@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_gpu::TextureFormat;
-use acacia_gpu::render_texture::RenderTextureRegistry;
+use acacia_gpu::runtime_render_texture::RuntimeRenderTextureRegistry;
 use acacia_gpu::runtime_texture::RuntimeTextureRegistry;
 use acacia_rhi::GraphicsLimits;
 use acacia_scripting_core::StatusCode;
@@ -15,7 +15,7 @@ use crate::texture::acacia_runtime_render_texture_create;
 fn texture_creation_reports_why_a_size_is_refused() {
     let mut world = World::new();
     world.insert_resource(RuntimeTextureRegistry::new());
-    world.insert_resource(RenderTextureRegistry::new());
+    world.insert_resource(RuntimeRenderTextureRegistry::new());
     let limit = GraphicsLimits::default().max_texture_dimension_2d;
     enter_world(&mut world, |_| {
         let mut handle = 0_u64;
@@ -88,14 +88,14 @@ fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
 
     let mut app_a = App::new();
     app_a.add_resource(RuntimeTextureRegistry::new());
-    app_a.add_resource(RenderTextureRegistry::new());
+    app_a.add_resource(RuntimeRenderTextureRegistry::new());
     app_a
         .schedule
         .add_frame_end_system_to_set("TextureRelease", drain_dropped_textures_system);
 
     let mut app_b = App::new();
     app_b.add_resource(RuntimeTextureRegistry::new());
-    app_b.add_resource(RenderTextureRegistry::new());
+    app_b.add_resource(RuntimeRenderTextureRegistry::new());
     app_b
         .schedule
         .add_frame_end_system_to_set("TextureRelease", drain_dropped_textures_system);
@@ -158,7 +158,7 @@ fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
     assert!(
         app_b
             .world
-            .resource::<RenderTextureRegistry>()
+            .resource::<RuntimeRenderTextureRegistry>()
             .get(Handle::from_bits(target_b).unwrap())
             .is_some()
     );
@@ -182,7 +182,7 @@ fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
     assert!(
         app_a
             .world
-            .resource::<RenderTextureRegistry>()
+            .resource::<RuntimeRenderTextureRegistry>()
             .get(Handle::from_bits(target_a).unwrap())
             .is_none()
     );

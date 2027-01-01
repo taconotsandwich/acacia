@@ -20,7 +20,7 @@ use crate::engine::texture_format_supports_storage;
 use crate::error::GpuError;
 use crate::handle::{GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId};
 use crate::pipeline_cache::PipelineCache;
-use crate::render_texture::RenderTextureEntry;
+use crate::runtime_render_texture::RuntimeRenderTextureEntry;
 use crate::shader_module_store::ShaderModuleStore;
 use crate::slot_map::SlotMap;
 use crate::texture_format::TextureFormat;
@@ -667,13 +667,13 @@ impl ComputeShaderRegistry {
         }
     }
 
-    /// Validate and bind `render_texture` to the write-only storage texture
+    /// Validate and bind `runtime_render_texture` to the write-only storage texture
     /// binding `name`. Leaves any previous binding intact when refused.
     pub fn set_storage_texture_binding(
         &mut self,
         handle: ComputeShaderHandle,
         name: &str,
-        render_texture: Handle<RenderTextureEntry>,
+        render_texture: Handle<RuntimeRenderTextureEntry>,
         format: TextureFormat,
         sample_count: u32,
     ) -> Result<(), ComputeBindingError> {
@@ -687,7 +687,7 @@ impl ComputeShaderRegistry {
         &mut self,
         handle: ComputeShaderHandle,
         name: &str,
-        render_texture: Handle<RenderTextureEntry>,
+        render_texture: Handle<RuntimeRenderTextureEntry>,
     ) {
         let Ok(entry) = self.shaders.get_mut(handle) else {
             return;
