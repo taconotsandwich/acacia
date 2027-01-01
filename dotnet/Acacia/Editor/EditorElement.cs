@@ -6,8 +6,8 @@ namespace Acacia.Editor;
 
 /// <summary>
 /// Thin DOM element handle scoped to an <see cref="EditorDocument"/> on the editor session thread.
-/// Exposes only the geometry reads and writes the session mount serves. A write returns whether it
-/// changed the element; <see cref="SetImage(UIImage)"/> does not know.
+/// Exposes only the geometry reads and writes the session mount serves. A write returns whether
+/// the editor took it to apply this frame, which a repeat of the current value is too.
 /// </summary>
 public sealed class EditorElement : IEquatable<EditorElement>
 {

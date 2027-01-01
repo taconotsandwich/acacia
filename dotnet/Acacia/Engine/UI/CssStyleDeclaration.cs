@@ -49,17 +49,23 @@ public readonly struct CssStyleDeclaration
     }
 
     /// <summary>Remove inline CSS property <paramref name="property"/> and return its previous value.</summary>
-    public unsafe string RemoveProperty(string property)
+    public string RemoveProperty(string property)
+    {
+        string previous = ReadProperty(property) ?? string.Empty;
+        _ = WriteRemoval(property);
+        return previous;
+    }
+
+    private unsafe string? ReadProperty(string property)
     {
         byte[] propBytes = UIDomInterop.EncodeUtf8(property, nameof(property));
-        string previous;
         fixed (byte* propPtr = propBytes)
         {
             IntPtr prop = (IntPtr)propPtr;
             int propLen = propBytes.Length;
             Entity canvas = _element.Canvas;
             Entity inner = _element.Inner;
-            previous = UIDomInterop.TryReadStringAllowUnsupported(
+            return UIDomInterop.TryReadStringAllowUnsupported(
                 inner,
                 "Failed to read inline CSS property",
                 (outPtr, outCap, outLen) =>
@@ -72,17 +78,25 @@ public readonly struct CssStyleDeclaration
                         outCap,
                         outLen
                     )
-            ) ?? string.Empty;
-            byte removed = 0;
+            );
+        }
+    }
+
+    internal unsafe bool WriteRemoval(string property)
+    {
+        byte[] propBytes = UIDomInterop.EncodeUtf8(property, nameof(property));
+        byte removed = 0;
+        fixed (byte* propPtr = propBytes)
+        {
             StatusCode status = NativeMethods.acacia_ui_element_style_remove_property(
-                canvas,
-                inner,
-                prop,
-                propLen,
+                _element.Canvas,
+                _element.Inner,
+                (IntPtr)propPtr,
+                propBytes.Length,
                 (IntPtr)(&removed)
             );
-            UIDomInterop.ThrowIfFailed(status, inner, "Failed to remove inline CSS property");
+            UIDomInterop.ThrowIfFailed(status, _element.Inner, "Failed to remove inline CSS property");
         }
-        return previous;
+        return removed != 0;
     }
 }

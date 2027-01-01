@@ -1,7 +1,8 @@
 namespace Acacia.Editor;
 
 /// <summary>
-/// Write-only CSS class token list of an <see cref="EditorElement"/>. A write returns whether it changed the list.
+/// Write-only CSS class token list of an <see cref="EditorElement"/>. A write returns whether
+/// the editor took it to apply this frame.
 /// </summary>
 public sealed class EditorClassList
 {

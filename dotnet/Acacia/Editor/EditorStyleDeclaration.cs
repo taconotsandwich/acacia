@@ -1,7 +1,8 @@
 namespace Acacia.Editor;
 
 /// <summary>
-/// Write-only inline CSS declaration block of an <see cref="EditorElement"/>. A write returns whether it changed the block.
+/// Write-only inline CSS declaration block of an <see cref="EditorElement"/>. A write returns whether
+/// the editor took it to apply this frame.
 /// </summary>
 public sealed class EditorStyleDeclaration
 {
@@ -15,5 +16,5 @@ public sealed class EditorStyleDeclaration
     public bool SetProperty(string property, string value) => _element.Current().Style.SetProperty(property, value);
 
     /// <summary>Remove inline CSS property <paramref name="property"/>.</summary>
-    public bool RemoveProperty(string property) => _element.Current().Style.RemoveProperty(property).Length != 0;
+    public bool RemoveProperty(string property) => _element.Current().Style.WriteRemoval(property);
 }

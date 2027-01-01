@@ -36,16 +36,14 @@ public sealed class PaletteWindow : EditorWindow
         });
     }
 
-    // Shows the text only where each write told a change from a repeat.
+    // Shows the text only where every write told that the editor took it.
     private static void Report(EditorElement status, string text)
     {
-        var told = status.SetAttribute("title", text) && !status.SetAttribute("title", text)
-            && status.ClassList.Add("told") && !status.ClassList.Add("told")
-            && status.ClassList.Set("told", false) && !status.ClassList.Remove("told")
+        var taken = status.SetAttribute("title", text) && status.ClassList.Add("told")
+            && status.ClassList.Set("told", false) && status.ClassList.Remove("told")
             && status.Style.SetProperty("opacity", "0.5") && status.Style.RemoveProperty("opacity")
-            && !status.Style.RemoveProperty("opacity")
-            && status.SetHidden(true) && status.SetHidden(false) && !status.SetHidden(false);
-        if (!told || !status.SetTextContent(text) || status.SetTextContent(text))
-            status.SetTextContent("a write misreported its change");
+            && status.SetHidden(true) && status.SetHidden(false) && status.SetTextContent(text);
+        if (!taken)
+            status.SetTextContent("a write was not reported as taken");
     }
 }
