@@ -377,7 +377,7 @@ fn a_point_that_is_no_number_or_a_window_with_no_canvas_lands_nowhere() {
         None
     );
     assert_eq!(
-        hit_test_window(&world, &store, acacia_window::WindowId(9), [5.0, 5.0]),
+        hit_test_window(&world, &store, acacia_core::engine::window_id_from_raw(9), [5.0, 5.0]),
         None,
         "a window holding no canvas"
     );

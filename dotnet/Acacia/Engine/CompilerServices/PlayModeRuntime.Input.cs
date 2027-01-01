@@ -36,7 +36,7 @@ public static partial class PlayModeRuntime
                     {
                         writer.WriteStartObject();
                         writer.WriteNumber("user_index", handler.UserIndex);
-                        writer.WriteNumber("action_id", handler.ActionId);
+                        writer.WriteNumber("action_id", handler.ActionId.Value);
                         writer.WriteString("event", handler.Event);
                         writer.WriteString("owner", handler.Owner);
                         writer.WriteNumber("execution_order", handler.ExecutionOrder);

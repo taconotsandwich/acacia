@@ -70,7 +70,7 @@ fn devices_list_every_provider_device_with_its_layout_and_frame_time() {
     assert!(pad.is(&input, &InputLayouts::GAMEPAD));
     assert!(!pad.is(&input, &InputLayouts::KEYBOARD));
     assert!(pad.is_connected(&input));
-    assert_eq!(input.frame_time(), std::time::Duration::from_millis(250));
+    assert_eq!(input.frame_time(), 0.25);
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn a_device_lists_its_controls_with_their_paths_and_values() {
     assert!(trigger.is_actuated(&input));
     assert_eq!(trigger.started_this_frame(&input), None);
     let south = &controls[0];
-    assert_eq!(south.value(&input), InputValue::Bool(false));
+    assert_eq!(south.value(&input), InputValue::Button(false));
     assert_eq!(south.started_this_frame(&input), Some(false));
     assert_eq!(
         south.usages(&input).iter().map(InputUsage::name).collect::<Vec<_>>(),
@@ -163,7 +163,7 @@ fn control_paths_parse_only_declared_controls() {
 fn the_mouse_reads_its_buttons_and_pointer() {
     let input = input_after(&[
         &[(MOUSE, "Mouse/Position", InputValue::Vector2([3.0, 4.0]))],
-        &[(MOUSE, "Mouse/LeftButton", InputValue::Bool(true))],
+        &[(MOUSE, "Mouse/LeftButton", InputValue::Button(true))],
     ]);
     let mouse = Mouse::current(&input);
     assert!(mouse.is_available());
@@ -179,7 +179,7 @@ fn the_mouse_reads_its_buttons_and_pointer() {
 #[test]
 fn a_gamepad_reads_its_buttons_axes_and_sticks() {
     let input = input_after(&[&[
-        (PAD, "Gamepad/South", InputValue::Bool(true)),
+        (PAD, "Gamepad/South", InputValue::Button(true)),
         (PAD, "Gamepad/LeftTrigger", InputValue::Axis(0.75)),
     ]]);
     assert!(GamepadDevice::of(&input, &device(&input, KEYBOARD)).is_none());

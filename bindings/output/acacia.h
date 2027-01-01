@@ -1942,6 +1942,17 @@ struct acacia_pinch_gesture {
     acacia_gesture_phase phase;
 };
 
+struct acacia_input_touch {
+    uint64_t finger_id;
+    uint8_t phase;
+    float position_x;
+    float position_y;
+    float delta_x;
+    float delta_y;
+    float pressure;
+    float radius;
+};
+
 struct acacia_mesh_ref {
     uint8_t kind;
     uint8_t _pad[7];
@@ -2463,17 +2474,6 @@ struct acacia_fixed_action_sample {
     uint32_t press_count;
     acacia_control_value value;
     int32_t payload_offset;
-};
-
-struct acacia_input_touch {
-    int32_t finger_id;
-    uint8_t phase;
-    float position_x;
-    float position_y;
-    float delta_x;
-    float delta_y;
-    float pressure;
-    float radius;
 };
 
 struct acacia_decal {
@@ -3248,13 +3248,12 @@ struct acacia_ui_image {
 };
 
 typedef uint8_t acacia_video_error_category;
-#define ACACIA_VIDEO_ERROR_CATEGORY_NONE 0
-#define ACACIA_VIDEO_ERROR_CATEGORY_SOURCE 1
-#define ACACIA_VIDEO_ERROR_CATEGORY_UNSUPPORTED 2
-#define ACACIA_VIDEO_ERROR_CATEGORY_DECODE 3
-#define ACACIA_VIDEO_ERROR_CATEGORY_EMPTY 4
-#define ACACIA_VIDEO_ERROR_CATEGORY_PRESENTATION 5
-#define ACACIA_VIDEO_ERROR_CATEGORY_CAPACITY 6
+#define ACACIA_VIDEO_ERROR_CATEGORY_SOURCE 0
+#define ACACIA_VIDEO_ERROR_CATEGORY_UNSUPPORTED 1
+#define ACACIA_VIDEO_ERROR_CATEGORY_DECODE 2
+#define ACACIA_VIDEO_ERROR_CATEGORY_EMPTY 3
+#define ACACIA_VIDEO_ERROR_CATEGORY_PRESENTATION 4
+#define ACACIA_VIDEO_ERROR_CATEGORY_CAPACITY 5
 
 typedef uint8_t acacia_video_backend;
 #define ACACIA_VIDEO_BACKEND_UNKNOWN 0
@@ -3264,9 +3263,10 @@ typedef uint8_t acacia_video_backend;
 #define ACACIA_VIDEO_BACKEND_WEB_CODECS 4
 
 typedef uint8_t acacia_video_readiness;
-#define ACACIA_VIDEO_READINESS_LOADING 0
-#define ACACIA_VIDEO_READINESS_READY 1
-#define ACACIA_VIDEO_READINESS_FAILED 2
+#define ACACIA_VIDEO_READINESS_NO_SOURCE 0
+#define ACACIA_VIDEO_READINESS_LOADING 1
+#define ACACIA_VIDEO_READINESS_READY 2
+#define ACACIA_VIDEO_READINESS_FAILED 3
 
 typedef uint8_t acacia_video_playback_state;
 #define ACACIA_VIDEO_PLAYBACK_STATE_STOPPED 0
@@ -3290,6 +3290,7 @@ struct acacia_video_snapshot {
     acacia_video_error_category error_category;
     acacia_video_backend error_backend;
     uint8_t error_retryable;
+    uint8_t has_error;
     uint8_t audio_muted;
     uint8_t audio_enabled;
     uint8_t audio_priority;
@@ -4860,6 +4861,7 @@ uint64_t acacia_input_device_control_value_schema_hash(uint32_t device_id, int32
 acacia_status_code acacia_input_read_control(const uint8_t* path_ptr, int32_t path_len, acacia_control_value* out_value);
 acacia_status_code acacia_input_read_control_custom(const uint8_t* path_ptr, int32_t path_len, uint64_t type_id, uint64_t schema_hash, uint8_t* out_ptr, int32_t out_capacity, int32_t* out_required);
 int32_t acacia_input_active_scheme(int32_t user_index, uint8_t* out_ptr, int32_t out_capacity);
+uint32_t acacia_input_last_error(void);
 uint8_t acacia_input_has_keyboard(void);
 uint8_t acacia_input_has_mouse(void);
 uint32_t acacia_input_push_context(int32_t user_index, const uint8_t* name_ptr, int32_t name_len, int32_t priority, const uint8_t* map_ptr, int32_t map_len, uint8_t blocking, uint64_t session);
@@ -5982,6 +5984,7 @@ acacia_status_code acacia_ui_media_preferences_reset_text_scale(void);
 acacia_status_code acacia_ui_media_preferences_get_reduced_motion(uint8_t* out_reduced);
 acacia_status_code acacia_ui_media_preferences_set_reduced_motion(uint8_t reduced);
 acacia_status_code acacia_ui_media_preferences_reset_reduced_motion(void);
+uint32_t acacia_ui_last_error(void);
 acacia_status_code acacia_video_surface_of(acacia_entity element, uint64_t* out_surface);
 acacia_status_code acacia_video_read_snapshot(uint32_t abi_version, uint64_t surface, acacia_video_snapshot* out_snapshot);
 int32_t acacia_video_snapshot_message(uint8_t* buf, int32_t buf_len);
@@ -6003,6 +6006,7 @@ acacia_status_code acacia_water_surface_set(acacia_entity entity, const acacia_f
 acacia_status_code acacia_water_buoyancy_get(acacia_entity entity, acacia_ffi_buoyancy* out_data);
 acacia_status_code acacia_water_buoyancy_set(acacia_entity entity, const acacia_ffi_buoyancy* data);
 acacia_status_code acacia_water_sample(const acacia_vec3* positions, acacia_ffi_water_sample* out_samples, uint8_t* out_found, size_t count);
+uint8_t acacia_window_last_error(void);
 uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);
 int32_t acacia_window_count(void);

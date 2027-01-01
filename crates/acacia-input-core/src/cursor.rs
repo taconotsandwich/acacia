@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_core::{CursorLockMode, TextureRef};
+use acacia_core::{CursorLockMode, TextureKind, TextureRef};
 use acacia_ecs::Resource;
 
 /// Cursor rendering mode.
@@ -85,6 +85,21 @@ define_cursor_icons! {
     RowResize = 16,
     /// No pointer at all.
     Hidden = 17,
+}
+
+/// Why setting a custom cursor picture was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum CursorError {
+    #[error("cursor hotspot coordinates must be finite")]
+    NonFiniteHotspot,
+    #[error("the engine has no software cursor; use CursorMode::Auto")]
+    SoftwareCursorUnsupported,
+    #[error("a {0:?} texture holds no CPU pixels and cannot be a cursor")]
+    NoCpuPixels(TextureKind),
+    #[error("this window backend does not support custom cursor images")]
+    CustomImagesUnsupported,
+    #[error("custom cursor textures require the acacia-rendering package")]
+    RenderingUnavailable,
 }
 
 /// A picture a window's pointer takes instead of one of the

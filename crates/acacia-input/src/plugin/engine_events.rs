@@ -31,19 +31,19 @@ impl InputState {
             }
             #[cfg(feature = "action-maps")]
             for use_event in &self.pending_unpaired_device_uses {
-                if let Some(device) = self.known_devices.get(&use_event.device) {
-                    let layout_id = intern_device_layout(layouts, interner, &device.layout);
-                    push_device_event(
-                        queue,
-                        EventId::INPUT_UNPAIRED_DEVICE_USE,
-                        EventPhase::End,
-                        use_event.device.0,
-                        layout_id,
-                        device.platform_user.map_or(0, |u| u.value()),
-                        use_event.control.0 + 1,
-                        &device.name,
-                    );
-                }
+                let device = &use_event.device;
+                let layout_id = intern_device_layout(layouts, interner, device.layout().name());
+                let control_id = interner.intern(use_event.control.as_str()) + 1;
+                push_device_event(
+                    queue,
+                    EventId::INPUT_UNPAIRED_DEVICE_USE,
+                    EventPhase::End,
+                    device.id().0,
+                    layout_id,
+                    device.platform_user().map_or(0, |u| u.value()),
+                    control_id,
+                    device.name(),
+                );
             }
         }
 
@@ -56,9 +56,11 @@ impl InputState {
                         let mut draft = EventDraft::new(EventId::INPUT_SCHEME_CHANGED, EventPhase::End);
                         draft.value_shape = Some(ValueShape::List);
                         draft.source_id = u64::from(user_index);
-                        let old = change.old_scheme.as_deref().unwrap_or("");
-                        let new = change.new_scheme.as_str();
-                        queue.push_with_arena(draft, |arena| arena.write_str(old) && arena.write_str(new));
+                        draft.u32_0 = change.frame as u32;
+                        draft.u32_1 = (change.frame >> 32) as u32;
+                        queue.push_with_arena(draft, |arena| {
+                            arena.write_str(&change.previous.name) && arena.write_str(&change.current.name)
+                        });
                     }
                 }
             }
@@ -197,7 +199,7 @@ fn push_action_event(
     timestamp: f64,
     snapshot_frame: u64,
 ) {
-    let parts = value.ffi_parts();
+    let parts = acacia_input_core::engine::action_value_parts(value);
     let mut draft = EventDraft::new(event_id, event_phase);
     draft.value_shape = Some(ValueShape::List);
     draft.source_id = u64::from(user_index);

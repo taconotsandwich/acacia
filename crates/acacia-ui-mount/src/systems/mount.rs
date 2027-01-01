@@ -3,10 +3,9 @@
 use std::collections::BTreeMap;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_ui_style::Transform;
-use acacia_window::WindowId;
 
 use crate::canvas::UICanvasMount;
 use crate::ecs_dom::UIWorldViews;

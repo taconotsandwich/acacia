@@ -318,7 +318,7 @@ fn a_box_raised_over_another_is_what_the_next_point_lands_on() {
         .expect("mounted")
         .style()
         .set_property("z-index", "3");
-    assert_eq!(raised, Ok(true));
+    assert_eq!(raised, Ok(()));
     rest(&mut world, canvas);
 
     assert_eq!(
@@ -458,7 +458,7 @@ fn a_box_taken_off_the_canvas_has_no_bar_at_the_next_point() {
         .expect("mounted")
         .style()
         .set_property("display", "none");
-    assert_eq!(hidden, Ok(true));
+    assert_eq!(hidden, Ok(()));
     rest(&mut world, canvas);
 
     let landed = ask(&world, canvas, [188.0, 51.0]);

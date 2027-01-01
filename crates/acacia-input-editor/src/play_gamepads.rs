@@ -72,7 +72,7 @@ impl PlayInputPump for PlayGamepads {
                 continue;
             };
             let value = match event.value {
-                InputValue::Bool(pressed) => PlayGamepadValue::Button(pressed),
+                InputValue::Button(pressed) => PlayGamepadValue::Button(pressed),
                 InputValue::Axis(value) => PlayGamepadValue::Axis(value),
                 _ => continue,
             };

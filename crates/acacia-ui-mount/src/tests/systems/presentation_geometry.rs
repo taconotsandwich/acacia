@@ -7,7 +7,7 @@ fn an_element_rect_is_logical_window_coordinates_whatever_the_display_scale() {
     for (width, height, scale) in [(200u32, 200u32, 1.0f64), (400, 400, 2.0)] {
         let (world, entity) = input_canvas_scaled(GEOMETRY_DOC, width, height, scale);
         let rect = element_rect(&world, entity, "far").expect("`far` is laid out");
-        assert_eq!(rect.window, PRIMARY_WINDOW_ID.0);
+        assert_eq!(rect.window, PRIMARY_WINDOW_ID.value());
         assert_eq!(
             [rect.x, rect.y, rect.width.get(), rect.height.get()],
             [16.0, 16.0, 16.0, 16.0],
@@ -87,7 +87,7 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
     };
 
     let hit = hit_test([20.0, 20.0]);
-    assert_eq!(hit.window, PRIMARY_WINDOW_ID.0);
+    assert_eq!(hit.window, PRIMARY_WINDOW_ID.value());
     assert_eq!(hit.element, acacia_events::entity_to_u64(far));
     assert_eq!([hit.window_x, hit.window_y], [20.0, 20.0]);
     assert_eq!(
@@ -114,7 +114,7 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
         "a point that is not a number hits nothing rather than being tested"
     );
     assert_eq!(
-        crate::presentation_hit_test_window(&world, &store, acacia_window::WindowId(9), [20.0, 20.0]),
+        crate::presentation_hit_test_window(&world, &store, acacia_core::engine::window_id_from_raw(9), [20.0, 20.0]),
         None,
         "a window holding no canvas is not asked"
     );

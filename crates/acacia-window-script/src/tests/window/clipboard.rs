@@ -1,13 +1,14 @@
+use acacia_core::WindowId;
 use acacia_ecs::Entity;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_window::{
     WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult, WindowCommand, WindowDescriptor,
-    WindowEvent, WindowEventKind, WindowId, WindowState,
+    WindowEvent, WindowEventKind, WindowState,
 };
 
 use super::*;
 
-const GONE: WindowId = WindowId(9);
+const GONE: WindowId = acacia_core::engine::window_id_from_raw(9);
 
 /// What a world with a window backend holds for a clipboard exchange.
 #[derive(Clone, Copy)]
@@ -88,7 +89,7 @@ fn a_read_asks_the_platform_and_ends_with_the_text_it_answers() {
 
     let task = harness.ctx(node, |ctx| {
         let main = Window::main();
-        let task = main.read_clipboard_text_async(ctx).unwrap();
+        let task = main.read_clipboard_text_async(ctx);
 
         let request = only_request(ctx);
         assert_eq!(
@@ -121,7 +122,7 @@ fn a_write_hands_the_platform_its_text_and_ends_once_it_is_taken() {
 
     let task = harness.ctx(node, |ctx| {
         let main = Window::main();
-        let task = main.write_clipboard_text_async(ctx, "cut me").unwrap();
+        let task = main.write_clipboard_text_async(ctx, "cut me");
 
         let request = only_request(ctx);
         assert_eq!(
@@ -153,7 +154,7 @@ fn an_exchange_goes_to_the_window_that_asked() {
             .create(&WindowDescriptor::default());
         let other = Window::try_get(ctx, id).unwrap();
 
-        let task = other.read_clipboard_text_async(ctx).unwrap();
+        let task = other.read_clipboard_text_async(ctx);
 
         let request = only_request(ctx);
         assert_eq!(
@@ -177,13 +178,13 @@ fn a_platform_that_refuses_ends_the_task_as_unavailable() {
 
     harness.ctx(node, |ctx| {
         let main = Window::main();
-        let read = main.read_clipboard_text_async(ctx).unwrap();
+        let read = main.read_clipboard_text_async(ctx);
         let request = only_request(ctx);
         answer(ctx, WindowId::PRIMARY, request, WindowClipboardOutcome::Unavailable);
         assert_eq!(read.try_take().ok(), Some(Err(WindowError::ClipboardUnavailable)));
 
         ctx.resource_mut::<WindowCommands>().unwrap().queue.clear();
-        let write = main.write_clipboard_text_async(ctx, "cut me").unwrap();
+        let write = main.write_clipboard_text_async(ctx, "cut me");
         let request = only_request(ctx);
         answer(ctx, WindowId::PRIMARY, request, WindowClipboardOutcome::Unavailable);
         assert_eq!(write.try_take().ok(), Some(Err(WindowError::ClipboardUnavailable)));
@@ -196,8 +197,8 @@ fn a_window_that_loses_focus_ends_the_task_without_an_answer() {
 
     harness.ctx(node, |ctx| {
         let main = Window::main();
-        let read = main.read_clipboard_text_async(ctx).unwrap();
-        let write = main.write_clipboard_text_async(ctx, "cut me").unwrap();
+        let read = main.read_clipboard_text_async(ctx);
+        let write = main.write_clipboard_text_async(ctx, "cut me");
 
         ingest(ctx, WindowId::PRIMARY, WindowEventKind::Focused(false));
 
@@ -214,12 +215,12 @@ fn a_window_the_game_no_longer_has_begins_no_exchange() {
         let gone = Window { id: GONE };
 
         assert_eq!(
-            gone.read_clipboard_text_async(ctx).err(),
-            Some(WindowError::UnknownWindow(GONE))
+            gone.read_clipboard_text_async(ctx).try_take().ok(),
+            Some(Err(WindowError::UnknownWindow(GONE)))
         );
         assert_eq!(
-            gone.write_clipboard_text_async(ctx, "cut me").err(),
-            Some(WindowError::UnknownWindow(GONE))
+            gone.write_clipboard_text_async(ctx, "cut me").try_take().ok(),
+            Some(Err(WindowError::UnknownWindow(GONE)))
         );
         assert!(queued(ctx).is_empty());
         assert!(ctx.resource::<WindowInputFrames>().unwrap().is_empty());
@@ -257,12 +258,12 @@ fn a_world_without_a_window_backend_begins_no_exchange() {
             let main = Window::main();
 
             assert_eq!(
-                main.read_clipboard_text_async(ctx).err(),
-                Some(WindowError::MissingResource(name))
+                main.read_clipboard_text_async(ctx).try_take().ok(),
+                Some(Err(WindowError::MissingResource(name)))
             );
             assert_eq!(
-                main.write_clipboard_text_async(ctx, "cut me").err(),
-                Some(WindowError::MissingResource(name))
+                main.write_clipboard_text_async(ctx, "cut me").try_take().ok(),
+                Some(Err(WindowError::MissingResource(name)))
             );
             // Nothing is left waiting for a command that was never queued.
             if let Some(commands) = ctx.resource::<WindowCommands>() {

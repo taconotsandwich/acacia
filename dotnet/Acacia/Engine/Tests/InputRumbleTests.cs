@@ -28,13 +28,13 @@ public sealed class InputRumbleTests : IDisposable
     public void RumbleReachesEveryPairedPad()
     {
         var user = Input.Input.PrimaryUser;
-        user.Rumble(0.25f, 0.75f, TimeSpan.FromMilliseconds(500));
+        user.Rumble(0.25f, 0.75f, 0.5);
         Assert.Empty(Calls());
         user.Pair(Input.Input.Devices[0]);
         user.Pair(Input.Input.Devices[1]);
         var other = Input.Input.AddUser();
         other.Pair(Input.Input.Devices[2]);
-        user.Rumble(0.25f, 0.75f, TimeSpan.FromMilliseconds(500));
+        user.Rumble(0.25f, 0.75f, 0.5);
         Assert.Equal(new uint[] { 7, 9 }, Calls().Select(call => call.Device).Order().ToArray());
         Assert.All(Calls(), call =>
         {
@@ -62,19 +62,19 @@ public sealed class InputRumbleTests : IDisposable
             Assert.Throws<ArgumentOutOfRangeException>(() => Input.Input.RumbleStrength = invalid);
         Input.Input.RumbleStrength = 0.5f;
         Assert.Equal(0.5f, Input.Input.RumbleStrength);
-        user.Rumble(1, 0.5f, TimeSpan.FromMilliseconds(500));
+        user.Rumble(1, 0.5f, 0.5);
         Assert.Equal(new Call(7, 0.5f, 0.25f, 0.5f, false), Calls()[^1]);
 
         Input.Input.RumbleEnabled = false;
         Assert.False(Input.Input.RumbleEnabled);
         Assert.True(Calls()[^1].Stopped);
         int stopped = Calls().Length;
-        user.Rumble(1, 1, TimeSpan.FromSeconds(1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(2, 0, TimeSpan.Zero));
+        user.Rumble(1, 1, 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(2, 0, 0));
         Assert.Equal(stopped, Calls().Length);
 
         Input.Input.RumbleEnabled = true;
-        user.Rumble(1, 1, TimeSpan.FromSeconds(1));
+        user.Rumble(1, 1, 1);
         Assert.Equal(new Call(7, 0.5f, 0.5f, 1f, false), Calls()[^1]);
     }
 
@@ -85,11 +85,11 @@ public sealed class InputRumbleTests : IDisposable
         user.Pair(Input.Input.Devices[0]);
         foreach (float invalid in new[] { -0.1f, 1.1f, float.NaN, float.PositiveInfinity })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(invalid, 0.5f, TimeSpan.Zero));
-            Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(0.5f, invalid, TimeSpan.Zero));
+            Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(invalid, 0.5f, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(0.5f, invalid, 0));
         }
-        Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(0, 0, TimeSpan.FromSeconds(-1)));
-        Assert.Throws<InvalidOperationException>(() => default(InputUser).Rumble(0, 0, TimeSpan.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(0, 0, -1));
+        Assert.Throws<InputUserException>(() => default(InputUser).Rumble(0, 0, 0));
         Assert.Empty(Calls());
     }
 
@@ -99,21 +99,21 @@ public sealed class InputRumbleTests : IDisposable
         var user = Input.Input.PrimaryUser;
         var device = Input.Input.Devices[0];
         user.Pair(device);
-        user.Rumble(1, 1, TimeSpan.FromSeconds(10));
+        user.Rumble(1, 1, 10);
         var next = Input.Input.AddUser();
         next.Pair(device);
         Assert.True(Calls()[^1].Stopped);
-        next.Rumble(0.5f, 0.5f, TimeSpan.FromSeconds(1));
+        next.Rumble(0.5f, 0.5f, 1);
         int before = Calls().Length;
         user.Unpair(device);
         Assert.Equal(before, Calls().Length);
         next.Unpair(device);
         Assert.True(Calls()[^1].Stopped);
         next.Pair(device);
-        next.Rumble(0.5f, 0.5f, TimeSpan.FromSeconds(1));
+        next.Rumble(0.5f, 0.5f, 1);
         Input.Input.RemoveUser(next);
         Assert.True(Calls()[^1].Stopped);
-        Assert.Throws<InvalidOperationException>(() => next.StopRumble());
+        Assert.Equal(InputRumbleError.InvalidUser, Assert.Throws<InputRumbleException>(() => next.StopRumble()).Error);
     }
 
     private JsonElement[] Outputs()
@@ -127,7 +127,7 @@ public sealed class InputRumbleTests : IDisposable
     {
         var user = Input.Input.PrimaryUser;
         user.Pair(Input.Input.Devices[0]);
-        user.RumbleTriggers(0.5f, 1f, TimeSpan.FromMilliseconds(250));
+        user.RumbleTriggers(0.5f, 1f, 0.25);
         user.SetTriggerEffect(GamepadTrigger.Right, new InputTriggerEffect.Weapon(0.25f, 0.75f, 0.5f));
         user.SetTriggerEffect(GamepadTrigger.Left, new InputTriggerEffect.Vibration(0.5f, 0.75f, 40f));
         user.SetTriggerEffect(GamepadTrigger.Left, new InputTriggerEffect.Resistance(0.25f, 1f));
@@ -171,10 +171,10 @@ public sealed class InputRumbleTests : IDisposable
         user.Pair(Input.Input.Devices[0]);
         foreach (float invalid in new[] { -0.1f, 1.1f, float.NaN })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => user.RumbleTriggers(invalid, 0.5f, TimeSpan.Zero));
-            Assert.Throws<ArgumentOutOfRangeException>(() => user.RumbleTriggers(0.5f, invalid, TimeSpan.Zero));
+            Assert.Throws<ArgumentOutOfRangeException>(() => user.RumbleTriggers(invalid, 0.5f, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => user.RumbleTriggers(0.5f, invalid, 0));
         }
-        Assert.Throws<ArgumentOutOfRangeException>(() => user.RumbleTriggers(0, 0, TimeSpan.FromSeconds(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => user.RumbleTriggers(0, 0, -1));
         InputTriggerEffect[] invalidEffects =
         [
             new InputTriggerEffect.Weapon(0.75f, 0.25f, 0.5f),
@@ -187,8 +187,8 @@ public sealed class InputRumbleTests : IDisposable
             user.SetTriggerEffect((GamepadTrigger)9, new InputTriggerEffect.Off())
         );
         Assert.Throws<ArgumentNullException>(() => user.SetTriggerEffect(GamepadTrigger.Left, null!));
-        Assert.Throws<InvalidOperationException>(() => default(InputUser).SetLightBarColor(new Color(1f, 1f, 1f)));
-        Assert.Throws<InvalidOperationException>(() => default(InputUser).RumbleTriggers(0, 0, TimeSpan.Zero));
+        Assert.Throws<InputUserException>(() => default(InputUser).SetLightBarColor(new Color(1f, 1f, 1f)));
+        Assert.Throws<InputUserException>(() => default(InputUser).RumbleTriggers(0, 0, 0));
         Assert.Empty(Calls());
     }
 
@@ -218,7 +218,7 @@ public sealed class InputRumbleTests : IDisposable
         var loud = new Curve<float>([new CurveKey<float>(0f, 1.5f)], CurveInterpolation.Step);
         Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(loud, high));
         Assert.Throws<ArgumentNullException>(() => user.Rumble(null!, high));
-        Assert.Throws<InvalidOperationException>(() => default(InputUser).Rumble(low, high));
+        Assert.Throws<InputUserException>(() => default(InputUser).Rumble(low, high));
         Assert.Equal(before, Calls().Length);
     }
 }

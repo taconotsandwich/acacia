@@ -48,7 +48,7 @@ impl crate::WindowState {
 
 /// Take the cursor the input API asked for since a window last applied one,
 /// as the commands that apply it to window `id`.
-pub fn take_input_cursor_request(world: &mut World, id: crate::WindowId) -> Option<[crate::WindowCommand; 2]> {
+pub fn take_input_cursor_request(world: &mut World, id: acacia_core::WindowId) -> Option<[crate::WindowCommand; 2]> {
     let mut cursor = world.get_resource_mut::<CursorState>().filter(|cursor| cursor.dirty)?;
     cursor.dirty = false;
     Some([
@@ -68,12 +68,15 @@ pub fn take_input_cursor_request(world: &mut World, id: crate::WindowId) -> Opti
 /// starts from what the window last applied.
 /// Return pending cursor shape/image commands for `id` when `CursorState`'s
 /// resolved appearance differs from the window's current state.
-pub fn take_input_cursor_appearance_commands(world: &mut World, id: crate::WindowId) -> Vec<crate::WindowCommand> {
+pub fn take_input_cursor_appearance_commands(
+    world: &mut World,
+    id: acacia_core::WindowId,
+) -> Vec<crate::WindowCommand> {
     let current = window_cursor(world, id);
     let Some(mut cursor) = world.get_resource_mut::<CursorState>() else {
         return Vec::new();
     };
-    let Some((icon, image)) = cursor.take_window_appearance(id.0) else {
+    let Some((icon, image)) = cursor.take_window_appearance(id.value()) else {
         return Vec::new();
     };
     if let Some((cur_icon, cur_image)) = current
@@ -101,7 +104,7 @@ pub fn sync_input_cursor_commands(world: &mut World) {
     }
     let mut commands = Vec::new();
     for (window_id, icon, image, dirty) in entries {
-        let id = crate::WindowId(window_id);
+        let id = acacia_core::engine::window_id_from_raw(window_id);
         match window_cursor(world, id) {
             Some((cur_icon, cur_image)) if icon == cur_icon && image == cur_image => continue,
             Some(_) => {}
@@ -120,7 +123,7 @@ pub fn sync_input_cursor_commands(world: &mut World) {
     }
 }
 
-fn window_cursor(world: &World, window: crate::WindowId) -> Option<(CursorIcon, Option<WindowCursorImage>)> {
+fn window_cursor(world: &World, window: acacia_core::WindowId) -> Option<(CursorIcon, Option<WindowCursorImage>)> {
     let held = |state: &crate::WindowState| (state.cursor_icon, state.cursor_image.clone());
     if let Some(windows) = world.get_resource::<crate::Windows>()
         && let Some(state) = windows.get(window)
@@ -154,7 +157,7 @@ pub fn report_input_cursor(world: &mut World) {
                 .filter_map(|id| {
                     windows
                         .get(id)
-                        .map(|state| (id.0, state.cursor_icon, state.cursor_image.clone()))
+                        .map(|state| (id.value(), state.cursor_icon, state.cursor_image.clone()))
                 })
                 .collect()
         })
@@ -165,7 +168,7 @@ pub fn report_input_cursor(world: &mut World) {
     if let Some((id, visible, grab, icon, image)) = primary {
         cursor.visible = visible;
         cursor.lock_mode = grab;
-        cursor.report_window_appearance(id.0, icon, image);
+        cursor.report_window_appearance(id.value(), icon, image);
     }
     for (id, icon, image) in all {
         cursor.report_window_appearance(id, icon, image);

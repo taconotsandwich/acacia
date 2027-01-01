@@ -1,13 +1,13 @@
 use acacia_input::injection::PendingInputEvent;
 
 pub fn window_events(
-    window: crate::WindowId,
+    window: acacia_core::WindowId,
     events: &[PendingInputEvent],
 ) -> impl Iterator<Item = crate::WindowEvent> + '_ {
     use crate::{
-        PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowTextEvent, WindowWheelPhase,
-        WindowWheelUnit,
+        PointerButton, PointerKind, WindowEvent, WindowEventKind, WindowTextEvent, WindowWheelPhase, WindowWheelUnit,
     };
+    use acacia_input_core::PointerId;
     events.iter().filter_map(move |event| {
         let kind = match event {
             PendingInputEvent::Key { name, pressed } => WindowEventKind::KeyboardInput {

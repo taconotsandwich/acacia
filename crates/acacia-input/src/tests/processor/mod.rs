@@ -63,8 +63,8 @@ fn deadzone_vector2_above_threshold_scales_radially() {
 #[test]
 fn deadzone_bool_passes_through() {
     let p = Processor::Deadzone(0.5);
-    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
-    assert_eq!(p.apply(InputValue::Bool(false), 0.125), InputValue::Bool(false));
+    assert_eq!(p.apply(InputValue::Button(true), 0.125), InputValue::Button(true));
+    assert_eq!(p.apply(InputValue::Button(false), 0.125), InputValue::Button(false));
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn scale_vector2() {
 #[test]
 fn scale_bool_passes_through() {
     let p = Processor::Scale(10.0);
-    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Button(true), 0.125), InputValue::Button(true));
 }
 
 #[test]
@@ -123,23 +123,29 @@ fn clamp_vector2_magnitude_exceeds_max() {
 #[test]
 fn threshold_axis_converts_to_bool() {
     let p = Processor::Threshold(0.5);
-    assert_eq!(p.apply(InputValue::Axis(0.6), 0.125), InputValue::Bool(true));
-    assert_eq!(p.apply(InputValue::Axis(0.4), 0.125), InputValue::Bool(false));
-    assert_eq!(p.apply(InputValue::Axis(0.5), 0.125), InputValue::Bool(true));
-    assert_eq!(p.apply(InputValue::Axis(-0.6), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Axis(0.6), 0.125), InputValue::Button(true));
+    assert_eq!(p.apply(InputValue::Axis(0.4), 0.125), InputValue::Button(false));
+    assert_eq!(p.apply(InputValue::Axis(0.5), 0.125), InputValue::Button(true));
+    assert_eq!(p.apply(InputValue::Axis(-0.6), 0.125), InputValue::Button(true));
 }
 
 #[test]
 fn threshold_vector2_converts_to_bool() {
     let p = Processor::Threshold(0.5);
-    assert_eq!(p.apply(InputValue::Vector2([0.4, 0.0]), 0.125), InputValue::Bool(false));
-    assert_eq!(p.apply(InputValue::Vector2([0.6, 0.0]), 0.125), InputValue::Bool(true));
+    assert_eq!(
+        p.apply(InputValue::Vector2([0.4, 0.0]), 0.125),
+        InputValue::Button(false)
+    );
+    assert_eq!(
+        p.apply(InputValue::Vector2([0.6, 0.0]), 0.125),
+        InputValue::Button(true)
+    );
 }
 
 #[test]
 fn threshold_bool_passes_through() {
     let p = Processor::Threshold(0.5);
-    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Button(true), 0.125), InputValue::Button(true));
 }
 
 #[test]
@@ -167,7 +173,7 @@ fn curve_interpolates_between_points() {
 #[test]
 fn curve_bool_and_vector2_pass_through() {
     let p = curve(&[(0.0, 0.0), (1.0, 1.0)]);
-    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Button(true), 0.125), InputValue::Button(true));
     assert_eq!(
         p.apply(InputValue::Vector2([0.5, 0.5]), 0.125),
         InputValue::Vector2([0.5, 0.5])
@@ -326,8 +332,8 @@ fn stick_deadzone_axis_in_range_remaps() {
 #[test]
 fn stick_deadzone_bool_passes_through() {
     let p = Processor::StickDeadzone { min: 0.15, max: 0.95 };
-    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
-    assert_eq!(p.apply(InputValue::Bool(false), 0.125), InputValue::Bool(false));
+    assert_eq!(p.apply(InputValue::Button(true), 0.125), InputValue::Button(true));
+    assert_eq!(p.apply(InputValue::Button(false), 0.125), InputValue::Button(false));
 }
 
 // --- Normalize tests ---
@@ -366,8 +372,8 @@ fn normalize_axis_clamps_to_zero_one() {
 #[test]
 fn normalize_bool_passes_through() {
     let p = Processor::Normalize;
-    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
-    assert_eq!(p.apply(InputValue::Bool(false), 0.125), InputValue::Bool(false));
+    assert_eq!(p.apply(InputValue::Button(true), 0.125), InputValue::Button(true));
+    assert_eq!(p.apply(InputValue::Button(false), 0.125), InputValue::Button(false));
 }
 
 // --- Invert tests ---
@@ -383,7 +389,7 @@ fn invert_axis_negates() {
 #[test]
 fn invert_bool_passes_through() {
     let p = Processor::Invert;
-    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Button(true), 0.125), InputValue::Button(true));
 }
 
 #[test]
@@ -451,7 +457,7 @@ fn invert_vector2_bool_passes_through() {
         invert_x: true,
         invert_y: true,
     };
-    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Button(true), 0.125), InputValue::Button(true));
 }
 
 #[test]
@@ -486,7 +492,7 @@ fn scale_vector2_zero_factors() {
 #[test]
 fn scale_vector2_bool_passes_through() {
     let p = Processor::ScaleVector2 { x: 2.0, y: 3.0 };
-    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Button(true), 0.125), InputValue::Button(true));
 }
 
 #[test]
@@ -510,12 +516,12 @@ fn threshold_uses_the_length_of_each_vector_axis() {
     for value in [[0.75, 0.0, 0.0], [0.0, 0.75, 0.0], [0.0, 0.0, 0.75]] {
         assert_eq!(
             Processor::Threshold(0.5).apply(InputValue::Vector3(value), 0.125),
-            InputValue::Bool(true),
+            InputValue::Button(true),
         );
     }
     assert_eq!(
         Processor::Threshold(0.5).apply(InputValue::Vector3([0.25, 0.0, 0.0]), 0.125),
-        InputValue::Bool(false),
+        InputValue::Button(false),
     );
 }
 

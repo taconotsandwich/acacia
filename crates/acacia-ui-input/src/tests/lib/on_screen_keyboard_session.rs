@@ -101,7 +101,7 @@ fn queue_button(queue: &Queue, device: InputDeviceId, control: String, pressed: 
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: device,
         control_path: control.into(),
-        value: InputValue::Bool(pressed),
+        value: InputValue::Button(pressed),
     });
 }
 

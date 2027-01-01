@@ -78,18 +78,18 @@ fn the_completing_press_does_not_reach_actions() {
     start_u5_rebind(&mut input, jump);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Button(true))],
     );
     assert!(!input.primary().intent_log.is_pressed(other));
     assert!(!input.primary().intent_log.is_pressed(jump));
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", InputValue::Bool(false))],
+        vec![make_event("Keyboard/Enter", InputValue::Button(false))],
     );
     assert!(input.primary().pending_action_events.is_empty());
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Button(true))],
     );
     assert!(input.primary().intent_log.is_pressed(jump));
     assert!(input.primary().intent_log.is_pressed(other));
@@ -111,11 +111,22 @@ fn replacement_timeout_and_explicit_cancel_finish_each_rebind_once() {
     let first = input
         .start_rebind(&slot, crate::InputRebindOptions::default())
         .unwrap();
+    for timeout in [-1.0, f64::NAN] {
+        let options = crate::InputRebindOptions {
+            timeout,
+            ..Default::default()
+        };
+        assert!(matches!(input.start_rebind(&slot, options), Err(crate::BindingError::InvalidTimeout)));
+    }
+    assert_eq!(
+        input.rebind_status(first),
+        Some(&crate::rebind::InputRebindStatus::Listening)
+    );
     let second = input
         .start_rebind(
             &slot,
             crate::InputRebindOptions {
-                timeout: std::time::Duration::from_millis(1),
+                timeout: 0.001,
                 ..Default::default()
             },
         )
@@ -181,12 +192,12 @@ requires=["Keyboard", "Mouse"]
     let handle = input
         .start_rebind(&slot, crate::InputRebindOptions::default())
         .unwrap();
-    users_poll(&mut input, &[(20, "Gamepad/East", InputValue::Bool(true))]);
+    users_poll(&mut input, &[(20, "Gamepad/East", InputValue::Button(true))]);
     assert_eq!(
         input.rebind_status(handle),
         Some(&crate::rebind::InputRebindStatus::Listening)
     );
-    users_poll(&mut input, &[(10, "Gamepad/East", InputValue::Bool(true))]);
+    users_poll(&mut input, &[(10, "Gamepad/East", InputValue::Button(true))]);
     assert_eq!(
         input.rebind_status(handle),
         Some(&crate::rebind::InputRebindStatus::Completed {
@@ -300,7 +311,7 @@ fn consumed_control_follows_a_device_to_its_new_owner_until_rearmed() {
         .unwrap();
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", InputValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Button(true))],
     );
     assert_eq!(
         input.user(first).unwrap().last_rebind_status,
@@ -313,12 +324,12 @@ fn consumed_control_follows_a_device_to_its_new_owner_until_rearmed() {
     assert!(!input.user(second).unwrap().intent_log.is_pressed(fire));
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", InputValue::Bool(false))],
+        &[(10, "Gamepad/South", InputValue::Button(false))],
     );
     assert!(input.user(second).unwrap().pending_action_events.is_empty());
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", InputValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Button(true))],
     );
     assert!(input.user(second).unwrap().intent_log.is_pressed(fire));
 }
@@ -336,7 +347,7 @@ fn injected_users_do_not_capture_or_time_out_live_rebinds() {
         .start_rebind(
             &slot,
             crate::InputRebindOptions {
-                timeout: std::time::Duration::from_millis(1),
+                timeout: 0.001,
                 ..Default::default()
             },
         )
@@ -353,7 +364,7 @@ fn injected_users_do_not_capture_or_time_out_live_rebinds() {
             },
         )
         .unwrap();
-    users_poll(&mut input, &[(10, "Gamepad/East", InputValue::Bool(true))]);
+    users_poll(&mut input, &[(10, "Gamepad/East", InputValue::Button(true))]);
     assert_eq!(
         input.rebind_status(handle),
         Some(&crate::rebind::InputRebindStatus::Listening)
@@ -422,7 +433,7 @@ usage="Submit"
     assert_eq!(input.binding_path(&slot).unwrap(), "Keyboard/Enter");
     let saved = input.save_binding_overrides(input.primary_user()).unwrap();
     assert!(saved.to_toml().contains("Gameplay/Accept@#primary"));
-    poll_button_events(&mut input, vec![make_event("Keyboard/Enter", InputValue::Bool(true))]);
+    poll_button_events(&mut input, vec![make_event("Keyboard/Enter", InputValue::Button(true))]);
     assert!(input.primary().intent_log.is_pressed(action));
     input.reset_binding(&slot).unwrap();
     assert!(!input.binding_is_overridden(&slot).unwrap());
@@ -439,7 +450,7 @@ fn the_ui_hides_a_captured_control_until_its_release() {
             captured.pressed.into_iter().collect::<std::collections::BTreeSet<_>>(),
         )
     };
-    let press = |pressed| vec![make_event("Keyboard/Enter", InputValue::Bool(pressed))];
+    let press = |pressed| vec![make_event("Keyboard/Enter", InputValue::Button(pressed))];
     let mut input = u5_resource();
     let jump = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
     start_u5_rebind(&mut input, jump);

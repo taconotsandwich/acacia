@@ -44,7 +44,7 @@ pub fn two_window_input_world(
 pub fn mount_routed_canvas(
     world: &mut World,
     html: &str,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     sort_order: i16,
 ) -> acacia_core::Entity {
     let document = crate::test_support::document(html);

@@ -89,7 +89,7 @@ impl Lent {
         self.store.insert(self.canvas, instance);
     }
 
-    fn window(&self) -> acacia_window::WindowId {
+    fn window(&self) -> acacia_core::WindowId {
         self.store
             .get(self.canvas)
             .expect("the canvas is mounted")

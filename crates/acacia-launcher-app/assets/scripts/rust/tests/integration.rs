@@ -100,7 +100,7 @@ impl Fixture {
         app.add_resource(WindowCommands::default());
         app.add_resource(WindowMenus::default());
         app.add_resource(WindowInputFrames::default());
-        app.add_resource(acacia_input::Input::new());
+        app.add_resource(acacia_input::engine::input_new());
         app.add_resource(LauncherState::new(controller, template_presets().unwrap(), engine));
         NativeScriptHost::expose_resource::<WindowInputFrames>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<WindowCommands>(&mut app).unwrap();
@@ -386,9 +386,9 @@ impl Fixture {
                 document,
                 self.canvas,
                 source,
-                0,
+                acacia_core::WindowId::PRIMARY,
                 acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
-                acacia_ui_api::UIActionModifiers::EMPTY,
+                acacia_ui_api::UIActionModifiers::NONE,
                 acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
                     acacia_ui_api::UIValue::Text(value.to_owned())
                 ))

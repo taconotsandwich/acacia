@@ -9,12 +9,12 @@ namespace Acacia.Engine.UI;
 /// units and <paramref name="Pressure"/> is in [0, 1].
 /// </summary>
 public readonly record struct UIPointerFacts(
-    ulong Pointer,
+    UIPointerId Pointer,
     UIPointerType PointerType,
     UIPointerButton Button,
     UIPointerButtons Buttons,
     Vector2 Window,
     Vector2 Delta,
     float Pressure,
-    uint ClickCount
+    int ClickCount
 );

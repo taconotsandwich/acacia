@@ -7,7 +7,7 @@ use acacia_ui_api::{DomRect, UIBindingId, UIValue};
 use acacia_ui_mount::CheckVisibilityOptions;
 use acacia_ui_mount::dom::Document;
 use acacia_ui_mount::engine::element_layout_rect;
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 /// Asks for an element that is displayed and whose `visibility` shows it.
 pub const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
@@ -158,5 +158,7 @@ pub fn escape_pressed(frames: &WindowInputFrames, window: u64, cancel_when_missi
             .iter()
             .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
     };
-    frames.get(WindowId(window)).map_or(cancel_when_missing, pressed)
+    frames
+        .get(acacia_core::engine::window_id_from_raw(window))
+        .map_or(cancel_when_missing, pressed)
 }

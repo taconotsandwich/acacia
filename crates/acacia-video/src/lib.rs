@@ -64,7 +64,7 @@ pub use artifact::{
 };
 pub use audio_settings::VideoAudioSettings;
 pub use clip::{IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS, VideoClip, VideoClipLoader, VideoMetadata};
-pub use control::VideoSurface;
+pub use control::VideoSurfaceError;
 pub use decode::registry::{
     BackendId, BackendPolicy, BackendRegistry, DeclineReason, Declined, DecodeBackend, DecodeOptions, DecodeRequest,
     Selection, SelectionError, Unsupported, VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_VERSION,
@@ -82,7 +82,7 @@ pub use events::{
 };
 pub use filesystem::{FilesystemSources, VideoFilesystemSettings};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
-pub use instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
+pub use instance::{SourceRequest, VideoState, VideoSurface, VideoSurfaceId};
 pub use plugin::VideoPlugin;
 #[cfg(feature = "audio")]
 pub use session::AudioRoute;

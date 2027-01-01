@@ -47,17 +47,17 @@ fn writes() {
     let outcome = (|| {
         let doc = document();
         let target = doc.root()?.expect("mounted root element");
-        assert!(target.class_list().add("armed")?);
+        target.class_list().add("armed")?;
         let state = doc.resolve_state("hot")?;
         assert_eq!(state, UIStateId::new(5));
-        assert!(target.set_state("hot", true)?);
-        assert!(doc.set_binding("caption", "managed title")?);
-        assert!(doc.apply_bindings(&[
+        target.set_state("hot", true)?;
+        doc.set_binding("caption", "managed title")?;
+        doc.apply_bindings(&[
             UIBindingWrite::new("first", 3_i64),
             UIBindingWrite::new("second", "two"),
-        ])?);
-        assert!(doc.replace_collection("rows", &[row(4_i64, "four"), row("text", "text")])?);
-        assert!(doc.apply_collection_diff(
+        ])?;
+        doc.replace_collection("rows", &[row(4_i64, "four"), row("text", "text")])?;
+        doc.apply_collection_diff(
             "rows",
             &[
                 UICollectionChange::Insert {
@@ -75,11 +75,11 @@ fn writes() {
                 UICollectionChange::Remove(4_i64.into()),
                 UICollectionChange::Clear,
             ],
-        )?);
-        assert!(target.set_number(0.5)?);
-        assert!(target.set_checked(true)?);
-        assert!(target.set_enabled(false)?);
-        assert!(target.set_hidden(true)?);
+        )?;
+        target.set_number(0.5)?;
+        target.set_checked(true)?;
+        target.set_disabled(true)?;
+        target.set_hidden(true)?;
         Ok(())
     })();
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
@@ -145,15 +145,19 @@ fn bad_arguments() {
 
 #[crate::menu_item("Tests/Presentation Unmounted")]
 fn unmounted() {
-    let outcome = (|| {
-        let doc = document();
-        assert!(!doc.set_binding("caption", true)?);
-        assert!(!doc.apply_bindings(&[UIBindingWrite::new("first", true)])?);
-        assert!(!doc.replace_collection("rows", &[])?);
-        assert!(!doc.apply_collection_diff("rows", &[UICollectionChange::Clear])?);
-        Ok(())
-    })();
-    OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
+    let doc = document();
+    for write in [
+        doc.set_binding("caption", true),
+        doc.apply_bindings(&[UIBindingWrite::new("first", true)]),
+        doc.replace_collection("rows", &[]),
+        doc.apply_collection_diff("rows", &[UICollectionChange::Clear]),
+    ] {
+        assert!(matches!(
+            write,
+            Err(EditorDomError::UICommand(UICommandError::UnknownElement))
+        ));
+    }
+    OUTCOME.with(|held| *held.borrow_mut() = Some(Ok(())));
 }
 
 #[derive(Clone, Copy)]

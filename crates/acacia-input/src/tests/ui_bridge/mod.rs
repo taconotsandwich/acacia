@@ -88,7 +88,7 @@ path = "Keyboard/Space"
     mock.lock().unwrap().enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     input.poll_tick(1.0 / 60.0).unwrap();
     assert!(
@@ -101,7 +101,7 @@ path = "Keyboard/Space"
     mock.lock().unwrap().enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: InputValue::Bool(false),
+        value: InputValue::Button(false),
     });
     input.poll_tick(1.0 / 60.0).unwrap();
     assert!(
@@ -135,7 +135,7 @@ path = "Keyboard/Space"
     mock.lock().unwrap().enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     input.poll_tick(1.0 / 60.0).unwrap();
     assert!(
@@ -153,13 +153,13 @@ path = "Keyboard/Space"
     mock.lock().unwrap().enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: InputValue::Bool(false),
+        value: InputValue::Button(false),
     });
     input.poll_tick(1.0 / 60.0).unwrap();
     mock.lock().unwrap().enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     input.poll_tick(1.0 / 60.0).unwrap();
     assert!(
@@ -513,9 +513,9 @@ fn without_a_scheme_the_device_kind_is_that_of_the_device_pressed_last() {
         "before any press, the first device the providers list"
     );
 
-    feed(&mut input, &queue, KEYBOARD, "Keyboard/KeyA", InputValue::Bool(true));
+    feed(&mut input, &queue, KEYBOARD, "Keyboard/KeyA", InputValue::Button(true));
     assert_eq!(input.active_device_kind(), InputDeviceKind::KeyboardMouse);
-    feed(&mut input, &queue, KEYBOARD, "Keyboard/KeyA", InputValue::Bool(false));
+    feed(&mut input, &queue, KEYBOARD, "Keyboard/KeyA", InputValue::Button(false));
     feed(&mut input, &queue, PAD, "Gamepad/LeftStickX", InputValue::Axis(0.3));
     input.poll_tick(1.0 / 60.0).unwrap();
     input
@@ -527,7 +527,7 @@ fn without_a_scheme_the_device_kind_is_that_of_the_device_pressed_last() {
         "a release, a drifting stick, an idle frame and a config reload keep it"
     );
 
-    feed(&mut input, &queue, PAD, "Gamepad/South", InputValue::Bool(true));
+    feed(&mut input, &queue, PAD, "Gamepad/South", InputValue::Button(true));
     assert_eq!(input.active_device_kind(), InputDeviceKind::Gamepad);
 }
 
@@ -543,13 +543,13 @@ fn the_device_pressed_last_counts_while_it_is_the_users_own() {
         "before any press, the paired device with the lowest id"
     );
 
-    feed(&mut input, &queue, KEYBOARD, "Keyboard/KeyA", InputValue::Bool(true));
+    feed(&mut input, &queue, KEYBOARD, "Keyboard/KeyA", InputValue::Button(true));
     assert_eq!(
         input.active_device_kind(),
         InputDeviceKind::KeyboardMouse,
         "a press on another of its devices"
     );
-    feed(&mut input, &queue, PAD, "Gamepad/South", InputValue::Bool(true));
+    feed(&mut input, &queue, PAD, "Gamepad/South", InputValue::Button(true));
     assert_eq!(input.active_device_kind(), InputDeviceKind::Gamepad);
 
     let second = input.add_user().unwrap();

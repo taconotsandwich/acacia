@@ -11,30 +11,49 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::events::acacia_events_drain;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::status::StatusCode;
+use acacia_video::engine::{video_raise, video_raise_error};
 use acacia_video::{
-    BackendId, VideoError, VideoErrorCategory, VideoEvent, VideoEventKind, VideoPlaybackError, VideoState,
-    VideoSurfaceId, VideoSurfaceToken, flush_video_events, publish_video_event_to_queue, video_event_spec,
+    BackendId, VideoError, VideoErrorCategory, VideoEvent, VideoEventKind, VideoState, VideoSurface, VideoSurfaceId,
+    flush_video_events, publish_video_event_to_queue, video_event_spec,
 };
 
-fn token_for(entity: Entity, id: &str) -> u64 {
-    VideoSurfaceId::authored(entity, id).token().value()
+fn surface_value(entity: Entity, id: &str) -> u64 {
+    VideoSurfaceId::authored(entity, id).surface().value()
 }
 
-fn world_with_events(events: impl IntoIterator<Item = (VideoSurfaceId, u32, VideoEventKind)>) -> World {
+/// One event as the engine raises it, about the surface's source `generation`.
+fn event(
+    surface: &VideoSurfaceId,
+    generation: u32,
+    raise: impl FnOnce(&mut VideoState, &VideoSurfaceId),
+) -> VideoEvent {
+    let mut world = World::new();
+    let mut state = VideoState::default();
+    raise(&mut state, surface);
+    world.insert_resource(state);
+    flush_video_events(&mut world);
+    world.swap_events();
+    let mut event = world.read_events::<VideoEvent>().expect("one event was raised")[0].clone();
+    event.generation = generation;
+    event
+}
+
+fn world_with(events: impl IntoIterator<Item = VideoEvent>) -> World {
     let mut world = World::new();
     let mut queue = EngineEventQueue::new();
-    for (surface, generation, kind) in events {
-        publish_video_event_to_queue(
-            &mut queue,
-            &VideoEvent {
-                surface,
-                generation,
-                kind,
-            },
-        );
+    for event in events {
+        publish_video_event_to_queue(&mut queue, &event);
     }
     world.insert_resource(queue);
     world
+}
+
+fn world_with_events(events: impl IntoIterator<Item = (VideoSurfaceId, u32, VideoEventKind)>) -> World {
+    world_with(
+        events
+            .into_iter()
+            .map(|(surface, generation, kind)| event(&surface, generation, |state, id| video_raise(state, id, kind))),
+    )
 }
 
 fn drain_video_events() -> (Vec<FfiEngineEvent>, Vec<u8>) {
@@ -74,7 +93,7 @@ fn read_drains_lifecycle_events_through_engine_queue() {
         assert_eq!(evt.event_id, EventId::VIDEO_LOOPED.value());
         assert_eq!(evt.phase, EventPhase::End as u8);
         assert_eq!(evt.source_entity, FfiEntity::from(entity).0);
-        assert_eq!(evt.source_id, token_for(entity, "intro"));
+        assert_eq!(evt.source_id, surface_value(entity, "intro"));
         assert_eq!(evt.flags, 1);
         assert_eq!(evt.u32_0, 3);
         assert_eq!(evt.u32_1, 0);
@@ -92,14 +111,8 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
     let entity = Entity::new(5, 1);
     let surface = VideoSurfaceId::authored(entity, "clip");
     let error = VideoError::Decode("frame 4 rejected".to_owned());
-    let mut world = world_with_events([(
-        surface,
-        2,
-        VideoEventKind::Error(acacia_video::engine::video_playback_error_decode(
-            &error,
-            Some(BackendId::Vulkan),
-        )),
-    )]);
+    let error = acacia_video::engine::video_playback_error_decode(&error, Some(BackendId::Vulkan));
+    let mut world = world_with([event(&surface, 2, |state, id| video_raise_error(state, id, error))]);
     enter_world(&mut world, |_| {
         let (events, arena) = drain_video_events();
         assert_eq!(events.len(), 1);
@@ -161,7 +174,7 @@ fn positional_surface_marks_stability_flag_zero() {
         assert_eq!(events.len(), 1);
         assert_ne!(events[0].source_id, 0);
         assert_eq!(events[0].flags, 0);
-        assert_ne!(events[0].source_id, token_for(entity, "12"));
+        assert_ne!(events[0].source_id, surface_value(entity, "12"));
     })
     .expect("no world is bound");
 }
@@ -173,7 +186,7 @@ fn flush_video_events_populates_both_ecs_events_and_engine_queue() {
     let mut state = VideoState::default();
     let entity = Entity::new(9, 1);
     let id = VideoSurfaceId::authored(entity, "intro");
-    acacia_video::engine::video_raise(&mut state, &id, VideoEventKind::Ready);
+    video_raise(&mut state, &id, VideoEventKind::Ready);
     world.insert_resource(state);
     flush_video_events(&mut world);
     world.swap_events();
@@ -231,7 +244,6 @@ fn the_generated_categories_match_the_engine_codes() {
         )),
         FfiVideoErrorCategory::CAPACITY
     );
-    assert_eq!(FfiVideoErrorCategory(0), FfiVideoErrorCategory::NONE);
 }
 
 #[test]
@@ -256,7 +268,7 @@ fn the_generated_event_types_and_table_specs_match_the_engine_codes() {
             EventPhase::End,
         ),
         (
-            VideoEventKind::Error(VideoPlaybackError::source("boom")),
+            VideoEventKind::Error,
             FfiVideoEventKind::ERROR,
             EventId::VIDEO_ERROR,
             EventPhase::Cancel,
@@ -305,11 +317,11 @@ fn the_generated_event_types_and_table_specs_match_the_engine_codes() {
         ),
     ] {
         assert_eq!(
-            FfiVideoEventKind(acacia_video::engine::video_event_kind_code(&kind)),
+            FfiVideoEventKind(acacia_video::engine::video_event_kind_code(kind)),
             generated,
             "{kind:?} disagrees with schema"
         );
-        assert_eq!(video_event_spec(&kind), (expected_id, expected_phase));
+        assert_eq!(video_event_spec(kind), (expected_id, expected_phase));
     }
 }
 
@@ -332,6 +344,6 @@ fn the_generated_backends_match_the_engine_codes() {
 }
 
 #[test]
-fn no_surface_has_the_zero_token() {
-    assert_eq!(VideoSurfaceToken::NONE.value(), 0);
+fn no_surface_has_the_zero_value() {
+    assert_eq!(VideoSurface::NONE.value(), 0);
 }

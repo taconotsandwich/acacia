@@ -1,10 +1,8 @@
 # FFI surface for lifecycle events produced by UI video playback.
 
-# Mirrors `acacia_video::VideoErrorCategory`. `None` occupies the zero the Rust
-# enum deliberately leaves unused, so a non-error event reads as `None` rather
-# than as a real category, and the variant order matches
-# `VideoErrorCategory::code`. Generated public enums live in `Acacia.Engine`
-# alongside `HandleState` and `ProjectionType`; the schema has no say in that.
+# Mirrors `acacia_video::VideoErrorCategory`, variant for variant. Whether there
+# is a failure at all is said beside it: by `has_error` in the snapshot and by
+# the event kind in an event.
 [[types]]
 name = "VideoErrorCategory"
 namespace = "Acacia.Engine.Video"
@@ -13,7 +11,7 @@ repr = "u8"
 generate_ffi = true
 rust_module = "video"
 public = true
-variants = ["None", "Source", "Unsupported", "Decode", "Empty", "Presentation", "Capacity"]
+variants = ["Source", "Unsupported", "Decode", "Empty", "Presentation", "Capacity"]
 
 # Mirrors `acacia_video::BackendId`, with zero for a failure that happened
 # before any backend was chosen. Order matches `BackendId::code`.
@@ -25,7 +23,7 @@ generate_ffi = true
 rust_module = "video"
 variants = ["Unknown", "Av1Software", "Vulkan", "VideoToolbox", "WebCodecs"]
 
-# Mirrors `acacia_video::VideoReadiness`. Order matches `VideoReadiness::code`.
+# Mirrors `acacia_video::VideoReadiness`, variant for variant.
 [[types]]
 name = "VideoReadiness"
 namespace = "Acacia.Engine.Video"
@@ -34,9 +32,9 @@ repr = "u8"
 generate_ffi = true
 rust_module = "video"
 public = true
-variants = ["Loading", "Ready", "Failed"]
+variants = ["NoSource", "Loading", "Ready", "Failed"]
 
-# Mirrors `acacia_video::VideoPlaybackState`. Order matches `VideoPlaybackState::code`.
+# Mirrors `acacia_video::VideoPlaybackState`, variant for variant.
 [[types]]
 name = "VideoPlaybackState"
 namespace = "Acacia.Engine.Video"
@@ -78,23 +76,19 @@ fields = [
     { name = "error_category", type = "VideoErrorCategory" },
     { name = "error_backend", type = "VideoBackend" },
     { name = "error_retryable", type = "u8" },
-    # What the surface asks of the mixer: three bytes in the space after
-    # `error_retryable`, then the two four-byte fields.
+    # Whether the three error fields above say anything.
+    { name = "has_error", type = "u8" },
+    # What the surface asks of the mixer.
     { name = "audio_muted", type = "u8" },
     { name = "audio_enabled", type = "u8" },
     { name = "audio_priority", type = "u8" },
     { name = "audio_volume", type = "f32" },
     { name = "audio_bus", type = "u32" },
-    # The ABI version fills the four bytes before the underrun count, which
-    # starts at 64 where a u64 has to.
     { name = "abi_version", type = "u32" },
     { name = "audio_underrun_frames", type = "u64" },
 ]
 
-# Mirrors `acacia_video::VideoEventKind`. The order here is the ABI order, which
-# is the order the kinds were added rather than the lifecycle order the Rust enum
-# is declared in -- see `VideoEventKind::code`, which every value below is
-# asserted against.
+# Mirrors `acacia_video::VideoEventKind`, variant for variant.
 [[types]]
 name = "VideoEventKind"
 namespace = "Acacia.Engine.Video"
@@ -124,14 +118,14 @@ params = [
     { name = "element", type = "Entity" },
     { name = "out_surface", type = "*mut u64" },
 ]
-doc = "Write the token of the surface this UI element presents."
+doc = "Write the value of the surface this UI element presents."
 
 # ---------------------------------------------------------------------------
 # Transport
 #
 # One function per command rather than one command function with an argument,
 # because the arguments are of different types and a single entry point would
-# have to erase them. Each takes the surface token an event carries or
+# have to erase them. Each takes the surface value an event carries or
 # `acacia_video_surface_of` resolves, and reports `InvalidHandle` for a
 # surface the document no longer holds.
 #

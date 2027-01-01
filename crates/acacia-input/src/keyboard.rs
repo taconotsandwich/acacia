@@ -2,7 +2,7 @@
 
 use crate::device::{InputDevice, InputLayouts};
 use crate::device_control::InputControlPath;
-use crate::raw::{KEY_PATHS, Key};
+use crate::raw::Key;
 use crate::{ControlId, Input};
 
 /// The keyboard, read key by key without an action map.
@@ -32,7 +32,11 @@ impl KeyboardDevice<'_> {
 
     /// The name the keyboard shows for `key`: the character the user's
     /// layout prints on it, or the key's name when the provider names none.
+    /// Empty for [`Key::None`].
     pub fn display_name(&self, key: Key) -> String {
+        if key == Key::None {
+            return String::new();
+        }
         let path = InputControlPath::of_key(key);
         match self.device() {
             Some(device) => device.display_name(self.input, &path),
@@ -65,6 +69,6 @@ impl KeyboardDevice<'_> {
 
     /// The key's control, or `None` while no provider has reported it.
     fn control(&self, key: Key) -> Option<ControlId> {
-        self.input.state.interner.lookup(KEY_PATHS[key as usize]).map(ControlId)
+        self.input.state.interner.lookup(key.path()).map(ControlId)
     }
 }

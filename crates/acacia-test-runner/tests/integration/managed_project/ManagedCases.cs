@@ -21,7 +21,7 @@ public sealed class ManagedCases
     {
         counter = test.Fixture.Node("Counter");
         transient = World.CreateNode("Transient", NodeDimension.General);
-        transientId = transient.Id;
+        transientId = transient.NodeId;
         int previous = GameplayCounter.Updates;
         // NextFrame resumes in EarlyUpdate, before this frame's gameplay Update.
         await EngineClock.NextFrame();
@@ -35,7 +35,7 @@ public sealed class ManagedCases
     [Covers("async.next_frame")]
     public async Task RunsAgainstGameplay(TestContext test)
     {
-        Expect.IsTrue(World.TryGetNode(counter.Id, out Node? resolved));
+        Expect.IsTrue(World.TryGetNode(counter.NodeId, out Node? resolved));
         Expect.Equal(counter, resolved);
         Expect.Equal("Prepared", resolved!.Name);
         Expect.IsTrue(test.Frame > 0);

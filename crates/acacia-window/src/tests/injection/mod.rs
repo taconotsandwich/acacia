@@ -1,7 +1,8 @@
 use super::*;
 use crate::WindowInputFrames;
-use crate::{PRIMARY_WINDOW_ID, PointerButton, PointerId};
+use crate::{PRIMARY_WINDOW_ID, PointerButton};
 use acacia_input::injection::PendingInput;
+use acacia_input_core::PointerId;
 
 #[test]
 fn same_frame_click_and_key_tap_reach_window_consumers() {

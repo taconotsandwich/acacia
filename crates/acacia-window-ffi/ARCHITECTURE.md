@@ -20,7 +20,7 @@ Package: `acacia-window`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `register`, the `domain_ffi_exports!` table, `write_window_command` and `with_window_state_by_id` over the engine's `write_window` and `read_window_state`, `window_error_status`, `ensure_window_resources`, `u8` encodings |
+| `src/lib.rs` | `register`, the `domain_ffi_exports!` table, `write_window_command` and `with_window_state_by_id` over the engine's `write_window` and `read_window_state`, `window_error_status` and `acacia_window_last_error`, `ensure_window_resources`, `u8` encodings |
 | `lifecycle` | `acacia_window_create`, `acacia_window_exists`, `acacia_window_primary_id`, `acacia_window_count`, `acacia_window_get_ids` |
 | `properties` | Per-window getters and setters: size, minimum size, position, maximize, dropped files, title, mode, scale, focus, present mode, theme, cursor, keep screen awake, icon, attention, close |
 | `clipboard` | `acacia_window_read_clipboard_text_async_by_id` and `acacia_window_write_clipboard_text_async_by_id`, plus `_is_complete`, `_take` and `_dispose` |
@@ -41,6 +41,8 @@ Package: `acacia-window`. Zone: runtime.
 1. An unknown window id returns `InvalidHandle`; a pointer operation the
    platform's `PointerCapabilities` refuses returns `Unsupported`, and
    neither changes state or queues a command.
+   A `WindowError` also leaves its number for `acacia_window_last_error`,
+   which C# reads, and so clears, to throw a `WindowException`; 255 is none.
 2. A cursor grab is never refused here and leaves the state as is: the
    backend falls back and records the mode it applied.
 3. `acacia_window_create` checks the descriptor with the engine's

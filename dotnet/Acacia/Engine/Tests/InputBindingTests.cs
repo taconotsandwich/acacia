@@ -122,7 +122,7 @@ public sealed partial class InputBindingTests : IDisposable
         void Finished(in InputRebind rebind) => changes.Add(rebind.Status);
         Input.Input.PrimaryUser.RebindFinished += Finished;
         var first = slot.StartRebind();
-        var second = slot.StartRebind(new(Timeout: TimeSpan.FromMilliseconds(1)));
+        var second = slot.StartRebind(new(Timeout: 0.001));
         Keys();
         InputRebindDispatcher.DrainAndDispatch();
         var third = slot.StartRebind();
@@ -324,7 +324,7 @@ public sealed partial class InputBindingTests : IDisposable
         Assert.Contains("Keyboard/Enter", snapshot.ToToml());
         Assert.False(default(InputBindingSlot).IsValid);
         Assert.False(default(InputRebind).IsValid);
-        Assert.Throws<InvalidOperationException>(() => default(InputBindingSlot).Reset());
+        Assert.Throws<BindingException>(() => default(InputBindingSlot).Reset());
         Assert.Throws<ArgumentOutOfRangeException>(() => Action("Jump").Binding(ControlScheme.None, -1));
     }
 }

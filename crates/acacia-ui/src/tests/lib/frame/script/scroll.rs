@@ -18,7 +18,7 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
         let doc = document_from_world(&mut world, canvas);
         let viewport = doc.get_element_by_id("viewport").unwrap();
         let input = doc.get_element_by_id("command").unwrap();
-        assert_eq!(viewport.set_scroll_offset(Vec2::new(-10.0, 999.0)), Ok(true));
+        assert_eq!(viewport.set_scroll_offset(Vec2::new(-10.0, 999.0)), Ok(()));
         assert_eq!(viewport.scroll_offset(), Vec2::new(0.0, 200.0));
         assert_eq!(doc.active_element().map(|el| el.entity()), Some(input.entity()));
         (viewport.entity(), input.entity())
@@ -40,12 +40,19 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
     assert_eq!(scrolls, 1);
 
     let stale = Entity::new(viewport_entity.index(), viewport_entity.generation().wrapping_add(1));
-    {
-        let doc = document_from_world(&mut world, canvas);
-        let viewport = doc.get_element(viewport_entity).unwrap();
-        assert_eq!(viewport.set_scroll_offset(Vec2::new(0.0, 200.0)), Ok(false));
-    }
     UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
+        assert_eq!(
+            acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
+                world,
+                state,
+                None,
+                canvas,
+                viewport_entity,
+                [0.0, 200.0],
+            ),
+            Ok(false),
+            "the offset it already has changes nothing"
+        );
         assert_eq!(
             acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
                 world,
@@ -100,7 +107,7 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
         let doc = document_from_world(&mut world, canvas);
         let viewport = doc.get_element_by_id("viewport").unwrap();
         let target = doc.get_element_by_id("target").unwrap();
-        assert_eq!(target.scroll_into_view(Start, Nearest), Ok(true));
+        assert_eq!(target.scroll_into_view(Start, Nearest), Ok(()));
         assert_eq!(viewport.scroll_offset(), Vec2::new(0.0, 120.0));
         target.entity()
     };
@@ -122,11 +129,11 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
     assert_eq!(scrolls, 1);
 
     let stale = Entity::new(target_entity.index(), target_entity.generation().wrapping_add(1));
-    {
-        let doc = document_from_world(&mut world, canvas);
-        let target = doc.get_element(target_entity).unwrap();
-        assert_eq!(target.scroll_into_view(Start, Nearest), Ok(false));
-    }
+    assert_eq!(
+        acacia_ui_mount::dom::ops::scroll_into_view(&mut world, canvas, target_entity, Start, Nearest),
+        Ok(false),
+        "an element already in view scrolls nothing"
+    );
     assert_eq!(
         acacia_ui_mount::dom::ops::scroll_into_view(&mut world, canvas, Entity::PLACEHOLDER, Start, Nearest),
         Err(UICommandError::UnknownElement)

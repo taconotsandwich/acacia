@@ -37,22 +37,28 @@ use crate::types::{InputValue, InputValueKind};
 // Events
 // ---------------------------------------------------------------------------
 
+/// A user's control scheme changed.
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone)]
 pub struct ControlSchemeChanged {
     pub user: crate::InputUser,
-    pub old_scheme: Option<String>,
-    pub new_scheme: String,
+    /// The scheme the user left; `ControlScheme::NONE` when it had none.
+    pub previous: crate::mapping::ControlScheme,
+    /// The scheme the user plays with now; `ControlScheme::NONE` for none.
+    pub current: crate::mapping::ControlScheme,
+    /// The input frame the scheme changed in.
     pub frame: u64,
 }
 #[cfg(feature = "action-maps")]
 impl Event for ControlSchemeChanged {}
 
 #[cfg(feature = "action-maps")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InputUnpairedDeviceUse {
-    pub device: InputDeviceId,
-    pub control: ControlId,
+    /// The device no user holds.
+    pub device: crate::device::InputDevice,
+    /// The button pressed on it.
+    pub control: crate::device_control::InputControlPath,
 }
 #[cfg(feature = "action-maps")]
 impl Event for InputUnpairedDeviceUse {}
@@ -215,7 +221,7 @@ pub struct Input {
 impl Resource for Input {}
 
 impl Input {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             state: InputState::new(),
         }
@@ -225,18 +231,16 @@ impl Input {
         self.state.frame
     }
 
-    /// Copies the pan gestures recognized on `window_id` (`0` = primary window)
-    /// during the latest frame into `destination`, returning the total
+    /// Copies the pan gestures recognized on `window` during the latest frame into `destination`, returning the total
     /// available count. At most `destination.len()` entries are written.
-    pub fn read_pan_gestures(&self, window_id: u64, destination: &mut [crate::PanGesture]) -> usize {
-        self.state.read_pan_gestures(window_id, destination)
+    pub fn read_pan_gestures(&self, window: acacia_core::WindowId, destination: &mut [crate::PanGesture]) -> usize {
+        self.state.read_pan_gestures(window, destination)
     }
 
-    /// Copies the pinch gestures recognized on `window_id` (`0` = primary window)
-    /// during the latest frame into `destination`, returning the total
+    /// Copies the pinch gestures recognized on `window` during the latest frame into `destination`, returning the total
     /// available count. At most `destination.len()` entries are written.
-    pub fn read_pinch_gestures(&self, window_id: u64, destination: &mut [crate::PinchGesture]) -> usize {
-        self.state.read_pinch_gestures(window_id, destination)
+    pub fn read_pinch_gestures(&self, window: acacia_core::WindowId, destination: &mut [crate::PinchGesture]) -> usize {
+        self.state.read_pinch_gestures(window, destination)
     }
 
     /// Whether motion sensors (gyroscope, accelerometer and attitude sensor)
@@ -303,7 +307,7 @@ impl Input {
         user: crate::InputUser,
         low: f32,
         high: f32,
-        duration: std::time::Duration,
+        duration: f64,
     ) -> Result<(), InputRumbleError> {
         self.state.rumble(user, low, high, duration)
     }
@@ -317,7 +321,7 @@ impl Input {
         user: crate::InputUser,
         left: f32,
         right: f32,
-        duration: std::time::Duration,
+        duration: f64,
     ) -> Result<(), InputRumbleError> {
         self.state.rumble_triggers(user, left, right, duration)
     }
@@ -506,12 +510,6 @@ impl Input {
         overrides: &crate::rebind::InputBindingOverrides,
     ) -> Result<Vec<crate::InputOverrideIssue>, crate::BindingError> {
         self.state.load_binding_overrides(user, overrides)
-    }
-}
-
-impl Default for Input {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -729,14 +727,13 @@ impl InputState {
         Ok(())
     }
 
-    /// Copies the pan gestures recognized on `window_id` (`0` = primary window)
-    /// during the latest frame into `destination`, returning the total
+    /// Copies the pan gestures recognized on `window` during the latest frame into `destination`, returning the total
     /// available count. At most `destination.len()` entries are written.
-    pub fn read_pan_gestures(&self, window_id: u64, destination: &mut [crate::PanGesture]) -> usize {
+    pub fn read_pan_gestures(&self, window: acacia_core::WindowId, destination: &mut [crate::PanGesture]) -> usize {
         let Ok(rec) = self.gestures.lock() else {
             return 0;
         };
-        let Some(frame) = rec.gameplay_frame(window_id) else {
+        let Some(frame) = rec.gameplay_frame(window.value()) else {
             return 0;
         };
         let count = frame.pans.len();
@@ -745,14 +742,13 @@ impl InputState {
         count
     }
 
-    /// Copies the pinch gestures recognized on `window_id` (`0` = primary window)
-    /// during the latest frame into `destination`, returning the total
+    /// Copies the pinch gestures recognized on `window` during the latest frame into `destination`, returning the total
     /// available count. At most `destination.len()` entries are written.
-    pub fn read_pinch_gestures(&self, window_id: u64, destination: &mut [crate::PinchGesture]) -> usize {
+    pub fn read_pinch_gestures(&self, window: acacia_core::WindowId, destination: &mut [crate::PinchGesture]) -> usize {
         let Ok(rec) = self.gestures.lock() else {
             return 0;
         };
-        let Some(frame) = rec.gameplay_frame(window_id) else {
+        let Some(frame) = rec.gameplay_frame(window.value()) else {
             return 0;
         };
         let count = frame.pinches.len();
@@ -858,7 +854,7 @@ pub fn input_poll(
         input.scheme_event_cursor = input.frame;
         action_events::publish_action_events(input, &mut action_events);
         for event in &input.pending_unpaired_device_uses {
-            unpaired_uses.send_current(*event);
+            unpaired_uses.send_current(event.clone());
         }
         for event in input.pending_rebind_finished.drain(..) {
             if let Some(queue) = engine_events.as_deref_mut() {

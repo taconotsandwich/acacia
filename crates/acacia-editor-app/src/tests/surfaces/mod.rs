@@ -121,7 +121,7 @@ fn an_overlay_that_draws_nothing_removes_the_shown_one() {
 
 #[test]
 fn a_new_picture_asks_for_the_window_that_shows_its_surface_once() {
-    let window = |id| acacia_window::WindowId(id);
+    let window = |id| acacia_core::engine::window_id_from_raw(id);
     let element = acacia_core::Entity::PLACEHOLDER;
     let mut frames = SurfaceFrames {
         active: vec![

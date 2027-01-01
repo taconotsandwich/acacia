@@ -123,7 +123,7 @@ pub(super) fn web_now() -> Option<f64> {
 
 pub(super) fn refresh_content_readiness(
     world: &acacia_ecs::World,
-    windows: &mut std::collections::BTreeMap<acacia_window::WindowId, SurfaceWork>,
+    windows: &mut std::collections::BTreeMap<acacia_core::WindowId, SurfaceWork>,
 ) {
     use acacia_window::{PRIMARY_WINDOW_ID, WindowPreparation};
 
@@ -150,11 +150,11 @@ pub(super) fn refresh_content_readiness(
 pub(super) fn request_windows(
     asked: &std::collections::BTreeSet<u64>,
     draws_scene: bool,
-    windows: &mut std::collections::BTreeMap<acacia_window::WindowId, SurfaceWork>,
+    windows: &mut std::collections::BTreeMap<acacia_core::WindowId, SurfaceWork>,
 ) {
-    let together = draws_scene && windows.keys().any(|id| asked.contains(&id.0));
+    let together = draws_scene && windows.keys().any(|id| asked.contains(&id.value()));
     for (id, state) in windows {
-        if together || asked.contains(&id.0) {
+        if together || asked.contains(&id.value()) {
             state.request();
         }
     }
@@ -169,7 +169,7 @@ pub(super) fn redraws_scene(work: acacia_app::FrameWork, reported: bool, world: 
 
 pub(super) fn select_work(
     mut work: acacia_app::FrameWork,
-    windows: &mut std::collections::BTreeMap<acacia_window::WindowId, SurfaceWork>,
+    windows: &mut std::collections::BTreeMap<acacia_core::WindowId, SurfaceWork>,
 ) -> Option<acacia_app::FrameExecution> {
     if work.update {
         for state in windows.values_mut() {
@@ -188,7 +188,7 @@ pub(super) fn select_work(
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) struct SurfaceWake {
     pub proxy: winit::event_loop::EventLoopProxy<super::AcaciaEvent>,
-    pub id: acacia_window::WindowId,
+    pub id: acacia_core::WindowId,
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -374,7 +374,7 @@ fn ui_window_demand_system(world: &mut World) {
         return;
     }
     for window in acacia_ui_draw::changed_windows(world) {
-        demand.request_window_render(window.0);
+        demand.request_window_render(window.value());
     }
 }
 

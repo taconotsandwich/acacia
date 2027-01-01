@@ -1,5 +1,5 @@
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, WindowId};
 use acacia_ecs::Borrow;
 use acacia_loader::{
     Handle,
@@ -8,8 +8,8 @@ use acacia_loader::{
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
-    WindowAccessibilityUpdate, WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId,
-    WindowInputFrames, WindowState, Windows,
+    WindowAccessibilityUpdate, WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames,
+    WindowState, Windows,
 };
 use {
     acacia_node::{NodeAsset, NodeAssetLoader},
@@ -20,7 +20,7 @@ use {
     },
 };
 
-pub const SECONDARY: WindowId = WindowId(2);
+pub const SECONDARY: WindowId = acacia_core::engine::window_id_from_raw(2);
 const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 body { display: flex; flex-direction: column; }

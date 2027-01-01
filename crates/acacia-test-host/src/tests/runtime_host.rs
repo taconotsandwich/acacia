@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::window_id_from_raw;
 use acacia_ecs::{Phase, ResMut, Resource};
 use std::sync::{Arc, Mutex};
 
@@ -145,15 +146,14 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
     app.add_plugin(acacia_input::InputPlugin);
     let descriptor = WindowDescriptor {
         title: "Panel".into(),
-        width: 800,
-        height: 600,
+        size: acacia_window::WindowSize::new(800, 600),
         ..Default::default()
     };
     let mut commands = WindowCommands::default();
-    commands.create_for(WindowId(4), descriptor);
+    commands.create_for(window_id_from_raw(4), descriptor);
     app.add_resource(commands);
     let mut close = WindowCloseRequests::default();
-    close.defer(WindowId(4));
+    close.defer(window_id_from_raw(4));
     app.add_resource(close);
     let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
     let action = |host: &mut ApplicationHost, action| {
@@ -175,7 +175,7 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
     host.step().unwrap();
     {
         let windows = host.app.as_mut().unwrap().world.resource::<Windows>();
-        let panel = windows.get(WindowId(4)).unwrap();
+        let panel = windows.get(window_id_from_raw(4)).unwrap();
         assert_eq!((panel.width, panel.height), (300, 200));
         assert!(!panel.close_requested);
     }
@@ -187,7 +187,7 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
             .unwrap()
             .world
             .resource_mut::<WindowCloseRequests>()
-            .take(WindowId(4))
+            .take(window_id_from_raw(4))
     );
     host.step().unwrap();
     action(&mut host, WindowTestAction::ExpectOpen { value: true });
@@ -196,7 +196,7 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
         .unwrap()
         .world
         .resource_mut::<WindowCommands>()
-        .request_close_for(WindowId(4));
+        .request_close_for(window_id_from_raw(4));
     host.step().unwrap();
     action(&mut host, WindowTestAction::ExpectOpen { value: false });
     assert!(

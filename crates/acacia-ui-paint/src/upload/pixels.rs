@@ -1,7 +1,8 @@
 //! Where a batch's canvas units land on the pixels it is drawn into.
 
+use acacia_core::WindowId;
 use acacia_ecs::World;
-use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
 use crate::UIPixelGrid;
 use crate::batch::{UICanvasDrawEntry, UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};

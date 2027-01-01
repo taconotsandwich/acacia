@@ -244,7 +244,7 @@ fn later_modifiers_do_not_turn_an_earlier_letter_into_an_accelerator() {
     b.key("ControlLeft", true);
     let frame = only_step(&b.finish(), false);
     assert!(!frame.select_all);
-    assert_eq!(frame.key_event.as_ref().unwrap().modifiers, UIActionModifiers::EMPTY);
+    assert_eq!(frame.key_event.as_ref().unwrap().modifiers, UIActionModifiers::NONE);
 }
 
 #[test]

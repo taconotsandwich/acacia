@@ -116,7 +116,7 @@ impl Viewport {
             self.focus = Some(Focus {
                 view,
                 element: event.target(),
-                window: event.window(),
+                window: event.window().value(),
                 owner,
                 claim,
             });
@@ -151,7 +151,7 @@ impl Viewport {
             return Some(Ok(()));
         }
         match event.event_type() {
-            "pointerenter" => self.hovered = Some((view, event.window(), event.target())),
+            "pointerenter" => self.hovered = Some((view, event.window().value(), event.target())),
             "pointerleave" => {
                 if self.hovered.is_some_and(|(_, _, source)| source == event.target()) {
                     self.hovered = None;
@@ -159,7 +159,7 @@ impl Viewport {
             }
             "focus" | "pointerdown" => {
                 self.focus(view, event, owner?.clone(), session);
-                self.hovered = Some((view, event.window(), event.target()));
+                self.hovered = Some((view, event.window().value(), event.target()));
             }
             _ => {}
         }

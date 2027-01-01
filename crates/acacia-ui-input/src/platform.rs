@@ -145,7 +145,7 @@ fn apply(
         return;
     }
     let window = state.target_window;
-    let modifiers = UIActionModifiers::EMPTY;
+    let modifiers = UIActionModifiers::NONE;
     match request {
         WindowAccessibilityRequest::Focus => {
             let (target, may_take) = {

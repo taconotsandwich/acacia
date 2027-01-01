@@ -61,12 +61,7 @@ impl Inspector {
 
     /// Blurs this window's focused text field once the inspector's target
     /// changes, and drops the field's unsaved edit.
-    pub fn park(
-        &mut self,
-        snapshot: &EditorPanelSnapshot,
-        window: Option<acacia_window::WindowId>,
-        text_focused: bool,
-    ) {
+    pub fn park(&mut self, snapshot: &EditorPanelSnapshot, window: Option<acacia_core::WindowId>, text_focused: bool) {
         let target = (
             snapshot.inspector_target_id.clone(),
             snapshot.inspector_target_type.clone(),
@@ -79,7 +74,7 @@ impl Inspector {
         let Some(window) = window.filter(|_| changed && text_focused) else {
             return;
         };
-        self.clear_focus = Some(window.0);
+        self.clear_focus = Some(window.value());
         let Some((source, draft)) = self.draft.take() else {
             return;
         };

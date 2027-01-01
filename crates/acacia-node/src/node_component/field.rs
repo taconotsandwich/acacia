@@ -10,7 +10,7 @@
 use acacia_api_desc::{FieldType, RoleScope};
 use acacia_app::{SortLayer, SortOrder};
 use acacia_binary::Value;
-use acacia_core::{Asset, AssetId, AssetRef, ClockId, Color, ShadowCastingMode};
+use acacia_core::{Asset, AssetId, AssetRef, ClockId, Color, ShadowCastingMode, WindowId};
 use acacia_loader::Handle;
 
 use crate::error::NodeError;
@@ -360,6 +360,25 @@ impl DescriptorField for u64 {
     fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
         acacia_binary::value_to_u64(value)
             .ok_or_else(|| field_error(component, field, format!("must be between 0 and {}", u64::MAX)))
+    }
+}
+
+/// Authored as the window's number, the primary window by default.
+impl DescriptorField for WindowId {
+    fn descriptor_field_type() -> FieldType {
+        FieldType::U64
+    }
+
+    fn descriptor_default() -> Self {
+        Self::PRIMARY
+    }
+
+    fn encode_field(&self) -> Value {
+        self.value().encode_field()
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        u64::decode_field(component, field, value).map(acacia_core::engine::window_id_from_raw)
     }
 }
 

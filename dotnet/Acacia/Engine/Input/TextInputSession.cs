@@ -76,25 +76,22 @@ public sealed class TextInputSession : IDisposable
 
     /// <summary>
     /// Moves where the input method composes, in the main window's physical
-    /// pixels; the default rectangle lets the platform place its candidates.
+    /// pixels; <see langword="null"/> lets the platform place its candidates.
     /// </summary>
-    public void SetCandidateArea(Rect area)
+    public void SetCandidateArea(Rect? area)
     {
         if (!IsActive)
-            throw new InvalidOperationException("The text input session has ended.");
-        bool hasArea = area != default;
+            throw new TextInputException(TextInputError.Ended, "The text input session has ended.");
+        Rect place = area.GetValueOrDefault();
         StatusCode status = NativeMethods.acacia_input_text_session_set_candidate_area(
             _handle,
-            area.X,
-            area.Y,
-            area.Width,
-            area.Height,
-            hasArea ? (byte)1 : (byte)0
+            place.X,
+            place.Y,
+            place.Width,
+            place.Height,
+            area.HasValue ? (byte)1 : (byte)0
         );
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Text input candidate area update failed", status)
-            );
+        InputErrors.ThrowIfFailed("Text input candidate area update failed", status);
     }
 
     /// <summary>Ends this session's claim on text input. Ending an ended session does nothing.</summary>

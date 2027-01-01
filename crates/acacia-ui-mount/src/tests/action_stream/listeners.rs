@@ -211,9 +211,9 @@ fn dispatch(world: &mut World, canvas: Entity, node: Entity) -> UIDispatchOutcom
                 store.get(canvas).unwrap(),
                 canvas,
                 node,
-                0,
+                acacia_core::WindowId::PRIMARY,
                 UIEventId::Click.at(UIEventPhase::End),
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0))),
             ));
         })

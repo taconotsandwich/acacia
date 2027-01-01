@@ -10,10 +10,10 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_core::{TextureKind, TextureRef};
+use acacia_core::{TextureKind, TextureRef, WindowId};
 use acacia_ecs::{Resource, World};
 
-use crate::{WindowCommands, WindowError, WindowId, Windows};
+use crate::{WindowCommands, WindowError, Windows};
 
 /// Straight-alpha RGBA8 pixels for a window's operating-system icon, rows top
 /// to bottom.

@@ -36,7 +36,7 @@ pub struct FfiActionValueParts {
 }
 
 pub fn action_value_to_ffi_parts(value: &acacia_input::InputValue) -> FfiActionValueParts {
-    let parts = value.ffi_parts();
+    let parts = acacia_input::engine::action_value_parts(value);
     FfiActionValueParts {
         value_type: parts.value_type,
         values: parts.values,

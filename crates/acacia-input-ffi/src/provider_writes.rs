@@ -56,7 +56,7 @@ pub extern "C" fn acacia_input_provider_write(
         let Some(kind) = kind else {
             return StatusCode::InvalidArgument;
         };
-        if value.value_type != kind.ffi_kind() {
+        if value.value_type != acacia_input::engine::input_value_kind_number(&kind) {
             return StatusCode::InvalidArgument;
         }
         // This export carries no payload, so a custom value that declares bytes is rejected.

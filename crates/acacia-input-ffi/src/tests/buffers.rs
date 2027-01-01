@@ -200,7 +200,7 @@ fn null_empty_strings_read_as_empty() {
     // SAFETY: both strings are null with length 0, which reads as "".
     let id = unsafe { acacia_input_push_context(0, std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 1) };
     assert_eq!(id, u32::MAX);
-    assert_eq!(peek_last_error(), "input context requires one map");
+    assert_eq!(peek_last_error(), "input context requires one nonempty map");
 
     let mut world = setup_world_with_input();
     let status = enter_world(&mut world, |_| {

@@ -9,11 +9,16 @@ public readonly struct InputBindingSlot : IEquatable<InputBindingSlot>
     internal InputBindingKey Key { get; }
     public bool IsValid => Key.ActionId != 0 && TryState(out _);
     public InputUser User => Key.ActionId == 0 ? default : new(Key.UserIndex);
-    public InputAction Action =>
+    public InputAction<InputValue> Action =>
         new(
+            User,
             Key.ActionId,
             InputNames.Read(State.ActionName),
-            (InputValueKind)NativeMethods.acacia_input_action_value_kind(Key.UserIndex, Key.ActionId)
+            InputValueType<InputValue>.Untyped(
+                (InputValueKind)NativeMethods.acacia_input_action_value_kind(Key.UserIndex, Key.ActionId),
+                NativeMethods.acacia_input_action_value_type_id(Key.UserIndex, Key.ActionId),
+                NativeMethods.acacia_input_action_value_schema_hash(Key.UserIndex, Key.ActionId)
+            )
         );
     public ControlScheme Scheme => ControlScheme.FromName(InputNames.Read(Key.SchemeId));
     public int Index => checked((int)State.Index);
@@ -91,13 +96,14 @@ public readonly struct InputBindingSlot : IEquatable<InputBindingSlot>
 
     public static bool operator !=(InputBindingSlot left, InputBindingSlot right) => !left.Equals(right);
 
-    private InputBindingState State =>
-        TryState(out var state) ? state : throw new InvalidOperationException("Input binding slot is no longer valid.");
+    private InputBindingState State => TryState(out var state) ? state : throw Ended();
+
+    private static BindingException Ended() => new(BindingError.InvalidSlot, "Input binding slot is no longer valid.");
 
     internal void RequireValid()
     {
         if (!IsValid)
-            throw new InvalidOperationException("Input binding slot is no longer valid.");
+            throw Ended();
     }
 
     private unsafe bool TryState(out InputBindingState state)

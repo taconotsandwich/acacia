@@ -201,7 +201,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
         frames.ingest(&acacia_window::WindowEvent {
             id: window,
             kind: acacia_window::WindowEventKind::PointerWheel {
-                pointer: acacia_window::PointerId::MOUSE,
+                pointer: acacia_input::PointerId::MOUSE,
                 kind: acacia_window::PointerKind::Mouse,
                 unit: acacia_window::WindowWheelUnit::Lines,
                 phase: acacia_window::WindowWheelPhase::Moved,
@@ -225,7 +225,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
         )
         .unwrap()
     };
-    wheel(&mut app, acacia_window::WindowId(9));
+    wheel(&mut app, acacia_core::engine::window_id_from_raw(9));
     assert_eq!(scale(&app), "100%");
     // A line up zooms in a step, the way Slint's preview takes a wheel.
     wheel(&mut app, PRIMARY_WINDOW_ID);

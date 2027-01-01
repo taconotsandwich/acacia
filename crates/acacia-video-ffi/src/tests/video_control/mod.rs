@@ -29,6 +29,7 @@ fn blank_snapshot() -> FfiVideoSnapshot {
         error_category: FfiVideoErrorCategory(0),
         error_backend: FfiVideoBackend(0),
         error_retryable: 0,
+        has_error: 0,
         audio_muted: 0,
         audio_enabled: 0,
         audio_priority: 0,
@@ -75,14 +76,14 @@ fn read_message() -> String {
 fn a_snapshot_reports_the_surface_it_names() {
     let (mut world, id) = world_with_surface();
     let (snapshot, status) = enter_world(&mut world, |_| {
-        let (status, snapshot) = read(id.token().value());
+        let (status, snapshot) = read(id.surface().value());
         (snapshot, status)
     })
     .expect("no world is bound");
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(snapshot.abi_version, VIDEO_ABI_VERSION);
-    assert_eq!(snapshot.surface, id.token().value());
+    assert_eq!(snapshot.surface, id.surface().value());
     assert_eq!(snapshot.surface_stable, 1);
     assert_eq!(snapshot.generation, 1);
     assert_eq!(
@@ -93,7 +94,7 @@ fn a_snapshot_reports_the_surface_it_names() {
         snapshot.readiness.0,
         acacia_video::engine::video_readiness_code(VideoReadiness::Loading)
     );
-    assert_eq!(snapshot.error_category, FfiVideoErrorCategory(0));
+    assert_eq!(snapshot.has_error, 0);
     assert_eq!(snapshot.audio_underrun_frames, 0);
 }
 
@@ -119,7 +120,7 @@ fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
 fn a_null_snapshot_output_names_the_argument() {
     let (mut world, id) = world_with_surface();
     let status = enter_world(&mut world, |_| {
-        acacia_video_read_snapshot(VIDEO_ABI_VERSION, id.token().value(), Out::null())
+        acacia_video_read_snapshot(VIDEO_ABI_VERSION, id.surface().value(), Out::null())
     })
     .expect("no world is bound");
 
@@ -141,7 +142,7 @@ fn a_token_naming_no_surface_is_rejected_rather_than_answered() {
     })
     .expect("no world is bound");
 
-    assert_eq!(none, StatusCode::InvalidArgument);
+    assert_eq!(none, StatusCode::InvalidHandle);
     assert_eq!(stale, StatusCode::InvalidHandle);
 }
 
@@ -158,12 +159,13 @@ fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
         VideoPlaybackError::source("no such file"),
     );
     let status = enter_world(&mut world, |_| {
-        let (status, snapshot) = read(failed.token().value());
+        let (status, snapshot) = read(failed.surface().value());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
             snapshot.readiness.0,
             acacia_video::engine::video_readiness_code(VideoReadiness::Failed)
         );
+        assert_eq!(snapshot.has_error, 1);
         assert_eq!(
             snapshot.error_category,
             FfiVideoErrorCategory(acacia_video::engine::video_error_category_code(
@@ -172,7 +174,7 @@ fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
         );
         assert_eq!(read_message(), "no such file");
 
-        let (status, _) = read(id.token().value());
+        let (status, _) = read(id.surface().value());
         status
     })
     .expect("no world is bound");
@@ -195,7 +197,7 @@ fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
         ),
     );
     let snapshot = enter_world(&mut world, |_| {
-        let (_, snapshot) = read(failed.token().value());
+        let (_, snapshot) = read(failed.surface().value());
         snapshot
     })
     .expect("no world is bound");
@@ -212,13 +214,13 @@ fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
 fn the_transport_commands_reach_the_session() {
     let (mut world, id) = world_with_surface();
     let (paused, playing) = enter_world(&mut world, |_| {
-        assert_eq!(acacia_video_play(id.token().value()), StatusCode::Ok);
-        assert_eq!(acacia_video_set_looping(id.token().value(), 1), StatusCode::Ok);
-        assert_eq!(acacia_video_set_speed(id.token().value(), 2.0), StatusCode::Ok);
-        let (_, playing) = read(id.token().value());
+        assert_eq!(acacia_video_play(id.surface().value()), StatusCode::Ok);
+        assert_eq!(acacia_video_set_looping(id.surface().value(), 1), StatusCode::Ok);
+        assert_eq!(acacia_video_set_speed(id.surface().value(), 2.0), StatusCode::Ok);
+        let (_, playing) = read(id.surface().value());
 
-        assert_eq!(acacia_video_pause(id.token().value()), StatusCode::Ok);
-        let (_, paused) = read(id.token().value());
+        assert_eq!(acacia_video_pause(id.surface().value()), StatusCode::Ok);
+        let (_, paused) = read(id.surface().value());
         (paused, playing)
     })
     .expect("no world is bound");
@@ -242,14 +244,14 @@ fn the_transport_commands_reach_the_session() {
 fn the_audio_settings_cross_the_abi_and_read_back() {
     let (mut world, id) = world_with_surface();
     let after = enter_world(&mut world, |_| {
-        let (_, before) = read(id.token().value());
+        let (_, before) = read(id.surface().value());
         assert_eq!(before.audio_volume, 1.0);
         assert_eq!(before.audio_muted, 0);
         assert_eq!(before.audio_enabled, 1);
         assert_eq!(before.audio_bus, 0);
         assert_eq!(before.audio_priority, 200);
 
-        let surface = id.token().value();
+        let surface = id.surface().value();
         assert_eq!(acacia_video_set_volume(surface, 0.25), StatusCode::Ok);
         assert_eq!(acacia_video_set_muted(surface, 1), StatusCode::Ok);
         assert_eq!(acacia_video_set_audio_enabled(surface, 0), StatusCode::Ok);
@@ -280,8 +282,8 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
         VideoPlaybackError::source("no such file"),
     );
     let (snapshot, status) = enter_world(&mut world, |_| {
-        let status = acacia_video_set_volume(failed.token().value(), 0.5);
-        let (_, snapshot) = read(failed.token().value());
+        let status = acacia_video_set_volume(failed.surface().value(), 0.5);
+        let (_, snapshot) = read(failed.surface().value());
         (snapshot, status)
     })
     .expect("no world is bound");
@@ -310,7 +312,7 @@ fn an_element_names_the_surface_it_presents() {
     .expect("no world is bound");
 
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(surface, id.token().value());
+    assert_eq!(surface, id.surface().value());
 }
 
 /// An element presenting no surface is refused and nothing is written, and a
@@ -357,7 +359,7 @@ fn a_command_on_a_token_naming_no_surface_is_rejected() {
     })
     .expect("no world is bound");
 
-    assert_eq!(none, StatusCode::InvalidArgument);
+    assert_eq!(none, StatusCode::InvalidHandle);
     assert_eq!(stale, StatusCode::InvalidHandle);
 }
 
@@ -370,7 +372,7 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
     let clip = AssetId::new();
     enter_world(&mut world, |scope| {
         let bytes = *clip.value().as_bytes();
-        let status = acacia_video_set_source(id.token().value(), Some(&bytes));
+        let status = acacia_video_set_source(id.surface().value(), Some(&bytes));
         assert_eq!(status, StatusCode::Ok);
         scope.with_mut(|world| {
             assert_eq!(
@@ -379,7 +381,7 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
             );
         });
 
-        assert_eq!(acacia_video_clear_source(id.token().value()), StatusCode::Ok);
+        assert_eq!(acacia_video_clear_source(id.surface().value()), StatusCode::Ok);
     })
     .expect("no world is bound");
     assert_eq!(
@@ -395,7 +397,7 @@ fn a_source_naming_no_clip_is_rejected_before_the_surface_is_touched() {
     let (mut world, id) = world_with_surface();
     let last_error = acacia_scripting_core::error_buffer::peek_last_error;
     enter_world(&mut world, |_| {
-        let surface = id.token().value();
+        let surface = id.surface().value();
 
         assert_eq!(acacia_video_set_source(surface, None), StatusCode::InvalidArgument);
         assert_eq!(last_error(), "asset_id_ptr: null pointer");
@@ -429,6 +431,10 @@ fn a_source_for_a_token_naming_no_surface_is_rejected() {
 /// Two spellings of one contract are only worth having while they agree.
 #[test]
 fn the_generated_constants_match_the_engine_codes() {
+    assert_eq!(
+        FfiVideoReadiness::NO_SOURCE.0,
+        acacia_video::engine::video_readiness_code(VideoReadiness::NoSource)
+    );
     assert_eq!(
         FfiVideoReadiness::LOADING.0,
         acacia_video::engine::video_readiness_code(VideoReadiness::Loading)

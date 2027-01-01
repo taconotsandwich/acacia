@@ -1,3 +1,4 @@
+use crate::errors::{InputFailure, refuse};
 use acacia_input::engine::InputState;
 use acacia_input::{InputUser, users::UserState};
 use acacia_scripting_core::StatusCode;
@@ -24,9 +25,15 @@ pub(super) fn read_user<R>(index: i32, read: impl FnOnce(&InputState, &UserState
     })?
 }
 
-pub(super) fn write_user<R>(index: i32, write: impl FnOnce(&mut InputState, InputUser) -> R) -> Result<R, StatusCode> {
+/// Runs `write` for user `index`, or refuses a user that does not exist with
+/// `missing`, the error the caller's C# method throws for it.
+pub(super) fn write_user<R>(
+    index: i32,
+    missing: impl InputFailure,
+    write: impl FnOnce(&mut InputState, InputUser) -> R,
+) -> Result<R, StatusCode> {
     crate::write_input(|input| {
-        let user = user_handle(input, index)?;
+        let user = user_handle(input, index).inspect_err(|_| refuse(&missing))?;
         Ok(write(input, user))
     })
     .inspect_err(|_| {

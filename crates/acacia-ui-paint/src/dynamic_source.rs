@@ -14,9 +14,8 @@
 
 use std::collections::HashMap;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::Resource;
-use acacia_window::WindowId;
 
 mod pump;
 

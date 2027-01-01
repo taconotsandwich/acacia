@@ -230,7 +230,7 @@ fn a_polled_enter_submits_in_its_frame() {
     provider.enqueue(crate::QueuedInputEvent {
         device_id: crate::InputDeviceId(0),
         control_path: "Keyboard/Enter".into(),
-        value: crate::InputValue::Bool(true),
+        value: crate::InputValue::Button(true),
     });
     input.state.set_provider(Box::new(provider));
     input.state.poll_tick(1.0 / 60.0).unwrap();

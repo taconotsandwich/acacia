@@ -15,8 +15,8 @@ public sealed class PresentationProbeWindow : EditorWindow
 {
     private static readonly UICollectionId Rows = UICollectionId.FromName("rows");
 
-    private static UICollectionKey Key(long value) => new(UICollectionKeyKind.Integer, value, string.Empty);
-    private static UICollectionKey Key(string value) => new(UICollectionKeyKind.Text, 0, value);
+    private static UICollectionKey Key(long value) => new UICollectionKey.Integer(value);
+    private static UICollectionKey Key(string value) => new UICollectionKey.Text(value);
     private static UICollectionField Label(string value) =>
         new(UICollectionFieldId.FromName("label"), new UIValue.Text(value));
     private static UICollectionRecord Row(UICollectionKey key, string value) => new(key, [Label(value)]);
@@ -46,7 +46,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             ]);
             gain.SetValueAsNumber(0.25);
             mute.SetChecked(true);
-            mute.SetEnabled(false);
+            mute.SetDisabled(true);
             status.SetTextContent("applied");
         });
         gui.OnAction("probe-restore", action =>
@@ -70,7 +70,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             {
                 ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Text("not-a-number"));
             }
-            catch (System.ArgumentException)
+            catch (UICommandException refused) when (refused.Error == UICommandError.WrongValueKind)
             {
                 status.SetTextContent("refused");
             }

@@ -109,7 +109,7 @@ public abstract partial class AcaciaScript
             name,
             index,
             ArrayElementNodeRefTag,
-            node is { IsAlive: true } ? node.Id.Value : Guid.Empty
+            node is { IsAlive: true } ? node.NodeId.Value : Guid.Empty
         );
     }
 
@@ -143,7 +143,7 @@ public abstract partial class AcaciaScript
             name,
             index,
             ArrayElementNodeRefTag,
-            component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty
+            component is { IsAlive: true } ? component.Node.NodeId.Value : Guid.Empty
         );
     }
 
@@ -178,7 +178,7 @@ public abstract partial class AcaciaScript
         {
             guids = new Guid[value.Length];
             for (int i = 0; i < value.Length; i++)
-                guids[i] = value[i] is { IsAlive: true } node ? node.Id.Value : Guid.Empty;
+                guids[i] = value[i] is { IsAlive: true } node ? node.NodeId.Value : Guid.Empty;
         }
 
         StoreDynamicFieldPayload(fieldId, EncodeGuidArrayPayload(guids));
@@ -196,7 +196,7 @@ public abstract partial class AcaciaScript
         {
             guids = new Guid[value.Length];
             for (int i = 0; i < value.Length; i++)
-                guids[i] = value[i] is { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty;
+                guids[i] = value[i] is { IsAlive: true } component ? component.Node.NodeId.Value : Guid.Empty;
         }
 
         StoreDynamicFieldPayload(fieldId, EncodeGuidArrayPayload(guids));

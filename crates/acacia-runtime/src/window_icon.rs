@@ -6,12 +6,12 @@ use std::collections::BTreeMap;
 
 use acacia_app::App;
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
-use acacia_core::{AssetId, AssetState, TextureRef};
+use acacia_core::{AssetId, AssetState, TextureRef, WindowId};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_image::Texture;
 use acacia_loader::{AssetServer, Handle as AssetHandle};
 use acacia_render::{TextureResolveError, resolve_rgba8_pixels, texture_asset_handle};
-use acacia_window::{WindowCommands, WindowIconImage, WindowIcons, WindowId, Windows};
+use acacia_window::{WindowCommands, WindowIconImage, WindowIcons, Windows};
 
 /// Upper bound on distinct failed references remembered to suppress repeat
 /// warnings.

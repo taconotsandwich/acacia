@@ -2,9 +2,10 @@
 //! then an open popup, then the editor's shortcut scope, then the focused
 //! panel. Declared chords have already claimed their keys before this pass.
 
+use acacia_core::WindowId;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::script::ScriptCtx;
-use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
+use acacia_window::{WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
 
 use crate::{EditorShell, menus::MenuFrame};
 

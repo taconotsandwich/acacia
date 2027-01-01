@@ -52,7 +52,7 @@ fn dom_elements_report_their_typed_control_values() {
         let caption = doc.get_element_by_id("caption").unwrap();
         let group = doc.get_element_by_id("group").unwrap();
 
-        assert_eq!(switch.set_checked(true), Ok(true));
+        assert_eq!(switch.set_checked(true), Ok(()));
         assert!(switch.checked(), "a toggle's value is whether it is checked");
         assert_eq!(element_number(&volume), Ok(4.0), "a slider's value is its number");
         assert_eq!(volume.value_as_number(), Some(4.0));
@@ -86,15 +86,14 @@ fn an_element_reports_its_gates_selection_custom_states_and_mount_generation() {
         let doc = document_from_world(&mut world, canvas);
         let tags = doc.get_element_by_id("tags").unwrap();
         let keys = [UICollectionKey::Integer(3), UICollectionKey::Text("amber".into())];
-        assert_eq!(tags.set_selected_keys(&keys), Ok(true));
-        assert_eq!(tags.set_state("busy", true), Ok(true));
-        assert_eq!(tags.set_enabled(false), Ok(true));
+        assert_eq!(tags.set_selected_keys(&keys), Ok(()));
+        assert_eq!(tags.set_state("busy", true), Ok(()));
+        assert_eq!(tags.set_disabled(true), Ok(()));
     }
     frame(&mut world);
 
     let doc = document_from_world(&mut world, canvas);
     let tags = doc.get_element_by_id("tags").unwrap();
-    assert!(!tags.enabled());
     assert!(tags.disabled());
     assert!(tags.check_visibility(SHOWN));
     assert_eq!(document_generation(&doc), Some(expected_generation));
@@ -141,7 +140,7 @@ fn a_box_reflects_the_class_change_laid_out_on_the_same_frame() {
         let doc = document_from_world(world, canvas);
         assert_eq!(
             doc.get_element_by_id("near").unwrap().class_list().add("wide"),
-            Ok(true)
+            Ok(())
         );
     });
 

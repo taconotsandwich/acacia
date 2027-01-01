@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Window;
 
 namespace Acacia.Engine.UI;
 
@@ -13,7 +14,7 @@ internal readonly record struct UIEventInit(
     bool IsTrusted,
     ulong Frame,
     ulong Sequence,
-    ulong Window,
+    WindowId Window,
     UIActionModifiers Modifiers,
     string AuthoredId,
     Element? CollectionView,

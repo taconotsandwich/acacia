@@ -1,3 +1,4 @@
+using Acacia.Engine.Window;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -131,17 +132,20 @@ public class WindowClipboardNativeTests : IDisposable
             ContinuationScheduler.Tick();
             Assert.True(refusedRead.IsCompleted);
             Assert.True(refusedWrite.IsCompleted);
-            var unavailable = Assert.Throws<InvalidOperationException>(() => refusedRead.GetResult());
+            var unavailable = Assert.Throws<WindowException>(() => refusedRead.GetResult());
             Assert.Contains("the clipboard is unavailable to the window", unavailable.Message);
-            unavailable = Assert.Throws<InvalidOperationException>(refusedWrite.GetResult);
+            Assert.Equal(WindowError.ClipboardUnavailable, unavailable.Error);
+            unavailable = Assert.Throws<WindowException>(refusedWrite.GetResult);
             Assert.Contains("the clipboard is unavailable to the window", unavailable.Message);
+            Assert.Equal(WindowError.ClipboardUnavailable, unavailable.Error);
 
             var unfocused = main.ReadClipboardTextAsync(TestToken).GetAwaiter();
             Assert.Equal(1, NativeTestFixtures.acacia_test_window_backend_serve_clipboard(LoseFocus));
             ContinuationScheduler.Tick();
             Assert.True(unfocused.IsCompleted);
-            var focusLost = Assert.Throws<InvalidOperationException>(() => unfocused.GetResult());
+            var focusLost = Assert.Throws<WindowException>(() => unfocused.GetResult());
             Assert.Contains("the window lost focus before the clipboard answered", focusLost.Message);
+            Assert.Equal(WindowError.ClipboardFocusLost, focusLost.Error);
         }
         finally
         {
@@ -171,10 +175,12 @@ public class WindowClipboardNativeTests : IDisposable
         Assert.NotEqual(0ul, next);
         try
         {
-            var read = Assert.Throws<InvalidOperationException>(() => tools.ReadClipboardTextAsync(TestToken));
+            var read = Assert.Throws<WindowException>(() => tools.ReadClipboardTextAsync(TestToken));
             Assert.Contains("window id not found", read.Message);
-            var write = Assert.Throws<InvalidOperationException>(() => tools.WriteClipboardTextAsync("cut", TestToken));
+            Assert.Equal(WindowError.UnknownWindow, read.Error);
+            var write = Assert.Throws<WindowException>(() => tools.WriteClipboardTextAsync("cut", TestToken));
             Assert.Contains("window id not found", write.Message);
+            Assert.Equal(WindowError.UnknownWindow, write.Error);
         }
         finally
         {

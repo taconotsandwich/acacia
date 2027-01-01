@@ -1,11 +1,12 @@
+use acacia_core::engine::window_id_from_raw;
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::conversions::texture_ref;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{StatusCode, report};
+use acacia_window::WindowCommand;
 use acacia_window::engine::{check_set_window_icon_values, set_window_icon};
-use acacia_window::{WindowCommand, WindowId};
 
 use super::{
     FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, ensure_window_resources,
@@ -37,7 +38,7 @@ pub extern "C" fn acacia_window_set_size_by_id(window_id: u64, width: i32, heigh
         let width = u32::try_from(width).unwrap_or(0);
         let height = u32::try_from(height).unwrap_or(0);
         write_window_command(WindowCommand::SetSize {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             width,
             height,
         })
@@ -90,7 +91,7 @@ pub unsafe extern "C" fn acacia_window_set_title_by_id(window_id: u64, ptr: *con
             Err(err) => return report("ptr", err),
         };
         write_window_command(WindowCommand::SetTitle {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             title,
         })
     })
@@ -160,7 +161,7 @@ pub extern "C" fn acacia_window_set_mode_by_id(window_id: u64, mode: u8) -> Stat
         };
 
         write_window_command(WindowCommand::SetFullscreen {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             mode: fullscreen,
         })
     })
@@ -183,7 +184,7 @@ pub extern "C" fn acacia_window_set_resizable_by_id(window_id: u64, resizable: u
             Err(status) => return status,
         };
         write_window_command(WindowCommand::SetResizable {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             resizable,
         })
     })
@@ -206,7 +207,7 @@ pub extern "C" fn acacia_window_set_present_mode_by_id(window_id: u64, mode: u8)
             return StatusCode::InvalidArgument;
         };
         write_window_command(WindowCommand::SetPresentMode {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             mode,
         })
     })
@@ -229,7 +230,7 @@ pub extern "C" fn acacia_window_set_cursor_visible_by_id(window_id: u64, visible
             Err(status) => return status,
         };
         write_window_command(WindowCommand::SetCursorVisible {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             visible,
         })
     })
@@ -253,7 +254,7 @@ pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode:
         };
 
         write_window_command(WindowCommand::SetCursorGrab {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             mode: cursor_lock,
         })
     })
@@ -264,7 +265,7 @@ pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode:
 pub extern "C" fn acacia_window_request_close_by_id(window_id: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_window_command(WindowCommand::RequestClose {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
         })
     })
 }
@@ -274,7 +275,7 @@ pub extern "C" fn acacia_window_request_close_by_id(window_id: u64) -> StatusCod
 pub extern "C" fn acacia_window_request_attention_by_id(window_id: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_window_command(WindowCommand::RequestAttention {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
         })
     })
 }
@@ -351,7 +352,7 @@ pub extern "C" fn acacia_window_set_theme_by_id(window_id: u64, theme: u8) -> St
             return StatusCode::InvalidArgument;
         };
         write_window_command(WindowCommand::SetTheme {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             theme,
         })
     })
@@ -374,7 +375,7 @@ pub extern "C" fn acacia_window_set_maximized_by_id(window_id: u64, maximized: u
             Err(status) => return status,
         };
         write_window_command(WindowCommand::SetMaximized {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             maximized,
         })
     })
@@ -427,7 +428,7 @@ pub extern "C" fn acacia_window_set_min_size_by_id(
         // A negative side is as empty as a zero one, and the engine refuses both.
         let size = has_min_size.then(|| [u32::try_from(width).unwrap_or(0), u32::try_from(height).unwrap_or(0)]);
         write_window_command(WindowCommand::SetMinSize {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             size,
         })
     })
@@ -464,7 +465,7 @@ pub extern "C" fn acacia_window_get_position_by_id(window_id: u64, out_x: Out<'_
 pub extern "C" fn acacia_window_set_position_by_id(window_id: u64, x: i32, y: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_window_command(WindowCommand::SetPosition {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             position: [x, y],
         })
     })
@@ -491,7 +492,7 @@ pub extern "C" fn acacia_window_set_keep_screen_awake_by_id(window_id: u64, keep
             Err(status) => return status,
         };
         write_window_command(WindowCommand::SetKeepScreenAwake {
-            id: WindowId(window_id),
+            id: window_id_from_raw(window_id),
             keep_awake,
         })
     })
@@ -512,7 +513,7 @@ pub extern "C" fn acacia_window_set_icon_by_id(window_id: u64, icon: In<'_, FfiT
         }
         with_world_mut(|world| {
             ensure_window_resources(world);
-            match set_window_icon(world, WindowId(window_id), texture) {
+            match set_window_icon(world, window_id_from_raw(window_id), texture) {
                 Ok(()) => StatusCode::Ok,
                 Err(error) => window_error_status(&error),
             }

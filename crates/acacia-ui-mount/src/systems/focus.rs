@@ -355,7 +355,7 @@ pub fn flush_field_commit(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
 ) {
     if let Some(commit) = state.pending_field_commit.take() {
@@ -369,7 +369,7 @@ pub fn push_field_commit(
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     commit: FieldCommit,
 ) {
@@ -411,7 +411,7 @@ pub fn push_focus_change(
     state: &MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     previous: Option<UIActionSource>,
     next: Option<UIActionSource>,

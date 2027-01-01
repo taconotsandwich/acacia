@@ -1,12 +1,12 @@
 /// Press and release `window`'s pointer at `position`, which is what seats
 /// focus in the field it lands on.
-pub fn click_on(world: &mut World, window: acacia_window::WindowId, position: [f32; 2]) {
+pub fn click_on(world: &mut World, window: acacia_core::WindowId, position: [f32; 2]) {
     pointer_on(world, window, position, &["LeftButton"]);
     pointer_on(world, window, position, &[]);
 }
 
 /// Commit text to the window that reported it, with no pointer movement.
-pub fn type_text(world: &mut World, window: acacia_window::WindowId, text: &str) {
+pub fn type_text(world: &mut World, window: acacia_core::WindowId, text: &str) {
     world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
@@ -19,7 +19,7 @@ pub fn type_text(world: &mut World, window: acacia_window::WindowId, text: &str)
 }
 
 /// Report exactly these held keys to one window, preserving the current frame.
-pub fn window_keys(world: &mut World, window: acacia_window::WindowId, keys: &[&str]) {
+pub fn window_keys(world: &mut World, window: acacia_core::WindowId, keys: &[&str]) {
     let Some(mut frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() else {
         return;
     };
@@ -53,7 +53,7 @@ pub fn window_keys(world: &mut World, window: acacia_window::WindowId, keys: &[&
 /// was already holding, the way retained platform frames do.
 pub(crate) fn pointer_on(
     world: &mut World,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     position: [f32; 2],
     buttons: &[&str],
 ) {
@@ -65,7 +65,7 @@ pub(crate) fn pointer_on(
 
 pub(crate) fn window_text(
     world: &mut World,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     event: acacia_window::WindowTextEvent,
 ) {
     world

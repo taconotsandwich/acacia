@@ -33,7 +33,7 @@ requires = ["TouchScreen"]
 #[test]
 fn scheme_auto_switch_keyboard_sets_active_scheme() {
     let mut res = scheme_resource();
-    let events = vec![make_event("Keyboard/Space", InputValue::Bool(true))];
+    let events = vec![make_event("Keyboard/Space", InputValue::Button(true))];
     detect_and_update_scheme(&events, &mut res);
     assert_eq!(
         res.primary().active_scheme.as_deref(),
@@ -41,16 +41,16 @@ fn scheme_auto_switch_keyboard_sets_active_scheme() {
     );
     assert_eq!(res.primary().pending_scheme_changes.len(), 1);
     assert_eq!(
-        res.primary().pending_scheme_changes[0].new_scheme,
+        res.primary().pending_scheme_changes[0].current.name,
         "KeyboardMouse"
     );
-    assert!(res.primary().pending_scheme_changes[0].old_scheme.is_none());
+    assert!(res.primary().pending_scheme_changes[0].previous == crate::mapping::ControlScheme::NONE);
 }
 
 #[test]
 fn scheme_auto_switch_gamepad_sets_active_scheme() {
     let mut res = scheme_resource();
-    let events = vec![make_event("Gamepad/South", InputValue::Bool(true))];
+    let events = vec![make_event("Gamepad/South", InputValue::Button(true))];
     detect_and_update_scheme(&events, &mut res);
     assert_eq!(res.primary().active_scheme.as_deref(), Some("Gamepad"));
 }
@@ -78,7 +78,7 @@ fn scheme_auto_switch_uses_configured_provider_scheme() {
 fn scheme_auto_switch_no_change_emits_no_event() {
     let mut res = scheme_resource();
     res.primary_mut().active_scheme = Some("KeyboardMouse".to_string());
-    let events = vec![make_event("Keyboard/KeyA", InputValue::Bool(true))];
+    let events = vec![make_event("Keyboard/KeyA", InputValue::Button(true))];
     detect_and_update_scheme(&events, &mut res);
     assert!(res.primary().pending_scheme_changes.is_empty());
 }
@@ -87,8 +87,8 @@ fn scheme_auto_switch_no_change_emits_no_event() {
 fn scheme_auto_switch_keyboard_overrides_gamepad_same_frame() {
     let mut res = scheme_resource();
     let events = vec![
-        make_event("Gamepad/South", InputValue::Bool(true)),
-        make_event("Keyboard/Space", InputValue::Bool(true)),
+        make_event("Gamepad/South", InputValue::Button(true)),
+        make_event("Keyboard/Space", InputValue::Button(true)),
     ];
     detect_and_update_scheme(&events, &mut res);
     assert_eq!(
@@ -191,7 +191,7 @@ fn scheme_auto_switch_touch_with_keyboard_prefers_keyboard_mouse() {
     let mut res = scheme_resource();
     let events = vec![
         make_event("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)),
-        make_event("Keyboard/Space", InputValue::Bool(true)),
+        make_event("Keyboard/Space", InputValue::Button(true)),
     ];
     detect_and_update_scheme(&events, &mut res);
     assert_eq!(

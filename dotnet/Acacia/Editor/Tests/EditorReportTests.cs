@@ -282,7 +282,7 @@ public sealed class EditorReportTests
             IsTrusted: true,
             Frame: 1,
             Sequence: sequence,
-            Window: 0,
+            Window: default,
             Modifiers: UIActionModifiers.None,
             AuthoredId: authoredId,
             CollectionView: null,

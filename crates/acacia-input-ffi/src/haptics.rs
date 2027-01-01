@@ -18,19 +18,11 @@ use acacia_scripting_ffi::ffi::curve::scalar_curve_from_ffi;
 pub extern "C" fn acacia_input_user_rumble(user_index: i32, low: f32, high: f32, duration: f64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, low, high, duration), StatusCode::Unsupported, {
-            let Ok(duration) = std::time::Duration::try_from_secs_f64(duration) else {
-                set_last_error("rumble duration must be finite and nonnegative");
-                return StatusCode::InvalidArgument;
-            };
-            write_user(user_index, |input, user| {
-                match input.rumble(user, low, high, duration) {
-                    Ok(()) => StatusCode::Ok,
-                    Err(error) => {
-                        set_last_error(&error.to_string());
-                        StatusCode::InvalidArgument
-                    }
-                }
-            })
+            write_user(
+                user_index,
+                acacia_input::InputRumbleError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| rumble_status(input.rumble(user, low, high, duration)),
+            )
             .unwrap_or_else(|status| status)
         })
     })
@@ -41,13 +33,11 @@ pub extern "C" fn acacia_input_user_rumble(user_index: i32, low: f32, high: f32,
 pub extern "C" fn acacia_input_user_stop_rumble(user_index: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index), StatusCode::Unsupported, {
-            write_user(user_index, |input, user| match input.stop_rumble(user) {
-                Ok(()) => StatusCode::Ok,
-                Err(error) => {
-                    set_last_error(&error.to_string());
-                    StatusCode::InvalidHandle
-                }
-            })
+            write_user(
+                user_index,
+                acacia_input::InputRumbleError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| rumble_status(input.stop_rumble(user).map_err(Into::into)),
+            )
             .unwrap_or_else(|status| status)
         })
     })
@@ -127,9 +117,9 @@ fn rumble_status(result: Result<(), acacia_input::InputRumbleError>) -> StatusCo
     match result {
         Ok(()) => StatusCode::Ok,
         Err(error) => {
-            set_last_error(&error.to_string());
+            crate::errors::refuse(&error);
             match error {
-                acacia_input::InputRumbleError::User(_) => StatusCode::InvalidHandle,
+                acacia_input::InputRumbleError::InvalidUser(_) => StatusCode::InvalidHandle,
                 _ => StatusCode::InvalidArgument,
             }
         }
@@ -146,13 +136,11 @@ pub extern "C" fn acacia_input_user_rumble_triggers(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, left, right, duration), StatusCode::Unsupported, {
-            let Ok(duration) = std::time::Duration::try_from_secs_f64(duration) else {
-                set_last_error("rumble duration must be finite and nonnegative");
-                return StatusCode::InvalidArgument;
-            };
-            write_user(user_index, |input, user| {
-                rumble_status(input.rumble_triggers(user, left, right, duration))
-            })
+            write_user(
+                user_index,
+                acacia_input::InputRumbleError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| rumble_status(input.rumble_triggers(user, left, right, duration)),
+            )
             .unwrap_or_else(|status| status)
         })
     })
@@ -205,9 +193,11 @@ pub unsafe extern "C" fn acacia_input_user_rumble_curves(
                 Ok(curve) => curve,
                 Err(status) => return status,
             };
-            write_user(user_index, |input, user| {
-                rumble_status(input.rumble_curves(user, &low, &high))
-            })
+            write_user(
+                user_index,
+                acacia_input::InputRumbleError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| rumble_status(input.rumble_curves(user, &low, &high)),
+            )
             .unwrap_or_else(|status| status)
         })
     })
@@ -234,9 +224,11 @@ pub extern "C" fn acacia_input_user_set_trigger_effect(
                 set_last_error("unknown trigger effect kind");
                 return StatusCode::InvalidArgument;
             };
-            write_user(user_index, |input, user| {
-                rumble_status(input.set_trigger_effect(user, trigger, effect))
-            })
+            write_user(
+                user_index,
+                acacia_input::InputRumbleError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| rumble_status(input.set_trigger_effect(user, trigger, effect)),
+            )
             .unwrap_or_else(|status| status)
         })
     })
@@ -279,9 +271,11 @@ pub extern "C" fn acacia_input_user_set_light_bar_color(
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, red, green, blue), StatusCode::Unsupported, {
             let color = acacia_core::Color::new(red, green, blue, 1.0);
-            write_user(user_index, |input, user| {
-                rumble_status(input.set_light_bar_color(user, color))
-            })
+            write_user(
+                user_index,
+                acacia_input::InputRumbleError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| rumble_status(input.set_light_bar_color(user, color)),
+            )
             .unwrap_or_else(|status| status)
         })
     })

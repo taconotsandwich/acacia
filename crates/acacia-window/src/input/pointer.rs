@@ -4,24 +4,9 @@
 //! the platform reports for it. Each keeps its own identity, position, held
 //! buttons and pressure; nothing collapses a contact onto the cursor.
 
+use acacia_input_core::PointerId;
+
 use crate::PointerButton;
-
-/// Identity of one pointer on a window.
-///
-/// A platform reports at most one mouse cursor per window; touch contacts and
-/// pens carry their own identities and never collapse onto the mouse.
-#[repr(transparent)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct PointerId(pub u64);
-
-impl PointerId {
-    /// The system mouse cursor.
-    pub const MOUSE: Self = Self(0);
-
-    pub fn is_mouse(self) -> bool {
-        self == Self::MOUSE
-    }
-}
 
 /// Device kind behind a pointer.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

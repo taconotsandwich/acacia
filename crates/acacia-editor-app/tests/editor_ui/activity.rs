@@ -185,9 +185,9 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
             document,
             canvas,
             toggle,
-            0,
+            acacia_core::WindowId::PRIMARY,
             UIEventKey::change(UIPropertyId::VALUE),
-            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionModifiers::NONE,
             UIActionPayload::new(UIActionPayloadData::Value(UIValue::Boolean(false)))
         ));
     }

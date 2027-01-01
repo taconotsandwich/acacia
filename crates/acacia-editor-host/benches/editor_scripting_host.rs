@@ -246,9 +246,9 @@ fn push_click(world: &mut World, canvas: Entity, button: Entity, frame: u64) {
             authored_id: "go".into(),
             ..Default::default()
         },
-        frame,
+        acacia_core::engine::window_id_from_raw(frame),
         UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::Pointer(pointer)),
     ));
 }

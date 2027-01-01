@@ -18,7 +18,7 @@ fn a_text_selection_is_written_and_read_back_through_the_document() {
         let field = doc.get_element_by_id("field").unwrap();
         let caption = doc.get_element_by_id("caption").unwrap();
 
-        assert_eq!(field.set_text_selection(5, 1), Ok(true));
+        assert_eq!(field.set_text_selection(5, 1), Ok(()));
         assert_eq!(
             field.text_selection(),
             Some((5, 1)),
@@ -51,8 +51,8 @@ fn replacing_the_selection_types_over_it() {
         let field = doc.get_element_by_id("field").unwrap();
         let caption = doc.get_element_by_id("caption").unwrap();
 
-        assert_eq!(field.set_text_selection(1, 5), Ok(true));
-        assert_eq!(field.replace_selection("y"), Ok(true));
+        assert_eq!(field.set_text_selection(1, 5), Ok(()));
+        assert_eq!(field.replace_selection("y"), Ok(()));
         assert_eq!(
             caption.replace_selection("y"),
             Err(UICommandError::PropertyNotWritable)

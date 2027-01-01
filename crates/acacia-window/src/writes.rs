@@ -1,13 +1,17 @@
 //! What a script reads of a window and the writes it makes to one, checked and
 //! then applied, so the C ABI and the Rust script API take one path.
 
+use acacia_core::TextureKind;
 use acacia_ecs::World;
+use acacia_input_core::cursor::CursorError;
+use acacia_input_core::pointer::UnsupportedPointerOperation;
 
 use crate::monitor_writes::{check_monitor_command, record_monitor_command};
 use crate::{
     Monitors, PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, ScreenOrientations, VideoMode, WindowCommand,
-    WindowCommands, WindowDescriptor, WindowId, WindowInputFrame, WindowInputFrames, WindowState, Windows,
+    WindowCommands, WindowDescriptor, WindowInputFrame, WindowInputFrames, WindowState, Windows,
 };
+use acacia_core::WindowId;
 
 /// Why a window refused what a script asked of it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -37,6 +41,15 @@ pub enum WindowError {
     /// exchange.
     #[error("the window lost focus before the clipboard answered")]
     ClipboardFocusLost,
+    /// A cursor hotspot that is not a finite number of pixels.
+    #[error("cursor hotspot coordinates must be finite")]
+    NonFiniteHotspot,
+    /// The engine draws no cursor of its own.
+    #[error("the engine has no software cursor; use CursorMode::Auto")]
+    UnsupportedSoftwareCursor,
+    /// A render texture cannot be a cursor picture: it holds no CPU pixels.
+    #[error("a {0:?} texture holds no CPU pixels and cannot be a cursor")]
+    NoCpuPixels(TextureKind),
     /// No monitor the platform reports has the name.
     #[error("no monitor is named {0:?}")]
     UnknownMonitor(String),
@@ -68,8 +81,9 @@ pub enum WindowError {
     /// A path returned by the platform file dialog is not valid UTF-8.
     #[error("the selected file path is not valid UTF-8")]
     InvalidFileDialogPath,
-    /// Setting a custom window icon texture requires `acacia-rendering`.
-    #[error("window icon textures require the acacia-rendering package")]
+    /// A cursor picture or a window icon from a texture requires
+    /// `acacia-rendering`.
+    #[error("cursor and window icon textures require the acacia-rendering package")]
     RenderingUnavailable,
     /// The window icon texture cannot be converted into a window icon.
     #[error("{0}")]
@@ -77,6 +91,52 @@ pub enum WindowError {
     /// A set of allowed orientations that holds none.
     #[error("the allowed orientations must hold at least one orientation")]
     EmptyOrientations,
+}
+
+impl From<UnsupportedPointerOperation> for WindowError {
+    fn from(error: UnsupportedPointerOperation) -> Self {
+        Self::UnsupportedPointer(error.to_string())
+    }
+}
+
+/// Why the input system refused a cursor picture, as a window's error.
+impl From<CursorError> for WindowError {
+    fn from(error: CursorError) -> Self {
+        match error {
+            CursorError::NonFiniteHotspot => Self::NonFiniteHotspot,
+            CursorError::SoftwareCursorUnsupported => Self::UnsupportedSoftwareCursor,
+            CursorError::NoCpuPixels(kind) => Self::NoCpuPixels(kind),
+            CursorError::CustomImagesUnsupported => Self::UnsupportedPointer(error.to_string()),
+            CursorError::RenderingUnavailable => Self::RenderingUnavailable,
+        }
+    }
+}
+
+/// The number of `error` in the C ABI and in C# `WindowError`.
+pub fn window_error_code(error: &WindowError) -> u8 {
+    match error {
+        WindowError::UnknownWindow(_) => 0,
+        WindowError::MissingResource(_) => 1,
+        WindowError::EmptyTitle => 2,
+        WindowError::EmptySize => 3,
+        WindowError::UnsupportedPointer(_) => 4,
+        WindowError::ClipboardUnavailable => 5,
+        WindowError::ClipboardFocusLost => 6,
+        WindowError::NonFiniteHotspot => 7,
+        WindowError::UnsupportedSoftwareCursor => 8,
+        WindowError::NoCpuPixels(_) => 9,
+        WindowError::UnknownMonitor(_) => 10,
+        WindowError::UnknownMonitorPosition(_) => 11,
+        WindowError::UnsupportedVideoMode(_) => 12,
+        WindowError::UnsupportedExclusiveFullscreen => 13,
+        WindowError::FileDialogUnavailable => 14,
+        WindowError::FileDialogBusy => 15,
+        WindowError::InvalidFileDialogFilter(_) => 16,
+        WindowError::InvalidFileDialogPath => 17,
+        WindowError::RenderingUnavailable => 18,
+        WindowError::UnsupportedWindowIcon(_) => 19,
+        WindowError::EmptyOrientations => 20,
+    }
 }
 
 /// A write to a window that [`check_window_command`] accepted.
@@ -193,9 +253,7 @@ pub fn check_window_command(
     if let Some(operation) = command.pointer_operation()
         && !matches!(operation, PointerOperation::Grab(_))
     {
-        capabilities
-            .action(operation)
-            .map_err(|error| WindowError::UnsupportedPointer(error.to_string()))?;
+        capabilities.action(operation)?;
     }
     Ok(CheckedWindowCommand(command))
 }
@@ -237,7 +295,7 @@ pub fn apply_window_command_queue(commands: &mut WindowCommands, command: Checke
 /// be empty.
 pub fn check_window_descriptor_values(descriptor: &WindowDescriptor) -> Result<(), WindowError> {
     check_title(&descriptor.title)?;
-    check_size(descriptor.width, descriptor.height)
+    check_size(descriptor.size.width, descriptor.size.height)
 }
 
 /// Check `descriptor`, a window to open: its values as
@@ -248,9 +306,7 @@ pub fn check_create_window(
     descriptor: WindowDescriptor,
 ) -> Result<CheckedWindowDescriptor, WindowError> {
     check_window_descriptor_values(&descriptor)?;
-    descriptor
-        .validate_pointer(capabilities)
-        .map_err(|error| WindowError::UnsupportedPointer(error.to_string()))?;
+    descriptor.validate_pointer(capabilities)?;
     Ok(CheckedWindowDescriptor(descriptor))
 }
 

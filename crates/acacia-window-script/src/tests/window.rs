@@ -1,11 +1,11 @@
 use acacia_app::{PresentMode, WindowMode};
-use acacia_core::CursorLockMode;
+use acacia_core::{CursorLockMode, WindowId};
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_window::{
     PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowEvent, WindowEventKind,
-    WindowId, WindowInputFrames, WindowState, WindowTheme, Windows,
+    WindowInputFrames, WindowState, WindowTheme, Windows,
 };
-use glam::{IVec2, UVec2, Vec2};
+use glam::{IVec2, Vec2};
 
 use super::*;
 
@@ -67,7 +67,7 @@ fn the_main_window_reads_the_primary_windows_state() {
         assert_eq!(main.id(), WindowId::PRIMARY);
         assert!(main.is_primary());
         assert_eq!(main.title(ctx).as_deref(), Some("Harbour"));
-        assert_eq!(main.size(ctx), Some(UVec2::new(1280, 640)));
+        assert_eq!(main.size(ctx), Some(WindowSize::new(1280, 640)));
         assert_eq!(main.width(ctx), Some(1280));
         assert_eq!(main.height(ctx), Some(640));
         assert_eq!(main.logical_size(ctx), Some(Vec2::new(640.0, 320.0)));
@@ -94,7 +94,7 @@ fn writes_to_the_main_window_show_in_its_reads_and_queue_for_the_platform() {
         let main = Window::main();
 
         main.set_title(ctx, "Lighthouse").unwrap();
-        main.set_size(ctx, UVec2::new(800, 600)).unwrap();
+        main.set_size(ctx, WindowSize::new(800, 600)).unwrap();
         main.set_mode(ctx, WindowMode::Windowed).unwrap();
         main.set_resizable(ctx, true).unwrap();
         main.set_present_mode(ctx, PresentMode::Adaptive).unwrap();
@@ -102,7 +102,7 @@ fn writes_to_the_main_window_show_in_its_reads_and_queue_for_the_platform() {
         main.request_close(ctx).unwrap();
 
         assert_eq!(main.title(ctx).as_deref(), Some("Lighthouse"));
-        assert_eq!(main.size(ctx), Some(UVec2::new(800, 600)));
+        assert_eq!(main.size(ctx), Some(WindowSize::new(800, 600)));
         assert_eq!(main.resized_this_frame(ctx), Some(true));
         assert_eq!(main.mode(ctx), Some(WindowMode::Windowed));
         assert_eq!(main.resizable(ctx), Some(true));
@@ -168,7 +168,7 @@ fn dropped_files_read_what_the_platform_dropped_this_frame() {
             Window::main().dropped_files(ctx),
             Some(vec!["/maps/harbour.map".to_owned()])
         );
-        assert_eq!(Window::try_get(ctx, WindowId(3)), None);
+        assert_eq!(Window::try_get(ctx, acacia_core::engine::window_id_from_raw(3)), None);
     });
 }
 
@@ -183,15 +183,15 @@ fn the_windows_geometry_reads_and_writes_like_the_c_abi() {
         assert_eq!(main.position(ctx), None);
 
         main.set_maximized(ctx, true).unwrap();
-        main.set_min_size(ctx, Some(UVec2::new(640, 360))).unwrap();
+        main.set_min_size(ctx, Some(WindowSize::new(640, 360))).unwrap();
         main.set_position(ctx, IVec2::new(-20, 48)).unwrap();
         assert_eq!(
-            main.set_min_size(ctx, Some(UVec2::new(640, 0))),
+            main.set_min_size(ctx, Some(WindowSize::new(640, 0))),
             Err(WindowError::EmptySize)
         );
 
         assert_eq!(main.maximized(ctx), Some(true));
-        assert_eq!(main.min_size(ctx), Some(UVec2::new(640, 360)));
+        assert_eq!(main.min_size(ctx), Some(WindowSize::new(640, 360)));
         assert_eq!(main.position(ctx), Some(IVec2::new(-20, 48)));
         main.set_min_size(ctx, None).unwrap();
         assert_eq!(main.min_size(ctx), None);
@@ -221,9 +221,9 @@ fn setting_one_side_keeps_the_other() {
         let main = Window::main();
 
         main.set_width(ctx, 1600).unwrap();
-        assert_eq!(main.size(ctx), Some(UVec2::new(1600, 640)));
+        assert_eq!(main.size(ctx), Some(WindowSize::new(1600, 640)));
         main.set_height(ctx, 900).unwrap();
-        assert_eq!(main.size(ctx), Some(UVec2::new(1600, 900)));
+        assert_eq!(main.size(ctx), Some(WindowSize::new(1600, 900)));
     });
 }
 
@@ -259,7 +259,7 @@ fn a_refused_write_changes_nothing() {
         let main = Window::main();
 
         assert_eq!(main.set_title(ctx, "  "), Err(WindowError::EmptyTitle));
-        assert_eq!(main.set_size(ctx, UVec2::new(0, 600)), Err(WindowError::EmptySize));
+        assert_eq!(main.set_size(ctx, WindowSize::new(0, 600)), Err(WindowError::EmptySize));
         assert_eq!(main.set_height(ctx, 0), Err(WindowError::EmptySize));
         assert!(matches!(
             main.set_cursor_visible(ctx, false),
@@ -268,7 +268,7 @@ fn a_refused_write_changes_nothing() {
         main.set_cursor_lock_mode(ctx, CursorLockMode::Locked).unwrap();
 
         assert_eq!(main.title(ctx).as_deref(), Some("Harbour"));
-        assert_eq!(main.size(ctx), Some(UVec2::new(1280, 640)));
+        assert_eq!(main.size(ctx), Some(WindowSize::new(1280, 640)));
         assert_eq!(
             queued(ctx),
             [WindowCommand::SetCursorGrab {
@@ -285,8 +285,7 @@ fn a_created_window_is_listed_at_once_and_queued_for_the_platform() {
     harness.ctx(node, |ctx| {
         let descriptor = WindowDescriptor {
             title: "Map".to_string(),
-            width: 400,
-            height: 300,
+            size: acacia_window::WindowSize::new(400, 300),
             present_mode: PresentMode::Off,
             theme: WindowTheme::Dark,
             ..WindowDescriptor::default()
@@ -298,7 +297,7 @@ fn a_created_window_is_listed_at_once_and_queued_for_the_platform() {
         assert_eq!(Window::try_get(ctx, map.id()), Some(map));
         assert_eq!(Window::all(ctx), [Window::main(), map]);
         assert_eq!(map.title(ctx).as_deref(), Some("Map"));
-        assert_eq!(map.size(ctx), Some(UVec2::new(400, 300)));
+        assert_eq!(map.size(ctx), Some(WindowSize::new(400, 300)));
         assert_eq!(map.present_mode(ctx), Some(PresentMode::Off));
         assert_eq!(map.theme(ctx), Some(WindowTheme::Dark));
         assert_eq!(
@@ -347,7 +346,7 @@ fn creating_a_window_is_checked_like_the_c_abi_create() {
             ..WindowDescriptor::default()
         };
         let empty = WindowDescriptor {
-            width: 0,
+            size: WindowSize::new(0, 1),
             ..WindowDescriptor::default()
         };
         let hidden_cursor = WindowDescriptor {
@@ -374,7 +373,7 @@ fn without_window_resources_the_main_window_reads_its_defaults_and_refuses_write
         let main = Window::main();
 
         assert_eq!(main.title(ctx), Some(WindowState::default().title));
-        assert_eq!(Window::try_get(ctx, WindowId(3)), None);
+        assert_eq!(Window::try_get(ctx, acacia_core::engine::window_id_from_raw(3)), None);
         assert_eq!(Window::all(ctx), [main]);
         assert_eq!(
             main.set_title(ctx, "Harbour"),

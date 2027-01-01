@@ -59,7 +59,7 @@ pub fn try_presentation_collection_focus(
             stream.as_deref_mut(),
             canvas,
             state.target_window,
-            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionModifiers::NONE,
         );
         crate::systems::focus::push_focus_change(
             world,
@@ -67,7 +67,7 @@ pub fn try_presentation_collection_focus(
             stream,
             canvas,
             state.target_window,
-            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionModifiers::NONE,
             previous,
             Some(next),
         );

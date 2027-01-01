@@ -35,7 +35,7 @@ pub(super) fn handle(
         }
         "cancel" => {
             session.with_session(|session| session.presentation_mut().inspector.settings_search.clear())?;
-            *clear_focus = Some(event.window());
+            *clear_focus = Some(event.window().value());
         }
         _ => return None,
     }

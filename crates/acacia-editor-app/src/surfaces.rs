@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_app::{App, FrameDemand};
+use acacia_core::WindowId;
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor_host::{
     game_view_metrics::RenderBufferMetrics,
@@ -14,7 +15,7 @@ use acacia_ui_paint::{
     UIDynamicFrame, UIDynamicFramePayload, UIDynamicFramePumps, UIDynamicFrameSink, UIDynamicImageSources,
     UIDynamicSourceFormat, UIDynamicSourceId,
 };
-use acacia_window::{WindowId, Windows};
+use acacia_window::Windows;
 
 struct ImageFrame {
     kind: SurfaceKind,
@@ -221,7 +222,7 @@ fn tick(world: &mut World) {
     let windows = world.resource_mut::<SurfaceFrames>().take_renewed_windows();
     let demand = world.resource::<FrameDemand>();
     for window in windows {
-        demand.request_window_render(window.0);
+        demand.request_window_render(window.value());
     }
 }
 

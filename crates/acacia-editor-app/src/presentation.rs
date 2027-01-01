@@ -6,7 +6,8 @@ use acacia_ecs::{Phase, World};
 use acacia_editor_host::{
     presentation::{
         EditorDomForward, EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorDrawItem, EditorElementImage,
-        PresentationEndpoint, PresentationPayload, PresentationProvider, PresentationUIEvent, apply_editor_dom_ops,
+        EditorTextUnit, PresentationEndpoint, PresentationPayload, PresentationProvider, PresentationUIEvent,
+        apply_editor_dom_ops,
     },
     session_thread::{
         EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap, SessionHandle,
@@ -268,6 +269,7 @@ impl UIDomFallback for ProxyFallback {
             element: entity_bits(element),
             anchor,
             focus,
+            unit: EditorTextUnit::Utf16,
         })
     }
 
@@ -284,6 +286,7 @@ impl UIDomFallback for ProxyFallback {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             ranges,
+            unit: EditorTextUnit::Utf16,
         })
     }
 

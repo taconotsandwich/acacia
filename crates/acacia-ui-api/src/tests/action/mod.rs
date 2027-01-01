@@ -37,7 +37,7 @@ fn build_event(key: UIEventKey, payload: &UIActionPayloadData) -> Option<crate::
         canvas: Entity::new(1, 1),
         frame: 7,
         sequence: 9,
-        window: 1,
+        window: acacia_core::engine::window_id_from_raw(1),
         target,
         current_target: target,
         dispatch_phase: UIDispatchPhase::Target,

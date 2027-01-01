@@ -9,6 +9,7 @@
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_binary::Table;
+use acacia_core::WindowId;
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
 use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
@@ -24,7 +25,6 @@ use acacia_ui_paint::{
     AcaciaUIOverlayTargetFeature, BatchKind, ClipId, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList,
     UIRectInstance, UIScreenCameraDrawList, UIWorldSpaceDrawList,
 };
-use acacia_window::WindowId;
 
 /// Stands in for the 3D geometry chain `acacia-material` owns: the single
 /// producer of the `hdr` colour the post chain resolves and the `depth` the UI

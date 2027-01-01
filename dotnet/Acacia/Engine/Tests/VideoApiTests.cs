@@ -24,8 +24,7 @@ public class VideoApiTests
     }
 
     /// <summary>
-    /// The order is the order the kinds were added, not the lifecycle order the
-    /// engine declares them in. A saved recording or a shipped game reads these
+    /// A saved recording or a shipped game reads these
     /// bytes, so the four that were here first keep the values they had.
     /// </summary>
     [Fact]
@@ -69,8 +68,8 @@ public class VideoApiTests
         var events = Events.Read<VideoEvent>();
         Assert.Equal(1, events.Count);
         Assert.Equal(VideoEventKind.Looped, events[0].Kind);
-        Assert.Equal(entity, events[0].Entity);
-        Assert.Equal(0x00AB_CDEF_0000_0001UL, events[0].Surface.Id);
+        Assert.Equal(entity, events[0].Owner);
+        Assert.Equal(0x00AB_CDEF_0000_0001UL, events[0].Surface.Value);
         Assert.True(events[0].SurfaceIsStable);
         Assert.Equal(3u, events[0].Generation);
         Assert.Null(events[0].Error);
@@ -118,13 +117,12 @@ public class VideoApiTests
     [Fact]
     public void VideoErrorCategories_HaveStableDiscriminants()
     {
-        Assert.Equal((byte)0, (byte)VideoErrorCategory.None);
-        Assert.Equal((byte)1, (byte)VideoErrorCategory.Source);
-        Assert.Equal((byte)2, (byte)VideoErrorCategory.Unsupported);
-        Assert.Equal((byte)3, (byte)VideoErrorCategory.Decode);
-        Assert.Equal((byte)4, (byte)VideoErrorCategory.Empty);
-        Assert.Equal((byte)5, (byte)VideoErrorCategory.Presentation);
-        Assert.Equal((byte)6, (byte)VideoErrorCategory.Capacity);
+        Assert.Equal((byte)0, (byte)VideoErrorCategory.Source);
+        Assert.Equal((byte)1, (byte)VideoErrorCategory.Unsupported);
+        Assert.Equal((byte)2, (byte)VideoErrorCategory.Decode);
+        Assert.Equal((byte)3, (byte)VideoErrorCategory.Empty);
+        Assert.Equal((byte)4, (byte)VideoErrorCategory.Presentation);
+        Assert.Equal((byte)5, (byte)VideoErrorCategory.Capacity);
     }
 
     [Fact]
@@ -163,14 +161,14 @@ public class VideoApiTests
     public void VideoSurface_NoneNamesNothing()
     {
         Assert.True(VideoSurface.None.IsNone);
-        Assert.Equal(0UL, VideoSurface.None.Id);
-        Assert.False(new VideoSurface(0xF564_7EB2_33B5_416BUL).IsNone);
+        Assert.Equal(0UL, VideoSurface.None.Value);
+        Assert.False(VideoSurface.FromRaw(0xF564_7EB2_33B5_416BUL).IsNone);
     }
 
     [Fact]
     public void FfiVideoSnapshot_LayoutIsStable()
     {
-        Assert.Equal(72, Marshal.SizeOf<FfiVideoSnapshot>());
+        Assert.Equal(80, Marshal.SizeOf<FfiVideoSnapshot>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Surface)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Position)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Duration)).ToInt32());
@@ -188,18 +186,14 @@ public class VideoApiTests
         Assert.Equal(47, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorBackend)).ToInt32());
         Assert.Equal(48, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorRetryable)).ToInt32());
 
-        // The audio settings: three bytes after ErrorRetryable, then the two
-        // four-byte fields.
-        Assert.Equal(49, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioMuted)).ToInt32());
-        Assert.Equal(50, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioEnabled)).ToInt32());
-        Assert.Equal(51, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioPriority)).ToInt32());
-        Assert.Equal(52, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioVolume)).ToInt32());
-        Assert.Equal(56, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioBus)).ToInt32());
-
-        // The record is 8-aligned: the ABI version fills the four bytes before
-        // the underrun counter, which starts at 64 where a ulong has to.
-        Assert.Equal(60, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AbiVersion)).ToInt32());
-        Assert.Equal(64, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioUnderrunFrames)).ToInt32());
+        Assert.Equal(49, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.HasError)).ToInt32());
+        Assert.Equal(50, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioMuted)).ToInt32());
+        Assert.Equal(51, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioEnabled)).ToInt32());
+        Assert.Equal(52, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioPriority)).ToInt32());
+        Assert.Equal(56, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioVolume)).ToInt32());
+        Assert.Equal(60, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioBus)).ToInt32());
+        Assert.Equal(64, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AbiVersion)).ToInt32());
+        Assert.Equal(72, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioUnderrunFrames)).ToInt32());
     }
 
     [Fact]
@@ -209,7 +203,7 @@ public class VideoApiTests
 
         var snapshot = new VideoSnapshot(native, null);
 
-        Assert.Equal(123UL, snapshot.AudioUnderrunFrames);
+        Assert.Equal(123L, snapshot.AudioUnderrunFrames);
     }
 
     [Fact]
@@ -225,9 +219,10 @@ public class VideoApiTests
     [Fact]
     public void VideoTransportEnums_HaveStableDiscriminants()
     {
-        Assert.Equal((byte)0, (byte)VideoReadiness.Loading);
-        Assert.Equal((byte)1, (byte)VideoReadiness.Ready);
-        Assert.Equal((byte)2, (byte)VideoReadiness.Failed);
+        Assert.Equal((byte)0, (byte)VideoReadiness.NoSource);
+        Assert.Equal((byte)1, (byte)VideoReadiness.Loading);
+        Assert.Equal((byte)2, (byte)VideoReadiness.Ready);
+        Assert.Equal((byte)3, (byte)VideoReadiness.Failed);
 
         Assert.Equal((byte)0, (byte)VideoPlaybackState.Stopped);
         Assert.Equal((byte)1, (byte)VideoPlaybackState.Playing);
@@ -246,7 +241,7 @@ public class VideoApiTests
         if (!VideoFfiAvailability.ControlIsAvailable)
             return;
 
-        var surface = new VideoSurface(0xF564_7EB2_33B5_416BUL);
+        var surface = VideoSurface.FromRaw(0xF564_7EB2_33B5_416BUL);
 
         Assert.Throws<InvalidOperationException>(() => surface.GetSnapshot());
         Assert.Throws<InvalidOperationException>(surface.Play);
@@ -267,7 +262,7 @@ public class VideoApiTests
     [Fact]
     public void VideoSurface_RejectsASourceItCannotSend()
     {
-        var surface = new VideoSurface(0xF564_7EB2_33B5_416BUL);
+        var surface = VideoSurface.FromRaw(0xF564_7EB2_33B5_416BUL);
 
         Assert.Throws<ArgumentException>(() => surface.SetSource(default));
     }
@@ -294,6 +289,6 @@ public class VideoApiTests
         var events = Events.Read<VideoEvent>();
         Assert.Equal(1, events.Count);
         Assert.False(events[0].SurfaceIsStable);
-        Assert.Equal(42UL, events[0].Surface.Id);
+        Assert.Equal(42UL, events[0].Surface.Value);
     }
 }

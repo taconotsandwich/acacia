@@ -80,10 +80,14 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_save(
             {
                 // SAFETY: C# passes `out_issues` as `capacity` writable entries, or null to skip the issues.
                 let out_issues = unsafe { query_out_slice(out_issues, capacity) };
-                super::user_access::write_user(user_index, |input, user| match input.save_binding_overrides(user) {
-                    Ok(saved) => copy(input, saved, out_summary, out_issues),
-                    Err(error) => status(Err(error)),
-                })
+                super::user_access::write_user(
+                    user_index,
+                    acacia_input::BindingError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                    |input, user| match input.save_binding_overrides(user) {
+                        Ok(saved) => copy(input, saved, out_summary, out_issues),
+                        Err(error) => status(Err(error)),
+                    },
+                )
                 .unwrap_or_else(|status| status)
             }
         )
@@ -147,10 +151,14 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_load(
                 Ok(text) => text,
                 Err(err) => return report("text_ptr", err),
             };
-            super::user_access::write_user(user_index, |input, user| {
-                let parsed = input.parse_binding_overrides(text);
-                status(input.load_binding_overrides(user, &parsed).map(|_| ()))
-            })
+            super::user_access::write_user(
+                user_index,
+                acacia_input::BindingError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| {
+                    let parsed = input.parse_binding_overrides(text);
+                    status(input.load_binding_overrides(user, &parsed).map(|_| ()))
+                },
+            )
             .unwrap_or_else(|status| status)
         })
     })

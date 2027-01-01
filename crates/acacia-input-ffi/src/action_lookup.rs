@@ -48,7 +48,7 @@ pub extern "C" fn acacia_input_action_value_kind(user_index: i32, action_id: u64
             };
             read_user(user_index, |input, _user| {
                 lookup_action_value_type(input, action_id)
-                    .map(|value_type| value_type.ffi_kind())
+                    .map(|kind| acacia_input::engine::input_value_kind_number(&kind))
                     .unwrap_or(0)
             })
             .unwrap_or(0)
@@ -66,7 +66,7 @@ pub extern "C" fn acacia_input_action_value_type_id(user_index: i32, action_id: 
             };
             read_user(user_index, |input, _user| {
                 lookup_action_value_type(input, action_id)
-                    .map(|value_type| value_type.type_id())
+                    .map(|kind| acacia_input::engine::input_value_kind_type_id(&kind))
                     .unwrap_or(0)
             })
             .unwrap_or(0)

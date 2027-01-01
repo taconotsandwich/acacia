@@ -54,7 +54,9 @@ pub(super) fn with_actions(
                         map: descriptor.map.clone(),
                         priority: descriptor.priority,
                         blocking: format!("{:?}", descriptor.blocking),
-                        blocked: state.context_stack.is_blocked(context.id),
+                        blocked: state
+                            .context_stack
+                            .is_blocked(acacia_input::engine::input_context_id(context)),
                     }
                 })
                 .collect(),

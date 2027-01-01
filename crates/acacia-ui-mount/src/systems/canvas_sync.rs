@@ -2,14 +2,13 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, AssetState, ClockId, Entity};
+use acacia_core::{AssetId, AssetState, ClockId, Entity, WindowId};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
 use acacia_node::NodeAsset;
 use acacia_ui_api::motion::UIMotionPort;
 use acacia_ui_core::node_document::UINodeDocument;
 use acacia_ui_layout::DirtyFlags;
-use acacia_window::WindowId;
 
 use crate::canvas::{UICanvas, UICanvasMount};
 use crate::canvas_state::UIDocumentAssets;

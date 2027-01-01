@@ -124,14 +124,14 @@ fn action_mode_provider_writes_actions_and_bindings_are_skipped() {
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
 
     write_control(&steam, 30, "Gamepad/LeftStickX", InputValue::Axis(0.5));
-    write_control(&steam, 30, "Gamepad/South", InputValue::Bool(true));
-    write_action(&steam, first, fire, InputValue::Bool(true));
-    write_control(&pad, 10, "Gamepad/South", InputValue::Bool(true));
+    write_control(&steam, 30, "Gamepad/South", InputValue::Button(true));
+    write_action(&steam, first, fire, InputValue::Button(true));
+    write_control(&pad, 10, "Gamepad/South", InputValue::Button(true));
     input.poll_tick(0.125).unwrap();
     let log = &input.user(first).unwrap().intent_log;
     assert!(log.is_pressed(fire), "the provider's press");
     assert!(
-        !log.current_value(movement).as_bool(),
+        !log.current_value(movement).button(),
         "no binding reads the action-mode pad's stick"
     );
     assert!(
@@ -140,7 +140,7 @@ fn action_mode_provider_writes_actions_and_bindings_are_skipped() {
     );
 
     // South stays held on the action-mode pad; the provider's release wins.
-    write_action(&steam, first, fire, InputValue::Bool(false));
+    write_action(&steam, first, fire, InputValue::Button(false));
     input.poll_tick(0.125).unwrap();
     assert!(!input.user(first).unwrap().intent_log.is_pressed(fire));
 

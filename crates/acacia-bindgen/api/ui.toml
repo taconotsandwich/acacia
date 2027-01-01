@@ -860,7 +860,7 @@ params = [
     { name = "out_anchor", type = "*mut u32" },
     { name = "out_focus", type = "*mut u32" },
 ]
-doc = "Read text selection (anchor, focus) UTF-8 byte offsets on element."
+doc = "Read text selection (anchor, focus) of an element in UTF-16 code units."
 
 [[functions]]
 name = "acacia_ui_element_set_text_selection"
@@ -872,7 +872,7 @@ params = [
     { name = "focus", type = "u32" },
     { name = "out_changed", type = "*mut u8" },
 ]
-doc = "Set text selection (anchor, focus) UTF-8 byte offsets on element."
+doc = "Set text selection (anchor, focus) of an element in UTF-16 code units."
 
 [[functions]]
 name = "acacia_ui_element_replace_selection"
@@ -896,7 +896,7 @@ params = [
     { name = "ranges_len", type = "i32" },
     { name = "out_changed", type = "*mut u8", web_single_value = true },
 ]
-doc = "Replace styled text ranges on element."
+doc = "Replace styled text ranges on element, their ends in UTF-16 code units."
 
 [[functions]]
 name = "acacia_ui_element_get_tree_expanded"
@@ -1268,3 +1268,9 @@ name = "acacia_ui_media_preferences_reset_reduced_motion"
 returns = "StatusCode"
 params = []
 doc = "Drop the reduced motion a script set."
+
+[[functions]]
+name = "acacia_ui_last_error"
+returns = "u32"
+params = []
+doc = "Take the number of the UICommandError a UI call on this thread failed with, or the largest u32 when there is none."

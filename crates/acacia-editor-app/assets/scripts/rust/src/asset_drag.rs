@@ -121,7 +121,7 @@ impl AssetDrag {
                 asset: entry.id.clone(),
                 path: entry.path.clone(),
                 source: drag.source,
-                window: event.window(),
+                window: event.window().value(),
             });
             return Some(Ok(()));
         }

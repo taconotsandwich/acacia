@@ -11,8 +11,9 @@ use acacia_ecs::{Phase, Resource, World};
 
 use crate::{
     FileDialogFilter, NativeWindowHandle, NativeWindowHandles, PRIMARY_WINDOW_ID, WindowFileDialogId,
-    WindowFileDialogMode, WindowFileDialogs, WindowId, Windows,
+    WindowFileDialogMode, WindowFileDialogs, Windows,
 };
+use acacia_core::WindowId;
 
 pub enum FileDialogAction {
     Open,

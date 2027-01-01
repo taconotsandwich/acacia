@@ -1,7 +1,8 @@
+use acacia_core::WindowId;
 use acacia_ecs::World;
 use acacia_ui_mount::{RenderMode, UIDocumentStore, presentation_element_rect};
 use acacia_ui_style::Visibility;
-use acacia_window::{WindowId, WindowPreparation, Windows};
+use acacia_window::{WindowPreparation, Windows};
 
 use acacia_editor_ui::dock::EditorDock;
 
@@ -21,7 +22,7 @@ fn ready(world: &World, id: WindowId) -> bool {
     };
     let Some(bounds) = world
         .get_resource::<EditorDock>()
-        .and_then(|dock| dock.bounds.get(&id.0).copied())
+        .and_then(|dock| dock.bounds.get(&id.value()).copied())
     else {
         return false;
     };

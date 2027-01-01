@@ -1,6 +1,9 @@
 use super::*;
 fn id(window: u64, slot: u32, generation: u32) -> UIDynamicSourceId {
-    UIDynamicSourceId::new(WindowId(window), Entity::new(slot, generation))
+    UIDynamicSourceId::new(
+        acacia_core::engine::window_id_from_raw(window),
+        Entity::new(slot, generation),
+    )
 }
 
 #[test]

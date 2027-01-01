@@ -21,7 +21,7 @@ internal static class InputDeviceEventDispatcher
             checked((uint)evt.SourceId),
             new InputDeviceLayout(checked((uint)evt.TargetId)),
             name,
-            new PlatformUserId(evt.SubjectU64)
+            PlatformUserId.FromNative(evt.SubjectU64)
         );
         InputHandlerTable table = InputSession.Current.Handlers;
         if (evt.EventId == EngineEventId.InputUnpairedDeviceUse)

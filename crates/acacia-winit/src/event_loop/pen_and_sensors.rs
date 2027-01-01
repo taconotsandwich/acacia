@@ -109,19 +109,19 @@ pub(super) mod pen {
                 push("Pen/Twist", InputValue::Axis(self.twist));
             }
             if prev.is_none_or(|p| p.tip != self.tip) {
-                push("Pen/Tip", InputValue::Bool(self.tip));
+                push("Pen/Tip", InputValue::Button(self.tip));
             }
             if prev.is_none_or(|p| p.eraser != self.eraser) {
-                push("Pen/Eraser", InputValue::Bool(self.eraser));
+                push("Pen/Eraser", InputValue::Button(self.eraser));
             }
             if prev.is_none_or(|p| p.first_barrel != self.first_barrel) {
-                push("Pen/FirstBarrel", InputValue::Bool(self.first_barrel));
+                push("Pen/FirstBarrel", InputValue::Button(self.first_barrel));
             }
             if prev.is_none_or(|p| p.second_barrel != self.second_barrel) {
-                push("Pen/SecondBarrel", InputValue::Bool(self.second_barrel));
+                push("Pen/SecondBarrel", InputValue::Button(self.second_barrel));
             }
             if prev.is_none_or(|p| p.hover != self.hover) {
-                push("Pen/Hover", InputValue::Bool(self.hover));
+                push("Pen/Hover", InputValue::Button(self.hover));
             }
         }
 

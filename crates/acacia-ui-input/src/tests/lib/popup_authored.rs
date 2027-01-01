@@ -99,7 +99,7 @@ crate::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
             kind: acacia_window::WindowEventKind::PointerLeft {
-                pointer: acacia_window::PointerId::MOUSE,
+                pointer: acacia_input_core::PointerId::MOUSE,
                 ends_press: false,
             },
         });

@@ -22,8 +22,8 @@ impl Window {
     /// Each filter extension in `options.filters` must be given without its
     /// leading dot (for example `"png"`); `"*"` alone matches every file.
     /// Only one file dialog (open, save, or UI file input) may be open per
-    /// window at a time; a second request fails immediately with
-    /// [`WindowError::FileDialogBusy`].
+    /// window at a time. A request that is refused, as a second one is with
+    /// [`WindowError::FileDialogBusy`], returns a task that is already done.
     ///
     /// A script that declares its access declares `Windows` to read and
     /// `WindowFileDialogs` to write.
@@ -31,12 +31,8 @@ impl Window {
         &self,
         ctx: &mut ScriptCtx<'_>,
         options: &FileDialogOptions,
-    ) -> Result<Task<Option<Vec<String>>, WindowError>, WindowError> {
-        let checked = self.check_file_dialog(ctx, WindowFileDialogMode::Open, options)?;
-        let mut dialogs = ctx
-            .resource_mut::<WindowFileDialogs>()
-            .ok_or(WindowError::FileDialogUnavailable)?;
-        apply_open_file_dialog(&mut dialogs, checked)
+    ) -> Task<Option<Vec<String>>, WindowError> {
+        self.begin_file_dialog(ctx, WindowFileDialogMode::Open, options, apply_open_file_dialog)
     }
 
     /// Open a native save-file dialog parented to this window, the twin of C#
@@ -50,8 +46,8 @@ impl Window {
     /// Each filter extension in `options.filters` must be given without its
     /// leading dot (for example `"sav"`); `"*"` alone matches every file.
     /// Only one file dialog (open, save, or UI file input) may be open per
-    /// window at a time; a second request fails immediately with
-    /// [`WindowError::FileDialogBusy`].
+    /// window at a time. A request that is refused, as a second one is with
+    /// [`WindowError::FileDialogBusy`], returns a task that is already done.
     ///
     /// A script that declares its access declares `Windows` to read and
     /// `WindowFileDialogs` to write.
@@ -59,12 +55,30 @@ impl Window {
         &self,
         ctx: &mut ScriptCtx<'_>,
         options: &FileDialogOptions,
-    ) -> Result<Task<Option<String>, WindowError>, WindowError> {
-        let checked = self.check_file_dialog(ctx, WindowFileDialogMode::Save, options)?;
-        let mut dialogs = ctx
-            .resource_mut::<WindowFileDialogs>()
-            .ok_or(WindowError::FileDialogUnavailable)?;
-        apply_save_file_dialog(&mut dialogs, checked)
+    ) -> Task<Option<String>, WindowError> {
+        self.begin_file_dialog(ctx, WindowFileDialogMode::Save, options, apply_save_file_dialog)
+    }
+
+    /// Check the request and begin it, or return a task that is already done
+    /// with why it was refused.
+    fn begin_file_dialog<T: Send + 'static, F>(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        mode: WindowFileDialogMode,
+        options: &FileDialogOptions,
+        begin: F,
+    ) -> Task<T, WindowError>
+    where
+        F: FnOnce(&mut WindowFileDialogs, CheckedFileDialogRequest) -> Result<Task<T, WindowError>, WindowError>,
+    {
+        self.check_file_dialog(ctx, mode, options)
+            .and_then(|checked| {
+                let mut dialogs = ctx
+                    .resource_mut::<WindowFileDialogs>()
+                    .ok_or(WindowError::FileDialogUnavailable)?;
+                begin(&mut dialogs, checked)
+            })
+            .unwrap_or_else(|error| Task::ready(Err(error)))
     }
 
     fn check_file_dialog(

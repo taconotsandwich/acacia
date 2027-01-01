@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AssetId, TextureRef};
+use acacia_core::{AssetId, TextureRef, WindowId};
 use acacia_ecs::Entity;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_window::{
     FileDialogFilter, FileDialogOptions, WindowCommand, WindowCommands, WindowError, WindowFileDialogMode,
-    WindowFileDialogs, WindowIcons, WindowId, WindowState, Windows,
+    WindowFileDialogs, WindowIcons, WindowState, Windows,
 };
 
 use super::*;
@@ -44,10 +44,12 @@ fn open_and_save_file_dialogs_round_trip_and_share_busy_rule() {
             allow_multiple: true,
             ..FileDialogOptions::default()
         };
-        let task = main.open_file_dialog_async(ctx, &options).expect("open dialog");
+        let task = main.open_file_dialog_async(ctx, &options);
         assert_eq!(
-            main.save_file_dialog_async(ctx, &FileDialogOptions::default()).err(),
-            Some(WindowError::FileDialogBusy)
+            main.save_file_dialog_async(ctx, &FileDialogOptions::default())
+                .try_take()
+                .ok(),
+            Some(Err(WindowError::FileDialogBusy))
         );
         let asked = ctx.resource_mut::<WindowFileDialogs>().unwrap().take_requests();
         assert_eq!(asked.len(), 1);
@@ -68,15 +70,13 @@ fn open_and_save_file_dialogs_round_trip_and_share_busy_rule() {
 
     let save_task = harness.ctx(node, |ctx| {
         let main = Window::main();
-        let task = main
-            .save_file_dialog_async(
-                ctx,
-                &FileDialogOptions {
-                    default_name: Some("out.lvl".to_owned()),
-                    ..FileDialogOptions::default()
-                },
-            )
-            .expect("save dialog");
+        let task = main.save_file_dialog_async(
+            ctx,
+            &FileDialogOptions {
+                default_name: Some("out.lvl".to_owned()),
+                ..FileDialogOptions::default()
+            },
+        );
         let asked = ctx.resource_mut::<WindowFileDialogs>().unwrap().take_requests();
         assert_eq!(asked[0].mode, WindowFileDialogMode::Save);
         assert!(
@@ -103,21 +103,21 @@ fn file_dialog_refuses_bad_filter_unavailable_host_and_closed_window() {
             ..FileDialogOptions::default()
         };
         assert!(matches!(
-            main.open_file_dialog_async(ctx, &bad_filter),
-            Err(WindowError::InvalidFileDialogFilter(_))
+            main.open_file_dialog_async(ctx, &bad_filter).try_take(),
+            Ok(Err(WindowError::InvalidFileDialogFilter(_)))
         ));
         assert_eq!(
-            main.open_file_dialog_async(ctx, &FileDialogOptions::default()).err(),
-            Some(WindowError::FileDialogUnavailable)
+            main.open_file_dialog_async(ctx, &FileDialogOptions::default())
+                .try_take()
+                .ok(),
+            Some(Err(WindowError::FileDialogUnavailable))
         );
     });
 
     let (mut harness, node) = harness_with_dialogs(true, false);
     let task = harness.ctx(node, |ctx| {
         let main = Window::main();
-        let task = main
-            .open_file_dialog_async(ctx, &FileDialogOptions::default())
-            .expect("open dialog");
+        let task = main.open_file_dialog_async(ctx, &FileDialogOptions::default());
         ctx.resource_mut::<WindowFileDialogs>()
             .unwrap()
             .remove_window(WindowId::PRIMARY);

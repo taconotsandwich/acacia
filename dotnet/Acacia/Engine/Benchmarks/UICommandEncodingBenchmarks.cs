@@ -30,7 +30,7 @@ public class UICommandEncodingBenchmarks
         _collection100 = Enumerable
             .Range(0, 100)
             .Select(i => new UICollectionRecord(
-                new(UICollectionKeyKind.Integer, rowBase + i, ""),
+                new UICollectionKey.Integer(rowBase + i),
                 [new(new(1), new UIValue.Text($"Inventory item {i}")), new(new(2), new UIValue.Integer(rowBase + i))]
             ))
             .ToArray();

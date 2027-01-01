@@ -390,7 +390,7 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiInputTouch {
-    pub finger_id: i32,
+    pub finger_id: u64,
     pub phase: u8,
     pub position_x: f32,
     pub position_y: f32,
@@ -400,13 +400,13 @@ pub struct FfiInputTouch {
     pub radius: f32,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiInputTouch>() == 32);
+    assert!(core::mem::size_of::<FfiInputTouch>() == 40);
     assert!(core::mem::offset_of!(FfiInputTouch, finger_id) == 0);
-    assert!(core::mem::offset_of!(FfiInputTouch, phase) == 4);
-    assert!(core::mem::offset_of!(FfiInputTouch, position_x) == 8);
-    assert!(core::mem::offset_of!(FfiInputTouch, position_y) == 12);
-    assert!(core::mem::offset_of!(FfiInputTouch, delta_x) == 16);
-    assert!(core::mem::offset_of!(FfiInputTouch, delta_y) == 20);
-    assert!(core::mem::offset_of!(FfiInputTouch, pressure) == 24);
-    assert!(core::mem::offset_of!(FfiInputTouch, radius) == 28);
+    assert!(core::mem::offset_of!(FfiInputTouch, phase) == 8);
+    assert!(core::mem::offset_of!(FfiInputTouch, position_x) == 12);
+    assert!(core::mem::offset_of!(FfiInputTouch, position_y) == 16);
+    assert!(core::mem::offset_of!(FfiInputTouch, delta_x) == 20);
+    assert!(core::mem::offset_of!(FfiInputTouch, delta_y) == 24);
+    assert!(core::mem::offset_of!(FfiInputTouch, pressure) == 28);
+    assert!(core::mem::offset_of!(FfiInputTouch, radius) == 32);
 };

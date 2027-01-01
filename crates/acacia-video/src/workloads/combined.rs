@@ -304,7 +304,7 @@ pub(crate) fn assert_playback_healthy(session: &PlaybackSession, update: &Sessio
         update
             .events
             .iter()
-            .all(|event| !matches!(event, VideoEventKind::Error(_))),
+            .all(|event| !matches!(event, VideoEventKind::Error)),
         "playback error event: {:?}",
         update.events
     );

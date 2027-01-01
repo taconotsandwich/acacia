@@ -21,7 +21,7 @@ pub(crate) fn drive_contacts(world: &mut World, contacts: &[(u64, [f32; 2], bool
     let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     for &(slot, position, touching) in contacts {
-        let pointer = acacia_window::PointerId(slot);
+        let pointer = acacia_input_core::PointerId(slot);
         let event = |kind| acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
             kind,

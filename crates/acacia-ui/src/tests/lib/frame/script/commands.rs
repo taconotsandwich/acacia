@@ -36,7 +36,7 @@ fn dom_reads_writes_and_unknown_lookups_reflect_live_state() {
         let switch = doc.get_element_by_id("switch").unwrap();
 
         assert_eq!(caption.text_content(), "old");
-        assert_eq!(switch.set_checked(true), Ok(true));
+        assert_eq!(switch.set_checked(true), Ok(()));
         assert!(switch.checked());
         assert!(doc.get_element(Entity::PLACEHOLDER).is_none());
     }
@@ -64,7 +64,7 @@ fn element_writes_persist_and_overwrite_cleanly_across_frames() {
     {
         let doc = document_from_world(&mut world, canvas);
         let caption = doc.get_element_by_id("caption").unwrap();
-        assert_eq!(caption.set_text_content("first"), Ok(true));
+        assert_eq!(caption.set_text_content("first"), Ok(()));
     }
     frame(&mut world);
     assert_eq!(
@@ -78,7 +78,7 @@ fn element_writes_persist_and_overwrite_cleanly_across_frames() {
     {
         let doc = document_from_world(&mut world, canvas);
         let caption = doc.get_element_by_id("caption").unwrap();
-        assert_eq!(caption.set_text_content("second"), Ok(true));
+        assert_eq!(caption.set_text_content("second"), Ok(()));
     }
     frame(&mut world);
     assert_eq!(
@@ -97,7 +97,7 @@ fn a_write_is_immediately_visible_to_a_subsequent_read() {
     {
         let doc = document_from_world(&mut world, canvas);
         let caption = doc.get_element_by_id("caption").unwrap();
-        assert_eq!(caption.set_text_content("new"), Ok(true));
+        assert_eq!(caption.set_text_content("new"), Ok(()));
         assert_eq!(
             caption.text_content(),
             "new",
@@ -216,7 +216,7 @@ fn a_selected_index_is_written_and_read_back_through_the_document() {
     {
         let doc = document_from_world(&mut world, canvas);
         let menu = doc.get_element_by_id("menu").unwrap();
-        assert_eq!(menu.set_selected_index(Some(2)), Ok(true));
+        assert_eq!(menu.set_selected_index(Some(2)), Ok(()));
         assert_eq!(menu.selected_index(), Some(2));
     }
     frame(&mut world);
@@ -225,7 +225,7 @@ fn a_selected_index_is_written_and_read_back_through_the_document() {
         let doc = document_from_world(&mut world, canvas);
         let menu = doc.get_element_by_id("menu").unwrap();
         assert_eq!(menu.selected_index(), Some(2));
-        assert_eq!(menu.set_selected_index(None), Ok(true));
+        assert_eq!(menu.set_selected_index(None), Ok(()));
         assert_eq!(
             menu.selected_index(),
             None,
@@ -250,7 +250,7 @@ fn a_text_selected_key_round_trips_through_the_document() {
     {
         let doc = document_from_world(&mut world, canvas);
         let menu = doc.get_element_by_id("menu").unwrap();
-        assert_eq!(menu.set_selected_key(Some(&key)), Ok(true));
+        assert_eq!(menu.set_selected_key(Some(&key)), Ok(()));
         assert_eq!(menu.selected_key(), Some(key.clone()));
     }
     frame(&mut world);
@@ -276,7 +276,7 @@ fn selected_keys_round_trip_as_a_set() {
     {
         let doc = document_from_world(&mut world, canvas);
         let tags = doc.get_element_by_id("tags").unwrap();
-        assert_eq!(tags.set_selected_keys(&keys), Ok(true));
+        assert_eq!(tags.set_selected_keys(&keys), Ok(()));
         assert_eq!(tags.selected_keys(), keys);
     }
     frame(&mut world);
@@ -317,7 +317,7 @@ fn a_custom_state_is_set_and_read_back_by_name() {
         assert!(doc.resolve_state("busy").is_some());
         assert!(doc.resolve_state("   ").is_none());
         let go = doc.get_element_by_id("go").unwrap();
-        assert_eq!(go.set_state("busy", true), Ok(true));
+        assert_eq!(go.set_state("busy", true), Ok(()));
         assert!(go.get_state("busy"));
         assert!(
             !go.get_state("idle"),
@@ -330,7 +330,7 @@ fn a_custom_state_is_set_and_read_back_by_name() {
         let doc = document_from_world(&mut world, canvas);
         let go = doc.get_element_by_id("go").unwrap();
         assert!(go.get_state("busy"));
-        assert_eq!(go.set_state("busy", false), Ok(true));
+        assert_eq!(go.set_state("busy", false), Ok(()));
         assert!(!go.get_state("busy"));
     }
     frame(&mut world);
@@ -354,7 +354,7 @@ fn a_binding_reads_back_what_the_frame_committed_into_it() {
 
     {
         let doc = document_from_world(&mut world, canvas);
-        assert_eq!(doc.set_binding(score, UIValue::Text("9".into())), Ok(true));
+        assert_eq!(doc.set_binding(score, UIValue::Text("9".into())), Ok(()));
         assert_eq!(doc.get_binding(score), Ok(Some(UIValue::Text("9".into()))));
         assert_eq!(
             doc.get_element_by_id("score").unwrap().text_content(),
@@ -407,7 +407,7 @@ fn a_rejected_batch_refuses_and_applies_nothing() {
             UIBindingWrite::new("score", "42"),
             UIBindingWrite {
                 binding: UIBindingId::from_name("muted"),
-                value: UIValue::Color([1.0, 0.0, 0.0, 1.0]),
+                value: UIValue::Color(acacia_core::Color::RED),
             },
         ];
         assert_eq!(
@@ -437,7 +437,7 @@ fn an_accepted_batch_applies_every_update_together() {
             UIBindingWrite::new("score", "42"),
             UIBindingWrite::new("muted", true),
         ];
-        assert_eq!(doc.apply_bindings(&updates), Ok(true));
+        assert_eq!(doc.apply_bindings(&updates), Ok(()));
         assert_eq!(doc.get_element_by_id("score").unwrap().text_content(), "42");
         assert!(doc.get_element_by_id("mute").unwrap().checked());
     }

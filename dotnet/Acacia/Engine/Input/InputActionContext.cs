@@ -5,10 +5,10 @@ namespace Acacia.Engine.Input;
 /// </summary>
 internal readonly struct InputActionContext
 {
-    internal InputActionContext(InputAction action, ActionEvent evt)
-        : this(action, evt, ReadOnlySpan<byte>.Empty) { }
+    internal InputActionContext(ActionEvent evt)
+        : this(evt, ReadOnlySpan<byte>.Empty) { }
 
-    internal InputActionContext(InputAction action, ActionEvent evt, ReadOnlySpan<byte> payloadBuffer)
+    internal InputActionContext(ActionEvent evt, ReadOnlySpan<byte> payloadBuffer)
     {
         InputGuards.RequireActionPhase(evt.Phase, nameof(evt));
         InputGuards.RequireBoolByte(evt.CustomActuated, nameof(evt));
@@ -19,7 +19,6 @@ internal readonly struct InputActionContext
                 evt.Timestamp,
                 "Input event timestamp must be non-negative."
             );
-        Action = action;
         Phase = evt.Phase;
         ReadOnlySpan<byte> payload = SlicePayload(payloadBuffer, evt.PayloadOffset, evt.PayloadLen);
         Value = InputValue.FromNative(
@@ -36,14 +35,13 @@ internal readonly struct InputActionContext
             payload,
             evt.CustomActuated != 0
         );
-        Timestamp = TimeSpan.FromSeconds(evt.Timestamp);
+        Timestamp = evt.Timestamp;
         Frame = evt.Frame;
     }
 
-    public InputAction Action { get; }
     public ActionPhase Phase { get; }
     public InputValue Value { get; }
-    public TimeSpan Timestamp { get; }
+    public double Timestamp { get; }
     public ulong Frame { get; }
 
     private static ReadOnlySpan<byte> SlicePayload(ReadOnlySpan<byte> payloadBuffer, int offset, int length)
@@ -81,8 +79,8 @@ public readonly struct InputActionContext<T>
     /// <summary>The untyped value the event carries.</summary>
     public InputValue RawValue => _context.Value;
 
-    /// <summary>The input time of the frame the event happened in.</summary>
-    public TimeSpan Timestamp => _context.Timestamp;
+    /// <summary>The input time of the frame the event happened in, in seconds.</summary>
+    public double Timestamp => _context.Timestamp;
 
     /// <summary>The input frame the event happened in.</summary>
     public ulong Frame => _context.Frame;

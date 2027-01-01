@@ -3,12 +3,11 @@
 use std::sync::Arc;
 
 use acacia_core::AssetState;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, WindowId};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::expect_table;
-use acacia_node::{NodeAsset, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeDimension, NodeError};
+use acacia_node::{NodeAsset, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_ui_mount::{CanvasFrameMode, RenderMode, UICanvas};
-use acacia_window::WindowId;
 
 fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
     NodeError::ComponentDeserialize {
@@ -49,12 +48,12 @@ fn validate_target_camera(world: &acacia_ecs::World, target_camera: Entity) -> R
 }
 
 fn validate_world_placement(world: &acacia_ecs::World, placement: Entity) -> Result<(), NodeError> {
-    match acacia_node::node_dimension(world, placement) {
-        Some(NodeDimension::D2 | NodeDimension::D3) => Ok(()),
-        Some(NodeDimension::General) | None => Err(ui_canvas_deserialize_error(
-            "WorldPlacement must reference a 2D or 3D node",
-        )),
+    if acacia_ui_mount::engine::world_placement_of(world, placement).is_some() {
+        return Ok(());
     }
+    Err(ui_canvas_deserialize_error(
+        "WorldPlacement must reference a 2D or 3D node",
+    ))
 }
 
 fn validate_target_window(world: &acacia_ecs::World, target_window: WindowId) -> Result<WindowId, NodeError> {
@@ -99,7 +98,7 @@ fn validate_canvas_fields(world: &acacia_ecs::World, canvas: &UICanvas) -> Resul
                 "WorldPlacement is required when RenderMode is WorldSpace",
             ));
         };
-        validate_world_placement(world, world_placement)?;
+        validate_world_placement(world, world_placement.entity())?;
     }
     validate_positive_vec2("ReferenceResolution", canvas.reference_resolution())?;
     let match_width_or_height = canvas.match_width_or_height();
@@ -148,7 +147,10 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
             optional_entity_ref(world, table, "TargetCamera")?
                 .map(acacia_render::engine::camera_ref_from_entity_unchecked),
         );
-        canvas.set_world_placement(optional_entity_ref(world, table, "WorldPlacement")?);
+        canvas.set_world_placement(
+            optional_entity_ref(world, table, "WorldPlacement")?
+                .map(acacia_ui_mount::engine::world_placement_from_entity_unchecked),
+        );
         validate_canvas_fields(world, &canvas)?;
         world.add_component(entity, canvas);
         Ok(())
@@ -168,7 +170,7 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
                 );
                 table.insert(
                     "WorldPlacement".into(),
-                    entity_ref_value(world, canvas.world_placement()),
+                    entity_ref_value(world, canvas.world_placement().map(|placement| placement.entity())),
                 );
             }
             Ok(Some(value))

@@ -55,7 +55,7 @@ fn processor_chain_applied_during_resolution() {
     );
 
     let value = log.current_value(action_id);
-    assert_eq!(value, InputValue::Bool(true));
+    assert_eq!(value, InputValue::Button(true));
 }
 
 #[test]
@@ -146,7 +146,7 @@ fn one_modifier_held_passes_binding_value() {
         &raw,
         &interner,
     );
-    assert_eq!(value, InputValue::Bool(true));
+    assert_eq!(value, InputValue::Button(true));
 }
 
 #[test]
@@ -194,7 +194,7 @@ fn two_modifier_both_held_passes_binding_value() {
         &raw,
         &interner,
     );
-    assert_eq!(value, InputValue::Bool(true));
+    assert_eq!(value, InputValue::Button(true));
 }
 
 #[test]

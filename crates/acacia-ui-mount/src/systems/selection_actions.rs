@@ -170,6 +170,6 @@ pub fn flush_world(world: &World) {
     let mut stream = crate::action_events::UIActionSink::new(&mut stream_queue);
     for (&canvas, state) in store.iter_mut() {
         super::focus_actions::flush(world, state, &mut stream, canvas);
-        flush(world, state, Some(&mut stream), canvas, UIActionModifiers::EMPTY);
+        flush(world, state, Some(&mut stream), canvas, UIActionModifiers::NONE);
     }
 }

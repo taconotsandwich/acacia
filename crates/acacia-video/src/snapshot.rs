@@ -3,7 +3,7 @@
 use crate::audio_settings::VideoAudioSettings;
 use crate::decode::registry::Selection;
 use crate::error::VideoPlaybackError;
-use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
+use crate::instance::{VideoSurface, VideoSurfaceId};
 use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 
 /// One surface's transport, source, and failure, as of one moment.
@@ -14,11 +14,12 @@ use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 /// describes a moment that never happened. A game branching on that pair acts
 /// on a state the engine was never in.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct VideoSnapshot {
     /// The surface this describes.
-    pub surface: VideoSurfaceToken,
+    pub surface: VideoSurface,
     /// Whether [`Self::surface`] survives an edit to the document. False means
-    /// the element carries no authored id, so the token is worth comparing
+    /// the element carries no authored id, so the handle is worth comparing
     /// within a frame and never worth storing.
     pub surface_is_stable: bool,
     /// Which source this is for the surface, counting from one, or zero when no
@@ -34,15 +35,26 @@ pub struct VideoSnapshot {
     pub duration: f64,
     /// Playback rate. Zero holds the picture without leaving [`VideoPlaybackState::Playing`].
     pub speed: f32,
-    pub looping: bool,
+    pub is_looping: bool,
     /// Whether the clip carries an audio track at all. A silent clip is not a
     /// failure, and a game muting one should not have to guess which it has.
     pub has_audio: bool,
     pub audio_underrun_frames: u64,
-    /// What this surface asks of the mixer. A property of the surface rather
-    /// than of the clip on it, so it reads the same across a source change and
-    /// is answerable before any source has loaded.
-    pub audio: VideoAudioSettings,
+    /// Linear gain, where one is the clip as authored. This and the audio
+    /// fields below belong to the surface rather than to the clip on it, so
+    /// they read the same across a source change and are answerable before any
+    /// source has loaded.
+    pub volume: f32,
+    /// Whether the surface is silenced while still holding its voice.
+    pub is_muted: bool,
+    /// Whether the surface routes audio to the mixer at all.
+    pub audio_enabled: bool,
+    /// The mixer bus the voice plays on.
+    #[cfg(feature = "audio")]
+    pub audio_bus: acacia_audio::AudioBusId,
+    /// What the voice is worth when the mixer runs out of them.
+    #[cfg(feature = "audio")]
+    pub audio_priority: acacia_audio::AudioPriority,
     /// Frame size in pixels, or zero by zero before the clip has loaded.
     pub width: u32,
     pub height: u32,
@@ -59,7 +71,7 @@ pub struct VideoSnapshot {
     /// the GPU refused, so the clip is healthy and the box is blank. VideoReadiness
     /// is not moved to `Failed` for one, because that would say the source
     /// failed, and it did not.
-    pub last_error: Option<VideoPlaybackError>,
+    pub error: Option<VideoPlaybackError>,
 }
 
 impl VideoSnapshot {
@@ -68,11 +80,11 @@ impl VideoSnapshot {
         generation: u32,
         audio: VideoAudioSettings,
         session: &PlaybackSession,
-        last_error: Option<VideoPlaybackError>,
+        error: Option<VideoPlaybackError>,
     ) -> Self {
         let clip = session.clip().get();
         Self {
-            surface: id.token(),
+            surface: id.surface(),
             surface_is_stable: id.is_stable(),
             generation,
             readiness: session.readiness(),
@@ -80,14 +92,20 @@ impl VideoSnapshot {
             position: session.position(),
             duration: session.duration(),
             speed: session.speed(),
-            looping: session.looping(),
+            is_looping: session.looping(),
             has_audio: clip.as_ref().is_some_and(|clip| clip.audio_internal().is_some()),
             audio_underrun_frames: session.audio_underrun_frames(),
-            audio,
+            volume: audio.volume(),
+            is_muted: audio.muted(),
+            audio_enabled: audio.enabled(),
+            #[cfg(feature = "audio")]
+            audio_bus: audio.bus(),
+            #[cfg(feature = "audio")]
+            audio_priority: audio.priority(),
             width: clip.as_ref().map_or(0, |clip| clip.width),
             height: clip.as_ref().map_or(0, |clip| clip.height),
             selection: session.selection().cloned(),
-            last_error,
+            error,
         }
     }
 
@@ -96,35 +114,44 @@ impl VideoSnapshot {
     /// There is no transport to report, so the fields that describe one read as
     /// a stopped clip of no length. What the surface does carry is why. A
     /// failure recorded against it means a source that would not load or a
-    /// session that failed and was torn down; no failure means no source yet,
-    /// which is not an error and does not read as one.
+    /// session that failed and was torn down; no failure means no source, or
+    /// one asked for that the next run of the video system opens.
     pub(crate) fn without_session(
         id: &VideoSurfaceId,
         generation: u32,
         audio: VideoAudioSettings,
-        last_error: Option<VideoPlaybackError>,
+        source_requested: bool,
+        error: Option<VideoPlaybackError>,
     ) -> Self {
         Self {
-            surface: id.token(),
+            surface: id.surface(),
             surface_is_stable: id.is_stable(),
             generation,
-            readiness: if last_error.is_some() {
+            readiness: if error.is_some() {
                 VideoReadiness::Failed
-            } else {
+            } else if source_requested {
                 VideoReadiness::Loading
+            } else {
+                VideoReadiness::NoSource
             },
             state: VideoPlaybackState::Stopped,
             position: 0.0,
             duration: 0.0,
             speed: 1.0,
-            looping: false,
+            is_looping: false,
             has_audio: false,
             audio_underrun_frames: 0,
-            audio,
+            volume: audio.volume(),
+            is_muted: audio.muted(),
+            audio_enabled: audio.enabled(),
+            #[cfg(feature = "audio")]
+            audio_bus: audio.bus(),
+            #[cfg(feature = "audio")]
+            audio_priority: audio.priority(),
             width: 0,
             height: 0,
             selection: None,
-            last_error,
+            error,
         }
     }
 }

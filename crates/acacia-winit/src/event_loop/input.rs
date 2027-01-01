@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
+use acacia_input_core::PointerId;
 use acacia_input_core::control_path::{ControlPathInterner, InputDeviceId};
 use acacia_input_core::key_labels::KeyLabels;
 #[cfg(test)]
@@ -11,7 +12,7 @@ use acacia_input_core::provider::{
 };
 use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
 use acacia_input_core::types::{InputControlBindingKind, InputValue, MotionSensorPermission};
-use acacia_window::{PointerButton, PointerId, PointerKind, WindowEventKind, WindowWheelPhase, WindowWheelUnit};
+use acacia_window::{PointerButton, PointerKind, WindowEventKind, WindowWheelPhase, WindowWheelUnit};
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 

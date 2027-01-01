@@ -35,7 +35,7 @@ use acacia_ui_mount::{
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec2;
 
-const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
+const WINDOW: acacia_core::WindowId = PRIMARY_WINDOW_ID;
 
 /// Asks for an element that is displayed and whose `visibility` shows it.
 const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
@@ -81,7 +81,7 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     });
     world.insert_resource(acacia_window::WindowCommands::default());
     world.insert_resource(acacia_window::WindowInputFrames::default());
-    world.insert_resource(acacia_input::Input::new());
+    world.insert_resource(acacia_input::engine::input_new());
     world.insert_resource(UIFrameContext::default());
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());

@@ -488,9 +488,9 @@ fn timeline_commands_do_not_apply_while_bounds_are_zero() {
             document,
             entity,
             add_track,
-            0,
+            acacia_core::WindowId::PRIMARY,
             acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
-            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionModifiers::NONE,
             payload,
         ));
     }

@@ -272,9 +272,9 @@ fn authored_editor_mounts_and_tracks_the_session() {
             document,
             entity,
             source,
-            0,
+            acacia_core::WindowId::PRIMARY,
             acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
-            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionModifiers::NONE,
             acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
                 acacia_ui_api::UIActionCommand {
                     action: acacia_ui_api::UIActionId::from_name("--undo"),

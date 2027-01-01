@@ -5,12 +5,12 @@ use crate::{
     graph_projection::{MinimapTransform, minimap_fit_region},
     graph_surface::gesture::{GraphGesture, GraphGesturePreview, GraphPress, zoom_graph_at},
 };
-use acacia_core::{Entity, Rect};
+use acacia_core::{Entity, Rect, WindowId};
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_ui_api::{UIActionModifiers, UIEvent, UIPointerButton, UIPropertyId};
 use acacia_ui_mount::dom::Document;
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 use super::Graph;
 
@@ -23,7 +23,7 @@ use acacia_editor_ui::{
 #[derive(Clone)]
 struct Focus {
     element: Entity,
-    window: u64,
+    window: WindowId,
     owner: DockWindow,
     claim: String,
 }
@@ -31,7 +31,7 @@ struct Focus {
 #[derive(Clone)]
 struct Capture {
     source: Entity,
-    window: u64,
+    window: WindowId,
     button: UIPointerButton,
     context: (acacia_core::AssetId, u64),
     minimap: Option<(MinimapTransform, [f32; 2])>,
@@ -42,7 +42,7 @@ pub(super) struct Input {
     gesture: GraphGesture,
     capture: Option<Capture>,
     focus: Option<Focus>,
-    hovered: Option<(u64, Entity)>,
+    hovered: Option<(WindowId, Entity)>,
     cursor: [f32; 2],
     canvas_click: bool,
     pub preview: GraphGesturePreview,
@@ -56,7 +56,13 @@ impl Input {
         self.capture.is_some() || self.preview.node.is_some()
     }
 
-    fn claim_focus(&mut self, element: Entity, window: u64, owner: DockWindow, session: &SessionHandle) -> Option<()> {
+    fn claim_focus(
+        &mut self,
+        element: Entity,
+        window: WindowId,
+        owner: DockWindow,
+        session: &SessionHandle,
+    ) -> Option<()> {
         self.release_focus(session);
         let claim_owner = owner.clone();
         let claim = session.with_services(move |services| services.claim_input(claim_owner, InputContext::Graph))?;
@@ -109,7 +115,7 @@ impl Input {
                 || element_hidden(doc, capture.source)
                 // The drag outlives its window's focus, as Slint's press does:
                 // the platform still reports the release to this window.
-                || frames.get(WindowId(capture.window)).is_some_and(|frame| {
+                || frames.get(capture.window).is_some_and(|frame| {
                     frame
                         .key_transitions()
                         .iter()
@@ -126,7 +132,7 @@ impl Input {
                 // loses focus (`clear_window_input`); a press in a window
                 // without focus keeps it for when the window gets focus.
                 || frames
-                    .get(WindowId(focus.window))
+                    .get(focus.window)
                     .is_some_and(|frame| frame.focus_lost())
         });
         if lost {

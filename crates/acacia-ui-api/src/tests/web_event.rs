@@ -48,7 +48,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
             canvas,
             frame: 10,
             sequence: 20,
-            window: 3,
+            window: acacia_core::engine::window_id_from_raw(3),
             target,
             current_target: target,
             dispatch_phase: UIDispatchPhase::Target,
@@ -104,7 +104,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
 
     let decoded = make(
         UIEventKey::key("Enter", UIEventPhase::Start),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         "",
         None,
         UIActionPayloadData::Key(UIActionKey {
@@ -118,7 +118,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
 
     let decoded = make(
         UIEventId::Focus.at(UIEventPhase::Start),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         "",
         None,
         UIActionPayloadData::Focus(entity_to_u64(Entity::new(2, 1))),
@@ -129,7 +129,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
 
     let decoded = make(
         UIEventKey::change(UIPropertyId::TEXT),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         "",
         None,
         UIActionPayloadData::Value(UIValue::Text("hi".into())),
@@ -140,7 +140,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
 
     let decoded = make(
         UIEventId::Wheel.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         "",
         None,
         UIActionPayloadData::Wheel(UIActionWheel {
@@ -155,7 +155,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
 
     let decoded = make(
         UIEventId::Drag.at(UIEventPhase::Start),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         "",
         None,
         UIActionPayloadData::Drag(UIActionDrag {
@@ -170,7 +170,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
 
     let decoded = make(
         UIEventId::Popup.at(UIEventPhase::Start),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         "",
         None,
         UIActionPayloadData::Popup(UIActionPopup {
@@ -183,7 +183,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
 
     let decoded = make(
         UIEventId::Command.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         "",
         None,
         UIActionPayloadData::Command(UIActionCommand {
@@ -197,7 +197,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
 
     let decoded = make(
         UIEventId::Scroll.at(UIEventPhase::Update),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         "",
         None,
         UIActionPayloadData::Scroll(UIActionScroll {
@@ -217,12 +217,12 @@ fn dispatch_methods_honor_cancelable_passive_and_propagation_flags() {
         canvas,
         frame: 1,
         sequence: 2,
-        window: 3,
+        window: acacia_core::engine::window_id_from_raw(3),
         target,
         current_target: target,
         dispatch_phase: UIDispatchPhase::Target,
         key: UIEventId::Click.at(UIEventPhase::End),
-        modifiers: UIActionModifiers::EMPTY,
+        modifiers: UIActionModifiers::NONE,
         authored_id: String::new(),
         collection_view: None,
         collection_key: None,
@@ -252,7 +252,7 @@ fn dispatch_methods_honor_cancelable_passive_and_propagation_flags() {
             canvas,
             target,
             current_target: current,
-            window: 7,
+            window: acacia_core::engine::window_id_from_raw(7),
             authored_id: "btn".to_owned(),
             dispatch_phase: UIDispatchPhase::Bubble,
             passive: false,
@@ -262,7 +262,7 @@ fn dispatch_methods_honor_cancelable_passive_and_propagation_flags() {
     assert_eq!(crate::engine::event_canvas(&synthetic), canvas);
     assert_eq!(synthetic.target(), target);
     assert_eq!(synthetic.current_target(), current);
-    assert_eq!(synthetic.window(), 7);
+    assert_eq!(synthetic.window(), acacia_core::engine::window_id_from_raw(7));
     assert_eq!(synthetic.authored_id(), "btn");
     assert_eq!(synthetic.dispatch_phase(), UIDispatchPhase::Bubble);
     assert!(!synthetic.is_trusted());

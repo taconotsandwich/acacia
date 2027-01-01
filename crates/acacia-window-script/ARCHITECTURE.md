@@ -43,16 +43,16 @@ Package: `acacia-window`. Zone: runtime.
 | `src/window/file_dialog.rs` | `Window::open_file_dialog_async` and `save_file_dialog_async` |
 | `window::monitor`, `window::screen` | `Window::monitor`, `set_monitor`, `video_mode` and `set_video_mode`; `safe_area`, `display_cutouts`, `orientation`, `allowed_orientations` and `set_allowed_orientations`, which like `keep_screen_awake` reads what the platform applied |
 | `cursor` | `Cursor`: the pointer's shape and (under `input`) custom picture |
-| `src/script.rs` | Explicit opt-in script API re-exports (`Window`, `Cursor`, and under `input` `CursorError`) |
+| `src/script.rs` | Explicit opt-in script API re-exports (`Window`, `Cursor`) |
 
 ## Key types
 
 - `Window`: a `Copy` handle; every member takes the `ScriptCtx`. Getters
   return `None` for a closed window, and setters return `WindowError`. A
-  clipboard call returns a `Task<_, WindowError>`, which is polled without
-  the context.
-- `Cursor`: a unit type whose associated functions take the `ScriptCtx`,
-  as the C# class is static.
+  clipboard or file dialog call returns a `Task<_, WindowError>`, which is
+  polled without the context and is already finished when the call was
+  refused.
+- `Cursor`: a unit type whose functions take the `ScriptCtx`, as the C# class is static.
 
 ## Flow
 
@@ -92,14 +92,14 @@ Package: `acacia-window`. Zone: runtime.
    the engine's check and apply halves one resource after another, in the
    order `acacia_window::engine::write_window` and `acacia_input::engine`
    run them on a `World`.
-3. `Cursor` exposes `set_icon` in every build and `set_cursor` under the
-   `input` feature (because `acacia-input` owns `CursorState` and cursor
-   request arbitration), taking `TextureRef` for texture assets and runtime
+3. `Cursor::set_cursor` needs the `input` feature to place a picture,
+   because `acacia-input` owns `CursorState` and cursor request
+   arbitration; without it the call is refused with
+   `WindowError::MissingResource`. It takes `TextureRef` for texture assets and runtime
    textures. Shapes are `acacia-input-core`'s `CursorIcon`, `Hidden` among
    them: `Window::cursor_visible` reads `WindowState::shows_cursor`, which
    counts the shape with what `Window::set_cursor_visible` asked.
-4. `size` and `min_size` take a `UVec2` where C# has `WindowSize`, and
-   `position` an `IVec2` where C# has `Vector2Int`. `min_size` and
+4. `position` takes an `IVec2` where C# has `Vector2Int`. `min_size` and
    `position` read `None` for a window without one, as C# reads null.
 5. `Window` lives outside `acacia-window` because `acacia-script-host`
    with its `ui` feature depends on `acacia-window` through
@@ -120,13 +120,13 @@ Package: `acacia-window`. Zone: runtime.
   `CursorMode` and `engine` helpers; `acacia-app` (`WindowMode`,
   `PresentMode`); `acacia-core` (`CursorLockMode`, `TextureRef`, `Task`);
   `acacia-script-host` (`std`, `ScriptCtx`); `acacia-input` under `input`
-  (`Input`, `CursorState`, `CursorError` and cursor helpers); `glam`.
+  (`Input`, `CursorState` and cursor helpers); `glam`.
 - Dependents: `acacia`, under its `acacia-window` feature.
 
 ## Features
 
 - `input`: `Cursor::set_icon` goes through the input system's cursor
-  requests, and `Cursor::set_cursor` and `CursorError` are exported. The
+  requests, and `Cursor::set_cursor` places a picture. The
   `acacia-input` feature of `acacia` turns it on.
 
 ## Testing
@@ -143,7 +143,7 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Entry points
 
-- `script`: `Window`, `Cursor`, and under `input` `CursorError`,
+- `script`: `Window` and `Cursor`,
   re-exported by the `window` module of `acacia`.
 - The host exposes `Windows`, `WindowState`, `WindowCommands`,
   `WindowFileDialogs`, `WindowIcons`, `PointerCapabilities`, `Input` and

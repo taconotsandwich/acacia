@@ -16,9 +16,8 @@
 use std::collections::HashMap;
 
 use acacia_app::WindowMode;
-use acacia_window::{
-    MonitorInfo, Monitors, VideoMode, WindowCommand, WindowId as AcaciaWindowId, WindowState, Windows,
-};
+use acacia_core::WindowId as AcaciaWindowId;
+use acacia_window::{MonitorInfo, Monitors, VideoMode, WindowCommand, WindowState, Windows};
 use winit::dpi::PhysicalPosition;
 use winit::monitor::{MonitorHandle, VideoModeHandle};
 use winit::window::{Fullscreen, Window};
@@ -308,7 +307,7 @@ impl AcaciaApp {
         };
         let Some(monitor) = self.monitors.handle(name).cloned() else {
             tracing::warn!(
-                window = id.0,
+                window = id.value(),
                 monitor = name,
                 "no monitor has the name; the window stays where it is"
             );
@@ -348,7 +347,7 @@ impl AcaciaApp {
                 return;
             }
             MonitorMove::Refuse => tracing::warn!(
-                window = id.0,
+                window = id.value(),
                 monitor = name,
                 "the platform places windows itself; only a fullscreen window can be moved to a monitor"
             ),

@@ -1,10 +1,11 @@
 use acacia_app::WindowMode;
+use acacia_core::WindowId;
 use acacia_ecs::World;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_window::engine::report_monitors;
 use acacia_window::{
-    MonitorInfo, Monitors, PointerCapabilities, VideoMode, WindowCommand, WindowCommands, WindowError, WindowId,
-    WindowState, Windows,
+    MonitorInfo, Monitors, PointerCapabilities, VideoMode, WindowCommand, WindowCommands, WindowError, WindowState,
+    Windows,
 };
 
 use crate::Window;
@@ -78,7 +79,7 @@ fn a_window_reads_the_monitor_and_video_mode_the_platform_reported() {
         assert_eq!(main.monitor(ctx).as_deref(), Some("HDMI-1"));
         assert_eq!(main.video_mode(ctx), Some(mode(1920, 1080, 120_000)));
         assert_eq!(main.mode(ctx), Some(WindowMode::Exclusive));
-        assert_eq!(Window::try_get(ctx, WindowId(7)), None);
+        assert_eq!(Window::try_get(ctx, acacia_core::engine::window_id_from_raw(7)), None);
     });
 }
 

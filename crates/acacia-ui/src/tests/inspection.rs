@@ -1,11 +1,11 @@
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, WindowId};
 use acacia_input::InputPlugin;
 use acacia_inspection::InspectionRegistry;
 use acacia_loader::Handle;
 use acacia_node::NodeAsset;
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowInputFrames, WindowState, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState, Windows};
 use uuid::Uuid;
 
 use super::*;
@@ -48,7 +48,7 @@ fn inspection_test_app() -> App {
     };
     let mut windows = Windows::from_primary(primary.clone());
     windows.states.insert(
-        WindowId(2),
+        acacia_core::engine::window_id_from_raw(2),
         WindowState {
             width: 400,
             height: 300,
@@ -141,7 +141,7 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
         &mut app,
         "<!DOCTYPE html><html><body><div id=\"minimap\">Map</div></body></html>",
         2,
-        WindowId(2),
+        acacia_core::engine::window_id_from_raw(2),
         "assets/ui/minimap.html",
     );
 
@@ -163,7 +163,7 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
     assert_eq!(hud_canvas.sort_order, SortOrder::new(1));
     assert_eq!(hud_canvas.render_mode, UICanvasRenderMode::ScreenSpaceOverlay);
     assert_eq!(hud_canvas.scale_mode, UICanvasScaleMode::ConstantPixelSize);
-    assert_eq!(hud_canvas.target_window, PRIMARY_WINDOW_ID.0);
+    assert_eq!(hud_canvas.target_window, PRIMARY_WINDOW_ID.value());
     assert_eq!(hud_canvas.document_path.as_deref(), Some("assets/ui/hud.html"));
     assert_eq!(hud_canvas.reference_resolution, [800.0, 600.0]);
     assert_eq!(hud_canvas.viewport_size, Some([800.0, 600.0]));

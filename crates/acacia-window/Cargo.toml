@@ -14,15 +14,12 @@ input-injection = ["dep:acacia-input"]
 native-dialogs = ["dep:rfd"]
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-input-core = { path = "../acacia-input-core" }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-app = { path = "../acacia-app" }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 raw-window-handle.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

@@ -17,16 +17,17 @@ fn state_with_surface() -> (VideoState, VideoSurfaceId) {
 }
 
 #[test]
-fn a_token_for_no_live_surface_resolves_to_nothing() {
+fn a_command_for_no_live_surface_is_refused() {
     let (mut state, id) = state_with_surface();
 
-    assert!(state.surface(id.token()).is_some());
-    assert!(
-        state
-            .surface(VideoSurfaceId::authored(Entity::new(1, 0), "outro").token())
-            .is_none()
-    );
-    assert!(state.surface(VideoSurfaceToken::NONE).is_none());
+    assert_eq!(state.play(id.surface()), Ok(()));
+    let gone = VideoSurfaceId::authored(Entity::new(1, 0), "outro").surface();
+    for unknown in [gone, VideoSurface::NONE] {
+        assert_eq!(state.play(unknown), Err(VideoSurfaceError::UnknownSurface));
+        assert_eq!(state.set_volume(unknown, 0.5), Err(VideoSurfaceError::UnknownSurface));
+        assert_eq!(state.clear_source(unknown), Err(VideoSurfaceError::UnknownSurface));
+        assert_eq!(state.snapshot(unknown), None);
+    }
 }
 
 /// The element presenting a surface is how a script finds it, and an element
@@ -41,7 +42,7 @@ fn the_element_presenting_a_surface_finds_it() {
 
     assert_eq!(
         crate::engine::video_surface_of_element(&state, element),
-        Some(id.token())
+        Some(id.surface())
     );
     assert_eq!(crate::engine::video_surface_of_element(&state, Entity::new(6, 0)), None);
 }
@@ -56,7 +57,7 @@ fn a_surface_follows_the_element_presenting_it_now() {
 
     assert_eq!(
         crate::engine::video_surface_of_element(&state, Entity::new(9, 0)),
-        Some(id.token())
+        Some(id.surface())
     );
     assert_eq!(crate::engine::video_surface_of_element(&state, Entity::new(5, 0)), None);
 }
@@ -73,39 +74,48 @@ fn an_element_presents_only_the_surface_it_names_now() {
 
     assert_eq!(
         crate::engine::video_surface_of_element(&state, element),
-        Some(other.token())
+        Some(other.surface())
     );
 }
 
 #[test]
 fn the_transport_commands_reach_the_session() {
     let (mut state, id) = state_with_surface();
-    let mut surface = state.surface(id.token()).expect("the surface is live");
+    let surface = id.surface();
 
-    surface.play();
-    assert_eq!(surface.get_snapshot().state, VideoPlaybackState::Playing);
+    state.play(surface).expect("the surface is live");
+    assert_eq!(
+        state.snapshot(surface).expect("the surface is live").state,
+        VideoPlaybackState::Playing
+    );
 
-    surface.pause();
-    assert_eq!(surface.get_snapshot().state, VideoPlaybackState::Paused);
+    state.pause(surface).expect("the surface is live");
+    assert_eq!(
+        state.snapshot(surface).expect("the surface is live").state,
+        VideoPlaybackState::Paused
+    );
 
-    surface.play();
-    surface.stop();
-    assert_eq!(surface.get_snapshot().state, VideoPlaybackState::Stopped);
+    state.play(surface).expect("the surface is live");
+    state.stop(surface).expect("the surface is live");
+    assert_eq!(
+        state.snapshot(surface).expect("the surface is live").state,
+        VideoPlaybackState::Stopped
+    );
 
-    surface.set_looping(true);
-    surface.set_speed(0.5);
-    let snapshot = surface.get_snapshot();
-    assert!(snapshot.looping);
+    state.set_looping(surface, true).expect("the surface is live");
+    state.set_speed(surface, 0.5).expect("the surface is live");
+    let snapshot = state.snapshot(surface).expect("the surface is live");
+    assert!(snapshot.is_looping);
     assert_eq!(snapshot.speed, 0.5);
 }
 
 #[test]
 fn a_seek_is_held_for_the_next_tick_and_the_last_one_wins() {
     let (mut state, id) = state_with_surface();
-    let mut surface = state.surface(id.token()).expect("the surface is live");
+    let surface = id.surface();
 
-    surface.seek(0.2);
-    surface.seek(0.5);
+    state.seek(surface, 0.2).expect("the surface is live");
+    state.seek(surface, 0.5).expect("the surface is live");
 
     assert_eq!(state.sessions[&id].pending_seek(), Some(0.5));
     assert_eq!(
@@ -123,14 +133,14 @@ fn commands_on_a_surface_with_no_session_are_quiet() {
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
     state.fail(&id, VideoPlaybackError::source("no such file"));
 
-    let mut surface = state.surface(id.token()).expect("the surface is known");
-    surface.play();
-    surface.seek(1.0);
-    surface.set_speed(2.0);
+    let surface = id.surface();
+    state.play(surface).expect("the surface is live");
+    state.seek(surface, 1.0).expect("the surface is live");
+    state.set_speed(surface, 2.0).expect("the surface is live");
 
-    let snapshot = surface.get_snapshot();
+    let snapshot = state.snapshot(surface).expect("the surface is live");
     assert_eq!(snapshot.state, VideoPlaybackState::Stopped);
-    assert_eq!(snapshot.last_error, Some(VideoPlaybackError::source("no such file")));
+    assert_eq!(snapshot.error, Some(VideoPlaybackError::source("no such file")));
 }
 
 /// The element existing is what makes the surface exist. A `<video>` with no
@@ -141,29 +151,46 @@ fn a_surface_with_no_source_yet_is_still_addressable() {
     let mut state = VideoState::new();
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
 
-    assert!(state.surface(id.token()).is_none());
+    assert!(state.snapshot(id.surface()).is_none());
 
     state.observe(&id, Entity::new(5, 0));
-    let mut bound = state.surface(id.token()).expect("the document holds it");
+    let bound = id.surface();
+    let readiness = |state: &VideoState| state.snapshot(bound).map(|snapshot| snapshot.readiness);
+    assert_eq!(readiness(&state), Some(VideoReadiness::NoSource));
     let clip = acacia_core::AssetRef::new(acacia_core::AssetId::new());
-    bound.set_source(clip);
+    state.set_source(bound, clip).expect("the surface is live");
 
-    let snapshot = bound.get_snapshot();
+    let snapshot = state.snapshot(bound).expect("the surface is live");
     assert_eq!(snapshot.generation, 0);
     assert_eq!(snapshot.readiness, VideoReadiness::Loading);
-    assert!(snapshot.last_error.is_none());
+    assert!(snapshot.error.is_none());
     assert_eq!(state.source_request(&id), Some(&SourceRequest::Set(clip)));
+
+    state.clear_source(bound).expect("the surface is live");
+    assert_eq!(readiness(&state), Some(VideoReadiness::NoSource));
+}
+
+#[test]
+fn a_reference_to_no_clip_is_refused() {
+    let (mut state, id) = state_with_surface();
+
+    let nothing = acacia_core::AssetRef::new(acacia_core::AssetId::NIL);
+    assert_eq!(
+        state.set_source(id.surface(), nothing),
+        Err(VideoSurfaceError::EmptyClip)
+    );
+    assert_eq!(state.source_request(&id), None);
 }
 
 #[test]
 fn a_cleared_source_is_recorded_rather_than_forgotten() {
     let (mut state, id) = state_with_surface();
 
-    state.surface(id.token()).expect("live").clear_source();
+    state.clear_source(id.surface()).expect("the surface is live");
 
     assert_eq!(state.source_request(&id), Some(&SourceRequest::Clear));
     assert!(
-        state.snapshot(id.token()).is_some(),
+        state.snapshot(id.surface()).is_some(),
         "clearing the picture does not end the surface"
     );
 }
@@ -177,16 +204,20 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
     state.observe(&id, Entity::new(5, 0));
 
-    let mut surface = state.surface(id.token()).expect("the document holds it");
-    surface.set_volume(0.25);
-    surface.set_muted(true);
+    let surface = id.surface();
+    state.set_volume(surface, 0.25).expect("the surface is live");
+    state.set_muted(surface, true).expect("the surface is live");
     #[cfg(feature = "audio")]
     {
-        surface.set_audio_bus(acacia_audio::AudioBusId(2));
-        surface.set_audio_priority(acacia_audio::AudioPriority(10));
+        state
+            .set_audio_bus(surface, acacia_audio::AudioBusId(2))
+            .expect("the surface is live");
+        state
+            .set_audio_priority(surface, acacia_audio::AudioPriority(10))
+            .expect("the surface is live");
     }
 
-    let settings = surface.audio();
+    let settings = state.audio_settings(&id);
     assert_eq!(settings.volume(), 0.25);
     assert!(settings.muted());
     #[cfg(feature = "audio")]
@@ -194,11 +225,15 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
         assert_eq!(settings.bus(), acacia_audio::AudioBusId(2));
         assert_eq!(settings.priority(), acacia_audio::AudioPriority(10));
     }
-    assert_eq!(
-        surface.get_snapshot().audio,
-        settings,
-        "the snapshot is where a game reading the rest of the surface takes them from"
-    );
+    let snapshot = state.snapshot(surface).expect("the surface is live");
+    assert_eq!(snapshot.volume, 0.25);
+    assert!(snapshot.is_muted);
+    assert!(snapshot.audio_enabled);
+    #[cfg(feature = "audio")]
+    {
+        assert_eq!(snapshot.audio_bus, acacia_audio::AudioBusId(2));
+        assert_eq!(snapshot.audio_priority, acacia_audio::AudioPriority(10));
+    }
 }
 
 /// Switching audio off is the one that gives the voice back, so it has to be
@@ -206,15 +241,15 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
 #[test]
 fn disabling_audio_is_not_the_same_reading_as_muting() {
     let (mut state, id) = state_with_surface();
-    let mut surface = state.surface(id.token()).expect("the surface is live");
+    let surface = id.surface();
 
-    surface.set_muted(true);
-    assert_eq!(surface.audio().mixer_volume(), Some(0.0));
+    state.set_muted(surface, true).expect("the surface is live");
+    assert_eq!(state.audio_settings(&id).mixer_volume(), Some(0.0));
 
-    surface.set_audio_enabled(false);
-    assert_eq!(surface.audio().mixer_volume(), None);
+    state.set_audio_enabled(surface, false).expect("the surface is live");
+    assert_eq!(state.audio_settings(&id).mixer_volume(), None);
     assert!(
-        surface.audio().muted(),
+        state.audio_settings(&id).muted(),
         "the mute is remembered for when the audio comes back"
     );
 }
@@ -225,7 +260,7 @@ fn each_surface_asks_for_its_own_sound() {
     let other = VideoSurfaceId::authored(Entity::new(1, 0), "outro");
     state.observe(&other, Entity::new(6, 0));
 
-    state.surface(id.token()).expect("live").set_volume(0.5);
+    state.set_volume(id.surface(), 0.5).expect("the surface is live");
 
     assert_eq!(state.audio_settings(&id).volume(), 0.5);
     assert_eq!(state.audio_settings(&other).volume(), 1.0);

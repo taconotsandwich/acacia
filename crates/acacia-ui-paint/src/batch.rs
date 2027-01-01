@@ -129,7 +129,7 @@ pub struct UIDrawEntryId {
 #[derive(Debug, Clone, PartialEq)]
 pub struct UICanvasDrawEntry {
     pub entity: acacia_core::Entity,
-    pub target_window: acacia_window::WindowId,
+    pub target_window: acacia_core::WindowId,
     pub sort_layer: acacia_app::SortLayer,
     pub sort_order: acacia_app::SortOrder,
     pub target_camera: Option<acacia_core::Entity>,

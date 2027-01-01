@@ -182,10 +182,10 @@ fn open_panel_window(
     app: &mut App,
     main: acacia_core::Entity,
     panel: &str,
-) -> (acacia_window::WindowId, acacia_core::Entity) {
+) -> (acacia_core::WindowId, acacia_core::Entity) {
     use acacia_editor::dock::controller::DockWindow;
 
-    let window = acacia_window::WindowId(7);
+    let window = acacia_core::engine::window_id_from_raw(7);
     app.world.resource_mut::<Windows>().states.insert(
         window,
         WindowState {
@@ -205,7 +205,10 @@ fn open_panel_window(
     leaf.selected_panel = panel.into();
     (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
-    app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
+    app.world
+        .resource_mut::<EditorDock>()
+        .frames
+        .insert(window.value(), frame);
     let document = app.world.get_component::<UICanvas>(main).unwrap().document_id().clone();
     let canvas = app.world.spawn();
     app.world.add_component(
@@ -279,13 +282,13 @@ fn each_window_keeps_its_own_hover() {
         let store = app.world.resource::<UIDocumentStore>();
         store.get(entity).unwrap().hovered_node
     };
-    let leave = |app: &mut App, window: acacia_window::WindowId| {
+    let leave = |app: &mut App, window: acacia_core::WindowId| {
         let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: window,
             kind: acacia_window::WindowEventKind::PointerLeft {
-                pointer: acacia_window::PointerId::MOUSE,
+                pointer: acacia_input::PointerId::MOUSE,
                 ends_press: false,
             },
         });

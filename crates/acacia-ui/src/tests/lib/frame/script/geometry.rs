@@ -26,7 +26,7 @@ fn focus_within_queries_follow_focus_ancestry() {
         let pane = doc.get_element_by_id("pane").unwrap();
         let inside = doc.get_element_by_id("inside").unwrap();
         let outside = doc.get_element_by_id("outside").unwrap();
-        assert_eq!(inside.focus(), Ok(true));
+        assert_eq!(inside.focus(), Ok(()));
         assert!(element_focus_within(&pane));
         assert!(element_focus_within(&inside));
         assert!(!element_focus_within(&outside));
@@ -42,7 +42,7 @@ fn focus_within_queries_follow_focus_ancestry() {
         assert!(element_focus_within(&inside));
         assert!(!element_focus_within(&outside));
 
-        assert_eq!(outside.focus(), Ok(true));
+        assert_eq!(outside.focus(), Ok(()));
         assert!(!element_focus_within(&pane));
         assert!(element_focus_within(&outside));
     }
@@ -55,7 +55,7 @@ fn focus_within_queries_follow_focus_ancestry() {
         assert!(!element_focus_within(&pane));
         assert!(element_focus_within(&outside));
 
-        assert_eq!(doc.clear_focus(), Ok(true));
+        assert_eq!(doc.clear_focus(), Ok(()));
         assert!(!element_focus_within(&outside));
     }
     frame(&mut world);
@@ -71,7 +71,7 @@ fn focus_is_taken_cleared_and_moved_through_the_document() {
     let field_entity = {
         let doc = document_from_world(&mut world, canvas);
         let field = doc.get_element_by_id("field").unwrap();
-        assert_eq!(field.focus(), Ok(true));
+        assert_eq!(field.focus(), Ok(()));
         assert_eq!(
             doc.active_element().map(|el| el.entity()),
             Some(field.entity()),
@@ -84,7 +84,7 @@ fn focus_is_taken_cleared_and_moved_through_the_document() {
     {
         let doc = document_from_world(&mut world, canvas);
         assert_eq!(doc.active_element().map(|el| el.entity()), Some(field_entity));
-        assert_eq!(doc.clear_focus(), Ok(true));
+        assert_eq!(doc.clear_focus(), Ok(()));
         assert!(doc.active_element().is_none());
     }
     frame(&mut world);
@@ -92,12 +92,11 @@ fn focus_is_taken_cleared_and_moved_through_the_document() {
     {
         let doc = document_from_world(&mut world, canvas);
         assert!(doc.active_element().is_none());
-        let moved = doc.move_focus(UIFocusDirection::Next).map(|el| el.entity());
+        assert_eq!(doc.move_focus(UIFocusDirection::Next), Ok(()));
         assert!(
-            moved.is_some(),
+            doc.active_element().is_some(),
             "moving focus on a document with focusable controls lands on one"
         );
-        assert_eq!(doc.active_element().map(|el| el.entity()), moved);
     }
 }
 
@@ -127,7 +126,7 @@ fn a_canvas_command_naming_no_mounted_canvas_is_refused() {
         acacia_ui_mount::presentation_hit_test_window(
             &world,
             &world.resource::<UIDocumentStore>(),
-            acacia_window::WindowId(WINDOW + 9),
+            acacia_core::engine::window_id_from_raw(WINDOW.value() + 9),
             [0.0, 0.0],
         )
         .is_none()
@@ -212,7 +211,7 @@ fn geometry_read_on_the_frame_a_document_mounts_answers_with_that_frames_layout(
         let doc = document_from_world(&mut world, canvas);
         let far = doc.get_element_by_id("far").unwrap();
         assert_eq!(element_layout_rect(&far), None);
-        assert_eq!(doc.clear_focus(), Ok(false));
+        assert_eq!(doc.clear_focus(), Ok(()));
         assert!(doc.element_from_point(4.0, 4.0).is_none());
     }
 

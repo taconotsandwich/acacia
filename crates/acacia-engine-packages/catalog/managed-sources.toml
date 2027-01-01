@@ -1379,6 +1379,20 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-input"]]
 files = [
+  "InputErrors.cs",
+  "Input/ActionId.cs",
+  "Input/BindingError.cs",
+  "Input/BindingException.cs",
+  "Input/InputContextError.cs",
+  "Input/InputContextException.cs",
+  "Input/InputRumbleError.cs",
+  "Input/InputRumbleException.cs",
+  "Input/InputUserError.cs",
+  "Input/InputUserException.cs",
+  "Input/MapId.cs",
+  "Input/PointerId.cs",
+  "Input/TextInputError.cs",
+  "Input/TextInputException.cs",
   "Input/AccelerometerDevice.cs",
   "Input/AttitudeSensorDevice.cs",
   "Input/ControlScheme.cs",
@@ -1480,6 +1494,12 @@ files = [
   "Input/TouchPhase.cs",
   "Input/Touchscreen.cs",
   "Input/TouchscreenDevice.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input", "acacia-window"]]
+files = [
+  "Window/WindowId.cs",
 ]
 
 [[projects.groups]]
@@ -2379,6 +2399,7 @@ files = [
   "UI/UICollectionKey.cs",
   "UI/UICollectionKeyKind.cs",
   "UI/UICommandError.cs",
+  "UI/UICommandException.cs",
   "UI/UIDispatchPhase.cs",
   "UI/UIDomInterop.cs",
   "UI/Element.cs",
@@ -2392,6 +2413,7 @@ files = [
   "UI/UIListenerId.cs",
   "UI/UIListenerOptions.cs",
   "UI/UIPointerButton.cs",
+  "UI/UIPointerId.cs",
   "UI/UIPointerButtons.cs",
   "UI/UIPointerFacts.cs",
   "UI/UIPointerType.cs",
@@ -2440,6 +2462,8 @@ files = [
   "Video/VideoEvent.cs",
   "Video/VideoEvents.cs",
   "Video/VideoPlaybackError.cs",
+  "Video/VideoSurfaceError.cs",
+  "Video/VideoSurfaceException.cs",
   "Video/VideoSurface.cs",
   "Video/VideoSnapshot.cs",
 ]
@@ -2479,7 +2503,8 @@ files = [
   "Window/Window.Monitor.cs",
   "Window/Window.Screen.cs",
   "Window/WindowDescriptor.cs",
-  "Window/WindowId.cs",
+  "Window/WindowError.cs",
+  "Window/WindowException.cs",
   "Window/WindowSafeArea.cs",
   "Window/WindowSize.cs",
   "Window/WindowTheme.cs",

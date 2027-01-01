@@ -1,4 +1,4 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_editor::{
     presentation::timeline::TimelinePoint,
     state::{EditorPanelSnapshot, TimelinePanelView},
@@ -43,7 +43,7 @@ enum CaptureKind {
 #[derive(Clone)]
 struct Capture {
     source: Entity,
-    window: u64,
+    window: WindowId,
     context: String,
     kind: CaptureKind,
 }
@@ -101,7 +101,7 @@ impl Timeline {
             changed
                 || acacia_editor_ui::presentation::element_hidden(doc, capture.source)
                 || session.read().snapshot.timeline_selection.context != capture.context
-                || acacia_editor_ui::presentation::escape_pressed(frames, capture.window, true)
+                || acacia_editor_ui::presentation::escape_pressed(frames, capture.window.value(), true)
         });
         let result = if cancelled
             || (self.tween.is_previewing()

@@ -138,18 +138,18 @@ public partial class AggregateLifecycleScript : AcaciaScript, IAwake, IStart, IU
 
     public void Awake()
     {
-        if (PairArray.Length == 0 || PairArray[0].Target?.Id != Node.Id)
+        if (PairArray.Length == 0 || PairArray[0].Target?.NodeId != Node.NodeId)
             return;
 
         bool mapKey = false;
         bool mapValue = false;
         foreach ((AggregatePair key, AggregatePair value) in PairMap)
         {
-            mapKey |= key.Target?.Id == Node.Id;
-            mapValue |= value.Target?.Id == Node.Id;
+            mapKey |= key.Target?.NodeId == Node.NodeId;
+            mapValue |= value.Target?.NodeId == Node.NodeId;
         }
-        bool list = PairList.Any(value => value.Target?.Id == Node.Id);
-        bool set = PairSet.Any(value => value.Target?.Id == Node.Id);
+        bool list = PairList.Any(value => value.Target?.NodeId == Node.NodeId);
+        bool set = PairSet.Any(value => value.Target?.NodeId == Node.NodeId);
         if (list && mapKey && mapValue && set)
             SetFlag(21);
     }
@@ -182,10 +182,11 @@ public partial class AggregateLifecycleScript : AcaciaScript, IAwake, IStart, IU
             {
                 SetFlag(19);
             }
-            if (PairArray[0].Target?.Id == Node.Id &&
-                PairList.Any(value => value.Target?.Id == Node.Id) &&
-                PairMap.Any(pair => pair.Key.Target?.Id == Node.Id && pair.Value.Target?.Id == Node.Id) &&
-                PairSet.Any(value => value.Target?.Id == Node.Id))
+            if (PairArray[0].Target?.NodeId == Node.NodeId &&
+                PairList.Any(value => value.Target?.NodeId == Node.NodeId) &&
+                PairMap.Any(pair =>
+                    pair.Key.Target?.NodeId == Node.NodeId && pair.Value.Target?.NodeId == Node.NodeId) &&
+                PairSet.Any(value => value.Target?.NodeId == Node.NodeId))
             {
                 SetFlag(20);
             }
@@ -256,19 +257,19 @@ public partial class AggregateLifecycleScript : AcaciaScript, IAwake, IStart, IU
         if (StructState.Counter == 21 && StructState.Nested.Counter == 31)
             SetFlag(8);
         if (PairArray[0].Number == 13 && PairArray[0].Hidden == 2 &&
-            PairArray[0].Target?.Id == Node.Id)
+            PairArray[0].Target?.NodeId == Node.NodeId)
         {
             SetFlag(9);
         }
-        if (PairList.Any(value => value.Number == 22 && value.Hidden == 3 && value.Target?.Id == Node.Id))
+        if (PairList.Any(value => value.Number == 22 && value.Hidden == 3 && value.Target?.NodeId == Node.NodeId))
             SetFlag(10);
         if (PairMap.Any(pair =>
-                pair.Key.Number == 32 && pair.Key.Hidden == 4 && pair.Key.Target?.Id == Node.Id &&
-                pair.Value.Number == 42 && pair.Value.Hidden == 5 && pair.Value.Target?.Id == Node.Id))
+                pair.Key.Number == 32 && pair.Key.Hidden == 4 && pair.Key.Target?.NodeId == Node.NodeId &&
+                pair.Value.Number == 42 && pair.Value.Hidden == 5 && pair.Value.Target?.NodeId == Node.NodeId))
         {
             SetFlag(11);
         }
-        if (PairSet.Any(value => value.Number == 52 && value.Hidden == 6 && value.Target?.Id == Node.Id))
+        if (PairSet.Any(value => value.Number == 52 && value.Hidden == 6 && value.Target?.NodeId == Node.NodeId))
             SetFlag(12);
         if (Optional!.Sentinel == 41 && Optional.Value == 12)
             SetFlag(13);

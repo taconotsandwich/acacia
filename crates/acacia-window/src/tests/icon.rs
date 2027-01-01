@@ -81,8 +81,8 @@ fn set_window_icon_stages_pending_texture_and_nil_clears_it() {
     let runtime_tex = texture_ref_from_parts(TextureRefParts::RuntimeTexture(42));
 
     assert_eq!(
-        set_window_icon(&mut world, WindowId(99), runtime_tex),
-        Err(WindowError::UnknownWindow(WindowId(99)))
+        set_window_icon(&mut world, acacia_core::engine::window_id_from_raw(99), runtime_tex),
+        Err(WindowError::UnknownWindow(acacia_core::engine::window_id_from_raw(99)))
     );
 
     assert_eq!(set_window_icon(&mut world, PRIMARY_WINDOW_ID, runtime_tex), Ok(()));

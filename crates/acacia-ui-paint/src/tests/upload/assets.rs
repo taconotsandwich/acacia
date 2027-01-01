@@ -437,7 +437,7 @@ fn valid_texture_unknown_id_and_dynamic_source_emit_no_wrong_type_warning() {
     let _loaded = server.load_from_bytes::<Texture>(texture_id, &atex_1x1_rgba());
 
     let dynamic = UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
-        acacia_window::WindowId(1),
+        acacia_core::engine::window_id_from_raw(1),
         acacia_core::Entity::new(2, 1),
     ));
     let sources = [UIImageSource::Id(texture_id), UIImageSource::Id(unknown_id), dynamic];

@@ -228,7 +228,7 @@ impl AssetPreview {
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         // Slint's preview keeps a drag across a focus change and zooms on the
         // wheel at any time, mid-drag too.
-        let window = acacia_window::WindowId(self.hovered?);
+        let window = acacia_core::engine::window_id_from_raw(self.hovered?);
         let frame = frames.get(window)?;
         let travel = crate::wheel::travel(frame, windows, window)[1];
         if travel == 0.0 {
@@ -247,7 +247,7 @@ impl AssetPreview {
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if event.authored_id() == "asset-preview-input" {
             if event.event_type() == "pointerenter" {
-                self.hovered = Some(event.window());
+                self.hovered = Some(event.window().value());
             } else if event.event_type() == "pointerleave" {
                 self.hovered = None;
             }

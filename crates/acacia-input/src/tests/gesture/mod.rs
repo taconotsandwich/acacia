@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::WindowId;
 use acacia_input_core::window_feed::{FeedPointerButton, FeedPointerSample, FeedPointerTransition};
 
 struct DummyEnv {
@@ -154,11 +155,9 @@ fn gameplay_pan_and_pinch_share_the_same_recognizer() {
         ],
     );
     let gf = rec.gameplay_frame(1).unwrap();
-    assert!(
-        gf.pinches
-            .iter()
-            .any(|p| p.phase == GesturePhase::Started && p.first_pointer == 1 && p.second_pointer == 2)
-    );
+    assert!(gf.pinches.iter().any(|p| p.phase == GesturePhase::Started
+        && p.first_pointer == PointerId(1)
+        && p.second_pointer == PointerId(2)));
 
     // The platform cancelling one contact cancels the pinch it was in, and
     // still names the contacts that pinched.
@@ -177,7 +176,7 @@ fn gameplay_pan_and_pinch_share_the_same_recognizer() {
             .iter()
             .map(|p| (p.phase, p.first_pointer, p.second_pointer))
             .collect::<Vec<_>>(),
-        vec![(GesturePhase::Canceled, 1, 2)]
+        vec![(GesturePhase::Canceled, PointerId(1), PointerId(2))]
     );
 }
 
@@ -210,8 +209,8 @@ fn input_resource_reads_pan_and_pinch_gestures_per_window() {
         wheels: Vec::new(),
     };
 
-    assert_eq!(input.read_pan_gestures(0, &mut []), 0);
-    assert_eq!(input.read_pinch_gestures(0, &mut []), 0);
+    assert_eq!(input.read_pan_gestures(WindowId::PRIMARY, &mut []), 0);
+    assert_eq!(input.read_pinch_gestures(WindowId::PRIMARY, &mut []), 0);
 
     {
         let mut rec = input.gestures.lock().unwrap();
@@ -219,18 +218,21 @@ fn input_resource_reads_pan_and_pinch_gestures_per_window() {
         rec.recognize_gameplay(0, 1.0, &[touch(1, [10.0, 10.0], [24.0, 10.0], true, false)]);
     }
 
-    assert_eq!(input.read_pan_gestures(0, &mut []), 1);
-    assert_eq!(input.read_pan_gestures(99, &mut []), 0);
+    assert_eq!(input.read_pan_gestures(WindowId::PRIMARY, &mut []), 1);
+    assert_eq!(
+        input.read_pan_gestures(acacia_core::engine::window_id_from_raw(99), &mut []),
+        0
+    );
     let mut pans = [PanGesture {
         phase: GesturePhase::Canceled,
-        pointer: 0,
+        pointer: PointerId(0),
         position: Vec2::ZERO,
         delta: Vec2::ZERO,
     }; 2];
-    let count = input.read_pan_gestures(0, &mut pans);
+    let count = input.read_pan_gestures(WindowId::PRIMARY, &mut pans);
     assert_eq!(count, 1);
     assert_eq!(pans[0].phase, GesturePhase::Started);
-    assert_eq!(pans[0].pointer, 1);
+    assert_eq!(pans[0].pointer, PointerId(1));
     assert_eq!(pans[0].position, Vec2::new(24.0, 10.0));
 
     {
@@ -253,20 +255,20 @@ fn input_resource_reads_pan_and_pinch_gestures_per_window() {
         );
     }
 
-    assert_eq!(input.read_pinch_gestures(0, &mut []), 1);
+    assert_eq!(input.read_pinch_gestures(WindowId::PRIMARY, &mut []), 1);
     let mut pinches = [PinchGesture {
         phase: GesturePhase::Canceled,
-        first_pointer: 0,
-        second_pointer: 0,
+        first_pointer: PointerId(0),
+        second_pointer: PointerId(0),
         center: Vec2::ZERO,
         scale: 0.0,
         rotation_radians: 0.0,
     }; 1];
-    let count = input.read_pinch_gestures(0, &mut pinches);
+    let count = input.read_pinch_gestures(WindowId::PRIMARY, &mut pinches);
     assert_eq!(count, 1);
     assert_eq!(pinches[0].phase, GesturePhase::Started);
-    assert_eq!(pinches[0].first_pointer, 1);
-    assert_eq!(pinches[0].second_pointer, 2);
+    assert_eq!(pinches[0].first_pointer, PointerId(1));
+    assert_eq!(pinches[0].second_pointer, PointerId(2));
     assert_eq!(pinches[0].center, Vec2::new(39.0, 10.0));
     assert_eq!(pinches[0].scale, 1.0);
     assert_eq!(pinches[0].rotation_radians, 0.0);

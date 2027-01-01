@@ -244,7 +244,7 @@ public sealed partial class EditorApiSurfaceTests
                 "SetAttribute",
                 "RemoveAttribute",
                 "SetHidden",
-                "SetEnabled",
+                "SetDisabled",
                 "SetValue",
                 "SetValueAsNumber",
                 "SetChecked",
@@ -449,7 +449,7 @@ public sealed partial class EditorApiSurfaceTests
         ThrowsRemounted(() => element.SetAttribute("a", "b"));
         ThrowsRemounted(() => element.RemoveAttribute("a"));
         ThrowsRemounted(() => element.SetHidden(true));
-        ThrowsRemounted(() => element.SetEnabled(false));
+        ThrowsRemounted(() => element.SetDisabled(true));
         ThrowsRemounted(() => element.SetValue("x"));
         ThrowsRemounted(() => element.SetValueAsNumber(1.0));
         ThrowsRemounted(() => element.SetChecked(true));
@@ -462,7 +462,7 @@ public sealed partial class EditorApiSurfaceTests
         ThrowsRemounted(() => element.SetTextSelection(0, 0));
         ThrowsRemounted(() => element.ReplaceSelection("x"));
         ThrowsRemounted(() => element.SetTextRanges([]));
-        ThrowsRemounted(() => element.SetTreeExpanded(new(UICollectionKeyKind.Integer, 1, string.Empty), true));
+        ThrowsRemounted(() => element.SetTreeExpanded(new UICollectionKey.Integer(1), true));
         ThrowsRemounted(() => element.SetState("armed", true));
         ThrowsRemounted(() => element.ReplaceDrawList([]));
         ThrowsRemounted(() => element.SetImage(UIImage.Empty));
@@ -502,7 +502,7 @@ public sealed partial class EditorApiSurfaceTests
                 IsTrusted: true,
                 Frame: 1,
                 Sequence: 1,
-                Window: 0,
+                Window: default,
                 Modifiers: UIActionModifiers.None,
                 AuthoredId: authoredId,
                 CollectionView: null,

@@ -452,14 +452,14 @@ pub(super) fn render_target_size(
     Some((texture.width(), texture.height()))
 }
 
-pub(super) fn current_render_window(world: &World) -> acacia_window::WindowId {
+pub(super) fn current_render_window(world: &World) -> acacia_core::WindowId {
     world
         .get_resource::<CurrentRenderWindow>()
         .map(|window| window.0)
         .unwrap_or(PRIMARY_WINDOW_ID)
 }
 
-pub(super) fn entry_targets_render_window(entry: &UICanvasDrawEntry, render_window: acacia_window::WindowId) -> bool {
+pub(super) fn entry_targets_render_window(entry: &UICanvasDrawEntry, render_window: acacia_core::WindowId) -> bool {
     entry.target_window == render_window
 }
 

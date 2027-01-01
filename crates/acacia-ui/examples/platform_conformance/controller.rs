@@ -108,7 +108,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     InputState::of_mut(&mut fixture.app.world.resource_mut::<Input>())
         .primary_mut()
         .context_stack
-        .pop(context.id)
+        .pop(acacia_input::engine::input_context_id(&context))
         .unwrap();
     fixture.assert_primary_untouched();
 }
@@ -127,7 +127,7 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
         provider.enqueue(QueuedInputEvent {
             device_id: GAMEPAD,
             control_path: "Gamepad/DpadUp".into(),
-            value: InputValue::Bool(pressed),
+            value: InputValue::Button(pressed),
         });
     }
     input.set_provider(Box::new(provider));
@@ -139,7 +139,7 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
         .iter()
         .find(|event| event.action_id == NAVIGATE_UP)?;
     let phase = action.phase;
-    assert_eq!(action.value, InputValue::Bool(phase != ActionPhase::Canceled));
+    assert_eq!(action.value, InputValue::Button(phase != ActionPhase::Canceled));
     if phase == ActionPhase::Started {
         let mut queue = fixture
             .app

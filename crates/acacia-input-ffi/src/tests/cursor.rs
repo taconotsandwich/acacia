@@ -319,7 +319,7 @@ mod window {
             assert_eq!(
                 cursor.pending_picture(),
                 Some(PendingCursorPicture {
-                    window: PRIMARY_WINDOW_ID.0,
+                    window: PRIMARY_WINDOW_ID.value(),
                     texture: texture_ref_from_parts(runtime_parts),
                     hotspot: [1.0, 9.0],
                 })
@@ -335,7 +335,7 @@ mod window {
         assert_eq!(
             cursor.pending_picture(),
             Some(PendingCursorPicture {
-                window: PRIMARY_WINDOW_ID.0,
+                window: PRIMARY_WINDOW_ID.value(),
                 texture: texture_ref_from_parts(asset_parts),
                 hotspot: [3.0, 4.0],
             })
@@ -360,7 +360,7 @@ mod window {
         }
         assert!(
             acacia_input::engine::InputState::of(&world.resource::<acacia_input::Input>())
-                .script_cursor_request(PRIMARY_WINDOW_ID.0)
+                .script_cursor_request(PRIMARY_WINDOW_ID.value())
                 .is_none()
         );
         assert_eq!(
@@ -413,7 +413,7 @@ mod window {
         }
         let cursor = weighed(&mut world);
         let appearance = cursor
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .expect("the primary window has a cursor");
         assert_eq!((appearance.icon, appearance.image.as_ref()), (CursorIcon::Help, None));
     }

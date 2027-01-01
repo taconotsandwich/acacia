@@ -6,95 +6,98 @@ fn action_value_default_is_none() {
 }
 
 #[test]
-fn action_value_as_bool() {
-    assert!(!InputValue::None.as_bool());
-    assert!(!InputValue::Bool(false).as_bool());
-    assert!(InputValue::Bool(true).as_bool());
+fn action_value_button() {
+    assert!(!InputValue::None.button());
+    assert!(!InputValue::Button(false).button());
+    assert!(InputValue::Button(true).button());
 
-    assert!(!InputValue::Axis(0.0).as_bool());
-    assert!(InputValue::Axis(1.0).as_bool());
-    assert!(InputValue::Axis(-0.5).as_bool());
+    assert!(!InputValue::Axis(0.0).button());
+    assert!(InputValue::Axis(1.0).button());
+    assert!(InputValue::Axis(-0.5).button());
 
-    assert!(!InputValue::Vector2([0.0, 0.0]).as_bool());
-    assert!(InputValue::Vector2([1.0, 0.0]).as_bool());
-    assert!(InputValue::Vector2([0.0, 1.0]).as_bool());
-    assert!(InputValue::Vector2([1.0, 1.0]).as_bool());
+    assert!(!InputValue::Vector2([0.0, 0.0]).button());
+    assert!(InputValue::Vector2([1.0, 0.0]).button());
+    assert!(InputValue::Vector2([0.0, 1.0]).button());
+    assert!(InputValue::Vector2([1.0, 1.0]).button());
 
-    assert!(!InputValue::Vector3([0.0, 0.0, 0.0]).as_bool());
-    assert!(InputValue::Vector3([0.0, 0.0, 1.0]).as_bool());
+    assert!(!InputValue::Vector3([0.0, 0.0, 0.0]).button());
+    assert!(InputValue::Vector3([0.0, 0.0, 1.0]).button());
 
-    assert!(!InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).as_bool());
-    assert!(InputValue::Quaternion([0.0, 0.0, 1.0, 0.0]).as_bool());
+    assert!(!InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).button());
+    assert!(InputValue::Quaternion([0.0, 0.0, 1.0, 0.0]).button());
 
     assert!(
         !InputValue::Pose {
             position: [0.0, 0.0, 0.0],
             rotation: [0.0, 0.0, 0.0, 1.0],
         }
-        .as_bool()
+        .button()
     );
     assert!(
         InputValue::Pose {
             position: [1.0, 0.0, 0.0],
             rotation: [0.0, 0.0, 0.0, 1.0],
         }
-        .as_bool()
+        .button()
     );
 
-    assert!(!InputValue::custom(42, 99, []).as_bool());
-    assert!(InputValue::custom(42, 99, [1, 2, 3]).as_bool());
+    assert!(!InputValue::custom(42, 99, []).button());
+    assert!(InputValue::custom(42, 99, [1, 2, 3]).button());
 }
 
 #[test]
-fn action_value_as_f32() {
-    assert_eq!(InputValue::None.as_f32(), 0.0);
-    assert_eq!(InputValue::Bool(false).as_f32(), 0.0);
-    assert_eq!(InputValue::Bool(true).as_f32(), 1.0);
+fn action_value_axis() {
+    assert_eq!(InputValue::None.axis(), 0.0);
+    assert_eq!(InputValue::Button(false).axis(), 0.0);
+    assert_eq!(InputValue::Button(true).axis(), 1.0);
 
-    assert_eq!(InputValue::Axis(0.5).as_f32(), 0.5);
-    assert_eq!(InputValue::Axis(-1.0).as_f32(), -1.0);
+    assert_eq!(InputValue::Axis(0.5).axis(), 0.5);
+    assert_eq!(InputValue::Axis(-1.0).axis(), -1.0);
 
-    let mag = InputValue::Vector2([3.0, 4.0]).as_f32();
+    let mag = InputValue::Vector2([3.0, 4.0]).axis();
     assert!((mag - 5.0).abs() < 1e-6, "expected 5.0, got {mag}");
 
-    assert_eq!(InputValue::Vector2([0.0, 0.0]).as_f32(), 0.0);
-    assert_eq!(InputValue::Vector3([2.0, 3.0, 6.0]).as_f32(), 7.0);
-    assert_eq!(InputValue::custom(42, 99, []).as_f32(), 0.0);
-    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).as_f32(), 1.0);
+    assert_eq!(InputValue::Vector2([0.0, 0.0]).axis(), 0.0);
+    assert_eq!(InputValue::Vector3([2.0, 3.0, 6.0]).axis(), 7.0);
+    assert_eq!(InputValue::custom(42, 99, []).axis(), 0.0);
+    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).axis(), 1.0);
     assert_eq!(
-        InputValue::custom_with_actuation(42, 99, true, 0.75, [1, 2, 3]).as_f32(),
+        InputValue::custom_with_actuation(42, 99, true, 0.75, [1, 2, 3]).axis(),
         0.75
     );
-    assert_eq!(InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).as_f32(), 0.0);
+    assert_eq!(InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).axis(), 0.0);
     assert_eq!(
         InputValue::Pose {
             position: [1.0, 2.0, 3.0],
             rotation: [0.0, 0.0, 0.0, 1.0],
         }
-        .as_f32(),
+        .axis(),
         0.0
     );
 }
 
 #[test]
-fn action_value_as_vec2() {
-    assert_eq!(InputValue::None.as_vec2(), [0.0, 0.0]);
-    assert_eq!(InputValue::Bool(false).as_vec2(), [0.0, 0.0]);
-    assert_eq!(InputValue::Bool(true).as_vec2(), [1.0, 0.0]);
+fn action_value_vector2() {
+    assert_eq!(InputValue::None.vector2(), [0.0, 0.0]);
+    assert_eq!(InputValue::Button(false).vector2(), [0.0, 0.0]);
+    assert_eq!(InputValue::Button(true).vector2(), [1.0, 0.0]);
 
-    assert_eq!(InputValue::Axis(0.7).as_vec2(), [0.7, 0.0]);
-    assert_eq!(InputValue::Axis(-1.0).as_vec2(), [-1.0, 0.0]);
+    assert_eq!(InputValue::Axis(0.7).vector2(), [0.7, 0.0]);
+    assert_eq!(InputValue::Axis(-1.0).vector2(), [-1.0, 0.0]);
 
-    assert_eq!(InputValue::Vector2([2.0, 3.0]).as_vec2(), [2.0, 3.0]);
-    assert_eq!(InputValue::Vector3([2.0, 3.0, 4.0]).as_vec2(), [2.0, 3.0]);
-    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).as_vec2(), [0.0, 0.0]);
+    assert_eq!(InputValue::Vector2([2.0, 3.0]).vector2(), [2.0, 3.0]);
+    assert_eq!(InputValue::Vector3([2.0, 3.0, 4.0]).vector2(), [2.0, 3.0]);
+    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).vector2(), [0.0, 0.0]);
 }
 
 #[test]
 fn custom_value_type_id_matches_xxh64_prefix_contract() {
     let expected = xxhash_rust::xxh64::xxh64(b"Acacia.InputValueType:HandJoint", 0);
     assert_eq!(custom_value_type_id("HandJoint"), expected);
-    assert_eq!(InputValueKind::Custom("HandJoint".to_string()).type_id(), expected);
+    assert_eq!(
+        crate::engine::input_value_kind_type_id(&InputValueKind::Custom("HandJoint".to_string())),
+        expected
+    );
 }
 
 #[test]
@@ -120,8 +123,8 @@ fn custom_schema_presence_actuates_zero_byte_payload() {
         actuation: CustomValueActuation::Presence,
     };
 
-    assert!(schema.value([]).as_bool());
-    assert!(!InputValue::custom(schema.type_id, schema.schema_hash, []).as_bool());
+    assert!(schema.value([]).button());
+    assert!(!InputValue::custom(schema.type_id, schema.schema_hash, []).button());
 }
 
 #[test]
@@ -143,8 +146,8 @@ fn custom_schema_field_actuation_uses_editor_declared_field() {
         },
     };
 
-    assert!(schema.value([1]).as_bool());
-    assert!(!schema.value([0]).as_bool());
+    assert!(schema.value([1]).button());
+    assert!(!schema.value([0]).button());
 }
 
 #[test]
@@ -167,10 +170,10 @@ fn custom_schema_threshold_actuation_uses_absolute_scalar_value() {
     };
 
     let below = schema.value(0.49f32.to_le_bytes());
-    assert!(!below.as_bool());
-    assert_eq!(below.as_f32(), 0.49);
-    assert!(schema.value(0.5f32.to_le_bytes()).as_bool());
-    assert!(schema.value((-0.75f32).to_le_bytes()).as_bool());
+    assert!(!below.button());
+    assert_eq!(below.axis(), 0.49);
+    assert!(schema.value(0.5f32.to_le_bytes()).button());
+    assert!(schema.value((-0.75f32).to_le_bytes()).button());
 }
 
 #[test]
@@ -201,8 +204,8 @@ fn custom_schema_threshold_actuation_uses_vector_magnitude() {
         at_threshold.extend_from_slice(&value.to_le_bytes());
     }
 
-    assert!(!schema.value(below).as_bool());
-    assert!(schema.value(at_threshold).as_bool());
+    assert!(!schema.value(below).button());
+    assert!(schema.value(at_threshold).button());
 }
 
 #[test]
@@ -233,8 +236,8 @@ fn custom_schema_threshold_actuation_uses_quaternion_angle() {
         half_turn.extend_from_slice(&value.to_le_bytes());
     }
 
-    assert!(!schema.value(identity).as_bool());
-    assert!(schema.value(half_turn).as_bool());
+    assert!(!schema.value(identity).button());
+    assert!(schema.value(half_turn).button());
 }
 
 #[test]
@@ -278,10 +281,10 @@ fn non_default_actuation_quaternion_angle_custom_payload_and_binding_kind() {
     };
     let on = bool_schema.value([1]);
     let off = bool_schema.value([0]);
-    assert!(on.as_bool());
-    assert_eq!(on.as_f32(), 1.0);
-    assert!(!off.as_bool());
-    assert_eq!(off.as_f32(), 0.0);
+    assert!(on.button());
+    assert_eq!(on.axis(), 1.0);
+    assert!(!off.button());
+    assert_eq!(off.axis(), 0.0);
 
     let vec3_schema = CustomValueSchema {
         name: "Vec3NonDef".to_string(),
@@ -301,8 +304,8 @@ fn non_default_actuation_quaternion_angle_custom_payload_and_binding_kind() {
     };
     let zero_v3: Vec<u8> = [0.0f32, 0.0, 0.0].into_iter().flat_map(f32::to_le_bytes).collect();
     let x_v3: Vec<u8> = [1.0f32, 0.0, 0.0].into_iter().flat_map(f32::to_le_bytes).collect();
-    assert!(!vec3_schema.value(zero_v3).as_bool());
-    assert!(vec3_schema.value(x_v3).as_bool());
+    assert!(!vec3_schema.value(zero_v3).button());
+    assert!(vec3_schema.value(x_v3).button());
 
     let quat_schema = CustomValueSchema {
         name: "QuatNonDef".to_string(),
@@ -321,19 +324,14 @@ fn non_default_actuation_quaternion_angle_custom_payload_and_binding_kind() {
         },
     };
     let z_turn: Vec<u8> = [0.0f32, 0.0, 1.0, 0.0].into_iter().flat_map(f32::to_le_bytes).collect();
-    assert!(quat_schema.value(z_turn).as_bool());
+    assert!(quat_schema.value(z_turn).button());
 
     let x_rot: Vec<u8> = [0.6f32, 0.0, 0.0, 0.8].into_iter().flat_map(f32::to_le_bytes).collect();
     let expected_angle = 2.0 * 0.8f32.acos();
-    assert!((quat_schema.value(x_rot).as_f32() - expected_angle).abs() < 1e-4);
+    assert!((quat_schema.value(x_rot).axis() - expected_angle).abs() < 1e-4);
 
-    assert!(InputValue::Quaternion([0.0, 0.0, 0.0, 0.0]).as_bool());
+    assert!(InputValue::Quaternion([0.0, 0.0, 0.0, 0.0]).button());
     let custom = InputValue::custom(11, 22, [1, 2, 3]);
     assert_eq!(custom.custom_payload(), Some((11, 22, &[1, 2, 3][..])));
     assert_eq!(InputValue::None.custom_payload(), None);
-
-    assert_eq!(InputControlBindingKind::None.ffi_kind(), 0);
-    assert_eq!(InputControlBindingKind::Button.ffi_kind(), 1);
-    assert_eq!(InputControlBindingKind::Axis.ffi_kind(), 2);
-    assert_eq!(InputControlBindingKind::Vector2.ffi_kind(), 3);
 }

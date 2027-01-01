@@ -132,7 +132,10 @@ public sealed class InputLocalUserTests : IDisposable
         Input.Input.RemoveUser(second);
         Assert.False(second.IsValid);
         Assert.Equal(Input.Input.PrimaryUser, Assert.Single(Input.Input.Users));
-        Assert.Throws<InvalidOperationException>(() => Input.Input.RemoveUser(Input.Input.PrimaryUser));
+        Assert.Equal(
+            InputUserError.PrimaryRemoval,
+            Assert.Throws<InputUserException>(() => Input.Input.RemoveUser(Input.Input.PrimaryUser)).Error
+        );
     }
 
     [Fact]

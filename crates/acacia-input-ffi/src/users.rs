@@ -13,7 +13,7 @@ use acacia_scripting_core::{FfiBool, StatusCode, report};
 
 #[cfg(feature = "input-maps")]
 fn user_error(error: InputUserError) -> StatusCode {
-    set_last_error(&error.to_string());
+    crate::errors::refuse(&error);
     match error {
         InputUserError::InvalidUser | InputUserError::DisconnectedDevice => StatusCode::InvalidHandle,
         InputUserError::IndicesExhausted => StatusCode::PoolFull,
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_input_add_user() -> i32 {
 pub extern "C" fn acacia_input_remove_user(user_index: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index), StatusCode::Unsupported, {
-            write_user(user_index, |input, user| {
+            write_user(user_index, InputUserError::InvalidUser, |input, user| {
                 input.remove_user(user).map_or_else(user_error, |()| StatusCode::Ok)
             })
             .unwrap_or_else(|status| status)
@@ -115,7 +115,7 @@ pub extern "C" fn acacia_input_remove_user(user_index: i32) -> StatusCode {
 pub extern "C" fn acacia_input_pair_device(user_index: i32, device_id: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, device_id), StatusCode::Unsupported, {
-            write_user(user_index, |input, user| {
+            write_user(user_index, InputUserError::InvalidUser, |input, user| {
                 input
                     .pair(user, InputDeviceId(device_id))
                     .map_or_else(user_error, |()| StatusCode::Ok)
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_input_pair_device(user_index: i32, device_id: u32) -> S
 pub extern "C" fn acacia_input_unpair_device(user_index: i32, device_id: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, device_id), StatusCode::Unsupported, {
-            write_user(user_index, |input, user| {
+            write_user(user_index, InputUserError::InvalidUser, |input, user| {
                 input
                     .unpair(user, InputDeviceId(device_id))
                     .map_or_else(user_error, |()| StatusCode::Ok)

@@ -1,36 +1,22 @@
 use super::*;
-
-#[test]
-fn window_id_descriptor_field_round_trips() {
-    use acacia_node::DescriptorField;
-
-    assert_eq!(WindowId::descriptor_field_type(), acacia_api_desc::FieldType::U64);
-    assert_eq!(WindowId::descriptor_default(), WindowId::PRIMARY);
-
-    let encoded = WindowId(7).encode_field();
-    assert_eq!(
-        WindowId::decode_field("UICanvas", "TargetWindow", &encoded).unwrap(),
-        WindowId(7)
-    );
-    assert!(WindowId::decode_field("UICanvas", "TargetWindow", &acacia_binary::Value::Integer(-1)).is_err());
-}
+use acacia_core::engine::window_id_from_raw;
 
 #[test]
 fn window_descriptor_default() {
     let desc = WindowDescriptor::default();
     assert_eq!(desc.title, "Acacia");
-    assert_eq!(desc.width, 1920);
-    assert_eq!(desc.height, 1080);
+    assert_eq!(desc.size, WindowSize::new(1920, 1080));
+    assert_eq!(desc.size.to_string(), "1920x1080");
     assert!(desc.resizable);
     assert!(!desc.transparent);
     assert!(desc.decorations);
     assert!(!desc.click_through);
     assert!(!desc.fit_primary_monitor);
     assert!(!desc.always_on_top);
-    assert_eq!(desc.fullscreen, WindowMode::Windowed);
+    assert_eq!(desc.mode, WindowMode::Windowed);
     assert_eq!(desc.present_mode, PresentMode::On);
     assert!(desc.cursor_visible);
-    assert_eq!(desc.cursor_grab, CursorLockMode::None);
+    assert_eq!(desc.cursor_lock_mode, CursorLockMode::None);
 }
 
 #[test]
@@ -59,18 +45,17 @@ fn window_state_default() {
 fn window_state_from_descriptor_copies_runtime_defaults() {
     let desc = WindowDescriptor {
         title: "Game".to_string(),
-        width: 1280,
-        height: 720,
+        size: WindowSize::new(1280, 720),
         resizable: false,
         transparent: true,
         decorations: false,
         click_through: true,
         fit_primary_monitor: true,
         always_on_top: true,
-        fullscreen: WindowMode::Borderless,
+        mode: WindowMode::Borderless,
         present_mode: PresentMode::Mailbox,
         cursor_visible: false,
-        cursor_grab: CursorLockMode::Locked,
+        cursor_lock_mode: CursorLockMode::Locked,
         theme: WindowTheme::Dark,
     };
 
@@ -99,7 +84,7 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
 fn set_theme_commands_target_primary_and_specified_window() {
     let mut commands = WindowCommands::default();
     commands.set_theme(WindowTheme::Dark);
-    commands.set_theme_for(WindowId(7), WindowTheme::Light);
+    commands.set_theme_for(window_id_from_raw(7), WindowTheme::Light);
     assert_eq!(
         commands.queue,
         vec![
@@ -108,7 +93,7 @@ fn set_theme_commands_target_primary_and_specified_window() {
                 theme: WindowTheme::Dark,
             },
             WindowCommand::SetTheme {
-                id: WindowId(7),
+                id: window_id_from_raw(7),
                 theme: WindowTheme::Light,
             },
         ]
@@ -129,8 +114,7 @@ fn windows_create_allocates_non_primary_ids() {
     let mut windows = Windows::default();
     let descriptor = WindowDescriptor {
         title: "Tool".to_string(),
-        width: 640,
-        height: 480,
+        size: WindowSize::new(640, 480),
         ..WindowDescriptor::default()
     };
 
@@ -147,8 +131,7 @@ fn windows_remove_drops_secondary_but_keeps_primary() {
     let mut windows = Windows::default();
     let descriptor = WindowDescriptor {
         title: "Tool".to_string(),
-        width: 640,
-        height: 480,
+        size: WindowSize::new(640, 480),
         ..WindowDescriptor::default()
     };
     let id = windows.create(&descriptor);
@@ -160,6 +143,36 @@ fn windows_remove_drops_secondary_but_keeps_primary() {
     assert_eq!(windows.len(), 1);
     assert!(windows.remove(PRIMARY_WINDOW_ID).is_none());
     assert!(windows.contains(PRIMARY_WINDOW_ID));
+}
+
+#[test]
+fn the_id_of_a_closed_window_never_names_another() {
+    let mut windows = Windows::default();
+    let descriptor = WindowDescriptor::default();
+    let first = windows.create(&descriptor);
+    let second = windows.create(&descriptor);
+
+    windows.remove(second);
+    let third = windows.create(&descriptor);
+    windows.remove(first);
+    windows.remove(third);
+    let fourth = windows.create(&descriptor);
+
+    let ids = [PRIMARY_WINDOW_ID, first, second, third, fourth];
+    assert!(ids.is_sorted_by(|a, b| a < b), "{ids:?}");
+    assert_eq!(windows.get(second).map(|state| state.id), None);
+}
+
+#[test]
+fn a_created_window_takes_an_id_past_one_a_host_listed() {
+    let mut windows = Windows::default();
+    let listed = window_id_from_raw(7);
+    windows.insert(WindowState {
+        id: listed,
+        ..WindowState::default()
+    });
+
+    assert!(windows.create(&WindowDescriptor::default()) > listed);
 }
 
 #[test]
@@ -196,7 +209,7 @@ fn window_commands_queue() {
 
 #[test]
 fn targeted_window_commands_preserve_id() {
-    let id = WindowId(42);
+    let id = window_id_from_raw(42);
     let mut cmds = WindowCommands::default();
 
     cmds.set_title_for(id, "Inspector");
@@ -241,18 +254,18 @@ fn window_commands_default_empty() {
 fn window_events_queue_preserves_window_ids() {
     let mut events = WindowEvents::default();
     events.push(
-        WindowId(7),
+        window_id_from_raw(7),
         WindowEventKind::Resized {
             width: 800,
             height: 600,
         },
     );
-    events.push(WindowId(2), WindowEventKind::Focused(false));
+    events.push(window_id_from_raw(2), WindowEventKind::Focused(false));
 
     let drained: Vec<_> = events.drain().collect();
 
     assert_eq!(drained.len(), 2);
-    assert_eq!(drained[0].id, WindowId(7));
+    assert_eq!(drained[0].id, window_id_from_raw(7));
     assert_eq!(
         drained[0].kind,
         WindowEventKind::Resized {
@@ -260,7 +273,7 @@ fn window_events_queue_preserves_window_ids() {
             height: 600
         }
     );
-    assert_eq!(drained[1].id, WindowId(2));
+    assert_eq!(drained[1].id, window_id_from_raw(2));
     assert_eq!(drained[1].kind, WindowEventKind::Focused(false));
     assert!(events.queue.is_empty());
 }
@@ -280,7 +293,7 @@ fn a_window_starts_with_the_platform_cursor() {
 /// primary one's.
 #[test]
 fn a_cursor_shape_is_asked_of_one_window() {
-    let id = WindowId(7);
+    let id = window_id_from_raw(7);
     let mut cmds = WindowCommands::default();
 
     cmds.set_cursor_icon(CursorIcon::Text);
@@ -304,7 +317,7 @@ fn a_cursor_shape_is_asked_of_one_window() {
 #[test]
 fn only_window_zero_is_primary() {
     assert!(PRIMARY_WINDOW_ID.is_primary());
-    assert!(!WindowId(7).is_primary());
+    assert!(!window_id_from_raw(7).is_primary());
 }
 
 /// The primary state is copied in under the primary id, whatever id the copy
@@ -313,7 +326,7 @@ fn only_window_zero_is_primary() {
 fn syncing_the_primary_state_replaces_the_primary_window() {
     let mut windows = Windows::default();
     let state = WindowState {
-        id: WindowId(9),
+        id: window_id_from_raw(9),
         title: "Synced".to_string(),
         width: 640,
         ..WindowState::default()
@@ -326,12 +339,12 @@ fn syncing_the_primary_state_replaces_the_primary_window() {
     assert_eq!(primary.title, "Synced");
     assert_eq!(primary.width, 640);
     assert_eq!(windows.len(), 1);
-    assert!(!windows.contains(WindowId(9)));
+    assert!(!windows.contains(window_id_from_raw(9)));
 }
 
 #[test]
 fn a_cursor_grab_is_asked_of_one_window() {
-    let id = WindowId(3);
+    let id = window_id_from_raw(3);
     let mut cmds = WindowCommands::default();
 
     cmds.set_cursor_grab(CursorLockMode::Locked);

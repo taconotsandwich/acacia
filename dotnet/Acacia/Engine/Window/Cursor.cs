@@ -29,15 +29,16 @@ public static class Cursor
     /// Auto lets the platform draw the cursor. ForceSoftware is unsupported, because the engine draws no cursor of its
     /// own.
     /// </param>
-    /// <exception cref="PlatformNotSupportedException">
-    /// <paramref name="mode"/> is <see cref="CursorMode.ForceSoftware"/>, the platform's pointer does not support
-    /// custom cursor images, or the game does not include the <c>acacia-rendering</c> package.
+    /// <exception cref="WindowException">
+    /// <paramref name="mode"/> is <see cref="CursorMode.ForceSoftware"/>, <paramref name="hotspot"/> is not finite,
+    /// <paramref name="texture"/> is a render texture, the platform's pointer does not support custom cursor images,
+    /// or the game does not include the <c>acacia-rendering</c> package.
     /// </exception>
     public static unsafe void SetCursor(TextureRef texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
     {
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         FfiTextureRef ffi = texture.ToFfi();
-        NativeErrors.ThrowIfFailed(
+        WindowException.ThrowIfFailed(
             NativeMethods.acacia_cursor_set((nint)(&ffi), hotspot.X, hotspot.Y, (byte)mode),
             "Failed to set cursor image"
         );
@@ -53,13 +54,13 @@ public static class Cursor
     /// <see cref="CursorIcon.Hidden"/> shows no cursor, also after <see cref="Window.CursorVisible"/> is set to true:
     /// that property reads false until another shape takes the place of this one.
     /// </param>
-    /// <exception cref="PlatformNotSupportedException">
+    /// <exception cref="WindowException">
     /// The platform's pointer cannot take the shape; the request before it stands. No platform refuses
     /// <see cref="CursorIcon.Default"/>.
     /// </exception>
     public static void SetIcon(CursorIcon icon)
     {
         EnumGuards.ThrowIfUndefined(icon, nameof(icon));
-        NativeErrors.ThrowIfFailed(NativeMethods.acacia_cursor_set_icon((byte)icon), "Failed to set cursor icon");
+        WindowException.ThrowIfFailed(NativeMethods.acacia_cursor_set_icon((byte)icon), "Failed to set cursor icon");
     }
 }

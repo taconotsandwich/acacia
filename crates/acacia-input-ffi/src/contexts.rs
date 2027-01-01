@@ -3,7 +3,9 @@ use super::user_access::{read_user, write_user};
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::utf8;
 #[cfg(feature = "input-maps")]
-use acacia_input::{InputBlocking, InputContextDescriptor};
+use acacia_input::engine::input_context_id;
+#[cfg(feature = "input-maps")]
+use acacia_input::{InputBlocking, InputContextDescriptor, InputContextError};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "input-maps")]
@@ -53,7 +55,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
                     }
                 };
                 if map.is_empty() {
-                    set_last_error("input context requires one map");
+                    crate::errors::refuse(&InputContextError::InvalidMap);
                     return u32::MAX;
                 }
                 let blocking = match blocking {
@@ -65,7 +67,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
                         return u32::MAX;
                     }
                 };
-                write_user(user_index, |input, user| {
+                write_user(user_index, InputContextError::UnknownUser, |input, user| {
                     let state = input.user_mut(user).expect("user was validated");
                     let descriptor = InputContextDescriptor {
                         name: name.to_string(),
@@ -74,9 +76,9 @@ pub unsafe extern "C" fn acacia_input_push_context(
                         blocking,
                     };
                     match state.context_stack.push_for_session(descriptor, session) {
-                        Ok(context) => context.id,
+                        Ok(context) => input_context_id(&context),
                         Err(error) => {
-                            set_last_error(&error.to_string());
+                            crate::errors::refuse(&error);
                             u32::MAX
                         }
                     }
@@ -92,7 +94,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
 pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, context_id), StatusCode::Unsupported, {
-            write_user(user_index, |input, user| {
+            write_user(user_index, InputContextError::UnknownUser, |input, user| {
                 match input
                     .user_mut(user)
                     .expect("user was validated")
@@ -120,7 +122,9 @@ pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u3
         crate::with_input_maps!((user_index, context_id), FfiBool::FALSE, {
             FfiBool::from(
                 read_user(user_index, |_, user| {
-                    user.context_stack.iter().any(|context| context.id == context_id)
+                    user.context_stack
+                        .iter()
+                        .any(|context| input_context_id(context) == context_id)
                 })
                 .unwrap_or(false),
             )

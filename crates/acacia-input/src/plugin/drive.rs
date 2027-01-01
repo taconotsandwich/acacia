@@ -85,7 +85,7 @@ impl InputState {
                 &RawInputEvent {
                     device_id: device,
                     control,
-                    value: InputValue::Bool(false),
+                    value: InputValue::Button(false),
                 },
                 &self.interner,
             );
@@ -103,7 +103,7 @@ impl InputState {
                     &RawInputEvent {
                         device_id: device,
                         control,
-                        value: InputValue::Bool(true),
+                        value: InputValue::Button(true),
                     },
                     &self.interner,
                 );

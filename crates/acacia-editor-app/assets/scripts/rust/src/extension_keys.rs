@@ -2,12 +2,12 @@
 //! in the editor, or, given a window, only while that window has focus: the
 //! panel that keyboard focus or a pointer press last moved into.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_editor::dock::controller::DockLeaf;
 use acacia_editor_host::{managed_editor::presentation::ShortcutEntry, session_thread::SessionHandle};
 use acacia_script_rs::script::ScriptCtx;
 use acacia_ui_mount::engine::element_focus_within;
-use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows};
+use acacia_window::{WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows};
 
 use crate::{
     EditorShell,
@@ -117,7 +117,7 @@ impl EditorShell {
                 return None;
             }
             let dock = cx.resource::<EditorDock>()?;
-            let frame = dock.frames.get(&window.0)?;
+            let frame = dock.frames.get(&window.value())?;
             let doc = cx.ui_document(cx.entity());
             let control = doc.active_element().map(|el| el.entity());
             let panel = self.dock.focused_panel(&doc, frame).or_else(|| {
@@ -138,7 +138,7 @@ impl EditorShell {
                 focus.panel = panel.map(str::to_owned);
                 focus.press = None;
             }
-            let origin = dock.bounds.get(&window.0)?;
+            let origin = dock.bounds.get(&window.value())?;
             let scale = cx
                 .resource::<Windows>()
                 .and_then(|windows| windows.get(window).map(|state| state.scale_factor as f32))
@@ -184,7 +184,7 @@ impl EditorShell {
             .unwrap_or_default();
         let focused = cx.resource::<EditorDock>().and_then(|dock| {
             dock.frames
-                .get(&window.0)
+                .get(&window.value())
                 .and_then(|frame| self.panel_focus.panel(frame))
                 .map(str::to_owned)
         });

@@ -1,7 +1,7 @@
 //! Queue of native Edit menu commands addressed to focused UI text fields.
 
+use acacia_core::WindowId;
 use acacia_ecs::Resource;
-use acacia_window::WindowId;
 
 /// A text editing command addressed to a window's focused text field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

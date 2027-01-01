@@ -351,12 +351,12 @@ values = [1.0]
             canvas: entity,
             frame: 1,
             sequence: 1,
-            window: 1,
+            window: acacia_core::engine::window_id_from_raw(1),
             target: entity,
             current_target: entity,
             dispatch_phase: UIDispatchPhase::Target,
             key,
-            modifiers: UIActionModifiers::EMPTY,
+            modifiers: UIActionModifiers::NONE,
             authored_id: id.to_owned(),
             collection_view: None,
             collection_key: None,
@@ -385,7 +385,7 @@ values = [1.0]
             pointer: UIPointerId::new(1),
             pointer_type: UIPointerType::Mouse,
             button: UIPointerButton::Primary,
-            buttons: UIPointerButtons::EMPTY,
+            buttons: UIPointerButtons::NONE,
             window_x: 0.0,
             window_y: 0.0,
             delta_x: 0.0,
@@ -414,7 +414,7 @@ values = [1.0]
         for (event_id, phase, [x, y], buttons) in [
             (UIEventId::Press, UIEventPhase::Start, from, UIPointerButtons::PRIMARY),
             (UIEventId::Hover, UIEventPhase::Update, to, UIPointerButtons::PRIMARY),
-            (UIEventId::Press, UIEventPhase::End, to, UIPointerButtons::EMPTY),
+            (UIEventId::Press, UIEventPhase::End, to, UIPointerButtons::NONE),
         ] {
             let facts = UIPointerFacts {
                 pointer: UIPointerId::new(1),

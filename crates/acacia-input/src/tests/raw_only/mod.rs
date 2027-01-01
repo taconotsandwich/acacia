@@ -59,7 +59,7 @@ fn key_event(path: &str, down: bool) -> QueuedInputEvent {
     QueuedInputEvent {
         device_id: InputDeviceId(1),
         control_path: path.to_owned().into(),
-        value: InputValue::Bool(down),
+        value: InputValue::Button(down),
     }
 }
 
@@ -78,11 +78,11 @@ fn poll_tick_carries_a_provider_event_into_raw_state() {
     assert!(input.raw_state.keyboard.is_held(space));
     assert_eq!(
         input.device_control_value(InputDeviceId(1), space),
-        InputValue::Bool(true)
+        InputValue::Button(true)
     );
     assert_eq!(
         crate::raw_control::resolve_control_value("Keyboard/Space", &input.raw_state, &input.interner),
-        InputValue::Bool(true)
+        InputValue::Button(true)
     );
 }
 
@@ -199,8 +199,8 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
     });
     let mut provider = MockProvider::with_devices(devices);
     for (path, value) in [
-        ("Keyboard/Space", InputValue::Bool(true)),
-        ("Mouse/LeftButton", InputValue::Bool(true)),
+        ("Keyboard/Space", InputValue::Button(true)),
+        ("Mouse/LeftButton", InputValue::Button(true)),
         ("TouchScreen/Finger0/Position", InputValue::Vector2([120.0, 240.0])),
         ("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)),
     ] {

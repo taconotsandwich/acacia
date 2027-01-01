@@ -3,11 +3,11 @@
 //! game, as a built game's window does, with the platform's candidates
 //! where the game composes over the frame.
 
-use acacia_core::Rect;
+use acacia_core::{Rect, WindowId};
 use acacia_editor::play::PlayTextInput;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_mount::dom::Document;
-use acacia_window::{TextInputClaim, WindowId, Windows};
+use acacia_window::{TextInputClaim, Windows};
 
 use super::{View, Viewport};
 use crate::follow_up::FollowUp;
@@ -46,7 +46,7 @@ impl Viewport {
     ) -> Option<(WindowId, TextInputClaim)> {
         let focus = self.focus.as_ref().filter(|focus| focus.view == View::Game)?;
         let text = text.filter(|text| text.enabled)?;
-        let window = WindowId(focus.window);
+        let window = acacia_core::engine::window_id_from_raw(focus.window);
         // The frame element is laid out over the drawn frame, in the
         // window's logical pixels; the platform places candidates in its
         // physical ones.

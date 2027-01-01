@@ -1,15 +1,18 @@
 namespace Acacia.Engine.Window;
 
-/// <summary>Stable runtime id for a native window.</summary>
+/// <summary>
+/// Names one of the game's windows for as long as the game runs. The engine never gives the id of a closed window to
+/// another one, and a script cannot make one from a number. <c>default</c> is the primary window.
+/// </summary>
 public readonly struct WindowId : IEquatable<WindowId>
 {
     /// <summary>The primary runtime window id.</summary>
     public static WindowId Primary { get; } = new(0);
 
-    /// <summary>Raw native window id value.</summary>
+    /// <summary>The id as a number, to log or to show.</summary>
     public ulong Value { get; }
 
-    public WindowId(ulong value)
+    internal WindowId(ulong value)
     {
         Value = value;
     }

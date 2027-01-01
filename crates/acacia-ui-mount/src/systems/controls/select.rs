@@ -17,7 +17,7 @@ pub struct SelectInteraction {
     pub typed_at: f64,
     /// The OS picker this select has up, as the window and the context
     /// request it was opened with, until its answer is applied.
-    pub native_menu: Option<(acacia_window::WindowId, acacia_window::WindowContextMenuId)>,
+    pub native_menu: Option<(acacia_core::WindowId, acacia_window::WindowContextMenuId)>,
 }
 
 pub fn is_select(view: UITreeView<'_, '_>, node: Entity) -> bool {

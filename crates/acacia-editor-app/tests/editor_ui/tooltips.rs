@@ -122,7 +122,7 @@ fn a_tab_hint_closes_when_the_pointer_leaves_the_window() {
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
         kind: acacia_window::WindowEventKind::PointerLeft {
-            pointer: acacia_window::PointerId::MOUSE,
+            pointer: acacia_input::PointerId::MOUSE,
             ends_press: false,
         },
     });

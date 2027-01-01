@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use acacia_app::{App, FrameExecution};
+use acacia_core::WindowId;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_ui::dock::EditorDock;
-use acacia_window::{WindowCommands, WindowId, Windows};
+use acacia_window::{WindowCommands, Windows};
 
 use crate::test_driver as driver;
 
@@ -152,7 +153,7 @@ impl TearoffWorkload {
             .world
             .resource_mut::<EditorDock>()
             .frames
-            .insert(window.0, frame);
+            .insert(window.value(), frame);
     }
 
     pub fn finish(mut self) -> Result<(), TearoffWorkloadError> {

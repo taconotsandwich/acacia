@@ -246,7 +246,7 @@ fn requests_for_outputs_no_backend_drives_pass_through_the_input_state_without_f
     input.set_provider(Box::new(provider));
     let user = input.primary_user();
     input.pair(user, pad).unwrap();
-    let half = std::time::Duration::from_millis(500);
+    let half = 0.5;
     let effect = InputTriggerEffect::Resistance {
         start: 0.25,
         strength: 1.0,
@@ -318,7 +318,7 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
     {
         let mut controls = ControlPathInterner::new();
         let events = [
-            ("Gamepad/South", InputValue::Bool(true)),
+            ("Gamepad/South", InputValue::Button(true)),
             ("Gamepad/LeftStickX", InputValue::Axis(0.5)),
             ("Gamepad/DpadX", InputValue::Axis(1.0)),
         ]

@@ -26,7 +26,7 @@ pub(super) fn validate_raw_event_finite(
 
 fn is_finite(value: &InputValue) -> bool {
     match value {
-        InputValue::None | InputValue::Bool(_) => true,
+        InputValue::None | InputValue::Button(_) => true,
         InputValue::Axis(value) => value.is_finite(),
         InputValue::Vector2(value) => value.iter().all(|v| v.is_finite()),
         InputValue::Vector3(value) => value.iter().all(|v| v.is_finite()),
@@ -160,7 +160,7 @@ pub(super) fn validate_custom_value(
 pub(super) fn action_value_type(action_maps: &ActionMapSet, value: &InputValue) -> InputValueKind {
     match value {
         InputValue::None => InputValueKind::None,
-        InputValue::Bool(_) => InputValueKind::Button,
+        InputValue::Button(_) => InputValueKind::Button,
         InputValue::Axis(_) => InputValueKind::Axis,
         InputValue::Vector2(_) => InputValueKind::Vector2,
         InputValue::Vector3(_) => InputValueKind::Vector3,
@@ -183,7 +183,7 @@ pub(super) fn normalize_frame_input(action_maps: &ActionMapSet, frame_input: &mu
     for state in frame_input.actions.iter_mut().chain(&mut frame_input.actuated) {
         state.value = action_maps.normalize_action_value(std::mem::take(&mut state.value));
     }
-    frame_input.actuated.retain(|state| state.value.as_bool());
+    frame_input.actuated.retain(|state| state.value.button());
 }
 
 #[cfg(feature = "action-maps")]
@@ -205,5 +205,5 @@ pub(super) fn filter_valid_frame_input(action_maps: &ActionMapSet, frame_input: 
             }
         });
     }
-    frame_input.actuated.retain(|state| state.value.as_bool());
+    frame_input.actuated.retain(|state| state.value.button());
 }

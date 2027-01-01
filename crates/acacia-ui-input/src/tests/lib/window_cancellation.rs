@@ -6,14 +6,15 @@ use acacia_ui_mount::UIActionQueueExt;
 // is outside the window as well ends there, cancelled over nothing.
 
 use super::*;
+use acacia_input_core::PointerId;
 use acacia_ui_style::PseudoState;
-use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames};
+use acacia_window::{PointerButton, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames};
 
 fn begin(world: &mut World) {
     world.resource_mut::<WindowInputFrames>().begin_frame();
 }
 
-fn report(world: &mut World, window: acacia_window::WindowId, kind: WindowEventKind) {
+fn report(world: &mut World, window: acacia_core::WindowId, kind: WindowEventKind) {
     world
         .resource_mut::<WindowInputFrames>()
         .ingest(&WindowEvent { id: window, kind });
@@ -27,7 +28,7 @@ fn pointer_id(kind: PointerKind) -> PointerId {
     }
 }
 
-fn pointer(world: &mut World, window: acacia_window::WindowId, kind: PointerKind, pressed: bool) {
+fn pointer(world: &mut World, window: acacia_core::WindowId, kind: PointerKind, pressed: bool) {
     let pointer = pointer_id(kind);
     report(
         world,
@@ -70,7 +71,7 @@ fn button_doc() -> String {
     )
 }
 
-fn bound(world: &World, window: acacia_window::WindowId) -> usize {
+fn bound(world: &World, window: acacia_core::WindowId) -> usize {
     world.resource::<crate::UIPointerCapture>().bound_on(window).count()
 }
 

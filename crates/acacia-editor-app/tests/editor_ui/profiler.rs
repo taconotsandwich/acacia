@@ -471,9 +471,9 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
             document,
             canvas,
             gpu_toggle,
-            0,
+            acacia_core::WindowId::PRIMARY,
             acacia_ui_api::UIEventKey::change(acacia_ui_api::UIPropertyId::VALUE),
-            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionModifiers::NONE,
             acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
                 acacia_ui_api::UIValue::Boolean(true),
             )),

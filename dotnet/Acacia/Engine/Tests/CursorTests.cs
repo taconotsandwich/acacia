@@ -60,7 +60,8 @@ public sealed class CursorTests
                 if (icon == CursorIcon.Default)
                     continue;
                 string lacking = icon == CursorIcon.Hidden ? "Visibility(false)" : "Icon { default: false }";
-                var error = Assert.Throws<PlatformNotSupportedException>(() => Cursor.SetIcon(icon));
+                var error = Assert.Throws<WindowException>(() => Cursor.SetIcon(icon));
+                Assert.Equal(WindowError.UnsupportedPointer, error.Error);
                 Assert.Contains(lacking, error.Message, StringComparison.Ordinal);
             }
         }
@@ -93,6 +94,7 @@ public sealed class CursorTests
                 "acacia_input_test_world_install",
                 "acacia_input_test_world_uninstall",
                 "acacia_cursor_set",
+                "acacia_window_last_error",
                 "acacia_error_get_last",
                 "acacia_error_clear"
             )
@@ -106,42 +108,47 @@ public sealed class CursorTests
             Cursor.SetCursor(TextureRef.Empty, Vector2.Zero);
             Cursor.SetCursor((RuntimeTexture?)null, Vector2.Zero);
 
-            var nanError = Assert.Throws<InvalidOperationException>(() =>
+            var nanError = Assert.Throws<WindowException>(() =>
                 Cursor.SetCursor(TextureRef.Empty, new Vector2(float.NaN, 0f))
             );
             Assert.Contains("finite", nanError.Message, StringComparison.Ordinal);
+            Assert.Equal(WindowError.NonFiniteHotspot, nanError.Error);
 
-            var infError = Assert.Throws<InvalidOperationException>(() =>
+            var infError = Assert.Throws<WindowException>(() =>
                 Cursor.SetCursor(TextureRef.Empty, new Vector2(0f, float.PositiveInfinity))
             );
             Assert.Contains("finite", infError.Message, StringComparison.Ordinal);
+            Assert.Equal(WindowError.NonFiniteHotspot, infError.Error);
 
-            var softwareError = Assert.Throws<PlatformNotSupportedException>(() =>
+            var softwareError = Assert.Throws<WindowException>(() =>
                 Cursor.SetCursor(TextureRef.Empty, Vector2.Zero, CursorMode.ForceSoftware)
             );
             Assert.Contains("software", softwareError.Message, StringComparison.Ordinal);
+            Assert.Equal(WindowError.UnsupportedSoftwareCursor, softwareError.Error);
 
             using var renderTexture = RuntimeRenderTexture.WrapBorrowed(1);
-            var renderError = Assert.Throws<InvalidOperationException>(() =>
-                Cursor.SetCursor(renderTexture, Vector2.Zero)
-            );
+            var renderError = Assert.Throws<WindowException>(() => Cursor.SetCursor(renderTexture, Vector2.Zero));
             Assert.Contains("CPU pixels", renderError.Message, StringComparison.Ordinal);
+            Assert.Equal(WindowError.NoCpuPixels, renderError.Error);
 
-            var renderAssetError = Assert.Throws<InvalidOperationException>(() =>
+            var renderAssetError = Assert.Throws<WindowException>(() =>
                 Cursor.SetCursor(AssetRef<RenderTextureAsset>.From(SampleTextureId), Vector2.Zero)
             );
             Assert.Contains("CPU pixels", renderAssetError.Message, StringComparison.Ordinal);
+            Assert.Equal(WindowError.NoCpuPixels, renderAssetError.Error);
 
             using var runtimeTexture = RuntimeTexture.WrapBorrowed(1);
-            var runtimeUnsupported = Assert.Throws<PlatformNotSupportedException>(() =>
+            var runtimeUnsupported = Assert.Throws<WindowException>(() =>
                 Cursor.SetCursor(runtimeTexture, Vector2.Zero)
             );
             Assert.Contains("custom cursor", runtimeUnsupported.Message, StringComparison.Ordinal);
+            Assert.Equal(WindowError.UnsupportedPointer, runtimeUnsupported.Error);
 
-            var assetUnsupported = Assert.Throws<PlatformNotSupportedException>(() =>
+            var assetUnsupported = Assert.Throws<WindowException>(() =>
                 Cursor.SetCursor(AssetRef<TextureAsset>.From(SampleTextureId), Vector2.Zero)
             );
             Assert.Contains("custom cursor", assetUnsupported.Message, StringComparison.Ordinal);
+            Assert.Equal(WindowError.UnsupportedPointer, assetUnsupported.Error);
         }
         finally
         {

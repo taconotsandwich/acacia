@@ -14,21 +14,22 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_core::Task;
+use acacia_core::{Task, WindowId};
 use acacia_ecs::Resource;
+use acacia_input_core::PointerId;
 
 use crate::clipboard::task::WindowClipboardPromise;
 use crate::clipboard::{
     WindowClipboardExchange, WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult,
 };
 use crate::text::{WindowComposition, WindowTextEvent, WindowTextInput};
-use crate::{PointerButton, WindowCommand, WindowCommands, WindowError, WindowEvent, WindowEventKind, WindowId};
+use crate::{PointerButton, WindowCommand, WindowCommands, WindowError, WindowEvent, WindowEventKind};
 
 mod pointer;
 
 pub use pointer::{
-    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowDoubleClickConfig, WindowPointer,
-    WindowPointerRay, WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
+    PointerButtons, PointerKind, WindowButtonTransition, WindowDoubleClickConfig, WindowPointer, WindowPointerRay,
+    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 
 /// One key edge reported inside the frame, in arrival order.
@@ -172,6 +173,12 @@ impl WindowInputFrame {
     pub fn wheel_travel(&self, scale_factor: f32) -> [f32; 2] {
         self.pointer(PointerId::MOUSE)
             .map_or([0.0, 0.0], |pointer| pointer.wheel_travel(scale_factor))
+    }
+
+    /// How far the mouse itself moved this frame, as it was reported. See
+    /// [`WindowPointer::motion`].
+    pub fn motion(&self) -> [f32; 2] {
+        self.pointer(PointerId::MOUSE).map_or([0.0, 0.0], WindowPointer::motion)
     }
 
     /// Key edges reported inside this frame, in arrival order.
@@ -820,7 +827,7 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
     let out_windows: Vec<WindowFeedFrame> = frames
         .iter()
         .map(|(window_id, frame)| WindowFeedFrame {
-            window: window_id.0,
+            window: window_id.value(),
             scale_factor: scale_of(window_id),
             focused: frame.focused(),
             focus_lost: frame.focus_lost(),

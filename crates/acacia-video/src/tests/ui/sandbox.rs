@@ -19,10 +19,8 @@ fn refusal(world: &World) -> Option<String> {
         .resource::<VideoState>()
         .events
         .iter()
-        .find_map(|event| match &event.kind {
-            VideoEventKind::Error(error) => Some(error.message().to_string()),
-            _ => None,
-        })
+        .find_map(|event| event.error.as_ref())
+        .map(|error| error.message().to_string())
 }
 
 /// A default world reads no file, however ordinary the file is: the fallback

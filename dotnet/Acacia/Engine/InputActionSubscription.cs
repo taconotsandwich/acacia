@@ -31,7 +31,7 @@ internal sealed class InputActionSubscription<T> : InputActionSubscription
             payloadLength == 0
                 ? ReadOnlySpan<byte>.Empty
                 : new ReadOnlySpan<byte>(payloadBuffer, payloadOffset, payloadLength);
-        var context = new InputActionContext<T>(_action, new InputActionContext(_action.Untyped, evt, payload));
+        var context = new InputActionContext<T>(_action, new InputActionContext(evt, payload));
         _handler(in context);
     }
 }

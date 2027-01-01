@@ -260,7 +260,7 @@ fn a_window_moves_to_a_listed_monitor_and_holds_a_listed_video_mode() {
     let mut world = setup_world();
     report_monitors(&mut world, desk());
     enter_world(&mut world, |scope| {
-        let id = PRIMARY_WINDOW_ID.0;
+        let id = PRIMARY_WINDOW_ID.value();
         assert_eq!(window_monitor(id).as_deref(), Ok(""));
         assert_eq!(window_video_mode(id), (0, (7, 7, 7)));
 
@@ -302,7 +302,7 @@ fn a_window_refuses_what_the_monitors_do_not_list() {
     let mut world = setup_world();
     report_monitors(&mut world, desk());
     enter_world(&mut world, |scope| {
-        let id = PRIMARY_WINDOW_ID.0;
+        let id = PRIMARY_WINDOW_ID.value();
 
         assert_eq!(set_monitor(id, "DP-3"), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "no monitor is named \"DP-3\"");
@@ -374,7 +374,7 @@ fn a_platform_that_keeps_its_monitors_to_itself_answers_unsupported() {
     let mut world = setup_world();
     report_monitors(&mut world, compositor_owned());
     enter_world(&mut world, |scope| {
-        let id = PRIMARY_WINDOW_ID.0;
+        let id = PRIMARY_WINDOW_ID.value();
         let mut info = BLANK;
         assert_eq!(acacia_window_monitors_get(0, Out::from(&mut info)), StatusCode::Ok);
         assert_eq!((info.has_position, info.video_mode_count, info.is_primary), (0, 0, 0));
@@ -407,7 +407,7 @@ fn a_platform_that_keeps_its_monitors_to_itself_answers_unsupported() {
 fn a_choice_made_before_the_backend_reports_is_queued_for_it() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
-        let id = PRIMARY_WINDOW_ID.0;
+        let id = PRIMARY_WINDOW_ID.value();
         assert_eq!(set_monitor(id, "DP-9"), StatusCode::Ok);
         assert_eq!(
             acacia_window_set_video_mode_by_id(id, 3840, 2160, 120_000),
@@ -419,7 +419,7 @@ fn a_choice_made_before_the_backend_reports_is_queued_for_it() {
     })
     .expect("no world is bound");
     assert_eq!(
-        acacia_window_set_video_mode_by_id(PRIMARY_WINDOW_ID.0, 0, 0, 60_000),
+        acacia_window_set_video_mode_by_id(PRIMARY_WINDOW_ID.value(), 0, 0, 60_000),
         StatusCode::InvalidArgument
     );
 }

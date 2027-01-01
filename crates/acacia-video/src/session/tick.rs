@@ -116,7 +116,7 @@ impl PlaybackSession {
                 let message = format!("load video asset '{}' failed: {detail}", self.src);
                 self.fail(VideoPlaybackError::source(message), audio)
             }
-            VideoReadiness::Loading => {
+            VideoReadiness::NoSource | VideoReadiness::Loading => {
                 // The decoder holds a clip that is being replaced under it.
                 self.stream = None;
                 self.stop_audio(audio);
@@ -312,8 +312,8 @@ impl PlaybackSession {
         self.stream = None;
         self.stop_audio(audio);
         self.frame_presented = false;
-        self.last_error = Some(error.clone());
-        SessionUpdate::of(vec![VideoEventKind::Error(error)], VideoReadiness::Failed)
+        self.last_error = Some(error);
+        SessionUpdate::of(vec![VideoEventKind::Error], VideoReadiness::Failed)
     }
 
     /// Move the clock and tell the decoder to fetch that position's frame.

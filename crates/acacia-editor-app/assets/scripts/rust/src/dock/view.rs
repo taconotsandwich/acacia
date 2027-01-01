@@ -99,8 +99,8 @@ impl DockView {
                 self.pointer_terminal = transition == Event::Release;
                 if transition == Event::Press {
                     self.cancel(dock);
-                    self.capture = Some((event.target(), event.window()));
-                } else if self.capture != Some((event.target(), event.window())) {
+                    self.capture = Some((event.target(), event.window().value()));
+                } else if self.capture != Some((event.target(), event.window().value())) {
                     return true;
                 }
                 if transition == Event::Release {
@@ -143,7 +143,7 @@ impl DockView {
                 else {
                     return false;
                 };
-                let origin = dock.bounds.get(&event.window()).copied().unwrap_or_default();
+                let origin = dock.bounds.get(&event.window().value()).copied().unwrap_or_default();
                 let cursor = if vertical {
                     pointer.client_x - origin[0]
                 } else {
@@ -152,7 +152,7 @@ impl DockView {
                 match event.event_type() {
                     "pointerdown" if pointer.button == acacia_ui_api::UIPointerButton::Primary => {
                         self.cancel(dock);
-                        self.capture = Some((event.target(), event.window()));
+                        self.capture = Some((event.target(), event.window().value()));
                         self.splitter = Some(vertical);
                         Some(DockAction::BeginSplitterDrag {
                             index: index.unwrap(),
@@ -160,13 +160,14 @@ impl DockView {
                         })
                     }
                     "pointermove"
-                        if self.splitter.is_some() && self.capture == Some((event.target(), event.window())) =>
+                        if self.splitter.is_some()
+                            && self.capture == Some((event.target(), event.window().value())) =>
                     {
                         Some(DockAction::MoveSplitterDrag(cursor))
                     }
                     "pointerup"
                         if pointer.button == acacia_ui_api::UIPointerButton::Primary
-                            && self.capture == Some((event.target(), event.window()))
+                            && self.capture == Some((event.target(), event.window().value()))
                             && self.splitter.take().is_some() =>
                     {
                         self.capture = None;
@@ -179,7 +180,7 @@ impl DockView {
         };
         if let Some(action) = action {
             dock.requests.push(DockRequest {
-                window: event.window(),
+                window: event.window().value(),
                 action,
             });
         }

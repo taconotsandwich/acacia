@@ -106,10 +106,7 @@ public sealed class Tilemap2DToolTests
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
         Assert.Equal("package://acacia-tilemap-editor/Palette.html", gui.DocumentPath);
-        gui.Dispatch(
-            ClickEvent("tile", new(UICollectionKeyKind.Integer, 1, string.Empty)),
-            nameof(TilemapPaletteOverlay)
-        );
+        gui.Dispatch(ClickEvent("tile", new UICollectionKey.Integer(1)), nameof(TilemapPaletteOverlay));
         Assert.Equal(1, TilemapBrush.Current.TileId);
         Assert.Equal(1, fixture.Activations);
         gui.Dispatch(ClickEvent("flip-horizontal", null), nameof(TilemapPaletteOverlay));
@@ -122,10 +119,7 @@ public sealed class Tilemap2DToolTests
         Assert.Equal(TilemapPaintMode.AutoTile, TilemapBrush.Current.Mode);
         Assert.Equal(0, TilemapBrush.Current.AutoTileSet);
         Assert.Equal(0, TilemapBrush.Current.AutoTileTerrain);
-        gui.Dispatch(
-            ClickEvent("auto-tile-terrain", new(UICollectionKeyKind.Integer, 1, string.Empty)),
-            nameof(TilemapPaletteOverlay)
-        );
+        gui.Dispatch(ClickEvent("auto-tile-terrain", new UICollectionKey.Integer(1)), nameof(TilemapPaletteOverlay));
         Assert.Equal(1, TilemapBrush.Current.AutoTileTerrain);
         overlay.Destroy();
     }
@@ -218,7 +212,7 @@ public sealed class Tilemap2DToolTests
                 IsTrusted: true,
                 Frame: 1,
                 Sequence: 1,
-                Window: 0,
+                Window: default,
                 Modifiers: UIActionModifiers.None,
                 AuthoredId: authoredId,
                 CollectionView: null,

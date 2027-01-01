@@ -326,7 +326,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(2),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     app.update();
     {
@@ -346,7 +346,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(2),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(false),
+        value: InputValue::Button(false),
     });
     app.update();
     assert_eq!(

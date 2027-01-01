@@ -6,8 +6,8 @@ fn resource_with_pending_change() -> InputState {
         .pending_scheme_changes
         .push(ControlSchemeChanged {
             user,
-            old_scheme: None,
-            new_scheme: "gamepad".to_string(),
+            previous: crate::mapping::ControlScheme::NONE,
+            current: crate::mapping::ControlScheme::named("gamepad"),
             frame: 0,
         });
     input
@@ -16,7 +16,7 @@ fn resource_with_pending_change() -> InputState {
 fn assert_change_is_pending(input: &InputState) {
     let changes = &input.primary().pending_scheme_changes;
     assert_eq!(changes.len(), 1);
-    assert_eq!(changes[0].new_scheme, "gamepad");
+    assert_eq!(changes[0].current.name, "gamepad");
 }
 
 #[test]

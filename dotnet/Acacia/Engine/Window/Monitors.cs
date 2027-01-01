@@ -1,5 +1,5 @@
 using Acacia.Engine.Mathematics;
-using static Acacia.Engine.NativeErrors;
+using static Acacia.Engine.Window.WindowException;
 
 namespace Acacia.Engine.Window;
 
@@ -17,7 +17,7 @@ public static unsafe class Monitors
     {
         int count = NativeMethods.acacia_window_monitors_count();
         if (count < 0)
-            throw new InvalidOperationException(Describe("Failed to read monitors"));
+            throw LastFailure("Failed to read monitors");
         var monitors = new MonitorInfo[count];
         for (int index = 0; index < count; index++)
             monitors[index] = Read(index);
@@ -118,7 +118,7 @@ public static unsafe class Monitors
     {
         int required = read(IntPtr.Zero, 0);
         if (required == int.MinValue)
-            throw new InvalidOperationException(Describe($"Failed to read {what}"));
+            throw LastFailure($"Failed to read {what}");
         if (required == 0)
             return string.Empty;
 
@@ -127,7 +127,7 @@ public static unsafe class Monitors
         {
             int written = read((IntPtr)ptr, bytes.Length);
             if (written == int.MinValue)
-                throw new InvalidOperationException(Describe($"Failed to read {what}"));
+                throw LastFailure($"Failed to read {what}");
             if (written != bytes.Length)
                 throw new InvalidOperationException($"Native {what} buffer contract was violated.");
             return RuntimeReferenceGuards.GetUtf8String(bytes);

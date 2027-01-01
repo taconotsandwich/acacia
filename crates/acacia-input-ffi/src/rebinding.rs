@@ -32,14 +32,14 @@ pub extern "C" fn acacia_input_rebind_start(
                     return 0;
                 }
             };
-            let Ok(timeout) = std::time::Duration::try_from_secs_f64(timeout) else {
-                return 0;
-            };
             let conflicts = match conflicts {
                 0 => InputConflictPolicy::Reject,
                 1 => InputConflictPolicy::Swap,
                 2 => InputConflictPolicy::Allow,
-                _ => return 0,
+                _ => {
+                    set_last_error("invalid rebind conflict policy");
+                    return 0;
+                }
             };
             crate::write_input(|input| {
                 let result = (|| {
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_input_rebind_start(
                 match result {
                     Ok(handle) => handle.id(),
                     Err(error) => {
-                        set_last_error(&error.to_string());
+                        crate::errors::refuse(&error);
                         0
                     }
                 }
@@ -120,9 +120,11 @@ pub extern "C" fn acacia_input_rebind_get_state(
 pub extern "C" fn acacia_input_rebind_cancel(user_index: i32, handle: u64) -> u8 {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, handle), 0, {
-            super::user_access::write_user(user_index, |input, user| {
-                u8::from(input.cancel_rebind(acacia_input::engine::input_rebind_from_raw(user, handle)))
-            })
+            super::user_access::write_user(
+                user_index,
+                acacia_input::BindingError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| u8::from(input.cancel_rebind(acacia_input::engine::input_rebind_from_raw(user, handle))),
+            )
             .unwrap_or(0)
         })
     })

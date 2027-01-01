@@ -263,6 +263,8 @@ fn each_refused_ui_write_leaves_its_own_message() {
                 StatusCode::InvalidArgument
             };
             assert_eq!(status, expected, "{err:?}");
+            assert_eq!(acacia_ui_last_error(), err as u32, "{err:?}");
+            assert_eq!(acacia_ui_last_error(), u32::MAX, "a read error is forgotten");
             peek_last_error()
         })
         .collect();

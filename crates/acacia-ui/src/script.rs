@@ -14,5 +14,5 @@ pub use acacia_ui_core::script::CascadingStyleSheets;
 pub use acacia_ui_mount::script::{
     CanvasFrameMode, CanvasScaleMode, CanvasScreenMatchMode, CheckVisibilityOptions, CssStyleDeclaration, Document,
     DomTokenList, Element, RenderMode, UICanvas, UICanvasMount, UIDrawItem, UIImage, UIMediaPreferences,
-    UIMediaPreferencesError,
+    UIMediaPreferencesError, UIWorldPlacement,
 };

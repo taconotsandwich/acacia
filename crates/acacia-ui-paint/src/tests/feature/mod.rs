@@ -9,7 +9,7 @@ use acacia_render::ScreenSize;
 
 mod world;
 
-fn entry(target_window: acacia_window::WindowId) -> UICanvasDrawEntry {
+fn entry(target_window: acacia_core::WindowId) -> UICanvasDrawEntry {
     UICanvasDrawEntry {
         entity: acacia_core::Entity::new(0, 1),
         target_window,
@@ -33,11 +33,14 @@ fn entry(target_window: acacia_window::WindowId) -> UICanvasDrawEntry {
 #[test]
 fn entries_match_only_the_current_render_window() {
     let primary = entry(PRIMARY_WINDOW_ID);
-    let secondary = entry(acacia_window::WindowId(7));
+    let secondary = entry(acacia_core::engine::window_id_from_raw(7));
 
     assert!(entry_targets_render_window(&primary, PRIMARY_WINDOW_ID));
     assert!(!entry_targets_render_window(&secondary, PRIMARY_WINDOW_ID));
-    assert!(entry_targets_render_window(&secondary, acacia_window::WindowId(7)));
+    assert!(entry_targets_render_window(
+        &secondary,
+        acacia_core::engine::window_id_from_raw(7)
+    ));
 }
 
 #[test]
@@ -167,7 +170,7 @@ fn screen_rect_space_maps_native_rects_into_intermediate_virtual_and_overscan_ta
 }
 
 /// A distinguishable entry on `target_window`: `id` names it.
-fn entry_named(id: u32, target_window: acacia_window::WindowId) -> UICanvasDrawEntry {
+fn entry_named(id: u32, target_window: acacia_core::WindowId) -> UICanvasDrawEntry {
     UICanvasDrawEntry {
         entity: acacia_core::Entity::new(id, 1),
         ..entry(target_window)
@@ -177,8 +180,11 @@ fn entry_named(id: u32, target_window: acacia_window::WindowId) -> UICanvasDrawE
 #[test]
 fn the_pass_draws_for_the_window_it_says_it_is_drawing() {
     let mut world = World::new();
-    world.insert_resource(CurrentRenderWindow(acacia_window::WindowId(4)));
-    assert_eq!(current_render_window(&world), acacia_window::WindowId(4));
+    world.insert_resource(CurrentRenderWindow(acacia_core::engine::window_id_from_raw(4)));
+    assert_eq!(
+        current_render_window(&world),
+        acacia_core::engine::window_id_from_raw(4)
+    );
 }
 
 #[test]
@@ -186,7 +192,7 @@ fn a_camera_canvas_on_another_window_is_not_drawn_by_this_one() {
     let camera = acacia_core::Entity::new(9, 1);
     let elsewhere = UICanvasDrawEntry {
         target_camera: Some(camera),
-        ..entry_named(1, acacia_window::WindowId(7))
+        ..entry_named(1, acacia_core::engine::window_id_from_raw(7))
     };
     let current = CurrentRenderCamera {
         entity: Some(camera),
@@ -217,7 +223,7 @@ fn a_camera_canvas_on_another_window_is_not_drawn_by_this_one() {
 
 #[test]
 fn drawing_one_window_keeps_the_order_the_entries_were_given_in() {
-    let second = acacia_window::WindowId(1);
+    let second = acacia_core::engine::window_id_from_raw(1);
     let entries = [
         entry_named(1, PRIMARY_WINDOW_ID),
         entry_named(2, second),
@@ -239,7 +245,7 @@ fn drawing_one_window_keeps_the_order_the_entries_were_given_in() {
 
 #[test]
 fn a_window_graph_builds_passes_only_for_its_own_canvases() {
-    let second = acacia_window::WindowId(1);
+    let second = acacia_core::engine::window_id_from_raw(1);
     let mut world = World::new();
     world.insert_resource(UIOverlayDrawList {
         entries: vec![
@@ -269,7 +275,7 @@ fn a_window_graph_builds_passes_only_for_its_own_canvases() {
 
 #[test]
 fn a_window_graph_builds_screen_camera_passes_only_for_its_own_canvases() {
-    let second = acacia_window::WindowId(1);
+    let second = acacia_core::engine::window_id_from_raw(1);
     let mut world = World::new();
     let mut list = UIDrawList::new();
     let layer = list.layers.open(UILayerId::ROOT, 0, 0.5);

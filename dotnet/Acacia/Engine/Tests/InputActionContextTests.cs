@@ -14,7 +14,6 @@ public sealed class InputActionContextTests
     [InlineData(InputValueKind.Pose)]
     public void BuiltInCallbackAcceptsTheNativeEmptyPayloadSentinel(InputValueKind kind)
     {
-        InputAction action = new(1UL, "Gameplay/Value", kind);
         foreach (ActionPhase phase in new[] { ActionPhase.Started, ActionPhase.Performed, ActionPhase.Canceled })
         {
             ActionEvent evt = new()
@@ -28,7 +27,7 @@ public sealed class InputActionContextTests
                 PayloadLen = 0,
             };
 
-            InputActionContext context = new(action, evt);
+            InputActionContext context = new(evt);
 
             Assert.Equal(kind, context.Value.Kind);
             Assert.Equal(phase, context.Phase);
@@ -42,7 +41,6 @@ public sealed class InputActionContextTests
     [InlineData(1, 2)]
     public void NonemptyPayloadStillRequiresAValidRange(int offset, int length)
     {
-        InputAction action = new(1UL, "Gameplay/Jump", InputValueKind.Button);
         ActionEvent evt = new()
         {
             Phase = ActionPhase.Started,
@@ -51,6 +49,6 @@ public sealed class InputActionContextTests
             PayloadLen = length,
         };
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new InputActionContext(action, evt, new byte[1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new InputActionContext(evt, new byte[1]));
     }
 }

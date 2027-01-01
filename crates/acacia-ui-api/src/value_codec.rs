@@ -212,13 +212,13 @@ pub(crate) fn write_value(out: &mut Vec<u8>, value: &UIValue) -> Result<(), UICo
         }
         UIValue::Color(c) => {
             out.push(5);
-            for comp in *c {
+            for comp in [c.r, c.g, c.b, c.a] {
                 push_f32(out, comp)?;
             }
         }
         UIValue::AssetId(id) => {
             out.push(6);
-            out.extend_from_slice(id);
+            out.extend_from_slice(acacia_core::engine::asset_id_as_bytes(id));
         }
         UIValue::CollectionKey(key) => {
             out.push(7);
@@ -260,13 +260,15 @@ pub(crate) fn read_value(r: &mut Reader<'_>) -> Result<UIValue, UICodecError> {
         2 => Ok(UIValue::Integer(r.read_i64()?)),
         3 => Ok(UIValue::Number(r.read_f64()?)),
         4 => Ok(UIValue::Text(r.read_str()?)),
-        5 => Ok(UIValue::Color([
+        5 => Ok(UIValue::Color(acacia_core::Color::new(
             r.read_f32()?,
             r.read_f32()?,
             r.read_f32()?,
             r.read_f32()?,
-        ])),
-        6 => Ok(UIValue::AssetId(r.take(16)?.try_into().expect("16 bytes"))),
+        ))),
+        6 => Ok(UIValue::AssetId(acacia_core::engine::asset_id_from_bytes(
+            r.take(16)?.try_into().expect("16 bytes"),
+        ))),
         7 => Ok(UIValue::CollectionKey(read_key(r)?)),
         8 => {
             let count = r.read_count()?;

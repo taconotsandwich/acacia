@@ -54,7 +54,11 @@ fn process_raw_event_routes_gamepad_button() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(&make_event("Gamepad/South", InputValue::Bool(true)).intern(&mut interner), &mut raw, &interner);
+    process_raw_event(
+        &make_event("Gamepad/South", InputValue::Button(true)).intern(&mut interner),
+        &mut raw,
+        &interner,
+    );
 
     assert_eq!(raw.gamepads.len(), 1);
     let id = interner.lookup("Gamepad/South").unwrap();
@@ -137,7 +141,7 @@ fn gamepad_state_uses_the_connected_device_info() {
     provider.0.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(100),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     let mut input = InputState::new();
     input.set_provider(Box::new(provider));
@@ -192,7 +196,7 @@ path = "Gamepad/South"
     provider.0.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(100),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(1.0 / 60.0).unwrap();
@@ -206,7 +210,7 @@ path = "Gamepad/South"
 fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
     let mut provider = named_gamepad_provider();
     for (path, value) in [
-        ("Gamepad/South", InputValue::Bool(true)),
+        ("Gamepad/South", InputValue::Button(true)),
         ("Gamepad/LeftStickX", InputValue::Axis(0.75)),
     ] {
         provider.0.enqueue(QueuedInputEvent {
@@ -226,7 +230,7 @@ fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
     disconnected.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(100),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     input.set_provider(Box::new(disconnected));
     input.poll_tick(1.0 / 60.0).unwrap();

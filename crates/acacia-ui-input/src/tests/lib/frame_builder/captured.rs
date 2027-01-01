@@ -2,8 +2,9 @@
 
 use acacia_input::rebind::InputRebindOptions;
 use acacia_input::ui_bridge::UICapturedControls;
+use acacia_input_core::PointerId;
 use acacia_input_core::window_feed::{FeedTextEvent, WindowFeedFrame, WindowFramesFeed};
-use acacia_window::{PointerButton, PointerId, PointerKind, WindowTextEvent};
+use acacia_window::{PointerButton, PointerKind, WindowTextEvent};
 
 use super::*;
 use crate::captured_controls::without_captured_controls;
@@ -127,7 +128,7 @@ impl Rebinding {
             .extend(buttons.chain(keys).map(|(device, path, pressed)| QueuedInputEvent {
                 device_id: InputDeviceId(device),
                 control_path: path.into(),
-                value: InputValue::Bool(pressed),
+                value: InputValue::Button(pressed),
             }));
         route_frame(&mut self.world);
         self.world

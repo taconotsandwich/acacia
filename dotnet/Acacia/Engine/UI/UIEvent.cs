@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Window;
 
 namespace Acacia.Engine.UI;
 
@@ -25,7 +26,7 @@ public class UIEvent
         IsTrusted = false;
         Frame = 0;
         Sequence = 0;
-        Window = 0;
+        Window = WindowId.Primary;
         Modifiers = UIActionModifiers.None;
         AuthoredId = string.Empty;
         CollectionView = null;
@@ -88,8 +89,8 @@ public class UIEvent
     /// <summary>Frame number that produced this event.</summary>
     public ulong Frame { get; }
 
-    /// <summary>Window identifier that produced this event.</summary>
-    public ulong Window { get; }
+    /// <summary>The window this event came from.</summary>
+    public WindowId Window { get; }
 
     /// <summary>Keyboard modifier flags held when this event occurred.</summary>
     public UIActionModifiers Modifiers { get; }

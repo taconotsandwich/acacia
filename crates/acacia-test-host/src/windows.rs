@@ -1,3 +1,4 @@
+use acacia_core::WindowId;
 use acacia_ecs::World;
 #[cfg(feature = "input")]
 use acacia_test::{TestWindow, WindowTestAction};
@@ -27,7 +28,7 @@ pub(crate) fn find(world: &World, selector: &TestWindow) -> Result<Option<Window
     let matches = |state: &WindowState| {
         !state.close_requested
             && match selector {
-                TestWindow::Id(id) => state.id.0 == *id,
+                TestWindow::Id(id) => state.id.value() == *id,
                 TestWindow::Title(title) => state.title == *title,
             }
     };

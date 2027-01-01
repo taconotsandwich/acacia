@@ -38,7 +38,7 @@ path="Keyboard/Space"
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/Enter".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     InputState::of_mut(&mut app.world.resource_mut::<Input>()).set_provider(Box::new(provider));
     app.update();

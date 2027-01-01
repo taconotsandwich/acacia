@@ -46,7 +46,7 @@ pub(crate) fn type_field(
         source.clone(),
         0,
         acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
-        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionModifiers::NONE,
         acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(
             value.to_owned()
         )))
@@ -145,7 +145,7 @@ pub(crate) mod viewport {
         keys_in(app, PRIMARY_WINDOW_ID, edges);
     }
 
-    fn keys_in(app: &mut App, window: acacia_window::WindowId, edges: &[(&str, bool)]) {
+    fn keys_in(app: &mut App, window: acacia_core::WindowId, edges: &[(&str, bool)]) {
         let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for (key, pressed) in edges {

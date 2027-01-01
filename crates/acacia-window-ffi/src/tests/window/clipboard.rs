@@ -3,7 +3,7 @@ use acacia_window::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClip
 
 use super::*;
 
-const MAIN: u64 = PRIMARY_WINDOW_ID.0;
+const MAIN: u64 = PRIMARY_WINDOW_ID.value();
 
 /// A world a window backend serves: it lists the main window, keeps its
 /// input frames and drains its commands.

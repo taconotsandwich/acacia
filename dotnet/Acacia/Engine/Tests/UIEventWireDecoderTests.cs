@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.UI;
+using Acacia.Engine.Window;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -19,7 +20,7 @@ public class UIEventWireDecoderTests
     {
         var init = BaseInit("pointermove", bubbles: true, cancelable: false, composed: true);
         var facts = new UIPointerFacts(
-            Pointer: 1,
+            Pointer: new UIPointerId(1),
             PointerType: UIPointerType.Mouse,
             Button: UIPointerButton.Primary,
             Buttons: UIPointerButtons.Primary | UIPointerButtons.Secondary,
@@ -41,7 +42,7 @@ public class UIEventWireDecoderTests
         Assert.True(pointer.Bubbles);
         Assert.True(pointer.Composed);
         Assert.False(pointer.Cancelable);
-        Assert.Equal(1ul, pointer.PointerId);
+        Assert.Equal(new UIPointerId(1), pointer.PointerId);
         Assert.Equal(UIPointerType.Mouse, pointer.PointerType);
         Assert.Equal(UIPointerButton.Primary, pointer.Button);
         Assert.Equal(UIPointerButtons.Primary | UIPointerButtons.Secondary, pointer.Buttons);
@@ -50,7 +51,7 @@ public class UIEventWireDecoderTests
         Assert.Equal(2.5f, pointer.MovementX);
         Assert.Equal(-1.0f, pointer.MovementY);
         Assert.Equal(0.75f, pointer.Pressure);
-        Assert.Equal(2u, pointer.ClickCount);
+        Assert.Equal(2, pointer.ClickCount);
     }
 
     [Fact]
@@ -187,11 +188,11 @@ public class UIEventWireDecoderTests
             IsTrusted: true,
             Frame: 2,
             Sequence: 5,
-            Window: 7,
+            Window: new WindowId(7),
             Modifiers: UIActionModifiers.None,
             AuthoredId: "field-value",
             CollectionView: MakeElement(42, 3),
-            CollectionKey: new UICollectionKey(UICollectionKeyKind.Text, 0, "original-row"),
+            CollectionKey: new UICollectionKey.Text("original-row"),
             Subject: 0
         );
         byte[] bytes = UIEventCodec.Write(new UIEvent(in init));
@@ -199,7 +200,7 @@ public class UIEventWireDecoderTests
         UIEvent decoded = UIEventCodec.Read(bytes);
         Assert.Equal("field-value", decoded.AuthoredId);
         Assert.Equal(MakeElement(42, 3), decoded.CollectionView);
-        Assert.Equal(new UICollectionKey(UICollectionKeyKind.Text, 0, "original-row"), decoded.CollectionKey);
+        Assert.Equal(new UICollectionKey.Text("original-row"), decoded.CollectionKey);
 
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(116, 4), 4096);
         Assert.Throws<InvalidDataException>(() => UIEventCodec.Read(bytes));
@@ -250,13 +251,10 @@ public class UIEventWireDecoderTests
             new UIValue.Number(3.5),
             new UIValue.Text("café 樹"),
             new UIValue.Color(new Color(0.25f, 0.5f, 0.75f, 1.0f)),
-            new UIValue.AssetId(Guid.Parse("12345678-9abc-def0-1234-56789abcdef0")),
-            new UIValue.CollectionKey(new UICollectionKey(UICollectionKeyKind.Text, 0, "row-a")),
+            new UIValue.AssetId(new AssetId(Guid.Parse("12345678-9abc-def0-1234-56789abcdef0"))),
+            new UIValue.CollectionKey(new UICollectionKey.Text("row-a")),
             new UIValue.CollectionKeys(
-                ImmutableArray.Create(
-                    new UICollectionKey(UICollectionKeyKind.Integer, 7, string.Empty),
-                    new UICollectionKey(UICollectionKeyKind.Text, 0, "b")
-                )
+                ImmutableArray.Create<UICollectionKey>(new UICollectionKey.Integer(7), new UICollectionKey.Text("b"))
             ),
             new UIValue.Vec2(new Vector2(1.5f, -2.5f)),
             new UIValue.Vec3(new Vector3(1, 2, 3)),
@@ -299,7 +297,7 @@ public class UIEventWireDecoderTests
             IsTrusted: true,
             Frame: 1,
             Sequence: 1,
-            Window: 7,
+            Window: new WindowId(7),
             Modifiers: modifiers,
             AuthoredId: string.Empty,
             CollectionView: null,

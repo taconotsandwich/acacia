@@ -61,8 +61,8 @@ processors = ["ScaleByDeltaTime"]
         .unwrap();
     let mut provider = MockProvider::with_keyboard_and_mouse();
     provider.enqueue(make_event("Mouse/Delta", InputValue::Vector2([8.0, 4.0])));
-    provider.enqueue(make_event("Keyboard/Space", InputValue::Bool(true)));
-    provider.enqueue(make_event("Keyboard/Space", InputValue::Bool(false)));
+    provider.enqueue(make_event("Keyboard/Space", InputValue::Button(true)));
+    provider.enqueue(make_event("Keyboard/Space", InputValue::Button(false)));
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
     let performed = input

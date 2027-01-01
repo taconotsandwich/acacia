@@ -2397,6 +2397,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_keyboard_text();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_last_error();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_layout_base();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_layout_is();
@@ -4732,6 +4734,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_toggle_popover();
         #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_last_error();
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_media_preferences_get_reduced_motion();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_media_preferences_get_text_scale();
@@ -4859,6 +4863,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_is_resizable_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_is_resized_this_frame_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_last_error();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_monitors_count();
         #[cfg(feature = "acacia-window")]
@@ -7424,6 +7430,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_keyboard_text as *const () as usize);
     #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_last_error as *const () as usize);
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_layout_base as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_layout_is as *const () as usize);
@@ -9759,6 +9767,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_toggle_popover as *const () as usize);
     #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_last_error as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_media_preferences_get_reduced_motion as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_media_preferences_get_text_scale as *const () as usize);
@@ -9886,6 +9896,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_is_resizable_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_resized_this_frame_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_last_error as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_monitors_count as *const () as usize);
     #[cfg(feature = "acacia-window")]

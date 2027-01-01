@@ -18,7 +18,8 @@ public readonly struct InputControlPath : IEquatable<InputControlPath>
         return !path.IsNone;
     }
 
-    public static InputControlPath Of(Key key) => FromBytes(EnumPaths<Key>.Get(key));
+    /// <summary>The key's path; <see cref="None"/> for <see cref="Key.None"/>.</summary>
+    public static InputControlPath Of(Key key) => key == Key.None ? None : FromBytes(EnumPaths<Key>.Get(key));
 
     public static InputControlPath Of(MouseButton button)
     {

@@ -435,7 +435,7 @@ impl Inspector {
             {
                 self.replacements.push((source, value));
             }
-            self.clear_focus = Some(event.window());
+            self.clear_focus = Some(event.window().value());
             return Some(Ok(()));
         }
         if let Some(value) = ui_event::boolean(event) {

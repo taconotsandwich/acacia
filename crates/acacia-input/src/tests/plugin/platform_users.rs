@@ -24,7 +24,7 @@ fn platform_poll(input: &mut InputState, devices: Vec<InputDeviceDescription>, p
         provider.enqueue(QueuedInputEvent {
             device_id: InputDeviceId(*device),
             control_path: "Gamepad/South".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         });
     }
     input.set_provider(Box::new(provider));
@@ -45,7 +45,7 @@ fn unpaired_uses(input: &InputState) -> Vec<InputDeviceId> {
     input
         .pending_unpaired_device_uses
         .iter()
-        .map(|used| used.device)
+        .map(|used| used.device.id())
         .collect()
 }
 
@@ -79,12 +79,12 @@ fn device_without_a_platform_user_still_reports_unpaired_use() {
     platform_poll(&mut input, devices, &[11]);
 
     assert_eq!(paired(&input, user), vec![InputDeviceId(10)]);
-    let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
+    let device = crate::device::InputDevice::of(input.layouts(), input.device_description(InputDeviceId(11)).unwrap());
     assert_eq!(
         input.pending_unpaired_device_uses,
         vec![crate::InputUnpairedDeviceUse {
-            device: InputDeviceId(11),
-            control: south,
+            device,
+            control: crate::device_control::InputControlPath::of_gamepad_button(crate::gamepad::GamepadButton::South),
         }]
     );
     assert!(!fire_pressed(&input, user));
@@ -184,7 +184,7 @@ fn device_joins_when_its_provider_reports_the_platform_user_later() {
         events: vec![QueuedInputEvent {
             device_id: InputDeviceId(11),
             control_path: "Gamepad/South".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     }));
     let user = input.add_user().unwrap();

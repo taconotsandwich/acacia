@@ -174,7 +174,7 @@ pub fn apply_chain(processors: &[Processor], value: InputValue, frame_delta: f64
 fn apply_deadzone(min: f32, value: InputValue) -> InputValue {
     match value {
         InputValue::None
-        | InputValue::Bool(_)
+        | InputValue::Button(_)
         | InputValue::Quaternion(_)
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,
@@ -211,7 +211,7 @@ fn apply_deadzone(min: f32, value: InputValue) -> InputValue {
 fn apply_scale(factor: f32, value: InputValue) -> InputValue {
     match value {
         InputValue::None
-        | InputValue::Bool(_)
+        | InputValue::Button(_)
         | InputValue::Quaternion(_)
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,
@@ -224,7 +224,7 @@ fn apply_scale(factor: f32, value: InputValue) -> InputValue {
 fn apply_clamp(max: f32, value: InputValue) -> InputValue {
     match value {
         InputValue::None
-        | InputValue::Bool(_)
+        | InputValue::Button(_)
         | InputValue::Quaternion(_)
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,
@@ -253,18 +253,18 @@ fn apply_clamp(max: f32, value: InputValue) -> InputValue {
 fn apply_threshold(threshold: f32, value: InputValue) -> InputValue {
     match value {
         InputValue::None
-        | InputValue::Bool(_)
+        | InputValue::Button(_)
         | InputValue::Quaternion(_)
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,
-        InputValue::Axis(v) => InputValue::Bool(v.abs() >= threshold),
+        InputValue::Axis(v) => InputValue::Button(v.abs() >= threshold),
         InputValue::Vector2([x, y]) => {
             let mag = (x * x + y * y).sqrt();
-            InputValue::Bool(mag >= threshold)
+            InputValue::Button(mag >= threshold)
         }
         InputValue::Vector3([x, y, z]) => {
             let mag = (x * x + y * y + z * z).sqrt();
-            InputValue::Bool(mag >= threshold)
+            InputValue::Button(mag >= threshold)
         }
     }
 }
@@ -279,7 +279,7 @@ fn apply_curve(curve: &Curve<f32>, value: InputValue) -> InputValue {
 fn apply_stick_deadzone(min: f32, max: f32, value: InputValue) -> InputValue {
     match value {
         InputValue::None
-        | InputValue::Bool(_)
+        | InputValue::Button(_)
         | InputValue::Quaternion(_)
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,
@@ -322,7 +322,7 @@ fn apply_stick_deadzone(min: f32, max: f32, value: InputValue) -> InputValue {
 fn apply_normalize(value: InputValue) -> InputValue {
     match value {
         InputValue::None
-        | InputValue::Bool(_)
+        | InputValue::Button(_)
         | InputValue::Quaternion(_)
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,

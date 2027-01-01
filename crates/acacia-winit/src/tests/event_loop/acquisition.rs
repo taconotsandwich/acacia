@@ -32,7 +32,7 @@ impl FrameSource for HeldSecondary {
 
 #[test]
 fn a_new_secondary_waits_for_content_without_holding_main_frames() {
-    let secondary = AcaciaWindowId(1);
+    let secondary = acacia_core::engine::window_id_from_raw(1);
     let (release, held) = mpsc::channel();
     let (done, complete) = mpsc::channel();
     let main_presents = Arc::new(AtomicUsize::new(0));
@@ -81,7 +81,7 @@ fn only_the_primary_surface_widens_to_copy_source_while_a_capture_waits() {
     let presentable = TextureUsages::RENDER_ATTACHMENT;
     let copyable = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
     let primary = PRIMARY_WINDOW_ID;
-    let secondary = AcaciaWindowId(1);
+    let secondary = acacia_core::engine::window_id_from_raw(1);
 
     assert!(widens_for_capture(primary, true, presentable, copyable));
     assert!(
@@ -114,7 +114,7 @@ fn a_primary_frame_copied_after_drawing_waits_for_its_present() {
         "the frame capture reads it back"
     );
     assert!(
-        presents_with_submission(AcaciaWindowId(1), true, true),
+        presents_with_submission(acacia_core::engine::window_id_from_raw(1), true, true),
         "no capture copies another window"
     );
 }
@@ -131,5 +131,5 @@ fn only_the_primary_window_target_shows_the_screen() {
         )
     };
     assert!(window_target(PRIMARY_WINDOW_ID, target()).shows_screen());
-    assert!(!window_target(AcaciaWindowId(1), target()).shows_screen());
+    assert!(!window_target(acacia_core::engine::window_id_from_raw(1), target()).shows_screen());
 }

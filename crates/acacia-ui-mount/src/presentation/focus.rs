@@ -126,7 +126,7 @@ pub fn move_presentation_focus(
         stream.as_deref_mut(),
         canvas,
         state.target_window,
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
     );
     push_focus_change(
         world,
@@ -134,7 +134,7 @@ pub fn move_presentation_focus(
         stream,
         canvas,
         state.target_window,
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         previous,
         Some(next),
     );
@@ -158,7 +158,7 @@ fn seat(
         stream.as_deref_mut(),
         canvas,
         window,
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
     );
     push_focus_change(
         world,
@@ -166,7 +166,7 @@ fn seat(
         stream,
         canvas,
         window,
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         previous.map(|node| UIActionSource::new(world, state, node)),
         target.map(|node| UIActionSource::new(world, state, node)),
     );

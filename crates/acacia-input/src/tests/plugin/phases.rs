@@ -4,7 +4,7 @@ fn button_performs_once_on_the_press_frame() {
     let mut input = button_resource("Keyboard/Space", "");
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
     assert_eq!(button_phases(&input), vec![Started, Performed]);
     for _ in 0..3 {
@@ -20,8 +20,8 @@ fn press_and_release_in_one_frame_start_perform_and_cancel() {
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/Space", InputValue::Bool(true)),
-            make_event("Keyboard/Space", InputValue::Bool(false)),
+            make_event("Keyboard/Space", InputValue::Button(true)),
+            make_event("Keyboard/Space", InputValue::Button(false)),
         ],
     );
     assert_eq!(button_phases(&input), vec![Started, Performed, Canceled]);

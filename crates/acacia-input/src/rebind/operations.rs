@@ -23,7 +23,8 @@ impl InputRebind {
 #[derive(Debug, Clone, Default)]
 pub struct InputRebindOptions {
     pub cancel_with: Option<String>,
-    pub timeout: std::time::Duration,
+    /// How many seconds the rebind waits for a control; zero waits forever.
+    pub timeout: f64,
     pub conflicts: super::InputConflictPolicy,
 }
 

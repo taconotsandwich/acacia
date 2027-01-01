@@ -206,7 +206,7 @@ button { width: 120px; height: 24px; }
     let queue = Arc::new(Mutex::new(vec![QueuedInputEvent {
         device_id: InputDeviceId(2),
         control_path: "Gamepad/DpadDown".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     }]));
     let mut input = InputState::new();
     input.set_provider(Box::new(SharedMockProvider {
@@ -230,12 +230,12 @@ button { width: 120px; height: 24px; }
         guard.push(QueuedInputEvent {
             device_id: InputDeviceId(2),
             control_path: "Gamepad/DpadDown".into(),
-            value: InputValue::Bool(false),
+            value: InputValue::Button(false),
         });
         guard.push(QueuedInputEvent {
             device_id: InputDeviceId(2),
             control_path: "Gamepad/South".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         });
     }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
@@ -268,12 +268,12 @@ button { width: 120px; height: 24px; }
         guard.push(QueuedInputEvent {
             device_id: InputDeviceId(2),
             control_path: "Gamepad/South".into(),
-            value: InputValue::Bool(false),
+            value: InputValue::Button(false),
         });
         guard.push(QueuedInputEvent {
             device_id: InputDeviceId(2),
             control_path: "Gamepad/East".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         });
     }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
@@ -298,7 +298,10 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
     let dialog = node_index(&world, entity, "#dialog");
 
     let mut input = InputState::new();
-    input.set_script_cursor_request(PRIMARY_WINDOW_ID.0, Some(CursorRequest::Icon(CursorIcon::Crosshair)));
+    input.set_script_cursor_request(
+        PRIMARY_WINDOW_ID.value(),
+        Some(CursorRequest::Icon(CursorIcon::Crosshair)),
+    );
     world.insert_resource(input.into_input());
 
     let settle = |world: &mut World| -> Vec<CursorIcon> {
@@ -414,7 +417,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     drive_window_pointer(&mut world, [10.0, 10.0], &[]);
     route_frame(&mut world);
@@ -424,7 +427,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: InputValue::Bool(false),
+        value: InputValue::Button(false),
     });
     drive_window_pointer(&mut world, [20.0, 65.0], &["LeftButton"]);
     route_frame(&mut world);
@@ -435,7 +438,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     drive_window_pointer(&mut world, [20.0, 65.0], &[]);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["KeyF"]);
@@ -456,7 +459,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: InputValue::Bool(false),
+        value: InputValue::Button(false),
     });
     drive_window_pointer(&mut world, [10.0, 10.0], &["LeftButton"]);
     route_frame(&mut world);
@@ -466,7 +469,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     drive_window_pointer(&mut world, [10.0, 10.0], &[]);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["KeyF"]);

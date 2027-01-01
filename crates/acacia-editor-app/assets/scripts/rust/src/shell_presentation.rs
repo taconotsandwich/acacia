@@ -5,7 +5,7 @@ pub(super) struct PresentationFrame {
     pub dock_frame: Option<dock::DockFrame>,
     /// Whether the document's layout fits its window.
     pub settled: bool,
-    pub window: Option<acacia_window::WindowId>,
+    pub window: Option<acacia_core::WindowId>,
     pub text_focused: bool,
 }
 
@@ -179,7 +179,7 @@ impl EditorShell {
             self.presented_playing = false;
         }
         if let Some(window) = window {
-            self.projects.publish(&doc, window.0, &mut self.collections);
+            self.projects.publish(&doc, window.value(), &mut self.collections);
         }
         presentation::publish(&doc, &snapshot.snapshot);
         viewport::toolbar::publish(
@@ -292,7 +292,7 @@ impl EditorShell {
         );
         self.palette.publish(
             &doc,
-            window.map(|window| window.0),
+            window.map(|window| window.value()),
             &mut self.collections,
             &mut self.follow_up,
         );

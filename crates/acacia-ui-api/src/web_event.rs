@@ -1,6 +1,6 @@
 //! DOM-style UI event types exposed to Rust and C# scripts.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_events::{PropagationOutcome, u64_to_entity};
 
 use crate::action::{UIActionPayloadData, UIDispatchPhase, UIEventKey, UIEventPhase, dom_event_name};
@@ -118,7 +118,7 @@ pub struct UIEvent {
     pub(crate) is_trusted: bool,
     pub(crate) frame: u64,
     pub(crate) sequence: u64,
-    pub(crate) window: u64,
+    pub(crate) window: WindowId,
     pub(crate) modifiers: UIActionModifiers,
     pub(crate) authored_id: String,
     pub(crate) collection_view: Option<Entity>,
@@ -144,8 +144,8 @@ impl UIEvent {
             is_trusted: false,
             frame: 0,
             sequence: 0,
-            window: 0,
-            modifiers: UIActionModifiers::EMPTY,
+            window: WindowId::PRIMARY,
+            modifiers: UIActionModifiers::NONE,
             authored_id: String::new(),
             collection_view: None,
             collection_key: None,
@@ -247,8 +247,8 @@ impl UIEvent {
         self.frame
     }
 
-    /// Window identifier that produced this event.
-    pub const fn window(&self) -> u64 {
+    /// The window this event came from.
+    pub const fn window(&self) -> WindowId {
         self.window
     }
 

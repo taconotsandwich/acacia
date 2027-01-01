@@ -3,26 +3,26 @@ namespace Acacia.Engine.Input;
 /// <summary>A snapshot of an input action's state at a specific point in time.</summary>
 public readonly struct InputIntent
 {
-    /// <summary>The native ID of the action that generated this entry.</summary>
-    public readonly ulong ActionId;
+    /// <summary>The action that generated this entry.</summary>
+    public ActionId ActionId { get; }
 
     /// <summary>The action phase when this entry was recorded.</summary>
-    public readonly ActionPhase Phase;
+    public ActionPhase Phase { get; }
 
     /// <summary>The action value captured by this entry.</summary>
-    public readonly InputValue Value;
+    public InputValue Value { get; }
 
-    /// <summary>The timestamp when this entry was recorded.</summary>
-    public readonly TimeSpan Timestamp;
+    /// <summary>The input time this entry was recorded at, in seconds.</summary>
+    public double Timestamp { get; }
 
     /// <summary>The input frame number when this entry was recorded.</summary>
-    public readonly ulong Frame;
+    public ulong Frame { get; }
 
     /// <summary>User-local sequence; pass it to ReadTrace to read later entries.</summary>
-    public readonly ulong Sequence;
+    public ulong Sequence { get; }
 
     /// <summary>The event-time device, or null when an injected snapshot has no device.</summary>
-    public readonly uint? DeviceId;
+    public InputDeviceId? DeviceId { get; }
 
     internal InputIntent(IntentEntry entry)
         : this(entry, ReadOnlySpan<byte>.Empty) { }
@@ -39,7 +39,7 @@ public readonly struct InputIntent
                 entry.Timestamp,
                 "Input intent timestamp must be non-negative."
             );
-        ActionId = entry.ActionId;
+        ActionId = new(entry.ActionId);
         Phase = entry.Phase;
         ReadOnlySpan<byte> payload = SlicePayload(payloadBuffer, entry.PayloadOffset, entry.PayloadLen);
         Value = InputValue.FromNative(
@@ -56,10 +56,10 @@ public readonly struct InputIntent
             payload,
             entry.CustomActuated != 0
         );
-        Timestamp = TimeSpan.FromSeconds(entry.Timestamp);
+        Timestamp = entry.Timestamp;
         Frame = entry.Frame;
         Sequence = entry.Sequence;
-        DeviceId = entry.HasDevice != 0 ? entry.DeviceId : null;
+        DeviceId = entry.HasDevice != 0 ? new InputDeviceId(entry.DeviceId) : null;
     }
 
     private static ReadOnlySpan<byte> SlicePayload(ReadOnlySpan<byte> payloadBuffer, int offset, int length)

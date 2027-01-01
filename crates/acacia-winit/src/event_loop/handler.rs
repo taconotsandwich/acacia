@@ -5,8 +5,9 @@ use acacia_app::ApplicationLifecycle;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::FrameDemand;
 use acacia_gpu::device::GpuDevice;
+use acacia_input_core::PointerId;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerId, PointerKind, WindowEventKind, WindowState, WindowTextEvent, WindowTheme, Windows,
+    PRIMARY_WINDOW_ID, PointerKind, WindowEventKind, WindowState, WindowTextEvent, WindowTheme, Windows,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;

@@ -10,14 +10,14 @@ expression: stable
       "action_name": "Jump",
       "phase": "Started",
       "value": {
-        "Bool": true
+        "Button": true
       }
     },
     {
       "action_name": "Jump",
       "phase": "Performed",
       "value": {
-        "Bool": true
+        "Button": true
       }
     }
   ]

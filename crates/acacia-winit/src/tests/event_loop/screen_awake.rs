@@ -1,9 +1,10 @@
+use acacia_core::engine::window_id_from_raw;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
 };
 
-use acacia_window::WindowId;
+use acacia_core::WindowId;
 
 use super::*;
 use crate::event_loop::tests::warnings::capture_warnings;
@@ -52,7 +53,7 @@ fn per_window_requests_hold_assertion_until_last_window_closes() {
     let (backend, counts) = MockBackend::new(false);
     let mut tracker = ScreenAwakeTracker::with_backend(backend);
     let primary = WindowId::PRIMARY;
-    let secondary = WindowId(1);
+    let secondary = window_id_from_raw(1);
 
     assert!(tracker.set(primary, true));
     assert!(tracker.is_active(primary));
@@ -129,7 +130,7 @@ fn default_linux_backend_stays_false_and_warns_once() {
         logs.iter().filter(|entry| entry.contains("keep screen awake")).count(),
         1
     );
-    let (second, logs_again) = capture_warnings(|| tracker.set(WindowId(2), true));
+    let (second, logs_again) = capture_warnings(|| tracker.set(window_id_from_raw(2), true));
     assert!(!second);
     assert_eq!(
         logs_again
@@ -158,7 +159,7 @@ fn windows_backend_holds_the_wake_request_until_the_last_window_releases_it() {
     // does not answer with that flag, so the system flag it sets in the same
     // call is the one read back.
     const HELD: u32 = ES_CONTINUOUS | ES_SYSTEM_REQUIRED;
-    let secondary = WindowId(1);
+    let secondary = window_id_from_raw(1);
     let mut tracker = ScreenAwakeTracker::default();
 
     assert!(tracker.set(WindowId::PRIMARY, true));
@@ -191,7 +192,7 @@ fn keep_awake_requested_before_native_window_exists_is_applied_on_create() {
     let mut app = App::new();
     let primary_state = WindowState::default();
     let mut windows = Windows::from_primary(primary_state.clone());
-    let secondary = WindowId(1);
+    let secondary = window_id_from_raw(1);
     windows.insert(WindowState::from_descriptor_for(
         secondary,
         &WindowDescriptor::default(),
@@ -250,7 +251,7 @@ fn keep_awake_requested_before_native_window_exists_is_applied_on_create() {
     );
 
     // Closing a window with a pending (pre-create) request drops it cleanly.
-    let tertiary = WindowId(2);
+    let tertiary = window_id_from_raw(2);
     host.apply_keep_screen_awake_command(tertiary, true);
     host.remove_native_window(tertiary);
     assert!(!host.apply_created_window_keep_screen_awake(tertiary));
@@ -266,7 +267,7 @@ fn window_close_path_releases_keep_screen_awake_only_when_last_window_closes() {
     let mut app = App::new();
     let primary_state = WindowState::default();
     let mut windows = Windows::from_primary(primary_state.clone());
-    let secondary = WindowId(1);
+    let secondary = window_id_from_raw(1);
     windows.insert(WindowState::from_descriptor_for(
         secondary,
         &WindowDescriptor::default(),
@@ -358,7 +359,10 @@ fn unsupported_window_icon_warns_once() {
     );
 
     let (second, logs_second) = capture_warnings(|| {
-        host.apply_window_icon_support(WindowId(1), Some("Wayland does not support per-window runtime icons"))
+        host.apply_window_icon_support(
+            window_id_from_raw(1),
+            Some("Wayland does not support per-window runtime icons"),
+        )
     });
     assert!(!second);
     assert_eq!(

@@ -105,7 +105,7 @@ path = "XRController/Left/Marker"
         .find(|event| event.action_id == action_id)
         .expect("presence marker should emit a pass-through event");
     assert_eq!(evt.phase, ActionPhase::Performed);
-    assert!(evt.value.as_bool());
+    assert!(evt.value.button());
 }
 
 #[test]
@@ -271,7 +271,7 @@ fn pushing_the_same_map_twice_resolves_each_binding_once() {
         .expect("input context should fit");
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
     assert_eq!(button_phases(&input), vec![ActionPhase::Performed]);
     poll_button_events(&mut input, vec![]);

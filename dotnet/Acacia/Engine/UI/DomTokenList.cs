@@ -1,7 +1,7 @@
 namespace Acacia.Engine.UI;
 
 /// <summary>Live CSS class token list of a DOM <see cref="Element"/>.</summary>
-public readonly struct DomTokenList
+public sealed class DomTokenList
 {
     private readonly Element _element;
 

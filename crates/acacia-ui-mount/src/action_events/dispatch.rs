@@ -6,6 +6,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use acacia_core::WindowId;
 use acacia_ecs::{Entity, World};
 use acacia_events::{
     DispatchPhase, EngineEventQueue, EntityEventCallback, EntityEventContext, EventListeners, ListenerId,
@@ -62,7 +63,7 @@ enum UIDispatchPayload {
     Synthetic {
         canvas: Entity,
         target: Entity,
-        window: u64,
+        window: WindowId,
         authored_id: String,
         event: UIEvent,
     },
@@ -175,7 +176,7 @@ pub(crate) fn dispatch_synthetic(
     world: &mut World,
     canvas: Entity,
     target: Entity,
-    window: u64,
+    window: WindowId,
     authored_id: String,
     event: &mut UIEvent,
 ) -> UIDispatchOutcome {

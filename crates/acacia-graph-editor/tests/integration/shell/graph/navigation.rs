@@ -249,7 +249,7 @@ fn graph_wheel_zoom_keeps_the_surface_point_under_the_pointer() {
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
             kind: acacia_window::WindowEventKind::PointerWheel {
-                pointer: acacia_window::PointerId::MOUSE,
+                pointer: acacia_input::PointerId::MOUSE,
                 kind: acacia_window::PointerKind::Mouse,
                 unit: acacia_window::WindowWheelUnit::Lines,
                 phase: acacia_window::WindowWheelPhase::Moved,

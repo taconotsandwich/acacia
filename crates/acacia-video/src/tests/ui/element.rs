@@ -13,20 +13,23 @@ fn a_script_reaches_a_surface_from_the_element_presenting_it() {
 
     // Out of the world for the document's borrow of it, the way a script
     // holds the resource beside the document it reads.
-    let mut state = world.remove_resource::<VideoState>().expect("video state");
+    let state = world.remove_resource::<VideoState>().expect("video state");
     let document = acacia_ui_mount::engine::document_from_world(&mut world, entity);
 
     let intro = document.get_element_by_id("intro").expect("the markup names it");
-    let surface = crate::VideoSurface::of(&mut state, &intro).expect("a <video> presents a surface");
-    assert_eq!(surface.token(), VideoSurfaceId::authored(entity, "intro").token());
+    let surface = state.surface_of(&intro).expect("a <video> presents a surface");
+    assert_eq!(surface, VideoSurfaceId::authored(entity, "intro").surface());
 
     let unnamed = document.query_selector(".unnamed").expect("the markup holds it");
-    let surface = crate::VideoSurface::of(&mut state, &unnamed).expect("an element without an id presents one too");
-    assert!(!surface.id().is_stable(), "it is keyed by where it sits");
-    assert_ne!(surface.token(), VideoSurfaceId::authored(entity, "intro").token());
+    let surface = state.surface_of(&unnamed).expect("an element without an id presents one too");
+    assert!(
+        !state.snapshot(surface).expect("it is live").surface_is_stable,
+        "it is keyed by where it sits"
+    );
+    assert_ne!(surface, VideoSurfaceId::authored(entity, "intro").surface());
 
     let plain = document.get_element_by_id("plain").expect("the markup names it");
-    assert!(crate::VideoSurface::of(&mut state, &plain).is_none());
+    assert!(state.surface_of(&plain).is_none());
 }
 
 /// The surface exists once the video system has seen the element, so an
@@ -35,9 +38,9 @@ fn a_script_reaches_a_surface_from_the_element_presenting_it() {
 fn an_element_the_video_system_has_not_reached_presents_nothing() {
     let (mut world, entity) = world_with_video("<div><Video id=\"intro\"/></div>");
 
-    let mut state = world.remove_resource::<VideoState>().expect("video state");
+    let state = world.remove_resource::<VideoState>().expect("video state");
     let document = acacia_ui_mount::engine::document_from_world(&mut world, entity);
 
     let intro = document.get_element_by_id("intro").expect("the markup names it");
-    assert!(crate::VideoSurface::of(&mut state, &intro).is_none());
+    assert!(state.surface_of(&intro).is_none());
 }

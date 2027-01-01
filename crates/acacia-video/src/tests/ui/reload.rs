@@ -64,7 +64,7 @@ fn source_change_events(state: &VideoState) -> Vec<(VideoEventKind, u32)> {
                 VideoEventKind::SourceReplaced | VideoEventKind::SourceLoading
             )
         })
-        .map(|event| (event.kind.clone(), event.generation))
+        .map(|event| (event.kind, event.generation))
         .collect()
 }
 
@@ -163,7 +163,7 @@ fn a_hot_reload_is_reported_as_a_source_change() {
     let (mut world, id, handle) = playing_surface("reload-events");
     let before = world
         .resource::<VideoState>()
-        .snapshot(id.token())
+        .snapshot(id.surface())
         .expect("snapshot")
         .generation;
     clear_events(&mut world);
@@ -171,7 +171,7 @@ fn a_hot_reload_is_reported_as_a_source_change() {
     reload_clip(&mut world, &id, &handle);
 
     let state = world.resource::<VideoState>();
-    let after = state.snapshot(id.token()).expect("snapshot").generation;
+    let after = state.snapshot(id.surface()).expect("snapshot").generation;
     assert_eq!(after, before + 1, "a reload is a source the surface had");
 
     let reported = source_change_events(&state);
@@ -217,7 +217,7 @@ fn a_hidden_hot_reload_before_first_decode_advances_the_source_generation() {
         (
             id.clone(),
             session.clip().clone(),
-            state.snapshot(id.token()).expect("snapshot").generation,
+            state.snapshot(id.surface()).expect("snapshot").generation,
         )
     };
     clear_events(&mut world);
@@ -232,7 +232,7 @@ fn a_hidden_hot_reload_before_first_decode_advances_the_source_generation() {
     let state = world.resource::<VideoState>();
     let session = state.sessions.get(&id).expect("hidden session survives");
     assert!(session.stream().is_none(), "hidden reload opened a decoder");
-    let after = state.snapshot(id.token()).expect("snapshot").generation;
+    let after = state.snapshot(id.surface()).expect("snapshot").generation;
     assert_eq!(after, before + 1, "hidden reload kept the old generation");
     assert_eq!(
         source_change_events(&state),
@@ -335,7 +335,7 @@ fn a_hot_reload_reports_the_replacement_as_ready() {
         .expect("the replacement reports itself ready");
     assert_eq!(
         ready.generation,
-        state.snapshot(id.token()).expect("snapshot").generation,
+        state.snapshot(id.surface()).expect("snapshot").generation,
         "the readiness is about the clip that arrived"
     );
     assert!(

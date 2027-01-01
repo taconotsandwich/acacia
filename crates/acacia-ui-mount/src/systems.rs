@@ -1,14 +1,13 @@
 use std::collections::HashMap;
 use std::ops::Deref;
 
-use acacia_core::{Entity, Rect};
+use acacia_core::{Entity, Rect, WindowId};
 use acacia_ecs::{Borrow, Resource, World};
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEventId, UIEventKey, UIEventPhase,
     UIPropertyId, UIValue,
 };
 use acacia_ui_paint::UIScreenCameraAuthoringPreview;
-use acacia_window::WindowId;
 
 use crate::action_events::{UIActionSink, UIActionSource};
 use crate::ecs_dom::{UITreeView, UIWorldViews};
@@ -313,7 +312,7 @@ pub fn push_ui_event(
         state,
         canvas,
         source,
-        window.0,
+        window,
         key,
         modifiers,
         UIActionPayload::new(payload),
@@ -340,7 +339,7 @@ pub fn push_node_event(
         state,
         canvas,
         node,
-        window.0,
+        window,
         key,
         modifiers,
         UIActionPayload::new(payload),
@@ -425,7 +424,7 @@ pub fn push_text_changed(
 
 /// The modifier keys a window reported, as an action states them.
 pub fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UIActionModifiers {
-    let mut modifiers = UIActionModifiers::EMPTY;
+    let mut modifiers = UIActionModifiers::NONE;
     for (active, bit) in [
         (facts.shift, UIActionModifiers::SHIFT),
         (facts.control, UIActionModifiers::CONTROL),

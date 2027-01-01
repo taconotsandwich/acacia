@@ -124,11 +124,12 @@ public sealed class WindowScreenNativeTests
             Assert.Equal(1, NativeTestFixtures.acacia_test_window_backend_serve_allowed_orientations(0));
             Assert.Equal(ScreenOrientations.All, main.AllowedOrientations);
 
-            var empty = Assert.Throws<InvalidOperationException>(() =>
+            var empty = Assert.Throws<WindowException>(() =>
             {
                 main.AllowedOrientations = ScreenOrientations.None;
             });
             Assert.Contains("at least one orientation", empty.Message);
+            Assert.Equal(WindowError.EmptyOrientations, empty.Error);
             Assert.Throws<ArgumentOutOfRangeException>(() =>
             {
                 main.AllowedOrientations = (ScreenOrientations)16;

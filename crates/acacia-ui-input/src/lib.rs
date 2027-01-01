@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIFocusDirection, UIPointerId,
@@ -11,7 +11,6 @@ use acacia_ui_api::{
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIScreenCameraAuthoringPreview;
 use acacia_ui_style::{PseudoState, UserSelect};
-use acacia_window::WindowId;
 
 use acacia_ui_mount::action_events::UIActionSink;
 use acacia_ui_mount::ecs_dom::{UITreeView, UIWorldViews};

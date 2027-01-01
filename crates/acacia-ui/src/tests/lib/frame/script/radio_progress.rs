@@ -14,14 +14,14 @@ fn radio_and_progress_values_match_across_direct_and_binding_writes() {
 
         assert_eq!(
             doc.set_binding(UIBindingId::from_name("chosen"), UIValue::Boolean(true)),
-            Ok(true)
+            Ok(())
         );
         assert_eq!(
             doc.set_binding(UIBindingId::from_name("work"), UIValue::Number(5.0)),
-            Ok(true)
+            Ok(())
         );
         assert_eq!(element_number(&bar), Ok(5.0));
-        assert_eq!(set_element_number(&bar, 100.0), Ok(true));
+        assert_eq!(set_element_number(&bar, 100.0), Ok(()));
         assert_eq!(element_number(&bar), Ok(10.0));
         assert!(b.checked());
         assert!(!a.checked());

@@ -109,7 +109,7 @@ impl InteractionDescriptor {
             InteractionDescriptor::Threshold { press, release } => {
                 crosses_threshold(value, *press, *release, was_pressed)
             }
-            _ => value.as_bool(),
+            _ => value.button(),
         }
     }
 
@@ -743,7 +743,7 @@ impl Interaction for PressInteraction {
 // ---------------------------------------------------------------------------
 
 fn crosses_threshold(value: &InputValue, press: f32, release: f32, active: bool) -> bool {
-    let amount = value.as_f32().abs();
+    let amount = value.axis().abs();
     if active { amount > release } else { amount >= press }
 }
 

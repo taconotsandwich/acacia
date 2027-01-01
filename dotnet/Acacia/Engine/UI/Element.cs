@@ -74,7 +74,7 @@ public partial class Element : Node
         );
 
     /// <summary>Element's <c>id</c> (or <c>acacia-id</c>) attribute, or empty string if absent.</summary>
-    public new string Id =>
+    public string Id =>
         UIDomInterop.ReadString(Inner, "Failed to read UI element id", (outPtr, outCap, outLen) =>
             NativeMethods.acacia_ui_element_id(Canvas, Inner, outPtr, outCap, outLen)
         );

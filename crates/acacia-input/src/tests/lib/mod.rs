@@ -75,7 +75,7 @@ fn input_value_types_reach_the_runtime_config() {
         .action_maps
         .custom_value_schema(crate::types::custom_value_type_id("Marker"))
         .expect("[input.valueTypes] reaches the runtime config");
-    assert!(marker.value([]).as_bool());
+    assert!(marker.value([]).button());
 }
 
 #[test]

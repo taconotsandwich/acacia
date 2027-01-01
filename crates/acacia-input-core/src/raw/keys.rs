@@ -8,23 +8,42 @@ use serde::{Deserialize, Serialize};
 macro_rules! define_keys {
     ($($variant:ident),+ $(,)?) => {
         /// A physical key, named by its W3C `KeyboardEvent.code`, in the order
-        /// of winit's `KeyCode` and the C# `Key` enum.
+        /// of winit's `KeyCode`. The C# `Key` enum has the same numbers.
         #[repr(u8)]
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+        #[non_exhaustive]
         pub enum Key {
+            /// No key: what an unset binding holds. It is never down.
+            #[default]
+            None = 0,
             $($variant,)+
         }
 
         impl Key {
-            /// Every key variant in discriminant order.
+            /// Every key a keyboard can have, [`Self::None`] left out, in the
+            /// order of their numbers.
             pub const ALL: &'static [Self] = &[$(Self::$variant,)+];
 
-            /// W3C `KeyboardEvent.code` name for this key.
+            /// W3C `KeyboardEvent.code` name for this key; empty for
+            /// [`Self::None`].
             pub const fn code(self) -> &'static str {
-                KEY_NAMES[self as usize]
+                match self {
+                    Self::None => "",
+                    _ => KEY_NAMES[self as usize - 1],
+                }
             }
 
-            /// Look up a key by its W3C `KeyboardEvent.code` name.
+            /// The key's control path, such as `Keyboard/KeyW`; empty for
+            /// [`Self::None`].
+            pub const fn path(self) -> &'static str {
+                match self {
+                    Self::None => "",
+                    _ => KEY_PATHS[self as usize - 1],
+                }
+            }
+
+            /// Look up a key by its W3C `KeyboardEvent.code` name. No name
+            /// finds [`Self::None`].
             pub fn from_code(code: &str) -> Option<Self> {
                 match code {
                     $(stringify!($variant) => Some(Self::$variant),)+
@@ -32,19 +51,18 @@ macro_rules! define_keys {
                 }
             }
 
-            /// Look up a key by its numeric position in [`KEY_NAMES`].
+            /// Look up a key by its number, 0 for [`Self::None`].
             pub const fn from_index(index: usize) -> Option<Self> {
-                if index < Self::ALL.len() {
-                    Some(Self::ALL[index])
-                } else {
-                    None
+                match index {
+                    0 => Some(Self::None),
+                    _ if index <= Self::ALL.len() => Some(Self::ALL[index - 1]),
+                    _ => None,
                 }
             }
         }
 
-        /// Every key name, in the order of winit's `KeyCode`. The C# `Key` enum
-        /// declares the same names in the same order, so a key's value is its
-        /// position here.
+        /// The name of every key in [`Key::ALL`], in its order, which is winit's
+        /// `KeyCode`'s.
         pub const KEY_NAMES: [&str; Key::ALL.len()] = [$(stringify!($variant),)+];
 
         /// The control path of every key, in the order of [`KEY_NAMES`].

@@ -1,10 +1,10 @@
 use super::*;
 
 fn val_on() -> InputValue {
-    InputValue::Bool(true)
+    InputValue::Button(true)
 }
 fn val_off() -> InputValue {
-    InputValue::Bool(false)
+    InputValue::Button(false)
 }
 
 // -- Parser --

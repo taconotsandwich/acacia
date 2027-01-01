@@ -14,7 +14,7 @@ impl PointEditor {
                 source,
                 0,
                 finish,
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 UIActionPayload::new(UIActionPayloadData::Focus(0)),
             ));
             run_until_idle(&mut self.app);

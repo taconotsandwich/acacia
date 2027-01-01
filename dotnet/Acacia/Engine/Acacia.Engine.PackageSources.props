@@ -1311,6 +1311,20 @@
     <Compile Include="Http/ServerHttp.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">
+    <Compile Include="InputErrors.cs" />
+    <Compile Include="Input/ActionId.cs" />
+    <Compile Include="Input/BindingError.cs" />
+    <Compile Include="Input/BindingException.cs" />
+    <Compile Include="Input/InputContextError.cs" />
+    <Compile Include="Input/InputContextException.cs" />
+    <Compile Include="Input/InputRumbleError.cs" />
+    <Compile Include="Input/InputRumbleException.cs" />
+    <Compile Include="Input/InputUserError.cs" />
+    <Compile Include="Input/InputUserException.cs" />
+    <Compile Include="Input/MapId.cs" />
+    <Compile Include="Input/PointerId.cs" />
+    <Compile Include="Input/TextInputError.cs" />
+    <Compile Include="Input/TextInputException.cs" />
     <Compile Include="Input/AccelerometerDevice.cs" />
     <Compile Include="Input/AttitudeSensorDevice.cs" />
     <Compile Include="Input/ControlScheme.cs" />
@@ -1412,6 +1426,9 @@
     <Compile Include="Input/TouchPhase.cs" />
     <Compile Include="Input/Touchscreen.cs" />
     <Compile Include="Input/TouchscreenDevice.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
+    <Compile Include="Window/WindowId.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
     <Compile Include="Input/InputButtonState.cs" />
@@ -2218,6 +2235,7 @@
     <Compile Include="UI/UICollectionKey.cs" />
     <Compile Include="UI/UICollectionKeyKind.cs" />
     <Compile Include="UI/UICommandError.cs" />
+    <Compile Include="UI/UICommandException.cs" />
     <Compile Include="UI/UIDispatchPhase.cs" />
     <Compile Include="UI/UIDomInterop.cs" />
     <Compile Include="UI/Element.cs" />
@@ -2231,6 +2249,7 @@
     <Compile Include="UI/UIListenerId.cs" />
     <Compile Include="UI/UIListenerOptions.cs" />
     <Compile Include="UI/UIPointerButton.cs" />
+    <Compile Include="UI/UIPointerId.cs" />
     <Compile Include="UI/UIPointerButtons.cs" />
     <Compile Include="UI/UIPointerFacts.cs" />
     <Compile Include="UI/UIPointerType.cs" />
@@ -2276,6 +2295,8 @@
     <Compile Include="Video/VideoEvent.cs" />
     <Compile Include="Video/VideoEvents.cs" />
     <Compile Include="Video/VideoPlaybackError.cs" />
+    <Compile Include="Video/VideoSurfaceError.cs" />
+    <Compile Include="Video/VideoSurfaceException.cs" />
     <Compile Include="Video/VideoSurface.cs" />
     <Compile Include="Video/VideoSnapshot.cs" />
   </ItemGroup>
@@ -2309,7 +2330,8 @@
     <Compile Include="Window/Window.Monitor.cs" />
     <Compile Include="Window/Window.Screen.cs" />
     <Compile Include="Window/WindowDescriptor.cs" />
-    <Compile Include="Window/WindowId.cs" />
+    <Compile Include="Window/WindowError.cs" />
+    <Compile Include="Window/WindowException.cs" />
     <Compile Include="Window/WindowSafeArea.cs" />
     <Compile Include="Window/WindowSize.cs" />
     <Compile Include="Window/WindowTheme.cs" />

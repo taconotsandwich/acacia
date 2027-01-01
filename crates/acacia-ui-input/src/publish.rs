@@ -60,7 +60,7 @@ pub(super) fn keyboard_target(
         .and_then(|node| state.collection_focus_at(world, node))
         .is_some_and(|focus| focus.local == 0);
     if !keyboard.submit_activate
-        || !(keyboard.modifiers == UIActionModifiers::EMPTY || row)
+        || !(keyboard.modifiers == UIActionModifiers::NONE || row)
         || keyboard.modifiers.contains(UIActionModifiers::ALT)
     {
         return None;
@@ -123,7 +123,7 @@ fn submit_or_reset_form(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     button: Entity,
 ) -> bool {
@@ -173,7 +173,7 @@ pub(super) fn push_form_submit(
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     form: Entity,
     action: UIActionId,
@@ -197,7 +197,7 @@ fn push_form_reset(
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     form: Entity,
 ) {
@@ -222,7 +222,7 @@ fn push_synthetic_click(
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     target: Entity,
 ) {
@@ -230,7 +230,7 @@ fn push_synthetic_click(
         pointer: acacia_ui_api::UIPointerId::NONE,
         pointer_type: acacia_ui_api::UIPointerType::Mouse,
         button: UIPointerButton::None,
-        buttons: acacia_ui_api::UIPointerButtons::EMPTY,
+        buttons: acacia_ui_api::UIPointerButtons::NONE,
         window_x: 0.0,
         window_y: 0.0,
         delta_x: 0.0,
@@ -260,7 +260,7 @@ pub(super) fn activate_without_pointer(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     target: Entity,
     click: bool,
@@ -293,7 +293,7 @@ fn invoke_text_input(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     target: Entity,
     modality: focus::UIFocusModality,
@@ -347,7 +347,7 @@ pub(super) fn invoke_pointer(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     target: Entity,
     pointer: PointerActivation,
@@ -415,7 +415,7 @@ pub(super) fn invoke(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     target: Entity,
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
@@ -442,7 +442,7 @@ pub(super) fn activate(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     target: Entity,
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
@@ -667,7 +667,7 @@ fn select_radio(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     control: Entity,
 ) {
@@ -685,7 +685,7 @@ fn report_radio(
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     group: Entity,
     value: &str,
@@ -726,7 +726,7 @@ pub(super) fn push_number_input(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     source: UIActionSource,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     value: f32,
 ) {
@@ -751,7 +751,7 @@ pub(super) fn push_number_changed(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     source: UIActionSource,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     modifiers: UIActionModifiers,
     value: f32,
 ) {

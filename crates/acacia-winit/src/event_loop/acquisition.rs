@@ -1,10 +1,11 @@
 use std::task::Poll;
 
+use acacia_core::WindowId as AcaciaWindowId;
 use acacia_gpu::TextureStore;
 use acacia_gpu::surface::Surface;
 use acacia_render::{FrameTarget, FrameTargetKind, ScreenCaptureRequests};
 use acacia_rhi::{Extent3d, TextureUsages};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowId as AcaciaWindowId};
+use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::AcaciaApp;
 use super::frame::WindowFrame;
@@ -53,7 +54,7 @@ impl FrameSource for AcaciaApp {
         if widens_for_capture(id, capture_waiting, surface.usage(), surface.supported_usage())
             && let Err(err) = surface.add_usage(TextureUsages::COPY_SRC)
         {
-            eprintln!("failed to make window {} capturable: {err}", id.0);
+            eprintln!("failed to make window {} capturable: {err}", id.value());
         }
         let waker = self.surface_waker(id);
         let surface = self.surfaces.get(&id)?;
@@ -65,7 +66,7 @@ impl FrameSource for AcaciaApp {
                 return None;
             }
             Err(err) => {
-                eprintln!("failed to acquire surface frame for window {}: {err}", id.0);
+                eprintln!("failed to acquire surface frame for window {}: {err}", id.value());
                 self.recover_surface(id, &err);
                 return None;
             }
@@ -78,7 +79,7 @@ impl FrameSource for AcaciaApp {
         let height = extent.height.max(1);
         let Some(mut textures) = self.app.world.get_resource_mut::<TextureStore>() else {
             if let Err(err) = Surface::present(frame) {
-                eprintln!("failed to present surface frame for window {}: {err}", id.0);
+                eprintln!("failed to present surface frame for window {}: {err}", id.value());
             } else {
                 self.complete_window_present(id);
             }

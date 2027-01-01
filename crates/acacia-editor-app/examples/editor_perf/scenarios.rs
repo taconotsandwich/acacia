@@ -348,7 +348,7 @@ fn show(rig: &mut Rig, panel: &str) {
     let mut editor_dock = rig.app.world.resource_mut::<EditorDock>();
     let leaf = editor_dock
         .frames
-        .get_mut(&PRIMARY_WINDOW_ID.0)
+        .get_mut(&PRIMARY_WINDOW_ID.value())
         .expect("the main window has a dock frame")
         .leaves
         .iter_mut()

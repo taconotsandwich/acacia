@@ -89,7 +89,7 @@ pub extern "C" fn acacia_input_get_value(user_index: i32, action_id: u64, out_va
             out_value.reborrow().write(0.0);
             read_user(user_index, |_, user| {
                 if let Some(action) = action_id_from_ffi(action_id) {
-                    out_value.write(user.intent_log.current_value(action).as_f32());
+                    out_value.write(user.intent_log.current_value(action).axis());
                 }
                 StatusCode::Ok
             })
@@ -105,7 +105,7 @@ pub extern "C" fn acacia_input_get_value_bool(user_index: i32, action_id: u64) -
         crate::with_input_maps!((user_index, action_id), FfiBool::FALSE, {
             read_user(user_index, |_, user| {
                 FfiBool::from(
-                    action_id_from_ffi(action_id).is_some_and(|action| user.intent_log.current_value(action).as_bool()),
+                    action_id_from_ffi(action_id).is_some_and(|action| user.intent_log.current_value(action).button()),
                 )
             })
             .unwrap_or(FfiBool::FALSE)
@@ -129,7 +129,7 @@ pub extern "C" fn acacia_input_get_value_vec2(
             out_value.reborrow().write(FfiVec2 { x: 0.0, y: 0.0 });
             read_user(user_index, |_, user| {
                 if let Some(action) = action_id_from_ffi(action_id) {
-                    let [x, y] = user.intent_log.current_value(action).as_vec2();
+                    let [x, y] = user.intent_log.current_value(action).vector2();
                     out_value.write(FfiVec2 { x, y });
                 }
                 StatusCode::Ok

@@ -1,5 +1,6 @@
 #nullable enable
 using Acacia.Engine.Rendering;
+using Acacia.Engine.Window;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -50,12 +51,14 @@ public sealed class WindowIconNativeTests : IDisposable
 
             main.SetIcon(TextureRef.From(runtimeTex));
             main.SetIcon(TextureRef.Empty);
-            Assert.Throws<InvalidOperationException>(() => main.SetIcon(TextureRef.From(renderTex)));
+            var refused = Assert.Throws<WindowException>(() => main.SetIcon(TextureRef.From(renderTex)));
+            Assert.Equal(WindowError.UnsupportedWindowIcon, refused.Error);
 
-            // Without acacia-rendering resolver, non-empty throws PlatformNotSupportedException
-            // (matching Cursor.SetCursor), while TextureRef.Empty still restores default.
+            // Without the acacia-rendering resolver a texture is refused, as Cursor.SetCursor refuses it, while
+            // TextureRef.Empty still restores the default.
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_window_backend_disable_icon_resolver());
-            Assert.Throws<PlatformNotSupportedException>(() => main.SetIcon(TextureRef.From(runtimeTex)));
+            refused = Assert.Throws<WindowException>(() => main.SetIcon(TextureRef.From(runtimeTex)));
+            Assert.Equal(WindowError.RenderingUnavailable, refused.Error);
             main.SetIcon(TextureRef.Empty);
         }
         finally

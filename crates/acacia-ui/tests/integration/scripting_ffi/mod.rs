@@ -203,9 +203,9 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
                     node: child,
                     ..Default::default()
                 },
-                0,
+                acacia_core::WindowId::PRIMARY,
                 acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
-                acacia_ui_api::UIActionModifiers::EMPTY,
+                acacia_ui_api::UIActionModifiers::NONE,
                 acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
                     acacia_ui_api::UIActionCommand {
                         action: acacia_ui_api::UIActionId::from_name("--play"),
@@ -253,9 +253,9 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
                     node: child,
                     ..Default::default()
                 },
-                0,
+                acacia_core::WindowId::PRIMARY,
                 acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
-                acacia_ui_api::UIActionModifiers::EMPTY,
+                acacia_ui_api::UIActionModifiers::NONE,
                 acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
                     acacia_ui_api::UIActionCommand {
                         action: acacia_ui_api::UIActionId::from_name("--play"),

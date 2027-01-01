@@ -38,7 +38,7 @@ public partial class Node : IEquatable<Node>
     /// A node spawned earlier in the same script callback has no id until the callback's
     /// changes apply, so reading it throws until then.
     /// </remarks>
-    public NodeId Id
+    public NodeId NodeId
     {
         get
         {

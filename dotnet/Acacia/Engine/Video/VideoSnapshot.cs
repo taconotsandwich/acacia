@@ -22,7 +22,7 @@ public readonly struct VideoSnapshot
 
     internal VideoSnapshot(in FfiVideoSnapshot native, VideoPlaybackError? error)
     {
-        Surface = new VideoSurface(native.Surface);
+        Surface = VideoSurface.FromRaw(native.Surface);
         SurfaceIsStable = native.SurfaceStable != 0;
         Generation = native.Generation;
         Readiness = native.Readiness;
@@ -32,14 +32,14 @@ public readonly struct VideoSnapshot
         Speed = native.Speed;
         IsLooping = native.Looping != 0;
         HasAudio = native.HasAudio != 0;
-        AudioUnderrunFrames = native.AudioUnderrunFrames;
+        AudioUnderrunFrames = checked((long)native.AudioUnderrunFrames);
         Volume = native.AudioVolume;
         IsMuted = native.AudioMuted != 0;
         AudioEnabled = native.AudioEnabled != 0;
         AudioBus = new AudioBusId(native.AudioBus);
         AudioPriority = new AudioPriority(native.AudioPriority);
-        Width = native.Width;
-        Height = native.Height;
+        Width = checked((int)native.Width);
+        Height = checked((int)native.Height);
         Backend = native.Backend;
         Error = error;
     }
@@ -61,10 +61,9 @@ public readonly struct VideoSnapshot
     public uint Generation { get; }
 
     /// <summary>
-    /// Whether there is a picture to show. <see cref="VideoReadiness.Loading"/>
-    /// on a surface with no source is not an error -- only
-    /// <see cref="VideoReadiness.Failed"/> is, and it comes with
-    /// <see cref="Error"/>.
+    /// Whether there is a picture to show. <see cref="VideoReadiness.NoSource"/>
+    /// is not an error -- only <see cref="VideoReadiness.Failed"/> is, and it
+    /// comes with <see cref="Error"/>.
     /// </summary>
     public VideoReadiness Readiness { get; }
 
@@ -84,7 +83,7 @@ public readonly struct VideoSnapshot
     /// <summary>Whether the clip carries an audio track at all.</summary>
     public bool HasAudio { get; }
 
-    public ulong AudioUnderrunFrames { get; }
+    public long AudioUnderrunFrames { get; }
 
     /// <summary>
     /// Linear gain, where one is the clip as authored. Belongs to the surface
@@ -105,9 +104,11 @@ public readonly struct VideoSnapshot
     /// <summary>What the voice is worth when the mixer runs out of them.</summary>
     public AudioPriority AudioPriority { get; }
 
-    public uint Width { get; }
+    /// <summary>Frame size in pixels, or zero by zero before the clip has loaded.</summary>
+    public int Width { get; }
 
-    public uint Height { get; }
+    /// <inheritdoc cref="Width"/>
+    public int Height { get; }
 
     /// <summary>
     /// The backend decoding this surface, chosen per device rather than per

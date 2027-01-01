@@ -161,7 +161,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                         UIActionSource::new(world, state, node_idx),
                         window,
                         key,
-                        UIActionModifiers::EMPTY,
+                        UIActionModifiers::NONE,
                         UIActionPayloadData::None,
                     );
                     queued = true;

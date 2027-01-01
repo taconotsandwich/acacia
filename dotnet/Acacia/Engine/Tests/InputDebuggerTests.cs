@@ -41,7 +41,7 @@ public sealed class InputDebuggerTests
             Assert.All(started, row =>
             {
                 Assert.Equal(2, row.UserIndex);
-                Assert.Equal(17UL, row.ActionId);
+                Assert.Equal(new ActionId(17), row.ActionId);
                 Assert.True(row.Enabled);
             });
             Assert.EndsWith(first.Method.Name, started[1].Method);

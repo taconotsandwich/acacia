@@ -39,7 +39,7 @@ parts={up="Keyboard/KeyW", down="Keyboard/KeyS", left="Keyboard/KeyA", right="Ke
     assert_eq!(input.binding_path(&down).unwrap(), "Keyboard/KeyS");
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
     assert_eq!(
         input.primary().intent_log.current_value(movement),
@@ -102,7 +102,7 @@ fn rejected_rebind_finishes_once_and_consumes_its_candidate() {
         .unwrap();
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Button(true))],
     );
     assert_eq!(
         input.rebind_status(handle),

@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::Resource;
 
-use crate::{WindowId, WindowInputFrame, WindowKeyPress};
+use crate::{WindowInputFrame, WindowKeyPress};
+use acacia_core::WindowId;
 
 mod context;
 pub use context::{WindowContextMenuError, WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult};

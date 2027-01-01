@@ -70,6 +70,24 @@ public readonly struct InputValueType<T>
         return new(InputValueKind.Custom, name, typeId, schemaHash, payloadSize, reader);
     }
 
+    /// <summary>The same value type, read as an untyped value.</summary>
+    internal InputValueType<InputValue> AsUntyped() =>
+        InputValueType<InputValue>.Untyped(Kind, TypeId, SchemaHash, Name);
+
+    /// <summary>A value type of <paramref name="kind"/> that reads every value as it is.</summary>
+    internal static InputValueType<InputValue> Untyped(
+        InputValueKind kind,
+        ulong typeId,
+        ulong schemaHash,
+        string? name = null
+    ) => new InputValueType<InputValue>(kind, name ?? kind.ToString(), typeId, schemaHash, 0, ReadUntyped);
+
+    private static bool ReadUntyped(InputValue value, out InputValue result)
+    {
+        result = value;
+        return true;
+    }
+
     public bool TryRead(InputValue value, out T result)
     {
         if (_reader != null && _reader(value, out result))

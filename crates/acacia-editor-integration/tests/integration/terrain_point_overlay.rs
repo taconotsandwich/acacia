@@ -63,9 +63,9 @@ fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mou
     assert!(stream.push(
         entity,
         source.clone(),
-        0,
+        acacia_core::WindowId::PRIMARY,
         acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
-        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionModifiers::NONE,
         acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(
             value.to_owned()
         )))
@@ -93,9 +93,9 @@ fn finish_field(
     assert!(stream.push_ui_action(
         entity,
         source,
-        0,
+        acacia_core::WindowId::PRIMARY,
         key,
-        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionModifiers::NONE,
         acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
             acacia_ui_api::UIActionCommand {
                 action: acacia_ui_api::UIActionId::from_name("submit"),
@@ -362,9 +362,9 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
     assert!(stream.push_ui_action(
         canvas,
         source,
-        0,
+        acacia_core::WindowId::PRIMARY,
         UIEventKey::change(UIPropertyId::VALUE),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::Value(UIValue::Boolean(false)))
     ));
     run_until_idle(&mut editor.app);

@@ -12,12 +12,10 @@
 
 use std::collections::HashMap;
 
-use acacia_core::{Entity, Rect};
+use acacia_core::{Entity, Rect, WindowId};
 use acacia_ecs::World;
 use acacia_events::entity_to_u64;
 use acacia_ui_api::{DomRect, UICommandError, UIDocumentInstanceId, UIElementRect, UIExtent, UIPresentationHit};
-
-use acacia_window::WindowId;
 
 use super::element_of;
 use crate::MountedUIInstance;
@@ -51,7 +49,7 @@ pub fn presentation_element_rect(
 fn element_rect(state: &MountedUIInstance, [x, y, width, height]: [f32; 4]) -> Option<UIElementRect> {
     let (width, height) = (UIExtent::new(width)?, UIExtent::new(height)?);
     (x.is_finite() && y.is_finite()).then_some(UIElementRect {
-        window: state.target_window.0,
+        window: state.target_window.value(),
         x,
         y,
         width,
@@ -172,7 +170,7 @@ pub fn presentation_hit_test_window(
         .and_then(|(state, node)| node_window_rect(world, state, node))
         .map_or([0.0, 0.0], |rect| [window_x - rect[0], window_y - rect[1]]);
     Some(UIPresentationHit {
-        window: window.0,
+        window: window.value(),
         element: hit.map_or(0, |(_, node)| entity_to_u64(node)),
         window_x,
         window_y,

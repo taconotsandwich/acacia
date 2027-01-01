@@ -1,5 +1,5 @@
 use super::*;
-use acacia_window::WindowId;
+use acacia_core::WindowId;
 
 fn key(app: &mut App, name: &str) {
     viewport::keys(app, &[(name, true), (name, false)]);
@@ -115,7 +115,7 @@ fn escape_clears_the_selection_in_a_floating_hierarchy_window() {
 
     let (mut app, thread, entity) = fixture();
     world_with_node(&mut app, &thread);
-    let window = WindowId(7);
+    let window = acacia_core::engine::window_id_from_raw(7);
     app.world.resource_mut::<Windows>().states.insert(
         window,
         WindowState {
@@ -137,7 +137,10 @@ fn escape_clears_the_selection_in_a_floating_hierarchy_window() {
     frame.leaves[0].tabs.retain(|tab| tab.panel_id == "world-hierarchy");
     frame.leaves[0].selected_panel = "world-hierarchy".into();
     frame.splitters.clear();
-    app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
+    app.world
+        .resource_mut::<EditorDock>()
+        .frames
+        .insert(window.value(), frame);
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     viewport::keys_in(&mut app, window, &[("Escape", true), ("Escape", false)]);

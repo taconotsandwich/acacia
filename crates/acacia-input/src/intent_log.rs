@@ -164,7 +164,7 @@ impl IntentLog {
     /// The action's phase in `frame`: started or canceled when it changed
     /// in that frame, performed while it holds a value, waiting otherwise.
     pub fn phase(&self, action_id: ActionId, frame: u64) -> ActionPhase {
-        if self.current_value(action_id).as_bool() {
+        if self.current_value(action_id).button() {
             if self.was_pressed_this_frame(action_id, frame) {
                 ActionPhase::Started
             } else {

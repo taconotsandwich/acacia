@@ -5,7 +5,7 @@ fn action_event_emitted_on_press() {
 
     tick_resource(
         &mut res,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
 
     assert!(
@@ -19,7 +19,7 @@ fn action_event_emitted_on_press() {
         .find(|e| e.action_id == jump_id)
         .expect("Should have an ActionEvent for Jump");
     assert_eq!(evt.phase, crate::types::ActionPhase::Started);
-    assert_eq!(evt.value, InputValue::Bool(true));
+    assert_eq!(evt.value, InputValue::Button(true));
     assert_eq!(evt.frame, res.frame);
 }
 
@@ -60,13 +60,13 @@ fn action_event_emitted_on_release() {
     // Press
     tick_resource(
         &mut res,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
 
     // Release
     tick_resource(
         &mut res,
-        vec![make_event("Keyboard/Space", InputValue::Bool(false))],
+        vec![make_event("Keyboard/Space", InputValue::Button(false))],
     );
 
     let evt = res
@@ -76,7 +76,7 @@ fn action_event_emitted_on_release() {
         .find(|e| e.action_id == jump_id)
         .expect("Should have an ActionEvent for Jump on release");
     assert_eq!(evt.phase, crate::types::ActionPhase::Canceled);
-    assert_eq!(evt.value, InputValue::Bool(false));
+    assert_eq!(evt.value, InputValue::Button(false));
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn held_action_does_not_repeat_performed() {
     let jump_id = res.action_maps.action_id("Gameplay/Jump").unwrap();
     tick_resource(
         &mut res,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
     assert!(res
         .primary()
@@ -119,7 +119,7 @@ fn action_events_cleared_between_frames() {
     // Press to generate events
     tick_resource(
         &mut res,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
     assert!(
         !res.primary().pending_action_events.is_empty(),
@@ -158,12 +158,12 @@ fn process_raw_event_routes_multi_gamepad() {
     let event_a = QueuedInputEvent {
         device_id: InputDeviceId(10),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     };
     let event_b = QueuedInputEvent {
         device_id: InputDeviceId(20),
         control_path: "Gamepad/East".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     };
 
     process_raw_event(&event_a.intern(&mut interner), &mut raw, &interner);
@@ -208,7 +208,7 @@ fn rebind_wired_into_poll_tick() {
         .unwrap();
     poll_button_events(
         &mut res,
-        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Button(true))],
     );
     assert_eq!(
         res.rebind_status(handle),
@@ -227,7 +227,7 @@ fn touch_simulation_mirrors_mouse_click() {
     mock.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(1),
         control_path: "Mouse/LeftButton".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     res.set_provider(Box::new(mock));
     res.poll_tick(1.0 / 60.0)
@@ -246,7 +246,7 @@ fn touch_simulation_rejects_mouse_left_alias() {
     mock.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(1),
         control_path: "Mouse/Left".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     res.set_provider(Box::new(mock));
     res.poll_tick(1.0 / 60.0)

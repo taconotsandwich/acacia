@@ -11,13 +11,13 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UICommandError, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
 };
 use acacia_ui_layout::DirtyFlags;
-use acacia_window::{WindowFileDialogId, WindowId};
+use acacia_window::WindowFileDialogId;
 
 use super::{ControlKind, control_kind};
 use crate::action_events::{UIActionSink, UIActionSource};
@@ -242,7 +242,7 @@ pub fn push_cancel(
         phase: UIEventPhase::Cancel,
         subject: UIPropertyId::VALUE.value(),
     };
-    push_value_event(world, stream, state, canvas, input, key, UIActionModifiers::EMPTY);
+    push_value_event(world, stream, state, canvas, input, key, UIActionModifiers::NONE);
 }
 
 /// Show `input` holding nothing, when it is a file input: a node that comes

@@ -186,7 +186,7 @@ pub(super) fn poll_native_results(world: &mut World) {
     let pending: Vec<(
         Entity,
         Entity,
-        acacia_window::WindowId,
+        acacia_core::WindowId,
         acacia_window::WindowContextMenuId,
     )> = {
         let Some(menus) = world.get_resource::<acacia_window::WindowMenus>() else {
@@ -251,7 +251,7 @@ pub(super) fn poll_native_results(world: &mut World) {
                                 stream.as_mut(),
                                 entity,
                                 select,
-                                acacia_ui_api::UIActionModifiers::EMPTY,
+                                acacia_ui_api::UIActionModifiers::NONE,
                             );
                         }
                     }

@@ -26,7 +26,10 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                 active: true,
             }];
             frame.splitters.clear();
-            app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
+            app.world
+                .resource_mut::<EditorDock>()
+                .frames
+                .insert(window.value(), frame);
             acacia_runtime::NativeScriptHost::attach_authored(&mut app).unwrap();
             let mut main_frames = 0;
             let mut first_present = None;

@@ -98,7 +98,7 @@ fn write(world: &mut World, canvas: acacia_core::Entity, id: &str, name: &str, v
         .expect("mounted")
         .style()
         .set_property(name, value);
-    assert_eq!(written, Ok(true), "{name}: {value}");
+    assert_eq!(written, Ok(()), "{name}: {value}");
     settle_documents(world);
 }
 

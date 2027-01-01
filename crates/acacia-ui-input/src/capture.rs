@@ -14,9 +14,8 @@
 
 use std::collections::BTreeMap;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ui_api::{UIPointerButton, UIPointerId};
-use acacia_window::WindowId;
 
 use super::*;
 

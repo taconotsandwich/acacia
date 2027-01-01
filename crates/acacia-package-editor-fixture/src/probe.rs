@@ -43,13 +43,13 @@ impl EditorWindow for PresentationProbe {
             let gain = element(&doc, "probe-gain")?;
             let mute = element(&doc, "probe-mute")?;
             let status = element(&doc, "probe-status")?;
-            let mut took = doc.set_binding("note-width", 137.0)?;
-            took &= note.class_list().add("tall")?;
-            took &= note.set_state("armed", true)?;
-            took &= doc.set_binding("caption", "managed title")?;
-            took &= doc.apply_bindings(&[UIBindingWrite::new("detail", "managed detail")])?;
-            took &= doc.replace_collection(ROWS, &[row(1_i64, "row 1"), row(2_i64, "row 2"), row(3_i64, "row 3")])?;
-            took &= doc.apply_collection_diff(
+            doc.set_binding("note-width", 137.0)?;
+            note.class_list().add("tall")?;
+            note.set_state("armed", true)?;
+            doc.set_binding("caption", "managed title")?;
+            doc.apply_bindings(&[UIBindingWrite::new("detail", "managed detail")])?;
+            doc.replace_collection(ROWS, &[row(1_i64, "row 1"), row(2_i64, "row 2"), row(3_i64, "row 3")])?;
+            doc.apply_collection_diff(
                 ROWS,
                 &[
                     UICollectionChange::Insert {
@@ -67,12 +67,10 @@ impl EditorWindow for PresentationProbe {
                     UICollectionChange::Remove(1_i64.into()),
                 ],
             )?;
-            took &= gain.set_number(0.25)?;
-            took &= mute.set_checked(true)?;
-            took &= mute.set_enabled(false)?;
-            if took {
-                status.set_text_content("applied")?;
-            }
+            gain.set_number(0.25)?;
+            mute.set_checked(true)?;
+            mute.set_disabled(true)?;
+            status.set_text_content("applied")?;
             Ok(())
         })?;
         gui.on_action("probe-restore", |_, gui, action| {

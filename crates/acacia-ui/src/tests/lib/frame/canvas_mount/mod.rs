@@ -37,7 +37,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 /// A window the mounted canvas names for itself, which is not the one its host
 /// is drawn on.
-const OTHER_WINDOW: acacia_window::WindowId = acacia_window::WindowId(7);
+const OTHER_WINDOW: acacia_core::WindowId = acacia_core::engine::window_id_from_raw(7);
 
 fn loaded(markup: &str) -> Handle<NodeAsset> {
     let handle = Handle::<NodeAsset>::new(AssetId::new());
@@ -49,7 +49,7 @@ fn loaded(markup: &str) -> Handle<NodeAsset> {
     handle
 }
 
-fn overlay(document: Handle<NodeAsset>, window: acacia_window::WindowId) -> UICanvas {
+fn overlay(document: Handle<NodeAsset>, window: acacia_core::WindowId) -> UICanvas {
     UICanvas::default()
         .with_document_id(document)
         .with_mode(RenderMode::ScreenSpaceOverlay)

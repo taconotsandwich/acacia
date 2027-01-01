@@ -217,7 +217,7 @@ pub fn event_errors(
 fn value_matches_type(expected: &InputValueKind, value: &InputValue, action_maps: Option<&ActionMapSet>) -> bool {
     match (expected, value) {
         (InputValueKind::None, InputValue::None) => true,
-        (InputValueKind::Button, InputValue::Bool(_)) => true,
+        (InputValueKind::Button, InputValue::Button(_)) => true,
         (InputValueKind::Axis, InputValue::Axis(_)) => true,
         (InputValueKind::Vector2, InputValue::Vector2(_)) => true,
         (InputValueKind::Vector3, InputValue::Vector3(_)) => true,

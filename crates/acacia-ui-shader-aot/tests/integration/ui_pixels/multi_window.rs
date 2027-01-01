@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, RenderTargetSettings, ScreenSize};
@@ -9,11 +9,11 @@ use acacia_ui_paint::batch::{BatchKind, UIBatch, UICanvasDrawEntry, UIOverlayDra
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::feature::{AcaciaUIOverlayFeature, AcaciaUIScreenCameraFeature};
 use acacia_ui_paint::{UIColorMatrix, UIDrawList, UIEffect, UIGpuBuffers, UILayerId, UIRectInstance};
-use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
+use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowState, Windows};
 
 use super::{SIZE, modes, render_prepared, shaders};
 
-const SECOND_WINDOW: WindowId = WindowId(7);
+const SECOND_WINDOW: WindowId = acacia_core::engine::window_id_from_raw(7);
 
 fn base_entry(
     id: u32,

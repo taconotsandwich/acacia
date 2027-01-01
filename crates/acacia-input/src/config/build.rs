@@ -25,7 +25,7 @@ impl InputConfig {
                 let value_type = toml_action
                     .value
                     .as_deref()
-                    .map(InputValueKind::from_editor_name)
+                    .map(acacia_input_core::engine::input_value_kind_from_editor_name)
                     .unwrap_or_else(|| InputValueKind::from_action_type(action_type));
                 if let InputValueKind::Custom(name) = &value_type {
                     let type_id = custom_value_type_id(name);

@@ -1,7 +1,8 @@
 use super::*;
+use acacia_core::engine::window_id_from_raw;
 use acacia_editor_host::viewport_input::{GameKey, ViewportKeyAction, frame_selection};
 use acacia_editor_protocol::viewport::ToolModifiers;
-use acacia_window::{PointerId, WindowId, WindowInputFrames, WindowKeyPress, WindowTextEvent, Windows};
+use acacia_window::{WindowInputFrames, WindowKeyPress, WindowTextEvent, Windows};
 
 use crate::presentation::SHOWN;
 
@@ -22,7 +23,7 @@ impl Viewport {
         }
         let mut panning_wheel = false;
         if let Some((View::Game, window, _)) = self.hovered {
-            let window = WindowId(window);
+            let window = window_id_from_raw(window);
             if let Some(frame) = frames.get(window).filter(|frame| !frame.focus_lost())
                 && frame.modifiers().shift
             {
@@ -34,7 +35,7 @@ impl Viewport {
             }
         }
         if let Some((View::World, window, _)) = self.hovered {
-            let window = WindowId(window);
+            let window = window_id_from_raw(window);
             if let Some(frame) = frames.get(window).filter(|frame| !frame.focus_lost()) {
                 // The host zooms by the logical pixels the wheel carries, which
                 // is what Slint's viewport hands it, whether or not the window
@@ -52,7 +53,7 @@ impl Viewport {
             return;
         };
         let alive = is_live(doc, focus.element);
-        let frame = frames.get(WindowId(focus.window));
+        let frame = frames.get(window_id_from_raw(focus.window));
         let game_stopped = focus.view == View::Game && !session.read().snapshot.play_session_state.is_active();
         if !alive || game_stopped || frame.is_some_and(|frame| !frame.focused() || frame.focus_lost()) {
             self.release(session);
@@ -128,18 +129,14 @@ impl Viewport {
             Some((View::Game, window, element))
                 if focus.view == View::Game && window == focus.window && element == focus.element && !panning_wheel =>
             {
-                frame
-                    .pointer(PointerId::MOUSE)
-                    .map_or([0.0, 0.0], |pointer| pointer.wheel())
+                frame.wheel()
             }
             _ => [0.0, 0.0],
         };
         // A game holding the cursor reads the mouse's raw motion, which goes on
         // where a locked cursor stays put, as a built game's window reads it.
         let motion = if focus.view == View::Game && self.game_cursor().is_some_and(|cursor| cursor.is_held()) {
-            frame
-                .pointer(PointerId::MOUSE)
-                .map_or([0.0, 0.0], |pointer| pointer.motion())
+            frame.motion()
         } else {
             [0.0, 0.0]
         };
@@ -243,7 +240,7 @@ impl Viewport {
 pub(super) fn is_live(doc: &Document<'_>, element: Entity) -> bool {
     doc.get_element(element).is_some_and(|el| {
         el.check_visibility(SHOWN)
-            && el.enabled()
+            && !el.disabled()
             && acacia_ui_mount::engine::element_layout_rect(&el)
                 .is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0)
     })

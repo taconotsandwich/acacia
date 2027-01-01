@@ -54,7 +54,7 @@ usage = "Submit"
             provider.0.enqueue(QueuedInputEvent {
                 device_id: InputDeviceId(device),
                 control_path: path.to_owned().into(),
-                value: InputValue::Bool(pressed),
+                value: InputValue::Button(pressed),
             });
         }
         input.set_provider(Box::new(provider));

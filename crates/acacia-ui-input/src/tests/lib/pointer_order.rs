@@ -1,8 +1,7 @@
 use super::*;
+use acacia_input_core::PointerId;
 use acacia_ui_mount::UIActionQueueExt;
-use acacia_window::{
-    PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent,
-};
+use acacia_window::{PointerButton, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent};
 
 fn mouse(world: &mut World, position: [f32; 2], pressed: bool) {
     world.resource_mut::<WindowInputFrames>().drive_pointer(

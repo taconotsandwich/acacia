@@ -31518,6 +31518,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Take the input error a call on this thread failed with: its type above the low byte and its number in it, or 0 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_input_last_error_native();
+
+    internal static uint acacia_input_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_last_error", __ffiStart);
+        }
+    }
+
     /// <summary>Check whether a keyboard is available.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_has_keyboard")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -57125,7 +57147,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Read text selection (anchor, focus) UTF-8 byte offsets on element.</summary>
+    /// <summary>Read text selection (anchor, focus) of an element in UTF-16 code units.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_text_selection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_element_get_text_selection_native(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_anchor, IntPtr out_focus);
@@ -57149,7 +57171,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Set text selection (anchor, focus) UTF-8 byte offsets on element.</summary>
+    /// <summary>Set text selection (anchor, focus) of an element in UTF-16 code units.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_text_selection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_element_set_text_selection_native(Entity canvas, Entity element, uint anchor, uint focus, IntPtr out_changed);
@@ -57197,7 +57219,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Replace styled text ranges on element.</summary>
+    /// <summary>Replace styled text ranges on element, their ends in UTF-16 code units.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_text_ranges")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_element_set_text_ranges_native(Entity canvas, Entity element, IntPtr ranges_ptr, int ranges_len, IntPtr out_changed);
@@ -58012,8 +58034,32 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Take the number of the UICommandError a UI call on this thread failed with, or the largest u32 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_ui_last_error_native();
+
+    internal static uint acacia_ui_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_last_error", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-    /// <summary>Write the token of the surface this UI element presents.</summary>
+    /// <summary>Write the value of the surface this UI element presents.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_video_surface_of")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_video_surface_of_native(Entity element, IntPtr out_surface);
@@ -58512,6 +58558,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.SnapshotRead, "acacia_water_sample", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Take the WindowError a window call on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_last_error_native();
+
+    internal static byte acacia_window_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_last_error", __ffiStart);
         }
     }
 

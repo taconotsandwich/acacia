@@ -5,8 +5,7 @@ fn a_native_window_opens_at_its_descriptors_size_in_physical_pixels() {
     use winit::dpi::{PhysicalSize, Size};
 
     let descriptor = WindowDescriptor {
-        width: 1280,
-        height: 720,
+        size: acacia_window::WindowSize::new(1280, 720),
         ..WindowDescriptor::default()
     };
 

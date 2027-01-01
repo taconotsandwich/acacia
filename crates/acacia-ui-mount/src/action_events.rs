@@ -8,7 +8,7 @@ pub mod dispatch;
 
 use dispatch::PendingEvent;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_events::{
     EngineEventEntry, EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, FfiEngineEvent, entity_to_u64,
     u64_to_entity,
@@ -38,7 +38,7 @@ pub struct UIDecodedAction {
     pub subject: u32,
     pub frame: u64,
     pub sequence: u64,
-    pub window: u64,
+    pub window: WindowId,
     pub source: u64,
     pub origin: u64,
     pub modifiers: UIActionModifiers,
@@ -132,7 +132,7 @@ impl<'a> UIActionSink<'a> {
         &mut self,
         canvas: Entity,
         source: UIActionSource,
-        window: u64,
+        window: WindowId,
         key: UIEventKey,
         modifiers: UIActionModifiers,
         payload: UIActionPayload,
@@ -158,7 +158,7 @@ impl<'a> UIActionSink<'a> {
         instance: &crate::mounted::MountedUIInstance,
         canvas: Entity,
         node: Entity,
-        window: u64,
+        window: WindowId,
         key: UIEventKey,
         modifiers: UIActionModifiers,
         payload: UIActionPayload,
@@ -187,7 +187,7 @@ impl<'a> UIActionSink<'a> {
         instance: &crate::MountedUIInstance,
         canvas: Entity,
         source: UIActionSource,
-        window: u64,
+        window: WindowId,
         key: UIEventKey,
         modifiers: UIActionModifiers,
         payload: UIActionPayload,
@@ -237,7 +237,7 @@ pub trait UIActionQueueExt {
         &mut self,
         canvas: Entity,
         source: UIActionSource,
-        window: u64,
+        window: WindowId,
         key: UIEventKey,
         modifiers: UIActionModifiers,
         payload: UIActionPayload,
@@ -255,7 +255,7 @@ impl UIActionQueueExt for EngineEventQueue {
         &mut self,
         canvas: Entity,
         source: UIActionSource,
-        window: u64,
+        window: WindowId,
         key: UIEventKey,
         modifiers: UIActionModifiers,
         payload: UIActionPayload,
@@ -404,7 +404,7 @@ fn action_payload_from_ui_event(event: &UIEvent, drag_delta: [f32; 2]) -> UIActi
                 pointer: UIPointerId::NONE,
                 pointer_type: UIPointerType::Mouse,
                 button: UIPointerButton::None,
-                buttons: UIPointerButtons::EMPTY,
+                buttons: UIPointerButtons::NONE,
                 window_x: wheel.client_x,
                 window_y: wheel.client_y,
                 delta_x: 0.0,
@@ -425,7 +425,7 @@ fn action_payload_from_ui_event(event: &UIEvent, drag_delta: [f32; 2]) -> UIActi
                 pointer: UIPointerId::NONE,
                 pointer_type: UIPointerType::Mouse,
                 button: UIPointerButton::None,
-                buttons: UIPointerButtons::EMPTY,
+                buttons: UIPointerButtons::NONE,
                 window_x: drag.client_x,
                 window_y: drag.client_y,
                 delta_x: drag_delta[0],
@@ -456,7 +456,7 @@ fn action_payload_from_ui_event(event: &UIEvent, drag_delta: [f32; 2]) -> UIActi
 
 pub(super) struct UIAction {
     pub(super) canvas: Entity,
-    pub(super) window: u64,
+    pub(super) window: WindowId,
     pub(super) key: UIEventKey,
     pub(super) modifiers: UIActionModifiers,
     pub(super) payload: UIActionPayload,
@@ -607,7 +607,7 @@ fn deliver_borrowed_to_queue(
     draft.source_id = entity_to_u64(source.node);
     draft.target_id = entity_to_u64(action.origin);
     draft.subject_u64 = u64::from(action.key.subject);
-    draft.u64_aux = action.window;
+    draft.u64_aux = action.window.value();
     draft.u32_0 = action.key.subject;
     draft.u32_1 = action.modifiers.bits();
     draft.u32_2 = source.node.index();

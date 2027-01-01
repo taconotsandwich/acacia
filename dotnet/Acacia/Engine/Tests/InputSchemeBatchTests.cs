@@ -37,12 +37,14 @@ public sealed class InputSchemeBatchTests
                     new ControlSchemeChanged(
                         Input.Input.PrimaryUser,
                         ControlScheme.None,
-                        ControlScheme.FromName("KeyboardMouse")
+                        ControlScheme.FromName("KeyboardMouse"),
+                        Frame: 1
                     ),
                     new ControlSchemeChanged(
                         Input.Input.PrimaryUser,
                         ControlScheme.FromName("KeyboardMouse"),
-                        ControlScheme.FromName("Gamepad")
+                        ControlScheme.FromName("Gamepad"),
+                        Frame: 2
                     ),
                 }
             );

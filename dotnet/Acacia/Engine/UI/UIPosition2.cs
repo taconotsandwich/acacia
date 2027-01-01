@@ -2,6 +2,5 @@ namespace Acacia.Engine.UI;
 
 public readonly record struct UIPosition2(UILengthPercentage X, UILengthPercentage Y)
 {
-    public static UIPosition2 Pixels(float x, float y) =>
-        new(UILengthPercentage.Pixels(x), UILengthPercentage.Pixels(y));
+    public static UIPosition2 Pixels(float x, float y) => new(UILengthPercentage.Px(x), UILengthPercentage.Px(y));
 }

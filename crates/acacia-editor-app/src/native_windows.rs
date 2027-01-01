@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_app::{App, FrameDemand, SortLayer, SortOrder};
-use acacia_core::{Entity, Resource};
+use acacia_core::{Entity, Resource, WindowId};
 use acacia_ecs::{Phase, World};
 use acacia_editor::dock::controller::{DockLeaf, DockTab, DockWindow};
 use acacia_editor_host::{dock_windows::DockSnapshot, session_thread::SessionHandle};
@@ -9,7 +9,7 @@ use acacia_editor_ui::dock::{DockAction, DockFrame, EditorDock};
 use acacia_script_fields::PendingScriptFields;
 use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_window::engine::{LogicalSizes, physical_size, track_logical_sizes};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, WindowDescriptor, Windows};
 
 mod actions;
 mod drag;
@@ -105,7 +105,7 @@ fn sync(world: &mut World) {
         if let Some(floating) = state.floating.remove(id) {
             world.despawn(floating.canvas);
         }
-        world.resource_mut::<EditorDock>().bounds.remove(&id.0);
+        world.resource_mut::<EditorDock>().bounds.remove(&id.value());
     }
     for floating in state.floating.values_mut() {
         floating.confirmed = true;
@@ -122,7 +122,7 @@ fn sync(world: &mut World) {
     let owners: BTreeMap<_, _> = state
         .floating
         .iter()
-        .map(|(id, floating)| (id.0, DockWindow::Floating(floating.panel.clone())))
+        .map(|(id, floating)| (id.value(), DockWindow::Floating(floating.panel.clone())))
         .chain([(0, DockWindow::Main)])
         .collect();
     let previous = state.previous.take();
@@ -173,7 +173,7 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
         world.despawn(window.canvas);
         world.resource_mut::<WindowCloseRequests>().forget(id);
         world.resource_mut::<WindowCommands>().request_close_for(id);
-        world.resource_mut::<EditorDock>().bounds.remove(&id.0);
+        world.resource_mut::<EditorDock>().bounds.remove(&id.value());
     }
     for info in &floating {
         if state.floating.values().any(|window| window.panel == info.panel) {
@@ -203,12 +203,17 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
         let Some(native) = world.resource::<Windows>().get(*id).cloned() else {
             continue;
         };
-        let rect = world.resource::<EditorDock>().bounds.get(&id.0).copied().unwrap_or([
-            0.0,
-            0.0,
-            native.width as f32 / native.scale_factor as f32,
-            native.height as f32 / native.scale_factor as f32,
-        ]);
+        let rect = world
+            .resource::<EditorDock>()
+            .bounds
+            .get(&id.value())
+            .copied()
+            .unwrap_or([
+                0.0,
+                0.0,
+                native.width as f32 / native.scale_factor as f32,
+                native.height as f32 / native.scale_factor as f32,
+            ]);
         let info = floating.iter().find(|info| info.panel == window.panel);
         let title = info.map(|info| info.title.clone()).unwrap_or_default();
         if native.title != title {
@@ -233,7 +238,7 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
             }
         }
         frames.insert(
-            id.0,
+            id.value(),
             DockFrame {
                 owner: DockWindow::Floating(window.panel.clone()),
                 leaves: vec![DockLeaf {
@@ -344,8 +349,7 @@ fn open_floating_window(
     let [width, height] = physical_size(opening, scale);
     let descriptor = WindowDescriptor {
         title: title.to_string(),
-        width,
-        height,
+        size: acacia_window::WindowSize::new(width, height),
         decorations: true,
         theme: acacia_window::WindowTheme::Dark,
         ..Default::default()

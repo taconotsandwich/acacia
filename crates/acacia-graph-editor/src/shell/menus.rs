@@ -2,6 +2,7 @@ use crate::graph_surface::GraphSurfaceState;
 use crate::graph_surface::{ContextAction, GraphMenuView};
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
+use acacia_core::WindowId;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UICollectionKey, UIEvent, UIPropertyId};
@@ -9,7 +10,7 @@ use acacia_ui_mount::{
     dom::{Document, UICollectionRow, UICollectionRows},
     engine::show_modal_at,
 };
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 use super::geometry;
 use acacia_editor_ui::{
@@ -21,7 +22,7 @@ use acacia_editor_ui::{
 pub(super) struct Menus {
     pub owner: Option<DockWindow>,
     pub view: GraphMenuView,
-    window: u64,
+    window: WindowId,
     pub(super) current: Option<&'static str>,
     shown: Option<&'static str>,
     pub(super) point: [f32; 2],
@@ -362,7 +363,7 @@ impl Menus {
         let current = self.current?;
         // Slint's popovers stay open when their window loses focus: only
         // Escape, a choice or a click outside closes them.
-        let frame = frames.get(WindowId(self.window))?;
+        let frame = frames.get(self.window)?;
         let owner = self.owner.clone()?;
         // Each press steps, auto-repeats included, as Slint's popovers take
         // every `KeyPressed` (`create.slint` 70-78).

@@ -4,7 +4,7 @@
 
 use acacia_app::Time;
 use acacia_ui_style::Display;
-use acacia_window::{WindowId, WindowState, Windows};
+use acacia_window::{WindowState, Windows};
 
 /// `(world, canvas_entity, screen)` for the document these tests share: the
 /// `<html>` root, its `<body>`, one panel, and a `<video>` leaf inside it.
@@ -226,7 +226,7 @@ fn a_window_the_resource_does_not_name_is_visible() {
         .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("canvas")
-        .target_window = WindowId(7);
+        .target_window = acacia_core::engine::window_id_from_raw(7);
     let windows = Windows::from_primary(WindowState {
         minimized: true,
         ..WindowState::default()

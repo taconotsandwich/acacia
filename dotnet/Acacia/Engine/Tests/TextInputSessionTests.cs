@@ -64,9 +64,7 @@ public sealed class TextInputSessionTests
 
         Run(_ =>
         {
-            TextInputSession first = Input.Input.BeginTextInput(
-                new TextInputOptions(default, BlockGameplayKeys: false)
-            );
+            TextInputSession first = Input.Input.BeginTextInput(new TextInputOptions(BlockGameplayKeys: false));
             TextInputSession second = Input.Input.BeginTextInput(new TextInputOptions(new Rect(4f, 8f, 1f, 12f)));
 
             first.Dispose();
@@ -77,7 +75,7 @@ public sealed class TextInputSessionTests
             second.SetCandidateArea(default);
             second.Dispose();
             Assert.False(second.IsActive);
-            Assert.Throws<InvalidOperationException>(() => second.SetCandidateArea(new Rect(0f, 0f, 1f, 1f)));
+            Assert.Throws<TextInputException>(() => second.SetCandidateArea(new Rect(0f, 0f, 1f, 1f)));
         });
     }
 
@@ -89,7 +87,7 @@ public sealed class TextInputSessionTests
 
         Run(world =>
         {
-            TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(default));
+            TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions());
             world.Text(NativeInputWorld.TextFact.Commit, "a");
 
             InputSession.End();
@@ -111,7 +109,7 @@ public sealed class TextInputSessionTests
             world.HoldKeys("Space");
             Assert.True(JumpIsPressed());
 
-            TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(default));
+            TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions());
             world.HoldKeys("Space");
             Assert.False(JumpIsPressed());
             Assert.True(Keyboard.Current.IsPressed(Key.Space));
@@ -134,9 +132,7 @@ public sealed class TextInputSessionTests
 
         Run(world =>
         {
-            using TextInputSession session = Input.Input.BeginTextInput(
-                new TextInputOptions(default, BlockGameplayKeys: false)
-            );
+            using TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(BlockGameplayKeys: false));
             world.HoldKeys("Space");
             Assert.True(JumpIsPressed());
         });
@@ -150,7 +146,7 @@ public sealed class TextInputSessionTests
 
         Run(world =>
         {
-            TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(default));
+            TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions());
             world.HoldKeys("Enter");
             Assert.True(session.SubmittedThisFrame);
             Assert.False(session.CancelledThisFrame);
@@ -185,11 +181,11 @@ public sealed class TextInputSessionTests
 
         Run(_ =>
         {
-            Assert.Throws<InvalidOperationException>(() =>
+            Assert.Throws<TextInputException>(() =>
                 Input.Input.BeginTextInput(new TextInputOptions(new Rect(float.NaN, 0f, 1f, 1f)))
             );
-            using TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(default));
-            Assert.Throws<InvalidOperationException>(() =>
+            using TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions());
+            Assert.Throws<TextInputException>(() =>
                 session.SetCandidateArea(new Rect(0f, float.PositiveInfinity, 1f, 1f))
             );
             Assert.True(session.IsActive);
@@ -205,11 +201,11 @@ public sealed class TextInputSessionTests
         Run(_ =>
         {
             using TextInputSession session = Input.Input.BeginTextInput(
-                new TextInputOptions(default, Purpose: TextInputPurpose.Password)
+                new TextInputOptions(Purpose: TextInputPurpose.Password)
             );
             Assert.True(session.IsActive);
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                Input.Input.BeginTextInput(new TextInputOptions(default, Purpose: (TextInputPurpose)8))
+                Input.Input.BeginTextInput(new TextInputOptions(Purpose: (TextInputPurpose)8))
             );
         });
     }

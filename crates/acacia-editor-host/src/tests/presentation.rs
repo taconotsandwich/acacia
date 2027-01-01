@@ -23,7 +23,9 @@ use acacia_ui_mount::{
 };
 
 use super::proxy::MAX_FORWARDED_EVENTS;
-use crate::presentation::{EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorElementImage, apply_editor_dom_ops};
+use crate::presentation::{
+    EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorElementImage, EditorTextUnit, apply_editor_dom_ops,
+};
 
 const MARKUP: &str = concat!(
     r#"<!DOCTYPE html><html><head><template name="row">"#,
@@ -34,6 +36,7 @@ const MARKUP: &str = concat!(
     r#"<input id="gain" type="range" min="0" max="1" step="0.01" value="0.2" />"#,
     r#"<input id="mute" type="checkbox" />"#,
     r#"<button id="go">Go</button>"#,
+    r#"<input id="name" type="text" value="a😀é" />"#,
     r#"<acacia-list-view id="rows" acacia-items="rows" acacia-item-template="row"></acacia-list-view>"#,
     r#"</body></html>"#,
 );
@@ -107,9 +110,9 @@ fn push_click(world: &mut World, canvas: Entity, go: Entity) {
             authored_id: "go".into(),
             ..Default::default()
         },
-        1,
+        acacia_core::engine::window_id_from_raw(1),
         UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::Pointer(pointer)),
     ));
 }
@@ -595,9 +598,9 @@ fn positions_leave_the_events_to_the_forward_that_carries_them() {
             node: page,
             ..Default::default()
         },
-        1,
+        acacia_core::engine::window_id_from_raw(1),
         UIEventId::Scroll.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::None),
     ));
     assert!(forwarder.forward_canvases(&world).is_none());
@@ -804,6 +807,35 @@ fn a_write_the_window_cannot_take_is_refused_on_the_session_thread() {
         3,
         "a canvas this thread has not been told of is the main thread's to judge"
     );
+}
+
+#[test]
+fn a_recorded_selection_lands_on_the_same_characters_in_either_unit() {
+    let (mut world, canvas) = mount_world();
+    let proxy = presented(&world, canvas);
+    let name = proxy.get_element_by_id(canvas, "name").unwrap();
+    for (unit, anchor, focus) in [(EditorTextUnit::Utf8, 5, 1), (EditorTextUnit::Utf16, 3, 4)] {
+        let op = EditorDomOp::SetTextSelection {
+            canvas: entity_to_u64(canvas),
+            element: entity_to_u64(name),
+            anchor,
+            focus,
+            unit,
+        };
+        assert_eq!(proxy.record(op), Ok(()));
+        apply_editor_dom_ops(&mut world, &proxy.take_recorded());
+        let store = world.resource::<UIDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let expected = match unit {
+            EditorTextUnit::Utf8 => (5, 1),
+            EditorTextUnit::Utf16 => (5, 7),
+        };
+        assert_eq!(
+            acacia_ui_mount::presentation_text_selection(&world, state, name),
+            Ok(expected),
+            "{unit:?}"
+        );
+    }
 }
 
 #[test]

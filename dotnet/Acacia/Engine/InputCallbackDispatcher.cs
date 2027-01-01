@@ -19,7 +19,7 @@ internal static class InputCallbackDispatcher
     internal static void Unsubscribe<T>(InputAction<T> action, InputHandlerEvent kind, InputActionHandler<T>? handler)
     {
         int user = action.User.Index;
-        ulong id = action.Untyped.Id;
+        ulong id = action.Id.Value;
         if (handler is null || id == 0UL || user < 0)
             return;
         InputSession.Current.Handlers.Remove(user, id, kind, handler);

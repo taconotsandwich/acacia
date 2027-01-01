@@ -363,19 +363,19 @@ fn install_pointer_listener(
                 ActivePointerDispatch::Press => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
                         pressed_buttons.borrow_mut().insert(button);
-                        queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(true));
+                        queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Button(true));
                     }
                 }
                 ActivePointerDispatch::Release => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
                         pressed_buttons.borrow_mut().remove(button);
-                        queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(false));
+                        queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Button(false));
                     }
                 }
                 ActivePointerDispatch::Cancel => {
                     let buttons = std::mem::take(&mut *pressed_buttons.borrow_mut());
                     for button in buttons {
-                        queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(false));
+                        queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Button(false));
                     }
                 }
             }
@@ -462,7 +462,7 @@ fn install_keyboard_listener(
         } else {
             pressed_keys.borrow_mut().remove(name);
         }
-        queue_input(&input_queue, format!("Keyboard/{name}"), InputValue::Bool(pressed));
+        queue_input(&input_queue, format!("Keyboard/{name}"), InputValue::Button(pressed));
         window.request_redraw();
     });
 
@@ -512,10 +512,10 @@ fn install_blur_listener(
             queue.push_pen_sample(PenSample::released(position));
         }
         for key in std::mem::take(&mut *pressed_keys.borrow_mut()) {
-            queue_input(&input_queue, format!("Keyboard/{key}"), InputValue::Bool(false));
+            queue_input(&input_queue, format!("Keyboard/{key}"), InputValue::Button(false));
         }
         for button in std::mem::take(&mut *pressed_buttons.borrow_mut()) {
-            queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(false));
+            queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Button(false));
         }
 
         let active_touches = {

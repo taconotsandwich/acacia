@@ -210,7 +210,7 @@ fn click(world: &mut World, canvas: Entity, element: Entity) {
         pointer: acacia_ui_api::UIPointerId::new(1),
         pointer_type: acacia_ui_api::UIPointerType::Mouse,
         button: acacia_ui_api::UIPointerButton::Primary,
-        buttons: acacia_ui_api::UIPointerButtons::EMPTY,
+        buttons: acacia_ui_api::UIPointerButtons::NONE,
         window_x: 1.0,
         window_y: 2.0,
         delta_x: 0.0,
@@ -224,9 +224,9 @@ fn click(world: &mut World, canvas: Entity, element: Entity) {
             node: element,
             ..Default::default()
         },
-        1,
+        acacia_core::engine::window_id_from_raw(1),
         UIEventId::Click.at(UIEventPhase::End),
-        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionModifiers::NONE,
         acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Pointer(pointer)),
     ));
 }

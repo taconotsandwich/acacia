@@ -141,7 +141,7 @@ impl InputProvider for HeldKeyAndMovingStick {
         self.frame += 1;
         let angle = self.frame as f32 * 0.1;
         for (device, path, value) in [
-            (0, "Keyboard/KeyW", InputValue::Bool(true)),
+            (0, "Keyboard/KeyW", InputValue::Button(true)),
             (1, "Gamepad/LeftStickX", InputValue::Axis(angle.cos())),
             (1, "Gamepad/LeftStickY", InputValue::Axis(angle.sin())),
         ] {

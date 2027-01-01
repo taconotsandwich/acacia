@@ -79,8 +79,8 @@ fn press_between_fixed_steps_is_seen_by_exactly_one_sample() {
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/Space", InputValue::Bool(true)),
-            make_event("Keyboard/Space", InputValue::Bool(false)),
+            make_event("Keyboard/Space", InputValue::Button(true)),
+            make_event("Keyboard/Space", InputValue::Button(false)),
         ],
     );
     let first = u8_read(&mut input, &mut reader, jump, 10);
@@ -120,7 +120,7 @@ fn blocked_map_gives_neutral_frames_and_reports_the_release() {
     let mut reader = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
     assert!(u8_read(&mut input, &mut reader, jump, 1).is_pressed);
     input
@@ -137,7 +137,7 @@ fn blocked_map_gives_neutral_frames_and_reports_the_release() {
     let blocked = u8_read(&mut input, &mut reader, jump, 2);
     assert!(!blocked.is_pressed && !blocked.was_pressed);
     assert!(blocked.was_released);
-    assert_eq!(blocked.value, InputValue::Bool(false));
+    assert_eq!(blocked.value, InputValue::Button(false));
     let next = u8_read(&mut input, &mut reader, jump, 3);
     assert!(!next.was_released);
 }
@@ -150,7 +150,7 @@ fn frame_tick_is_the_fixed_step_number() {
     let mut reader = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
     let frame = u8_read(&mut input, &mut reader, jump, u64::from(u32::MAX) + 3);
     assert_eq!(frame.tick, 2);
@@ -165,7 +165,7 @@ fn fixed_readers_are_independent_and_report_history_overrun() {
     let mut second = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Button(true))],
     );
     assert!(u8_read(&mut input, &mut first, jump, 1).was_pressed);
     assert!(u8_read(&mut input, &mut second, jump, 1).was_pressed);
@@ -233,7 +233,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Delta"}
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/Shift", InputValue::Bool(true)),
+            make_event("Keyboard/Shift", InputValue::Button(true)),
             make_event("Mouse/Delta", InputValue::Vector2([2.0, 1.0])),
         ],
     );
@@ -264,7 +264,7 @@ processors=["ScaleByDeltaTime"]
         &[(10, "Gamepad/LeftStickX", InputValue::Axis(0.8))],
     );
     users_poll(&mut input, &[]);
-    let value = u8_read(&mut input, &mut reader, look, 1).value.as_vec2();
+    let value = u8_read(&mut input, &mut reader, look, 1).value.vector2();
     assert!((value[0] - 0.2).abs() < 0.00001);
 }
 

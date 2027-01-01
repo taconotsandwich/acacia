@@ -756,7 +756,7 @@ fn rgba8_image_refuses_invalid_dimensions_length_and_foreign_attachment() {
 
 #[test]
 fn retains_exchange_only_when_switching_between_copied_images() {
-    let source = UIDynamicSourceId::new(acacia_window::WindowId(1), Entity::new(1, 1));
+    let source = UIDynamicSourceId::new(acacia_core::engine::window_id_from_raw(1), Entity::new(1, 1));
     let copied = Drawn::Copied(source);
     let catalog = Drawn::Catalog(AssetId::new());
     let rgba8 = Drawn::Rgba8(source);

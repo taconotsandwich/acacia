@@ -4,7 +4,7 @@ kind = "struct"
 generate_ffi = true
 rust_module = "input"
 fields = [
-    { name = "finger_id", type = "i32" },
+    { name = "finger_id", type = "u64" },
     { name = "phase", type = "u8" },
     { name = "position_x", type = "f32" },
     { name = "position_y", type = "f32" },

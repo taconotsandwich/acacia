@@ -76,7 +76,7 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
         UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::WindowId::PRIMARY,
+            target_window: acacia_core::WindowId::PRIMARY,
             sort_layer: SortLayer::new(1),
             sort_order: SortOrder::new(0),
             target_camera: None,
@@ -123,13 +123,14 @@ pub(crate) fn wait_for_voice(app: &mut acacia_app::App) {
 }
 
 #[cfg(all(feature = "audio", feature = "ui"))]
-/// Set on the surface these tests drive, which is the same call a game makes.
-pub(crate) fn settings(app: &mut acacia_app::App, entity: acacia_core::Entity) -> crate::control::VideoSurface<'_> {
-    app.world
-        .resource_mut::<VideoState>()
-        .into_inner()
-        .surface(crate::VideoSurfaceId::authored(entity, "clip").token())
-        .expect("surface")
+/// Command the surface these tests drive, with the same call a game makes.
+pub(crate) fn control_surface(
+    app: &mut acacia_app::App,
+    entity: acacia_core::Entity,
+    command: impl FnOnce(&mut VideoState, crate::VideoSurface) -> Result<(), crate::VideoSurfaceError>,
+) {
+    let surface = crate::VideoSurfaceId::authored(entity, "clip").surface();
+    command(&mut app.world.resource_mut::<VideoState>(), surface).expect("surface");
 }
 
 #[cfg(all(feature = "audio", feature = "ui"))]

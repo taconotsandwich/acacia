@@ -5,14 +5,14 @@
 //! Options and returned paths cross the C ABI as length-prefixed UTF-8 byte
 //! slices (never NUL-terminated strings).
 
-use acacia_core::Task;
+use acacia_core::{Task, WindowId};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, SyncHandleTable, copy_exact, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_window::engine::{check_file_dialog_options, open_window_file_dialog, save_window_file_dialog};
-use acacia_window::{FileDialogFilter, FileDialogOptions, WindowError, WindowId};
+use acacia_window::{FileDialogFilter, FileDialogOptions, WindowError};
 
 use super::{FFI_ERROR_BOOL, window_error_status};
 
@@ -245,7 +245,7 @@ pub unsafe extern "C" fn acacia_window_open_file_dialog_async_by_id(
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let id = WindowId(window_id);
+        let id = acacia_core::engine::window_id_from_raw(window_id);
         // SAFETY: Forwarded from the export's safety contract.
         unsafe {
             start_file_dialog_op(id, options_ptr, options_len, out_handle, |world, options| {
@@ -271,7 +271,7 @@ pub unsafe extern "C" fn acacia_window_save_file_dialog_async_by_id(
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let id = WindowId(window_id);
+        let id = acacia_core::engine::window_id_from_raw(window_id);
         // SAFETY: Forwarded from the export's safety contract.
         unsafe {
             start_file_dialog_op(id, options_ptr, options_len, out_handle, |world, options| {

@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn category_codes_are_distinct_and_never_zero() {
+fn category_codes_are_distinct() {
     let categories = [
         VideoErrorCategory::Source,
         VideoErrorCategory::Unsupported,
@@ -13,7 +13,6 @@ fn category_codes_are_distinct_and_never_zero() {
     codes.sort_unstable();
     codes.dedup();
     assert_eq!(codes.len(), categories.len(), "codes collide");
-    assert!(!codes.contains(&0), "zero must not read as a real category");
 }
 
 #[test]

@@ -248,7 +248,7 @@ fn the_plan_menu_opens_under_the_pressed_pill() {
 }
 
 /// Run the command "Play Plan…" as the menus of `window` do.
-fn run_play_plan(app: &mut App, window: acacia_window::WindowId) {
+fn run_play_plan(app: &mut App, window: acacia_core::WindowId) {
     let mut menus = app.world.resource_mut::<WindowMenus>();
     assert!(menus.activate(window, "play-plan", false));
     run_until_idle(app);

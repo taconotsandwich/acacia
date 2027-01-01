@@ -9,6 +9,7 @@ use std::task::Waker;
 use std::time::{Duration, Instant};
 
 use acacia_app::{ApplicationFocus, ApplicationLifecycle, FrameDemand, FrameExecution, PlayerSettings};
+use acacia_core::WindowId as AcaciaWindowId;
 use acacia_ecs::World;
 #[cfg(target_arch = "wasm32")]
 use acacia_gpu::surface::Surface;
@@ -18,8 +19,8 @@ use acacia_input_core::provider::QueuedInputEvent;
 use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::InputValue;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowDescriptor, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId, WindowInputFrames,
-    WindowState, WindowTextEvent, Windows,
+    PRIMARY_WINDOW_ID, WindowDescriptor, WindowEventKind, WindowEvents, WindowInputFrames, WindowState,
+    WindowTextEvent, Windows,
 };
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event_loop::EventLoopProxy;

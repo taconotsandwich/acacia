@@ -1,6 +1,5 @@
 use acacia_ffi_abi::{In, copy_truncating, query_out_slice};
-use acacia_input::CursorError;
-use acacia_input::cursor::{CursorIcon, CursorMode};
+use acacia_input::cursor::{CursorError, CursorIcon, CursorMode};
 use acacia_input::engine::{
     apply_set_cursor, apply_set_cursor_icon, check_set_cursor, check_set_cursor_icon, check_set_cursor_values,
     clear_cursor_request, withdraw_cursor_picture,
@@ -21,27 +20,35 @@ fn pointer_capabilities(world: &acacia_ecs::World) -> PointerCapabilities {
 
 /// Tell the script which pointer operation its platform lacks.
 fn unsupported(error: UnsupportedPointerOperation) -> StatusCode {
-    set_last_error(&error.to_string());
-    StatusCode::Unsupported
+    #[cfg(feature = "window")]
+    return acacia_window_ffi::window_error_status(&error.into());
+    #[cfg(not(feature = "window"))]
+    {
+        set_last_error(&error.to_string());
+        StatusCode::Unsupported
+    }
 }
 
-/// Map a [`CursorError`] to the C ABI status code and record its message.
+/// Map a [`CursorError`] to the C ABI status code and record it.
 fn cursor_error_status(error: CursorError) -> StatusCode {
-    set_last_error(&error.to_string());
-    match error {
-        CursorError::NonFiniteHotspot | CursorError::NoCpuPixels(_) => StatusCode::InvalidArgument,
-        CursorError::SoftwareCursorUnsupported
-        | CursorError::CustomImagesUnsupported
-        | CursorError::RenderingUnavailable => StatusCode::Unsupported,
-        CursorError::MissingResource(_) => StatusCode::InternalError,
-        _ => StatusCode::InvalidArgument,
+    #[cfg(feature = "window")]
+    return acacia_window_ffi::window_error_status(&error.into());
+    #[cfg(not(feature = "window"))]
+    {
+        set_last_error(&error.to_string());
+        match error {
+            CursorError::NonFiniteHotspot | CursorError::NoCpuPixels(_) => StatusCode::InvalidArgument,
+            CursorError::SoftwareCursorUnsupported
+            | CursorError::CustomImagesUnsupported
+            | CursorError::RenderingUnavailable => StatusCode::Unsupported,
+        }
     }
 }
 
 /// The window a script's cursor request is for: the primary one.
 fn primary_window() -> u64 {
     #[cfg(feature = "window")]
-    let primary_window = acacia_window::PRIMARY_WINDOW_ID.0;
+    let primary_window = acacia_window::PRIMARY_WINDOW_ID.value();
     #[cfg(not(feature = "window"))]
     let primary_window = 0u64;
     primary_window
@@ -159,7 +166,7 @@ pub extern "C" fn acacia_cursor_set_icon(icon: u8) -> StatusCode {
                 Err(error) => return unsupported(error),
             };
             if world.get_resource::<acacia_input::Input>().is_none() {
-                world.insert_resource(acacia_input::Input::new());
+                world.insert_resource(acacia_input::engine::input_new());
             }
             apply_set_cursor_icon(&mut world.resource_mut::<acacia_input::Input>(), primary_window(), icon);
             if world

@@ -10,7 +10,6 @@ use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_loader::AssetError;
 
 use crate::clip::{VideoClip, VideoMetadata};
-use crate::control::VideoSurface;
 use crate::decode::budget::DecodeBudget;
 use crate::decode::registry::{BackendId, Selection};
 use crate::decode::{VideoAudioMetadata, VideoError, VideoFrame};
@@ -18,27 +17,15 @@ use crate::error::{VideoErrorCategory, VideoPlaybackError};
 use crate::events::VideoEventKind;
 use crate::filesystem::FilesystemSources;
 use crate::format::{VideoCodec, VideoContainer};
-use crate::instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
+use crate::instance::{SourceRequest, VideoState, VideoSurface, VideoSurfaceId};
 use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 use crate::snapshot::VideoSnapshot;
 use crate::source::VideoSource;
 
-/// The token of the surface the UI element `element` presents, for an ABI
+/// The surface the UI element `element` presents, for an ABI
 /// caller that holds the element by its entity.
-pub fn video_surface_of_element(state: &VideoState, element: Entity) -> Option<VideoSurfaceToken> {
-    state.surface_of_element(element).map(VideoSurfaceId::token)
-}
-
-/// The surface `token` names, ready to be driven, for an ABI caller that
-/// holds the token an event carried. `None` once the document no longer holds
-/// the surface.
-pub fn video_surface(state: &mut VideoState, token: VideoSurfaceToken) -> Option<VideoSurface<'_>> {
-    state.surface(token)
-}
-
-/// Read the surface `token` names at one instant, without a session or not.
-pub fn video_snapshot(state: &VideoState, token: VideoSurfaceToken) -> Option<VideoSnapshot> {
-    state.snapshot(token)
+pub fn video_surface_of_element(state: &VideoState, element: Entity) -> Option<VideoSurface> {
+    state.surface_of_element(element).map(VideoSurfaceId::surface)
 }
 
 /// Every live playback session in this world, keyed by the surface it plays
@@ -84,6 +71,12 @@ pub fn video_fail(state: &mut VideoState, id: &VideoSurfaceId, error: VideoPlayb
 /// Queue an event for the surface `id`, stamped with its current generation.
 pub fn video_raise(state: &mut VideoState, id: &VideoSurfaceId, kind: VideoEventKind) {
     state.raise(id, kind);
+}
+
+/// Queue a [`VideoEventKind::Error`] event for the surface `id` with its
+/// reason, stamped like [`video_raise`].
+pub fn video_raise_error(state: &mut VideoState, id: &VideoSurfaceId, error: VideoPlaybackError) {
+    state.raise_error(id, error);
 }
 
 /// The source asked for through the API for the surface `id`, if one still
@@ -148,7 +141,7 @@ pub fn video_playback_error_backend(error: &VideoPlaybackError) -> Option<Backen
 }
 
 /// Stable ABI code for `kind`.
-pub fn video_event_kind_code(kind: &VideoEventKind) -> u8 {
+pub fn video_event_kind_code(kind: VideoEventKind) -> u8 {
     kind.code_internal()
 }
 

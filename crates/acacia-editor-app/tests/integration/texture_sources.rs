@@ -10,7 +10,6 @@ use acacia_ui_paint::{
     UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicSourceId,
     UIDynamicTextureFrame,
 };
-use acacia_window::WindowId;
 
 use super::*;
 
@@ -21,7 +20,7 @@ fn every_presented_frame_is_a_texture_the_ui_samples() {
         eprintln!("skipping viewport texture source test: no GPU adapter available");
         return;
     };
-    let source = UIDynamicSourceId::new(WindowId(1), Entity::new(1, 1));
+    let source = UIDynamicSourceId::new(acacia_core::engine::window_id_from_raw(1), Entity::new(1, 1));
     let mut sources = UIDynamicImageSources::new();
     sources.register(source, UIDynamicSourceFormat::Texture);
     for surface in [ViewportSurfaceKind::EditorWorld, ViewportSurfaceKind::RuntimeGameView] {

@@ -191,7 +191,7 @@ fn device_descriptors_read_provider_devices_and_controls() {
         assert_eq!(acacia_input_device_control_value_kind(keyboard_id, 0), 1);
         assert_eq!(
             acacia_input_device_control_binding_kind(keyboard_id, 0),
-            acacia_input::InputControlBindingKind::Button.ffi_kind()
+            acacia_input::engine::input_control_binding_kind_number(acacia_input::InputControlBindingKind::Button)
         );
     })
     .expect("no world is bound");

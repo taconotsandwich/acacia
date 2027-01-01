@@ -1,11 +1,12 @@
 use super::*;
+use acacia_core::engine::window_id_from_raw;
 
 #[test]
 fn on_demand_update_is_consumed_once_while_render_waits_for_readiness() {
     use acacia_app::{FrameDemand, FrameExecution, FrameRenderMode, FrameUpdateMode};
-    use acacia_window::{PRIMARY_WINDOW_ID, WindowId};
+    use acacia_window::PRIMARY_WINDOW_ID;
     let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
-    let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
+    let mut windows = windows(&[PRIMARY_WINDOW_ID, window_id_from_raw(1)]);
     assert_eq!(
         select_work(demand.take_work(), &mut windows),
         Some(FrameExecution::UpdateAndRender)
@@ -16,8 +17,8 @@ fn on_demand_update_is_consumed_once_while_render_waits_for_readiness() {
         select_work(demand.take_work(), &mut windows),
         Some(FrameExecution::RenderOnly)
     );
-    assert!(windows[&WindowId(1)].runnable());
-    windows.get_mut(&WindowId(1)).unwrap().presented();
+    assert!(windows[&window_id_from_raw(1)].runnable());
+    windows.get_mut(&window_id_from_raw(1)).unwrap().presented();
     demand.request_update();
     assert_eq!(
         select_work(demand.take_work(), &mut windows),
@@ -94,8 +95,9 @@ fn resize_repolls_but_suspend_still_prevents_rendering() {
 }
 
 use acacia_app::{FrameExecution, FrameWork};
+use acacia_core::WindowId;
 use acacia_rhi::SurfaceIssue;
-use acacia_window::{PRIMARY_WINDOW_ID, WindowId};
+use acacia_window::PRIMARY_WINDOW_ID;
 use std::collections::BTreeMap;
 
 const RENDER: FrameWork = FrameWork {
@@ -112,7 +114,7 @@ const IDLE: FrameWork = FrameWork {
 
 #[test]
 fn a_new_secondary_waits_for_content_while_the_main_window_keeps_presenting() {
-    let secondary = WindowId(1);
+    let secondary = window_id_from_raw(1);
     let mut windows = windows(&[PRIMARY_WINDOW_ID, secondary]);
     windows.insert(secondary, SurfaceWork::default());
     // The primary already has a painted frame; the secondary has only a
@@ -139,7 +141,7 @@ fn a_new_secondary_waits_for_content_while_the_main_window_keeps_presenting() {
 
 #[test]
 fn a_resized_surface_presents_only_after_the_update_that_reflows_it() {
-    let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
+    let mut windows = windows(&[PRIMARY_WINDOW_ID, window_id_from_raw(1)]);
     windows.get_mut(&PRIMARY_WINDOW_ID).unwrap().reconfigured();
     let mut presented = 0;
     // Native redraws can arrive before the next update is due. None may
@@ -184,7 +186,7 @@ fn windows(ids: &[WindowId]) -> BTreeMap<WindowId, SurfaceWork> {
 
 #[test]
 fn prepared_content_consumes_retained_demand_without_another_request() {
-    let secondary = WindowId(1);
+    let secondary = window_id_from_raw(1);
     let mut windows = BTreeMap::from([(secondary, SurfaceWork::default())]);
     assert_eq!(select_work(RENDER, &mut windows), None);
     assert!(windows[&secondary].requested);
@@ -196,7 +198,7 @@ fn prepared_content_consumes_retained_demand_without_another_request() {
 
 #[test]
 fn an_unregistered_hidden_secondary_can_paint_its_first_frame() {
-    let secondary = WindowId(1);
+    let secondary = window_id_from_raw(1);
     let world = acacia_ecs::World::new();
     let mut windows = BTreeMap::from([(
         secondary,
@@ -223,7 +225,7 @@ fn an_unregistered_hidden_secondary_can_paint_its_first_frame() {
 fn deferred_content_keeps_hidden_acquisition_idle_until_ready() {
     use acacia_window::WindowPreparation;
 
-    let secondary = WindowId(1);
+    let secondary = window_id_from_raw(1);
     let mut world = acacia_ecs::World::new();
     let mut preparation = WindowPreparation::default();
     preparation.defer(secondary, |_, _| false);
@@ -260,7 +262,7 @@ fn an_out_of_date_surface_is_reconfigured_and_draws_on_the_next_frame() {
         SurfaceRecovery::for_issue(Some(SurfaceIssue::Outdated)),
         SurfaceRecovery::Reconfigure
     );
-    let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
+    let mut windows = windows(&[PRIMARY_WINDOW_ID, window_id_from_raw(1)]);
     assert!(failing_pass(RENDER, &mut windows));
     // No input arrives: the next pass draws every window again.
     assert_eq!(select_work(IDLE, &mut windows), Some(FrameExecution::RenderOnly));
@@ -302,7 +304,7 @@ fn a_timed_out_surface_is_kept_and_retried_on_a_later_frame() {
 
 #[test]
 fn a_persistent_acquire_error_asks_for_no_endless_frames() {
-    let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
+    let mut windows = windows(&[PRIMARY_WINDOW_ID, window_id_from_raw(1)]);
     let mut drawn = usize::from(failing_pass(RENDER, &mut windows));
     drawn += (0..100).filter(|_| failing_pass(IDLE, &mut windows)).count();
     // The frame the app asked for and its one retry, then nothing.
@@ -317,7 +319,7 @@ fn a_persistent_acquire_error_asks_for_no_endless_frames() {
 
 #[test]
 fn a_frame_that_acquires_normally_draws_once() {
-    let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
+    let mut windows = windows(&[PRIMARY_WINDOW_ID, window_id_from_raw(1)]);
     assert_eq!(select_work(RENDER, &mut windows), Some(FrameExecution::RenderOnly));
     for state in windows.values_mut() {
         assert!(state.runnable());
@@ -329,7 +331,7 @@ fn a_frame_that_acquires_normally_draws_once() {
 
 #[test]
 fn a_window_asked_for_alone_is_the_only_one_drawn() {
-    let [first, second] = [WindowId(0), WindowId(1)];
+    let [first, second] = [window_id_from_raw(0), window_id_from_raw(1)];
     let mut windows = windows(&[first, second]);
     let runnable = |windows: &BTreeMap<WindowId, SurfaceWork>| -> Vec<WindowId> {
         windows
@@ -339,7 +341,7 @@ fn a_window_asked_for_alone_is_the_only_one_drawn() {
             .collect()
     };
 
-    request_windows(&[second.0].into(), false, &mut windows);
+    request_windows(&[second.value()].into(), false, &mut windows);
     assert_eq!(runnable(&windows), [second]);
     windows.get_mut(&second).unwrap().presented();
     assert_eq!(runnable(&windows), []);
@@ -350,10 +352,10 @@ fn a_window_asked_for_alone_is_the_only_one_drawn() {
 
 #[test]
 fn a_scene_is_drawn_with_every_window_when_one_is_asked_for() {
-    let [first, second] = [WindowId(0), WindowId(1)];
+    let [first, second] = [window_id_from_raw(0), window_id_from_raw(1)];
     let mut windows = windows(&[first, second]);
 
-    request_windows(&[second.0].into(), true, &mut windows);
+    request_windows(&[second.value()].into(), true, &mut windows);
 
     assert!(windows.values().all(SurfaceWork::runnable));
 }

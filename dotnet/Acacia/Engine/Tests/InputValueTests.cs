@@ -195,8 +195,10 @@ public class InputValueTests
         Assert.True(markerType.TryRead(value, out bool result));
         Assert.True(result);
 
-        InputValue actuatedMarker = InputValue.FromCustom(typeId, schemaHash, true, ReadOnlySpan<byte>.Empty);
+        InputValue actuatedMarker = InputValue.FromCustom(typeId, schemaHash, true, 0.25f, ReadOnlySpan<byte>.Empty);
         Assert.True(actuatedMarker.IsActuated);
+        Assert.True(actuatedMarker.Button);
+        Assert.Equal(0.25f, actuatedMarker.Axis);
     }
 
     [Fact]
@@ -219,7 +221,7 @@ public class InputValueTests
 
         InputIntent intent = new(entry, payloadBuffer);
 
-        Assert.Equal(7UL, intent.ActionId);
+        Assert.Equal(new ActionId(7), intent.ActionId);
         Assert.Equal(ActionPhase.Performed, intent.Phase);
         Assert.True(intent.Value.IsActuated);
         Assert.True(intent.Value.TryGetCustom(42UL, 99UL, out ReadOnlyMemory<byte> payload));
@@ -229,7 +231,6 @@ public class InputValueTests
     [Fact]
     public void ActionContext_CustomPayload_UsesPayloadOffsetAndLength()
     {
-        InputAction action = new(7UL, "XR/HandJoint", InputValueKind.Custom);
         ActionEvent evt = new()
         {
             ActionId = 7UL,
@@ -245,7 +246,7 @@ public class InputValueTests
         };
         byte[] payloadBuffer = { 9, 9, 5, 6, 7, 9 };
 
-        InputActionContext context = new(action, evt, payloadBuffer);
+        InputActionContext context = new(evt, payloadBuffer);
 
         Assert.Equal(ActionPhase.Performed, context.Phase);
         Assert.True(context.Value.IsActuated);
@@ -273,7 +274,6 @@ public class InputValueTests
     [Fact]
     public void ActionContext_RejectsInvalidPayloadRangesAndSchemaLessCustom()
     {
-        InputAction action = new(7UL, "XR/HandJoint", InputValueKind.Custom);
         ActionEvent invalidRange = new()
         {
             ActionId = 7UL,
@@ -296,10 +296,10 @@ public class InputValueTests
         };
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new InputActionContext(action, invalidRange, ReadOnlySpan<byte>.Empty)
+            new InputActionContext(invalidRange, ReadOnlySpan<byte>.Empty)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new InputActionContext(action, missingSchema, ReadOnlySpan<byte>.Empty)
+            new InputActionContext(missingSchema, ReadOnlySpan<byte>.Empty)
         );
     }
 
@@ -332,7 +332,24 @@ public class InputValueTests
                 + """{"id":11,"layout":"Gamepad","name":"Owned","platform_user":7}]}"""
         );
         Assert.True(default(PlatformUserId).IsNone);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PlatformUserId(0));
         Assert.True(Input.Input.Devices[0].PlatformUser.IsNone);
         Assert.Equal(new PlatformUserId(7), Input.Input.Devices[1].PlatformUser);
+    }
+
+    [Fact]
+    public void UnsetOptionsReadAsTheDefaults()
+    {
+        InputProcessorOverrides overrides = default;
+        Assert.Equal(Vector2.One, overrides.Scale);
+        Assert.Equal(new InputProcessorOverrides(), overrides);
+        Assert.Equal(new InputProcessorOverrides(Vector2.One), overrides);
+        Assert.NotEqual(overrides with { Scale = new Vector2(2f, 1f) }, overrides);
+
+        TextInputOptions options = default;
+        Assert.True(options.BlockGameplayKeys);
+        Assert.Null(options.CandidateArea);
+        Assert.Equal(new TextInputOptions(BlockGameplayKeys: true), options);
+        Assert.False((options with { BlockGameplayKeys = false }).BlockGameplayKeys);
     }
 }

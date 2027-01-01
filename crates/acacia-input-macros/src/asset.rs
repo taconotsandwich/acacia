@@ -31,7 +31,7 @@ pub(crate) struct Action {
     pub(crate) name: String,
     pub(crate) id: u64,
     pub(crate) value: ValueKind,
-    /// The declared value type: its kind as `InputValueKind::ffi_kind`
+    /// The declared value type: its kind as `input_value_kind_number`
     /// numbers it, and its name as C# names it.
     pub(crate) value_type: (u8, String),
 }

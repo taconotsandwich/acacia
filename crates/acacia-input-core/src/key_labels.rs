@@ -26,11 +26,9 @@ impl KeyLabels {
     }
 
     /// The label of a canonical [`Key`]: the installed one, else the US one.
+    /// Empty for [`Key::None`].
     pub fn label_of(&self, key: Key) -> &str {
-        self.installed
-            .get(key.code())
-            .map(String::as_str)
-            .unwrap_or(US_LABELS[key as usize].1)
+        self.label(key.code()).unwrap_or_default()
     }
 }
 

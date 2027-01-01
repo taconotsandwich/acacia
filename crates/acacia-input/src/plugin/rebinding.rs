@@ -12,6 +12,9 @@ impl InputState {
         slot: &InputBindingSlot,
         options: InputRebindOptions,
     ) -> Result<InputRebind, BindingError> {
+        if !options.timeout.is_finite() || options.timeout < 0.0 {
+            return Err(BindingError::InvalidTimeout);
+        }
         self.binding_default_path(slot)?;
         let expected_type = if slot.part() != InputCompositePart::None {
             InputControlBindingKind::Button
@@ -31,7 +34,7 @@ impl InputState {
                 action_id: slot.action(),
                 expected_type,
                 cancel_path: options.cancel_with,
-                timeout_secs: options.timeout.as_secs_f64(),
+                timeout_secs: options.timeout,
             },
             time,
         );
@@ -220,7 +223,7 @@ impl InputState {
 
 fn candidate_actuated(value: &InputValue) -> bool {
     match value {
-        InputValue::Bool(value) => *value,
+        InputValue::Button(value) => *value,
         InputValue::Axis(value) => value.abs() > 0.5,
         InputValue::Vector2([x, y]) => x.hypot(*y) > 0.5,
         _ => false,

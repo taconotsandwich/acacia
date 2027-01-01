@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use acacia_app::{PlayerSettings, WindowMode};
 use acacia_ecs::{Resource, World};
 
-use crate::{WindowCommands, WindowId, WindowState, Windows};
+use crate::{WindowCommands, WindowState, Windows};
+use acacia_core::WindowId;
 
 /// The sizes a tool gives a window in logical pixels. A window's own sizes
 /// are in physical pixels, so [`keep_logical_sizes`] works them out at the

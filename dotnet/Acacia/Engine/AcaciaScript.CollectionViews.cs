@@ -153,7 +153,7 @@ public abstract partial class AcaciaScript
 
     /// <summary>Extract a node-reference list element's stored id (empty for null/dead).</summary>
     internal static Guid ExtractNodeElement<T>(T value)
-        where T : Node => value is { IsAlive: true } node ? node.Id.Value : Guid.Empty;
+        where T : Node => value is { IsAlive: true } node ? node.NodeId.Value : Guid.Empty;
 
     /// <summary>
     /// Resolve a component-reference list element via the owning node; empty/dead/missing is <c>null</c>.
@@ -170,7 +170,7 @@ public abstract partial class AcaciaScript
 
     /// <summary>Extract a component-reference list element's OWNING node id (empty for null/dead).</summary>
     internal static Guid ExtractComponentElement<T>(T value)
-        where T : Component => value is { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty;
+        where T : Component => value is { IsAlive: true } component ? component.Node.NodeId.Value : Guid.Empty;
 
     /// <summary>Replace a woven <c>List&lt;AssetRef&lt;T&gt;&gt;</c> field from a whole-list assignment.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

@@ -8,7 +8,7 @@ use crate::{
 };
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
-use acacia_input::{Input, MotionSensorPermission};
+use acacia_input::MotionSensorPermission;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, StatusCode};
@@ -16,7 +16,7 @@ use acacia_scripting_core::{FfiBool, StatusCode};
 #[test]
 fn contexts_report_the_disabled_switch_and_raw_input_still_works() {
     let mut world = World::new();
-    world.insert_resource(Input::new());
+    world.insert_resource(acacia_input::engine::input_new());
     enter_world(&mut world, |_| {
         let map = b"Gameplay";
         // SAFETY: both string arguments cover the same readable byte slice.

@@ -125,7 +125,7 @@ public sealed class InputProviderTests : IDisposable
         Assert.Equal(TestProvider.Icon, slot.Glyph);
         Assert.Equal("Confirm", _provider.Device.DisplayName(slot.Path));
         Input.Input.PrimaryUser.Pair(_provider.Device);
-        Input.Input.PrimaryUser.Rumble(0.25f, 0.5f, TimeSpan.FromSeconds(1));
+        Input.Input.PrimaryUser.Rumble(0.25f, 0.5f, 1);
         Poll();
         Assert.Contains(_provider.Rumbles, effect => effect.LowFrequency == 0.25f && effect.HighFrequency == 0.5f);
     }

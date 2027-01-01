@@ -2,6 +2,24 @@ use acacia_core::CursorLockMode;
 
 use crate::cursor::CursorIcon;
 
+/// Identity of one pointer on a window.
+///
+/// A platform reports at most one mouse cursor per window; touch contacts and
+/// pens carry their own identities and never collapse onto the mouse.
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PointerId(pub u64);
+
+impl PointerId {
+    /// The system mouse cursor.
+    pub const MOUSE: Self = Self(0);
+
+    /// Whether this is the system mouse cursor.
+    pub fn is_mouse(self) -> bool {
+        self == Self::MOUSE
+    }
+}
+
 /// Pointer controls provided by the installed window backend, not whether a
 /// mouse is currently connected. An absent backend supports only defaults.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

@@ -178,7 +178,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                         // the element is blank.
                         let error = VideoPlaybackError::source(message);
                         state.fail(&id, error.clone());
-                        state.raise(&id, VideoEventKind::Error(error));
+                        state.raise_error(&id, error);
                         scratch
                             .failures
                             .insert(id.clone(), FailedSource::capture(&source, path, failure_attempt));
@@ -266,11 +266,14 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
             }
 
             for kind in update.events {
-                state.raise(&id, kind);
+                match &failure {
+                    Some(error) if kind == VideoEventKind::Error => state.raise_error(&id, error.clone()),
+                    _ => state.raise(&id, kind),
+                }
             }
 
             match update.readiness {
-                VideoReadiness::Loading => {
+                VideoReadiness::NoSource | VideoReadiness::Loading => {
                     scratch.invalidate(&id);
                     show(
                         world,
@@ -367,7 +370,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
     }
     if let Some(demand) = world.get_resource::<FrameDemand>() {
         for window in scratch.take_renewed_windows(&state) {
-            demand.request_window_render(window.0);
+            demand.request_window_render(window.value());
         }
     }
     world.insert_resource(server);

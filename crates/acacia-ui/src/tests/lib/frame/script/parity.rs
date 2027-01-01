@@ -7,7 +7,7 @@ fn bindings_and_lookup_are_scoped_to_the_requested_document() {
         let doc = document_from_world(&mut world, second);
         assert_eq!(
             doc.set_binding(UIBindingId::from_name("score"), UIValue::Text("only second".into())),
-            Ok(true)
+            Ok(())
         );
         doc.get_element_by_id("score").unwrap().entity()
     };
@@ -42,8 +42,8 @@ fn script_class_switch_and_text_ranges_apply_through_the_document() {
         let doc = document_from_world(&mut world, canvas);
         let panel = doc.get_element_by_id("panel").unwrap();
         let field = doc.get_element_by_id("field").unwrap();
-        assert_eq!(panel.class_list().add("rotated"), Ok(true));
-        assert_eq!(field.set_text_ranges(&[UITextRange::new(0, 3, "kw")]), Ok(true));
+        assert_eq!(panel.class_list().add("rotated"), Ok(()));
+        assert_eq!(field.set_text_ranges(&[UITextRange::new(0, 3, "kw")]), Ok(()));
         (panel.entity(), field.entity())
     };
     frame(&mut world);
@@ -86,7 +86,7 @@ fn projected_select_popup_paints_projected_option_backgrounds() {
             UICollectionId::from_name("choices"),
             &[collection_record(7, "visible option")],
         ),
-        Ok(true)
+        Ok(())
     );
     frame(&mut world);
     acacia_ui_draw::ui_paint_system(&mut world);
@@ -97,7 +97,7 @@ fn projected_select_popup_paints_projected_option_backgrounds() {
             .get_element_by_id("pick")
             .unwrap()
             .show_popover(),
-        Ok(true)
+        Ok(())
     );
     frame(&mut world);
     acacia_ui_draw::ui_paint_system(&mut world);

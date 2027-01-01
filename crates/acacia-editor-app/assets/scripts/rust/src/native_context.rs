@@ -1,8 +1,9 @@
+use acacia_core::WindowId;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::script::ScriptCtx;
 use acacia_ui_api::UIEvent;
 use acacia_ui_mount::engine::element_layout_rect;
-use acacia_window::{WindowContextMenuId, WindowId, WindowInputFrames, WindowMenus, Windows};
+use acacia_window::{WindowContextMenuId, WindowInputFrames, WindowMenus, Windows};
 
 use crate::ui_event;
 
@@ -125,7 +126,7 @@ impl crate::EditorShell {
         let Some(menu) = menu else {
             return false;
         };
-        let window = WindowId(event.window());
+        let window = event.window();
         let scale = cx
             .resource::<Windows>()
             .and_then(|windows| windows.get(window).map(|state| state.scale_factor))

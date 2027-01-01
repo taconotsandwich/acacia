@@ -1,9 +1,10 @@
 use crate::ik_authoring::{IKHandle, IKPanelView};
 use crate::session::IKEditing;
+use acacia_core::WindowId;
 use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
 use acacia_graph::VariableId;
 use acacia_ui_api::{UIEvent, UIPointerButton};
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 use glam::Vec3;
 
 use super::{IKPanel, run};
@@ -20,7 +21,7 @@ pub(super) struct Grab {
     normal: Vec3,
     /// Where the preview had it before the press, if the preview had moved it.
     restore: Option<[f64; 3]>,
-    window: u64,
+    window: WindowId,
 }
 
 impl IKPanel {
@@ -59,7 +60,7 @@ impl IKPanel {
 
     pub(super) fn cancel_grab_on_escape(&mut self, frames: &WindowInputFrames, session: &SessionHandle) {
         let escaped = self.grab.as_ref().is_some_and(|grab| {
-            frames.get(WindowId(grab.window)).is_some_and(|frame| {
+            frames.get(grab.window).is_some_and(|frame| {
                 frame
                     .key_transitions()
                     .iter()
@@ -93,7 +94,7 @@ fn buffer_point(point: [f32; 2], bounds: [f32; 4], session: &SessionHandle) -> O
     Some([x, y])
 }
 
-fn press(point: [f32; 2], bounds: [f32; 4], window: u64, session: &SessionHandle) -> Option<Grab> {
+fn press(point: [f32; 2], bounds: [f32; 4], window: WindowId, session: &SessionHandle) -> Option<Grab> {
     let snapshot = session.read().snapshot;
     let view = snapshot.extensions.get::<IKPanelView>()?;
     let handles = view.pose.as_ref()?.handles.clone();

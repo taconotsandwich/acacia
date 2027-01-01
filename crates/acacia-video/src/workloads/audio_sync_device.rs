@@ -1,5 +1,5 @@
 use crate::VideoState;
-use crate::workloads::audio_fixture::{audio_world, device_markup, settings, wait_for_voice, write_temp_video};
+use crate::workloads::audio_fixture::{audio_world, control_surface, device_markup, wait_for_voice, write_temp_video};
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_ecs::World;
 
@@ -82,7 +82,7 @@ impl DevicePlayback {
 
 impl Drop for DevicePlayback {
     fn drop(&mut self) {
-        settings(&mut self.app, self.entity).stop();
+        control_surface(&mut self.app, self.entity, |video, surface| video.stop(surface));
         let deadline = Instant::now() + Duration::from_secs(2);
         loop {
             acacia_ui_mount::ui_extension_system(&mut self.app.world);
@@ -310,7 +310,9 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
         f64::from(PAUSE_RUN_OUT_BLOCKS * playback.app.world.resource::<AudioMixerSettings>().buffer_size)
             / f64::from(playback.app.world.resource::<AudioClock>().0.sample_rate());
     let maximum_held_drift = MAX_DRIFT_SECONDS + run_out_seconds;
-    settings(&mut playback.app, playback.entity).pause();
+    control_surface(&mut playback.app, playback.entity, |video, surface| {
+        video.pause(surface)
+    });
     acacia_ui_mount::ui_extension_system(&mut playback.app.world);
     let held = wait_for_stable_cursor(&mut playback.app);
 
@@ -358,7 +360,7 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
         (held_drift - run_out_seconds).max(0.0) * 1e9,
     );
 
-    settings(&mut playback.app, playback.entity).play();
+    control_surface(&mut playback.app, playback.entity, |video, surface| video.play(surface));
     acacia_ui_mount::ui_extension_system(&mut playback.app.world);
     let resume_deadline = Instant::now() + Duration::from_secs(5);
     let resumed = loop {
@@ -425,7 +427,9 @@ fn repeated_seek_lands_video_on_mixer_voice_cursor() {
             .and_then(|session| session.audio.stream.as_ref())
             .expect("audio stream")
             .generation();
-        settings(&mut playback.app, playback.entity).seek(target);
+        control_surface(&mut playback.app, playback.entity, |video, surface| {
+            video.seek(surface, target)
+        });
 
         let deadline = Instant::now() + Duration::from_secs(5);
         let landed = loop {

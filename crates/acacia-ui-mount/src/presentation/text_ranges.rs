@@ -9,11 +9,9 @@ use acacia_ui_api::UICommandError;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::resolve_range_class;
 
-use super::element_of;
+use super::writable_text_field;
 use crate::MountedUIInstance;
 use crate::components::UIControlState;
-use crate::ecs_dom::UIWorldViews;
-use crate::systems::controls::is_text_input;
 
 pub fn set_presentation_text_ranges(
     world: &mut World,
@@ -21,14 +19,7 @@ pub fn set_presentation_text_ranges(
     element: Entity,
     ranges: &[(Range<usize>, &str)],
 ) -> Result<bool, UICommandError> {
-    let node = element_of(world, state, element)?;
-    let is_field = {
-        let views = UIWorldViews::new(world);
-        is_text_input(views.tree(state), node)
-    };
-    if !is_field {
-        return Err(UICommandError::PropertyNotWritable);
-    }
+    let node = writable_text_field(world, state, element)?;
     super::check::text_ranges(ranges.iter().map(|(source, _)| source))?;
     let value = state.direct_text_content(world, node).unwrap_or_default();
     let mut classed = Vec::with_capacity(ranges.len());

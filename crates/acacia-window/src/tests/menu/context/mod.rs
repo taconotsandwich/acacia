@@ -1,5 +1,6 @@
 use super::*;
 use crate::{WindowMenuEntry as Entry, WindowMenuItem};
+use acacia_core::engine::window_id_from_raw;
 
 fn menu() -> WindowMenu {
     let mut text = WindowMenuItem::new("edit", "Edit", true);
@@ -24,23 +25,31 @@ fn menu() -> WindowMenu {
 #[test]
 fn context_selection_belongs_to_its_request_and_window() {
     let mut menus = WindowMenus::default();
-    assert!(menus.open_context(WindowId(2), [5.0, 9.0], menu(), false).is_none());
+    assert!(
+        menus
+            .open_context(window_id_from_raw(2), [5.0, 9.0], menu(), false)
+            .is_none()
+    );
     menus.set_native(true);
-    let first = menus.open_context(WindowId(2), [5.0, 9.0], menu(), false).unwrap();
+    let first = menus
+        .open_context(window_id_from_raw(2), [5.0, 9.0], menu(), false)
+        .unwrap();
     assert_eq!(menus.take_context_requests()[0].id, first);
     assert!(menus.take_context_requests().is_empty());
-    let second = menus.open_context(WindowId(2), [7.0, 11.0], menu(), false).unwrap();
+    let second = menus
+        .open_context(window_id_from_raw(2), [7.0, 11.0], menu(), false)
+        .unwrap();
     assert_ne!(first, second);
-    let results = menus.take_context_results(WindowId(2));
+    let results = menus.take_context_results(window_id_from_raw(2));
     assert!(matches!(
         results.as_slice(),
         [WindowContextMenuResult { id, result: Ok(None) }] if *id == first
     ));
-    assert!(!menus.finish_context(WindowId(2), first, Ok(Some("open".into()))));
-    assert!(!menus.finish_context(WindowId(0), second, Ok(Some("open".into()))));
-    assert!(menus.finish_context(WindowId(2), second, Ok(Some("open".into()))));
-    assert!(!menus.finish_context(WindowId(2), second, Ok(Some("open".into()))));
-    let results = menus.take_context_results(WindowId(2));
+    assert!(!menus.finish_context(window_id_from_raw(2), first, Ok(Some("open".into()))));
+    assert!(!menus.finish_context(window_id_from_raw(0), second, Ok(Some("open".into()))));
+    assert!(menus.finish_context(window_id_from_raw(2), second, Ok(Some("open".into()))));
+    assert!(!menus.finish_context(window_id_from_raw(2), second, Ok(Some("open".into()))));
+    let results = menus.take_context_results(window_id_from_raw(2));
     assert!(matches!(
         results.as_slice(),
         [WindowContextMenuResult { id, result: Ok(Some(command)) }] if *id == second && command == "open"
@@ -51,21 +60,25 @@ fn context_selection_belongs_to_its_request_and_window() {
 fn context_selection_rejects_disabled_commands_and_closed_windows() {
     let mut menus = WindowMenus::default();
     menus.set_native(true);
-    let id = menus.open_context(WindowId(2), [0.0, 0.0], menu(), true).unwrap();
+    let id = menus
+        .open_context(window_id_from_raw(2), [0.0, 0.0], menu(), true)
+        .unwrap();
     for command in ["edit", "child", "missing"] {
-        assert!(!menus.finish_context(WindowId(2), id, Ok(Some(command.into()))));
+        assert!(!menus.finish_context(window_id_from_raw(2), id, Ok(Some(command.into()))));
     }
-    assert!(menus.finish_context(WindowId(2), id, Ok(None)));
-    let results = menus.take_context_results(WindowId(2));
+    assert!(menus.finish_context(window_id_from_raw(2), id, Ok(None)));
+    let results = menus.take_context_results(window_id_from_raw(2));
     assert!(matches!(
         results.as_slice(),
         [WindowContextMenuResult { id: result_id, result: Ok(None) }] if *result_id == id
     ));
-    let id = menus.open_context(WindowId(2), [0.0, 0.0], menu(), false).unwrap();
-    menus.remove(WindowId(2));
-    assert!(!menus.finish_context(WindowId(2), id, Ok(Some("open".into()))));
+    let id = menus
+        .open_context(window_id_from_raw(2), [0.0, 0.0], menu(), false)
+        .unwrap();
+    menus.remove(window_id_from_raw(2));
+    assert!(!menus.finish_context(window_id_from_raw(2), id, Ok(Some("open".into()))));
     assert!(menus.take_context_requests().is_empty());
-    assert!(menus.take_context_results(WindowId(2)).is_empty());
+    assert!(menus.take_context_results(window_id_from_raw(2)).is_empty());
 }
 
 #[test]
@@ -75,15 +88,19 @@ fn a_disabled_menu_or_an_unplaceable_position_opens_nothing() {
     let mut disabled = menu();
     disabled.enabled = false;
 
-    assert!(menus.open_context(WindowId(2), [5.0, 9.0], disabled, false).is_none());
     assert!(
         menus
-            .open_context(WindowId(2), [f64::NAN, 9.0], menu(), false)
+            .open_context(window_id_from_raw(2), [5.0, 9.0], disabled, false)
             .is_none()
     );
     assert!(
         menus
-            .open_context(WindowId(2), [5.0, f64::INFINITY], menu(), false)
+            .open_context(window_id_from_raw(2), [f64::NAN, 9.0], menu(), false)
+            .is_none()
+    );
+    assert!(
+        menus
+            .open_context(window_id_from_raw(2), [5.0, f64::INFINITY], menu(), false)
             .is_none()
     );
     assert!(menus.take_context_requests().is_empty());
@@ -93,23 +110,27 @@ fn a_disabled_menu_or_an_unplaceable_position_opens_nothing() {
 fn targeted_result_take_preserves_other_context_menu_results() {
     let mut menus = WindowMenus::default();
     menus.set_native(true);
-    let first = menus.open_context(WindowId(2), [1.0, 2.0], menu(), false).unwrap();
-    let second = menus.open_context(WindowId(2), [3.0, 4.0], menu(), false).unwrap();
-    assert!(menus.has_context(WindowId(2), second));
-    assert!(menus.finish_context(WindowId(2), second, Ok(Some("open".into()))));
+    let first = menus
+        .open_context(window_id_from_raw(2), [1.0, 2.0], menu(), false)
+        .unwrap();
+    let second = menus
+        .open_context(window_id_from_raw(2), [3.0, 4.0], menu(), false)
+        .unwrap();
+    assert!(menus.has_context(window_id_from_raw(2), second));
+    assert!(menus.finish_context(window_id_from_raw(2), second, Ok(Some("open".into()))));
 
     assert!(matches!(
-        menus.take_context_result(WindowId(2), first),
+        menus.take_context_result(window_id_from_raw(2), first),
         Some(WindowContextMenuResult { id, result: Ok(None) }) if id == first
     ));
-    assert!(!menus.has_context(WindowId(2), first));
-    assert!(menus.has_context(WindowId(2), second));
-    let results = menus.take_context_results(WindowId(2));
+    assert!(!menus.has_context(window_id_from_raw(2), first));
+    assert!(menus.has_context(window_id_from_raw(2), second));
+    let results = menus.take_context_results(window_id_from_raw(2));
     assert!(matches!(
         results.as_slice(),
         [WindowContextMenuResult { id, result: Ok(Some(command)) }] if *id == second && command == "open"
     ));
-    assert!(!menus.has_context(WindowId(2), second));
+    assert!(!menus.has_context(window_id_from_raw(2), second));
 }
 
 #[test]

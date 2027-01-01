@@ -7,9 +7,9 @@ use acacia_ui_api::value_codec::{
 use acacia_ui_mount::dom::ops::{from_selection_key, to_selection_key, with_action_sink};
 use acacia_ui_mount::presentation::{
     presentation_selected_index, presentation_selected_key, presentation_selected_keys, presentation_state,
-    presentation_text_selection, presentation_tree_expanded, set_presentation_selected_index,
+    presentation_text_selection_utf16, presentation_tree_expanded, set_presentation_selected_index,
     set_presentation_selected_key, set_presentation_selected_keys, set_presentation_state,
-    set_presentation_text_ranges, set_presentation_text_selection, set_presentation_tree_expanded,
+    set_presentation_text_ranges_utf16, set_presentation_text_selection_utf16, set_presentation_tree_expanded,
     try_presentation_replace_selection,
 };
 
@@ -234,6 +234,7 @@ pub unsafe extern "C" fn acacia_ui_element_set_selected_keys(
     })
 }
 
+/// Write a text field's selection in UTF-16 code units of its value.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_element_get_text_selection(
@@ -254,8 +255,9 @@ pub extern "C" fn acacia_ui_element_get_text_selection(
             return status;
         }
         let el = Entity::from(element);
-        let Some(res) = with_instance_read(canvas, Some(el), |w, s| Ok(presentation_text_selection(w, s, el).ok()))
-        else {
+        let Some(res) = with_instance_read(canvas, Some(el), |w, s| {
+            Ok(presentation_text_selection_utf16(w, s, el).ok())
+        }) else {
             return no_world_status();
         };
         match res {
@@ -276,6 +278,8 @@ pub extern "C" fn acacia_ui_element_get_text_selection(
     })
 }
 
+/// Set a text field's selection, `anchor` and `focus` in UTF-16 code units of
+/// its value.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_element_set_text_selection(
@@ -292,7 +296,7 @@ pub extern "C" fn acacia_ui_element_set_text_selection(
         let el = Entity::from(element);
         let canvas_entity = resolve_canvas_arg(canvas);
         let world_res = with_instance_write(canvas, Some(el), |w, s| {
-            set_presentation_text_selection(w, s, el, anchor as usize, focus as usize)
+            set_presentation_text_selection_utf16(w, s, el, anchor as usize, focus as usize)
         });
         finish_bool_write(
             world_res,
@@ -338,6 +342,8 @@ pub unsafe extern "C" fn acacia_ui_element_replace_selection(
     })
 }
 
+/// Replace a text field's ranges, their ends in UTF-16 code units of its value.
+///
 /// # Safety
 /// `ranges_ptr` must point to `ranges_len` readable bytes when `ranges_len > 0`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -369,7 +375,7 @@ pub unsafe extern "C" fn acacia_ui_element_set_text_ranges(
                 .iter()
                 .map(|r| (r.start as usize..r.end as usize, r.class.as_str()))
                 .collect();
-            set_presentation_text_ranges(w, s, el, &borrowed)
+            set_presentation_text_ranges_utf16(w, s, el, &borrowed)
         });
         finish_bool_write(
             world_res,

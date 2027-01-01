@@ -7,7 +7,10 @@ public readonly struct KeyboardDevice
 {
     public InputDevice Device => Input.FirstDevice(InputLayouts.Keyboard);
 
-    public string DisplayName(Key key) => Device.DisplayName(InputControlPath.Of(key));
+    /// <summary>
+    /// The name the keyboard shows for <paramref name="key"/>; empty for <see cref="Key.None"/>.
+    /// </summary>
+    public string DisplayName(Key key) => key == Key.None ? "" : Device.DisplayName(InputControlPath.Of(key));
 
     private static readonly IReadOnlyDictionary<Key, byte[]> Names = Enum.GetValues<Key>()
         .ToDictionary(key => key, key => Encoding.UTF8.GetBytes(key.ToString()));
@@ -22,6 +25,8 @@ public readonly struct KeyboardDevice
     private static unsafe bool ReadKey(Key key, Func<IntPtr, int, byte> query)
     {
         EnumGuards.ThrowIfUndefined(key, nameof(key));
+        if (key == Key.None)
+            return false;
         byte[] bytes = Names[key];
         fixed (byte* ptr = bytes)
         {

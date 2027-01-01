@@ -66,7 +66,7 @@ fn two_users_with_two_pads_each_read_only_their_own_pad() {
             (10, "Gamepad/LeftStickX", InputValue::Axis(0.25)),
             (11, "Gamepad/LeftStickY", InputValue::Axis(0.75)),
             (20, "Gamepad/LeftStickX", InputValue::Axis(-0.5)),
-            (21, "Gamepad/South", InputValue::Bool(true)),
+            (21, "Gamepad/South", InputValue::Button(true)),
         ],
     );
     let movement = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
@@ -109,7 +109,7 @@ fn primary_reads_unowned_devices_until_its_first_explicit_pair() {
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     users_poll(
         &mut input,
-        &[(11, "Gamepad/South", InputValue::Bool(true))],
+        &[(11, "Gamepad/South", InputValue::Button(true))],
     );
     assert!(input.user(primary).unwrap().intent_log.is_pressed(fire));
     input.pair(primary, InputDeviceId(10)).unwrap();
@@ -118,7 +118,7 @@ fn primary_reads_unowned_devices_until_its_first_explicit_pair() {
     input.unpair(primary, InputDeviceId(10)).unwrap();
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", InputValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Button(true))],
     );
     assert!(!input.user(primary).unwrap().intent_log.is_pressed(fire));
 }
@@ -175,8 +175,8 @@ fn contexts_and_phase_queues_belong_to_one_user() {
     users_poll(
         &mut input,
         &[
-            (10, "Gamepad/South", InputValue::Bool(true)),
-            (20, "Gamepad/South", InputValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Button(true)),
+            (20, "Gamepad/South", InputValue::Button(true)),
         ],
     );
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
@@ -220,7 +220,7 @@ fn injecting_one_user_does_not_skip_provider_poll_or_the_other_user() {
         .unwrap();
     users_poll(
         &mut input,
-        &[(20, "Gamepad/South", InputValue::Bool(true))],
+        &[(20, "Gamepad/South", InputValue::Button(true))],
     );
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     assert_eq!(input.frame, 1);
@@ -244,11 +244,11 @@ fn taking_a_device_from_a_user_cancels_its_retained_toggle() {
         .set_mode(fire, crate::AccessibilityMode::Toggle);
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", InputValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Button(true))],
     );
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", InputValue::Bool(false))],
+        &[(10, "Gamepad/South", InputValue::Button(false))],
     );
     assert!(input.user(first).unwrap().intent_log.is_pressed(fire));
     input.pair(second, InputDeviceId(10)).unwrap();
@@ -338,7 +338,7 @@ fn settings_reload_keeps_each_users_contexts_pairings_and_overrides() {
     input.override_binding(&slot, "Gamepad/East").unwrap();
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", InputValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Button(true))],
     );
     input
         .reload_config(&crate::config::InputConfig::from_toml("[input]").unwrap())

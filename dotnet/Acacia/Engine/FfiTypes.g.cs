@@ -1878,7 +1878,7 @@ internal struct FixedActionSample
 [StructLayout(LayoutKind.Sequential)]
 internal struct InputTouch
 {
-    public int FingerId;
+    public ulong FingerId;
     public byte Phase;
     public float PositionX;
     public float PositionY;
@@ -3164,6 +3164,7 @@ internal struct FfiVideoSnapshot
     public VideoErrorCategory ErrorCategory;
     public VideoBackend ErrorBackend;
     public byte ErrorRetryable;
+    public byte HasError;
     public byte AudioMuted;
     public byte AudioEnabled;
     public byte AudioPriority;

@@ -5,11 +5,11 @@ public readonly struct InputActionMap : IEquatable<InputActionMap>
 {
     private readonly string? _name;
     public string Name => _name ?? string.Empty;
-    public ulong Id { get; }
+    public MapId Id { get; }
 
     internal InputActionMap(ulong id, string name)
     {
-        Id = id;
+        Id = new(id);
         _name = name;
     }
 

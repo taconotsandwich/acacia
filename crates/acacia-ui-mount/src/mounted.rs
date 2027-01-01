@@ -207,7 +207,7 @@ pub struct MountedUIInstance {
     pub scale_mode: crate::canvas::CanvasScaleMode,
     /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas draws on.
     pub physical_size_scale: f32,
-    pub target_window: acacia_window::WindowId,
+    pub target_window: acacia_core::WindowId,
     pub sort_layer: SortLayer,
     pub sort_order: SortOrder,
     /// Camera entity for `ScreenSpaceCamera` mode.

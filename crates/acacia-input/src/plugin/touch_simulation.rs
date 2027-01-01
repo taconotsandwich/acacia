@@ -13,12 +13,12 @@ impl InputState {
                     ("Mouse/Delta", InputValue::Vector2(v)) => {
                         [Some(("TouchScreen/Finger0/Delta", InputValue::Vector2(*v))), None]
                     }
-                    ("Mouse/LeftButton", InputValue::Bool(true)) => [
+                    ("Mouse/LeftButton", InputValue::Button(true)) => [
                         // Began
                         Some(("TouchScreen/Finger0/Phase", InputValue::Axis(1.0))),
                         Some(("TouchScreen/Finger0/Pressure", InputValue::Axis(1.0))),
                     ],
-                    ("Mouse/LeftButton", InputValue::Bool(false)) => [
+                    ("Mouse/LeftButton", InputValue::Button(false)) => [
                         // Ended
                         Some(("TouchScreen/Finger0/Phase", InputValue::Axis(4.0))),
                         None,

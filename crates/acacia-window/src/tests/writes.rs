@@ -1,11 +1,12 @@
 use acacia_app::{PresentMode, WindowMode};
 use acacia_core::CursorLockMode;
+use acacia_core::engine::window_id_from_raw;
 use acacia_ecs::World;
 
 use super::*;
 use crate::{
     PRIMARY_WINDOW_ID, PointerCapabilities, ScreenOrientations, WindowCommand, WindowCommands, WindowDescriptor,
-    WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowState, WindowTheme, Windows,
+    WindowEvent, WindowEventKind, WindowInputFrames, WindowSize, WindowState, WindowTheme, Windows,
 };
 
 fn every_pointer_capability() -> PointerCapabilities {
@@ -40,7 +41,7 @@ fn checked(command: WindowCommand) -> CheckedWindowCommand {
 fn a_write_is_checked_before_the_window_is_looked_up() {
     let windows = Windows::default();
     let capabilities = every_pointer_capability();
-    let gone = WindowId(9);
+    let gone = window_id_from_raw(9);
 
     let check = |command| check_window_command(&windows, capabilities, None, command).map(|checked| checked.id());
 
@@ -331,7 +332,7 @@ fn a_created_window_is_listed_and_queued() {
 
 #[test]
 fn the_values_of_a_write_or_a_window_to_open_are_judged_without_a_window() {
-    let gone = WindowId(9);
+    let gone = window_id_from_raw(9);
     let title = |title: &str| WindowCommand::SetTitle {
         id: gone,
         title: title.to_string(),
@@ -385,13 +386,16 @@ fn the_values_of_a_write_or_a_window_to_open_are_judged_without_a_window() {
     );
     assert_eq!(
         check_window_descriptor_values(&WindowDescriptor {
-            width: 0,
+            size: WindowSize::new(0, 1),
             ..open.clone()
         }),
         Err(WindowError::EmptySize)
     );
     assert_eq!(
-        check_window_descriptor_values(&WindowDescriptor { height: 0, ..open }),
+        check_window_descriptor_values(&WindowDescriptor {
+            size: WindowSize::new(1, 0),
+            ..open
+        }),
         Err(WindowError::EmptySize)
     );
 }
@@ -410,14 +414,14 @@ fn a_window_to_open_is_checked() {
     );
     assert_eq!(
         check(WindowDescriptor {
-            height: 0,
+            size: WindowSize::new(1, 0),
             ..WindowDescriptor::default()
         }),
         Err(WindowError::EmptySize)
     );
     assert_eq!(
         check(WindowDescriptor {
-            width: 0,
+            size: WindowSize::new(0, 1),
             ..WindowDescriptor::default()
         }),
         Err(WindowError::EmptySize)
@@ -456,8 +460,8 @@ fn a_window_reads_its_list_entry_or_for_the_main_window_its_state() {
     );
     assert_eq!(title(None, Some(&main), PRIMARY_WINDOW_ID).as_deref(), Some("Harbour"));
     assert_eq!(title(None, None, PRIMARY_WINDOW_ID), Some(WindowState::default().title));
-    assert_eq!(title(Some(&listed), Some(&main), WindowId(4)), None);
-    assert_eq!(title(None, Some(&main), WindowId(4)), None);
+    assert_eq!(title(Some(&listed), Some(&main), window_id_from_raw(4)), None);
+    assert_eq!(title(None, Some(&main), window_id_from_raw(4)), None);
 }
 
 #[test]
@@ -484,7 +488,7 @@ fn dropped_files_read_empty_for_a_quiet_window_and_none_for_a_gone_one() {
         Some(vec!["/saves/one.sav".to_owned()])
     );
     assert_eq!(read(None, PRIMARY_WINDOW_ID), Some(Vec::new()));
-    assert_eq!(read(Some(&frames), WindowId(9)), None);
+    assert_eq!(read(Some(&frames), window_id_from_raw(9)), None);
 }
 
 #[test]
@@ -516,11 +520,11 @@ fn set_keep_screen_awake_queues_request_without_eagerly_changing_applied_state()
         write_window(
             &mut world,
             WindowCommand::SetKeepScreenAwake {
-                id: WindowId(99),
+                id: window_id_from_raw(99),
                 keep_awake: true,
             },
         ),
-        Err(WindowError::UnknownWindow(WindowId(99)))
+        Err(WindowError::UnknownWindow(window_id_from_raw(99)))
     );
 }
 
@@ -552,21 +556,21 @@ fn set_allowed_orientations_queues_the_set_and_leaves_the_applied_one() {
     );
 
     let mut commands = WindowCommands::default();
-    commands.set_allowed_orientations_for(WindowId(4), ScreenOrientations::PORTRAIT);
+    commands.set_allowed_orientations_for(window_id_from_raw(4), ScreenOrientations::PORTRAIT);
     assert_eq!(
         commands.queue,
         vec![WindowCommand::SetAllowedOrientations {
-            id: WindowId(4),
+            id: window_id_from_raw(4),
             allowed: ScreenOrientations::PORTRAIT,
         }]
     );
-    assert_eq!(commands.queue[0].id(), WindowId(4));
+    assert_eq!(commands.queue[0].id(), window_id_from_raw(4));
 }
 
 #[test]
 fn an_empty_set_of_allowed_orientations_is_refused_before_the_window_is_looked_up() {
     let mut world = world();
-    for id in [PRIMARY_WINDOW_ID, WindowId(99)] {
+    for id in [PRIMARY_WINDOW_ID, window_id_from_raw(99)] {
         let command = WindowCommand::SetAllowedOrientations {
             id,
             allowed: ScreenOrientations::NONE,
@@ -589,11 +593,11 @@ fn an_empty_set_of_allowed_orientations_is_refused_before_the_window_is_looked_u
         write_window(
             &mut world,
             WindowCommand::SetAllowedOrientations {
-                id: WindowId(99),
+                id: window_id_from_raw(99),
                 allowed: ScreenOrientations::ALL,
             },
         ),
-        Err(WindowError::UnknownWindow(WindowId(99)))
+        Err(WindowError::UnknownWindow(window_id_from_raw(99)))
     );
     assert_eq!(
         WindowError::EmptyOrientations.to_string(),

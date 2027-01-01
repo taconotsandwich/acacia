@@ -82,16 +82,20 @@ fn set_picture(world: &mut World, texture: TextureRef, hotspot: [f32; 2]) {
     )
     .unwrap();
     let is_clear = checked.is_clear();
-    apply_set_cursor(&mut world.resource_mut::<CursorState>(), PRIMARY_WINDOW_ID.0, checked);
+    apply_set_cursor(
+        &mut world.resource_mut::<CursorState>(),
+        PRIMARY_WINDOW_ID.value(),
+        checked,
+    );
     if is_clear && let Some(mut input) = world.get_resource_mut::<Input>() {
-        clear_cursor_request(&mut input, PRIMARY_WINDOW_ID.0);
+        clear_cursor_request(&mut input, PRIMARY_WINDOW_ID.value());
     }
 }
 
 fn set_shape(world: &mut World, icon: CursorIcon) {
     let checked = check_set_cursor_icon(custom_image_caps(), icon).unwrap();
-    apply_set_cursor_icon(&mut world.resource_mut::<Input>(), PRIMARY_WINDOW_ID.0, checked);
-    withdraw_cursor_picture(&mut world.resource_mut::<CursorState>(), PRIMARY_WINDOW_ID.0);
+    apply_set_cursor_icon(&mut world.resource_mut::<Input>(), PRIMARY_WINDOW_ID.value(), checked);
+    withdraw_cursor_picture(&mut world.resource_mut::<CursorState>(), PRIMARY_WINDOW_ID.value());
 }
 
 fn app_with_cursor_resolver() -> App {
@@ -163,7 +167,7 @@ fn a_loading_asset_keeps_the_previous_cursor_and_shows_once_loaded() {
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .map(|state| (state.icon, state.image.clone())),
         Some((CursorIcon::Crosshair, None))
     );
@@ -178,7 +182,7 @@ fn a_loading_asset_keeps_the_previous_cursor_and_shows_once_loaded() {
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .map(|state| (state.icon, state.image.clone())),
         Some((CursorIcon::Crosshair, None)),
         "the cursor shown before stays while the asset loads"
@@ -207,7 +211,7 @@ fn a_loading_asset_keeps_the_previous_cursor_and_shows_once_loaded() {
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .map(|state| (state.icon, state.image.clone())),
         Some((CursorIcon::Default, Some(expected)))
     );
@@ -277,7 +281,7 @@ fn a_failed_or_invalid_texture_restores_the_default_cursor_and_warns_once() {
         assert_eq!(
             app.world
                 .resource::<CursorState>()
-                .window_appearance(PRIMARY_WINDOW_ID.0)
+                .window_appearance(PRIMARY_WINDOW_ID.value())
                 .map(|state| state.icon),
             Some(CursorIcon::Pointer),
             "{label}: precondition"
@@ -296,7 +300,7 @@ fn a_failed_or_invalid_texture_restores_the_default_cursor_and_warns_once() {
         assert_eq!(
             app.world
                 .resource::<CursorState>()
-                .window_appearance(PRIMARY_WINDOW_ID.0)
+                .window_appearance(PRIMARY_WINDOW_ID.value())
                 .map(|state| (state.icon, state.image.clone())),
             Some((CursorIcon::Default, None)),
             "{label}: must fall back to the default cursor"
@@ -341,7 +345,7 @@ fn a_later_edit_to_a_runtime_texture_does_not_change_a_cursor_already_set() {
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .and_then(|state| state.image.clone()),
         Some(first_image.clone())
     );
@@ -356,7 +360,7 @@ fn a_later_edit_to_a_runtime_texture_does_not_change_a_cursor_already_set() {
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .and_then(|state| state.image.clone()),
         Some(first_image),
         "a later edit must not reach a cursor already set"
@@ -369,7 +373,7 @@ fn a_later_edit_to_a_runtime_texture_does_not_change_a_cursor_already_set() {
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .and_then(|state| state.image.clone()),
         Some(second_image)
     );
@@ -393,7 +397,7 @@ fn a_runtime_texture_destroyed_before_the_next_frame_gives_default_cursor_and_wa
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .map(|state| state.icon),
         Some(CursorIcon::Crosshair)
     );
@@ -407,7 +411,7 @@ fn a_runtime_texture_destroyed_before_the_next_frame_gives_default_cursor_and_wa
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .map(|state| (state.icon, state.image.clone())),
         Some((CursorIcon::Default, None)),
         "destroying the runtime texture before the next frame starts gives the default cursor"
@@ -444,7 +448,7 @@ fn a_runtime_texture_edited_before_the_next_frame_reaches_the_cursor() {
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .and_then(|state| state.image.clone()),
         Some(expected),
         "edits made before the next frame starts reach the cursor"
@@ -611,7 +615,7 @@ fn a_shape_set_before_a_loading_asset_finishes_withdraws_the_picture() {
     assert_eq!(
         app.world
             .resource::<CursorState>()
-            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .window_appearance(PRIMARY_WINDOW_ID.value())
             .map(|state| (state.icon, state.image.clone())),
         Some((CursorIcon::Grab, None)),
         "the shape set later withdrew the unresolved picture"
@@ -660,7 +664,7 @@ fn player_composition_resolves_a_script_cursor_picture_within_the_frame() {
     .unwrap();
     apply_set_cursor(
         &mut app.world.resource_mut::<CursorState>(),
-        PRIMARY_WINDOW_ID.0,
+        PRIMARY_WINDOW_ID.value(),
         checked,
     );
 
@@ -674,7 +678,7 @@ fn player_composition_resolves_a_script_cursor_picture_within_the_frame() {
     );
     let input = app.world.resource::<Input>();
     assert!(matches!(
-        InputState::of(&input).script_cursor_request(PRIMARY_WINDOW_ID.0),
+        InputState::of(&input).script_cursor_request(PRIMARY_WINDOW_ID.value()),
         Some(CursorRequest::Image { .. })
     ));
 }
@@ -703,7 +707,7 @@ fn player_composition_without_rendering_refuses_custom_cursor_pictures() {
             [0.0, 0.0],
             CursorMode::Auto,
         ),
-        Err(acacia_input::CursorError::RenderingUnavailable)
+        Err(acacia_input::cursor::CursorError::RenderingUnavailable)
     );
 
     let runtime = acacia_scripting_core::types::FfiTextureRef::from(runtime_ref);

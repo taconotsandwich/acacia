@@ -95,7 +95,7 @@ pub fn inject(frame_input: &FrameInput, intent_log: &mut IntentLog) {
         intent_log.set_current_value(state.action_id, value, false);
     }
     for state in &frame_input.actuated {
-        intent_log.set_current_value(state.action_id, state.value.clone(), state.value.as_bool());
+        intent_log.set_current_value(state.action_id, state.value.clone(), state.value.button());
         intent_log.set_current_phase(state.action_id, state.phase);
     }
 }

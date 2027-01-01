@@ -66,8 +66,9 @@ include!("masks.rs");
 #[test]
 fn world_space_ray_pointer_hits_and_clicks_through_window_feed() {
     use acacia_ecs::WorldTransform3D;
+    use acacia_input_core::PointerId;
     use acacia_ui_api::UIPointerType;
-    use acacia_window::{PointerId, WindowInputFrames};
+    use acacia_window::WindowInputFrames;
 
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }

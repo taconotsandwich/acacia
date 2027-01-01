@@ -10,4 +10,4 @@
 // its three claims ask for, across all three canvas kinds.
 
 /// A window that is not the primary one.
-pub const SECOND_WINDOW: acacia_window::WindowId = acacia_window::WindowId(1);
+pub const SECOND_WINDOW: acacia_core::WindowId = acacia_core::engine::window_id_from_raw(1);

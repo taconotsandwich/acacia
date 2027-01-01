@@ -30,7 +30,7 @@ public sealed class InputTouchTests : IDisposable
         Assert.Equal(new InputDeviceId(17), Touchscreen.Current.Device.Id);
         Assert.Equal(1, Touchscreen.Current.TouchCount);
         Assert.True(Touchscreen.Current.TryGetPrimary(out var touch));
-        Assert.Equal(3, touch.FingerId);
+        Assert.Equal(new PointerId(4), touch.FingerId);
         Assert.Equal(TouchPhase.Began, touch.Phase);
         Assert.Equal(new Vector2(10, 20), touch.Position);
         Assert.Equal(touch, Touchscreen.Current.GetTouch(0));
@@ -55,8 +55,8 @@ public sealed class InputTouchTests : IDisposable
         );
         Assert.Equal(2, Touchscreen.Current.TouchCount);
         var first = Touchscreen.Current.GetTouch(0);
-        Assert.Equal(3, first.FingerId);
-        Assert.Equal(0, Touchscreen.Current.GetTouch(1).FingerId);
+        Assert.Equal(new PointerId(4), first.FingerId);
+        Assert.Equal(new PointerId(1), Touchscreen.Current.GetTouch(1).FingerId);
         Assert.Equal(TouchPhase.Moved, first.Phase);
         Assert.Equal(new Vector2(2, 3), first.Delta);
         Assert.Equal(0.5f, first.Pressure);
@@ -66,8 +66,8 @@ public sealed class InputTouchTests : IDisposable
         Assert.Equal(Vector2.Zero, Touchscreen.Current.GetTouch(0).Delta);
         Frame("""[{"device":17,"path":"TouchScreen/Finger3/Phase","axis":4}]""");
         Frame("""[{"device":17,"path":"TouchScreen/Finger3/Phase","axis":1}]""");
-        Assert.Equal(0, Touchscreen.Current.GetTouch(0).FingerId);
-        Assert.Equal(3, Touchscreen.Current.GetTouch(1).FingerId);
+        Assert.Equal(new PointerId(1), Touchscreen.Current.GetTouch(0).FingerId);
+        Assert.Equal(new PointerId(4), Touchscreen.Current.GetTouch(1).FingerId);
     }
 
     [Fact]

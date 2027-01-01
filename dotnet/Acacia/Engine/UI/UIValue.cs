@@ -79,7 +79,7 @@ public abstract record UIValue
     }
 
     /// <summary>An asset identifier.</summary>
-    public sealed record AssetId(Guid Value) : UIValue
+    public sealed record AssetId(global::Acacia.Engine.AssetId Value) : UIValue
     {
         /// <inheritdoc />
         public override UIValueKind Kind => UIValueKind.AssetId;

@@ -94,7 +94,8 @@ impl ActionMap {
     }
 }
 
-#[derive(Debug, Clone)]
+/// A set of devices the game can be played with, known by its name.
+#[derive(Debug, Clone, Default)]
 pub struct ControlScheme {
     pub name: String,
     pub(crate) requires: Vec<String>,
@@ -102,6 +103,21 @@ pub struct ControlScheme {
 }
 
 impl ControlScheme {
+    /// No scheme: the one with an empty name.
+    pub const NONE: Self = Self {
+        name: String::new(),
+        requires: Vec::new(),
+        default: false,
+    };
+
+    /// The scheme an event names, without what it requires.
+    pub(crate) fn named(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            ..Self::NONE
+        }
+    }
+
     /// Whether a device of `layout` is one this scheme requires: a layout
     /// fills a required one it is or extends.
     pub(crate) fn takes(&self, layouts: &crate::layout::LayoutTable, layout: &str) -> bool {
@@ -117,6 +133,20 @@ impl ControlScheme {
         self.requires
             .iter()
             .all(|required| devices.iter().any(|(_, layout)| layouts.is(layout, required)))
+    }
+}
+
+impl PartialEq for ControlScheme {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
+}
+
+impl Eq for ControlScheme {}
+
+impl std::hash::Hash for ControlScheme {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.name.hash(state);
     }
 }
 

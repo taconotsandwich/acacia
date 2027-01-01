@@ -24,7 +24,7 @@ fn world_space_canvases(world: &World, policy: ActivityPolicy) -> Vec<WorldSpace
         if canvas.mode() == RenderMode::WorldSpace {
             canvases.push(WorldSpaceCanvas {
                 entity,
-                placement: canvas.world_placement(),
+                placement: canvas.world_placement().map(|placement| placement.entity()),
                 world_size: canvas.world_size(),
                 sort_layer: canvas.sort_layer(),
                 sort_order: canvas.sort_order(),

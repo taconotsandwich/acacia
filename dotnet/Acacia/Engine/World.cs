@@ -42,7 +42,7 @@ public static class World
     /// <remarks>
     /// Inside a script callback the spawned node is pending until the callback's changes
     /// apply: writes to it queue behind the spawn, reads see it unspawned, and
-    /// <see cref="Node.Id"/> and <see cref="Node.Clone"/> throw until then.
+    /// <see cref="Node.NodeId"/> and <see cref="Node.Clone"/> throw until then.
     /// </remarks>
     public static Node Spawn(AssetRef<NodeAsset> asset, SpawnOptions options = default)
     {
@@ -55,7 +55,7 @@ public static class World
     /// <remarks>
     /// The spawn runs inside a script callback on that tick, so the returned node can be
     /// pending too until the callback's changes apply: writes to it queue behind the
-    /// spawn, reads see it unspawned, and <see cref="Node.Id"/> and <see cref="Node.Clone"/>
+    /// spawn, reads see it unspawned, and <see cref="Node.NodeId"/> and <see cref="Node.Clone"/>
     /// throw until then.
     /// </remarks>
     public static AcaciaAwaitable<Node> SpawnAsync(
@@ -76,7 +76,7 @@ public static class World
     /// <remarks>
     /// Inside a script callback the spawned node is pending until the callback's changes
     /// apply: writes to it queue behind the spawn, reads see it unspawned, and
-    /// <see cref="Node.Id"/> and <see cref="Node.Clone"/> throw until then.
+    /// <see cref="Node.NodeId"/> and <see cref="Node.Clone"/> throw until then.
     /// </remarks>
     public static Node Spawn(NodeAsset asset, SpawnOptions options = default)
     {
@@ -88,7 +88,7 @@ public static class World
     /// <remarks>
     /// The spawn runs inside a script callback on that tick, so the returned node can be
     /// pending too until the callback's changes apply: writes to it queue behind the
-    /// spawn, reads see it unspawned, and <see cref="Node.Id"/> and <see cref="Node.Clone"/>
+    /// spawn, reads see it unspawned, and <see cref="Node.NodeId"/> and <see cref="Node.Clone"/>
     /// throw until then.
     /// </remarks>
     public static AcaciaAwaitable<Node> SpawnAsync(

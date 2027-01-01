@@ -459,7 +459,7 @@ pub(super) fn menu_edit(
 ) {
     use acacia_ui_mount::UITextEditCommand as Command;
     let (canvas, window) = target;
-    let modifiers = acacia_ui_api::UIActionModifiers::EMPTY;
+    let modifiers = acacia_ui_api::UIActionModifiers::NONE;
     let changed = match command {
         Command::Undo => field_edit::edit(world, state, focused, TextFieldOp::History(HistoryStep::Back)),
         Command::Redo => field_edit::edit(world, state, focused, TextFieldOp::History(HistoryStep::Forward)),

@@ -44,7 +44,7 @@ fn provider_conformance_feature_is_publicly_usable() {
     let wrong_kind = [QueuedInputEvent {
         device_id: InputDeviceId(42),
         control_path: "XRController/Trigger".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     }
     .intern(&mut controls)];
     let errors = event_errors(&devices, &wrong_kind, &controls, None);

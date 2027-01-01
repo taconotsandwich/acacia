@@ -5,8 +5,9 @@
 //! §5.2.7).
 
 use super::*;
+use acacia_input_core::PointerId;
 use acacia_ui_style::PseudoState;
-use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames};
+use acacia_window::{PointerButton, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames};
 
 const CANCEL: (UIEventId, UIEventPhase) = (UIEventId::Press, UIEventPhase::Cancel);
 

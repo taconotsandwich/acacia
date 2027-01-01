@@ -6,7 +6,7 @@ use acacia_ui_controls::{
 };
 use acacia_ui_mount::dom::Document;
 use acacia_ui_mount::engine::{element_layout_rect, set_element_number};
-use acacia_window::{PointerButton, WindowId, WindowInputFrames};
+use acacia_window::{PointerButton, WindowInputFrames};
 
 use crate::{
     presentation::{self, SHOWN},
@@ -81,7 +81,7 @@ impl Slider {
     ) -> Option<ValueEffect> {
         self.measure(doc, &element);
         let (source, window) = self.capture?;
-        let frame = frames.get(WindowId(window));
+        let frame = frames.get(acacia_core::engine::window_id_from_raw(window));
         if self.cancelled && frame.is_none_or(|frame| !frame.buttons().contains(PointerButton::Left)) {
             self.cancelled = false;
         }
@@ -158,7 +158,7 @@ impl Slider {
             "pointerdown" if pointer.button == UIPointerButton::Primary => {
                 self.cancelled = false;
                 self.clicked = false;
-                self.capture = Some((event.target(), event.window()));
+                self.capture = Some((event.target(), event.window().value()));
                 self.press_point = point;
                 let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, context.value);
                 self.hold_value = self.slider_rect.is_some_and(|[sx, sy, sw, sh]| {

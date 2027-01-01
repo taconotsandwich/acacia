@@ -78,7 +78,7 @@ pub extern "C" fn acacia_input_test_world_inject_button(
                 let state = FrameActionState {
                     action_id,
                     phase,
-                    value: InputValue::Bool(pressed),
+                    value: InputValue::Button(pressed),
                 };
                 // A press frame ends with the action actuated, as a polled frame
                 // would: the Actuated record is what the state reads see as held.

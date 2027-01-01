@@ -307,14 +307,12 @@ pub use acacia_water::script as water;
 #[cfg(feature = "acacia-window")]
 pub mod window {
     pub use acacia_app::script::{PresentMode, WindowMode};
-    pub use acacia_core::script::CursorLockMode;
+    pub use acacia_core::script::{CursorLockMode, WindowId};
     pub use acacia_window::script::{
         CursorIcon, CursorMode, FileDialogFilter, FileDialogOptions, MonitorInfo, Monitors, MonitorsChangedEvent,
-        ScreenOrientation, ScreenOrientations, VideoMode, WindowDescriptor, WindowError, WindowId, WindowSafeArea,
+        ScreenOrientation, ScreenOrientations, VideoMode, WindowDescriptor, WindowError, WindowSafeArea, WindowSize,
         WindowTheme,
     };
-    #[cfg(feature = "acacia-input")]
-    pub use acacia_window_script::script::CursorError;
     pub use acacia_window_script::script::{Cursor, Window};
 }
 #[cfg(feature = "std")]

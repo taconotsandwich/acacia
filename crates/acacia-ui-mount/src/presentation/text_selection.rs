@@ -6,7 +6,7 @@ use acacia_ecs::World;
 use acacia_text::{TextAffinity, TextFieldOp, TextFieldState, TextSelection};
 use acacia_ui_api::{UIActionModifiers, UICommandError};
 
-use super::element_of;
+use super::{element_of, writable_text_field};
 use crate::action_events::UIActionSink;
 use crate::ecs_dom::UIWorldViews;
 use crate::systems::controls::field_edit;
@@ -41,14 +41,7 @@ pub fn set_presentation_text_selection(
     anchor: usize,
     focus: usize,
 ) -> Result<bool, UICommandError> {
-    let node = element_of(world, state, element)?;
-    let is_field = {
-        let views = UIWorldViews::new(world);
-        is_text_input(views.tree(state), node)
-    };
-    if !is_field {
-        return Err(UICommandError::PropertyNotWritable);
-    }
+    let node = writable_text_field(world, state, element)?;
     let value = state.direct_text_content(world, node).unwrap_or_default();
     if !value.is_char_boundary(anchor) || !value.is_char_boundary(focus) {
         return Err(UICommandError::WrongValueKind);
@@ -80,14 +73,7 @@ pub fn try_presentation_replace_selection(
     element: Entity,
     text: &str,
 ) -> Result<bool, UICommandError> {
-    let node = element_of(world, state, element)?;
-    let is_field = {
-        let views = UIWorldViews::new(world);
-        is_text_input(views.tree(state), node)
-    };
-    if !is_field {
-        return Err(UICommandError::PropertyNotWritable);
-    }
+    let node = writable_text_field(world, state, element)?;
     if state
         .text_field(world, node)
         .as_deref()
@@ -106,7 +92,7 @@ pub fn try_presentation_replace_selection(
             canvas,
             UIActionSource::new(world, state, node),
             state.target_window,
-            UIActionModifiers::EMPTY,
+            UIActionModifiers::NONE,
             &value,
         );
     }

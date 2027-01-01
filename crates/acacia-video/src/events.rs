@@ -9,79 +9,58 @@ use acacia_core::Entity;
 use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase};
 
 use crate::error::VideoPlaybackError;
-use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
+use crate::instance::VideoSurface;
 
 /// Version of the script-visible video event discriminant table.
 pub const VIDEO_EVENT_DISCRIMINANTS_VERSION: u32 = 0;
 
 /// What happened to a playing video.
 ///
-/// Declared in lifecycle order. The ABI order is [`Self::code`]'s, which is the
-/// order the codes were assigned in -- the two differ because renumbering a
-/// code that has already crossed the boundary is not worth a tidier list.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A failure carries its reason in [`VideoEvent::error`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
 #[non_exhaustive]
 pub enum VideoEventKind {
+    /// The transport began playing, from stopped or from paused.
+    Started = 0,
+    /// A non-looping clip reached its end and stopped.
+    Ended = 1,
+    /// A looping clip wrapped back to the start.
+    Looped = 2,
+    /// Playback failed. [`VideoEvent::error`] says why.
+    Error = 3,
     /// A source began loading on this surface. Its generation is the event's.
-    SourceLoading,
+    SourceLoading = 4,
     /// The clip this surface was showing was torn down, because the source
     /// changed or was cleared. The generation is the one that ended.
     ///
     /// A source that failed to load never reaches this: nothing was showing,
     /// and the failure already said so.
-    SourceReplaced,
+    SourceReplaced = 5,
     /// A frame is presentable where none was -- the first of a source, the
     /// first after a seek, or the first after a stall.
-    Ready,
-    /// The transport began playing, from stopped or from paused.
-    Started,
+    Ready = 6,
     /// The transport is holding the frame it was showing.
-    Paused,
+    Paused = 7,
     /// The transport stopped and the position reset to zero. Accompanies
     /// [`Self::Ended`], which says why that particular stop happened.
-    Stopped,
+    Stopped = 8,
     /// The frame at a seek target is presentable. Only a seek a caller asked
     /// for raises this; a clip restarting from its end repositions too, and a
     /// game that did not ask has no completion to hear about.
-    SeekCompleted,
-    /// A non-looping clip reached its end and stopped.
-    Ended,
-    /// A looping clip wrapped back to the start.
-    Looped,
+    SeekCompleted = 9,
     /// The transport is playing and there is no frame to show. Raised only once
     /// a source has shown something: before that the surface is loading, which
     /// [`Self::SourceLoading`] already said.
-    Stalled,
-    /// Playback failed. Carries a category a game can branch on, the text,
-    /// and the backend that produced it when one did.
-    Error(VideoPlaybackError),
+    Stalled = 10,
 }
 
 impl VideoEventKind {
     /// The value this kind travels as across the ABI.
     ///
-    /// Written out rather than derived from the discriminant, for the reason
-    /// `VideoPlaybackState`'s ABI code is: the list is declared in lifecycle order and
-    /// the codes were assigned in the order the kinds were added, so deriving
-    /// them would renumber every event the day a kind is inserted.
-    pub(crate) fn code_internal(&self) -> u8 {
-        match self {
-            Self::Started => 0,
-            Self::Ended => 1,
-            Self::Looped => 2,
-            Self::Error(_) => 3,
-            Self::SourceLoading => 4,
-            Self::SourceReplaced => 5,
-            Self::Ready => 6,
-            Self::Paused => 7,
-            Self::Stopped => 8,
-            Self::SeekCompleted => 9,
-            Self::Stalled => 10,
-        }
-    }
-
-    fn is_error(&self) -> bool {
-        matches!(self, Self::Error(_))
+    /// The discriminants are written out, so inserting a kind renumbers none.
+    pub(crate) fn code_internal(self) -> u8 {
+        self as u8
     }
 
     /// Whether repeating this kind back-to-back on one surface says anything
@@ -94,7 +73,7 @@ impl VideoEventKind {
     ///
     /// `Ended` collapses because the transport reaching its end and staying
     /// there is one fact rather than one per frame.
-    fn collapses_when_repeated(&self) -> bool {
+    fn collapses_when_repeated(self) -> bool {
         matches!(
             self,
             Self::SourceLoading
@@ -108,14 +87,21 @@ impl VideoEventKind {
     }
 }
 
-/// A lifecycle event addressed to the UI `<Video>` node that produced it.
+/// A lifecycle event of one video surface.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct VideoEvent {
-    /// Which surface the event belongs to.
-    ///
-    /// This is the identity, and it is what decides whether two events
+    pub kind: VideoEventKind,
+    /// The entity that holds the surface: the canvas its `<video>` element is
+    /// on.
+    pub owner: Entity,
+    /// Which surface the event belongs to. It decides whether two events
     /// describe the same playback.
-    pub surface: VideoSurfaceId,
+    pub surface: VideoSurface,
+    /// Whether [`Self::surface`] survives an edit to the document. False means
+    /// the element carries no authored id, so the handle is worth comparing
+    /// within a frame and never worth storing.
+    pub surface_is_stable: bool,
     /// Which of the surface's sources this is about, counting from one.
     ///
     /// Without it an event drained a frame late cannot be told from one about
@@ -123,26 +109,12 @@ pub struct VideoEvent {
     /// [`crate::engine::video_raise`] from the surface's own count, so
     /// there is only ever one copy of the number.
     pub generation: u32,
-    pub kind: VideoEventKind,
+    /// Why playback failed, when [`Self::kind`] is [`VideoEventKind::Error`].
+    /// `None` for every other kind.
+    pub error: Option<VideoPlaybackError>,
 }
 
 impl acacia_ecs::Event for VideoEvent {}
-
-impl VideoEvent {
-    /// The canvas the event's surface lives on.
-    pub fn entity(&self) -> Entity {
-        self.surface.entity()
-    }
-
-    /// The name the surface answers to outside the engine.
-    pub fn token(&self) -> VideoSurfaceToken {
-        self.surface.token()
-    }
-
-    fn same_surface(&self, other: &Self) -> bool {
-        self.surface == other.surface
-    }
-}
 
 /// How many events the queue holds before it starts dropping.
 ///
@@ -237,12 +209,16 @@ impl VideoEventQueue {
         self.events
             .iter()
             .rev()
-            .find(|queued| queued.same_surface(event))
+            .find(|queued| queued.surface == event.surface)
             .is_some_and(|latest| latest.kind == event.kind && latest.generation == event.generation)
     }
 
     fn evict_one(&mut self) {
-        let index = self.events.iter().position(|event| !event.kind.is_error()).unwrap_or(0);
+        let index = self
+            .events
+            .iter()
+            .position(|event| event.kind != VideoEventKind::Error)
+            .unwrap_or(0);
         self.events.remove(index);
         self.dropped = self.dropped.saturating_add(1);
     }
@@ -264,7 +240,7 @@ impl<'a> IntoIterator for &'a VideoEventQueue {
 }
 
 /// Engine event identifier and phase for a [`VideoEventKind`].
-pub const fn video_event_spec(kind: &VideoEventKind) -> (EventId, EventPhase) {
+pub const fn video_event_spec(kind: VideoEventKind) -> (EventId, EventPhase) {
     match kind {
         VideoEventKind::SourceLoading => (EventId::VIDEO_SOURCE_LOADING, EventPhase::Start),
         VideoEventKind::SourceReplaced => (EventId::VIDEO_SOURCE_REPLACED, EventPhase::End),
@@ -276,26 +252,26 @@ pub const fn video_event_spec(kind: &VideoEventKind) -> (EventId, EventPhase) {
         VideoEventKind::Ended => (EventId::VIDEO_ENDED, EventPhase::End),
         VideoEventKind::Looped => (EventId::VIDEO_LOOPED, EventPhase::End),
         VideoEventKind::Stalled => (EventId::VIDEO_STALLED, EventPhase::Update),
-        VideoEventKind::Error(_) => (EventId::VIDEO_ERROR, EventPhase::Cancel),
+        VideoEventKind::Error => (EventId::VIDEO_ERROR, EventPhase::Cancel),
     }
 }
 
 /// Publish one [`VideoEvent`] onto the unified [`EngineEventQueue`].
 pub fn publish_video_event_to_queue(queue: &mut EngineEventQueue, event: &VideoEvent) {
-    let (event_id, phase) = video_event_spec(&event.kind);
-    let (u32_1, u32_2, u32_3, message) = match &event.kind {
-        VideoEventKind::Error(error) => (
+    let (event_id, phase) = video_event_spec(event.kind);
+    let (u32_1, u32_2, u32_3, message) = match &event.error {
+        Some(error) => (
             u32::from(error.category().code_internal()),
             u32::from(error.backend_internal().map_or(0, |backend| backend.code())),
             u32::from(error.is_retryable()),
             Some(error.message()),
         ),
-        _ => (0, 0, 0, None),
+        None => (0, 0, 0, None),
     };
     let draft = EventDraft {
-        source_entity: event.entity(),
-        source_id: event.token().value(),
-        flags: u32::from(event.surface.is_stable()),
+        source_entity: event.owner,
+        source_id: event.surface.value(),
+        flags: u32::from(event.surface_is_stable),
         u32_0: event.generation,
         u32_1,
         u32_2,

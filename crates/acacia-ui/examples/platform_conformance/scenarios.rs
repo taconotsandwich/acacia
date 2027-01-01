@@ -1,5 +1,6 @@
+use acacia_input_core::PointerId;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowAccessibility, WindowAccessibilityRequest,
+    PRIMARY_WINDOW_ID, PointerButton, PointerKind, WindowAccessibility, WindowAccessibilityRequest,
     WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome, WindowClipboardRequestId,
     WindowClipboardResult, WindowCommand, WindowEventKind, WindowInputFrames, WindowTextEvent,
 };
@@ -184,7 +185,7 @@ fn read_request(fixture: &mut Fixture) -> WindowClipboardRequestId {
 
 fn reply(
     fixture: &mut Fixture,
-    window: acacia_window::WindowId,
+    window: acacia_core::WindowId,
     request: WindowClipboardRequestId,
     outcome: WindowClipboardOutcome,
 ) {
@@ -216,7 +217,7 @@ pub fn pointers(fixture: &mut Fixture) {
             })
             .cloned()
             .expect("the contact reaches its control");
-        assert_eq!(action.event.window, SECONDARY.0);
+        assert_eq!(action.event.window, SECONDARY);
         assert!(action.event.modifiers.contains(UIActionModifiers::META));
         let UIActionPayloadData::Pointer(facts) = action.event.payload.data() else {
             panic!("pointer payload");

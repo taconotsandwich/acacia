@@ -1,9 +1,9 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_editor_ui::dock::EditorDock;
-use acacia_window::{WindowEvent, WindowEventKind, WindowId, WindowInputFrames};
+use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
 use extension_shortcuts::WINDOW;
 
 fn show_window(app: &mut App, thread: &SessionThread) {
@@ -156,7 +156,7 @@ fn a_focused_dock_tab_follows_its_selected_panel() {
 fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
     let (mut app, thread, entity) = service_fixture();
     show_window(&mut app, &thread);
-    let window = WindowId(7);
+    let window = acacia_core::engine::window_id_from_raw(7);
     app.world.resource_mut::<Windows>().states.insert(
         window,
         WindowState {
@@ -177,7 +177,7 @@ fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
         frame.leaves.retain(|leaf| leaf.selected_panel == WINDOW);
         frame.leaves[0].tabs.retain(|tab| tab.panel_id == WINDOW);
         frame.splitters.clear();
-        dock.frames.insert(window.0, frame);
+        dock.frames.insert(window.value(), frame);
     }
     app.world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
         id: window,

@@ -3,7 +3,7 @@ use acacia_binary::Value;
 use acacia_core::{AssetId, Entity};
 use acacia_node::{NodeAsset, NodeComponentRegistry, NodePlugin};
 use acacia_ui_mount::{RenderMode, UICanvas};
-use acacia_window::{WindowId, WindowState, Windows};
+use acacia_window::{WindowState, Windows};
 
 fn canvas_app() -> (App, NodeComponentRegistry) {
     let mut app = App::new();
@@ -111,12 +111,14 @@ fn a_target_window_must_be_a_window_the_world_has() {
     assert!(error.contains("TargetWindow does not exist"), "{error}");
 
     let mut windows = Windows::from_primary(WindowState::default());
-    windows.states.insert(WindowId(7), WindowState::default());
+    windows
+        .states
+        .insert(acacia_core::engine::window_id_from_raw(7), WindowState::default());
     app.add_resource(windows);
     let entity = decode(&mut app, &registry, &[("TargetWindow", Value::Integer(7))]).unwrap();
     assert_eq!(
         app.world.get_component::<UICanvas>(entity).unwrap().target_window(),
-        WindowId(7)
+        acacia_core::engine::window_id_from_raw(7)
     );
     let error = refusal(&mut app, &registry, &[("TargetWindow", Value::Integer(8))]);
     assert!(error.contains("TargetWindow does not exist"), "{error}");
@@ -232,7 +234,10 @@ parent = "{root}"
                 .unwrap();
         let entity = spawned.source_entities[&canvas];
         let placed_on = app.world.get_component::<UICanvas>(entity).unwrap().world_placement();
-        assert_eq!(placed_on, Some(spawned.source_entities[&placement]));
+        assert_eq!(
+            placed_on.map(|placed| placed.entity()),
+            Some(spawned.source_entities[&placement])
+        );
     }
 }
 

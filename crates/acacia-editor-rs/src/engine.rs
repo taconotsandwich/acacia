@@ -22,7 +22,7 @@ pub fn new_editor_event(kind: EditorEventKind, data: Value) -> EditorEvent {
 pub fn replace_element_draw_list(
     element: &crate::Element,
     items: Vec<crate::native::EditorDrawItem>,
-) -> Result<bool, crate::EditorDomError> {
+) -> Result<(), crate::EditorDomError> {
     element.replace_draw_list_inner(items)
 }
 

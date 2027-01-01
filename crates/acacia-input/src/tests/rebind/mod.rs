@@ -54,7 +54,7 @@ fn poll_with_matching_button_returns_completed() {
     let mut state = RebindState::new();
     state.start(make_request(InputControlBindingKind::Button, None, 5.0), 0.0);
 
-    let events = vec![make_event("Keyboard/Space", InputValue::Bool(true))];
+    let events = vec![make_event("Keyboard/Space", InputValue::Button(true))];
     let status = poll_rebind(&mut state, &events, 1.0);
 
     assert_eq!(
@@ -74,7 +74,7 @@ fn poll_with_cancel_path_returns_canceled() {
         0.0,
     );
 
-    let events = vec![make_event("Keyboard/Escape", InputValue::Bool(true))];
+    let events = vec![make_event("Keyboard/Escape", InputValue::Button(true))];
     let status = poll_rebind(&mut state, &events, 1.0);
 
     assert_eq!(status, InputRebindStatus::Canceled);
@@ -96,7 +96,7 @@ fn poll_with_no_match_returns_listening() {
     let mut state = RebindState::new();
     state.start(make_request(InputControlBindingKind::Button, None, 5.0), 0.0);
 
-    let events = vec![make_event("Keyboard/Space", InputValue::Bool(false))];
+    let events = vec![make_event("Keyboard/Space", InputValue::Button(false))];
     let status = poll_rebind(&mut state, &events, 1.0);
     assert_eq!(status, InputRebindStatus::Listening);
     assert!(state.is_active());

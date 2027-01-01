@@ -68,7 +68,7 @@ internal sealed class InputHandlerTable
                 result.Add(
                     new InputHandlerInfo(
                         key.User,
-                        key.Source,
+                        new(key.Source),
                         key.Event.ToString(),
                         owner?.GetType().FullName ?? "Session",
                         handler.Order,

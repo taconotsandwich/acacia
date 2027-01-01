@@ -32,7 +32,7 @@ pub fn try_presentation_set_scroll_offset(
             state,
             node,
             window,
-            UIActionModifiers::EMPTY,
+            UIActionModifiers::NONE,
             delta,
         );
     }
@@ -59,7 +59,7 @@ pub fn try_presentation_scroll_into_view(
             state,
             node,
             window,
-            UIActionModifiers::EMPTY,
+            UIActionModifiers::NONE,
             delta,
         );
     }

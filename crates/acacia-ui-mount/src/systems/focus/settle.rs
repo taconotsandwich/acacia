@@ -6,11 +6,10 @@
 //! focus, so they are settled here: before each frame's input is routed, and
 //! again once layout has placed what the frame opened.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_ui_api::UIActionModifiers;
 use acacia_ui_layout::DirtyFlags;
-use acacia_window::WindowId;
 
 use crate::action_events::{UIActionSink, UIActionSource};
 use crate::ecs_dom::UIWorldViews;
@@ -32,7 +31,7 @@ fn window_modifiers_for(world: &World, window: WindowId) -> UIActionModifiers {
     world
         .get_resource::<acacia_window::WindowInputFrames>()
         .and_then(|frames| frames.get(window).map(|input| action_modifiers(input.modifiers())))
-        .unwrap_or(UIActionModifiers::EMPTY)
+        .unwrap_or(UIActionModifiers::NONE)
 }
 
 pub(crate) fn settle_focus_after_layout(world: &mut World) {
@@ -72,7 +71,7 @@ pub fn settle(world: &mut World) {
         canvases
             .iter()
             .find(|&&(_, on, _)| on == window)
-            .map_or(UIActionModifiers::EMPTY, |&(_, _, modifiers)| modifiers)
+            .map_or(UIActionModifiers::NONE, |&(_, _, modifiers)| modifiers)
     };
     with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut stream_queue| {
         let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);

@@ -242,9 +242,9 @@ impl Input {
             .collect()
     }
 
-    /// The time the latest input frame covered.
-    pub fn frame_time(&self) -> std::time::Duration {
-        std::time::Duration::try_from_secs_f64(self.state.frame_delta).unwrap_or_default()
+    /// The time the latest input frame covered, in seconds.
+    pub fn frame_time(&self) -> f64 {
+        self.state.frame_delta
     }
 
     /// The first device whose layout is or extends `layout`.

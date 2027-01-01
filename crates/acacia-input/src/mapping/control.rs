@@ -57,7 +57,7 @@ pub(super) fn resolve_composite_with(composite: &CompositeBinding, read: impl Fn
 }
 
 fn bool_value(value: InputValue) -> bool {
-    value.as_bool()
+    value.button()
 }
 
 fn combine_directions(up: bool, down: bool, left: bool, right: bool) -> InputValue {
@@ -81,13 +81,7 @@ pub(super) fn masked_control_value(
         return InputValue::None;
     }
     if let Some(axes) = stick_axes(path) {
-        return InputValue::Vector2(axes.map(|axis| {
-            if blocked.contains(axis) {
-                0.0
-            } else {
-                read(axis).as_f32()
-            }
-        }));
+        return InputValue::Vector2(axes.map(|axis| if blocked.contains(axis) { 0.0 } else { read(axis).axis() }));
     }
     read(path)
 }

@@ -1,9 +1,10 @@
+use acacia_core::engine::window_id_from_raw;
 use acacia_ecs::World;
 
 use super::*;
 use crate::{PRIMARY_WINDOW_ID, WindowDescriptor, WindowState};
 
-const WINDOW: WindowId = WindowId(2);
+const WINDOW: WindowId = window_id_from_raw(2);
 
 fn world_with_native_dialogs(native: bool) -> World {
     let mut world = World::new();
@@ -31,7 +32,7 @@ fn a_dialog_is_asked_only_of_a_host_that_shows_one_and_one_at_a_time() {
         None,
         "the window shows one dialog at a time"
     );
-    let other = dialogs.open(WindowId(3), false, Vec::new()).unwrap();
+    let other = dialogs.open(window_id_from_raw(3), false, Vec::new()).unwrap();
     assert_ne!(first, other, "ids are unique across windows");
 
     let mut requests = dialogs.take_requests();
@@ -63,7 +64,10 @@ fn an_answer_belongs_to_the_request_it_names() {
     dialogs.set_native(true);
     let id = dialogs.open(WINDOW, false, Vec::new()).unwrap();
     let chosen = Ok(Some(vec![PathBuf::from("/tmp/a.txt")]));
-    assert!(!dialogs.finish(WindowId(3), id, chosen.clone()), "another window's");
+    assert!(
+        !dialogs.finish(window_id_from_raw(3), id, chosen.clone()),
+        "another window's"
+    );
     assert!(
         !dialogs.finish(WINDOW, WindowFileDialogId(id.0 + 1), Ok(None)),
         "another request's"
@@ -248,7 +252,7 @@ fn open_and_save_tasks_share_busy_rule_with_each_other_and_ui_inputs() {
 #[test]
 fn dialog_task_ends_in_error_when_window_closes_or_world_drops() {
     let mut world = world_with_native_dialogs(true);
-    let secondary = WindowId(1);
+    let secondary = window_id_from_raw(1);
     let task = open_window_file_dialog(&mut world, secondary, FileDialogOptions::default()).expect("secondary dialog");
     assert!(!task.is_done());
 
@@ -276,8 +280,8 @@ fn unavailable_host_or_unknown_window_refuses_dialog() {
     );
     world.resource_mut::<WindowFileDialogs>().set_native(true);
     assert_eq!(
-        open_window_file_dialog(&mut world, WindowId(99), FileDialogOptions::default()).err(),
-        Some(WindowError::UnknownWindow(WindowId(99)))
+        open_window_file_dialog(&mut world, window_id_from_raw(99), FileDialogOptions::default()).err(),
+        Some(WindowError::UnknownWindow(window_id_from_raw(99)))
     );
 }
 

@@ -2,7 +2,7 @@ use crate::session::GraphEditing;
 use acacia_editor::session::EditorCommandStatus;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_mount::dom::Document;
-use acacia_window::{WindowId, WindowInputFrames, WindowWheelUnit, Windows};
+use acacia_window::{WindowInputFrames, WindowWheelUnit, Windows};
 
 use super::Graph;
 use crate::graph_surface::GraphSurfaceState;
@@ -18,31 +18,30 @@ impl Graph {
         if let Some(result) = self.menus.keyboard(frames, session) {
             return Some(result);
         }
-        if let Some((window, _)) = self.input.hovered {
-            let window = WindowId(window);
-            if let (Some(frame), Some(_)) = (frames.get(window), self.panel.as_ref()) {
-                let travel = acacia_editor_ui::wheel::travel(frame, windows, window)[1];
-                // Slint's context menu holds every pointer event, the wheel
-                // included, while it is open.
-                if self.menus.current != Some("graph-context")
-                    && travel != 0.0
-                    && self.input.capture.is_none()
-                    && self.bounds[2] > 0.0
-                    && self.bounds[3] > 0.0
-                {
-                    // Every line down zooms in a step, the way Slint's graph
-                    // takes a wheel, whether or not its window has the keyboard
-                    // or loses it in this frame.
-                    let step = 1.12f32.powf(-travel / WindowWheelUnit::LINE);
-                    return Some(self.zoom(session, step, self.input.cursor));
-                }
+        if let Some((window, _)) = self.input.hovered
+            && let (Some(frame), Some(_)) = (frames.get(window), self.panel.as_ref())
+        {
+            let travel = acacia_editor_ui::wheel::travel(frame, windows, window)[1];
+            // Slint's context menu holds every pointer event, the wheel
+            // included, while it is open.
+            if self.menus.current != Some("graph-context")
+                && travel != 0.0
+                && self.input.capture.is_none()
+                && self.bounds[2] > 0.0
+                && self.bounds[3] > 0.0
+            {
+                // Every line down zooms in a step, the way Slint's graph
+                // takes a wheel, whether or not its window has the keyboard
+                // or loses it in this frame.
+                let step = 1.12f32.powf(-travel / WindowWheelUnit::LINE);
+                return Some(self.zoom(session, step, self.input.cursor));
             }
         }
         let focus = self.input.focus.as_ref()?;
         if doc.active_element().map(|el| el.entity()) != Some(focus.element) {
             return None;
         }
-        let frame = frames.get(WindowId(focus.window))?;
+        let frame = frames.get(focus.window)?;
         if !frame.focused() || frame.focus_lost() {
             return None;
         }

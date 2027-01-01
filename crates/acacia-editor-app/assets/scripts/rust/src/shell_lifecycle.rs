@@ -1,7 +1,8 @@
 use crate::{EditorShell, dock::EditorDock, surfaces::EditorSurfaces, thumbnails::EditorThumbnails};
+use acacia_core::WindowId;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::script::ScriptCtx;
-use acacia_window::{WindowCommands, WindowId, WindowInputFrames};
+use acacia_window::{WindowCommands, WindowInputFrames};
 
 impl EditorShell {
     pub(super) fn next_frame_expiry(&self, now: f64, session: &SessionHandle) -> Option<f64> {
@@ -26,7 +27,7 @@ impl EditorShell {
                 return None;
             }
             let dock = cx.resource::<EditorDock>()?;
-            let panel = self.panel_focus.panel(dock.frames.get(&window.0)?)?;
+            let panel = self.panel_focus.panel(dock.frames.get(&window.value())?)?;
             let open = self
                 .authoring
                 .declarations

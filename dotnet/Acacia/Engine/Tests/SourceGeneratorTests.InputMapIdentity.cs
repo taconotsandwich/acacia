@@ -35,8 +35,8 @@ public partial class SourceGeneratorTests
             Type generated = assembly.GetType("Demo.IdentityControls+Maps", throwOnError: true)!;
             var handle = Assert.IsType<InputActionMap>(generated.GetProperty(map)!.GetValue(null));
             Assert.Equal(map, handle.Name);
-            Assert.Equal(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), handle.Id);
-            var original = new InputActionMap(handle.Id, "Gameplay");
+            Assert.Equal(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), handle.Id.Value);
+            var original = new InputActionMap(handle.Id.Value, "Gameplay");
             Assert.Equal(original, handle);
             Assert.Equal(original.GetHashCode(), handle.GetHashCode());
         }

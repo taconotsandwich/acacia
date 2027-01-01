@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 
-use acacia_window::WindowId as AcaciaWindowId;
+use acacia_core::WindowId as AcaciaWindowId;
 
 pub(super) trait ScreenAwakeBackend {
     /// Acquire the platform display-wake assertion (active windows 0 -> 1).
@@ -53,7 +53,7 @@ impl ScreenAwakeTracker {
             if !self.warned_failure {
                 self.warned_failure = true;
                 tracing::warn!(
-                    window = id.0,
+                    window = id.value(),
                     %reason,
                     "keep screen awake request could not be applied on this platform"
                 );

@@ -256,7 +256,7 @@ fn typed_neutral(maps: &crate::mapping::ActionMapSet, kind: &crate::InputValueKi
     use crate::{InputValue as Value, InputValueKind as Kind};
     match kind {
         Kind::None => Value::None,
-        Kind::Button => Value::Bool(false),
+        Kind::Button => Value::Button(false),
         Kind::Axis => Value::Axis(0.0),
         Kind::Vector2 => Value::Vector2([0.0; 2]),
         Kind::Vector3 => Value::Vector3([0.0; 3]),
