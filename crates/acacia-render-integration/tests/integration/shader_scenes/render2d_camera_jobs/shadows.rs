@@ -141,7 +141,7 @@ fn point_light_casts_shadows_false_unshadows_and_frees_shadow_slot() {
     };
     let pos = Vec2::new(-6.0, 0.0);
     let base = PointLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(20.0))
         .unwrap();
 
@@ -169,7 +169,7 @@ fn point_light_casts_shadows_false_unshadows_and_frees_shadow_slot() {
 
     let mut lights = Vec::with_capacity(SHADOW_LIGHT_SOFT_CAP + 1);
     let filler = PointLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(0.0))
         .unwrap()
         .with_casts_shadows(false);
@@ -194,7 +194,7 @@ fn point_light_shadow_strength_scales_shadow_occlusion() {
     let pos = Vec2::new(-6.0, 0.0);
     let make = |strength: f32| {
         PointLight2D::default()
-            .with_radius(64.0)
+            .with_range(64.0)
             .and_then(|l| l.with_intensity(20.0))
             .and_then(|l| l.with_shadow_strength(strength))
             .unwrap()
@@ -249,7 +249,7 @@ fn point_light_shadow_softness_feathers_shadow_edge() {
     ];
     let make = |softness: f32| {
         PointLight2D::default()
-            .with_radius(64.0)
+            .with_range(64.0)
             .and_then(|l| l.with_intensity(25.0))
             .and_then(|l| l.with_shadow_softness(softness))
             .unwrap()
@@ -317,11 +317,11 @@ fn switching_one_of_17_lights_casts_shadows_off_gives_slot_to_17th_on_next_frame
     };
     let pos = Vec2::new(-6.0, 0.0);
     let filler = PointLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(0.0))
         .unwrap();
     let visible = PointLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(20.0))
         .unwrap();
 
@@ -368,7 +368,7 @@ fn runtime_and_inspector_shadow_changes_show_on_next_frame() {
         Vec2::new(-1.0, 0.0),
     ];
     let base = PointLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(25.0))
         .unwrap();
 
@@ -418,7 +418,7 @@ fn runtime_and_inspector_shadow_changes_show_on_next_frame() {
         .deserialize_fn
         .clone();
     let mut table = Table::new();
-    table.insert("Radius".into(), Value::Float(64.0));
+    table.insert("Range".into(), Value::Float(64.0));
     table.insert("Intensity".into(), Value::Float(25.0));
     table.insert("CastsShadows".into(), Value::Boolean(false));
     table.insert("ShadowStrength".into(), Value::Float(1.0));
@@ -450,7 +450,7 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
 
     let light_pos = Vec2::new(-10.0, 0.0);
     let light = PointLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(20.0))
         .unwrap();
 

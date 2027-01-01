@@ -315,7 +315,7 @@ pub fn prepare_shadow_frame(
             entity,
             ShadowLightKind::Point,
             transform.position().to_glam(),
-            light.radius,
+            light.range,
         ));
     }
     for (entity, transform, light) in spot_lights.iter() {
@@ -326,7 +326,7 @@ pub fn prepare_shadow_frame(
             entity,
             ShadowLightKind::Spot,
             transform.position().to_glam(),
-            light.radius,
+            light.range,
         ));
     }
     candidates.sort_by_key(|&(e, kind, _, _)| (e.index(), kind));

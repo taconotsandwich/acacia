@@ -142,7 +142,7 @@ fn spot_light_2d_aims_along_right_with_rotated_parent_and_negative_scale() {
         return;
     };
     let spot = SpotLight2D::default()
-        .with_radius(48.0)
+        .with_range(48.0)
         .and_then(|l| l.with_intensity(20.0))
         .and_then(|l| l.with_inner_angle(0.2))
         .and_then(|l| l.with_outer_angle(0.45))
@@ -221,7 +221,7 @@ fn spot_light_2d_outside_cone_is_unlit_even_with_bands_and_dither() {
     // Same scene plus a banded, fully-dithered spot light aiming +X with outer_angle = 0.4 rad.
     let outer = 0.4_f32;
     let spot = SpotLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(25.0))
         .and_then(|l| l.with_inner_angle(0.2))
         .and_then(|l| l.with_outer_angle(outer))
@@ -253,7 +253,7 @@ fn spot_light_2d_outside_cone_is_unlit_even_with_bands_and_dither() {
         &mut open_app,
         Transform2D::identity(),
         SpotLight2D::default()
-            .with_radius(64.0)
+            .with_range(64.0)
             .and_then(|l| l.with_intensity(25.0))
             .and_then(|l| l.with_inner_angle(0.2))
             .and_then(|l| l.with_outer_angle(outer))
@@ -313,7 +313,7 @@ fn spot_light_2d_wide_angle_pi_matches_point_light_pixel_for_pixel() {
     let point = PointLight2D::default()
         .with_color(Color::new(0.9, 0.8, 0.6, 1.0))
         .and_then(|l| l.with_intensity(20.0))
-        .and_then(|l| l.with_radius(64.0))
+        .and_then(|l| l.with_range(64.0))
         .and_then(|l| l.with_falloff(1.5))
         .map(|l| l.with_falloff_bands(4))
         .and_then(|l| l.with_dither(0.75))
@@ -323,7 +323,7 @@ fn spot_light_2d_wide_angle_pi_matches_point_light_pixel_for_pixel() {
     let spot = SpotLight2D::default()
         .with_color(Color::new(0.9, 0.8, 0.6, 1.0))
         .and_then(|l| l.with_intensity(20.0))
-        .and_then(|l| l.with_radius(64.0))
+        .and_then(|l| l.with_range(64.0))
         .and_then(|l| l.with_falloff(1.5))
         .and_then(|l| l.with_outer_angle(PI))
         .and_then(|l| l.with_inner_angle(PI))
@@ -374,7 +374,7 @@ fn spot_light_2d_casts_soft_shadows_and_shares_16_slot_budget_with_point_lights(
     ];
     let make_spot = |strength: f32, softness: f32| {
         SpotLight2D::default()
-            .with_radius(64.0)
+            .with_range(64.0)
             .and_then(|l| l.with_intensity(25.0))
             .and_then(|l| l.with_outer_angle(1.2))
             .and_then(|l| l.with_inner_angle(0.9))
@@ -414,11 +414,11 @@ fn spot_light_2d_casts_soft_shadows_and_shares_16_slot_budget_with_point_lights(
     // 17 mixed lights: 8 PointLight2D + 8 SpotLight2D fillers (intensity 0) + 17th visible SpotLight2D.
     let (mut mix_app, mix_out) = build_spot_app(&gpu, vertical_wall());
     let point_filler = PointLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(0.0))
         .unwrap();
     let spot_filler = SpotLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(0.0))
         .unwrap();
     let first_point = spawn_point(
@@ -438,7 +438,7 @@ fn spot_light_2d_casts_soft_shadows_and_shares_16_slot_budget_with_point_lights(
         &mut mix_app,
         Transform2D::identity().with_local_position(Vector2::new(-6.0, 0.0)),
         SpotLight2D::default()
-            .with_radius(64.0)
+            .with_range(64.0)
             .and_then(|l| l.with_intensity(20.0))
             .and_then(|l| l.with_outer_angle(1.0))
             .and_then(|l| l.with_inner_angle(0.7))

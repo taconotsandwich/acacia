@@ -8,12 +8,10 @@ pub enum Light2DError {
     ColorOutOfRange,
     #[error("2D light intensity must be finite and non-negative")]
     IntensityOutOfRange,
-    #[error("2D point light radius must be finite and positive")]
-    RadiusOutOfRange,
+    #[error("2D point light range must be finite and positive")]
+    RangeOutOfRange,
     #[error("2D point light falloff must be finite and positive")]
     FalloffOutOfRange,
-    #[error("2D directional light direction must be finite and not zero")]
-    DirectionOutOfRange,
     #[error("2D point light dither must be finite and in 0..=1")]
     DitherOutOfRange,
     #[error("2D shadow caster points must be finite")]

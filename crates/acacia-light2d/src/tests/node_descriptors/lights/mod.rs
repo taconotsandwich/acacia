@@ -40,11 +40,7 @@ field 2 ColorB
   id 5ea2f4d8-49e8-53c0-bb2e-ba25fdb4bbcf
 field 3 Intensity
   id 8387cfa3-9a79-57f0-a57f-33b7529ba0c0
-field 4 DirectionX
-  id b08e0096-4108-55a1-842f-9d2f44ca8aff
-field 5 DirectionY
-  id dafc7482-e911-5a6c-a0e3-9fa3d4be25eb
-field 6 TargetSortLayers
+field 4 TargetSortLayers
   id 55767c91-19e7-52e6-ab27-2d1d957bd4ae
 ";
 
@@ -60,8 +56,8 @@ field 2 ColorB
   id 5ad7f862-b42e-5506-a38a-93220138dab3
 field 3 Intensity
   id a9f67757-e9b8-55c2-b82c-915390ebb199
-field 4 Radius
-  id 05755e80-767e-559d-a8c7-90cba0eb5ac5
+field 4 Range
+  id 8ba061b5-c650-55d7-9b4f-ded2fd206278
 field 5 Falloff
   id 9552711d-74db-5cd6-b93c-4a4b821b5a16
 field 6 FalloffBands
@@ -92,8 +88,8 @@ field 2 ColorB
   id 4bef9bbe-c905-55da-b6bd-fcae5aafd3a4
 field 3 Intensity
   id e1ed3f61-7bed-5a37-ac58-bcf54e0e5319
-field 4 Radius
-  id 18f9eb7e-80ea-5137-a8da-83bfd4f91277
+field 4 Range
+  id ecb6e903-572e-5ad8-ae61-2d7cab1c3eba
 field 5 Falloff
   id 81cce4f4-97e2-5f10-99e4-03e9b5b4449a
 field 6 InnerAngle
@@ -131,8 +127,6 @@ table
   ColorB = float 1.0
   ColorG = float 1.0
   ColorR = float 1.0
-  DirectionX = float 0.0
-  DirectionY = float -1.0
   Intensity = float 1.0
 ";
 
@@ -148,7 +142,7 @@ table
   Falloff = float 1.0
   FalloffBands = int 0
   Intensity = float 1.0
-  Radius = float 5.0
+  Range = float 5.0
   ShadowSoftness = float 0.0
   ShadowStrength = float 1.0
 ";
@@ -252,7 +246,6 @@ fn directional_descriptor_round_trips() {
         DirectionalLight2D {
             color: Vector3::new(0.8, 0.9, 1.0),
             intensity: 0.5,
-            direction: Vector2::new(1.0, 0.0),
             target_sort_layers: vec![SortLayer::new(2)],
         },
     );
@@ -267,7 +260,6 @@ fn directional_descriptor_round_trips() {
     let light = world.get_component::<DirectionalLight2D>(loaded).unwrap();
     assert_eq!(light.color, Vector3::new(0.8, 0.9, 1.0));
     assert_eq!(light.intensity, 0.5);
-    assert_eq!(light.direction, Vector2::new(1.0, 0.0));
     assert_eq!(light.target_sort_layers, vec![SortLayer::new(2)]);
 }
 
@@ -284,7 +276,7 @@ fn point_descriptor_round_trips() {
         PointLight2D {
             color: Vector3::new(1.0, 0.5, 0.25),
             intensity: 2.0,
-            radius: 10.0,
+            range: 10.0,
             falloff: 2.0,
             falloff_bands: 4,
             dither: 0.75,
@@ -306,7 +298,7 @@ fn point_descriptor_round_trips() {
     let light = world.get_component::<PointLight2D>(loaded).unwrap();
     assert_eq!(light.color, Vector3::new(1.0, 0.5, 0.25));
     assert_eq!(light.intensity, 2.0);
-    assert_eq!(light.radius, 10.0);
+    assert_eq!(light.range, 10.0);
     assert_eq!(light.falloff, 2.0);
     assert_eq!(light.falloff_bands, 4);
     assert_eq!(light.dither, 0.75);
@@ -350,7 +342,7 @@ fn point_light_legacy_table_without_shadow_keys_decodes_to_shadow_defaults() {
     table.insert("ColorG".into(), Value::Float(0.8));
     table.insert("ColorB".into(), Value::Float(0.7));
     table.insert("Intensity".into(), Value::Float(2.5));
-    table.insert("Radius".into(), Value::Float(12.0));
+    table.insert("Range".into(), Value::Float(12.0));
     table.insert("Falloff".into(), Value::Float(1.5));
     table.insert("FalloffBands".into(), Value::Integer(3));
     table.insert("Dither".into(), Value::Float(0.5));
@@ -360,14 +352,14 @@ fn point_light_legacy_table_without_shadow_keys_decodes_to_shadow_defaults() {
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table)).unwrap();
 
     let light = world.get_component::<PointLight2D>(entity).unwrap();
-    assert_eq!(light.radius, 12.0);
+    assert_eq!(light.range, 12.0);
     assert_eq!(light.falloff_bands, 3);
     assert!(light.casts_shadows);
     assert_eq!(light.shadow_strength, 1.0);
     assert_eq!(light.shadow_softness, 0.0);
 }
 
-/// A table carrying none of the group's keys decodes to white pointing down,
+/// A table carrying none of the group's keys decodes to white,
 /// not to the channel type's own zero: an unauthored light still emits.
 #[test]
 fn absent_group_keys_decode_to_their_own_defaults() {
@@ -382,7 +374,6 @@ fn absent_group_keys_decode_to_their_own_defaults() {
 
     let light = world.get_component::<DirectionalLight2D>(entity).unwrap();
     assert_eq!(light.color, Vector3::ONE);
-    assert_eq!(light.direction, -Vector2::UNIT_Y);
 }
 
 #[test]
@@ -436,7 +427,7 @@ fn spot_descriptor_round_trips_and_carries_angle_tooltips() {
         SpotLight2D {
             color: Vector3::new(0.25, 0.5, 1.0),
             intensity: 2.5,
-            radius: 12.0,
+            range: 12.0,
             falloff: 1.5,
             inner_angle: 0.2,
             outer_angle: 0.8,
@@ -460,7 +451,7 @@ fn spot_descriptor_round_trips_and_carries_angle_tooltips() {
     let light = world.get_component::<SpotLight2D>(loaded).unwrap();
     assert_eq!(light.color, Vector3::new(0.25, 0.5, 1.0));
     assert_eq!(light.intensity, 2.5);
-    assert_eq!(light.radius, 12.0);
+    assert_eq!(light.range, 12.0);
     assert_eq!(light.falloff, 1.5);
     assert_eq!(light.inner_angle, 0.2);
     assert_eq!(light.outer_angle, 0.8);

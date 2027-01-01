@@ -58,7 +58,7 @@ fn top_right_quadrant(x: u32, y: u32) -> [u8; 4] {
 fn point_light(intensity: f32, radius: f32) -> PointLight2D {
     PointLight2D::default()
         .with_intensity(intensity)
-        .and_then(|light| light.with_radius(radius))
+        .and_then(|light| light.with_range(radius))
         .and_then(|light| light.with_falloff(1.0))
         .unwrap()
 }
@@ -282,7 +282,7 @@ fn a_spot_cookie_scales_the_light_inside_its_cone() {
     let (_, red) = runtime_cookie(&mut world, 4, |_, _| [255, 0, 0, 255]);
     let spot = SpotLight2D::default()
         .with_intensity(4.0)
-        .and_then(|light| light.with_radius(8.0))
+        .and_then(|light| light.with_range(8.0))
         .and_then(|light| light.with_outer_angle(0.5))
         .and_then(|light| light.with_inner_angle(0.25))
         .unwrap();
@@ -383,7 +383,7 @@ fn a_cookie_scales_a_banded_light_without_moving_its_band_edge() {
     let (_, grey) = runtime_cookie(&mut world, 4, |_, _| [225, 225, 225, 255]);
     let banded = PointLight2D::default()
         .with_intensity(50.0)
-        .and_then(|light| light.with_radius(100.0))
+        .and_then(|light| light.with_range(100.0))
         .and_then(|light| light.with_falloff(1.0))
         .unwrap()
         .with_falloff_bands(4);

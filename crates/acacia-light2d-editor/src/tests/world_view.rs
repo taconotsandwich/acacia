@@ -1,4 +1,3 @@
-use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 
 use acacia_binary::{Table, Value};
@@ -105,7 +104,7 @@ impl Scene {
     fn point(&mut self, id: &str, position: Vec2, radius: f32) {
         let entity = self.node(id, position);
         self.world
-            .add_component(entity, PointLight2D::default().with_radius(radius).unwrap());
+            .add_component(entity, PointLight2D::default().with_range(radius).unwrap());
     }
 
     fn spot(&mut self, id: &str, transform: WorldTransform2D, radius: f32, inner: f32, outer: f32) {
@@ -115,7 +114,7 @@ impl Scene {
         self.world.add_component(
             entity,
             SpotLight2D::default()
-                .with_radius(radius)
+                .with_range(radius)
                 .and_then(|l| l.with_outer_angle(outer))
                 .and_then(|l| l.with_inner_angle(inner))
                 .unwrap(),
@@ -126,10 +125,9 @@ impl Scene {
         let entity = self.node(id, position);
         self.world.add_component(
             entity,
-            DirectionalLight2D::default()
-                .with_direction(direction.to_script())
-                .unwrap(),
+            acacia_ecs::engine::world_transform_2d(position, direction.to_angle(), Vec2::ONE),
         );
+        self.world.add_component(entity, DirectionalLight2D::default());
     }
 
     /// The lines the guides draw with `selection` in `view_mode` while the
@@ -176,7 +174,7 @@ fn arcs(lines: &[Line], color: [u8; 4], center: Vec2, radius: f32) -> usize {
 }
 
 #[test]
-fn a_point_light_draws_the_circle_its_radius_reaches() {
+fn a_point_light_draws_the_circle_its_range_reaches() {
     let mut scene = Scene::new();
     let center = Vec2::new(3.0, -2.0);
     scene.point("lamp", center, 6.5);
@@ -265,7 +263,7 @@ fn a_spot_light_draws_its_outer_and_inner_cone_guides_along_rotation() {
     assert!(has_ray(rotation + inner), "missing inner +angle ray");
     assert!(
         arcs(&lines, guide(true), origin, radius) >= 2,
-        "SpotLight2D must draw arc segments along its radius"
+        "SpotLight2D must draw arc segments along its range"
     );
 
     // Full-circle outer_angle = PI draws a full circle without stray rays.
@@ -336,14 +334,14 @@ fn a_loaded_2d_light_shows_an_icon_a_click_selects_until_the_lighting_gizmos_hid
 }
 
 #[test]
-fn a_loaded_point_light_keeps_its_authored_radius() {
+fn a_loaded_point_light_keeps_its_authored_range() {
     let mut fields = Table::new();
-    fields.insert("Radius".to_owned(), Value::Float(7.5));
+    fields.insert("Range".to_owned(), Value::Float(7.5));
     let (renderer, id, _) = view_with("PointLight2D", fields);
     let entity = renderer.node_entity(&id).expect("the node loaded");
     let world = renderer.world().expect("the view holds a world");
     let light = world.get_component::<PointLight2D>(entity).expect("the light loaded");
-    assert_eq!(light.radius(), 7.5);
+    assert_eq!(light.range(), 7.5);
     assert!(light.casts_shadows());
     assert_eq!(light.shadow_strength(), 1.0);
     assert_eq!(light.shadow_softness(), 0.0);
@@ -367,7 +365,7 @@ fn a_loaded_point_light_keeps_its_authored_shadow_settings() {
 #[test]
 fn a_loaded_spot_light_keeps_its_authored_cone_and_shadow_settings() {
     let mut fields = Table::new();
-    fields.insert("Radius".to_owned(), Value::Float(9.5));
+    fields.insert("Range".to_owned(), Value::Float(9.5));
     fields.insert("InnerAngle".to_owned(), Value::Float(0.25));
     fields.insert("OuterAngle".to_owned(), Value::Float(0.8));
     fields.insert("CastsShadows".to_owned(), Value::Boolean(false));
@@ -379,7 +377,7 @@ fn a_loaded_spot_light_keeps_its_authored_cone_and_shadow_settings() {
     let light = world
         .get_component::<acacia_light2d::SpotLight2D>(entity)
         .expect("the spot light loaded");
-    assert_eq!(light.radius(), 9.5);
+    assert_eq!(light.range(), 9.5);
     assert_eq!(light.inner_angle(), 0.25);
     assert_eq!(light.outer_angle(), 0.8);
     assert!(!light.casts_shadows());

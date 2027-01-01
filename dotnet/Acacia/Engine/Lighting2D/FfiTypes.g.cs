@@ -9,15 +9,14 @@ public enum Light2DError : byte
 {
     ColorOutOfRange = 0,
     IntensityOutOfRange = 1,
-    RadiusOutOfRange = 2,
+    RangeOutOfRange = 2,
     FalloffOutOfRange = 3,
-    DirectionOutOfRange = 4,
-    DitherOutOfRange = 5,
-    ShapeOutOfRange = 6,
-    ShadowStrengthOutOfRange = 7,
-    ShadowSoftnessOutOfRange = 8,
-    SpotAngleOutOfRange = 9,
-    InnerAngleExceedsOuter = 10,
+    DitherOutOfRange = 4,
+    ShapeOutOfRange = 5,
+    ShadowStrengthOutOfRange = 6,
+    ShadowSoftnessOutOfRange = 7,
+    SpotAngleOutOfRange = 8,
+    InnerAngleExceedsOuter = 9,
 }
 
 #endif

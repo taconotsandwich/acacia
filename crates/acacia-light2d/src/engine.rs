@@ -86,12 +86,12 @@ pub fn apply_set_point_light_2d_intensity(target: &mut PointLight2D, intensity: 
     target.intensity = intensity;
 }
 
-pub fn check_set_point_light_2d_radius(_current: &PointLight2D, radius: f32) -> Result<f32, Light2DError> {
-    check_positive(radius, Light2DError::RadiusOutOfRange)
+pub fn check_set_point_light_2d_range(_current: &PointLight2D, range: f32) -> Result<f32, Light2DError> {
+    check_positive(range, Light2DError::RangeOutOfRange)
 }
 
-pub fn apply_set_point_light_2d_radius(target: &mut PointLight2D, radius: f32) {
-    target.radius = radius;
+pub fn apply_set_point_light_2d_range(target: &mut PointLight2D, range: f32) {
+    target.range = range;
 }
 
 pub fn check_set_point_light_2d_falloff(_current: &PointLight2D, falloff: f32) -> Result<f32, Light2DError> {
@@ -174,12 +174,12 @@ pub fn apply_set_spot_light_2d_intensity(target: &mut SpotLight2D, intensity: f3
     target.intensity = intensity;
 }
 
-pub fn check_set_spot_light_2d_radius(_current: &SpotLight2D, radius: f32) -> Result<f32, Light2DError> {
-    check_positive(radius, Light2DError::RadiusOutOfRange)
+pub fn check_set_spot_light_2d_range(_current: &SpotLight2D, range: f32) -> Result<f32, Light2DError> {
+    check_positive(range, Light2DError::RangeOutOfRange)
 }
 
-pub fn apply_set_spot_light_2d_radius(target: &mut SpotLight2D, radius: f32) {
-    target.radius = radius;
+pub fn apply_set_spot_light_2d_range(target: &mut SpotLight2D, range: f32) {
+    target.range = range;
 }
 
 pub fn check_set_spot_light_2d_falloff(_current: &SpotLight2D, falloff: f32) -> Result<f32, Light2DError> {
@@ -287,24 +287,6 @@ pub fn check_set_directional_light_2d_intensity(
 
 pub fn apply_set_directional_light_2d_intensity(target: &mut DirectionalLight2D, intensity: f32) {
     target.intensity = intensity;
-}
-
-/// Refuses a direction whose squared length is zero or not finite, since the
-/// renderer normalizes it.
-pub fn check_set_directional_light_2d_direction(
-    _current: &DirectionalLight2D,
-    direction: Vector2,
-) -> Result<Vector2, Light2DError> {
-    let length_squared = direction.length_squared();
-    if length_squared.is_finite() && length_squared > 0.0 {
-        Ok(direction)
-    } else {
-        Err(Light2DError::DirectionOutOfRange)
-    }
-}
-
-pub fn apply_set_directional_light_2d_direction(target: &mut DirectionalLight2D, direction: Vector2) {
-    target.direction = direction;
 }
 
 pub fn check_set_directional_light_2d_target_sort_layers(

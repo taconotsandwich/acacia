@@ -135,7 +135,7 @@ fn light2d_round_trips_non_default_values() {
     let point = PointLight2D::default()
         .with_color(Color::new(1.0, 0.5, 0.0, 1.0))
         .and_then(|light| light.with_intensity(3.0))
-        .and_then(|light| light.with_radius(8.0))
+        .and_then(|light| light.with_range(8.0))
         .and_then(|light| light.with_falloff(2.0))
         .map(|light| light.with_falloff_bands(4))
         .and_then(|light| light.with_dither(0.75))
@@ -146,7 +146,7 @@ fn light2d_round_trips_non_default_values() {
     let spot = SpotLight2D::default()
         .with_color(Color::new(0.25, 0.75, 1.0, 1.0))
         .and_then(|light| light.with_intensity(2.5))
-        .and_then(|light| light.with_radius(9.0))
+        .and_then(|light| light.with_range(9.0))
         .and_then(|light| light.with_falloff(1.5))
         .and_then(|light| light.with_outer_angle(0.8))
         .and_then(|light| light.with_inner_angle(0.3))
@@ -159,7 +159,6 @@ fn light2d_round_trips_non_default_values() {
     let directional = DirectionalLight2D::default()
         .with_color(Color::new(0.8, 0.8, 1.0, 1.0))
         .and_then(|light| light.with_intensity(0.5))
-        .and_then(|light| light.with_direction(Vector2::new(1.0, 0.0)))
         .unwrap();
     let ambient = AmbientLight::default()
         .with_color(Color::new(0.2, 0.2, 0.2, 1.0))
@@ -360,7 +359,7 @@ fn shadow_frame_uses_same_frame_transforms_for_moved_light_and_caster() {
         app.world.add_component(light, light_tf);
         app.world.add_component(light, light_tf.to_world());
         app.world
-            .add_component(light, PointLight2D::default().with_radius(40.0).unwrap());
+            .add_component(light, PointLight2D::default().with_range(40.0).unwrap());
 
         let caster = app.world.spawn();
         let caster_tf = Transform2D::identity();

@@ -2118,7 +2118,7 @@ internal unsafe struct FfiPointLight2D
     public float ColorG;
     public float ColorB;
     public float Intensity;
-    public float Radius;
+    public float Range;
     public float Falloff;
     public float Dither;
     public uint FalloffBands;
@@ -2138,7 +2138,7 @@ internal unsafe struct FfiSpotLight2D
     public float ColorG;
     public float ColorB;
     public float Intensity;
-    public float Radius;
+    public float Range;
     public float Falloff;
     public float InnerAngle;
     public float OuterAngle;
@@ -2160,8 +2160,6 @@ internal unsafe struct FfiDirectionalLight2D
     public float ColorG;
     public float ColorB;
     public float Intensity;
-    public float DirectionX;
-    public float DirectionY;
     public fixed uint TargetSortLayers[8];
 }
 

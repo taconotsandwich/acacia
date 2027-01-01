@@ -124,7 +124,7 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                         light,
                         acacia_light2d::PointLight2D::default()
                             .with_color(Color::BLUE)
-                            .and_then(|light| light.with_radius(8.0))
+                            .and_then(|light| light.with_range(8.0))
                             .and_then(|light| light.with_intensity(8.0))
                             .unwrap(),
                     );
@@ -463,7 +463,7 @@ fn forward_and_deferred_2d_point_light_shadows_match_across_strength_and_softnes
         ("strength=1.0 soft across 0/2pi seam", 1.0_f32, 1.0_f32),
     ] {
         let light = acacia_light2d::PointLight2D::default()
-            .with_radius(64.0)
+            .with_range(64.0)
             .and_then(|l| l.with_intensity(25.0))
             .and_then(|l| l.with_shadow_strength(strength))
             .and_then(|l| l.with_shadow_softness(softness))
@@ -507,7 +507,7 @@ fn forward_and_deferred_2d_spot_light_match_across_cone_edge_and_shadows() {
         Vec2::new(-1.0, 0.0),
     ];
     let light = acacia_light2d::SpotLight2D::default()
-        .with_radius(64.0)
+        .with_range(64.0)
         .and_then(|l| l.with_intensity(25.0))
         .and_then(|l| l.with_inner_angle(0.25))
         .and_then(|l| l.with_outer_angle(0.65))

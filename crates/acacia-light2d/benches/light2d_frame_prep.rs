@@ -21,7 +21,7 @@ use criterion::{Criterion, criterion_main};
 use glam::Vec2;
 
 const DT: f32 = 1.0 / 60.0;
-const RADIUS: f32 = 5.0;
+const RANGE: f32 = 5.0;
 /// The distance between two lights, too far for one to reach the casters of
 /// the other.
 const SPACING: f32 = 20.0;
@@ -63,8 +63,8 @@ impl Game {
             let at = Vec2::new((index % 16) as f32, (index / 16) as f32) * SPACING;
             let light = game.place(at);
             let point = PointLight2D::default()
-                .with_radius(RADIUS)
-                .expect("the radius of a light is valid");
+                .with_range(RANGE)
+                .expect("the range of a light is valid");
             game.app.world.insert(light, point);
             game.lights.push(light);
             if casters == Casters::None {
@@ -143,7 +143,7 @@ impl Game {
     fn assert_shadows_in_place(&self) {
         let prepared = self.app.world.resource::<ShadowPreparedFrame>();
         for (&light, slot) in prepared.light_entities.iter().zip(&prepared.light_slots) {
-            assert_eq!(*slot, ShadowLightSlot::new(self.position(light), RADIUS));
+            assert_eq!(*slot, ShadowLightSlot::new(self.position(light), RANGE));
         }
     }
 

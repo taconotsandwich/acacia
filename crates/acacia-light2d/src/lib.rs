@@ -6,7 +6,7 @@
 //! polygons feed a compute-generated 1D shadow map for each shadowed light.
 //!
 //! Components:
-//! - [`PointLight2D`] — point emitter with radius and falloff.
+//! - [`PointLight2D`] — point emitter with range and falloff.
 //! - [`SpotLight2D`] — cone emitter aimed along local `+X` (`WorldTransform2D::right()`).
 //! - [`DirectionalLight2D`] — infinite parallel light.
 //! - [`AmbientLight`] — constant background light (per-entity component).

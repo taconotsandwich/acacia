@@ -5929,15 +5929,12 @@ acacia-light2d	Acacia.Engine	method	AmbientLight	with_color	self|fallible	script
 acacia-light2d	Acacia.Engine	method	AmbientLight	with_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	AmbientLight	with_target_sort_layers	self	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	color	self	script
-acacia-light2d	Acacia.Engine	method	DirectionalLight2D	direction	self	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	intensity	self	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_color	self|fallible	script
-acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_direction	self|fallible	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_target_sort_layers	self	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	target_sort_layers	self	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_color	self|fallible	script
-acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_direction	self|fallible	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_target_sort_layers	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	casts_shadows	self	script
@@ -5947,7 +5944,7 @@ acacia-light2d	Acacia.Engine	method	PointLight2D	dither	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	falloff	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	falloff_bands	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	intensity	self	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	radius	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	range	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_casts_shadows	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_color	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_cookie	self	script
@@ -5955,7 +5952,7 @@ acacia-light2d	Acacia.Engine	method	PointLight2D	set_dither	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_falloff	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_falloff_bands	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_intensity	self|fallible	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	set_radius	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_range	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_shadow_softness	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_shadow_strength	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_target_sort_layers	self	script
@@ -5969,7 +5966,7 @@ acacia-light2d	Acacia.Engine	method	PointLight2D	with_dither	self|fallible	scrip
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_falloff	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_falloff_bands	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_intensity	self|fallible	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	with_radius	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_range	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_shadow_softness	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_shadow_strength	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_target_sort_layers	self	script
@@ -5986,7 +5983,7 @@ acacia-light2d	Acacia.Engine	method	SpotLight2D	falloff_bands	self	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	inner_angle	self	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	intensity	self	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	outer_angle	self	script
-acacia-light2d	Acacia.Engine	method	SpotLight2D	radius	self	script
+acacia-light2d	Acacia.Engine	method	SpotLight2D	range	self	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	set_casts_shadows	self	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	set_color	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	set_cookie	self	script
@@ -5996,7 +5993,7 @@ acacia-light2d	Acacia.Engine	method	SpotLight2D	set_falloff_bands	self	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	set_inner_angle	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	set_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	set_outer_angle	self|fallible	script
-acacia-light2d	Acacia.Engine	method	SpotLight2D	set_radius	self|fallible	script
+acacia-light2d	Acacia.Engine	method	SpotLight2D	set_range	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	set_shadow_softness	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	set_shadow_strength	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	set_target_sort_layers	self	script
@@ -6012,7 +6009,7 @@ acacia-light2d	Acacia.Engine	method	SpotLight2D	with_falloff_bands	self	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	with_inner_angle	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	with_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	with_outer_angle	self|fallible	script
-acacia-light2d	Acacia.Engine	method	SpotLight2D	with_radius	self|fallible	script
+acacia-light2d	Acacia.Engine	method	SpotLight2D	with_range	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	with_shadow_softness	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	with_shadow_strength	self|fallible	script
 acacia-light2d	Acacia.Engine	method	SpotLight2D	with_target_sort_layers	self	script
@@ -6022,12 +6019,11 @@ acacia-light2d	Acacia.Engine	struct	PointLight2D			script
 acacia-light2d	Acacia.Engine	struct	ShadowCaster			script
 acacia-light2d	Acacia.Engine	struct	SpotLight2D			script
 acacia-light2d	Acacia.Engine	variant	Light2DError	ColorOutOfRange	unit	script
-acacia-light2d	Acacia.Engine	variant	Light2DError	DirectionOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	DitherOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	FalloffOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	InnerAngleExceedsOuter	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	IntensityOutOfRange	unit	script
-acacia-light2d	Acacia.Engine	variant	Light2DError	RadiusOutOfRange	unit	script
+acacia-light2d	Acacia.Engine	variant	Light2DError	RangeOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	ShadowSoftnessOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	ShadowStrengthOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	ShapeOutOfRange	unit	script

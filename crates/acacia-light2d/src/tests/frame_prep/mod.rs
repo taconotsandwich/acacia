@@ -21,13 +21,15 @@ fn records_with_color(color: Color) -> [GpuLight2D; 3] {
             .unwrap(),
     );
     let directional = world.spawn();
-    world.add_component(directional, WorldTransform2D::default());
+    world.add_component(
+        directional,
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 4.0_f32.atan2(3.0), Vec2::ONE),
+    );
     world.add_component(
         directional,
         DirectionalLight2D::default()
             .with_color(color)
             .and_then(|light| light.with_intensity(2.0))
-            .and_then(|light| light.with_direction(Vector2::new(3.0, 4.0)))
             .unwrap(),
     );
     let point = world.spawn();
@@ -40,7 +42,7 @@ fn records_with_color(color: Color) -> [GpuLight2D; 3] {
         PointLight2D::default()
             .with_color(color)
             .and_then(|light| light.with_intensity(3.0))
-            .and_then(|light| light.with_radius(6.0))
+            .and_then(|light| light.with_range(6.0))
             .and_then(|light| light.with_falloff(1.5))
             .map(|light| light.with_falloff_bands(4))
             .and_then(|light| light.with_dither(0.75))
@@ -134,7 +136,7 @@ fn cookie_texture(bits: u64) -> TextureRef {
 }
 
 #[test]
-fn a_light_with_a_resident_cookie_uploads_its_radius_square_turned_with_the_node() {
+fn a_light_with_a_resident_cookie_uploads_its_range_square_turned_with_the_node() {
     let resident = cookie_texture(1);
     let mut world = cookie_world(resident, cookie_texture(2));
     let place = |world: &mut World, transform: WorldTransform2D, light: PointLight2D| {
@@ -142,7 +144,7 @@ fn a_light_with_a_resident_cookie_uploads_its_radius_square_turned_with_the_node
         world.add_component(entity, transform);
         world.add_component(entity, light);
     };
-    let light = PointLight2D::default().with_radius(4.0).unwrap().with_cookie(resident);
+    let light = PointLight2D::default().with_range(4.0).unwrap().with_cookie(resident);
     place(
         &mut world,
         acacia_ecs::engine::world_transform_2d(Vec2::new(3.0, 4.0), 0.0, Vec2::ONE),
@@ -159,7 +161,7 @@ fn a_light_with_a_resident_cookie_uploads_its_radius_square_turned_with_the_node
     world.add_component(spot, parent.combined_with_local(&child));
     world.add_component(
         spot,
-        SpotLight2D::default().with_radius(2.0).unwrap().with_cookie(resident),
+        SpotLight2D::default().with_range(2.0).unwrap().with_cookie(resident),
     );
 
     let records = visible_lights(&world, None);
@@ -318,7 +320,7 @@ fn spot_light_uploads_aimed_by_world_rotation_ignoring_negative_scale() {
         entity,
         SpotLight2D::default()
             .with_intensity(2.5)
-            .and_then(|l| l.with_radius(8.0))
+            .and_then(|l| l.with_range(8.0))
             .and_then(|l| l.with_falloff(1.5))
             .and_then(|l| l.with_outer_angle(0.75))
             .and_then(|l| l.with_inner_angle(0.25))

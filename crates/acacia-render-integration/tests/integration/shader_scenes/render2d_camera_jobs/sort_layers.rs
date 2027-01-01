@@ -303,13 +303,8 @@ fn all_four_2d_light_types_respect_target_sort_layers_and_empty_lights_all() {
             let tf = Transform2D::identity();
             app.world.add_component(e, tf);
             app.world.add_component(e, tf.to_world());
-            app.world.add_component(
-                e,
-                DirectionalLight2D::default()
-                    .with_direction(Vector2::UNIT_X)
-                    .unwrap()
-                    .with_target_sort_layers(targets),
-            );
+            app.world
+                .add_component(e, DirectionalLight2D::default().with_target_sort_layers(targets));
         }),
         ("PointLight2D", |app, targets| {
             let e = app.world.spawn();
@@ -319,7 +314,7 @@ fn all_four_2d_light_types_respect_target_sort_layers_and_empty_lights_all() {
             app.world.add_component(
                 e,
                 PointLight2D::default()
-                    .with_radius(128.0)
+                    .with_range(128.0)
                     .and_then(|l| l.with_intensity(10.0))
                     .unwrap()
                     .with_target_sort_layers(targets),
@@ -335,7 +330,7 @@ fn all_four_2d_light_types_respect_target_sort_layers_and_empty_lights_all() {
             app.world.add_component(
                 e,
                 SpotLight2D::default()
-                    .with_radius(128.0)
+                    .with_range(128.0)
                     .and_then(|l| l.with_intensity(15.0))
                     .and_then(|l| l.with_outer_angle(1.3))
                     .and_then(|l| l.with_inner_angle(0.9))
@@ -723,13 +718,8 @@ fn empty_target_sort_layers_matches_unfiltered_lighting_bit_for_bit() {
             let dir_tf = Transform2D::identity();
             app.world.add_component(dir, dir_tf);
             app.world.add_component(dir, dir_tf.to_world());
-            app.world.add_component(
-                dir,
-                DirectionalLight2D::default()
-                    .with_direction(Vector2::UNIT_X)
-                    .and_then(|l| l.with_intensity(0.4))
-                    .unwrap(),
-            );
+            app.world
+                .add_component(dir, DirectionalLight2D::default().with_intensity(0.4).unwrap());
             let pt = app.world.spawn();
             let pt_tf = Transform2D::identity();
             app.world.add_component(pt, pt_tf);
@@ -737,7 +727,7 @@ fn empty_target_sort_layers_matches_unfiltered_lighting_bit_for_bit() {
             app.world.add_component(
                 pt,
                 PointLight2D::default()
-                    .with_radius(48.0)
+                    .with_range(48.0)
                     .and_then(|l| l.with_intensity(2.0))
                     .unwrap(),
             );

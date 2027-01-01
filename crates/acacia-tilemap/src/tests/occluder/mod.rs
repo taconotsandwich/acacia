@@ -548,7 +548,7 @@ fn plugin_pre_render_order_hydrates_generates_propagates_and_prepares_shadows_in
 
         let light = app.world.spawn();
         app.world
-            .add_component(light, PointLight2D::default().with_radius(30.0).unwrap());
+            .add_component(light, PointLight2D::default().with_range(30.0).unwrap());
         app.world.add_component(
             light,
             Transform2D::identity().with_local_position(Vector2::new(4.0, 24.0)),

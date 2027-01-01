@@ -47,8 +47,8 @@ pub struct PointLight2D {
     #[node_component(rename = "Intensity", default = 1.0)]
     pub(crate) intensity: f32,
     /// Attenuation cutoff distance in world units.
-    #[node_component(rename = "Radius", default = 5.0)]
-    pub(crate) radius: f32,
+    #[node_component(rename = "Range", default = 5.0)]
+    pub(crate) range: f32,
     /// Falloff exponent: 1.0 = linear, 2.0 = quadratic.
     #[node_component(rename = "Falloff", default = 1.0)]
     pub(crate) falloff: f32,
@@ -98,7 +98,7 @@ impl Default for PointLight2D {
         Self {
             color: Vector3::ONE,
             intensity: 1.0,
-            radius: 5.0,
+            range: 5.0,
             falloff: 1.0,
             falloff_bands: 0,
             dither: 0.0,
@@ -146,21 +146,21 @@ impl PointLight2D {
         Ok(self)
     }
 
-    pub fn radius(&self) -> f32 {
-        self.radius
+    pub fn range(&self) -> f32 {
+        self.range
     }
 
-    /// Set the radius in world units. Refuses anything but a finite value
+    /// Set the range in world units. Refuses anything but a finite value
     /// above 0.
-    pub fn set_radius(&mut self, radius: f32) -> Result<(), Light2DError> {
-        let radius = engine::check_set_point_light_2d_radius(self, radius)?;
-        engine::apply_set_point_light_2d_radius(self, radius);
+    pub fn set_range(&mut self, range: f32) -> Result<(), Light2DError> {
+        let range = engine::check_set_point_light_2d_range(self, range)?;
+        engine::apply_set_point_light_2d_range(self, range);
         Ok(())
     }
 
-    /// This light with the given radius.
-    pub fn with_radius(mut self, radius: f32) -> Result<Self, Light2DError> {
-        self.set_radius(radius)?;
+    /// This light with the given range.
+    pub fn with_range(mut self, range: f32) -> Result<Self, Light2DError> {
+        self.set_range(range)?;
         Ok(self)
     }
 
@@ -322,7 +322,7 @@ impl PointLight2D {
     }
 
     /// Set the texture that shapes this light. Its color times its alpha
-    /// scales the light over the square the radius spans around the light,
+    /// scales the light over the square the range spans around the light,
     /// and the square turns with the node. The nil reference clears it. Any
     /// reference is taken: one that names no live texture shapes nothing.
     pub fn set_cookie(&mut self, cookie: TextureRef) {
@@ -356,8 +356,8 @@ pub struct SpotLight2D {
     #[node_component(rename = "Intensity", default = 1.0)]
     pub(crate) intensity: f32,
     /// Attenuation cutoff distance in world units.
-    #[node_component(rename = "Radius", default = 5.0)]
-    pub(crate) radius: f32,
+    #[node_component(rename = "Range", default = 5.0)]
+    pub(crate) range: f32,
     /// Falloff exponent: 1.0 = linear, 2.0 = quadratic.
     #[node_component(rename = "Falloff", default = 1.0)]
     pub(crate) falloff: f32,
@@ -431,7 +431,7 @@ impl Default for SpotLight2D {
         Self {
             color: Vector3::ONE,
             intensity: 1.0,
-            radius: 5.0,
+            range: 5.0,
             falloff: 1.0,
             inner_angle: DEFAULT_SPOT_INNER_ANGLE,
             outer_angle: DEFAULT_SPOT_OUTER_ANGLE,
@@ -481,21 +481,21 @@ impl SpotLight2D {
         Ok(self)
     }
 
-    pub fn radius(&self) -> f32 {
-        self.radius
+    pub fn range(&self) -> f32 {
+        self.range
     }
 
-    /// Set the radius in world units. Refuses anything but a finite value
+    /// Set the range in world units. Refuses anything but a finite value
     /// above 0.
-    pub fn set_radius(&mut self, radius: f32) -> Result<(), Light2DError> {
-        let radius = engine::check_set_spot_light_2d_radius(self, radius)?;
-        engine::apply_set_spot_light_2d_radius(self, radius);
+    pub fn set_range(&mut self, range: f32) -> Result<(), Light2DError> {
+        let range = engine::check_set_spot_light_2d_range(self, range)?;
+        engine::apply_set_spot_light_2d_range(self, range);
         Ok(())
     }
 
-    /// This light with the given radius.
-    pub fn with_radius(mut self, radius: f32) -> Result<Self, Light2DError> {
-        self.set_radius(radius)?;
+    /// This light with the given range.
+    pub fn with_range(mut self, range: f32) -> Result<Self, Light2DError> {
+        self.set_range(range)?;
         Ok(self)
     }
 
@@ -702,7 +702,7 @@ impl SpotLight2D {
     }
 
     /// Set the texture that shapes this light. Its color times its alpha
-    /// scales the light over the square the radius spans around the light,
+    /// scales the light over the square the range spans around the light,
     /// and the square turns with the node. The nil reference clears it. Any
     /// reference is taken: one that names no live texture shapes nothing.
     pub fn set_cookie(&mut self, cookie: TextureRef) {
@@ -717,7 +717,11 @@ impl SpotLight2D {
     }
 }
 
-/// Emits light along a fixed direction across the whole scene.
+/// Emits parallel light across the whole scene.
+///
+/// The light travels along the entity's `WorldTransform2D::right()` direction
+/// (local +X), so turning the node turns the light; its position does not
+/// matter and negative scale does not mirror its direction.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render2d.DirectionalLight2D",
@@ -731,12 +735,6 @@ pub struct DirectionalLight2D {
     pub(crate) color: Vector3,
     #[node_component(rename = "Intensity", default = 1.0)]
     pub(crate) intensity: f32,
-    /// Direction the light travels (not the direction it faces), of any length.
-    #[node_component(
-        rename = "Direction",
-        group = crate::node_descriptors::lights::LightDirectionKeys
-    )]
-    pub(crate) direction: Vector2,
     /// Sort layers this light affects. Empty lights every sort layer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[node_component(
@@ -751,7 +749,6 @@ impl Default for DirectionalLight2D {
         Self {
             color: Vector3::ONE,
             intensity: 1.0,
-            direction: -Vector2::UNIT_Y,
             target_sort_layers: Vec::new(),
         }
     }
@@ -789,24 +786,6 @@ impl DirectionalLight2D {
     /// This light with the given intensity.
     pub fn with_intensity(mut self, intensity: f32) -> Result<Self, Light2DError> {
         self.set_intensity(intensity)?;
-        Ok(self)
-    }
-
-    pub fn direction(&self) -> Vector2 {
-        self.direction
-    }
-
-    /// Set the direction the light travels, of any length but 0. Refuses a
-    /// zero or non-finite one.
-    pub fn set_direction(&mut self, direction: Vector2) -> Result<(), Light2DError> {
-        let direction = engine::check_set_directional_light_2d_direction(self, direction)?;
-        engine::apply_set_directional_light_2d_direction(self, direction);
-        Ok(())
-    }
-
-    /// This light with the given direction.
-    pub fn with_direction(mut self, direction: Vector2) -> Result<Self, Light2DError> {
-        self.set_direction(direction)?;
         Ok(self)
     }
 

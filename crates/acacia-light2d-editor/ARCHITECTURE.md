@@ -36,13 +36,13 @@ Package: `acacia-lighting2d`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. A point light draws the circle its `radius` reaches around its global
+1. A point light draws the circle its `range` reaches around its global
    position, `CIRCLE_SEGMENTS` lines.
 2. A spot light aims along its world rotation (`+X`, ignoring scale) and
-   draws its outer cone rays and radius arc, plus inner cone rays when
+   draws its outer cone rays and range arc, plus inner cone rays when
    `0 < inner_angle < outer_angle` (or a full circle at `PI`).
 3. A directional light has no reach, so it draws three parallel rays the
-   way its `direction` travels, a fixed size on screen: 32 logical pixels
+   way its node points (`+X`), a fixed size on screen: 32 logical pixels
    long, 8 apart.
 4. An ambient light has no shape; its icon is all it draws.
 5. Guides draw one logical pixel wide in the palette's guide color, and
@@ -67,12 +67,12 @@ Package: `acacia-lighting2d`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/world_view.rs`: the point light circle has the radius, the
+- `src/tests/world_view.rs`: the point light circle has the range, the
   spot light cone rays and arc follow rotation, the directional rays run
   the way the light travels, every selected light takes the accent, hiding
   the lighting group or leaving the 2D view hides the shapes, every 2D
   light is marked with the light icon, and a World View that loads a node's
-  2D light keeps its radius, cone, shadow settings and cookie and shows
+  2D light keeps its range, cone, shadow settings and cookie and shows
   an icon a click selects until the lighting gizmos hide.
 - Steps: `breadth.acacia-light2d-editor`.
 

@@ -475,15 +475,14 @@ typedef uint8_t acacia_light3_d_error;
 typedef uint8_t acacia_light2_d_error;
 #define ACACIA_LIGHT2_D_ERROR_COLOR_OUT_OF_RANGE 0
 #define ACACIA_LIGHT2_D_ERROR_INTENSITY_OUT_OF_RANGE 1
-#define ACACIA_LIGHT2_D_ERROR_RADIUS_OUT_OF_RANGE 2
+#define ACACIA_LIGHT2_D_ERROR_RANGE_OUT_OF_RANGE 2
 #define ACACIA_LIGHT2_D_ERROR_FALLOFF_OUT_OF_RANGE 3
-#define ACACIA_LIGHT2_D_ERROR_DIRECTION_OUT_OF_RANGE 4
-#define ACACIA_LIGHT2_D_ERROR_DITHER_OUT_OF_RANGE 5
-#define ACACIA_LIGHT2_D_ERROR_SHAPE_OUT_OF_RANGE 6
-#define ACACIA_LIGHT2_D_ERROR_SHADOW_STRENGTH_OUT_OF_RANGE 7
-#define ACACIA_LIGHT2_D_ERROR_SHADOW_SOFTNESS_OUT_OF_RANGE 8
-#define ACACIA_LIGHT2_D_ERROR_SPOT_ANGLE_OUT_OF_RANGE 9
-#define ACACIA_LIGHT2_D_ERROR_INNER_ANGLE_EXCEEDS_OUTER 10
+#define ACACIA_LIGHT2_D_ERROR_DITHER_OUT_OF_RANGE 4
+#define ACACIA_LIGHT2_D_ERROR_SHAPE_OUT_OF_RANGE 5
+#define ACACIA_LIGHT2_D_ERROR_SHADOW_STRENGTH_OUT_OF_RANGE 6
+#define ACACIA_LIGHT2_D_ERROR_SHADOW_SOFTNESS_OUT_OF_RANGE 7
+#define ACACIA_LIGHT2_D_ERROR_SPOT_ANGLE_OUT_OF_RANGE 8
+#define ACACIA_LIGHT2_D_ERROR_INNER_ANGLE_EXCEEDS_OUTER 9
 
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
@@ -1103,8 +1102,6 @@ struct acacia_directional_light2_d {
     float color_g;
     float color_b;
     float intensity;
-    float direction_x;
-    float direction_y;
     uint32_t target_sort_layers[8];
 };
 
@@ -2202,7 +2199,7 @@ struct acacia_point_light2_d {
     float color_g;
     float color_b;
     float intensity;
-    float radius;
+    float range;
     float falloff;
     float dither;
     uint32_t falloff_bands;
@@ -2218,7 +2215,7 @@ struct acacia_spot_light2_d {
     float color_g;
     float color_b;
     float intensity;
-    float radius;
+    float range;
     float falloff;
     float inner_angle;
     float outer_angle;
