@@ -3614,6 +3614,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-compute"]]
 files = [
+  "ComputeErrorNumberTests.cs",
   "ComputeShaderTextureBindingTests.cs",
 ]
 

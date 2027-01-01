@@ -801,13 +801,13 @@ fn off_thread_compute_destroy_and_readback_release_route_to_owning_world() {
     );
 }
 
-/// The members of the C# enum `source` holds, each with its number.
-fn managed_members(source: &str) -> Vec<(&str, u8)> {
-    source
-        .lines()
-        .filter_map(|line| line.trim().strip_suffix(',')?.split_once(" = "))
-        .map(|(name, number)| (name, number.parse().unwrap()))
-        .collect()
+/// Each error has its place in the list as its number, which is what C#
+/// `ComputeErrorNumberTests` expects of the enum members of these names.
+#[track_caller]
+fn assert_numbered_in_order(numbers: &[(&str, u8)]) {
+    for (place, (name, number)) in numbers.iter().enumerate() {
+        assert_eq!(usize::from(*number), place, "{name}");
+    }
 }
 
 #[test]
@@ -890,12 +890,7 @@ fn errors_have_the_numbers_of_their_managed_names() {
         .iter()
         .map(|(name, error)| (*name, error.code()))
         .collect();
-    assert_eq!(
-        shader_numbers,
-        managed_members(include_str!(
-            "../../../../../dotnet/Acacia/Engine/Compute/ComputeShaderError.cs"
-        ))
-    );
+    assert_numbered_in_order(&shader_numbers);
     assert_eq!(
         ShaderCallError::from(ComputeInputError::InvalidShaderHandle).code(),
         ShaderCallError::from(ComputeQueueError::InvalidShaderHandle).code()
@@ -913,12 +908,7 @@ fn errors_have_the_numbers_of_their_managed_names() {
             BufferCallError::Data(ComputeDataError::DataLengthMismatch { expected: 1, found: 2 }).code(),
         ),
     ];
-    assert_eq!(
-        buffer_numbers.to_vec(),
-        managed_members(include_str!(
-            "../../../../../dotnet/Acacia/Engine/Compute/ComputeBufferError.cs"
-        ))
-    );
+    assert_numbered_in_order(&buffer_numbers);
 
     let readback_numbers: Vec<_> = [
         ("ReadbackUnavailable", ReadbackError::ReadbackUnavailable),
@@ -936,10 +926,5 @@ fn errors_have_the_numbers_of_their_managed_names() {
     .into_iter()
     .map(|(name, error)| (name, readback_error_code(error)))
     .collect();
-    assert_eq!(
-        readback_numbers,
-        managed_members(include_str!(
-            "../../../../../dotnet/Acacia/Engine/Rendering/ReadbackError.cs"
-        ))
-    );
+    assert_numbered_in_order(&readback_numbers);
 }
