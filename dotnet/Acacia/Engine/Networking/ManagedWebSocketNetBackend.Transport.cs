@@ -131,7 +131,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         {
             throw new NetException(
                 "Managed WebSocket transport supports only ReliableOrdered channels.",
-                NetError.Conflict
+                new NetError.Conflict()
             );
         }
     }
@@ -184,7 +184,7 @@ internal sealed partial class ManagedWebSocketNetBackend
                 continue;
             _ = TryTerminatePeer(
                 peer,
-                failure is null ? DisconnectReason.ClosedByPeer : DisconnectReason.Lost,
+                failure is null ? new DisconnectReason.RemoteClose() : new DisconnectReason.Lost(failure.Message),
                 failure?.Message,
                 requireNonLocalOwner: true,
                 abortSocket: true
@@ -285,13 +285,4 @@ internal sealed partial class ManagedWebSocketNetBackend
             trimmed = "/" + trimmed;
         return trimmed;
     }
-
-    private static byte EncodeDisconnect(DisconnectReason reason) =>
-        reason switch
-        {
-            DisconnectReason.ClosedByPeer => 0,
-            DisconnectReason.Lost => 2,
-            DisconnectReason.AuthRejected => 3,
-            _ => 4,
-        };
 }

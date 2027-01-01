@@ -15,7 +15,7 @@ public sealed partial class DuelServer : AcaciaScript, IStart, IOnDestroy
     public void Start()
     {
         key = DuelTickets.Key();
-        authenticator = JoinTicketAuthenticator.Create(
+        authenticator = new JoinTicketAuthenticator(
             key,
             new JoinTicketValidationOptions { Audience = DuelTickets.Audience }
         );

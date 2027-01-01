@@ -8,6 +8,7 @@ use thiserror::Error;
 /// is full so they can choose drop / retry / escalate, never blocking on the
 /// hot path.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[non_exhaustive]
 pub enum NetError {
     #[error("io error: {0}")]
     IO(String),
@@ -42,6 +43,7 @@ pub(crate) fn needs(key: &str, form: &str) -> NetError {
 
 /// Reason a connection terminated. Surfaced via `NetEvent::Disconnected`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DisconnectReason {
     /// Local side closed the connection cleanly via `NetSession::disconnect`.
     LocalClose,

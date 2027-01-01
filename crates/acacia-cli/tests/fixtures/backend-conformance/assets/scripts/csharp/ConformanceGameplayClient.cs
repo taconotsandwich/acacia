@@ -163,7 +163,7 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
                 ConformanceActor other = ConformanceActor.Clients.First(actor => actor.Observer);
                 bool rejected = false;
                 try { other.SendMove(99); }
-                catch (NetException error) when (error.Error == NetError.Conflict) { rejected = true; }
+                catch (NetException error) when (error.Error is NetError.Conflict) { rejected = true; }
                 Require(rejected, "non-owner input was accepted");
                 _moveTick = (uint)Time.FixedTickCount;
                 _actor!.SendMove(12);
@@ -194,7 +194,7 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
                 _actor = Owned();
                 if (_actor is null) return;
                 Require(Identity(_actor).NetworkId != _retired && _actor.Moves == 0, "respawn reused old state");
-                _actor.SendHandOff(_observer.Raw);
+                _actor.SendHandOff(_observer.ToString());
                 _phase = 6;
                 break;
             case 6:

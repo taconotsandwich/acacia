@@ -8,6 +8,7 @@
 
 use std::any::TypeId;
 use std::collections::HashMap;
+use std::fmt;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
@@ -51,14 +52,21 @@ pub const ENGINE_EVENT_QUEUE_CAPACITY: usize = 65_536;
 /// lost-connection, or authentication-rejection detail string.
 pub const NET_EVENT_DETAIL_CAPACITY: usize = 1_024;
 
-/// Opaque, copyable handle for a remote endpoint. The wire identifier is
-/// transport-defined; the engine surface only sees `ConnectionId(u64)`.
+/// Opaque, copyable handle for a remote endpoint, which only the session gives
+/// out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ConnectionId(pub u64);
+pub struct ConnectionId(pub(crate) u64);
+
+impl fmt::Display for ConnectionId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, formatter)
+    }
+}
 
 /// Runtime role of the world-owned gameplay network session.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum SessionRole {
     #[default]
     Offline = 0,
@@ -210,6 +218,7 @@ pub fn publish_net_event_to_queue(queue: &mut acacia_events::EngineEventQueue, e
 /// driver for longer than one mutex acquisition. Counters are monotonic until
 /// the `NetSession` resource is rebuilt.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct NetStats {
     pub connect_commands: u64,
     pub cancel_connect_commands: u64,

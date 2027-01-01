@@ -213,10 +213,9 @@ fn listener(text: &str) -> Result<NetworkListener, NetError> {
         ))),
         #[cfg(feature = "websocket")]
         NetworkTransportKind::WebSocket => {
-            NetworkListener::websocket(address?, endpoint.path(), WebSocketServerSecurity::local_development())
+            NetworkListener::websocket_at(address?, endpoint.path(), WebSocketServerSecurity::local_development())
                 .map_err(|_| form_error())
         }
-        #[cfg(not(all(feature = "quic", feature = "websocket")))]
         _ => Err(NetError::Transport(format!(
             "launch key `{LISTEN_KEY}` names a transport that this build leaves out"
         ))),

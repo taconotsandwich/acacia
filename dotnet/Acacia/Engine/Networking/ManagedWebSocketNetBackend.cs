@@ -277,7 +277,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
             if (_sendTypes.TryGetValue(typeId, out ChannelKind existing) && existing != channel)
                 throw new NetException(
                     "Network message type is already registered with a different channel.",
-                    NetError.Conflict
+                    new NetError.Conflict()
                 );
             _sendTypes[typeId] = channel;
         }
@@ -297,12 +297,12 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
     {
         ValidateChannel(channel);
         if (payload.Length > NetworkPayloadLimits.MaxApplicationPayloadBytes)
-            throw new NetException("WebSocket payload exceeds the application payload limit.", NetError.FrameTooLarge);
+            throw NetException.FrameTooLarge("WebSocket payload", payload.Length);
         Peer peer;
         lock (_lock)
         {
             if (!_peers.TryGetValue(target, out Peer? found) || found.IsLocalDisconnectStarted)
-                throw new NetException("Target connection is not active.", NetError.NotConnected);
+                throw new NetException("Target connection is not active.", new NetError.NotConnected());
             peer = found;
         }
         byte[] frame = ManagedNetWire.Encode(typeId, channel, payload);
@@ -315,13 +315,13 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
                 || peer.IsLocalDisconnectStarted
             )
             {
-                throw new NetException("Target connection is not active.", NetError.NotConnected);
+                throw new NetException("Target connection is not active.", new NetError.NotConnected());
             }
             if (!peer.CanEnqueueSend(payload.Length))
-                throw new NetException("WebSocket peer outbound queue is full.", NetError.Backpressure);
+                throw new NetException("WebSocket peer outbound queue is full.", new NetError.Backpressure());
             var sharedFrame = new SharedOutboundFrame(frame, payload.Length, recipientCount: 1);
             if (!_budget.TryReserveOutbound(recipientCount: 1, frame.Length))
-                throw new NetException("WebSocket global outbound queue is full.", NetError.Backpressure);
+                throw new NetException("WebSocket global outbound queue is full.", new NetError.Backpressure());
             startPump = peer.EnqueueReservedSend(sharedFrame);
         }
         if (startPump)
@@ -332,7 +332,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
     {
         ValidateChannel(channel);
         if (payload.Length > NetworkPayloadLimits.MaxApplicationPayloadBytes)
-            throw new NetException("WebSocket payload exceeds the application payload limit.", NetError.FrameTooLarge);
+            throw NetException.FrameTooLarge("WebSocket payload", payload.Length);
         byte[] frame = ManagedNetWire.Encode(typeId, channel, payload);
         List<Peer> pumps = new();
         lock (_lock)
@@ -343,11 +343,11 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
             foreach (Peer peer in recipients)
             {
                 if (!peer.CanEnqueueSend(payload.Length))
-                    throw new NetException("WebSocket peer outbound queue is full.", NetError.Backpressure);
+                    throw new NetException("WebSocket peer outbound queue is full.", new NetError.Backpressure());
             }
             var sharedFrame = new SharedOutboundFrame(frame, payload.Length, recipients.Length);
             if (!_budget.TryReserveOutbound(recipients.Length, frame.Length))
-                throw new NetException("WebSocket global outbound queue is full.", NetError.Backpressure);
+                throw new NetException("WebSocket global outbound queue is full.", new NetError.Backpressure());
             foreach (Peer peer in recipients)
             {
                 if (peer.EnqueueReservedSend(sharedFrame))

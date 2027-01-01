@@ -1,3 +1,4 @@
+use acacia_net::engine::{connection_id, connection_id_raw};
 use std::sync::Arc;
 
 use acacia_ecs::{World, WorldAccess};
@@ -12,7 +13,7 @@ use glam::Vec3;
 
 use super::*;
 
-const PEER: ConnectionId = ConnectionId(7);
+const PEER: ConnectionId = connection_id(7);
 
 #[test]
 fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
@@ -34,7 +35,10 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
         ctx.set_explicit(PEER).unwrap();
     }
     enter_world(&mut world, |scope| {
-        assert_eq!(acacia_net_interest_subscribe(PEER.0, ffi_entity(entity), 1), 0);
+        assert_eq!(
+            acacia_net_interest_subscribe(connection_id_raw(PEER), ffi_entity(entity), 1),
+            0
+        );
         scope.with_mut(net_interest_update);
         scope.with_mut(|world| {
             assert_eq!(
@@ -56,13 +60,22 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
                 assert_eq!(tracker.client_set(PEER).any(|item| item == entity), visible);
             });
         }
-        assert_eq!(acacia_net_interest_subscribe(PEER.0, ffi_entity(entity), 0), 0);
-        assert_eq!(acacia_net_interest_view(PEER.0, 1, 0.0, 0.0, 0.0, 25.0), 0);
+        assert_eq!(
+            acacia_net_interest_subscribe(connection_id_raw(PEER), ffi_entity(entity), 0),
+            0
+        );
+        assert_eq!(
+            acacia_net_interest_view(connection_id_raw(PEER), 1, 0.0, 0.0, 0.0, 25.0),
+            0
+        );
         scope.with_mut(net_interest_update);
         scope.with_mut(|world| {
             assert_eq!(world.resource::<InterestTracker>().client_set(PEER).count(), 0);
         });
-        assert_eq!(acacia_net_interest_view(PEER.0, 1, 500.0, 0.0, 0.0, 25.0), 0);
+        assert_eq!(
+            acacia_net_interest_view(connection_id_raw(PEER), 1, 500.0, 0.0, 0.0, 25.0),
+            0
+        );
         scope.with_mut(net_interest_update);
         scope.with_mut(|world| {
             assert_eq!(
@@ -75,12 +88,12 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
             acacia_scripting_core::StatusCode::InvalidArgument as u32
         );
         assert_eq!(
-            acacia_net_interest_view(PEER.0, 2, 0.0, 0.0, 0.0, 10.0),
+            acacia_net_interest_view(connection_id_raw(PEER), 2, 0.0, 0.0, 0.0, 10.0),
             acacia_scripting_core::StatusCode::InvalidArgument as u32
         );
         bridge.transition(SessionRole::Client, 2).unwrap();
         assert_eq!(
-            acacia_net_interest_view(PEER.0, 0, 0.0, 0.0, 0.0, 0.0),
+            acacia_net_interest_view(connection_id_raw(PEER), 0, 0.0, 0.0, 0.0, 0.0),
             net_status::Conflict
         );
         scope.with_mut(|world| {

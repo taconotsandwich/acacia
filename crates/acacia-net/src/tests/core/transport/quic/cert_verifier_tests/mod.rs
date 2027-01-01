@@ -20,10 +20,9 @@ struct SaturatingAuthenticator {
 fn expected_client_data() -> ClientData {
     ClientData {
         join_ticket: Some(JoinTicketIdentity {
-            nonce: [0x11; 16],
-            subject: [0x22; 16],
-            issued_at: 100,
-            expires_at: 200,
+            subject: uuid::Uuid::from_bytes([0x22; 16]),
+            issued_at: crate::core::clock::UNIX_EPOCH + Duration::from_secs(100),
+            expires_at: crate::core::clock::UNIX_EPOCH + Duration::from_secs(200),
             claims: vec![1, 2, 3, 4],
         }),
     }

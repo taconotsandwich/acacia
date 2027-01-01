@@ -437,7 +437,7 @@ internal static partial class ConformanceClientRole
 
         if (s_disconnectReason is DisconnectReason reason)
         {
-            if (reason != DisconnectReason.AuthRejected)
+            if (reason is not DisconnectReason.AuthRejected)
             {
                 throw new InvalidOperationException(
                     $"Consumed join ticket was rejected with {reason}, not AuthRejected.");

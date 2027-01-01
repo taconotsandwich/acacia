@@ -16,12 +16,16 @@
 // - Matrix4x4: its sixteen f32s row by row, M11 to M44, as [f32; 16].
 
 using System.Buffers.Binary;
+using System.ComponentModel;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Networking;
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine.Networking
+namespace Acacia.Engine.CompilerServices
 {
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    [NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
     public ref partial struct PostcardReader
     {
         private const int UuidBytes = 16;
@@ -144,13 +148,13 @@ namespace Acacia.Engine.Networking
         /// The most sequence elements that take no bytes, such as field-less
         /// structs, one buffer may hold across all its sequences.
         /// </summary>
-        public const int MaxEmptyElements = 1 << 16;
+        public static int MaxEmptyElements => 1 << 16;
 
         /// <summary>
         /// The deepest a struct that holds its own type, as a tree node holds a list
         /// of nodes, may nest in one payload. Rust peers apply the same cap.
         /// </summary>
-        public const int MaxRecursionDepth = 64;
+        public static int MaxRecursionDepth => 64;
 
         private readonly ReadOnlySpan<byte> _buffer;
         private int _position;

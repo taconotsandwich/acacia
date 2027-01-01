@@ -1,5 +1,7 @@
 //! The window over a real session, whose provider judges what is typed.
 
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
 use std::cell::RefCell;
 
 use acacia_app::App;
@@ -36,7 +38,7 @@ impl ListeningServer {
         );
         app.world
             .resource::<NetSession>()
-            .start_server(ADDRESS.parse().unwrap())
+            .start_authority_at(SessionRole::Server, ADDRESS.parse().unwrap(), None)
             .unwrap();
         app.update();
         Self {

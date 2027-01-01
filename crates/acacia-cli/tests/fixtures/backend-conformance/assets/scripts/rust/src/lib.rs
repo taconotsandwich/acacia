@@ -1,4 +1,4 @@
-use std::{io::Read, sync::Arc, time::Duration};
+use std::{io::Read, sync::Arc};
 
 use acacia::app::LaunchValues;
 use acacia::networking::{
@@ -73,7 +73,7 @@ impl Start for NativeServerProbe {
         let session = cx.resource::<NetSession>().expect("networking package");
         self.messages = Some(Messages::new(&session));
         session
-            .start_server_with_options(options, Duration::from_secs(5))
+            .start_server(options)
             .expect("server start");
         self.http = Some(http::start(
             values.get("http.listen").expect("HTTP address"),

@@ -1,8 +1,8 @@
 use acacia_ffi_abi::{self as abi, ArgError, Len, Out};
 use acacia_net::core::error::NetError;
 use acacia_net::core::message::MessageTypeId;
-use acacia_net::core::net::{ConnectionId, NetSession};
-use acacia_net::engine::{self, RawInboxReader};
+use acacia_net::core::net::NetSession;
+use acacia_net::engine::{self, RawInboxReader, connection_id, connection_id_raw};
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use super::support::{bad_arg, map_net_error, status_invalid, status_ok, with_net};
@@ -185,7 +185,7 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
             match with_net(|net| {
                 engine::send_raw(
                     net,
-                    ConnectionId(conn),
+                    connection_id(conn),
                     MessageTypeId::from_raw_unchecked(type_id),
                     channel.into_channel_kind(),
                     payload,
@@ -314,7 +314,7 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
                         }
                         let (from, channel, payload) = inbox.pop().expect("checked front");
                         records[wrote_records].write(FfiRawIncoming {
-                            from: from.0,
+                            from: connection_id_raw(from),
                             channel: channel as u8,
                             _pad: [0; 3],
                             payload_offset: wrote_payload as u32,

@@ -66,16 +66,15 @@ impl ConformanceActor {
     }
 
     #[server_rpc(name = "HandOff")]
-    fn hand_off(&mut self, cx: &mut ScriptCtx<'_>, context: RpcContext, target: u64) {
-        let peer = ConnectionId(target);
+    fn hand_off(&mut self, cx: &mut ScriptCtx<'_>, context: RpcContext, target: String) {
+        let peer = cx
+            .resource::<NetSession>()
+            .expect("network session")
+            .connections()
+            .into_iter()
+            .find(|peer| peer.to_string() == target)
+            .expect("hand-off requires a connected client");
         assert_ne!(peer, context.sender(), "hand-off requires another client");
-        assert!(
-            cx.resource::<NetSession>()
-                .expect("network session")
-                .connections()
-                .contains(&peer),
-            "hand-off requires a connected client"
-        );
         cx.set_network_owner(cx.entity(), Some(peer))
             .expect("transfer actor");
         self.Transfers += 1;

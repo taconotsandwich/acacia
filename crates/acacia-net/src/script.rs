@@ -28,14 +28,11 @@ pub use crate::NetworkTransportKind;
 #[cfg(feature = "quic")]
 pub use crate::QuicClientTrust;
 #[cfg(feature = "quic")]
-pub use crate::QuicEndpointConfig;
-#[cfg(feature = "quic")]
 pub use crate::QuicLocalDevelopmentIdentity;
 #[cfg(feature = "replication")]
 pub use crate::RpcTarget;
 pub use crate::Sender;
 pub use crate::SessionRole;
-pub use crate::TransportConfig;
 #[cfg(feature = "websocket")]
 pub use crate::WebSocketServerSecurity;
 pub use crate::core::net_serializable::NetReader;

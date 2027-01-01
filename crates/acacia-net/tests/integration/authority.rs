@@ -10,6 +10,9 @@
 //!    `NetEvent::Connected` is emitted; the section-4 tests run over real
 //!    QUIC and so require the `quic` feature.
 
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
+use acacia_net::engine::connection_id;
 #[cfg(feature = "quic")]
 use std::net::{SocketAddr, UdpSocket};
 #[cfg(feature = "quic")]
@@ -26,10 +29,13 @@ use acacia_ecs::Transform3D;
 use acacia_ecs::World;
 #[cfg(feature = "quic")]
 use acacia_net::{
-    AuthHandler, AuthResult, ClientData, JoinTicketIdentity, NetEvent, NetPlugin, NetSession, NetworkCredentials,
-    QuicLocalDevelopmentIdentity, RejectReason, TransportConfig,
+    AuthHandler, AuthResult, ClientData, JoinTicketAuthenticator, JoinTicketIssuer, JoinTicketSigningKey,
+    JoinTicketValidationOptions, NetEvent, NetPlugin, NetSession, NetworkCredentials, QuicLocalDevelopmentIdentity,
+    RejectReason, TransportConfig,
 };
-use acacia_net::{ConnectionId, Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity};
+use acacia_net::{Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity};
+#[cfg(feature = "quic")]
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
 use glam::Vec3;
@@ -52,7 +58,7 @@ fn network_owner_supports_multi_entity_per_connection() {
     world.insert_resource(registry);
     world.insert_resource(ValidationBaseline::new());
 
-    let client_id = ConnectionId(7);
+    let client_id = connection_id(7);
 
     // Spawn three entities all owned by the same connection
     // (player + vehicle + pet scenario).
@@ -98,7 +104,7 @@ fn local_transform_speed_hack_rejected() {
     world.insert_resource(ValidationBaseline::new());
 
     let e = world.spawn();
-    world.add_component(e, NetworkOwner(ConnectionId(1)));
+    world.add_component(e, NetworkOwner(connection_id(1)));
     world.add_component(e, Transform3D::identity());
 
     // Tick 1: seed the baseline at the origin.
@@ -143,7 +149,7 @@ fn local_transform_2d_speed_hack_rejected() {
     world.insert_resource(ValidationBaseline::new());
 
     let e = world.spawn();
-    world.add_component(e, NetworkOwner(ConnectionId(1)));
+    world.add_component(e, NetworkOwner(connection_id(1)));
     world.add_component(e, Transform2D::identity());
 
     // Tick 1: seed the baseline at the origin.
@@ -184,7 +190,7 @@ fn health_negative_clamps_to_zero() {
     world.insert_resource(ValidationBaseline::new());
 
     let e = world.spawn();
-    world.add_component(e, NetworkOwner(ConnectionId(1)));
+    world.add_component(e, NetworkOwner(connection_id(1)));
     world.add_component(e, Health::full(100.0));
 
     // Tick 1: seed baseline.
@@ -219,7 +225,7 @@ fn velocity_over_cap_is_clamped() {
     world.insert_resource(ValidationBaseline::new());
 
     let e = world.spawn();
-    world.add_component(e, NetworkOwner(ConnectionId(1)));
+    world.add_component(e, NetworkOwner(connection_id(1)));
     world.add_component(e, Velocity::new(Vec3::new(5.0, 0.0, 0.0)));
 
     // Tick 1: seed baseline at 5 m/s, well under the 100 m/s default cap.
@@ -257,19 +263,27 @@ impl AuthHandler for AlwaysReject {
 #[cfg(feature = "quic")]
 const TEST_JOIN_TICKET: [u8; 93] = [0x5A; 93];
 
+/// The principal of every client that presents [`TEST_JOIN_TICKET`].
+#[cfg(feature = "quic")]
+const TEST_SUBJECT: uuid::Uuid = uuid::Uuid::from_bytes([0x42; 16]);
+
 #[cfg(feature = "quic")]
 struct AcceptTestTicket;
 
 #[cfg(feature = "quic")]
 fn accepted_client_data() -> ClientData {
+    let key = JoinTicketSigningKey::from_bytes(1, &[7; 32]).expect("a signing key");
+    let ticket = JoinTicketIssuer::new(key.clone(), "authority")
+        .and_then(|issuer| issuer.issue(TEST_SUBJECT, Duration::from_secs(60), b"tier=gold"))
+        .expect("a join ticket");
+    let bytes = URL_SAFE_NO_PAD
+        .decode(ticket.export_base64_url())
+        .expect("the exported ticket");
+    let identity = JoinTicketAuthenticator::new(key, JoinTicketValidationOptions::new("authority"))
+        .and_then(|authenticator| authenticator.try_validate(&bytes))
+        .expect("the identity of the ticket");
     ClientData {
-        join_ticket: Some(JoinTicketIdentity {
-            nonce: [0x31; 16],
-            subject: [0x42; 16],
-            issued_at: 100,
-            expires_at: 200,
-            claims: b"tier=gold".to_vec(),
-        }),
+        join_ticket: Some(identity),
     }
 }
 
@@ -318,7 +332,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     server
         .world
         .resource::<NetSession>()
-        .start_server(server_addr)
+        .start_authority_at(SessionRole::Server, server_addr, None)
         .expect("start server");
     server.run_once();
 
@@ -335,7 +349,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     let first_local_link = first
         .world
         .resource::<NetSession>()
-        .start_client(server_addr)
+        .start_client_at(server_addr, None)
         .expect("connect first client");
 
     let first_deadline = Instant::now() + Duration::from_secs(5);
@@ -378,7 +392,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     let second_local_link = second
         .world
         .resource::<NetSession>()
-        .start_client(server_addr)
+        .start_client_at(server_addr, None)
         .expect("connect second client");
 
     let second_deadline = Instant::now() + Duration::from_secs(5);
@@ -415,7 +429,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
             .resource::<NetSession>()
             .authenticated_identity(connection)
             .expect("authenticated principal must precede Connected");
-        assert_eq!(identity.subject, [0x42; 16]);
+        assert_eq!(identity.subject, TEST_SUBJECT);
         assert_eq!(identity.claims, b"tier=gold");
     }
     assert_ne!(
@@ -478,7 +492,7 @@ fn auth_reject_closes_connection_before_connected_event() {
     server
         .world
         .resource::<NetSession>()
-        .start_server(server_addr)
+        .start_authority_at(SessionRole::Server, server_addr, None)
         .expect("start server");
     server.run_once();
 

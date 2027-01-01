@@ -154,7 +154,7 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
             .ToArray();
         _joinTicketKey = JoinTicketSigningKey.FromBytes(7, secret);
         System.Security.Cryptography.CryptographicOperations.ZeroMemory(secret);
-        _joinTicketIssuer = JoinTicketIssuer.Create(_joinTicketKey, TestJoinAudience);
+        _joinTicketIssuer = new JoinTicketIssuer(_joinTicketKey, TestJoinAudience);
         EnsureTestMessagesRegistered();
     }
 
@@ -170,7 +170,7 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
 
     private JoinTicketAuthenticator NewAuthenticator()
     {
-        JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
+        JoinTicketAuthenticator authenticator = new JoinTicketAuthenticator(
             _joinTicketKey,
             new JoinTicketValidationOptions { Audience = TestJoinAudience }
         );
@@ -191,7 +191,11 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
         string host = "127.0.0.1",
         string path = "/",
         WebSocketServerSecurity? security = null
-    ) => NetworkServerOptions.WebSocket(port, NewAuthenticator(), host, path, security);
+    ) =>
+        new(
+            [NetworkListener.WebSocket(host, port, path, security ?? WebSocketServerSecurity.LocalDevelopment())],
+            NewAuthenticator()
+        );
 
     private NetworkClientOptions WebSocketClient(NetworkEndpoint endpoint) =>
         NetworkClientOptions.WebSocket(
@@ -438,8 +442,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
         // Pure-managed: the NetException type must surface the NetError it was
         // built with so callers can react to specific failure modes. The
         // constructor is internal; InternalsVisibleTo permits direct access.
-        NetException ex = new NetException("fake context", NetError.Backpressure);
-        Assert.Equal(NetError.Backpressure, ex.Error);
+        NetException ex = new NetException("fake context", new NetError.Backpressure());
+        Assert.Equal(new NetError.Backpressure(), ex.Error);
         Assert.Contains("fake context", ex.Message);
     }
 
@@ -458,26 +462,59 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     public void StateMachine_NetErrorDiscriminantsMatchFfiContract()
     {
         // From crates/acacia-net-ffi/src/lib.rs status code table.
-        Assert.Equal(0u, (uint)NetError.None);
-        Assert.Equal(100u, (uint)NetError.IO);
-        Assert.Equal(101u, (uint)NetError.Codec);
-        Assert.Equal(102u, (uint)NetError.Backpressure);
-        Assert.Equal(103u, (uint)NetError.NotConnected);
-        Assert.Equal(104u, (uint)NetError.Conflict);
-        Assert.Equal(105u, (uint)NetError.Transport);
-        Assert.Equal(106u, (uint)NetError.AuthRejected);
-        Assert.Equal(107u, (uint)NetError.FrameTooLarge);
-        Assert.Equal(110u, (uint)NetError.NetMissing);
-        Assert.Equal(111u, (uint)NetError.WorldUnavailable);
+        Assert.Equal(0u, (uint)NetStatusCode.Ok);
+        Assert.Equal(100u, (uint)NetStatusCode.IO);
+        Assert.Equal(101u, (uint)NetStatusCode.Codec);
+        Assert.Equal(102u, (uint)NetStatusCode.Backpressure);
+        Assert.Equal(103u, (uint)NetStatusCode.NotConnected);
+        Assert.Equal(104u, (uint)NetStatusCode.Conflict);
+        Assert.Equal(105u, (uint)NetStatusCode.Transport);
+        Assert.Equal(106u, (uint)NetStatusCode.AuthRejected);
+        Assert.Equal(107u, (uint)NetStatusCode.FrameTooLarge);
+        Assert.Equal(110u, (uint)NetStatusCode.NetMissing);
+        Assert.Equal(111u, (uint)NetStatusCode.WorldUnavailable);
     }
 
     [Fact]
     public void StateMachine_DisconnectReasonDiscriminantsMatchFfiContract()
     {
-        Assert.Equal((byte)0, (byte)DisconnectReason.ClosedByPeer);
-        Assert.Equal((byte)1, (byte)DisconnectReason.Lost);
-        Assert.Equal((byte)2, (byte)DisconnectReason.AuthRejected);
-        Assert.Equal((byte)3, (byte)DisconnectReason.Error);
+        // `FfiDisconnectReason` in crates/acacia-net-ffi/src/lib.rs.
+        DisconnectReason[] reasons =
+        [
+            new DisconnectReason.LocalClose(),
+            new DisconnectReason.RemoteClose(),
+            new DisconnectReason.Lost("timed out"),
+            new DisconnectReason.AuthRejected("ticket was redeemed"),
+        ];
+        for (byte code = 0; code < reasons.Length; code++)
+        {
+            Assert.Equal(code, reasons[code].Code);
+            Assert.Equal(reasons[code], DisconnectReason.FromCode(code, reasons[code].Text));
+        }
+        Assert.Equal(new DisconnectReason.Lost("later reason"), DisconnectReason.FromCode(4, "later reason"));
+    }
+
+    [Fact]
+    public void NetErrorKeepsTheDetailAndSizeOfANativeFailure()
+    {
+        NetError[] errors =
+        [
+            new NetError.IO("what went wrong"),
+            new NetError.Codec("what went wrong"),
+            new NetError.Backpressure(),
+            new NetError.NotConnected(),
+            new NetError.Conflict(),
+            new NetError.Transport("what went wrong"),
+            new NetError.AuthRejected("what went wrong"),
+            new NetError.FrameTooLarge(70_000),
+        ];
+        for (int i = 0; i < errors.Length; i++)
+            Assert.Equal(errors[i], NetError.FromStatus((uint)(100 + i), "what went wrong", 70_000));
+        Assert.Equal(
+            new NetError.Transport("no session"),
+            NetError.FromStatus((uint)NetStatusCode.NetMissing, "no session", 0)
+        );
+        Assert.Contains("70000", errors[^1].ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,12 +1,19 @@
 use super::*;
+use acacia_net::SessionRole;
 use acacia_net::engine::NetMessageEngine;
+use acacia_net::engine::NetSessionEngine as _;
+use acacia_net::engine::connection_id_raw;
 
 #[test]
 fn drain_events_observes_connected_through_engine_queue() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2301, &fabric);
     let mut client = boot_app(2302, &fabric);
-    server.world.resource::<NetSession>().start_server(addr(2301)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(2301), None)
+        .unwrap();
 
     let _conn = client
         .world
@@ -53,7 +60,11 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
 
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2311, &fabric);
-    server.world.resource::<NetSession>().start_server(addr(2311)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(2311), None)
+        .unwrap();
 
     const BURST: usize = 24;
     for index in 0..BURST {
@@ -62,7 +73,7 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
             .resource::<NetSession>()
             .connect(addr(32_000 + index as u16))
             .unwrap();
-        assert_ne!(conn.0, 0);
+        assert_ne!(connection_id_raw(conn), 0);
     }
     server.update();
     enter_world(&mut server.world, |_| {
@@ -100,7 +111,11 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
 fn large_burst_delivers_all_events_without_legacy_ffi_cap_and_restart_clears_state() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2321, &fabric);
-    server.world.resource::<NetSession>().start_server(addr(2321)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(2321), None)
+        .unwrap();
 
     const BURST: usize = 1_027;
     for index in 0..BURST {
@@ -109,7 +124,7 @@ fn large_burst_delivers_all_events_without_legacy_ffi_cap_and_restart_clears_sta
             .resource::<NetSession>()
             .connect(addr(40_000 + index as u16))
             .unwrap();
-        assert_ne!(conn.0, 0);
+        assert_ne!(connection_id_raw(conn), 0);
     }
     server.update();
     let snapshot = enter_world(&mut server.world, |_| {
@@ -133,7 +148,11 @@ fn large_burst_delivers_all_events_without_legacy_ffi_cap_and_restart_clears_sta
     })
     .expect("no world is bound");
 
-    server.world.resource::<NetSession>().start_server(addr(2321)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(2321), None)
+        .unwrap();
     server.update();
     enter_world(&mut server.world, |_| {
         let mut restarted = FfiSessionStatus::default();

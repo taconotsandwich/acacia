@@ -1,5 +1,5 @@
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_net::core::net::ConnectionId;
+use acacia_net::engine::connection_id;
 use acacia_net::replication::network_time;
 use acacia_scripting_core::{error_buffer::set_last_error, ffi::access::read_world};
 
@@ -26,7 +26,7 @@ pub extern "C" fn acacia_net_time(peer: u64, out_time: Out<'_, FfiNetworkTime>) 
             if out_time.is_null() {
                 return bad_arg("out_time", ArgError::Null { len: None });
             }
-            let Some(sample) = read_world(|world| network_time(world, ConnectionId(peer))) else {
+            let Some(sample) = read_world(|world| network_time(world, connection_id(peer))) else {
                 set_last_error("world is unavailable");
                 return super::net_status::WorldUnavailable;
             };

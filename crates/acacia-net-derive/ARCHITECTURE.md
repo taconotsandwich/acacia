@@ -39,7 +39,8 @@ Package: `acacia-networking`. Zone: runtime.
    other hosts must agree. Each id is computed once into a `OnceLock`.
 2. `NetWire` names fields in PascalCase, the C# names, unless
    `#[net_wire(name = "...")]` says otherwise. `NetWire` and
-   `NetSerializable` emit NetWire methods that share one reader or writer.
+   `NetSerializable` emit NetWire methods that share one reader or writer,
+   and the `__private::SealedNetWire` that only a derive implements.
    `#[net_wire(payload)]` omits the RPC shape for message fields and generic envelopes.
 3. `network_methods` refuses a predicted RPC without `require_owner`, two
    directions on one method, an unknown client target, and a

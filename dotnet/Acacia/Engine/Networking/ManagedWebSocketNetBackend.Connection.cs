@@ -51,7 +51,7 @@ internal sealed partial class ManagedWebSocketNetBackend
             }
             peer = new Peer(conn, socket, generation, ct, identity: null);
             if (!AddPeer(peer))
-                throw new NetException("WebSocket peer capacity reached.", NetError.Backpressure);
+                throw new NetException("WebSocket peer capacity reached.", new NetError.Backpressure());
             peerAdmitted = true;
             await ReceiveLoopAsync(peer, ct).ConfigureAwait(false);
         }
@@ -62,8 +62,8 @@ internal sealed partial class ManagedWebSocketNetBackend
                 kind: 1,
                 conn: conn,
                 hasConn: true,
-                reason: DisconnectReason.AuthRejected,
-                detail: "authentication rejected",
+                reason: new DisconnectReason.AuthRejected("authentication rejected"),
+                detail: string.Empty,
                 generation: generation
             );
         }
@@ -79,7 +79,7 @@ internal sealed partial class ManagedWebSocketNetBackend
                     kind: 2,
                     conn: conn,
                     hasConn: true,
-                    reason: DisconnectReason.Error,
+                    reason: null,
                     detail: ex.Message,
                     generation: generation
                 );
@@ -92,7 +92,9 @@ internal sealed partial class ManagedWebSocketNetBackend
             {
                 _ = TryTerminatePeer(
                     peer,
-                    DisconnectReason.ClosedByPeer,
+                    peerFailure is null
+                        ? new DisconnectReason.RemoteClose()
+                        : new DisconnectReason.Lost(peerFailure.Message),
                     peerFailure?.Message,
                     requireNonLocalOwner: false,
                     abortSocket: false

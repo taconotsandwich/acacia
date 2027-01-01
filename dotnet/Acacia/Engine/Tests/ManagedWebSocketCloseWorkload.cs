@@ -62,7 +62,7 @@ internal static class ManagedWebSocketCloseWorkload
         var events = new NetLifecycleEvent[4];
         Require(backend.DrainEvents(events) == 1, "Disconnect reports exactly one event.");
         Require(events[0].Kind == NetLifecycleEventKind.Disconnected, "The event is a disconnect.");
-        Require(events[0].DisconnectReason == 0, "The reason is ClosedByPeer.");
+        Require(events[0].DisconnectReason == 0, "The reason is LocalClose.");
         Require(backend.DrainEvents(events) == 0, "The disconnect event is not duplicated.");
     }
 

@@ -116,10 +116,12 @@ namespace Acacia.SourceGenerator
                 );
                 sb.AppendLine("    {");
                 sb.AppendLine(
-                    "        global::Acacia.Engine.Networking.RpcContext __context = global::Acacia.Engine.Networking."
-                        + "RpcContext.Read(ref arguments);"
+                    "        global::Acacia.Engine.Networking.RpcContext __context = "
+                        + "global::Acacia.Engine.CompilerServices.ScriptRpcContext.Read(ref arguments, this);"
                 );
-                sb.AppendLine("        var __reader = new global::Acacia.Engine.Networking.PostcardReader(arguments);");
+                sb.AppendLine(
+                    "        var __reader = new global::Acacia.Engine.CompilerServices.PostcardReader(arguments);"
+                );
                 sb.AppendLine("        switch (methodId)");
                 sb.AppendLine("        {");
                 foreach (RpcMethodInfo method in script.RpcMethods)
@@ -161,7 +163,9 @@ namespace Acacia.SourceGenerator
                         parameters.Add("global::Acacia.Engine.Networking.ConnectionId __recipient = default");
                     sb.AppendLine($"    public void Send{method.MethodName}({string.Join(", ", parameters)})");
                     sb.AppendLine("    {");
-                    sb.AppendLine("        var __writer = new global::Acacia.Engine.Networking.PostcardWriter(64);");
+                    sb.AppendLine(
+                        "        var __writer = new global::Acacia.Engine.CompilerServices.PostcardWriter(64);"
+                    );
                     foreach (RpcParameterInfo parameter in method.Parameters)
                         sb.AppendLine(
                             "        "

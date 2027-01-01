@@ -13,9 +13,12 @@ internal static class ManagedNetWire
     public static byte[] Encode(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
     {
         if (channel != ChannelKind.ReliableOrdered)
-            throw new NetException("WebSocket transport supports only ReliableOrdered channels.", NetError.Conflict);
+            throw new NetException(
+                "WebSocket transport supports only ReliableOrdered channels.",
+                new NetError.Conflict()
+            );
         if (payload.Length > NetworkPayloadLimits.MaxApplicationPayloadBytes)
-            throw new NetException("WebSocket payload exceeds the application payload limit.", NetError.FrameTooLarge);
+            throw NetException.FrameTooLarge("WebSocket payload", payload.Length);
         byte[] frame = Header(0, typeId, payload.Length);
         payload.CopyTo(frame.AsSpan(HeaderSize));
         return frame;

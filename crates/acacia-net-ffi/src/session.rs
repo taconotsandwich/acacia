@@ -1,8 +1,9 @@
 use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_net::core::join_ticket::MAX_JOIN_TICKET_CLAIMS_BYTES;
-use acacia_net::core::net::ConnectionId;
-use acacia_net::engine::session_status;
+use acacia_net::engine::{connection_id, connection_id_raw, session_status};
 use acacia_scripting_core::error_buffer::set_last_error;
+
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::support::{bad_arg, map_net_error, status_invalid, status_ok, with_net};
 use super::{
@@ -104,7 +105,7 @@ pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out
                 return status_invalid("connection is zero");
             }
             let identity = match with_net(|net| {
-                net.authenticated_identity(ConnectionId(conn)).ok_or_else(|| {
+                net.authenticated_identity(connection_id(conn)).ok_or_else(|| {
                     set_last_error("connection has no authenticated join-ticket identity");
                     net_status::NotConnected
                 })
@@ -116,9 +117,9 @@ pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out
                 return status_invalid("authenticated join-ticket claims exceed the ABI capacity");
             }
             let mut snapshot = FfiAuthenticatedIdentity {
-                subject: identity.subject,
-                issued_at: identity.issued_at,
-                expires_at: identity.expires_at,
+                subject: identity.subject.into_bytes(),
+                issued_at: unix_seconds(identity.issued_at),
+                expires_at: unix_seconds(identity.expires_at),
                 claims_len: identity.claims.len() as u16,
                 ..FfiAuthenticatedIdentity::default()
             };
@@ -129,13 +130,18 @@ pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out
     )
 }
 
+/// The Unix time of a ticket's date, which the ticket holds in whole seconds.
+fn unix_seconds(time: SystemTime) -> u64 {
+    time.duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs())
+}
+
 /// Close a connection. `NetEvent::Disconnected` follows.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
     acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
-        || match with_net(|net| net.disconnect(ConnectionId(conn)).map_err(map_net_error)) {
+        || match with_net(|net| net.disconnect(connection_id(conn)).map_err(map_net_error)) {
             Ok(()) => status_ok(),
             Err(c) => c,
         },
@@ -177,7 +183,7 @@ pub unsafe extern "C" fn acacia_net_connections(buf: *mut u64, buf_capacity: i32
                 Err(err) => return bad_arg("buf", err),
             };
             for (slot, conn) in slots.iter_mut().zip(&conns) {
-                slot.write(conn.0);
+                slot.write(connection_id_raw(*conn));
             }
             status_ok()
         },
@@ -226,7 +232,7 @@ pub unsafe extern "C" fn acacia_net_bound_endpoints(out_buf: *mut u8, buf_len: i
 /// connection-id namespace.
 ///
 /// Semantics:
-/// - On a **server** (i.e. `NetSession::listen` has been called on this app),
+/// - On a **server** (the session of this app has the server or host role),
 ///   the local app does not have a peer connection that refers back to
 ///   itself; this returns `0` (`ConnectionId::None` on the C# side). The C#
 ///   bridge treats `0` as "I am the server" and gates
@@ -251,7 +257,7 @@ pub extern "C" fn acacia_net_local_client_id(out_conn: Out<'_, u64>) -> u32 {
                     // (ConnectionId::None on the C# side).
                     return Ok(0u64);
                 }
-                Ok(net.authoritative_client_id().map(|id| id.0).unwrap_or(0))
+                Ok(net.authoritative_client_id().map_or(0, connection_id_raw))
             }) {
                 Ok(raw) => {
                     out_conn.write(raw);

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 /// Delivery guarantee for a message type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum ChannelKind {
     /// Ordered, guaranteed, head-of-line. QUIC: one bidirectional stream
     /// per registered message type (see cross-type caveat below).

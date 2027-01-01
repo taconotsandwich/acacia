@@ -48,6 +48,8 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
 
         impl #NET::OptionElement for #ident {}
 
+        impl #NET::SealedNetWire for #ident {}
+
         impl #NET::NetWire for #ident {
             fn encode(&self, w: &mut #NET::NetWriter<'_>) -> ::core::result::Result<(), #NET::NetError> {
                 #NET::NetSerializable::write(self, w)

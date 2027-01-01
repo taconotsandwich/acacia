@@ -8,10 +8,7 @@ use acacia::networking::{
     ChannelKind, ConnectionId, NetInbox, NetSession, NetworkClientOptions, NetworkCredentials,
     QuicClientTrust, Sender,
 };
-use base64::{
-    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
-    Engine,
-};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
 
 use super::messages::{ConformancePing, ConformancePong};
@@ -61,12 +58,8 @@ impl ClientProbe {
             .read_to_string()
             .expect("join ticket response");
         let ticket: TicketResponse = serde_json::from_str(&response).expect("ticket response JSON");
-        let credentials = NetworkCredentials::join_ticket(
-            URL_SAFE_NO_PAD
-                .decode(ticket.ticket)
-                .expect("join ticket encoding"),
-        )
-        .expect("join ticket credentials");
+        let credentials = NetworkCredentials::join_ticket_base64_url(&ticket.ticket)
+            .expect("join ticket credentials");
         let mut options =
             NetworkClientOptions::from_launch(values, credentials).expect("server address");
         options.quic_trust = QuicClientTrust::pinned_certificate(
@@ -85,7 +78,7 @@ impl ClientProbe {
             .open_sender(ChannelKind::ReliableOrdered)
             .expect("ping sender");
         let connection = session
-            .start_client_with_options(options)
+            .start_client(options)
             .expect("start native runtime client");
         Self {
             pongs,

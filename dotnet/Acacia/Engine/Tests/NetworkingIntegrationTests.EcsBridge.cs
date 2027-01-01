@@ -38,7 +38,7 @@ public sealed partial class NetworkingIntegrationTests
         backend.QueueConnected(1);
         session.Tick();
 
-        bridge.QueueInboundStatus(NetError.Backpressure);
+        bridge.QueueInboundStatus(NetStatusCode.Backpressure);
         backend.QueueInbound(bridge.MessageTypeId, 1, [1]);
         session.Tick();
         Assert.Empty(bridge.Inbound);
@@ -67,7 +67,7 @@ public sealed partial class NetworkingIntegrationTests
         backend.QueueConnected(9);
         session.Tick();
 
-        bridge.QueueInboundStatus(NetError.Backpressure);
+        bridge.QueueInboundStatus(NetStatusCode.Backpressure);
         backend.QueueInbound(bridge.MessageTypeId, 9, [1]);
         session.Tick();
         backend.FailNextDisconnect = true;
@@ -84,13 +84,13 @@ public sealed partial class NetworkingIntegrationTests
     public void ReplicationBridge_DisposeAbandonsLocalRoleWhenWorldIsUnavailable()
     {
         var backend = new ReplicationFakeBackend();
-        var bridge = new FakeReplicationBridge { OfflineTransitionStatus = (uint)NetError.WorldUnavailable };
+        var bridge = new FakeReplicationBridge { OfflineTransitionStatus = (uint)NetStatusCode.WorldUnavailable };
         var session = new NetSession(backend, allowsNativeQuic: true, replicationBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
 
-        bridge.QueueInboundStatus(NetError.Backpressure);
+        bridge.QueueInboundStatus(NetStatusCode.Backpressure);
         backend.QueueInbound(bridge.MessageTypeId, 9, [1]);
         session.Tick();
 
@@ -105,18 +105,18 @@ public sealed partial class NetworkingIntegrationTests
     public void ReplicationBridge_StopRetriesOnlyPendingWorldDeactivation()
     {
         var backend = new ReplicationFakeBackend();
-        var bridge = new FakeReplicationBridge { OfflineTransitionStatus = (uint)NetError.WorldUnavailable };
+        var bridge = new FakeReplicationBridge { OfflineTransitionStatus = (uint)NetStatusCode.WorldUnavailable };
         using var session = new NetSession(backend, allowsNativeQuic: true, replicationBridge: bridge);
         session.StartServer(WebSocketServer(7777));
 
         NetException failure = Assert.Throws<NetException>(() => session.Stop());
 
-        Assert.Equal(NetError.WorldUnavailable, failure.Error);
+        Assert.IsType<NetError.Transport>(failure.Error);
         Assert.True(session.IsStopping);
         Assert.Equal(1, backend.StopCalls);
         Assert.Throws<InvalidOperationException>(() => session.StartServer(WebSocketServer(7778)));
 
-        bridge.OfflineTransitionStatus = (uint)NetError.None;
+        bridge.OfflineTransitionStatus = (uint)NetStatusCode.Ok;
         session.Stop();
 
         Assert.False(session.IsStopping);
@@ -137,7 +137,7 @@ public sealed partial class NetworkingIntegrationTests
 
         NetException failure = Assert.Throws<NetException>(() => session.Stop());
 
-        Assert.Equal(NetError.WorldUnavailable, failure.Error);
+        Assert.IsType<NetError.Transport>(failure.Error);
         Assert.True(session.IsStopping);
         Assert.Equal([9UL], backend.DisconnectCalls);
         Assert.Equal(0, backend.StopCalls);
@@ -160,7 +160,7 @@ public sealed partial class NetworkingIntegrationTests
         backend.QueueConnected(9);
         session.Tick();
 
-        bridge.QueueInboundStatus(NetError.NotConnected);
+        bridge.QueueInboundStatus(NetStatusCode.NotConnected);
         backend.QueueInbound(bridge.MessageTypeId, 8, [1]);
         backend.QueueInbound(bridge.MessageTypeId, 9, [2]);
         session.Tick();
@@ -325,6 +325,19 @@ public sealed partial class NetworkingIntegrationTests
         });
     }
 
+    [Fact]
+    public void AClientStartReturnsItsConnectionWhichCannotSendBeforeTheServerAnswers()
+    {
+        using var session = new NetSession(new StopFailsOnceBackend(eventKind: 1));
+
+        ConnectionId server = session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+
+        Assert.Equal(new ConnectionId(1), server);
+        NetException refused = Assert.Throws<NetException>(() => session.Send(new Ping { Seq = 1 }, SendTarget.Server));
+        Assert.Equal(new NetError.NotConnected(), refused.Error);
+        Assert.Throws<NetException>(session.Stop);
+    }
+
     [Theory]
     [InlineData((byte)1)]
     [InlineData((byte)2)]
@@ -363,7 +376,7 @@ public sealed partial class NetworkingIntegrationTests
         int unusedPort = PickFreePort();
         using NetSession session = NetSession.Create();
         bool sawError = false;
-        session.ConnectionError += (_, error) => sawError = error == NetError.Transport;
+        session.ConnectionError += (_, error) => sawError = error is NetError.Transport;
 
         session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)unusedPort)));
 

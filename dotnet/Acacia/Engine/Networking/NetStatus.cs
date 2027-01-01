@@ -15,14 +15,17 @@ internal static class NetStatus
     /// non-zero status. The thread-local error buffer is drained and
     /// attached to the exception's message.
     /// </summary>
-    public static void ThrowIfError(uint status, string context)
+    /// <param name="status">The status the native call returned.</param>
+    /// <param name="context">The name of the call, which starts the message.</param>
+    /// <param name="payloadSize">The byte count of the payload the call was given, if it took one.</param>
+    public static void ThrowIfError(uint status, string context, int payloadSize = 0)
     {
         if (status == 0)
             return;
         string detail = TakeLastError() ?? "(no detail)";
         throw new NetException(
             $"{context} failed: status={status} {DescribeStatus(status)} ({detail})",
-            (NetError)status
+            NetError.FromStatus(status, detail, payloadSize)
         );
     }
 

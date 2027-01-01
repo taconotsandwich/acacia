@@ -213,7 +213,7 @@ namespace Game
             MethodInfo encode = codec.GetMethod("Encode")!;
             MethodInfo decode = codec.GetMethod("Decode")!;
             MethodInfo chain = codec.GetMethod("Chain")!;
-            const int cap = PostcardReader.MaxRecursionDepth;
+            int cap = PostcardReader.MaxRecursionDepth;
 
             static void AssertRejected(Action action)
             {
@@ -280,7 +280,7 @@ namespace Game
             MethodInfo decode = codec.GetMethod("Decode")!;
             object Branches(int count) => codec.GetMethod("Branches")!.Invoke(null, new object[] { count })!;
             // 32 branches and the 31 leaves between them fill 63 of the 64 levels.
-            const int deepest = (PostcardReader.MaxRecursionDepth + 1) / 2;
+            int deepest = (PostcardReader.MaxRecursionDepth + 1) / 2;
 
             static void AssertRejected(Action action)
             {

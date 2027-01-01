@@ -123,7 +123,7 @@ public sealed class NetworkPlayExitTests
         {
             StopCalls++;
             if (StopCalls == 1)
-                throw new NetException("injected quiesce failure", NetError.Transport);
+                throw NetException.Transport("injected quiesce failure");
         }
 
         public void RegisterSend(ulong typeId, ChannelKind channel) { }

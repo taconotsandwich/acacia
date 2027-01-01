@@ -1,4 +1,6 @@
 use super::*;
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
 mod entity;
 mod interpolation;
 mod orders;
@@ -121,9 +123,17 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         );
     }
     let address = ([127, 0, 0, 1], 7301).into();
-    server.world.resource::<NetSession>().start_server(address).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, address, None)
+        .unwrap();
     server.update();
-    client.world.resource::<NetSession>().start_client(address).unwrap();
+    client
+        .world
+        .resource::<NetSession>()
+        .start_client_at(address, None)
+        .unwrap();
     pump(&mut server, &mut client, &registry);
     let peer = server.world.resource::<NetSession>().connections()[0];
     let upstream = client.world.resource::<NetSession>().connections()[0];
@@ -216,9 +226,17 @@ fn verify_compiled_client_prediction(
     state.set_fixed_elapsed_secs(5.0);
     server.world.insert_resource(time);
     let address = ([127, 0, 0, 1], 7302).into();
-    server.world.resource::<NetSession>().start_server(address).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, address, None)
+        .unwrap();
     server.update();
-    client.world.resource::<NetSession>().start_client(address).unwrap();
+    client
+        .world
+        .resource::<NetSession>()
+        .start_client_at(address, None)
+        .unwrap();
     for _ in 0..24 {
         server.update();
         client.update();

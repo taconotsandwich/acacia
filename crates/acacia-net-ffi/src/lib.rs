@@ -185,14 +185,14 @@ acacia_scripting_core::domain_ffi_exports! {
 // ---------------------------------------------------------------------------
 
 /// FFI-safe `ConnectionId`. `#[repr(transparent)]` over `u64` so the
-/// layout matches `core::net::ConnectionId` exactly.
+/// layout is the number that names a connection in the C ABI.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FfiConnectionId(pub u64);
 
 impl From<ConnectionId> for FfiConnectionId {
     fn from(c: ConnectionId) -> Self {
-        Self(c.0)
+        Self(acacia_net::engine::connection_id_raw(c))
     }
 }
 
@@ -255,7 +255,9 @@ impl From<ChannelKind> for FfiChannelKind {
         match c {
             ChannelKind::ReliableOrdered => Self::ReliableOrdered,
             ChannelKind::ReliableUnordered => Self::ReliableUnordered,
-            ChannelKind::Unreliable => Self::Unreliable,
+            // A channel kind this ABI has no number for cannot promise a managed
+            // caller more than an unreliable channel does.
+            _ => Self::Unreliable,
         }
     }
 }
@@ -294,10 +296,10 @@ pub enum FfiSessionRole {
 impl From<SessionRole> for FfiSessionRole {
     fn from(role: SessionRole) -> Self {
         match role {
-            SessionRole::Offline => Self::Offline,
             SessionRole::Client => Self::Client,
             SessionRole::Server => Self::Server,
             SessionRole::Host => Self::Host,
+            _ => Self::Offline,
         }
     }
 }
@@ -407,6 +409,7 @@ impl From<NetStats> for FfiNetStats {
             typed_decode_errors,
             tap_messages_dropped,
             tap_bytes_dropped,
+            ..
         } = stats;
         Self {
             connect_commands,

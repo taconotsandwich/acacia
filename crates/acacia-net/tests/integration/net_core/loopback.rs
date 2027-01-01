@@ -1,5 +1,8 @@
 use super::support::*;
 use super::{ConflictMsg, Numbered, SnapMsg, UnknownMsg};
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
+use acacia_net::engine::connection_id;
 use acacia_net::engine::{NetMessageEngine, send_raw};
 
 // ---------------------------------------------------------------------------
@@ -23,7 +26,7 @@ fn loopback_reliable_ordered_in_order_1000() {
     server
         .world
         .resource::<NetSession>()
-        .start_server(addr(1))
+        .start_authority_at(SessionRole::Server, addr(1), None)
         .expect("start server");
 
     // Build client.
@@ -98,7 +101,7 @@ fn net_stats_count_send_receive_and_routing() {
     server
         .world
         .resource::<NetSession>()
-        .start_server(addr(41))
+        .start_authority_at(SessionRole::Server, addr(41), None)
         .expect("start server");
 
     let mut client = App::new();
@@ -174,7 +177,7 @@ fn net_stats_count_fault_dropped_send_as_sent_not_received() {
     server
         .world
         .resource::<NetSession>()
-        .start_server(addr(43))
+        .start_authority_at(SessionRole::Server, addr(43), None)
         .expect("start server");
 
     let mut client = App::new();
@@ -244,7 +247,7 @@ fn backpressure_returned_when_queue_full() {
 
     // Don't pump the driver; the bounded queue is 4096. Send 5000 times.
     let tx = tx_handle.get();
-    let fake_conn = acacia_net::ConnectionId(1);
+    let fake_conn = connection_id(1);
 
     let mut backpressure_count = 0usize;
     let mut success_count = 0usize;
@@ -286,7 +289,7 @@ fn unknown_type_id_does_not_panic_or_disconnect() {
     server
         .world
         .resource::<NetSession>()
-        .start_server(addr(101))
+        .start_authority_at(SessionRole::Server, addr(101), None)
         .expect("start server");
 
     // Client sends UnknownMsg using a fresh sender. We open it via the NetSession
@@ -342,7 +345,11 @@ fn a_malformed_typed_message_is_counted_and_its_sender_stays_connected() {
     };
     let (mut server, _reply) = peer(plugin(103), LaunchValues::default());
     let (mut client, send) = peer(plugin(104), LaunchValues::default());
-    server.world.resource::<NetSession>().start_server(addr(103)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(103), None)
+        .unwrap();
     client.world.resource::<NetSession>().connect(addr(103)).unwrap();
     let conn = drive(&mut server, &mut client, |_, client| {
         client.world.resource::<NetSession>().connections().first().copied()
@@ -415,7 +422,11 @@ fn late_open_receiver_delivers_messages_without_an_ecs_inbox_resource() {
         );
         app.run_once();
     }
-    server.world.resource::<NetSession>().start_server(addr(211)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(211), None)
+        .unwrap();
     client.world.resource::<NetSession>().connect(addr(211)).unwrap();
     for _ in 0..50 {
         server.update();
@@ -483,7 +494,7 @@ fn cancel_connect_supersedes_pending_dials() {
     server
         .world
         .resource::<NetSession>()
-        .start_server(addr(300))
+        .start_authority_at(SessionRole::Server, addr(300), None)
         .expect("start server");
     server.run_once();
 

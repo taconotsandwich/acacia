@@ -25,7 +25,7 @@ public static partial class Network
     public static void StartServer(NetworkServerOptions options) => SessionManager.Default.StartServer(options);
 
     /// <summary>Connect to a server using an explicit transport endpoint.</summary>
-    public static void StartClient(NetworkClientOptions options) => SessionManager.Default.StartClient(options);
+    public static ConnectionId StartClient(NetworkClientOptions options) => SessionManager.Default.StartClient(options);
 
     /// <summary>Start as host using an explicit server transport.</summary>
     public static void StartHost(NetworkServerOptions options) => SessionManager.Default.StartHost(options);

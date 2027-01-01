@@ -1,3 +1,4 @@
+use acacia_net::engine::connection_id;
 #[cfg(not(target_arch = "wasm32"))]
 use std::hint::black_box;
 
@@ -8,8 +9,6 @@ use acacia_net::authority::{
     Health, NetworkOwner, ValidationBaseline, ValidationStats, ValidatorRegistry, Velocity,
     register_default_validators, run_validation_once,
 };
-#[cfg(not(target_arch = "wasm32"))]
-use acacia_net::core::net::ConnectionId;
 #[cfg(not(target_arch = "wasm32"))]
 use criterion::{Criterion, criterion_main};
 #[cfg(not(target_arch = "wasm32"))]
@@ -40,7 +39,7 @@ fn owned_world(sample_seed: u64) -> World {
         let entity = world.spawn();
         world.add_component(
             entity,
-            NetworkOwner(ConnectionId(sample_seed.wrapping_add(index as u64) % CONNECTION_COUNT)),
+            NetworkOwner(connection_id(sample_seed.wrapping_add(index as u64) % CONNECTION_COUNT)),
         );
         world.add_component(entity, Velocity::new(Vec3::new(1.0, 0.0, 0.0)));
         world.add_component(entity, Health::full(100.0));

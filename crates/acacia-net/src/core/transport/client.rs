@@ -12,6 +12,7 @@ use super::quic::QuicClientTrust;
 /// `endpoint` is a QUIC endpoint: a session started from Rust has no WebSocket
 /// client.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct NetworkClientOptions {
     pub endpoint: NetworkEndpoint,
     pub quic_trust: QuicClientTrust,
@@ -19,6 +20,23 @@ pub struct NetworkClientOptions {
 }
 
 impl NetworkClientOptions {
+    /// Connect to the QUIC server at `endpoint`, which has to present a
+    /// certificate `quic_trust` accepts, with `credentials`.
+    pub fn quic(
+        endpoint: NetworkEndpoint,
+        quic_trust: QuicClientTrust,
+        credentials: NetworkCredentials,
+    ) -> Result<Self, NetError> {
+        if endpoint.transport() != NetworkTransportKind::Quic {
+            return Err(NetError::Transport("the client endpoint must use QUIC".into()));
+        }
+        Ok(Self {
+            endpoint,
+            quic_trust,
+            credentials,
+        })
+    }
+
     /// The first address the endpoint's host resolves to. Resolving a name
     /// blocks on the system resolver.
     pub(crate) fn peer_address(&self) -> Result<SocketAddr, NetError> {

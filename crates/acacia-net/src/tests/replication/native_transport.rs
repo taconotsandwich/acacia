@@ -48,13 +48,13 @@ fn a_client_whose_link_ended_waits_for_its_session_to_hear_of_it() {
     server
         .world
         .resource::<NetSession>()
-        .start_server(address(SERVER))
+        .start_authority_at(SessionRole::Server, address(SERVER), None)
         .unwrap();
     server.update();
     client
         .world
         .resource::<NetSession>()
-        .start_client(address(SERVER))
+        .start_client_at(address(SERVER), None)
         .unwrap();
     for _ in 0..4 {
         server.update();
@@ -114,14 +114,23 @@ type Start = fn(&NetSession) -> Result<(), NetError>;
 #[test]
 fn a_script_has_the_authority_of_a_session_in_the_frame_it_starts() {
     let starts: [(SessionRole, Start); 4] = [
-        (SessionRole::Server, |net| net.start_server(address(SERVER))),
-        (SessionRole::Host, |net| net.start_host(address(SERVER))),
         (SessionRole::Server, |net| {
-            net.start_server_and_wait(address(SERVER), Duration::from_secs(1))
+            net.start_authority_at(SessionRole::Server, address(SERVER), None)
+        }),
+        (SessionRole::Host, |net| {
+            net.start_authority_at(SessionRole::Host, address(SERVER), None)
+        }),
+        (SessionRole::Server, |net| {
+            net.start_authority_at_and_wait(SessionRole::Server, address(SERVER), None, Duration::from_secs(1))
         }),
         (SessionRole::Host, |net| {
             let transport = loopback_transport(LoopbackFabric::new(), address(SERVER));
-            net.start_host_with_and_wait(address(SERVER), transport, Duration::from_secs(1))
+            net.start_authority_at_and_wait(
+                SessionRole::Host,
+                address(SERVER),
+                Some(transport),
+                Duration::from_secs(1),
+            )
         }),
     ];
     for (role, start) in starts {
@@ -155,7 +164,7 @@ fn a_client_has_its_role_but_no_authority_in_the_frame_it_starts() {
 
     app.world
         .resource::<NetSession>()
-        .start_client(address(SERVER))
+        .start_client_at(address(SERVER), None)
         .unwrap();
 
     assert_eq!(bridge_status(&app).0, SessionRole::Client);
@@ -173,7 +182,7 @@ fn a_refused_start_leaves_the_bridge_offline() {
 
     app.world
         .resource::<NetSession>()
-        .start_server_and_wait(address(SERVER), Duration::from_secs(1))
+        .start_authority_at_and_wait(SessionRole::Server, address(SERVER), None, Duration::from_secs(1))
         .expect_err("no transport is configured");
 
     assert_eq!(before.0, SessionRole::Offline);
@@ -185,7 +194,7 @@ fn a_session_started_again_in_one_frame_drops_what_the_last_one_left() {
     let mut app = side(&LoopbackFabric::new(), SERVER);
     app.world
         .resource::<NetSession>()
-        .start_server(address(SERVER))
+        .start_authority_at(SessionRole::Server, address(SERVER), None)
         .unwrap();
     app.update();
     let first = bridge_status(&app);
@@ -199,7 +208,8 @@ fn a_session_started_again_in_one_frame_drops_what_the_last_one_left() {
 
     let net = app.world.resource::<NetSession>();
     net.stop_and_wait(Duration::from_secs(1)).unwrap();
-    net.start_host(address(SERVER)).unwrap();
+    net.start_authority_at(SessionRole::Host, address(SERVER), None)
+        .unwrap();
     drop(net);
 
     assert_eq!(bridge_status(&app), (SessionRole::Host, first.1 + 1));
@@ -218,7 +228,7 @@ fn a_session_does_not_take_a_bridge_that_something_else_drives() {
 
     app.world
         .resource::<NetSession>()
-        .start_server(address(SERVER))
+        .start_authority_at(SessionRole::Server, address(SERVER), None)
         .unwrap();
     assert_eq!(bridge_status(&app), driven);
 

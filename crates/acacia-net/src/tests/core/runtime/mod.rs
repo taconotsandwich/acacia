@@ -1,13 +1,15 @@
 use super::*;
 use crate::core::error::DisconnectReason;
 use crate::core::net_serializable::{NetReader, NetWriter};
-use crate::core::wire::NetWire;
+use crate::core::wire::{NetWire, SealedNetWire};
 use crate::engine::NetMessageEngine;
 use std::sync::atomic::AtomicUsize;
 
 static DECODE_CALLS: AtomicUsize = AtomicUsize::new(0);
 
 struct DecodeProbe(u8);
+
+impl SealedNetWire for DecodeProbe {}
 
 impl NetWire for DecodeProbe {
     fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {

@@ -16,12 +16,16 @@
 // - Matrix4x4: its sixteen f32s row by row, M11 to M44, as [f32; 16].
 
 using System.Buffers.Binary;
+using System.ComponentModel;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Networking;
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine.Networking
+namespace Acacia.Engine.CompilerServices
 {
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    [NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
     public ref partial struct PostcardWriter
     {
         private const int UuidBytes = 16;

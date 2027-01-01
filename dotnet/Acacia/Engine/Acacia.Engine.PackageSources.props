@@ -1515,8 +1515,9 @@
     <Compile Include="Networking/NetworkServerOptions.cs" />
     <Compile Include="Networking/NetworkTransportKind.cs" />
     <Compile Include="Networking/SendTarget.cs" />
-    <Compile Include="Networking/PostcardReader.cs" />
-    <Compile Include="Networking/PostcardWriter.cs" />
+    <Compile Include="CompilerServices/PostcardReader.cs" />
+    <Compile Include="CompilerServices/PostcardWriter.cs" />
+    <Compile Include="CompilerServices/NetCodec.cs" />
     <Compile Include="Networking/INetSerializable.cs" />
     <Compile Include="Networking/NetReader.cs" />
     <Compile Include="Networking/NetWriter.cs" />
@@ -1547,11 +1548,13 @@
     <Compile Include="CompilerServices/DecodeDelegate.cs" />
     <Compile Include="CompilerServices/EncodeDelegate.cs" />
     <Compile Include="CompilerServices/NetTypeRegistry.cs" />
+    <Compile Include="CompilerServices/ScriptRpcContext.cs" />
     <Compile Include="CompilerServices/ScriptRpcSender.cs" />
     <Compile Include="Networking/NetException.cs" />
     <Compile Include="Networking/NetworkLaunch.cs" />
     <Compile Include="Networking/NetPump.cs" />
     <Compile Include="Networking/NetStatus.cs" />
+    <Compile Include="Networking/NetStatusCode.cs" />
     <Compile Include="Networking/ReplicationBridgeRole.cs" />
     <Compile Include="Networking/IReplicationBridge.cs" />
     <Compile Include="Networking/NativeReplicationBridge.cs" />

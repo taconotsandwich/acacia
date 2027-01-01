@@ -5,7 +5,8 @@ pub use crate::core::message::{MessageTypeId, NetMessage};
 pub use crate::core::net::ConnectionId;
 pub use crate::core::net_serializable::{NetReader, NetSerializable, NetWriter};
 pub use crate::core::wire::{
-    Flags, NetFlags, NetWire, OptionElement, RpcWire, VecElement, WireShape, WireStruct, rpc_signature_id,
+    Flags, NetFlags, NetWire, OptionElement, RpcWire, SealedNetWire, VecElement, WireShape, WireStruct,
+    rpc_signature_id,
 };
 pub use crate::engine::NetMessageEngine;
 

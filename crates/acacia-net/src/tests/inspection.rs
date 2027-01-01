@@ -1,3 +1,4 @@
+use crate::SessionRole;
 use acacia_app::engine::{LaunchKey, LaunchValuesState};
 use acacia_app::{App, LaunchValues};
 use acacia_inspection::{InspectionRegistry, InspectionRequest, InspectionUnavailable, PlaySessionId};
@@ -66,10 +67,15 @@ fn registered_net_provider_snapshots_session_and_validation_stats() {
 #[test]
 fn inspection_preserves_each_transport_kind() {
     for (kind, snapshot) in [
-        (NetworkTransportKind::Quic, NetTransportKindSnapshot::Quic),
-        (NetworkTransportKind::WebSocket, NetTransportKindSnapshot::WebSocket),
+        (NetworkTransportKind::Quic, Some(NetTransportKindSnapshot::Quic)),
+        (
+            NetworkTransportKind::WebSocket,
+            Some(NetTransportKindSnapshot::WebSocket),
+        ),
+        (NetworkTransportKind::Unspecified, None),
+        (NetworkTransportKind::MultipleListeners, None),
     ] {
-        assert_eq!(NetTransportKindSnapshot::from(kind), snapshot);
+        assert_eq!(NetTransportKindSnapshot::of(kind), snapshot);
     }
 }
 
@@ -129,7 +135,9 @@ fn session(app: &App) -> impl std::ops::Deref<Target = NetSession> + '_ {
 /// An app whose server starts with the next update.
 fn starting_server(launch: &[(&str, &str)]) -> App {
     let app = app(&LoopbackFabric::new(), SERVER, launch);
-    session(&app).start_server(SERVER.parse().unwrap()).unwrap();
+    session(&app)
+        .start_authority_at(SessionRole::Server, SERVER.parse().unwrap(), None)
+        .unwrap();
     app
 }
 
@@ -291,7 +299,9 @@ fn a_command_needs_a_running_session() {
     app.update();
     assert_eq!(command(&mut app, change), Err(NOT_RUNNING.to_owned()), "before a start");
 
-    session(&app).start_server(SERVER.parse().unwrap()).unwrap();
+    session(&app)
+        .start_authority_at(SessionRole::Server, SERVER.parse().unwrap(), None)
+        .unwrap();
     app.update();
     assert_eq!(
         command(&mut app, change).unwrap().link_conditions,
@@ -343,7 +353,9 @@ fn a_session_that_starts_again_reads_its_launch_values() {
     session(&app).stop().unwrap();
     app.update();
 
-    session(&app).start_server(SERVER.parse().unwrap()).unwrap();
+    session(&app)
+        .start_authority_at(SessionRole::Server, SERVER.parse().unwrap(), None)
+        .unwrap();
     app.update();
 
     let record = capture(&app);
@@ -373,10 +385,14 @@ type Start = (NetSessionRoleSnapshot, fn(&NetSession));
 fn a_server_and_a_host_record_both_of_their_clients_and_a_client_its_server() {
     let starts: [Start; 2] = [
         (NetSessionRoleSnapshot::Server, |session| {
-            session.start_server(SERVER.parse().unwrap()).unwrap();
+            session
+                .start_authority_at(SessionRole::Server, SERVER.parse().unwrap(), None)
+                .unwrap();
         }),
         (NetSessionRoleSnapshot::Host, |session| {
-            session.start_host(SERVER.parse().unwrap()).unwrap();
+            session
+                .start_authority_at(SessionRole::Host, SERVER.parse().unwrap(), None)
+                .unwrap();
         }),
     ];
     for (role, start) in starts {
@@ -385,7 +401,7 @@ fn a_server_and_a_host_record_both_of_their_clients_and_a_client_its_server() {
         start(&session(&apps[0]));
         apps[0].update();
         for client in &apps[1..] {
-            session(client).start_client(SERVER.parse().unwrap()).unwrap();
+            session(client).start_client_at(SERVER.parse().unwrap(), None).unwrap();
         }
         assert_eq!(capture(&apps[1]).connections, [], "the client only dials");
         connect(&mut apps, &[2, 1, 1]);

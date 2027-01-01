@@ -35,12 +35,7 @@ fn a_launch_listener_is_local_until_the_game_sets_its_security() {
 
 #[test]
 fn the_security_replaces_the_one_a_listener_was_made_with() {
-    let listener = NetworkListener::websocket(
-        "0.0.0.0:0".parse().unwrap(),
-        "/",
-        WebSocketServerSecurity::behind_tls_proxy(),
-    )
-    .unwrap();
+    let listener = NetworkListener::websocket("0.0.0.0", 0, "/", WebSocketServerSecurity::behind_tls_proxy()).unwrap();
     let options = NetworkServerOptions::new(vec![listener], authenticator())
         .unwrap()
         .with_websocket_security(WebSocketServerSecurity::local_development());

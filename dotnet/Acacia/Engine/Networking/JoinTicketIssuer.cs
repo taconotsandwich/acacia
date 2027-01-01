@@ -11,33 +11,22 @@ public sealed class JoinTicketIssuer : IDisposable
     private readonly byte[] _audienceBytes;
     private JoinTicketKeySnapshot? _key;
 
-    private JoinTicketIssuer(
-        JoinTicketKeySnapshot key,
-        string audience,
-        byte[] audienceBytes,
-        TimeProvider timeProvider
-    )
-    {
-        _key = key;
-        _audience = audience;
-        _audienceBytes = audienceBytes;
-        _timeProvider = timeProvider;
-    }
+    /// <summary>Issue tickets for <paramref name="audience"/>, signed with a copy of <paramref name="key"/>.</summary>
+    public JoinTicketIssuer(JoinTicketSigningKey key, string audience)
+        : this(key, audience, TimeProvider.System) { }
 
-    public static JoinTicketIssuer Create(JoinTicketSigningKey key, string audience)
-    {
-        ArgumentNullException.ThrowIfNull(key);
-        byte[] audienceBytes = JoinTicketWire.EncodeAudience(audience, nameof(audience));
-        return new JoinTicketIssuer(key.CreateSnapshot(), audience.Trim(), audienceBytes, TimeProvider.System);
-    }
-
-    internal static JoinTicketIssuer Create(JoinTicketSigningKey key, string audience, TimeProvider timeProvider)
+    internal JoinTicketIssuer(JoinTicketSigningKey key, string audience, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(timeProvider);
-        byte[] audienceBytes = JoinTicketWire.EncodeAudience(audience, nameof(audience));
-        return new JoinTicketIssuer(key.CreateSnapshot(), audience.Trim(), audienceBytes, timeProvider);
+        _audienceBytes = JoinTicketWire.EncodeAudience(audience, nameof(audience));
+        _audience = audience.Trim();
+        _key = key.CreateSnapshot();
+        _timeProvider = timeProvider;
     }
+
+    /// <summary>The audience of every ticket, without the white space around it.</summary>
+    public string Audience => _audience;
 
     public IssuedJoinTicket Issue(Guid subject, TimeSpan lifetime, ReadOnlySpan<byte> claims = default)
     {
@@ -68,18 +57,8 @@ public sealed class JoinTicketIssuer : IDisposable
         }
     }
 
+    /// <summary>Erases the key. One that is never disposed is erased by its own finalizer.</summary>
     public void Dispose()
-    {
-        DisposeCore();
-        GC.SuppressFinalize(this);
-    }
-
-    ~JoinTicketIssuer()
-    {
-        DisposeCore();
-    }
-
-    private void DisposeCore()
     {
         lock (_gate)
         {

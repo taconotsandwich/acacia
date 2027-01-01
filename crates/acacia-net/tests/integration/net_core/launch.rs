@@ -32,7 +32,7 @@ fn authenticator() -> JoinTicketAuthenticator {
 /// A new join ticket, because the server redeems each one once.
 fn ticket() -> IssuedJoinTicket {
     JoinTicketIssuer::new(signing_key(), AUDIENCE)
-        .and_then(|issuer| issuer.issue([1; 16], Duration::from_secs(60), &[]))
+        .and_then(|issuer| issuer.issue(uuid::Uuid::from_bytes([1; 16]), Duration::from_secs(60), &[]))
         .expect("a join ticket")
 }
 
@@ -47,9 +47,7 @@ fn options(listen: &str) -> NetworkServerOptions {
 /// Start a server on `listen`, and return what it bound.
 fn listen(app: &App, listen: &str) -> Vec<NetworkEndpoint> {
     let session = app.world.resource::<NetSession>();
-    session
-        .start_server_with_options(options(listen), START_TIMEOUT)
-        .expect("the server starts");
+    session.start_server(options(listen)).expect("the server starts");
     session.bound_endpoints()
 }
 
@@ -68,10 +66,7 @@ fn app() -> App {
 }
 
 fn start(options: NetworkServerOptions) -> Result<(), NetError> {
-    app()
-        .world
-        .resource::<NetSession>()
-        .start_server_with_options(options, START_TIMEOUT)
+    app().world.resource::<NetSession>().start_server(options)
 }
 
 #[test]

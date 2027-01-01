@@ -110,7 +110,7 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.Struct:
                     return $"{CodecClass}.Write_{type.Struct!.Name}(ref {writer}, {lhs});";
                 case NetFieldKind.NetSerializable:
-                    return $"global::Acacia.Engine.Networking.NetWriter.Write(ref {writer}, {lhs});";
+                    return $"global::Acacia.Engine.CompilerServices.NetCodec.Write(ref {writer}, {lhs});";
                 case NetFieldKind.InputFrame:
                     return $"{lhs}.WriteRpc(ref {writer});";
                 default:
@@ -236,7 +236,7 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.Struct:
                     return $"{lhs} = {CodecClass}.Read_{type.Struct!.Name}(ref {reader});";
                 case NetFieldKind.NetSerializable:
-                    return $"{lhs} = global::Acacia.Engine.Networking.NetReader.Read<{type.CodeType}>(ref {reader});";
+                    return $"{lhs} = global::Acacia.Engine.CompilerServices.NetCodec.Read<{type.CodeType}>(ref {reader});";
                 case NetFieldKind.InputFrame:
                     return $"{lhs} = {type.CodeType}.ReadRpc(ref {reader});";
                 default:

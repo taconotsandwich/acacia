@@ -5,6 +5,7 @@ use acacia_app::App;
 use acacia_core::Entity;
 use acacia_net::authority::NetworkOwner;
 use acacia_net::core::net::{ConnectionId, SessionRole};
+use acacia_net::engine::connection_id;
 use acacia_net::replication::{NetworkEntityRegistry, ReplicationBridgeSession, ReplicationPlugin, ReplicationStatus};
 use acacia_net::rpc::{ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod};
 use acacia_script_fields::GCHandle;
@@ -16,7 +17,7 @@ use acacia_scripting_core::{
 };
 
 /// The connection each side knows the other by.
-pub(crate) const PEER: ConnectionId = ConnectionId(7);
+pub(crate) const PEER: ConnectionId = connection_id(7);
 
 /// The script type both sides register.
 pub(crate) const SCRIPT_TYPE: u64 = 2;

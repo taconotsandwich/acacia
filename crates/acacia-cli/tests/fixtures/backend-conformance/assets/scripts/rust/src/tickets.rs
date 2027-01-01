@@ -1,10 +1,7 @@
 use std::time::Duration;
 
 use acacia::networking::{JoinTicketIssuer, JoinTicketSigningKey};
-use base64::{
-    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
-    Engine,
-};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 
 use super::http::Response;
@@ -36,15 +33,11 @@ impl Tickets {
         let subject = uuid::Uuid::new_v4();
         let ticket = self
             .issuer
-            .issue(
-                subject.into_bytes(),
-                Duration::from_secs(90),
-                &nonce.to_le_bytes(),
-            )
+            .issue(subject, Duration::from_secs(90), &nonce.to_le_bytes())
             .expect("bounded fixture ticket");
         Response::json(
             json!({
-                "Ticket": URL_SAFE_NO_PAD.encode(ticket.as_bytes()),
+                "Ticket": ticket.export_base64_url(),
                 "Subject": subject.to_string(),
                 "Audience": AUDIENCE,
                 "PinnedCertificate": self.certificate,
@@ -78,6 +71,7 @@ pub fn with_cors(mut response: Response, origin: Option<&str>, allowed: &str) ->
 mod tests {
     use super::*;
     use acacia::networking::{JoinTicketAuthenticator, JoinTicketValidationOptions};
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
     #[test]
     fn http_ticket_preserves_full_width_claims_and_authenticates_once() {
@@ -91,17 +85,11 @@ mod tests {
             .unwrap();
         assert_eq!(body["PinnedCertificate"], "AQID");
         assert_eq!(body["Audience"], AUDIENCE);
-        let auth = JoinTicketAuthenticator::new(
-            key,
-            JoinTicketValidationOptions::new(AUDIENCE.as_bytes().to_vec()),
-        )
-        .unwrap();
+        let auth =
+            JoinTicketAuthenticator::new(key, JoinTicketValidationOptions::new(AUDIENCE)).unwrap();
         let identity = auth.try_validate(&token).unwrap();
         assert_eq!(identity.claims, u64::MAX.to_le_bytes());
-        assert_eq!(
-            uuid::Uuid::from_bytes(identity.subject).to_string(),
-            body["Subject"]
-        );
+        assert_eq!(identity.subject.to_string(), body["Subject"]);
         assert!(auth.try_validate(&token).is_err());
         assert_eq!(
             service.issue(br#"{"ClientNonce":-1}"#).status,

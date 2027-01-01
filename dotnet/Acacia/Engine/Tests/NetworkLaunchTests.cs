@@ -24,8 +24,8 @@ public sealed class NetworkLaunchTests : IDisposable
 
     public NetworkLaunchTests()
     {
-        _issuer = JoinTicketIssuer.Create(_key, Audience);
-        _authenticator = JoinTicketAuthenticator.Create(_key, new JoinTicketValidationOptions { Audience = Audience });
+        _issuer = new JoinTicketIssuer(_key, Audience);
+        _authenticator = new JoinTicketAuthenticator(_key, new JoinTicketValidationOptions { Audience = Audience });
         _ = global::Acacia.Engine.Generated.NetworkRegistration.Messages;
     }
 
@@ -307,7 +307,7 @@ public sealed class NetworkLaunchTests : IDisposable
 
         using var server = new NativeNetworkHarness();
         NetException error = Assert.Throws<NetException>(() => server.StartServer(options));
-        Assert.Equal(NetError.Transport, error.Error);
+        Assert.IsType<NetError.Transport>(error.Error);
         Assert.Contains("`net.quic.identity`", error.Message);
         Assert.Contains("`NetworkServerOptions.WithQuicIdentity`", error.Message);
         Assert.False(server.IsServer);
@@ -627,7 +627,7 @@ public sealed class NetworkLaunchTests : IDisposable
     private static void AssertRefused(string message, Func<object> read)
     {
         NetException error = Assert.Throws<NetException>(read);
-        Assert.Equal(NetError.Transport, error.Error);
+        Assert.IsType<NetError.Transport>(error.Error);
         Assert.Contains(message, error.Message);
         Assert.Null(error.InnerException);
         Assert.DoesNotContain(Secret, error.ToString());

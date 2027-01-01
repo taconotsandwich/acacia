@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;

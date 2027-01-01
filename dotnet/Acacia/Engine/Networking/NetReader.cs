@@ -4,6 +4,7 @@
 // NetWriter and NetReader expose the postcard primitives those methods need;
 // the generated code reaches them through Write and Read below.
 
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Networking;
@@ -13,18 +14,10 @@ public ref struct NetReader
 {
     private PostcardReader _reader;
 
-    private NetReader(PostcardReader reader) => _reader = reader;
+    internal NetReader(PostcardReader reader) => _reader = reader;
 
-    /// <summary>Reads a value with its own codec. Generated code calls this.</summary>
-    public static T Read<T>(ref PostcardReader reader)
-        where T : struct, INetSerializable
-    {
-        var net = new NetReader(reader);
-        T value = default;
-        value.Read(ref net);
-        reader = net._reader;
-        return value;
-    }
+    /// <summary>The postcard codec behind this one, at its place in the payload.</summary>
+    internal readonly PostcardReader Postcard => _reader;
 
     /// <summary>The bytes left to read, which bound how many elements a sequence can hold.</summary>
     public int Remaining => _reader.Remaining;

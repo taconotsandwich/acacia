@@ -32,7 +32,8 @@ Package: `acacia-networking`. Zone: runtime.
 ## Key types
 
 - `net_status`: codes for networking errors; argument errors use the
-  engine `StatusCode`.
+  engine `StatusCode`. The error buffer holds the error's own data, such
+  as a transport's message, which C# puts in its typed `NetError`.
 - `ManagedValidatorLease`: the `AuthHandler` a server start hands to the
   transport. It owns the right to call the C# validator.
 - `StandaloneSession`: a private `App` with `NetPlugin`, installed as its

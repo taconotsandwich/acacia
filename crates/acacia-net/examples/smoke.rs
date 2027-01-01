@@ -5,6 +5,8 @@
 //! channel, the server replies with one `Pong` per `Ping`. The process
 //! exits 0 when 10 round-trips have completed.
 
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -61,7 +63,7 @@ fn server_app(addr: SocketAddr, identity: NetworkServerIdentity) -> App {
 
     app.world
         .resource::<acacia_net::NetSession>()
-        .start_server(addr)
+        .start_authority_at(SessionRole::Server, addr, None)
         .expect("server start");
     // Tickle the schedule to install it.
     app.run_once();
@@ -85,7 +87,7 @@ fn client_app(server: SocketAddr, trust: QuicClientTrust) -> (App, acacia_net::S
 
     let _conn = {
         let session = app.world.resource::<acacia_net::NetSession>();
-        session.start_client(server).expect("client start")
+        session.start_client_at(server, None).expect("client start")
     };
 
     (app, ping_tx)

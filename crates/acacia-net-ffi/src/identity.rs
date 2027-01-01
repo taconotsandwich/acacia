@@ -1,6 +1,6 @@
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_net::core::net::ConnectionId;
 use acacia_net::engine;
+use acacia_net::engine::{connection_id, connection_id_raw};
 use acacia_net::replication::{
     NetworkEntityId, NetworkIdentityError, disconnect_network_peer, network_entity, network_identity, set_network_owner,
 };
@@ -25,7 +25,7 @@ pub struct FfiNetworkIdentity {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_peer_ready(peer: u64) -> u8 {
     acacia_ffi_abi::guard(|| {
-        read_world(|world| u8::from(engine::replication_peer_ready(world, ConnectionId(peer)))).unwrap_or(0)
+        read_world(|world| u8::from(engine::replication_peer_ready(world, connection_id(peer)))).unwrap_or(0)
     })
 }
 
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_net_entity_identity(entity: FfiEntity, out_identity: Ou
                     network_identity(world, entity).map_or(FfiNetworkIdentity::default(), |identity| {
                         FfiNetworkIdentity {
                             network_id: identity.network_id,
-                            owner: identity.owner.map_or(0, |owner| owner.0),
+                            owner: identity.owner.map_or(0, connection_id_raw),
                         }
                     }),
                 )
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_net_entity_set_owner(entity: FfiEntity, owner: u64) -> 
     acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
-            let owner = (owner != 0).then_some(ConnectionId(owner));
+            let owner = (owner != 0).then_some(connection_id(owner));
             let result = if is_deferred() {
                 read_world(|world| engine::defer_network_owner(world, entity.into(), owner))
             } else {
@@ -121,7 +121,7 @@ pub extern "C" fn acacia_net_peer_disconnect(peer: u64) -> u32 {
             if peer == 0 {
                 return status_invalid("peer connection id is zero");
             }
-            let peer = ConnectionId(peer);
+            let peer = connection_id(peer);
             let result = if is_deferred() {
                 read_world(|world| engine::defer_network_peer_disconnect(world, peer))
             } else {

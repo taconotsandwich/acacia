@@ -1,6 +1,9 @@
 use super::*;
 use acacia_ffi_abi::Out;
+use acacia_net::SessionRole;
 use acacia_net::engine::NetMessageEngine;
+use acacia_net::engine::NetSessionEngine as _;
+use acacia_net::engine::connection_id_raw;
 
 #[test]
 fn message_type_id_round_trips_through_ffi() {
@@ -139,7 +142,11 @@ fn connections_snapshot_via_ffi() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2001, &fabric);
     let mut client = boot_app(2002, &fabric);
-    server.world.resource::<NetSession>().start_server(addr(2001)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(2001), None)
+        .unwrap();
 
     let _conn = client
         .world
@@ -174,7 +181,11 @@ fn send_recv_raw_bytes_round_trip() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2201, &fabric);
     let mut client = boot_app(2202, &fabric);
-    server.world.resource::<NetSession>().start_server(addr(2201)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(2201), None)
+        .unwrap();
 
     let type_id = ProbeMsg::type_id().value();
     let channel = ChannelKind::ReliableOrdered as u8;
@@ -222,7 +233,7 @@ fn send_recv_raw_bytes_round_trip() {
 
     // Send via the FFI.
     enter_world(&mut client.world, |_| {
-        let st = call_send_bytes(conn.0, type_id, channel, &payload);
+        let st = call_send_bytes(connection_id_raw(conn), type_id, channel, &payload);
         assert_eq!(st, StatusCode::Ok as u32);
     })
     .expect("no world is bound");
@@ -307,7 +318,11 @@ fn broadcast_bytes_reaches_every_connected_peer() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2211, &fabric);
     let mut clients = [boot_app(2212, &fabric), boot_app(2213, &fabric)];
-    server.world.resource::<NetSession>().start_server(addr(2211)).unwrap();
+    server
+        .world
+        .resource::<NetSession>()
+        .start_authority_at(SessionRole::Server, addr(2211), None)
+        .unwrap();
 
     let type_id = ProbeMsg::type_id().value();
     // The records start out zeroed, so the channel must not be the one numbered zero.
@@ -361,7 +376,7 @@ fn broadcast_bytes_reaches_every_connected_peer() {
             let status = call_inbox_drain(type_id, &mut records, &mut received, &mut count, &mut used);
             assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
             assert_eq!(count, 1, "the peer holds the message once");
-            assert_eq!(records[0].from, server_connection.0);
+            assert_eq!(records[0].from, connection_id_raw(server_connection));
             assert_eq!(records[0].channel, channel);
             assert_eq!(records[0].payload_offset, 0);
             assert_eq!(records[0].payload_len as usize, payload.len());

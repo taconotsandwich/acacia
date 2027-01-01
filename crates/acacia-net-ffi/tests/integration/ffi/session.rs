@@ -1,4 +1,7 @@
 use super::*;
+use acacia_net::SessionRole;
+use acacia_net::engine::NetSessionEngine as _;
+use acacia_net::engine::{connection_id, connection_id_raw};
 
 // ---------------------------------------------------------------------------
 // local_client_id returns 0 on the authority and its server-issued id on a client.
@@ -13,7 +16,7 @@ fn local_client_id_server_returns_zero_sentinel() {
     server
         .world
         .resource::<NetSession>()
-        .listen(addr(2701))
+        .start_authority_at(SessionRole::Server, addr(2701), None)
         .expect("listen");
 
     enter_world(&mut server.world, |_| {
@@ -38,7 +41,7 @@ fn local_client_id_client_returns_authoritative_server_id() {
     server
         .world
         .resource::<NetSession>()
-        .listen(addr(2711))
+        .start_authority_at(SessionRole::Server, addr(2711), None)
         .expect("listen");
 
     // Pre-conn: client has no outbound; FFI should return 0.
@@ -85,7 +88,7 @@ fn local_client_id_client_returns_authoritative_server_id() {
                 .world
                 .resource::<NetSession>()
                 .connections()
-                .contains(&acacia_net::ConnectionId(id_post)),
+                .contains(&connection_id(id_post)),
             "client id must be in the server's connection-id namespace"
         );
     })
@@ -101,7 +104,7 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
     server
         .world
         .resource::<NetSession>()
-        .listen(addr(2721))
+        .start_authority_at(SessionRole::Server, addr(2721), None)
         .expect("listen");
 
     let first_local_link = first
@@ -158,9 +161,9 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
     assert_ne!(first_id, 0);
     assert_ne!(second_id, 0);
     assert_ne!(first_id, second_id);
-    assert!(server_connections.contains(&acacia_net::ConnectionId(first_id)));
-    assert!(server_connections.contains(&acacia_net::ConnectionId(second_id)));
-    assert_ne!(second_id, second_local_link.0);
+    assert!(server_connections.contains(&connection_id(first_id)));
+    assert!(server_connections.contains(&connection_id(second_id)));
+    assert_ne!(second_id, connection_id_raw(second_local_link));
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +179,7 @@ fn start_server(app: &App, listeners: Vec<acacia_net::NetworkListener>) {
     let options = acacia_net::NetworkServerOptions::new(listeners, authenticator).expect("server options");
     app.world
         .resource::<NetSession>()
-        .start_server_with_options(options, Duration::from_secs(10))
+        .start_server(options)
         .expect("the server starts");
 }
 

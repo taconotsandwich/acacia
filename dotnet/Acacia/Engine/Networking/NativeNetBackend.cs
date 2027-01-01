@@ -307,7 +307,7 @@ internal sealed partial class NativeNetBackend : INetBackend
     public void RegisterSend(ulong typeId, ChannelKind channel)
     {
         uint status = NativeMethods.acacia_net_register_send(typeId, (byte)channel);
-        if (status == (uint)NetError.Conflict)
+        if (status == (uint)NetStatusCode.Conflict)
         {
             NetStatus.ConsumeAndIgnoreLastError();
             return;
@@ -334,7 +334,7 @@ internal sealed partial class NativeNetBackend : INetBackend
                     (IntPtr)ptr,
                     payload.Length
                 );
-                NetStatus.ThrowIfError(status, "acacia_net_send_bytes");
+                NetStatus.ThrowIfError(status, "acacia_net_send_bytes", payload.Length);
             }
         }
     }
@@ -351,7 +351,7 @@ internal sealed partial class NativeNetBackend : INetBackend
                     (IntPtr)ptr,
                     payload.Length
                 );
-                NetStatus.ThrowIfError(status, "acacia_net_broadcast_bytes");
+                NetStatus.ThrowIfError(status, "acacia_net_broadcast_bytes", payload.Length);
             }
         }
     }
@@ -446,7 +446,7 @@ internal sealed partial class NativeNetBackend : INetBackend
         {
             FfiAuthenticatedIdentity snapshot = default;
             uint status = NativeMethods.acacia_net_authenticated_identity(client.Raw, (IntPtr)(&snapshot));
-            if (status == (uint)NetError.NotConnected)
+            if (status == (uint)NetStatusCode.NotConnected)
             {
                 NetStatus.ConsumeAndIgnoreLastError();
                 return false;
@@ -567,10 +567,9 @@ internal sealed partial class NativeNetBackend : INetBackend
                 NetworkListener listener = options.Listeners[index];
                 if (listener is { Transport: NetworkTransportKind.Quic, Identity: null })
                 {
-                    throw new NetException(
+                    throw NetException.Transport(
                         "a QUIC listener has no server identity: set the launch key `net.quic.identity` or call "
-                            + "`NetworkServerOptions.WithQuicIdentity`",
-                        NetError.Transport
+                            + "`NetworkServerOptions.WithQuicIdentity`"
                     );
                 }
                 string address = QuicEndpointResolver.ResolveOne(listener.Host, listener.Port).ToString();

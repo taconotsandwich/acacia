@@ -9,6 +9,7 @@ use super::{NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, Repli
 use crate::core::net::SessionRole;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct NetworkIdentity {
     pub network_id: u64,
     pub owner: Option<ConnectionId>,
@@ -20,7 +21,16 @@ impl NetworkIdentity {
     }
 }
 
-pub trait NetworkScriptExt {
+mod sealed {
+    pub trait Sealed {}
+
+    #[cfg(feature = "native-script-replication")]
+    impl Sealed for acacia_script_host::ctx::ScriptCtx<'_> {}
+}
+
+/// What a script asks of the network about its entity and its peers. Only the
+/// engine implements it.
+pub trait NetworkScriptExt: sealed::Sealed {
     fn acknowledge_network_input(&self) -> Result<(), NetError>;
     #[cfg(feature = "native-script-replication")]
     fn network_input_ack<T: acacia_ecs::Component>(&self) -> Option<super::NetworkInputAck>;

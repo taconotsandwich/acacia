@@ -22,8 +22,17 @@ pub use shape::{WireField, WireShape, WireStruct, rpc_signature_id, rpc_signatur
 /// names it `PostcardReader.MaxRecursionDepth`.
 pub const MAX_RECURSION_DEPTH: usize = 64;
 
+/// Seals [`NetWire`]: the derives of `acacia-net-derive` implement it beside
+/// the codec they write, and a hand-written codec implements
+/// [`super::net_serializable::NetSerializable`] instead.
+#[doc(hidden)]
+pub trait SealedNetWire {}
+
 /// One value in a network payload. The caller owns the cursor and entity mapping.
-pub trait NetWire: Sized {
+///
+/// Derive it, or derive `NetSerializable` over a hand-written impl of that
+/// trait.
+pub trait NetWire: SealedNetWire + Sized {
     fn encode(&self, writer: &mut NetWriter<'_>) -> Result<(), NetError>;
     fn decode(reader: &mut NetReader<'_>) -> Result<Self, NetError>;
 }
@@ -144,6 +153,8 @@ macro_rules! text_types {
 /// Only context-free leaf types can delegate to postcard.
 macro_rules! postcard_values {
     ($($ty:ty),* $(,)?) => {$(
+        impl $crate::core::wire::SealedNetWire for $ty {}
+
         impl $crate::core::wire::NetWire for $ty {
             fn encode(&self, writer: &mut $crate::core::net_serializable::NetWriter<'_>)
                 -> Result<(), $crate::core::error::NetError> {
@@ -238,6 +249,8 @@ postcard_values! {
     glam::Vec2,glam::Vec3,glam::Vec4,glam::Quat,glam::IVec2,glam::IVec3,
 }
 
+impl SealedNetWire for acacia_core::Color {}
+
 impl NetWire for acacia_core::Color {
     fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         w.write_color(*self);
@@ -248,6 +261,8 @@ impl NetWire for acacia_core::Color {
     }
 }
 
+impl SealedNetWire for Entity {}
+
 impl NetWire for Entity {
     fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         w.write_entity(*self)
@@ -256,6 +271,8 @@ impl NetWire for Entity {
         r.read_entity()
     }
 }
+
+impl<T: NetWire> SealedNetWire for Option<T> {}
 
 impl<T: NetWire> NetWire for Option<T> {
     fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
@@ -269,6 +286,8 @@ impl<T: NetWire> NetWire for Option<T> {
         r.read_option_tag()?.then(|| T::decode(r)).transpose()
     }
 }
+
+impl<T: NetWire> SealedNetWire for Vec<T> {}
 
 impl<T: NetWire> NetWire for Vec<T> {
     fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
@@ -291,6 +310,8 @@ impl<T: NetWire> NetWire for Vec<T> {
     }
 }
 
+impl<T: NetWire, const N: usize> SealedNetWire for [T; N] {}
+
 impl<T: NetWire, const N: usize> NetWire for [T; N] {
     fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         for value in self {
@@ -309,6 +330,8 @@ impl<T: NetWire, const N: usize> NetWire for [T; N] {
 
 macro_rules! tuple {
     ($($ty:ident:$index:tt),+) => {
+        impl<$($ty: NetWire),+> SealedNetWire for ($($ty,)+) {}
+
         impl<$($ty: NetWire),+> NetWire for ($($ty,)+) {
             fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
                 $(self.$index.encode(w)?;)+

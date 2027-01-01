@@ -1,5 +1,6 @@
 #![cfg(not(target_arch = "wasm32"))]
 
+use acacia_net::engine::connection_id;
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, OnceLock};
 
@@ -30,7 +31,7 @@ use acacia_scripting_core::{ScriptDispatchScope, ScriptMutationJournal};
 
 mod input;
 
-const PEER: ConnectionId = ConnectionId(7);
+const PEER: ConnectionId = connection_id(7);
 const ACTOR: &str = "ScriptTestAssembly.NetworkActor";
 
 fn workspace_root() -> PathBuf {
