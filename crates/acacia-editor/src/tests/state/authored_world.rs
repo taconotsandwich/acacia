@@ -57,6 +57,33 @@ fn a_preview_and_its_way_back_name_the_node_they_moved() {
 }
 
 #[test]
+fn a_node_renamed_or_turned_off_or_on_is_an_edit() {
+    let renamed = moves_after(|node| node.name = "Renamed".into()).expect("only the name differs");
+    assert_eq!(renamed.len(), 1);
+    assert_eq!(&*renamed[0].name, "Renamed");
+    assert!(renamed[0].components.is_empty());
+
+    let off = moves_after(|node| node.active = false).expect("only the state differs");
+    assert_eq!(off.len(), 1);
+    assert!(off[0].components.contains_key(DISABLED_COMPONENT_KEY));
+    let on = component_edits_after(|node| node.active = true).expect("only the state differs");
+    assert_eq!(on.len(), 1);
+    assert!(on[0].components.is_empty());
+}
+
+#[test]
+fn the_marker_a_node_turned_off_stores_is_an_edit_too() {
+    let (mut state, ids) = plain_world();
+    let on = state.authored_world().unwrap();
+    state.set_node_active(&ids[1], false).unwrap();
+    let off = state.authored_world().unwrap();
+    let turned_off = off.edits_since(&on).expect("only the state differs");
+    assert!(turned_off[0].components.contains_key(DISABLED_COMPONENT_KEY));
+    let turned_on = on.edits_since(&off).expect("only the state differs");
+    assert!(turned_on[0].components.is_empty());
+}
+
+#[test]
 fn a_node_rewritten_as_it_was_has_not_moved() {
     assert_eq!(moves_after(|node| node.position = [0.0; 3]), Some(Vec::new()));
 }
@@ -108,10 +135,11 @@ fn an_edited_component_is_the_only_one_its_node_names() {
     })
     .expect("only a value differs");
     assert_eq!(edited.len(), 1);
-    assert_eq!(edited[0].components, [("Lamp".to_owned(), level(2))].into());
+    let marker = || (DISABLED_COMPONENT_KEY.to_owned(), acacia_binary::Table::new().into());
+    assert_eq!(edited[0].components, [("Lamp".to_owned(), level(2)), marker()].into());
 
     let moved = component_edits_after(|node| node.position = MOVED_TO).expect("only a transform differs");
-    assert!(moved[0].components.is_empty());
+    assert_eq!(moved[0].components, [marker()].into());
 
     let kept = component_edits_after(|node| {
         node.components.insert("Lamp".into(), level(1));
@@ -137,7 +165,7 @@ fn another_set_of_components_is_more_than_an_edit() {
 }
 
 #[test]
-fn a_component_of_an_instance_is_more_than_an_edit() {
+fn a_name_a_state_or_a_component_of_an_instance_is_more_than_an_edit() {
     let (mut state, _) = plain_world();
     let node = std::sync::Arc::make_mut(&mut state.nodes[1]);
     node.instance = Some("assets/a.fbx".into());
@@ -147,17 +175,24 @@ fn a_component_of_an_instance_is_more_than_an_edit() {
     node.position = MOVED_TO;
     let moved = state.authored_world().unwrap();
     assert!(moved.edits_since(&earlier).is_some());
-    let node = std::sync::Arc::make_mut(&mut state.nodes[1]);
-    node.components.insert("Lamp".into(), level(2));
-    assert!(state.authored_world().unwrap().edits_since(&earlier).is_none());
+    let changes: [fn(&mut Node); 3] = [
+        |node| node.name = "Renamed".into(),
+        |node| node.active = false,
+        |node| {
+            node.components.insert("Lamp".into(), level(2));
+        },
+    ];
+    for change in changes {
+        let mut state = state.clone();
+        change(std::sync::Arc::make_mut(&mut state.nodes[1]));
+        assert!(state.authored_world().unwrap().edits_since(&earlier).is_none());
+    }
 }
 
 #[test]
 fn any_other_change_is_more_than_an_edit() {
     let other = |change: fn(&mut Node)| moves_after(change).is_none();
     assert!(other(|node| node.id = Uuid::new_v4().to_string()));
-    assert!(other(|node| node.name = "Renamed".into()));
-    assert!(other(|node| node.active = false));
     assert!(other(|node| node.parent_id = Some(Uuid::new_v4().to_string())));
     assert!(other(|node| node.order = 9));
     assert!(other(|node| node.dimension = acacia_node::NodeDimension::General));

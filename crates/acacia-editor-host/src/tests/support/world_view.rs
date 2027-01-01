@@ -460,6 +460,8 @@ impl WorldView for TestWorldView {
             };
             shown.transform_3d.clone_from(&node.transform_3d);
             shown.transform_2d.clone_from(&node.transform_2d);
+            shown.name.clone_from(&node.name);
+            shown.components.remove(acacia_editor::state::DISABLED_COMPONENT_KEY);
             shown.components.extend(node.components.clone());
         }
         self.edits.borrow_mut().push(nodes.iter().map(|node| node.id).collect());

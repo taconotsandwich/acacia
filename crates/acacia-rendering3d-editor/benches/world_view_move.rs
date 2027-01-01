@@ -1,7 +1,7 @@
 //! Host-side instruction counts for showing an edited node in a World View that
-//! holds a world: one reload of the world, one move in place, and one move of
-//! a gizmo drag and one edit of a component field through the render
-//! coordinator and its views.
+//! holds a world: one reload of the world, one move in place, one move of a
+//! gizmo drag, one edit of a component field and one node turned off through
+//! the render coordinator and its views.
 
 use std::hint::black_box;
 
@@ -212,6 +212,31 @@ fn suite(c: &mut Criterion<Instructions>) {
             },
             |(_, render)| {
                 assert_eq!(render.with_viewport_ref(light_intensity), Some(1234.0));
+            },
+        );
+    });
+
+    criterion_case!(group, "editor.world-view.turn-off-node.1000-nodes", |b| {
+        count(
+            b,
+            || {
+                let mut session = lit_session();
+                let render = shown(&mut session);
+                (session, render)
+            },
+            |(session, render)| {
+                let turned = session.set_node_active(&moved_id(), false);
+                assert!(turned.is_success(), "the node turns off");
+                render.refresh_editor(session, &turned.refresh_hints);
+            },
+            |(_, render)| {
+                let off = render.with_viewport_ref(|view| {
+                    let world = view.world().expect("the view holds a world");
+                    let id = Uuid::parse_str(&moved_id()).expect("a node id");
+                    let entity = world.lookup_by_id(id).expect("the node is loaded");
+                    world.get_component::<acacia_ecs::Disabled>(entity).is_some()
+                });
+                assert_eq!(off, Some(true));
             },
         );
     });

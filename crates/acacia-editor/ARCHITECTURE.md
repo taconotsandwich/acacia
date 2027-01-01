@@ -54,7 +54,7 @@ Package: `acacia-editor`. Zone: tooling.
 - `EditorHost`: a stateless dispatcher over a session; `SnapshotHandle`: a versioned shared slot holding the latest `EditorPanelSnapshot`.
 - `Revised`: a shared value with a revision, copied on edit; snapshots and undo steps share `nodes`
   (each node shared on its own, so an edit copies the nodes it changes) and `assets` through it, and a snapshot shares the state's node instance expansion.
-  `AuthoredWorld` keeps the open world's nodes the same way and tells which ones a later world only moved or gave other component values (`edits_since`).
+  `AuthoredWorld` keeps the open world's nodes the same way and tells which ones a later world only moved, renamed, turned on or off or gave other component values (`edits_since`).
 - `SessionLauncher`: the launcher's project list as a session calls it (`with_launcher`,
   `wake_on_launcher`, `take_launcher_updates`): names `recents_file` and reads or forgets recents
   without blocking. The editor serves no Launcher route; without a launcher, no list.

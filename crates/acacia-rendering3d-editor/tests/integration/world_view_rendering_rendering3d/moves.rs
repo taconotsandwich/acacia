@@ -400,6 +400,24 @@ fn edited_world_text() {
     }
 }
 
+/// The marker of an inactive node, on a mesh, a light and the parent of both.
+#[test]
+fn nodes_turned_off() {
+    let scene = Scene::new();
+    let parent = node_3d(Uuid::new_v4(), [0.0; 3]);
+    let mut lamp = node_3d(Uuid::new_v4(), [0.0, 1.5, -0.8]);
+    set(&mut lamp, "PointLight3D", "intensity = 1000000.0");
+    let mut cube = scene.cube([0.0, 0.1, 0.0], [0.2; 3]);
+    lamp.parent = Some(parent.id);
+    cube.parent = Some(parent.id);
+    let nodes = vec![scene.floor(), sun(), parent, lamp, cube];
+    for node in 2..5 {
+        scene.assert_move(nodes.clone(), |nodes| {
+            set(&mut nodes[node], acacia_editor::state::DISABLED_COMPONENT_KEY, "");
+        });
+    }
+}
+
 #[test]
 fn a_light_and_a_mesh_edited_in_front_of_a_game_camera() {
     let scene = Scene::new();

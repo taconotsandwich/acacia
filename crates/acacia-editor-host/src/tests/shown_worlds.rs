@@ -192,6 +192,24 @@ fn a_field_edit_its_undo_and_its_redo_edit_the_node_in_both_views() {
 }
 
 #[test]
+fn a_rename_and_a_node_turned_off_edit_the_node_in_both_views_and_so_do_undo_and_redo() {
+    type Edit = fn(&mut EditorSession) -> EditorCommandResult;
+    let edits: [Edit; 2] = [
+        |session| session.rename_node(&node_id(1), "Renamed"),
+        |session| session.set_node_active(&node_id(1), false),
+    ];
+    for edit in edits {
+        let (mut session, views) = shown_session();
+        for step in [edit, EditorSession::undo, EditorSession::redo] {
+            let edited = step(&mut session);
+            views.refresh(&mut session, &edited);
+            views.assert_both_edited(&[&node_id(1)]);
+        }
+        views.render.shutdown();
+    }
+}
+
+#[test]
 fn a_move_and_a_field_edit_before_one_refresh_show_together() {
     let (mut session, views) = shown_session();
     preview(&mut session, 0, DRAGGED_TO);
@@ -204,11 +222,7 @@ fn a_move_and_a_field_edit_before_one_refresh_show_together() {
 #[test]
 fn a_change_of_what_nodes_there_are_or_have_loads_the_world_again() {
     type Edit = fn(&mut EditorSession) -> EditorCommandResult;
-    let edits: [(&str, Edit); 6] = [
-        ("a rename", |session| session.rename_node(&node_id(1), "Renamed")),
-        ("a node turned off", |session| {
-            session.set_node_active(&node_id(1), false)
-        }),
+    let edits: [(&str, Edit); 4] = [
         ("a component added", |session| {
             session.attach_component_to_node(&node_id(1), "RenderLayers")
         }),
@@ -317,7 +331,8 @@ fn a_game_view_frame_moves_what_moved_since_the_last_and_loads_anything_else() {
     let moved = Uuid::parse_str(&node_id(2)).unwrap();
     assert_eq!(views.game_view.take(), (0, vec![vec![moved]]));
 
-    assert!(session.rename_node(&node_id(1), "Renamed").is_success());
+    let attached = session.attach_component_to_node(&node_id(1), "RenderLayers");
+    assert!(attached.is_success(), "{}", attached.message);
     draw(&session).unwrap();
     assert_eq!(views.game_view.take(), (1, Vec::new()));
 

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use acacia_node::{NodeData, NodeSettings};
 use uuid::Uuid;
 
-use super::{EditorState, Node, Revised};
+use super::{DISABLED_COMPONENT_KEY, EditorState, Node, Revised};
 
 /// The open world's document and its authored nodes. A clone shares both, and
 /// so do a world and the one an edit makes of it, but for the nodes the edit
@@ -33,9 +33,10 @@ impl EditorState {
 }
 
 impl AuthoredWorld {
-    /// The nodes whose transforms or component values differ from those of
-    /// `earlier`, as saved, each with only the components that differ. `None`
-    /// when anything else differs: the document, which nodes there are, their
+    /// The nodes whose names, active states, transforms or component values
+    /// differ from those of `earlier`, as saved, each with only the components
+    /// that differ and, when inactive, the marker that says so. `None` when
+    /// anything else differs: the document, which nodes there are, their
     /// order, which components one has, or any other part of one.
     pub fn edits_since(&self, earlier: &Self) -> Option<Vec<NodeData>> {
         if self.document != earlier.document || self.name != earlier.name || self.settings != earlier.settings {
@@ -55,22 +56,27 @@ impl AuthoredWorld {
             if !differs_in_values_alone(node, before) {
                 return None;
             }
-            if same_transform(node, before) && node.components == before.components {
+            if same_transform(node, before)
+                && node.components == before.components
+                && node.name == before.name
+                && node.active == before.active
+            {
                 continue;
             }
             let mut data = node.to_node_data().ok()?;
-            data.components
-                .retain(|key, _| node.components.get(key) != before.components.get(key));
+            data.components.retain(|key, _| {
+                key == DISABLED_COMPONENT_KEY || node.components.get(key) != before.components.get(key)
+            });
             edited.push(data);
         }
         Some(edited)
     }
 }
 
-/// Whether two nodes agree in all they save but their transforms and the
-/// values of their components. Their inspector rows are made from what is
-/// compared here. An instance takes its components from its source too, so
-/// one agrees only with equal components.
+/// Whether two nodes agree in all they save but their names, active states,
+/// transforms and the values of their components. Their inspector rows are made from what is
+/// compared here. An instance takes its name, state and components from its
+/// source too, so one agrees only with equal ones.
 fn differs_in_values_alone(node: &Node, before: &Node) -> bool {
     let Node {
         id,
@@ -91,17 +97,21 @@ fn differs_in_values_alone(node: &Node, before: &Node) -> bool {
         inspector_fields: _,
     } = node;
     *id == before.id
-        && *name == before.name
-        && *active == before.active
         && *parent_id == before.parent_id
         && *order == before.order
         && *dimension == before.dimension
         && transform_2d.is_some() == before.transform_2d.is_some()
-        && (*components == before.components || instance.is_none() && components.keys().eq(before.components.keys()))
+        && component_names(components).eq(component_names(&before.components))
+        && (instance.is_none() || *name == before.name && *active == before.active && *components == before.components)
         && *scripts == before.scripts
         && *refs == before.refs
         && *instance == before.instance
         && *overrides == before.overrides
+}
+
+/// The components of a node, without the marker for an inactive one.
+fn component_names(components: &acacia_binary::Table) -> impl Iterator<Item = &String> {
+    components.keys().filter(|key| *key != DISABLED_COMPONENT_KEY)
 }
 
 fn same_transform(node: &Node, before: &Node) -> bool {

@@ -1,9 +1,10 @@
 use super::*;
+use acacia_editor::state::DISABLED_COMPONENT_KEY;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT;
 
-/// The nodes of `edited` whose transforms or component values differ from
-/// those of `before`, each with only the components that differ.
+/// The nodes of `edited` that differ from those of `before`, each with only
+/// the components that differ and its marker for an inactive node.
 pub fn edited_nodes(before: &NodeFile, edited: &NodeFile) -> Vec<NodeData> {
     assert_eq!(before.nodes.len(), edited.nodes.len());
     before
@@ -12,11 +13,16 @@ pub fn edited_nodes(before: &NodeFile, edited: &NodeFile) -> Vec<NodeData> {
         .zip(&edited.nodes)
         .filter(|(before, edited)| before != edited)
         .map(|(before, edited)| {
-            assert!(before.components.keys().eq(edited.components.keys()));
+            let others = |node: &NodeData| {
+                let mut keys: Vec<String> = node.components.keys().cloned().collect();
+                keys.retain(|key| key != DISABLED_COMPONENT_KEY);
+                keys
+            };
+            assert_eq!(others(before), others(edited));
             let mut edited = edited.clone();
             edited
                 .components
-                .retain(|key, value| before.components.get(key) != Some(value));
+                .retain(|key, value| key == DISABLED_COMPONENT_KEY || before.components.get(key) != Some(value));
             edited
         })
         .collect()
@@ -292,6 +298,62 @@ mod unit {
         assert!(texts(&view).is_empty());
         assert!(view.edit_nodes(&[component(id, "TextRenderer", "Text = \"THREE\"")]));
         assert_eq!(texts(&view), ["THREE"]);
+    }
+
+    fn disabled(mut node: NodeData) -> NodeData {
+        let marker = acacia_binary::Table::new().into();
+        node.components.insert(DISABLED_COMPONENT_KEY.into(), marker);
+        node
+    }
+
+    #[test]
+    fn an_edit_renames_a_node() {
+        let mut view = view(vec![node_3d(BARE, [1.0; 3])]);
+        let name = |view: &ViewportRenderer| {
+            let entity = view.app.world.lookup_by_id(BARE).unwrap();
+            let name = view.app.world.get_component::<acacia_ecs::Name>(entity);
+            name.map_or_else(String::new, |name| name.as_str().to_owned())
+        };
+        let before = name(&view);
+        let mut renamed = node_3d(BARE, [1.0; 3]);
+        renamed.name = "Renamed".into();
+        assert!(view.edit_nodes(&[renamed.clone()]));
+        assert_eq!(name(&view), "Renamed");
+        renamed.name = "a/b\0".into();
+        assert!(!view.edit_nodes(&[renamed]), "the loader refuses the name");
+        assert_eq!(name(&view), "Renamed");
+        assert_ne!(before, "Renamed");
+    }
+
+    #[test]
+    fn an_edit_turns_a_node_and_those_below_it_off_and_on() {
+        let (parent, child) = (Uuid::new_v4(), Uuid::new_v4());
+        let mut text = component(child, "TextRenderer", "Text = \"ONE\"");
+        text.parent = Some(parent);
+        let mut view = view(vec![node_3d(parent, [1.0; 3]), text.clone()]);
+        text.components.clear();
+
+        assert!(view.edit_nodes(&[disabled(node_3d(parent, [1.0; 3]))]));
+        assert!(texts(&view).is_empty());
+        assert!(view.edit_nodes(&[disabled(text.clone())]));
+        assert!(view.edit_nodes(&[node_3d(parent, [1.0; 3])]));
+        assert!(texts(&view).is_empty(), "the child is off by itself");
+        assert!(view.edit_nodes(&[text]));
+        assert_eq!(texts(&view), ["ONE"]);
+    }
+
+    #[test]
+    fn a_node_with_a_component_not_edited_in_place_is_turned_by_a_load_alone() {
+        let parent = Uuid::new_v4();
+        let mut layers = component(BARE, "RenderLayers", "mask = 1");
+        layers.parent = Some(parent);
+        let mut view = view(vec![node_3d(parent, [1.0; 3]), layers.clone()]);
+        layers.components.clear();
+        for node in [node_3d(parent, [1.0; 3]), layers] {
+            let entity = view.app.world.lookup_by_id(node.id).unwrap();
+            assert!(!view.edit_nodes(&[disabled(node)]));
+            assert!(view.app.world.get_component::<acacia_ecs::Disabled>(entity).is_none());
+        }
     }
 
     /// Each is left to a load of the world, and leaves every node as it was.

@@ -2,7 +2,8 @@
 
 use acacia_binary::Value;
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{Transform2D, Transform3D};
+use acacia_ecs::{Disabled, Name, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
+use acacia_editor::state::DISABLED_COMPONENT_KEY;
 use acacia_editor_host::world_view::canonicalize::canonicalize_node_file;
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::load::{NODE_FILE_FORMAT, transform_2d_from_data, transform_from_data};
@@ -15,15 +16,15 @@ use acacia_render::ViewHistoryStore;
 use super::ViewportRenderer;
 
 /// The component of this package that nodes take new values of in place, as
-/// the extensions' [`components_edited_in_place`] name theirs.
-///
-/// [`components_edited_in_place`]: acacia_editor_host::world_view::extensions::WorldViewExtension::components_edited_in_place
+/// each extension's `components_edited_in_place` names its own.
 const WORLD_TEXT: &str = "acacia.render.TextRenderer";
 
-/// A loaded node and the local poses its new data gives it, as the loader
-/// reads them.
+/// A loaded node, the local poses its new data gives it, as the loader reads
+/// them, and its name and active state where they differ from what it has.
 struct Move {
     entity: Entity,
+    name: Option<Name>,
+    active: Option<bool>,
     pose_3d: Option<Transform3D>,
     pose_2d: Option<Transform2D>,
 }
@@ -48,11 +49,12 @@ struct ComponentEdits {
 
 impl ViewportRenderer {
     /// Show the loaded world with `nodes` at their new transforms and with
-    /// the component values they hold, as a reload of the world with them
-    /// would: nothing drawn keeps what it gathered before the edit. False when
-    /// only a reload can: a node is not one this world loaded, has a value the
-    /// loader refuses or a component no package lets the view edit in place,
-    /// or a package keeps something only a load starts over. Every node is
+    /// the names, active states and component values they hold, as a reload of
+    /// the world with them would: nothing drawn keeps what it gathered before
+    /// the edit. False when only a reload can: a node is not one this world
+    /// loaded, has a value the loader refuses or a component no package lets
+    /// the view edit in place, is turned on or off with such a component on it
+    /// or below it, or a package keeps something only a load starts over. Every node is
     /// then as it was, unless the loader refuses a value only as it adds it.
     #[doc(hidden)]
     pub fn edit_nodes(&mut self, nodes: &[NodeData]) -> bool {
@@ -72,10 +74,18 @@ impl ViewportRenderer {
         }
         for Move {
             entity,
+            name,
+            active,
             pose_3d,
             pose_2d,
         } in moves
         {
+            if let Some(name) = name {
+                world.add_component(entity, name);
+            }
+            if let Some(active) = active {
+                world.set_active(entity, active);
+            }
             // A teleport moves the node without the jump counting as motion.
             let moved = pose_3d
                 .map_or(Ok(()), |pose| world.teleport_transform_3d(entity, pose))
@@ -105,8 +115,12 @@ impl ViewportRenderer {
     fn component_edits(&self, nodes: &[NodeData]) -> Option<ComponentEdits> {
         let edited: Vec<NodeData> = nodes
             .iter()
-            .filter(|node| !node.components.is_empty())
             .cloned()
+            .map(|mut node| {
+                node.components.remove(DISABLED_COMPONENT_KEY);
+                node
+            })
+            .filter(|node| !node.components.is_empty())
             .collect();
         if edited.is_empty() {
             return Some(ComponentEdits::default());
@@ -170,10 +184,53 @@ impl ViewportRenderer {
                 .any(|extension| extension.components_edited_in_place().contains(&component))
     }
 
+    /// Whether turning `entity` on or off reaches only components the view
+    /// edits in place, on it and on every node below it.
+    fn turns_in_place(&self, entity: Entity) -> bool {
+        let world = &self.app.world;
+        let Some(registry) = world.get_resource::<NodeComponentRegistry>() else {
+            return false;
+        };
+        let of_every_node = [
+            ComponentTypeId::of::<Disabled>(),
+            ComponentTypeId::of::<Name>(),
+            ComponentTypeId::of::<Transform2D>(),
+            ComponentTypeId::of::<Transform3D>(),
+            ComponentTypeId::of::<WorldTransform2D>(),
+            ComponentTypeId::of::<WorldTransform3D>(),
+        ];
+        let other: Vec<ComponentTypeId> = registry
+            .descriptors()
+            .filter(|descriptor| {
+                !of_every_node.contains(&descriptor.type_id)
+                    && !self.edits_in_place(descriptor.component_descriptor.key.as_str())
+            })
+            .map(|descriptor| descriptor.type_id)
+            .collect();
+        world
+            .collect_descendants(entity)
+            .into_iter()
+            .chain([entity])
+            .all(|entity| !other.iter().any(|type_id| world.has_component_by_id(entity, *type_id)))
+    }
+
     fn node_move(&self, node: &NodeData) -> Option<Move> {
         let world = &self.app.world;
         let entity = world.lookup_by_id(node.id)?;
         if !self.entity_to_node.contains_key(&entity) {
+            return None;
+        }
+        let shown_name = world.get_component::<Name>(entity);
+        let name = if shown_name.as_ref().map_or("", |name| name.as_str()) == &*node.name {
+            None
+        } else if node.instance.is_some() || node.name.is_empty() || acacia_node::name::validate(&node.name).is_err() {
+            return None;
+        } else {
+            Some(Name::new(node.name.to_string()))
+        };
+        let active = !node.components.contains_key(DISABLED_COMPONENT_KEY);
+        let active = (active != world.get_component::<Disabled>(entity).is_none()).then_some(active);
+        if active.is_some() && (node.instance.is_some() || !self.turns_in_place(entity)) {
             return None;
         }
         let pose_3d = match &node.transform_3d {
@@ -192,6 +249,8 @@ impl ViewportRenderer {
         };
         Some(Move {
             entity,
+            name,
+            active,
             pose_3d,
             pose_2d,
         })

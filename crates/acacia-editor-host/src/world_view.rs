@@ -103,9 +103,10 @@ pub trait WorldView {
         removed: &[AssetId],
     ) -> Result<ImportedAssetRefresh, WorldViewError>;
     /// Show the loaded world with `nodes`, some of those it was loaded from,
-    /// at the transforms and with the component values given here, as a reload
-    /// of the world with them would. The components a node does not name keep
-    /// their values. False when only a reload can show them; the caller then
+    /// with the names, active states, transforms and component values given
+    /// here, as a reload of the world with them would. The components a node
+    /// does not name keep their values; its marker for an inactive node always
+    /// counts. False when only a reload can show them; the caller then
     /// reloads the world.
     fn edit_nodes(&mut self, nodes: &[NodeData]) -> bool;
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), WorldViewError>;
