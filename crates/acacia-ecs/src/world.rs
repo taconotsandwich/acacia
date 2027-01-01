@@ -1,6 +1,6 @@
 use acacia_core::__private::collections::{HashMap, HashSet};
 use acacia_core::__private::sync::Mutex;
-use alloc::{collections::VecDeque, sync::Arc, vec, vec::Vec};
+use alloc::{collections::VecDeque, sync::Arc, vec::Vec};
 use core::alloc::Layout;
 use core::ops::Deref;
 use core::sync::atomic::{AtomicU32, Ordering};

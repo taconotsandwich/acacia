@@ -60,10 +60,11 @@ impl World {
             .map(|req| BoxedSource::new(req.type_id, (req.default_fn)()))
             .collect();
 
-        let mut all_new_types = Vec::with_capacity(1 + defaults.len());
-        all_new_types.push(type_id);
-        all_new_types.extend(defaults.iter().map(ComponentSource::type_id));
-        let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
+        // The primary first, then its requirements: also the order of the hooks.
+        let mut new_types: SmallVec<[ComponentTypeId; 8]> = SmallVec::new();
+        new_types.push(type_id);
+        new_types.extend(required.iter().map(|requirement| requirement.type_id));
+        let target_id = self.find_or_create_add_target(archetype_id, &new_types, true);
         let mut sources: SmallVec<[&mut dyn ComponentSource; 8]> = SmallVec::new();
         sources.push(source);
         sources.extend(defaults.iter_mut().map(|source| source as &mut dyn ComponentSource));
@@ -76,10 +77,7 @@ impl World {
             Some(self.resources.clock.next()),
         );
 
-        // Fire on_add hooks: primary first, then requirements.
-        let mut hook_types = vec![type_id];
-        hook_types.extend(required.iter().map(|req| req.type_id));
-        self.fire_on_add_hooks(entity, &hook_types);
+        self.fire_on_add_hooks(entity, &new_types);
     }
 
     /// Insert all values from one typed bundle with at most one archetype transition.
@@ -135,8 +133,7 @@ impl World {
                 continue;
             }
 
-            let present_set: HashSet<ComponentTypeId> = present.iter().copied().collect();
-            let required = self.resolve_requirements_from_types(&present_set, type_id);
+            let required = self.resolve_requirements_from_types(&present, type_id);
             for requirement in required {
                 if present.contains(&requirement.type_id) {
                     continue;
