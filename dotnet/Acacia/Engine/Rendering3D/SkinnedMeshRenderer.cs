@@ -106,7 +106,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     }
 
     /// <summary>Number of skin matrices currently uploaded to this renderer.</summary>
-    public uint SkinMatrixCount
+    public int SkinMatrixCount
     {
         get
         {
@@ -114,13 +114,13 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             {
                 uint count;
                 ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_skin_matrix_count(Entity, (nint)(&count)));
-                return count;
+                return checked((int)count);
             }
         }
     }
 
     /// <summary>Number of joint influences, over every vertex, currently uploaded to this renderer.</summary>
-    public uint SkinInfluenceCount
+    public int SkinInfluenceCount
     {
         get
         {
@@ -130,7 +130,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
                 ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_get_skin_influence_count(Entity, (nint)(&count))
                 );
-                return count;
+                return checked((int)count);
             }
         }
     }

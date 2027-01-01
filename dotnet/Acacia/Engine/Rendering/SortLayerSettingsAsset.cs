@@ -6,7 +6,7 @@ namespace Acacia.Engine.Rendering;
 [IgnoreUnknownKeys]
 [ProjectSettings("sort_layers")]
 [AssetCatalogType("acacia.render.sortlayersettings")]
-public class SortLayerSettingsAsset : AcaciaDataAsset
+public sealed class SortLayerSettingsAsset : AcaciaDataAsset
 {
     public string[] layers = ["Default", "UI"];
 }

@@ -41,10 +41,10 @@ public sealed class BlendShapesTests
         Assert.NotEqual(0, NativeTestFixtures.acacia_test_blend_shapes_attach(node.Entity.Bits));
         Assert.True(shapes.IsReady);
         Assert.Equal(AssetState.Loaded, shapes.State);
-        Assert.Equal(2u, shapes.Count);
+        Assert.Equal(2, shapes.Count);
         Assert.Equal("Smile", shapes.Name(1));
         Assert.Null(shapes.Name(2));
-        Assert.Equal(1u, shapes.Find("Smile"));
+        Assert.Equal(1, shapes.Find("Smile"));
         Assert.Null(shapes.Find("Grin"));
 
         Refuses(BlendShapeError.UnknownShape, "mesh has no blend shape target of that name", () =>
