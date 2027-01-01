@@ -16,8 +16,8 @@ pub enum SplineTangentMode {
     /// The point ignores its tangents and takes smooth ones from its neighbours, the
     /// tangents of a uniform Catmull-Rom curve.
     Auto,
-    /// The tangents point in opposite directions, so the curve passes the point smoothly;
-    /// their lengths may differ.
+    /// The curve passes the point smoothly: the tangents are read on one line, each at its
+    /// own length. Two that do not oppose turn to the direction halfway between them.
     Continuous,
     /// The tangents are independent, so the curve may turn sharply at the point.
     Broken,

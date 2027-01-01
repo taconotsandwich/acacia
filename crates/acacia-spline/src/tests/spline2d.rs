@@ -236,6 +236,63 @@ fn continuous_and_broken_points_read_their_tangents_and_linear_ones_ignore_them(
 }
 
 #[test]
+fn a_continuous_point_passes_smoothly_whatever_its_tangents() {
+    let middle = Vec2::new(4.0, 0.0);
+    let corner = |mode| {
+        vec![
+            point(0.0, 0.0, SplineTangentMode::Linear),
+            curved(middle, Vec2::new(-2.0, 0.0), Vec2::new(0.0, 1.0), mode),
+            point(8.0, 4.0, SplineTangentMode::Linear),
+        ]
+    };
+    let directions = |mode| {
+        let path = spline(corner(mode), false);
+        let arriving = spline2d_segment(&path, 0).expect("segment").points;
+        let leaving = spline2d_segment(&path, 1).expect("segment").points;
+        (arriving[3] - arriving[2], leaving[1] - leaving[0])
+    };
+
+    let (arriving, leaving) = directions(SplineTangentMode::Continuous);
+    let halfway = Vec2::splat(core::f32::consts::FRAC_1_SQRT_2);
+    assert_near(arriving, halfway * 2.0, 1e-6, "the arriving handle keeps its length");
+    assert_near(leaving, halfway, 1e-6, "the leaving handle keeps its length");
+
+    let (arriving, leaving) = directions(SplineTangentMode::Broken);
+    assert_near(
+        arriving,
+        Vec2::new(2.0, 0.0),
+        1e-6,
+        "a broken point keeps its arriving handle",
+    );
+    assert_near(
+        leaving,
+        Vec2::new(0.0, 1.0),
+        1e-6,
+        "a broken point keeps its leaving handle",
+    );
+}
+
+#[test]
+fn a_continuous_point_reads_opposed_and_lone_tangents_as_they_are() {
+    for (arriving, leaving) in [
+        (Vec2::new(-3.0, -1.5), Vec2::new(1.0, 0.5)),
+        (Vec2::ZERO, Vec2::new(0.3, 1.7)),
+        (Vec2::new(0.3, 1.7), Vec2::ZERO),
+    ] {
+        let path = spline(
+            vec![
+                point(-8.0, 0.0, SplineTangentMode::Linear),
+                curved(Vec2::ZERO, arriving, leaving, SplineTangentMode::Continuous),
+                point(8.0, 0.0, SplineTangentMode::Linear),
+            ],
+            false,
+        );
+        assert_eq!(spline2d_segment(&path, 0).expect("segment").points[2], arriving);
+        assert_eq!(spline2d_segment(&path, 1).expect("segment").points[1], leaving);
+    }
+}
+
+#[test]
 fn the_length_matches_a_fine_polyline_and_distance_inverts_it() {
     let continuous = SplineTangentMode::Continuous;
     let wave = spline(
