@@ -20,7 +20,6 @@ acacia-navigation3d = { path = "../acacia-navigation3d", default-features = fals
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed", "dimension-3d"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
-glam.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, default-features = false, features = ["rt-multi-thread"] }

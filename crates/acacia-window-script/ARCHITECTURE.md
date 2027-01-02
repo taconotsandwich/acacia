@@ -119,7 +119,7 @@ Package: `acacia-window`. Zone: runtime.
   `CursorMode` and `engine` helpers; `acacia-app` (`WindowMode`,
   `PresentMode`); `acacia-core` (`CursorLockMode`, `TextureRef`, `Task`);
   `acacia-script-host` (`std`, `ScriptCtx`); `acacia-input` under `input`
-  (`Input`, `CursorState` and cursor helpers); `glam`.
+  (`Input`, `CursorState` and cursor helpers).
 - Dependents: `acacia`, under its `acacia-window` feature.
 
 ## Features

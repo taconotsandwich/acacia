@@ -33,8 +33,6 @@ dependencies = [
  "acacia-tween",
  "acacia-ui",
  "acacia-zone",
- "glam 0.34.2",
- "uuid",
 ]
 
 [[package]]
@@ -719,7 +717,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-value",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "uuid",
@@ -740,7 +737,6 @@ version = "0.1.0"
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-curve",
@@ -792,7 +788,6 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-input-core",
- "glam 0.34.2",
  "serde",
  "smallvec",
  "thiserror 2.0.21",
@@ -1030,7 +1025,6 @@ dependencies = [
  "acacia-inspection",
  "acacia-script-host",
  "bitflags",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "thiserror 2.0.21",
@@ -1051,7 +1045,6 @@ dependencies = [
  "acacia-node",
  "acacia-physics-core",
  "acacia-script-host",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "smallvec",
@@ -1243,7 +1236,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "glam 0.34.2",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1269,7 +1261,6 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-tree",
- "glam 0.34.2",
  "linkme",
  "serde_json",
  "thiserror 2.0.21",
@@ -1448,7 +1439,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-binary",
  "acacia-core",
- "glam 0.34.2",
  "libm",
  "serde",
  "thiserror 2.0.21",
@@ -1686,7 +1676,6 @@ name = "acacia-value"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "glam 0.34.2",
  "serde",
 ]
 

@@ -50,8 +50,8 @@ None.
 
 ## Dependencies
 
-- `acacia-editor-protocol` always; `acacia-editor-play`,
-  `acacia-editor-runtime` (`presentation`), `glam` (`runtime`);
+- `acacia-editor-protocol` always; `acacia-editor-play` and
+  `acacia-editor-runtime` with `presentation` (`runtime`);
   `acacia-app`, `acacia-ecs`, `acacia-editor-host` (`world-view`);
   `acacia-navigation` and `acacia-navigation3d` with `authoring`
   (`runtime`, `world-view`).

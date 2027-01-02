@@ -58,7 +58,7 @@ Package: `acacia-collections`. Zone: runtime.
 - Workspace: `acacia-collections`, `acacia-core` (`Aabb3D`, `Rect`,
   `Frustum`), `acacia-ffi-abi`
   (arguments, handle tables, panic guard), `acacia-scripting-core`
-  (`std`, `managed`) for last error and world frames. External: `glam`.
+  (`std`, `managed`) for last error and world frames.
 - Dependents: `acacia-runtime`, behind its `acacia-collections` feature.
 
 ## Testing

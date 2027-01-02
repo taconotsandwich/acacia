@@ -45,7 +45,7 @@ Package: `acacia-cloth`. Zone: runtime.
 ## Dependencies
 
 - `acacia-cloth` (`runtime`), `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `glam`. Dependent:
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`. Dependent:
   `acacia-runtime`.
 
 ## Testing

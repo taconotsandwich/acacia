@@ -580,7 +580,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-value",
- "glam",
  "hashbrown 0.17.1",
  "serde",
  "uuid",
@@ -692,7 +691,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "glam",
  "thiserror 2.0.21",
  "xxhash-rust",
 ]
@@ -719,7 +717,6 @@ name = "acacia-value"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "glam",
  "serde",
 ]
 

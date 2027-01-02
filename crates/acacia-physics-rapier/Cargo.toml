@@ -17,7 +17,6 @@ acacia-app = { path = "../acacia-app", default-features = false, features = ["st
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-physics-core = { path = "../acacia-physics-core" }
-glam.workspace = true
 hashbrown.workspace = true
 rapier2d = { version = "=0.36.1", optional = true }
 rapier3d = { version = "=0.36.1", optional = true }

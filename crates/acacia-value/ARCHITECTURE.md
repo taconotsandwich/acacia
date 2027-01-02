@@ -64,7 +64,7 @@ returns the first value below `t` 0.5 and the second from there.
 ## Dependencies
 
 - Workspace: `acacia-core` (for `AssetId` and `Color`), without default
-  features. External: `glam` and `serde`, without `std`.
+  features. External: `serde`, without `std`.
 - `acacia-ui-api` depends on it, and `dependency_contract` limits that
   crate's first-party closure to `acacia-api-desc`, `acacia-binary`,
   `acacia-core`, `acacia-curve`, `acacia-derive`, `acacia-ecs`,
@@ -77,7 +77,7 @@ returns the first value below `t` 0.5 and the second from there.
 
 ## Features
 
-- `std` (default): turns on `std` in `acacia-core`, `glam` and `serde`.
+- `std` (default): turns on `std` in `acacia-core` and `serde`.
 
 ## Testing
 

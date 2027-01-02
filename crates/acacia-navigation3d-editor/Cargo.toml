@@ -15,7 +15,6 @@ runtime = [
     "dep:acacia-editor-runtime",
     "dep:acacia-navigation",
     "dep:acacia-navigation3d",
-    "dep:glam",
 ]
 # The 3D navigation plugin in the editor host's World View, and the
 # navigation overlay state it keeps in step with the view.
@@ -36,7 +35,6 @@ acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
 acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
-glam = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The overlay tests read the World View app through the host's contribution

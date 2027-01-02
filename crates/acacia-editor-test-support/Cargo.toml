@@ -8,7 +8,7 @@ publish = false
 [features]
 world-view = ["dep:acacia-binary", "dep:acacia-ecs", "dep:acacia-node", "dep:glam", "dep:uuid"]
 import-fixtures = ["dep:acacia-asset", "dep:toml"]
-ui-fixtures = ["dep:acacia-app", "dep:acacia-node", "dep:acacia-ui-mount", "dep:acacia-ui-compiler", "dep:acacia-core", "dep:acacia-ecs", "dep:acacia-loader", "dep:acacia-window"]
+ui-fixtures = ["dep:acacia-app", "dep:acacia-node", "dep:acacia-ui-mount", "dep:acacia-ui-compiler", "dep:acacia-core", "dep:acacia-ecs", "dep:acacia-loader"]
 rendering2d-fixtures = ["dep:acacia-core", "dep:acacia-loader", "dep:acacia-render2d", "dep:glam"]
 tilemap-fixtures = ["rendering2d-fixtures", "dep:acacia-tilemap"]
 
@@ -16,7 +16,6 @@ tilemap-fixtures = ["rendering2d-fixtures", "dep:acacia-tilemap"]
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
-acacia-window = { path = "../acacia-window", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-binary = { path = "../acacia-binary", optional = true }

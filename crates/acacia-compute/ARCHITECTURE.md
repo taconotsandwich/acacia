@@ -101,7 +101,7 @@ Package: `acacia-compute`. Zone: runtime.
   (`compute`) for `Shader`, `ShaderVariantCache` and
   `engine::shader_compute_package`; `acacia-script-host` (`std`) for
   `ScriptCtx`, `AssetHandle` and `CallAccess`; `acacia-ecs` for the
-  resource borrows. External: `glam`, `thiserror`. Dev: `acacia-script-rs`
+  resource borrows. External: `thiserror`. Dev: `acacia-script-rs`
   for the declared scripts' `#[script]`.
 - The crate exists because neither `acacia-gpu` nor `acacia-shader` can
   depend on `acacia-script-host`: its `ui` feature reaches both through
