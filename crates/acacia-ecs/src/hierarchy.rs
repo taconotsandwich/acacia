@@ -9,6 +9,8 @@ use acacia_core::{Quaternion, Vector3};
 use acacia_derive::Component;
 use smallvec::SmallVec;
 
+use crate::change_detection::{ChangeCursor, ChangeReader};
+use crate::command::Bundle;
 use crate::disable::Disabled;
 use crate::node_guard::NodeGuardHooks;
 #[cfg(feature = "dimension-2d")]
@@ -102,6 +104,25 @@ impl World {
     /// Panics if either entity is not alive, if `child == parent`, or if the
     /// assignment would create a hierarchy cycle.
     pub fn set_parent(&mut self, child: Entity, parent: Entity) {
+        self.attach(child, parent, None);
+    }
+
+    /// Spawn `bundle` as the last child of `parent`, without searching the
+    /// parent's list for the child: many children cost the same each.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `parent` is not alive.
+    pub(crate) fn spawn_child<B: Bundle>(&mut self, parent: Entity, bundle: B) -> Entity {
+        let before = self.change_cursor();
+        let child = self.spawn_bundle(bundle);
+        self.attach(child, parent, Some(before));
+        child
+    }
+
+    /// [`Self::set_parent`]. `unlisted_at` is a moment at which no `Children`
+    /// list held `child`; a list nobody wrote since does not hold it either.
+    fn attach(&mut self, child: Entity, parent: Entity, unlisted_at: Option<ChangeCursor>) {
         if let Err(error) = self.validate_parent_assignment(child, parent) {
             panic!("{error}");
         }
@@ -124,8 +145,13 @@ impl World {
         self.insert(child, Parent(parent));
         self.set_disabled_by_parent(child, parent_disabled);
 
+        let may_be_listed = unlisted_at.is_none_or(|at| {
+            let since = self.change_read(&ChangeReader::from_cursor(at));
+            self.component_change_by_id(parent, ComponentTypeId::of::<Children>(), since)
+                .is_some_and(|change| change.added || change.changed)
+        });
         if let Some(mut children) = self.get_component_mut::<Children>(parent) {
-            if !children.0.contains(&child) {
+            if !may_be_listed || !children.0.contains(&child) {
                 children.0.push(child);
             }
         } else {
@@ -429,6 +455,27 @@ impl World {
         self.remove_parent(entity);
 
         self.despawn_subtree(entity);
+    }
+
+    /// [`Self::despawn_recursive`] each of `doomed`, taking those that are
+    /// children of `parent` off its list in one pass first.
+    pub(crate) fn despawn_children(&mut self, parent: Entity, doomed: &[Entity]) {
+        let listed: HashSet<Entity> = doomed.iter().copied().collect();
+        let holds_any = |children: &Children| children.0.iter().any(|child| listed.contains(child));
+        if self
+            .get_component::<Children>(parent)
+            .is_some_and(|children| holds_any(&children))
+            && let Some(mut children) = self.get_component_mut::<Children>(parent)
+        {
+            children.0.retain(|child| !listed.contains(child));
+            let empty = children.0.is_empty();
+            if empty {
+                self.remove_component::<Children>(parent);
+            }
+        }
+        for &entity in doomed {
+            self.despawn_recursive(entity);
+        }
     }
 
     /// Collect all descendants of `root` in depth-first order.

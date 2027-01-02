@@ -5,6 +5,8 @@
 //! waves and the error of interpolating between grid points, is bounded
 //! from the spectrum and reported with every sample.
 
+use std::sync::OnceLock;
+
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Vector2, Vector3};
 use glam::{Vec2, Vec3};
@@ -37,10 +39,14 @@ pub struct WaterSample {
 }
 
 /// The waves the CPU evaluates for one surface, at one moment.
+///
+/// Moving them only sets the moment: the surface is evaluated by the first
+/// sample that asks for it there, so waves nobody asks about cost nothing.
 #[derive(Debug, Clone)]
 pub struct SurfaceWaves {
     field: WaveField,
-    frame: WaveFrame,
+    /// The surface at `time`, empty until a sample asks for it.
+    frame: OnceLock<WaveFrame>,
     time: f64,
     /// The height bound that holds everywhere, from the spectrum alone.
     model_error: f32,
@@ -55,14 +61,13 @@ impl SurfaceWaves {
     pub fn new(spectrum: &WaveSpectrum, choppiness: f32, seed: u64) -> Self {
         let cascades = &OCEAN_CASCADES[..PHYSICAL_CASCADE_COUNT];
         let field = WaveField::new(spectrum, cascades, choppiness, seed);
-        let frame = field.evaluate(0.0);
         let resolution = field.resolution() as f32;
         let finest = cascades[cascades.len() - 1];
         Self {
             model_error: model_error(spectrum, cascades, resolution),
             normal_step: 0.5 * finest.patch_size / resolution,
             field,
-            frame,
+            frame: OnceLock::new(),
             time: 0.0,
         }
     }
@@ -75,9 +80,13 @@ impl SurfaceWaves {
     /// Move the waves to `time` s.
     pub fn advance_to(&mut self, time: f64) {
         if time != self.time {
-            self.frame = self.field.evaluate(time);
+            self.frame = OnceLock::new();
             self.time = time;
         }
+    }
+
+    fn frame(&self) -> &WaveFrame {
+        self.frame.get_or_init(|| self.field.evaluate(self.time))
     }
 
     /// The bound every sample's [`WaterSample::error_bound`] starts from, m.
@@ -92,9 +101,10 @@ impl SurfaceWaves {
     /// point rests somewhere else; the sample searches for that rest
     /// position first and reports the surface it rises to.
     pub fn sample(&self, rest_height: f32, position: Vector2) -> WaterSample {
-        let rest = self.rest_position(position.to_glam());
+        let frame = self.frame();
+        let rest = rest_position(frame, position.to_glam());
         let displaced = |at: Vec2| {
-            let offset = self.frame.displacement(at);
+            let offset = frame.displacement(at);
             Vec3::new(at.x + offset.x, rest_height + offset.y, at.y + offset.z)
         };
         let surface = displaced(rest);
@@ -112,17 +122,17 @@ impl SurfaceWaves {
             error_bound: self.model_error + miss * slope,
         }
     }
+}
 
-    /// The rest position whose water the waves carry to `position`: the
-    /// fixed point of `rest = position - sideways(rest)`.
-    fn rest_position(&self, position: Vec2) -> Vec2 {
-        let mut rest = position;
-        for _ in 0..INVERSION_ROUNDS {
-            let offset = self.frame.displacement(rest);
-            rest = position - Vec2::new(offset.x, offset.z);
-        }
-        rest
+/// The rest position whose water the waves of `frame` carry to `position`:
+/// the fixed point of `rest = position - sideways(rest)`.
+fn rest_position(frame: &WaveFrame, position: Vec2) -> Vec2 {
+    let mut rest = position;
+    for _ in 0..INVERSION_ROUNDS {
+        let offset = frame.displacement(rest);
+        rest = position - Vec2::new(offset.x, offset.z);
     }
+    rest
 }
 
 /// The height bound of evaluating `cascades` at `resolution` samples per

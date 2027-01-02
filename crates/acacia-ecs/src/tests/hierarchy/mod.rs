@@ -433,6 +433,75 @@ fn despawn_recursive_dead_entity_noop() {
 }
 
 #[test]
+fn a_spawned_child_is_placed_as_set_parent_places_it() {
+    let mut world = world_with_set_parent_hook();
+    world.register_component::<Disabled>("Disabled");
+    let parent = world.spawn();
+    let children: Vec<Entity> = (0..20).map(|_| world.spawn_child(parent, (RequiresParent,))).collect();
+
+    assert_eq!(world.get_component::<Children>(parent).unwrap().0[..], children[..]);
+    for &child in &children {
+        assert_eq!(world.get_component::<Parent>(child).unwrap().0, parent);
+        assert!(world.get_component::<RequiresParent>(child).is_some());
+        assert_eq!(
+            world.get_component::<PlacedUnder>(child).as_deref(),
+            Some(&PlacedUnder(parent))
+        );
+    }
+
+    world.set_active(parent, false);
+    let inactive = world.spawn_child(parent, (RequiresParent,));
+    assert!(world.is_disabled_by_parent(inactive));
+}
+
+/// A hook may place the child while its components go on.
+#[test]
+fn a_spawned_child_its_own_hook_placed_is_listed_once() {
+    let mut world = setup_world();
+    world.register_component::<RequiresParent>("RequiresParent");
+    let parent = world.spawn();
+    let first = world.spawn();
+    world.set_parent(first, parent);
+    world.on_add(
+        ComponentTypeId::of::<Parent>(),
+        ComponentHook {
+            label: "list_the_child",
+            callback: Arc::new(move |world, child| {
+                let mut children = world.get_component_mut::<Children>(parent).unwrap();
+                children.0.push(child);
+            }),
+        },
+    );
+
+    let child = world.spawn_child(parent, (RequiresParent,));
+    assert_eq!(world.get_component::<Children>(parent).unwrap().0[..], [first, child]);
+}
+
+#[test]
+fn despawning_children_together_takes_their_subtrees_and_leaves_the_rest() {
+    let mut world = setup_world();
+    let parent = world.spawn();
+    let [first, stays, last, inner, elsewhere] = [(); 5].map(|()| world.spawn());
+    for child in [first, stays, last] {
+        world.set_parent(child, parent);
+    }
+    world.set_parent(inner, last);
+
+    world.despawn_children(parent, &[first, last, elsewhere]);
+    for gone in [first, last, inner, elsewhere] {
+        assert!(!world.is_alive(gone));
+    }
+    assert_eq!(world.get_component::<Children>(parent).unwrap().0[..], [stays]);
+
+    world.despawn_children(parent, &[first, stays]);
+    assert!(!world.is_alive(stays));
+    assert!(
+        world.get_component::<Children>(parent).is_none(),
+        "a parent without children has no list"
+    );
+}
+
+#[test]
 fn children_beyond_inline_capacity() {
     #[derive(Debug, Clone, Copy, PartialEq, crate::Component)]
     struct Tag;
