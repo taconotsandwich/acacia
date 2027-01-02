@@ -209,7 +209,7 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
         .contains("not open")
     );
     host.queue_input(&TestCommand::Window {
-        window: 0.into(),
+        window: acacia_core::WindowId::PRIMARY.into(),
         action: WindowTestAction::Close,
         source: None,
     })

@@ -239,7 +239,7 @@ impl CaseGames {
             self.sets.iter().filter(|set| set.spawned).count(),
             run.options.max_instances,
         );
-        if u64::try_from(running).is_ok_and(|running| running >= limit) {
+        if u32::try_from(running).is_ok_and(|running| running >= limit) {
             return Err(script(format!(
                 "the instance '{name}' would be one more than the {limit} that max_instances lets the test run at \
                  one time; stop one first or raise max_instances"

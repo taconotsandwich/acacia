@@ -168,7 +168,7 @@ pub fn resolve(
     let mut commands = Vec::new();
     if matches!(action, UITestAction::Click | UITestAction::PointerDown) {
         commands.push(TestCommand::Window {
-            window: window.into(),
+            window: acacia_core::engine::window_id_from_raw(window).into(),
             action: acacia_test::WindowTestAction::Focus { focused: true },
             source: None,
         });

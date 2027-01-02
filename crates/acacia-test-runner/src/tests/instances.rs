@@ -466,7 +466,7 @@ fn a_value_that_is_not_published_within_the_limit_of_its_wait_fails_the_test() {
     assert_eq!(journal[3..], ["solo canceled", "solo ended", "server stopped"]);
 
     let mut short = solo();
-    short.options.timeout_ms = 200;
+    short.options.timeout_milliseconds = 200;
     let frames = [vec![spawn("server"), wait("server", BOUND, u64::MAX)]];
     let began = Instant::now();
     let (report, journal, _) = run(short, &[("server", server)], &worker(&frames, false));

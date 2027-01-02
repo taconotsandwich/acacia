@@ -4206,6 +4206,8 @@ acacia-ecs	Acacia.Engine	method	ComponentClone	skip_entity	assoc	script
 acacia-ecs	Acacia.Engine	method	MapEntities	map_entities	trait	script
 acacia-ecs	Acacia.Engine	method	TagQuery	from_names	assoc|fallible	script
 acacia-ecs	Acacia.Engine	method	TagQuery	matches	self	script
+acacia-ecs	Acacia.Engine	method	TagQuery	new	assoc	script
+acacia-ecs	Acacia.Engine	method	TagQuery	with_matching	self	script
 acacia-ecs	Acacia.Engine	method	TagRegistry	is_tag_or_descendant	self	script
 acacia-ecs	Acacia.Engine	method	TagRegistry	name	self|fallible	script
 acacia-ecs	Acacia.Engine	method	TagRegistry	names	self	script
@@ -4214,8 +4216,6 @@ acacia-ecs	Acacia.Engine	method	TagRegistry	reconfigured	self|fallible	script
 acacia-ecs	Acacia.Engine	method	TagRegistry	resolve	self|fallible	script
 acacia-ecs	Acacia.Engine	method	TagRegistry	validate_name	assoc|fallible	script
 acacia-ecs	Acacia.Engine	method	Tags	from_names	assoc|fallible	script
-acacia-ecs	Acacia.Engine	method	TagQuery	new	assoc	script
-acacia-ecs	Acacia.Engine	method	TagQuery	with_matching	self	script
 acacia-ecs	Acacia.Engine	method	Tags	has_tag	self	script
 acacia-ecs	Acacia.Engine	method	Tags	has_tag_or_descendant	self	script
 acacia-ecs	Acacia.Engine	method	Tags	insert	self	script
@@ -9044,6 +9044,8 @@ acacia-script-rs	Acacia.Engine	enum	InstantiateError			script
 acacia-script-rs	Acacia.Engine	enum	NodeIdParseError			script
 acacia-script-rs	Acacia.Engine	enum	NodePathError			script
 acacia-script-rs	Acacia.Engine	enum	ReparentMode			script
+acacia-script-rs	Acacia.Engine	enum	SpawnError			script
+acacia-script-rs	Acacia.Engine	enum	TeleportError			script
 acacia-script-rs	Acacia.Engine	field	AssetLoadError	id		script
 acacia-script-rs	Acacia.Engine	field	AssetLoadError	message		script
 acacia-script-rs	Acacia.Engine	method	Application	is_playing	ctx	script
@@ -9055,8 +9057,6 @@ acacia-script-rs	Acacia.Engine	method	Application	render_mode	ctx|fallible	scrip
 acacia-script-rs	Acacia.Engine	method	Application	request_frame	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	request_render	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	request_update	ctx|fallible	script
-acacia-script-rs	Acacia.Engine	enum	SpawnError			script
-acacia-script-rs	Acacia.Engine	enum	TeleportError			script
 acacia-script-rs	Acacia.Engine	method	Application	set_render_mode	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	set_target_frame_rate	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	set_update_mode	ctx|fallible	script
@@ -9213,13 +9213,13 @@ acacia-script-rs	Acacia.Engine	method	Time	time_scale	self	script
 acacia-script-rs	Acacia.Engine	method	Time	unscaled_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	Time	unscaled_elapsed_time	self	script
 acacia-script-rs	Acacia.Engine	method	Update	update	trait	script
-acacia-script-rs	Acacia.Engine	method	World	create_node	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Wait	during	assoc	script
 acacia-script-rs	Acacia.Engine	method	Wait	end_of_frame	assoc	script
 acacia-script-rs	Acacia.Engine	method	Wait	next_fixed_update	assoc	script
 acacia-script-rs	Acacia.Engine	method	Wait	next_frame	assoc	script
 acacia-script-rs	Acacia.Engine	method	Wait	seconds	assoc	script
 acacia-script-rs	Acacia.Engine	method	Wait	until	assoc	script
+acacia-script-rs	Acacia.Engine	method	World	create_node	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	create_node_named	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	find_by_name	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	find_tags	ctx	script
@@ -9245,8 +9245,8 @@ acacia-script-rs	Acacia.Engine	struct	ProjectSettings			script
 acacia-script-rs	Acacia.Engine	struct	SaveSystem			script
 acacia-script-rs	Acacia.Engine	struct	ScriptCtx			script
 acacia-script-rs	Acacia.Engine	struct	Time			script
-acacia-script-rs	Acacia.Engine	struct	World			script
 acacia-script-rs	Acacia.Engine	struct	Wait			script
+acacia-script-rs	Acacia.Engine	struct	World			script
 acacia-script-rs	Acacia.Engine	trait	Awake			script
 acacia-script-rs	Acacia.Engine	trait	Behavior			script
 acacia-script-rs	Acacia.Engine	trait	FixedUpdate			script
@@ -9293,6 +9293,15 @@ acacia-script-rs	Acacia.Engine	variant	OpenUrlError	Unavailable	unit	script
 acacia-script-rs	Acacia.Engine	variant	OpenUrlError	UnsupportedPlatform	unit	script
 acacia-script-rs	Acacia.Engine	variant	ReparentMode	KeepLocalPose	unit	script
 acacia-script-rs	Acacia.Engine	variant	ReparentMode	KeepWorldPose	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	DimensionMismatch	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	InvalidAsset	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	InvalidName	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	InvalidPlacement	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	NotLoaded	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	OutsideCallback	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	ParentDead	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	Unavailable	unit	script
+acacia-script-rs	Acacia.Engine	variant	TeleportError	DimensionMismatch	unit	script
 acacia-shader	Acacia.Engine	struct	Shader			script
 acacia-spline	Acacia.Engine	enum	SplineError			script
 acacia-spline	Acacia.Engine	enum	SplineTangentMode			script
@@ -9306,15 +9315,6 @@ acacia-spline	Acacia.Engine	field	SplinePoint2D	in_tangent		script
 acacia-spline	Acacia.Engine	field	SplinePoint2D	mode		script
 acacia-spline	Acacia.Engine	field	SplinePoint2D	out_tangent		script
 acacia-spline	Acacia.Engine	field	SplinePoint2D	position		script
-acacia-script-rs	Acacia.Engine	variant	SpawnError	DimensionMismatch	unit	script
-acacia-script-rs	Acacia.Engine	variant	SpawnError	InvalidAsset	unit	script
-acacia-script-rs	Acacia.Engine	variant	SpawnError	InvalidName	unit	script
-acacia-script-rs	Acacia.Engine	variant	SpawnError	InvalidPlacement	unit	script
-acacia-script-rs	Acacia.Engine	variant	SpawnError	NotLoaded	unit	script
-acacia-script-rs	Acacia.Engine	variant	SpawnError	OutsideCallback	unit	script
-acacia-script-rs	Acacia.Engine	variant	SpawnError	ParentDead	unit	script
-acacia-script-rs	Acacia.Engine	variant	SpawnError	Unavailable	unit	script
-acacia-script-rs	Acacia.Engine	variant	TeleportError	DimensionMismatch	unit	script
 acacia-spline	Acacia.Engine	field	SplinePoint3D	in_tangent		script
 acacia-spline	Acacia.Engine	field	SplinePoint3D	mode		script
 acacia-spline	Acacia.Engine	field	SplinePoint3D	out_tangent		script
@@ -9562,7 +9562,6 @@ acacia-test	Acacia.Testing	field	TestInstanceSpec	role		script
 acacia-test	Acacia.Testing	field	TestOptions	fixed_delta		script
 acacia-test	Acacia.Testing	field	TestOptions	fixture		script
 acacia-test	Acacia.Testing	field	TestOptions	frame_delta		script
-acacia-test	Acacia.Testing	field	TestOptions	gpu_adapter		script
 acacia-test	Acacia.Testing	field	TestOptions	host		script
 acacia-test	Acacia.Testing	field	TestOptions	instance		script
 acacia-test	Acacia.Testing	field	TestOptions	max_frames		script
@@ -9571,7 +9570,7 @@ acacia-test	Acacia.Testing	field	TestOptions	plan		script
 acacia-test	Acacia.Testing	field	TestOptions	presentation		script
 acacia-test	Acacia.Testing	field	TestOptions	requires		script
 acacia-test	Acacia.Testing	field	TestOptions	tags		script
-acacia-test	Acacia.Testing	field	TestOptions	timeout_ms		script
+acacia-test	Acacia.Testing	field	TestOptions	timeout_milliseconds		script
 acacia-test	Acacia.Testing	method	EventProbe	count	self	script
 acacia-test	Acacia.Testing	method	EventProbe	entries	self	script
 acacia-test	Acacia.Testing	method	EventProbe	expect_count	self|fallible	script
@@ -9653,6 +9652,18 @@ acacia-test	Acacia.Testing	method	TestInstance	stop	self	script
 acacia-test	Acacia.Testing	method	TestInstance	wait_launch_value	self	script
 acacia-test	Acacia.Testing	method	TestInstanceSpec	client	assoc	script
 acacia-test	Acacia.Testing	method	TestInstanceSpec	server	assoc	script
+acacia-test	Acacia.Testing	method	TestOptions	with_fixed_delta	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_fixture	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_frame_delta	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_host	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_instance	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_max_frames	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_max_instances	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_plan	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_presentation	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_requires	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_tags	self	script
+acacia-test	Acacia.Testing	method	TestOptions	with_timeout_milliseconds	self	script
 acacia-test	Acacia.Testing	method	TestUIElement	click	self	script
 acacia-test	Acacia.Testing	method	TestUIElement	expect_checked	self	script
 acacia-test	Acacia.Testing	method	TestUIElement	expect_enabled	self	script
@@ -9689,7 +9700,7 @@ acacia-test	Acacia.Testing	struct	TestFixture			script
 acacia-test	Acacia.Testing	struct	TestInput			script
 acacia-test	Acacia.Testing	struct	TestInstance			script
 acacia-test	Acacia.Testing	struct	TestInstanceSpec		pub_fields=name,role,fixture,launch_values,presentation	script
-acacia-test	Acacia.Testing	struct	TestOptions		pub_fields=fixture,host,plan,instance,presentation,gpu_adapter,requires,frame_delta,fixed_delta,max_frames,timeout_ms,max_instances,tags	script
+acacia-test	Acacia.Testing	struct	TestOptions			script
 acacia-test	Acacia.Testing	struct	TestUIElement			script
 acacia-test	Acacia.Testing	struct	TestUIWindow			script
 acacia-test	Acacia.Testing	trait	ScriptTest			script

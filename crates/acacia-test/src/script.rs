@@ -18,7 +18,6 @@ pub use crate::SourceLocation;
 #[cfg(feature = "native")]
 pub use crate::TestContext;
 pub use crate::TestFailure;
-pub use crate::TestGpuAdapter;
 pub use crate::TestHost;
 #[cfg(feature = "native")]
 pub use crate::TestInstance;

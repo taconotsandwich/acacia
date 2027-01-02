@@ -49,6 +49,8 @@ public sealed class TestUITests
         rows.Item(4, "field").PointerUp();
         rows.Item("name", "field").TypeText("updated");
         window.Resize(900, 600);
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.Resize(-1, 600));
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.Resize(900, -1));
         window.Close();
         window.ExpectOpen(false);
         var commands = context.DrainCommands().ToArray();
@@ -61,8 +63,6 @@ public sealed class TestUITests
         Assert.Equal(900, commands[4].GetProperty("action").GetProperty("width").GetInt32());
         Assert.Equal("close", commands[5].GetProperty("action").GetProperty("kind").GetString());
         Assert.False(commands[6].GetProperty("action").GetProperty("value").GetBoolean());
-        context.UI.Window(9).Find("root").Key("Escape", true);
-        Assert.Equal(9UL, context.DrainCommands().Single().GetProperty("target").GetProperty("window").GetUInt64());
     }
 
     [Theory]

@@ -12,10 +12,7 @@ fn descriptor(id: &str, tags: &[&str]) -> TestDescriptor {
             file: "tests/movement.rs".to_owned(),
             line: 12,
         },
-        options: TestOptions {
-            tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
-            ..TestOptions::default()
-        },
+        options: TestOptions::default().with_tags(tags.iter().map(|tag| (*tag).to_owned()).collect()),
         covers: Vec::new(),
         parameters: Vec::new(),
     }

@@ -11,7 +11,10 @@ fn window_locators_and_raw_input_preserve_window_and_item_identity() {
     panel.resize(900, 600);
     panel.close();
     panel.expect_open(false);
-    context.input.set_window(7);
+    context
+        .ui_window(acacia_core::engine::window_id_from_raw(9))
+        .focus(false);
+    context.input.set_window(acacia_core::engine::window_id_from_raw(7));
     context.input.press("Space");
     let commands = context.drain_commands();
     for command in &commands {
@@ -25,6 +28,11 @@ fn window_locators_and_raw_input_preserve_window_and_item_identity() {
         wire["target"],
         serde_json::json!({"scope":"window","window":"Inspector","element":"properties","item":{"key":"position","element":"field"}})
     );
+    let mut by_id = commands.iter().filter_map(|command| match command {
+        TestCommand::Window { window, .. } => Some(serde_json::to_value(window).unwrap()),
+        _ => None,
+    });
+    assert_eq!(by_id.next_back(), Some(serde_json::json!(9)));
     assert_eq!(
         commands.last(),
         Some(&TestCommand::Press {

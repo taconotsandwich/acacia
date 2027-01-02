@@ -24,7 +24,10 @@ fn build_budget_defaults_and_invalid_values_are_independent_of_case_timeouts() {
             FailureKind::Setup
         );
     }
-    assert_eq!(case.options.timeout_ms, TestOptions::default().timeout_ms);
+    assert_eq!(
+        case.options.timeout_milliseconds,
+        TestOptions::default().timeout_milliseconds
+    );
 }
 
 #[test]
@@ -49,7 +52,7 @@ fn run_discovery_and_player_build_receive_the_same_configured_budget() {
     let project = tempfile::tempdir().unwrap();
     let mut case = descriptor();
     case.options.host = acacia_test::TestHost::Player;
-    case.options.timeout_ms = 234;
+    case.options.timeout_milliseconds = 234;
     let discover = acacia_test::WorkerResponseEnvelope {
         id: Some(1),
         response: acacia_test::WorkerResponse::Session(Ok(acacia_test::TestSessionResponse::Discovered {
@@ -87,7 +90,7 @@ fn run_discovery_and_player_build_receive_the_same_configured_budget() {
     let failure = runner
         .run(&TestRunRequest::new(project.path()), |event| {
             if let acacia_test::TestEvent::Discovered { descriptor } = event {
-                discovered_case_timeout = Some(descriptor.options.timeout_ms);
+                discovered_case_timeout = Some(descriptor.options.timeout_milliseconds);
             }
         })
         .unwrap_err();

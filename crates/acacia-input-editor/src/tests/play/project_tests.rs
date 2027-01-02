@@ -38,10 +38,7 @@ fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile::TempDir, 
         .test_session(TestSessionRequest::Start {
             project_root: directory.path().to_owned(),
             id: descriptor.id,
-            options: Box::new(TestOptions {
-                max_frames,
-                ..descriptor.options
-            }),
+            options: Box::new(descriptor.options.with_max_frames(max_frames)),
             artifact_root: directory.path().join("results"),
             user_root: directory.path().join("user"),
             update_baselines: false,

@@ -1,8 +1,8 @@
 use super::*;
 use crate::engine::UICanvasDocumentHandle;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::engine::window_id_from_raw;
 use acacia_core::engine::EntityBits;
+use acacia_core::engine::window_id_from_raw;
 
 #[test]
 fn ui_canvas_default_builders_and_setters_round_trip() {

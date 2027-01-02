@@ -85,7 +85,7 @@ Package: none. Zone: tooling.
 6. Coverage correlates authored covers claims with passing cases only; it does not qualify the
    catalog's evidence policies.
 7. Starting a worker, with the games of its plan, and loading the project has a fixed limit; a
-   case's `timeout_ms` counts from its first frame and the worker enforces it. The runner gives up
+   case's `timeout_milliseconds` counts from its first frame and the worker enforces it. The runner gives up
    only on a frame that never ends, and its failure names the phase, the last frame and the last
    fixed tick.
 8. A nextest override is strict, and other candidates must report the pin. The installer checks the

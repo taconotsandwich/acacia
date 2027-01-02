@@ -19,7 +19,7 @@ fn discovery_metadata_defaults_to_a_bounded_headless_application() {
     assert_eq!(test.options.fixed_delta, None);
     assert_eq!(test.options.plan, "");
     assert_eq!(test.options.instance, "");
-    assert!(test.options.max_frames > 0 && test.options.timeout_ms > 0);
+    assert!(test.options.max_frames > 0 && test.options.timeout_milliseconds > 0);
     assert_eq!(test.options.max_instances, 8);
     assert!(test.parameters.is_empty());
     assert!(serde_json::from_value::<TestOptions>(json!({"unknown_option": 1})).is_err());
@@ -80,11 +80,14 @@ fn invalid_clock_and_budget_metadata_is_rejected_before_execution() {
         })
     ));
     test.options = TestOptions::default();
-    test.options.timeout_ms = 0;
+    test.options.timeout_milliseconds = 0;
     assert!(matches!(
         test.validate(),
         Err(TestDescriptorError::InvalidOptions {
-            source: TestOptionsError::ZeroBudget { timeout_ms: 0, .. },
+            source: TestOptionsError::ZeroBudget {
+                timeout_milliseconds: 0,
+                ..
+            },
             ..
         })
     ));

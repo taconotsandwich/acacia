@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::{
     ImageTolerance, ImageToleranceError, InputRecording, InputRecordingError, RecordedInput, SnapshotTolerance,
-    SnapshotToleranceError, TestCommand, TestFailure, TestOptions, TestOptionsError,
+    SnapshotToleranceError, TestCommand, TestFailure, TestGpuAdapter, TestOptions, TestOptionsError,
 };
 
 pub use crate::allocator::{Heap, ProcessCountingAllocator};
@@ -251,4 +251,15 @@ pub fn match_snapshot_value<T: serde::Serialize>(
         },
     );
     Ok(())
+}
+
+/// `options` run on `adapter`, which the runner asks for.
+pub fn with_test_gpu_adapter(mut options: TestOptions, adapter: Option<TestGpuAdapter>) -> TestOptions {
+    options.gpu_adapter = adapter;
+    options
+}
+
+/// The adapter the runner asked to run `options` on.
+pub fn test_gpu_adapter(options: &TestOptions) -> Option<TestGpuAdapter> {
+    options.gpu_adapter
 }

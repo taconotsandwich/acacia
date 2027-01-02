@@ -27,7 +27,10 @@ public sealed class TestUIWindow
     public void Focus(bool focused = true, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         Send(new() { ["kind"] = "focus", ["focused"] = focused }, file, line);
 
-    public void Resize(uint width, uint height, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
+    public void Resize(int width, int height, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(width);
+        ArgumentOutOfRangeException.ThrowIfNegative(height);
         Send(
             new()
             {
@@ -38,6 +41,7 @@ public sealed class TestUIWindow
             file,
             line
         );
+    }
 
     public void Close([CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         Send(new() { ["kind"] = "close" }, file, line);

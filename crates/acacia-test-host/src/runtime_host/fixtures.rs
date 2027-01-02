@@ -98,7 +98,9 @@ fn preflight_with_features(
     }
     let has = |name: &str| info.engine_packages.iter().any(|package| package == name);
     let rendering = features.rendering && has("acacia-rendering");
-    if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some()) && !rendering {
+    if (options.presentation == TestPresentation::Offscreen || acacia_test::engine::test_gpu_adapter(options).is_some())
+        && !rendering
+    {
         return Err(unavailable(
             "GPU-backed Player tests require the rendering package".into(),
         ));

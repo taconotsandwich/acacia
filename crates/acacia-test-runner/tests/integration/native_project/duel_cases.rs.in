@@ -10,7 +10,7 @@ const LIMIT: Duration = Duration::from_secs(60);
 /// Starts a server and two clients of the game, each a process of its own, and
 /// lets the second client leave and join again. The server binds a free port,
 /// so two runs of the test at once do not meet.
-#[acacia_test(tags = ["instances"], max_frames = 6000, timeout_ms = 120000)]
+#[acacia_test(tags = ["instances"], max_frames = 6000, timeout_milliseconds = 120000)]
 #[derive(Default)]
 struct ServerWelcomesTheClientsTheTestStarts {
     stage: u8,

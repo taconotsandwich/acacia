@@ -101,10 +101,7 @@ fn descriptor() -> TestDescriptor {
             file: "tests/Perf.cs".into(),
             line: 12,
         },
-        options: TestOptions {
-            max_frames: 64,
-            ..TestOptions::default()
-        },
+        options: TestOptions::default().with_max_frames(64),
         covers: Vec::new(),
         parameters: Vec::new(),
     }

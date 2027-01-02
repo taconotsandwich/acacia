@@ -290,7 +290,8 @@ fn apply_overrides(descriptor: &mut TestDescriptor, request: &TestRunRequest) {
         descriptor.options.presentation = presentation;
     }
     if let Some(adapter) = request.gpu_adapter {
-        descriptor.options.gpu_adapter = Some(adapter);
+        let options = std::mem::take(&mut descriptor.options);
+        descriptor.options = acacia_test::engine::with_test_gpu_adapter(options, Some(adapter));
     }
 }
 

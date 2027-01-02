@@ -171,7 +171,7 @@ impl WebWorker {
         update: bool,
     ) -> Result<TestSessionResponse, TestFailure> {
         acacia_test::engine::validate_test_options(&options).map_err(setup)?;
-        if options.gpu_adapter.is_some() {
+        if acacia_test::engine::test_gpu_adapter(&options).is_some() {
             return Err(capability("browser tests cannot enforce a GPU adapter class"));
         }
         if options.host != TestHost::Player || options.presentation == TestPresentation::Windowed {

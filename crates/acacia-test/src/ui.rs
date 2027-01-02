@@ -1,14 +1,33 @@
+use acacia_core::WindowId;
 use serde::{Deserialize, Serialize};
 
+/// The window a UI step acts on.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum TestWindow {
-    Id(u64),
+    /// The window with the id.
+    #[serde(with = "window_id")]
+    Id(WindowId),
+    /// The window with the title.
     Title(String),
 }
 
-impl From<u64> for TestWindow {
-    fn from(id: u64) -> Self {
+/// A window id as the number the wire carries.
+mod window_id {
+    use acacia_core::WindowId;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(id: &WindowId, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_u64(id.value())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<WindowId, D::Error> {
+        u64::deserialize(deserializer).map(acacia_core::engine::window_id_from_raw)
+    }
+}
+
+impl From<WindowId> for TestWindow {
+    fn from(id: WindowId) -> Self {
         Self::Id(id)
     }
 }

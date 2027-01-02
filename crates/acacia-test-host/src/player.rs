@@ -217,7 +217,7 @@ impl PlayerWorker {
             self.launch_values.clone(),
             TestAppOptions {
                 mode: TestAppMode::Run,
-                software_adapter: options.gpu_adapter.map(software_adapter),
+                software_adapter: acacia_test::engine::test_gpu_adapter(&options).map(software_adapter),
                 user_root,
             },
             |app, info| {

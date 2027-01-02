@@ -12,10 +12,7 @@ pub(super) fn descriptor() -> TestDescriptor {
             file: "tests/jump.rs".into(),
             line: 12,
         },
-        options: TestOptions {
-            tags: vec!["smoke".into(), "physics".into()],
-            ..Default::default()
-        },
+        options: TestOptions::default().with_tags(vec!["smoke".into(), "physics".into()]),
         covers: vec!["game.jump".into()],
         parameters: vec![],
     }

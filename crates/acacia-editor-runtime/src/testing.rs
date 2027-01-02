@@ -170,7 +170,8 @@ impl RuntimePlayBackend {
         {
             let open = super::editor_capture::opener(&resolve_packages(root)?)?;
             let (width, height) = self.viewport_size();
-            self.test_editor_viewport = Some(host.install_viewport(open, width, height, options.gpu_adapter)?);
+            self.test_editor_viewport =
+                Some(host.install_viewport(open, width, height, acacia_test::engine::test_gpu_adapter(&options))?);
         }
         #[cfg(not(feature = "editor-project-tests"))]
         {
@@ -207,7 +208,7 @@ impl RuntimePlayBackend {
         let offscreen = options.host == TestHost::App && options.presentation == TestPresentation::Offscreen;
         self.test_offscreen = offscreen;
         self.test_host = Some(options.host);
-        self.test_gpu_adapter = options.gpu_adapter;
+        self.test_gpu_adapter = acacia_test::engine::test_gpu_adapter(&options);
         let (width, height) = self.viewport_size();
         self.enter_with(PlaySessionStart::new(&world, root), |app| {
             evidence.install(app);
@@ -329,7 +330,10 @@ fn preflight(root: &Path, options: &TestOptions, linked_packages: &[&str]) -> Re
     }
     let packages = resolve_packages(root)?;
     let rendering = packages.contains("acacia-rendering");
-    if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some()) && !rendering {
+    if (options.presentation == TestPresentation::Offscreen
+        || acacia_test::engine::test_gpu_adapter(&options).is_some())
+        && !rendering
+    {
         return Err(TestFailure::new(
             FailureKind::Capability,
             "GPU-backed tests require the rendering package in the project and worker",

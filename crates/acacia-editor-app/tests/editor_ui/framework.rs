@@ -17,7 +17,7 @@ struct InspectorHistory {
 impl ScriptTest for InspectorHistory {
     fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let snapshot = cx.resource::<SessionHandle>().unwrap().read().snapshot;
-        let window = test.ui_window(0);
+        let window = test.ui_window(acacia_core::WindowId::PRIMARY);
         match self.step {
             0 => {
                 self.count = snapshot.nodes.len();
@@ -101,7 +101,7 @@ fn position(
         .find(|row| row.field_key == "position")
         .ok_or_else(|| TestFailure::assertion("selected node has no position field"))?;
     Ok(test
-        .ui_window(0)
+        .ui_window(acacia_core::WindowId::PRIMARY)
         .element("inspector-fields")
         .item(row.key, "field-channel-0"))
 }

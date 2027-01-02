@@ -8,10 +8,18 @@ namespace Acacia.Testing.Tests;
 public sealed class InputCommandTests
 {
     [Fact]
+    public void AWindowIsTargetedByItsId()
+    {
+        TestContext context = TestExecutionTests.Context();
+        context.UI.Window(new Acacia.Engine.Window.WindowId(9)).Find("root").Key("Escape", true);
+        Assert.Equal(9UL, context.DrainCommands().Single().GetProperty("target").GetProperty("window").GetUInt64());
+    }
+
+    [Fact]
     public void RawInputRetainsTheSelectedWindowWithoutScopingGamepads()
     {
         TestContext context = TestExecutionTests.Context();
-        context.Input.Window = 7;
+        context.Input.Window = new Acacia.Engine.Window.WindowId(7);
         context.Input.Press(Key.Space);
         context.Input.Release(Key.Space);
         context.Input.TypeText("panel");

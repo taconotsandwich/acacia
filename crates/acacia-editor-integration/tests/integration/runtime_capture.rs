@@ -82,12 +82,13 @@ fn capture_running_world() {
         .test_session(TestSessionRequest::Start {
             project_root: project.path().into(),
             id: descriptor.id,
-            options: Box::new(TestOptions {
-                fixture: "scene.node".into(),
-                presentation: TestPresentation::Offscreen,
-                gpu_adapter: adapter,
-                ..descriptor.options
-            }),
+            options: Box::new(acacia_test::engine::with_test_gpu_adapter(
+                descriptor
+                    .options
+                    .with_fixture("scene.node")
+                    .with_presentation(TestPresentation::Offscreen),
+                adapter,
+            )),
             artifact_root: project.path().join("results"),
             user_root: project.path().join("user"),
             update_baselines: false,

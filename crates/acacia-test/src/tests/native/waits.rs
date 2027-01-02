@@ -121,10 +121,7 @@ fn invalid_waits_and_effective_frame_budget_fail_without_resuming_the_body() {
     begin(
         "wait::normal",
         Default::default(),
-        TestOptions {
-            max_frames: 1,
-            ..TestOptions::default()
-        },
+        TestOptions::default().with_max_frames(1),
     )
     .unwrap();
     run_native_update(&mut world, &registry);
