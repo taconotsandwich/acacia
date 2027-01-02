@@ -5,12 +5,14 @@
 
 use acacia_core::{BVec3, BodyType, Entity, PhysicsEventPhase, Vector3};
 use acacia_ecs::transform3d::Transform3D;
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_physics_core::RigidbodyError;
 use smallvec::SmallVec;
 
 use crate::components::{Collider3D, ColliderShape3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
 use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryTriggerMode3D};
+use crate::resources::PhysicsWorld3D;
 use crate::resources::settings::PhysicsSettings3D;
 
 pub fn check_set_gravity_scale(_current: &Rigidbody3D, value: f32) -> Result<f32, RigidbodyError> {
@@ -184,6 +186,42 @@ pub fn physics_overlap_3d(entity: Entity) -> PhysicsOverlap3D {
 /// Byte offset of `CollisionEvent3D`'s contact buffer for plugin layout checks.
 pub fn collision_event_3d_contacts_offset() -> usize {
     CollisionEvent3D::contacts_offset()
+}
+
+/// Register the hook that makes [`World::teleport_transform_3d`] move the
+/// physics bodies of the teleported nodes at once.
+pub fn register_teleport_hook_3d(world: &mut World) {
+    acacia_ecs::engine::TransformTeleportHooks::<WorldTransform3D>::register::<PhysicsWorld3D>(
+        world,
+        move_bodies_on_teleport,
+    );
+}
+
+fn move_bodies_on_teleport(world: &mut World, poses: &[(Entity, WorldTransform3D)]) {
+    let bodies: Vec<_> = poses
+        .iter()
+        .map(|&(entity, pose)| {
+            let rigidbody = world.get_component::<Rigidbody3D>(entity).map(|body| *body);
+            let collider = world
+                .get_component::<Collider3D>(entity)
+                .map(|collider| collider.clone());
+            (entity, pose, rigidbody, collider)
+        })
+        .filter(|(_, _, rigidbody, collider)| rigidbody.is_some() || collider.is_some())
+        .collect();
+    if bodies.is_empty() {
+        return;
+    }
+    let settings = world
+        .get_resource::<PhysicsSettings3D>()
+        .map(|settings| settings.clone())
+        .unwrap_or_default();
+    let Some(mut physics) = world.get_resource_mut::<PhysicsWorld3D>() else {
+        return;
+    };
+    for (entity, pose, rigidbody, collider) in bodies {
+        physics.teleport_entity(entity, rigidbody.as_ref(), &pose, collider.as_ref(), &settings);
+    }
 }
 
 /// `filter` with [`QueryTriggerMode3D::UseGlobal`] resolved against

@@ -43,6 +43,7 @@ impl PhysicsQueryFilter2D {
 
 /// Whether queries should hit sensor (trigger) colliders. `UseGlobal` resolves
 /// to `Collide`.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum QueryTriggerMode2D {
@@ -57,6 +58,8 @@ pub enum QueryTriggerMode2D {
 #[non_exhaustive]
 pub struct PhysicsHit2D {
     pub entity: Entity,
+    /// The point on the hit collider: where the shapes touch for a shape cast,
+    /// where the ray enters for a raycast.
     pub point: Vector2,
     pub normal: Vector2,
     pub distance: f32,

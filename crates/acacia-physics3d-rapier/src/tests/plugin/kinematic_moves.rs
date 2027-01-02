@@ -88,3 +88,48 @@ fn a_kinematic_move_is_asked_once_so_a_later_transform_write_holds() {
 
     assert_eq!(pose(&app, entity).0, placed);
 }
+
+#[test]
+fn a_teleport_moves_the_bodies_of_the_node_and_its_children_at_once() {
+    use acacia_ecs::{Children, Parent};
+
+    let mut app = ticking_app();
+    let parent = built_kinematic(&mut app);
+    let child = spawn_body(&mut app, Vector3::new(2.0, 0.0, 0.0));
+    app.world
+        .add_component(child, Rigidbody3D::default().with_body_type(BodyType::Kinematic));
+    app.world.add_component(child, Parent(parent));
+    app.world
+        .add_component(parent, Children(smallvec::SmallVec::from_slice(&[child])));
+    app.update();
+
+    physics(&mut app).move_position(parent, Vector3::new(1.0, 2.0, 3.0));
+    let target = Vector3::new(-30.0, 15.0, 4.0);
+    app.world
+        .teleport_transform_3d(parent, Transform3D::identity().with_local_position(target))
+        .unwrap();
+
+    assert_eq!(physics(&mut app).body_pose(parent).unwrap().0, target);
+    assert_eq!(
+        physics(&mut app).body_pose(child).unwrap().0,
+        target + Vector3::new(2.0, 0.0, 0.0)
+    );
+
+    app.update();
+    assert_eq!(pose(&app, parent).0, target);
+}
+
+#[test]
+fn a_teleport_moves_a_collider_without_a_rigidbody() {
+    let mut app = ticking_app();
+    let entity = spawn_body(&mut app, Vector3::ZERO);
+    app.world.remove_component::<Rigidbody3D>(entity);
+    app.update();
+
+    let target = Vector3::new(5.0, 0.0, 0.0);
+    app.world
+        .teleport_transform_3d(entity, Transform3D::identity().with_local_position(target))
+        .unwrap();
+
+    assert_eq!(physics(&mut app).body_pose(entity).unwrap().0, target);
+}

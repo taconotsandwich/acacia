@@ -5128,6 +5128,7 @@ acacia_status_code acacia_nav2d_builder_add_sources(uint64_t handle, acacia_enti
 acacia_status_code acacia_nav2d_builder_bake(uint64_t handle, acacia_nav_mesh_bake_settings2_d_ffi settings, uint32_t agent_type_id);
 acacia_status_code acacia_nav2d_bake_scene(uint32_t agent_type_id);
 int32_t acacia_nav3d_find_path(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
+uint8_t acacia_nav2d_bake_last_error(void);
 uint64_t acacia_nav3d_find_path_async(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id);
 uint8_t acacia_nav3d_path_handle_is_complete(uint64_t handle);
 int32_t acacia_nav3d_path_handle_try_take(uint64_t handle, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
@@ -5240,6 +5241,7 @@ uint8_t acacia_nav3d_bake_handle_is_complete(uint64_t bake_handle);
 acacia_status_code acacia_nav3d_bake_handle_try_take(uint64_t bake_handle);
 void acacia_nav3d_bake_handle_destroy(uint64_t bake_handle);
 acacia_status_code acacia_nav3d_builder_rebake_region(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, uint32_t agent_type_id, acacia_vec3 dirty_min, acacia_vec3 dirty_max);
+uint8_t acacia_nav3d_bake_last_error(void);
 uint64_t acacia_nav3d_builder_bake_tiled(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, float tile_size, uint32_t agent_type_id);
 uint8_t acacia_nav3d_tiled_set_streaming_policy(uint64_t handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint32_t max_tiles);
 uint8_t acacia_nav3d_tiled_set_streaming_policy_with_retry(uint64_t handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint32_t max_tiles, uint32_t max_retries, uint32_t initial_backoff_ms, float backoff_multiplier, uint32_t max_backoff_ms);

@@ -3,7 +3,6 @@ use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
 use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, TRUNCATED};
 use acacia_navigation3d::TileCoord;
 use acacia_navigation3d::bake::{BakeError3D, NavMeshBakeSettings3D, TiledBakeOutput};
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 
 // =========================================================================
@@ -59,7 +58,7 @@ impl TryFrom<FfiNavMeshBakeSettings3D> for NavMeshBakeSettings3D {
 pub(crate) fn bake_settings(value: FfiNavMeshBakeSettings3D) -> Option<NavMeshBakeSettings3D> {
     value
         .try_into()
-        .map_err(|error: BakeError3D| set_last_error(&error.to_string()))
+        .map_err(|error: BakeError3D| crate::bake_error::keep("bake", &error))
         .ok()
 }
 

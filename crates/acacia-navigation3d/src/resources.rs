@@ -416,13 +416,19 @@ impl NavigationWorld3D {
         }
     }
 
-    /// Find the nearest point on the navmesh to `pos` for the given agent type.
+    /// Find the nearest point on the navmesh to `pos` for the given agent
+    /// type, on the tiled one when one is registered.
     pub fn sample_position(
         &self,
         pos: Vector3,
         max_distance: f32,
         agent_type_id: NavAgentTypeId,
     ) -> Option<NavMeshHit3D> {
+        if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
+            return self
+                .tiled_query(tiled, agent_type_id)
+                .sample_position(pos, max_distance);
+        }
         self.query(agent_type_id)
             .and_then(|q| q.sample_position(pos.to_glam(), max_distance))
     }
@@ -442,8 +448,12 @@ impl NavigationWorld3D {
         }
     }
 
-    /// Whether `goal` is reachable from `start` for the given agent type.
+    /// Whether `goal` is reachable from `start` for the given agent type, over
+    /// the tiled navmesh when one is registered.
     pub fn is_reachable(&self, start: Vector3, goal: Vector3, agent_type_id: NavAgentTypeId) -> bool {
+        if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
+            return self.tiled_query(tiled, agent_type_id).is_reachable(start, goal);
+        }
         match self.query(agent_type_id) {
             Some(query) => query.is_reachable(start.to_glam(), goal.to_glam()),
             None => false,

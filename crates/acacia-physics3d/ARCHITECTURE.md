@@ -26,7 +26,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `PhysicsHit3D`, `PhysicsOverlap3D`; shape casts and depenetration take a `ColliderShape3D` |
 | `resources` | `PhysicsWorld3D`, `PhysicsSettings3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
-| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, what an unbuilt body reads as its mass and center of mass, field-offset probes, the constructors of the events and query results a backend answers with, and `resolve_query_filter_3d`, the `QueryTriggerMode3D::UseGlobal` rule |
+| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, what an unbuilt body reads as its mass and center of mass, field-offset probes, `register_teleport_hook_3d` hooking the bodies of teleported nodes into `acacia_ecs::engine::TransformTeleportHooks`, the constructors of the events and query results a backend answers with, and `resolve_query_filter_3d`, the `QueryTriggerMode3D::UseGlobal` rule |
 | `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_joint_descriptor_3d`, `register_character_controller_descriptor_3d` |
 | `script_world` (`native-scripts`) | `Physics3D`, the Rust script twin of the C# `Physics3D` statics: gravity, debug drawing and the scene queries, reached through `ScriptCtx` resources |
 | `src/script.rs` | Explicit opt-in script API re-exports |

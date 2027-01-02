@@ -6,12 +6,13 @@ use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
-use acacia_navigation2d::{NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationWorld2D, engine};
+use acacia_navigation2d::{BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationWorld2D, engine};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 
 use crate::agent::vec2_from_ffi;
+use crate::bake_error;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -206,7 +207,7 @@ pub extern "C" fn acacia_nav2d_builder_bake(
     settings: FfiNavMeshBakeSettings2D,
     agent_type_id: u32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    bake_error::bake_call(|| {
         let agent_type_id = NavAgentTypeId::new(agent_type_id);
         let Some(builder) = BUILDERS.with(handle, Clone::clone) else {
             set_last_error("invalid 2D navmesh builder handle");
@@ -221,14 +222,14 @@ pub extern "C" fn acacia_nav2d_builder_bake(
                 agents.push(AgentType::default());
             }
             let Some(agent) = agents.iter().find(|agent| agent.id == agent_type_id) else {
-                set_last_error("unknown agent type for 2D navmesh bake");
+                bake_error::keep(&BakeError2D::UnknownAgentType(agent_type_id.value()));
                 return StatusCode::InvalidArgument;
             };
             let settings = NavMeshBakeSettings2D::default().with_max_verts_per_poly(settings.max_verts_per_poly);
             let mesh = match settings.and_then(|settings| engine::builder_bake(&builder, agent, &settings)) {
                 Ok(mesh) => mesh,
                 Err(error) => {
-                    set_last_error(&error.to_string());
+                    bake_error::keep(&error);
                     return StatusCode::InvalidArgument;
                 }
             };
@@ -251,12 +252,12 @@ pub extern "C" fn acacia_nav2d_builder_bake(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_bake_scene(agent_type_id: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    bake_error::bake_call(|| {
         let agent_type_id = NavAgentTypeId::new(agent_type_id);
         write_world(|world| match engine::bake_scene(world, agent_type_id) {
             Ok(()) => StatusCode::Ok,
             Err(error) => {
-                set_last_error(&error.to_string());
+                bake_error::keep(&error);
                 StatusCode::InvalidArgument
             }
         })

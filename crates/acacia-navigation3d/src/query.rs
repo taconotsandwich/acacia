@@ -27,7 +27,8 @@ pub struct NavMeshHit3D {
     pub normal: Vector3,
     /// Distance from the query origin.
     pub distance: f32,
-    /// Index of the navmesh polygon containing the hit.
+    /// Index of the polygon containing the hit, within its tile on a tiled
+    /// navmesh.
     pub polygon_index: u32,
     /// Area type of the hit polygon.
     pub area: NavAreaId,
@@ -154,44 +155,7 @@ impl NavMeshQuery3D {
     /// Find the nearest point on the navmesh to `pos`. Returns `None` if no
     /// point is within `max_distance`.
     pub fn sample_position(&self, pos: Vec3, max_distance: f32) -> Option<NavMeshHit3D> {
-        let max_distance = max_distance.max(0.0);
-        let bvh = self.nav_mesh.bvh();
-        let candidates = if !bvh.nodes.is_empty() {
-            bvh.query_point(pos, max_distance)
-        } else {
-            (0..self.nav_mesh.polygons().len() as u32).collect()
-        };
-        if candidates.is_empty() {
-            return None;
-        }
-        let mut best: Option<NavMeshHit3D> = None;
-        for poly_index in candidates {
-            if let Some(projection) = project_point_to_polygon(&self.nav_mesh, poly_index, pos) {
-                let distance = pos.distance(projection.position);
-                if distance > max_distance + 1e-5 {
-                    continue;
-                }
-                match &best {
-                    Some(existing) if existing.distance <= distance => {}
-                    _ => {
-                        let area = self
-                            .nav_mesh
-                            .polygons()
-                            .get(poly_index as usize)
-                            .map(|p| p.area)
-                            .unwrap_or(0);
-                        best = Some(NavMeshHit3D {
-                            position: projection.position.to_script(),
-                            normal: projection.normal.to_script(),
-                            distance,
-                            polygon_index: poly_index,
-                            area: stored_area(area),
-                        });
-                    }
-                }
-            }
-        }
-        best
+        sample_mesh(&self.nav_mesh, pos, max_distance)
     }
 
     /// Trace a ray along the navmesh surface and stop at the first edge that
@@ -333,6 +297,48 @@ pub(crate) struct EdgeExit {
     pub(crate) point: Vec3,
     pub(crate) neighbor: u32,
     pub(crate) normal: Vec3,
+}
+
+/// The point of `nav_mesh` nearest to `pos`, or `None` when none is within
+/// `max_distance`.
+pub(crate) fn sample_mesh(nav_mesh: &NavMesh3D, pos: Vec3, max_distance: f32) -> Option<NavMeshHit3D> {
+    let max_distance = max_distance.max(0.0);
+    let bvh = nav_mesh.bvh();
+    let candidates = if !bvh.nodes.is_empty() {
+        bvh.query_point(pos, max_distance)
+    } else {
+        (0..nav_mesh.polygons().len() as u32).collect()
+    };
+    if candidates.is_empty() {
+        return None;
+    }
+    let mut best: Option<NavMeshHit3D> = None;
+    for poly_index in candidates {
+        if let Some(projection) = project_point_to_polygon(nav_mesh, poly_index, pos) {
+            let distance = pos.distance(projection.position);
+            if distance > max_distance + 1e-5 {
+                continue;
+            }
+            match &best {
+                Some(existing) if existing.distance <= distance => {}
+                _ => {
+                    let area = nav_mesh
+                        .polygons()
+                        .get(poly_index as usize)
+                        .map(|p| p.area)
+                        .unwrap_or(0);
+                    best = Some(NavMeshHit3D {
+                        position: projection.position.to_script(),
+                        normal: projection.normal.to_script(),
+                        distance,
+                        polygon_index: poly_index,
+                        area: stored_area(area),
+                    });
+                }
+            }
+        }
+    }
+    best
 }
 
 /// Project `pos` onto the named polygon's plane (and clamp into its XZ

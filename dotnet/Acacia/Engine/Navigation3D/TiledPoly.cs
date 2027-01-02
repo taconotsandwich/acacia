@@ -9,9 +9,9 @@ namespace Acacia.Engine.Navigation3D;
 public readonly struct TiledPoly : IEquatable<TiledPoly>
 {
     public TileCoord Tile { get; }
-    public uint Poly { get; }
+    public int Poly { get; }
 
-    public TiledPoly(TileCoord tile, uint poly)
+    public TiledPoly(TileCoord tile, int poly)
     {
         Tile = tile;
         Poly = poly;

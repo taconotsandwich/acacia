@@ -9,7 +9,11 @@ public readonly struct PhysicsHit3D
     public Node? Node { get; }
     public Collider3D? Collider3D { get; }
     public Rigidbody3D? Rigidbody3D { get; }
+
+    /// <summary>The point on the hit collider: where the shapes touch for a shape cast, where the ray
+    /// enters for a raycast.</summary>
     public Vector3 Point { get; }
+
     public Vector3 Normal { get; }
     public float Distance { get; }
 

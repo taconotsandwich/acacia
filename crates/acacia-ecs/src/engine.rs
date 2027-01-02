@@ -359,26 +359,28 @@ pub fn visual_world_transform_2d(
     *current
 }
 
-/// Callback signature invoked by [`World::teleport_transform_2d`].
-#[cfg(feature = "dimension-2d")]
-pub type TransformTeleportHook2D = fn(&mut World, &[(Entity, WorldTransform2D)]);
+/// A callback of [`TransformTeleportHooks`]: the teleported nodes with their new
+/// world poses.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub type TransformTeleportHook<Pose> = fn(&mut World, &[(Entity, Pose)]);
 
-/// Callbacks invoked by [`World::teleport_transform_2d`] after updating the
-/// teleported entity and its 2D descendants, so 2D physics and interpolation
-/// reset their previous-pose shadow and backend body pose immediately.
-#[cfg(feature = "dimension-2d")]
-#[derive(Default)]
-pub struct TransformTeleportHooks2D(Vec<(core::any::TypeId, TransformTeleportHook2D)>);
+/// Callbacks that `World::teleport_transform_2d` and `teleport_transform_3d`
+/// invoke after updating the teleported entity and its descendants, so physics
+/// and interpolation reset their previous-pose shadow and backend body pose
+/// immediately. `Pose` is the world transform of the dimension.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub struct TransformTeleportHooks<Pose: 'static>(Vec<(core::any::TypeId, TransformTeleportHook<Pose>)>);
 
-#[cfg(feature = "dimension-2d")]
-impl Resource for TransformTeleportHooks2D {}
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+impl<Pose: 'static> Resource for TransformTeleportHooks<Pose> {}
 
-#[cfg(feature = "dimension-2d")]
-impl TransformTeleportHooks2D {
-    /// Register a callback keyed by `Owner` to run on every 2D transform teleport.
-    pub fn register<Owner: 'static>(world: &mut World, hook: TransformTeleportHook2D) {
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+impl<Pose: 'static> TransformTeleportHooks<Pose> {
+    /// Register a callback keyed by `Owner` to run on every teleport of the
+    /// dimension.
+    pub fn register<Owner: 'static>(world: &mut World, hook: TransformTeleportHook<Pose>) {
         if world.get_resource::<Self>().is_none() {
-            world.insert_resource(Self::default());
+            world.insert_resource(Self(Vec::new()));
         }
         let hooks = &mut world.resource_mut::<Self>().0;
         let owner = core::any::TypeId::of::<Owner>();
@@ -386,17 +388,15 @@ impl TransformTeleportHooks2D {
             hooks.push((owner, hook));
         }
     }
-}
 
-#[cfg(feature = "dimension-2d")]
-pub(crate) fn run_transform_teleport_hooks_2d(world: &mut World, poses: &[(Entity, WorldTransform2D)]) {
-    let hooks: smallvec::SmallVec<[TransformTeleportHook2D; 4]> = match world.get_resource::<TransformTeleportHooks2D>()
-    {
-        Some(registry) => registry.0.iter().map(|(_, hook)| *hook).collect(),
-        None => return,
-    };
-    for hook in hooks {
-        hook(world, poses);
+    pub(crate) fn run(world: &mut World, poses: &[(Entity, Pose)]) {
+        let hooks: smallvec::SmallVec<[TransformTeleportHook<Pose>; 4]> = match world.get_resource::<Self>() {
+            Some(registry) => registry.0.iter().map(|(_, hook)| *hook).collect(),
+            None => return,
+        };
+        for hook in hooks {
+            hook(world, poses);
+        }
     }
 }
 

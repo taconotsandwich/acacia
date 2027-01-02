@@ -137,7 +137,7 @@ fn source_transform_applies_to_outlines_and_obstructions() {
     let source = NavMeshSource2D {
         outlines: vec![SourceOutline {
             points: rectangle(Vec2::ZERO, Vec2::splat(4.0)),
-            area: 2,
+            area: acacia_navigation::area::NavAreaId::JUMP,
         }],
         obstructions: vec![rectangle(Vec2::ONE, Vec2::splat(2.0))],
     };

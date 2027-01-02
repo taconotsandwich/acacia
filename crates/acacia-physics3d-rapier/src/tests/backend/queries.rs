@@ -273,8 +273,29 @@
             hit.distance
         );
         assert!(
-            (hit.point - Vector3::new(0.0, 0.0, 8.5)).length() < 1e-4,
-            "expected hit point (0, 0, 8.5), got {:?}",
+            (hit.point - Vector3::new(0.0, 0.0, 9.0)).length() < 1e-4,
+            "expected the point where the shapes touch, (0, 0, 9), got {:?}",
+            hit.point
+        );
+    }
+
+    #[test]
+    fn an_off_center_shape_cast_answers_where_the_shapes_touch() {
+        let (world, _) = make_query_world();
+        let hit = world
+            .shape_cast(
+                &ColliderShape3D::sphere(0.5),
+                Vector3::new(1.2, 0.0, 0.0),
+                Quaternion::IDENTITY,
+                Vector3::UNIT_Z,
+                100.0,
+                PhysicsQueryFilter3D::default(),
+            )
+            .expect("expected a shapecast hit");
+        assert!((hit.distance - 9.1).abs() < 1e-3, "got {}", hit.distance);
+        assert!(
+            (hit.point - Vector3::new(0.8, 0.0, 9.4)).length() < 1e-3,
+            "got {:?}",
             hit.point
         );
     }

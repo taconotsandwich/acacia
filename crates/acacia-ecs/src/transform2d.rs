@@ -414,7 +414,7 @@ impl World {
                     ),
                 )
             }));
-        crate::engine::run_transform_teleport_hooks_2d(self, &poses);
+        crate::engine::TransformTeleportHooks::<WorldTransform2D>::run(self, &poses);
         Ok(())
     }
 

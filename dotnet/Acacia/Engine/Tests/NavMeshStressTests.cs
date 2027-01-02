@@ -125,7 +125,7 @@ public class NavMeshStressTests
     public void NavMeshHit3D_With_NaN_Distance_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, float.NaN, 0u, default)
+            new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, float.NaN, 0, default)
         );
     }
 

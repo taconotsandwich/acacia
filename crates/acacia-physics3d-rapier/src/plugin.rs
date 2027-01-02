@@ -53,6 +53,7 @@ impl Plugin for PhysicsPlugin3D {
         app.add_resource(DebugDrawBuffer::new());
         app.add_resource(PhysicsDebugConfig::default());
         register_physics_3d_inspection(&mut app.world);
+        acacia_physics3d::engine::register_teleport_hook_3d(&mut app.world);
 
         app.add_event::<CollisionEvent3D>();
         app.add_event::<TriggerEvent3D>();

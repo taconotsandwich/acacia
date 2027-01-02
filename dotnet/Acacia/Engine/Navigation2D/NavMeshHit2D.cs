@@ -20,12 +20,12 @@ public readonly struct NavMeshHit2D
     public float Distance { get; }
 
     /// <summary>The navmesh polygon at the hit point.</summary>
-    public uint PolygonIndex { get; }
+    public int PolygonIndex { get; }
 
     /// <summary>The navmesh area at the hit point.</summary>
     public NavAreaId Area { get; }
 
-    internal NavMeshHit2D(Vector2 position, Vector2 normal, float distance, uint polygonIndex, NavAreaId area)
+    internal NavMeshHit2D(Vector2 position, Vector2 normal, float distance, int polygonIndex, NavAreaId area)
     {
         NavigationGuards.RequireFinite(position, nameof(position));
         NavigationGuards.RequireFinite(normal, nameof(normal));

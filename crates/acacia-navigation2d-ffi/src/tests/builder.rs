@@ -209,6 +209,9 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
         });
         assert_eq!(acacia_nav2d_builder_add_sources(handle, root), StatusCode::EntityDead);
         assert_eq!(acacia_nav2d_bake_scene(0), StatusCode::InvalidArgument);
+        assert_eq!(crate::acacia_nav2d_bake_last_error(), 0, "no walkable area");
+        assert_eq!(acacia_nav2d_bake_scene(77), StatusCode::InvalidArgument);
+        assert_eq!(crate::acacia_nav2d_bake_last_error(), 3, "unknown agent type");
         scope.with_mut(|world| {
             assert_eq!(
                 world

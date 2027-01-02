@@ -140,7 +140,7 @@ impl NavMeshBuilder2D {
 
     pub(crate) fn add_source(&mut self, source: &NavMeshSource2D, transform: Affine2) {
         for outline in &source.outlines {
-            self.add_filtered_outline(&transform_points(&outline.points, transform), outline.area, &[]);
+            self.add_filtered_outline(&transform_points(&outline.points, transform), outline.area.value(), &[]);
         }
         for points in &source.obstructions {
             self.add_obstacle_polygon(script_slice(&transform_points(points, transform)));

@@ -21,7 +21,7 @@ public class CollisionFilterTests
     [Fact]
     public void MaskConstructionPreservesAll32Bits()
     {
-        Assert.Equal(0x80000000u, PhysicsLayerMask.GetMask(31));
+        Assert.Equal(0x80000000u, PhysicsLayerMask.GetMask(31).Value);
         Assert.Equal(new RenderLayerMask(0x80000000u), RenderLayerMask.GetMask(31));
         Assert.Equal(RenderLayerMask.None, RenderLayerMask.NamesToMask());
         Assert.Equal(0u, PhysicsLayerMask.None.Value);

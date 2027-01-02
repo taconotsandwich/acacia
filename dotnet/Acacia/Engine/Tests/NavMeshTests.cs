@@ -48,11 +48,11 @@ public class NavMeshTests
     [Fact]
     public void NavMeshHit2D_Constructor_Roundtrip()
     {
-        var hit = new NavMeshHit2D(new Vector2(1, 2), Vector2.UnitY, 4.5f, 3u, new NavAreaId(7));
+        var hit = new NavMeshHit2D(new Vector2(1, 2), Vector2.UnitY, 4.5f, 3, new NavAreaId(7));
         Assert.Equal(new Vector2(1, 2), hit.Position);
         Assert.Equal(Vector2.UnitY, hit.Normal);
         Assert.Equal(4.5f, hit.Distance);
-        Assert.Equal(3u, hit.PolygonIndex);
+        Assert.Equal(3, hit.PolygonIndex);
         Assert.Equal(new NavAreaId(7), hit.Area);
     }
 
@@ -69,11 +69,11 @@ public class NavMeshTests
     [Fact]
     public void NavMeshHit3D_Constructor_Roundtrip()
     {
-        var hit = new NavMeshHit3D(new Vector3(1, 2, 3), Vector3.UnitY, 4.5f, 12u, new NavAreaId(7));
+        var hit = new NavMeshHit3D(new Vector3(1, 2, 3), Vector3.UnitY, 4.5f, 12, new NavAreaId(7));
         Assert.Equal(new Vector3(1, 2, 3), hit.Position);
         Assert.Equal(Vector3.UnitY, hit.Normal);
         Assert.Equal(4.5f, hit.Distance);
-        Assert.Equal(12u, hit.PolygonIndex);
+        Assert.Equal(12, hit.PolygonIndex);
         Assert.Equal(new NavAreaId(7), hit.Area);
     }
 

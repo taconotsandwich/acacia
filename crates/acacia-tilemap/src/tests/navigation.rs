@@ -71,7 +71,7 @@ fn a_full_32_by_32_map_produces_one_quad_and_areas_merge_separately() {
     tilemap_navigation_sources_system(&mut world);
     let large = source(&world, large);
     assert_eq!(large.outlines.len(), 1);
-    assert_eq!(large.outlines[0].area, 3);
+    assert_eq!(large.outlines[0].area.value(), 3);
     assert_eq!(
         large.outlines[0].points,
         vec![
@@ -83,8 +83,8 @@ fn a_full_32_by_32_map_produces_one_quad_and_areas_merge_separately() {
     );
     let areas = source(&world, areas);
     assert_eq!(areas.outlines.len(), 2);
-    assert_eq!(areas.outlines[0].area, 3);
-    assert_eq!(areas.outlines[1].area, 5);
+    assert_eq!(areas.outlines[0].area.value(), 3);
+    assert_eq!(areas.outlines[1].area.value(), 5);
     assert_eq!(
         areas.outlines[0].points,
         vec![
@@ -123,7 +123,7 @@ fn custom_navigation_and_collision_use_cell_flips_and_pixel_coordinates() {
     let source = source(&world, entity);
     let expected = vec![Vec2::new(2.0, 1.0), Vec2::new(2.0, 1.5), Vec2::new(1.0, 1.0)];
     assert_eq!(source.outlines.len(), 1);
-    assert_eq!(source.outlines[0].area, 7);
+    assert_eq!(source.outlines[0].area.value(), 7);
     assert_eq!(source.outlines[0].points, expected);
     assert_eq!(source.obstructions, vec![expected]);
 }
@@ -187,7 +187,7 @@ fn hexagonal_full_tiles_and_collisions_keep_one_hexagon_per_cell() {
         ]
     };
     assert_eq!(source.outlines.len(), 2, "hexagons never merge");
-    assert!(source.outlines.iter().all(|outline| outline.area == 4));
+    assert!(source.outlines.iter().all(|outline| outline.area.value() == 4));
     assert_eq!(source.outlines[0].points, hexagon(0.0));
     assert_eq!(source.outlines[1].points, hexagon(2.0));
     assert_eq!(source.obstructions, vec![hexagon(0.0), hexagon(2.0)]);
@@ -226,7 +226,7 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
         tileset(vec![full(5)], UVec2::splat(32))
     ));
     tilemap_navigation_sources_system(&mut world);
-    assert_eq!(source(&world, entity).outlines[0].area, 5);
+    assert_eq!(source(&world, entity).outlines[0].area.value(), 5);
     assert_eq!(source(&world, entity).outlines[0].points[2], Vec2::splat(2.0));
     *world.resource_mut::<PixelsPerUnit>() = PixelsPerUnit::new(32.0);
     tilemap_navigation_sources_system(&mut world);

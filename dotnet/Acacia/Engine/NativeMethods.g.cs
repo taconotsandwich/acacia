@@ -36227,6 +36227,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Return the BakeError2D ordinal the last 2D navmesh bake call on this thread was refused with, or 255 when none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_bake_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav2d_bake_last_error_native();
+
+    internal static byte acacia_nav2d_bake_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav2d_bake_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav2d_bake_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_bake_last_error", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Begin an asynchronous pathfind. Returns an opaque handle (0 on error).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_find_path_async")]
@@ -38917,6 +38941,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_rebake_region", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Return the BakeError3D ordinal the last 3D navmesh bake call on this thread was refused with, or 255 when none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_bake_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav3d_bake_last_error_native();
+
+    internal static byte acacia_nav3d_bake_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_bake_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_bake_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_bake_last_error", __ffiStart);
         }
     }
 

@@ -1537,6 +1537,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-navigation2d"]]
 files = [
+  "Navigation2D/BakeError2D.cs",
+  "Navigation2D/BakeException2D.cs",
   "Navigation2D/NavMeshBakeSettings2D.cs",
   "Navigation2D/NavMeshBuilder2D.cs",
   "Navigation2D/NavigationWorld2D.cs",
@@ -1576,6 +1578,8 @@ files = [
   "Navigation3D/AreaModifierShapeKind.cs",
   "Navigation3D/AreaModifierShape.cs",
   "Navigation3D/BakeAreaModifier.cs",
+  "Navigation3D/BakeError3D.cs",
+  "Navigation3D/BakeException3D.cs",
   "Navigation3D/BakeObstacle.cs",
   "Navigation3D/BakeStage.cs",
   "Navigation3D/BakeProgress.cs",

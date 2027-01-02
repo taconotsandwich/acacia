@@ -73,7 +73,7 @@ public static class NavigationWorld2D
 
     public static void BakeScene(NavAgentTypeId agentTypeId = default)
     {
-        NavigationGuards.ThrowIfFailed(
+        BakeException2D.ThrowIfFailed(
             NativeMethods.acacia_nav2d_bake_scene(agentTypeId.Value),
             "NavigationWorld2D.BakeScene failed"
         );
@@ -248,7 +248,7 @@ public static class NavigationWorld2D
             new Vector2(hit.Position.X, hit.Position.Y),
             new Vector2(hit.Normal.X, hit.Normal.Y),
             hit.Distance,
-            hit.PolygonIndex,
+            checked((int)hit.PolygonIndex),
             NavigationGuards.ReadArea(hit.Area, nameof(ToNavMeshHit2D))
         );
 }

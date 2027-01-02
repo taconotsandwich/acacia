@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, Component, IncludeInactive, With, World};
+use acacia_navigation::engine::stored_area;
 use acacia_navigation2d::{NavMeshSource2D, SourceOutline};
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 use glam::{IVec2, UVec2};
@@ -115,7 +116,7 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
                                 .into_iter()
                                 .map(|point| point + origin)
                                 .collect(),
-                            area: navigation.area,
+                            area: stored_area(navigation.area),
                         });
                     }
                 }
@@ -132,7 +133,10 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
     }
     for (area, mask) in full_masks {
         for points in mask_outlines(&layout, &mask, size, min.to_glam()) {
-            source.outlines.push(SourceOutline { points, area });
+            source.outlines.push(SourceOutline {
+                points,
+                area: stored_area(area),
+            });
         }
     }
     let solid = build_solid_mask(map.tiles(), tileset, size, UVec2::ZERO, size);

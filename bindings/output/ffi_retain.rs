@@ -2704,6 +2704,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav2d_bake_scene();
         #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_bake_last_error();
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav2d_builder_add_obstacle_box();
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav2d_builder_add_obstacle_circle();
@@ -2751,6 +2753,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav3d_bake_handle_try_take();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_bake_tiled_copy_bytes();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_bake_last_error();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_bake_tiled_count();
         #[cfg(feature = "acacia-navigation3d")]
@@ -7805,6 +7809,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav2d_bake_scene as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_bake_last_error as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav2d_builder_add_obstacle_box as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav2d_builder_add_obstacle_circle as *const () as usize);
@@ -7852,6 +7858,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav3d_bake_handle_try_take as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_bake_tiled_copy_bytes as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_bake_last_error as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_bake_tiled_count as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
