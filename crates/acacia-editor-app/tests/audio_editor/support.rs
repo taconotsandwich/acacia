@@ -4,6 +4,7 @@ pub(crate) use acacia_ui_mount::UIDocumentStore;
 pub(crate) use acacia_window::PRIMARY_WINDOW_ID;
 
 use crate::{host_frame, run_until_idle};
+#[cfg(feature = "editor-package-acacia-timeline")]
 use acacia_core::Vector2;
 
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
