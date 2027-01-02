@@ -4,6 +4,7 @@
 
 use acacia_core::engine::EntityBits;
 use acacia_core::engine::texture_ref_from_parts;
+use acacia_core::{FilterMode, TextureWrapMode};
 use acacia_ecs::{IntoSystem, Res, ResMut, System};
 use acacia_gpu::{RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat, ImageLoader};
@@ -177,6 +178,15 @@ impl Scene {
             };
             let binding = bindings.slot_mut(slot).unwrap();
             (binding.texture, binding.ready)
+        })
+    }
+
+    fn sampler(&self, entity: Entity, slot: usize) -> GpuSamplerId {
+        self.read(entity, |object| {
+            let BoundTextures::Builtin(mut bindings) = object.gpu.as_ref().unwrap().textures.clone() else {
+                panic!("a built-in material binds built-in slots");
+            };
+            bindings.slot_mut(slot).unwrap().sampler
         })
     }
 
@@ -783,6 +793,47 @@ fn runtime_and_render_textures_bind_what_their_registry_holds_now() {
     scene.frame();
     assert_eq!(scene.bound(entity, 0), (scene.white(), false));
     assert_eq!(scene.reported(entity), 1);
+}
+
+#[test]
+fn a_runtime_texture_samples_with_its_own_filter_and_wrap_mode() {
+    let Some(mut scene) = scene() else {
+        return;
+    };
+    let material = scene.material(UnlitMaterial::default());
+    let entity = scene.mesh(material);
+    let runtime = scene
+        .world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .create(2, 2, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
+        .unwrap();
+    let parts = TextureRefParts::RuntimeTexture(runtime.value());
+    scene.set_texture(entity, unlit_material_keys::ALBEDO_TEXTURE, parts);
+    scene.frame();
+    let usual = scene.sampler(entity, 0);
+
+    {
+        let mut registry = scene.world.resource_mut::<RuntimeTextureRegistry>();
+        let entry = registry.get_mut(runtime).unwrap();
+        entry.filter_mode = FilterMode::Nearest;
+        entry.wrap_mode = TextureWrapMode::Clamp;
+    }
+    scene.frame();
+    let asked = TextureSampler {
+        wrap_u: TextureWrapMode::Clamp,
+        wrap_v: TextureWrapMode::Clamp,
+        mag: FilterMode::Nearest,
+        min: FilterMode::Nearest,
+        mip: FilterMode::Nearest,
+    };
+    let mut samplers = scene.world.remove_resource::<SamplerCache>().unwrap();
+    let expected = samplers.get_or_create(
+        &scene.world.resource::<GpuDevice>(),
+        &acacia_render::engine::texture_sampler_descriptor(&asked),
+    );
+    scene.world.insert_resource(samplers);
+    assert_ne!(usual, expected);
+    assert_eq!(scene.sampler(entity, 0), expected);
 }
 
 #[test]

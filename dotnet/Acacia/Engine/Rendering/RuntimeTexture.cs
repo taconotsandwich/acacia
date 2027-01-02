@@ -248,7 +248,8 @@ public sealed class RuntimeTexture : IDisposable
         ThrowIfFailed(NativeMethods.acacia_runtime_texture_apply(_handle), "failed to apply RuntimeTexture");
     }
 
-    /// <summary>Set the texture filtering mode.</summary>
+    /// <summary>Set how the texture is filtered where a material override draws it.
+    /// An interface image follows its own style.</summary>
     public void SetFilterMode(FilterMode mode)
     {
         ThrowIfDisposed();
@@ -259,7 +260,7 @@ public sealed class RuntimeTexture : IDisposable
         );
     }
 
-    /// <summary>Set the texture wrap mode.</summary>
+    /// <summary>Set what a material override draws outside the texture's edges.</summary>
     public void SetWrapMode(TextureWrapMode mode)
     {
         ThrowIfDisposed();
