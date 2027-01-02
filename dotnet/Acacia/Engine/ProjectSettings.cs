@@ -5,7 +5,10 @@ using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine;
 
-/// <summary>Provides access to project-wide settings assets by their data type.</summary>
+/// <summary>
+/// Reads the project-wide settings by their data type. Settings are read only: every reader shares one instance, and
+/// the compiler refuses a write to it.
+/// </summary>
 public static class ProjectSettings
 {
     private static readonly Lock Gate = new();
@@ -28,7 +31,7 @@ public static class ProjectSettings
         if (cached is T typed)
             return typed;
 
-        return new T { Id = assetId };
+        return ProjectSettingsSlot<T>.Default(assetId);
     }
 
     internal static void RegisterGenerated<T>(string name, string typeName)
@@ -147,12 +150,16 @@ public static class ProjectSettings
     {
         private static bool _registered;
         private static AssetId _assetId;
+        private static T? _default;
 
         internal static void Register(AssetId assetId)
         {
             _registered = true;
             _assetId = assetId;
+            _default = null;
         }
+
+        internal static T Default(AssetId assetId) => _default ??= new T { Id = assetId };
 
         internal static bool TryGetAssetId(out AssetId assetId)
         {

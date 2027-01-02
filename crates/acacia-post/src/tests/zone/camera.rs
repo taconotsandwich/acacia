@@ -289,9 +289,9 @@ fn camera_render_overrides_settings_layer_between_renderer_and_zone_for_3d_lens_
     let camera = world.resource::<CurrentRenderCamera>().entity.unwrap();
     {
         let mut overrides = world.get_component_mut::<CameraRenderOverrides>(camera).unwrap();
-        overrides.set_feature_setting("acacia::depth_of_field", "max_blur_radius", SettingValue::F32(0.01));
-        overrides.set_feature_setting("acacia::motion_blur", "amount", SettingValue::F32(0.8));
-        overrides.set_feature_setting("acacia::motion_blur", "sample_count", SettingValue::U32(24));
+        overrides.set_feature_setting("acacia::depth_of_field", "max_blur_radius", SettingValue::Float(0.01));
+        overrides.set_feature_setting("acacia::motion_blur", "amount", SettingValue::Float(0.8));
+        overrides.set_feature_setting("acacia::motion_blur", "sample_count", SettingValue::UInt(24));
     }
 
     // Camera overrides win over renderer defaults before any zone applies.

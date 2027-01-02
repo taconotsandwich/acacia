@@ -3,7 +3,7 @@ use std::thread;
 
 use acacia_binary::{Table, Value};
 use acacia_core::{AssetId, Color};
-use acacia_core::{SettingBlend, SettingEnumValue, SettingField, SettingSchema, SettingValue, SettingValueKind};
+use acacia_core::{SettingBlend, SettingEnumValue, SettingField, SettingSchema, SettingValue};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::AssetServer;
@@ -28,34 +28,12 @@ fn custom_schema(type_name: &str) -> SettingSchema {
     SettingSchema::new(
         type_name.into(),
         vec![
-            SettingField::new(
-                "tint".into(),
-                SettingValueKind::Color,
-                SettingValue::Color(Color::WHITE),
-                SettingBlend::Lerp,
-                "Tint".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            SettingField::new(
-                "mode".into(),
-                SettingValueKind::Enum,
-                SettingValue::Enum(1),
-                SettingBlend::Step,
-                "Mode".into(),
-                String::new(),
-                None,
-                vec![SettingEnumValue::new("One", 1), SettingEnumValue::new("Two", 2)],
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
+            SettingField::new("tint", SettingValue::Color(Color::WHITE))
+                .with_blend(SettingBlend::Lerp)
+                .with_label("Tint"),
+            SettingField::new("mode", SettingValue::Enum(1))
+                .with_label("Mode")
+                .with_enum_values(vec![SettingEnumValue::new("One", 1), SettingEnumValue::new("Two", 2)]),
         ],
     )
     .unwrap()

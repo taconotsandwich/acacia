@@ -4,9 +4,7 @@
 use std::collections::HashSet;
 
 use acacia_core::{AssetId, Color};
-use acacia_core::{
-    SettingBlend, SettingEnumValue, SettingField, SettingRange, SettingSchema, SettingValue, SettingValueKind,
-};
+use acacia_core::{SettingBlend, SettingEnumValue, SettingField, SettingRange, SettingSchema, SettingValue};
 use acacia_ecs::World;
 use acacia_editor::project::{
     create_material_asset, create_project_into_state, set_project_asset_field_journaled, write_node_asset,
@@ -31,160 +29,50 @@ fn all_kinds_schema() -> SettingSchema {
     SettingSchema {
         type_name: "Test.AllKinds".to_string(),
         fields: vec![
+            SettingField::new("enabled", SettingValue::Bool(false)).with_label("Enabled"),
+            SettingField::new("priority_bias", SettingValue::Int(0))
+                .with_label("Priority Bias")
+                .with_units("steps")
+                .with_range(SettingRange::new(Some(-10.0), Some(10.0)).unwrap()),
+            SettingField::new("sample_count", SettingValue::UInt(4))
+                .with_label("Sample Count")
+                .with_units("samples")
+                .with_range(SettingRange::new(Some(1.0), Some(64.0)).unwrap()),
+            SettingField::new("exposure", SettingValue::Float(1.0))
+                .with_blend(SettingBlend::Lerp)
+                .with_label("Exposure")
+                .with_units("EV")
+                .with_range(SettingRange::new(Some(-4.0), Some(8.0)).unwrap()),
+            SettingField::new("wind_2d", SettingValue::Vector2(acacia_core::Vector2::new(1.0, 0.0)))
+                .with_blend(SettingBlend::Lerp)
+                .with_label("Wind 2D")
+                .with_units("m/s"),
             SettingField::new(
-                "enabled".into(),
-                SettingValueKind::Bool,
-                SettingValue::Bool(false),
-                SettingBlend::Step,
-                "Enabled".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
+                "gravity",
+                SettingValue::Vector3(acacia_core::Vector3::new(0.0, -9.8, 0.0)),
             )
-            .unwrap(),
+            .with_blend(SettingBlend::Lerp)
+            .with_label("Gravity")
+            .with_units("m/s^2"),
             SettingField::new(
-                "priority_bias".into(),
-                SettingValueKind::I32,
-                SettingValue::I32(0),
-                SettingBlend::Step,
-                "Priority Bias".into(),
-                "steps".into(),
-                Some(SettingRange::new(Some(-10.0), Some(10.0)).unwrap()),
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
+                "vignette",
+                SettingValue::Vector4(acacia_core::Vector4::new(0.5, 0.5, 0.25, 1.0)),
             )
-            .unwrap(),
-            SettingField::new(
-                "sample_count".into(),
-                SettingValueKind::U32,
-                SettingValue::U32(4),
-                SettingBlend::Step,
-                "Sample Count".into(),
-                "samples".into(),
-                Some(SettingRange::new(Some(1.0), Some(64.0)).unwrap()),
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            SettingField::new(
-                "exposure".into(),
-                SettingValueKind::F32,
-                SettingValue::F32(1.0),
-                SettingBlend::Lerp,
-                "Exposure".into(),
-                "EV".into(),
-                Some(SettingRange::new(Some(-4.0), Some(8.0)).unwrap()),
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            SettingField::new(
-                "wind_2d".into(),
-                SettingValueKind::Vec2,
-                SettingValue::Vec2(acacia_core::Vector2::new(1.0, 0.0)),
-                SettingBlend::Lerp,
-                "Wind 2D".into(),
-                "m/s".into(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            SettingField::new(
-                "gravity".into(),
-                SettingValueKind::Vec3,
-                SettingValue::Vec3(acacia_core::Vector3::new(0.0, -9.8, 0.0)),
-                SettingBlend::Lerp,
-                "Gravity".into(),
-                "m/s^2".into(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            SettingField::new(
-                "vignette".into(),
-                SettingValueKind::Vec4,
-                SettingValue::Vec4(acacia_core::Vector4::new(0.5, 0.5, 0.25, 1.0)),
-                SettingBlend::Lerp,
-                "Vignette".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            SettingField::new(
-                "tint".into(),
-                SettingValueKind::Color,
-                SettingValue::Color(Color::new(0.8, 0.6, 0.4, 1.0)),
-                SettingBlend::Lerp,
-                "Tint".into(),
-                "sRGB".into(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            SettingField::new(
-                "mode".into(),
-                SettingValueKind::Enum,
-                SettingValue::Enum(0),
-                SettingBlend::Step,
-                "Blend Mode".into(),
-                String::new(),
-                None,
-                vec![SettingEnumValue::new("Soft", 0), SettingEnumValue::new("Hard", 1)],
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            SettingField::new(
-                "curve_ref".into(),
-                SettingValueKind::AssetReference,
-                SettingValue::AssetReference(default_asset),
-                SettingBlend::Step,
-                "Curve Asset".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                Some("acacia.node.nodeasset".into()),
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            SettingField::new(
-                "channel".into(),
-                SettingValueKind::NameReference,
-                SettingValue::NameReference("default".into()),
-                SettingBlend::Step,
-                "Channel".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                None,
-                Some("zone.channel".into()),
-                Vec::new(),
-            )
-            .unwrap(),
+            .with_blend(SettingBlend::Lerp)
+            .with_label("Vignette"),
+            SettingField::new("tint", SettingValue::Color(Color::new(0.8, 0.6, 0.4, 1.0)))
+                .with_blend(SettingBlend::Lerp)
+                .with_label("Tint")
+                .with_units("sRGB"),
+            SettingField::new("mode", SettingValue::Enum(0))
+                .with_label("Blend Mode")
+                .with_enum_values(vec![SettingEnumValue::new("Soft", 0), SettingEnumValue::new("Hard", 1)]),
+            SettingField::new("curve_ref", SettingValue::AssetReference(default_asset))
+                .with_label("Curve Asset")
+                .with_asset_type("acacia.node.nodeasset"),
+            SettingField::new("channel", SettingValue::NameReference("default".into()))
+                .with_label("Channel")
+                .with_name_scope("zone.channel"),
         ],
     }
 }
@@ -257,20 +145,9 @@ fn schema_discovery_filters_builtins_by_enabled_packages_and_loads_native_plus_m
         let schema = SettingSchema {
             type_name: type_name.to_string(),
             fields: vec![
-                SettingField::new(
-                    "strength".into(),
-                    SettingValueKind::F32,
-                    SettingValue::F32(1.0),
-                    SettingBlend::Lerp,
-                    "Strength".into(),
-                    String::new(),
-                    None,
-                    Vec::new(),
-                    None,
-                    None,
-                    Vec::new(),
-                )
-                .unwrap(),
+                SettingField::new("strength", SettingValue::Float(1.0))
+                    .with_blend(SettingBlend::Lerp)
+                    .with_label("Strength"),
             ],
         };
         ZoneSchemaDeclaration {
@@ -324,20 +201,11 @@ fn schema_discovery_filters_builtins_by_enabled_packages_and_loads_native_plus_m
     let native_schema = SettingSchema {
         type_name: "Game.NativeWeather".to_string(),
         fields: vec![
-            SettingField::new(
-                "rain".into(),
-                SettingValueKind::F32,
-                SettingValue::F32(0.0),
-                SettingBlend::Lerp,
-                "Rain".into(),
-                "%".into(),
-                Some(SettingRange::new(Some(0.0), Some(1.0)).unwrap()),
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
+            SettingField::new("rain", SettingValue::Float(0.0))
+                .with_blend(SettingBlend::Lerp)
+                .with_label("Rain")
+                .with_units("%")
+                .with_range(SettingRange::new(Some(0.0), Some(1.0)).unwrap()),
         ],
     };
     let encoded_native = acacia_binary::binary_value::encode(

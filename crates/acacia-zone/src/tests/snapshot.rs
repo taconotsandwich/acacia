@@ -493,7 +493,7 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
     let block_out = q2
         .resolve(&dyn_mix2, AudioMix::default().encode_fields().unwrap(), None)
         .unwrap();
-    assert_eq!(block_out.get("bus").unwrap().value, SettingValue::I32(42));
+    assert_eq!(block_out.get("bus").unwrap().value, SettingValue::Int(42));
     assert_eq!(q2.resolve(&mix2, AudioMix::default(), None).unwrap().bus.value, 42);
 
     let r_tint = q2.resolve(&mix2, AudioMix::default(), None).unwrap().tint.value;

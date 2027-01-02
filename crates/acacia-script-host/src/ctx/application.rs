@@ -195,8 +195,10 @@ impl Application {
     /// Cap the frames the player starts each second at `rate`, from the next
     /// frame on; a rate of zero or below removes the cap. The player
     /// settings saved with the game are not changed.
-    pub fn set_target_frame_rate(ctx: &mut ScriptCtx<'_>, rate: i32) -> Result<(), StatusCode> {
-        let mut settings = ctx.resource_mut::<PlayerSettings>().ok_or(StatusCode::NotReady)?;
+    pub fn set_target_frame_rate(ctx: &mut ScriptCtx<'_>, rate: i32) -> Result<(), ApplicationError> {
+        let mut settings = ctx
+            .resource_mut::<PlayerSettings>()
+            .ok_or(ApplicationError::Unavailable)?;
         settings.target_frame_rate = rate;
         Ok(())
     }

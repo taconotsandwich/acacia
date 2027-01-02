@@ -25,7 +25,7 @@ pub fn u32_field(name: &str, default: u32, min: u32, max: Option<u32>) -> Settin
         min: Some(f64::from(min)),
         max: max.map(f64::from),
     };
-    field(name, SettingValue::U32(default), SettingBlend::Step, Some(range))
+    field(name, SettingValue::UInt(default), SettingBlend::Step, Some(range))
 }
 
 /// An `F32` setting called `name` that defaults to `default`, within the
@@ -36,7 +36,7 @@ pub fn f32_field(name: &str, default: f32, min: Option<f32>, max: Option<f32>) -
         min: min.map(f64::from),
         max: max.map(f64::from),
     });
-    field(name, SettingValue::F32(default), SettingBlend::Lerp, range)
+    field(name, SettingValue::Float(default), SettingBlend::Lerp, range)
 }
 
 /// An `Enum` setting called `name` whose members are `members`, valued by
@@ -77,19 +77,11 @@ fn field(name: &str, default_value: SettingValue, blend: SettingBlend, range: Op
         })
         .collect::<Vec<_>>()
         .join(" ");
-    SettingField {
-        name: name.to_owned(),
-        value_kind: default_value.kind(),
-        default_value,
-        blend,
-        label,
-        units: String::new(),
-        range,
-        enum_values: Vec::new(),
-        asset_type: None,
-        name_scope: None,
-        former_names: Vec::new(),
-    }
+    let mut field = SettingField::new(name, default_value)
+        .with_blend(blend)
+        .with_label(label);
+    field.range = range;
+    field
 }
 
 use super::FeatureSettingError;
@@ -129,15 +121,15 @@ pub fn settings_table(block: &SettingBlock) -> Result<Table, FeatureSettingError
         .map(|(field, value)| {
             let encoded = match &value.value {
                 SettingValue::Bool(value) => Value::Boolean(*value),
-                SettingValue::I32(value) | SettingValue::Enum(value) => Value::Integer(i64::from(*value)),
-                SettingValue::U32(value) => Value::Integer(i64::from(*value)),
-                SettingValue::F32(value) => Value::Float(f64::from(*value)),
+                SettingValue::Int(value) | SettingValue::Enum(value) => Value::Integer(i64::from(*value)),
+                SettingValue::UInt(value) => Value::Integer(i64::from(*value)),
+                SettingValue::Float(value) => Value::Float(f64::from(*value)),
                 SettingValue::AssetReference(id) if *id == AssetId::NIL => Value::String(String::new()),
                 SettingValue::AssetReference(id) => Value::String(id.to_string()),
                 SettingValue::NameReference(name) => Value::String(name.clone()),
-                SettingValue::Vec2(value) => encode(schema, &field.name, value)?,
-                SettingValue::Vec3(value) => encode(schema, &field.name, value)?,
-                SettingValue::Vec4(value) => encode(schema, &field.name, value)?,
+                SettingValue::Vector2(value) => encode(schema, &field.name, value)?,
+                SettingValue::Vector3(value) => encode(schema, &field.name, value)?,
+                SettingValue::Vector4(value) => encode(schema, &field.name, value)?,
                 SettingValue::Color(value) => encode(schema, &field.name, value)?,
             };
             Ok((field.name.clone(), encoded))
@@ -156,7 +148,7 @@ pub fn setting_bool(block: &SettingBlock, name: &str) -> Result<bool, FeatureSet
 /// The `I32` setting called `name`.
 pub fn setting_i32(block: &SettingBlock, name: &str) -> Result<i32, FeatureSettingError> {
     read(block, name, |value| match value {
-        SettingValue::I32(value) => Some(value),
+        SettingValue::Int(value) => Some(value),
         _ => None,
     })
 }
@@ -164,7 +156,7 @@ pub fn setting_i32(block: &SettingBlock, name: &str) -> Result<i32, FeatureSetti
 /// The `U32` setting called `name`.
 pub fn setting_u32(block: &SettingBlock, name: &str) -> Result<u32, FeatureSettingError> {
     read(block, name, |value| match value {
-        SettingValue::U32(value) => Some(value),
+        SettingValue::UInt(value) => Some(value),
         _ => None,
     })
 }
@@ -172,7 +164,7 @@ pub fn setting_u32(block: &SettingBlock, name: &str) -> Result<u32, FeatureSetti
 /// The `F32` setting called `name`.
 pub fn setting_f32(block: &SettingBlock, name: &str) -> Result<f32, FeatureSettingError> {
     read(block, name, |value| match value {
-        SettingValue::F32(value) => Some(value),
+        SettingValue::Float(value) => Some(value),
         _ => None,
     })
 }
@@ -214,25 +206,25 @@ fn read<T>(
 fn read_value(kind: SettingValueKind, value: &Value) -> Option<SettingValue> {
     match kind {
         SettingValueKind::Bool => value.as_bool().map(SettingValue::Bool),
-        SettingValueKind::I32 => integer(value).map(SettingValue::I32),
-        SettingValueKind::U32 => value
+        SettingValueKind::Int => integer(value).map(SettingValue::Int),
+        SettingValueKind::UInt => value
             .as_integer()
             .and_then(|value| u32::try_from(value).ok())
-            .map(SettingValue::U32),
-        SettingValueKind::F32 => value
+            .map(SettingValue::UInt),
+        SettingValueKind::Float => value
             .as_float()
             .map(|value| value as f32)
             .or_else(|| value.as_integer().map(|value| value as f32))
-            .map(SettingValue::F32),
+            .map(SettingValue::Float),
         SettingValueKind::Enum => integer(value).map(SettingValue::Enum),
         SettingValueKind::AssetReference => match value.as_str()? {
             "" => Some(SettingValue::AssetReference(AssetId::NIL)),
             id => id.parse().ok().map(SettingValue::AssetReference),
         },
         SettingValueKind::NameReference => value.as_str().map(|name| SettingValue::NameReference(name.to_owned())),
-        SettingValueKind::Vec2 => decode::<acacia_core::Vector2>(value).map(SettingValue::Vec2),
-        SettingValueKind::Vec3 => decode::<acacia_core::Vector3>(value).map(SettingValue::Vec3),
-        SettingValueKind::Vec4 => decode::<acacia_core::Vector4>(value).map(SettingValue::Vec4),
+        SettingValueKind::Vector2 => decode::<acacia_core::Vector2>(value).map(SettingValue::Vector2),
+        SettingValueKind::Vector3 => decode::<acacia_core::Vector3>(value).map(SettingValue::Vector3),
+        SettingValueKind::Vector4 => decode::<acacia_core::Vector4>(value).map(SettingValue::Vector4),
         SettingValueKind::Color => decode::<Color>(value).map(SettingValue::Color),
     }
 }

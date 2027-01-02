@@ -9,28 +9,21 @@ namespace Acacia.Engine.Tests;
 public class SettingSchemaTests
 {
     private static SettingField Field(string name, params string[] formerNames) =>
-        new(
-            name,
-            SettingValueKind.F32,
-            new SettingValue.F32(0.5f),
-            SettingBlend.Lerp,
-            name,
-            "",
-            null,
-            [],
-            null,
-            null,
-            formerNames
-        );
+        new(name, new SettingValue.Float(0.5f))
+        {
+            Blend = SettingBlend.Lerp,
+            Label = name,
+            FormerNames = formerNames,
+        };
 
     [Fact]
     public void FormerNameReachesTheFieldUnderItsCurrentName()
     {
         var block = new SettingBlock(new SettingSchema("test.Former", [Field("density", "old_density")]));
 
-        block.Set("old_density", SettingOverride<SettingValue>.Set(new SettingValue.F32(0.75f)));
+        block.Set("old_density", SettingOverride<SettingValue>.Set(new SettingValue.Float(0.75f)));
 
-        Assert.Equal(new SettingValue.F32(0.75f), block.Get("density").Value);
+        Assert.Equal(new SettingValue.Float(0.75f), block.Get("density").Value);
         Assert.True(block.Get("old_density").Overrides);
     }
 
@@ -39,11 +32,11 @@ public class SettingSchemaTests
     {
         var schema = new SettingSchema("test.Former", [Field("density", "old_density")]);
         var block = new SettingBlock(schema);
-        block.Set("old_density", SettingOverride<SettingValue>.Set(new SettingValue.F32(0.25f)));
+        block.Set("old_density", SettingOverride<SettingValue>.Set(new SettingValue.Float(0.25f)));
 
         var decoded = SettingBlock.Decode(schema, block.Encode());
 
-        Assert.Equal(new SettingValue.F32(0.25f), decoded.Get("density").Value);
+        Assert.Equal(new SettingValue.Float(0.25f), decoded.Get("density").Value);
         Assert.True(decoded.Get("density").Overrides);
     }
 
@@ -52,28 +45,28 @@ public class SettingSchemaTests
     {
         var block = new SettingBlock(new SettingSchema("test.Former", [Field("density")]));
 
-        var error = Assert.Throws<SettingError>(() => block.Get("missing"));
+        var error = Assert.Throws<SettingException>(() => block.Get("missing"));
 
-        Assert.Equal(SettingErrorCode.UnknownField, error.Code);
+        Assert.Equal(SettingErrorCode.UnknownField, error.Error);
     }
 
     [Fact]
     public void FormerNameClashingWithACurrentNameIsInvalid()
     {
-        var error = Assert.Throws<SettingError>(() =>
+        var error = Assert.Throws<SettingException>(() =>
             new SettingSchema("test.Former", [Field("density", "gain"), Field("gain")])
         );
 
-        Assert.Equal(SettingErrorCode.InvalidSchema, error.Code);
+        Assert.Equal(SettingErrorCode.InvalidSchema, error.Error);
     }
 
     [Fact]
     public void OneFormerNameOnTwoFieldsIsInvalid()
     {
-        var error = Assert.Throws<SettingError>(() =>
+        var error = Assert.Throws<SettingException>(() =>
             new SettingSchema("test.Former", [Field("density", "old"), Field("gain", "old")])
         );
 
-        Assert.Equal(SettingErrorCode.InvalidSchema, error.Code);
+        Assert.Equal(SettingErrorCode.InvalidSchema, error.Error);
     }
 }

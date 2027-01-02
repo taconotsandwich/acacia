@@ -470,12 +470,12 @@ fn extract_block_fields(block: &SettingBlock, schema: &SettingSchema) -> Vec<Zon
 fn format_debug_value(value: &SettingValue, field: &acacia_core::SettingField) -> String {
     match value {
         SettingValue::Bool(v) => v.to_string(),
-        SettingValue::I32(v) => v.to_string(),
-        SettingValue::U32(v) => v.to_string(),
-        SettingValue::F32(v) => format!("{v:.3}"),
-        SettingValue::Vec2(v) => format!("[{:.3}, {:.3}]", v.x, v.y),
-        SettingValue::Vec3(v) => format!("[{:.3}, {:.3}, {:.3}]", v.x, v.y, v.z),
-        SettingValue::Vec4(v) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", v.x, v.y, v.z, v.w),
+        SettingValue::Int(v) => v.to_string(),
+        SettingValue::UInt(v) => v.to_string(),
+        SettingValue::Float(v) => format!("{v:.3}"),
+        SettingValue::Vector2(v) => format!("[{:.3}, {:.3}]", v.x, v.y),
+        SettingValue::Vector3(v) => format!("[{:.3}, {:.3}, {:.3}]", v.x, v.y, v.z),
+        SettingValue::Vector4(v) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", v.x, v.y, v.z, v.w),
         SettingValue::Color(c) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", c.r(), c.g(), c.b(), c.a()),
         SettingValue::Enum(raw) => field
             .enum_values

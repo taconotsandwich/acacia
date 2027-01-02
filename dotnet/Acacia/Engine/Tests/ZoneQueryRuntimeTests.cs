@@ -155,9 +155,9 @@ public sealed class ZoneQueryRuntimeTests
                 Assert.Empty(sharedHits);
 
                 var block = new SettingBlock(dynamicParity.Schema);
-                block.Set("distance", SettingOverride<SettingValue>.Set(new SettingValue.F32(6.25f)));
+                block.Set("distance", SettingOverride<SettingValue>.Set(new SettingValue.Float(6.25f)));
                 var resolvedBlock = shared.Resolve(dynamicParity, block, _ => true);
-                Assert.Equal(new SettingValue.F32(6.25f), resolvedBlock.Get("distance").Value);
+                Assert.Equal(new SettingValue.Float(6.25f), resolvedBlock.Get("distance").Value);
             }
 
             Assert.Equal(

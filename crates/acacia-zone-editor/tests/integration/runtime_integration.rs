@@ -2,7 +2,7 @@
 
 use acacia_core::{
     AssetId, Quaternion, SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema, SettingValue,
-    SettingValueKind, Vector3,
+    Vector3,
 };
 use acacia_ecs::{Name, World, WorldTransform3D};
 use acacia_inspection::InspectionProvider;
@@ -23,20 +23,9 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     let schema = SettingSchema {
         type_name: "Test.RuntimeInspect".to_string(),
         fields: vec![
-            SettingField::new(
-                "weight".into(),
-                SettingValueKind::F32,
-                SettingValue::F32(0.0),
-                SettingBlend::Lerp,
-                "Weight".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
+            SettingField::new("weight", SettingValue::Float(0.0))
+                .with_blend(SettingBlend::Lerp)
+                .with_label("Weight"),
         ],
     };
     let reg = acacia_zone::engine::begin_zone_registration(&registry, "test-runtime").unwrap();
@@ -53,7 +42,7 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     let profile_id: AssetId = "cccccccc-cccc-cccc-cccc-cccccccccccc".parse().unwrap();
     let mut block = SettingBlock::try_from(&binding).unwrap();
     block
-        .set("weight", SettingOverride::set(SettingValue::F32(0.75)))
+        .set("weight", SettingOverride::set(SettingValue::Float(0.75)))
         .unwrap();
     let mut profile = ZoneProfile::default();
     insert_zone_override(&mut profile, &binding, block).unwrap();

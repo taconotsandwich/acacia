@@ -9,12 +9,12 @@ use crate::{AssetId, Color, Vector2, Vector3, Vector4};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SettingValueKind {
     Bool,
-    I32,
-    U32,
-    F32,
-    Vec2,
-    Vec3,
-    Vec4,
+    Int,
+    UInt,
+    Float,
+    Vector2,
+    Vector3,
+    Vector4,
     Color,
     Enum,
     AssetReference,
@@ -25,12 +25,12 @@ pub enum SettingValueKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum SettingValue {
     Bool(bool),
-    I32(i32),
-    U32(u32),
-    F32(f32),
-    Vec2(Vector2),
-    Vec3(Vector3),
-    Vec4(Vector4),
+    Int(i32),
+    UInt(u32),
+    Float(f32),
+    Vector2(Vector2),
+    Vector3(Vector3),
+    Vector4(Vector4),
     Color(Color),
     Enum(i32),
     AssetReference(AssetId),
@@ -41,12 +41,12 @@ impl SettingValue {
     pub fn kind(&self) -> SettingValueKind {
         match self {
             Self::Bool(_) => SettingValueKind::Bool,
-            Self::I32(_) => SettingValueKind::I32,
-            Self::U32(_) => SettingValueKind::U32,
-            Self::F32(_) => SettingValueKind::F32,
-            Self::Vec2(_) => SettingValueKind::Vec2,
-            Self::Vec3(_) => SettingValueKind::Vec3,
-            Self::Vec4(_) => SettingValueKind::Vec4,
+            Self::Int(_) => SettingValueKind::Int,
+            Self::UInt(_) => SettingValueKind::UInt,
+            Self::Float(_) => SettingValueKind::Float,
+            Self::Vector2(_) => SettingValueKind::Vector2,
+            Self::Vector3(_) => SettingValueKind::Vector3,
+            Self::Vector4(_) => SettingValueKind::Vector4,
             Self::Color(_) => SettingValueKind::Color,
             Self::Enum(_) => SettingValueKind::Enum,
             Self::AssetReference(_) => SettingValueKind::AssetReference,
@@ -56,12 +56,12 @@ impl SettingValue {
 
     pub(super) fn components_inline(&self) -> ([f64; 4], usize) {
         match self {
-            Self::I32(v) | Self::Enum(v) => ([f64::from(*v), 0.0, 0.0, 0.0], 1),
-            Self::U32(v) => ([f64::from(*v), 0.0, 0.0, 0.0], 1),
-            Self::F32(v) => ([f64::from(*v), 0.0, 0.0, 0.0], 1),
-            Self::Vec2(v) => ([f64::from(v.x), f64::from(v.y), 0.0, 0.0], 2),
-            Self::Vec3(v) => ([f64::from(v.x), f64::from(v.y), f64::from(v.z), 0.0], 3),
-            Self::Vec4(v) => ([f64::from(v.x), f64::from(v.y), f64::from(v.z), f64::from(v.w)], 4),
+            Self::Int(v) | Self::Enum(v) => ([f64::from(*v), 0.0, 0.0, 0.0], 1),
+            Self::UInt(v) => ([f64::from(*v), 0.0, 0.0, 0.0], 1),
+            Self::Float(v) => ([f64::from(*v), 0.0, 0.0, 0.0], 1),
+            Self::Vector2(v) => ([f64::from(v.x), f64::from(v.y), 0.0, 0.0], 2),
+            Self::Vector3(v) => ([f64::from(v.x), f64::from(v.y), f64::from(v.z), 0.0], 3),
+            Self::Vector4(v) => ([f64::from(v.x), f64::from(v.y), f64::from(v.z), f64::from(v.w)], 4),
             Self::Color(c) => (
                 [f64::from(c.r()), f64::from(c.g()), f64::from(c.b()), f64::from(c.a())],
                 4,
@@ -83,10 +83,10 @@ impl SettingValue {
         }
         let inv = 1.0 - factor;
         match (self, source) {
-            (Self::F32(a), Self::F32(b)) => *a = *a * inv + *b * factor,
-            (Self::Vec2(a), Self::Vec2(b)) => *a = *a * inv + *b * factor,
-            (Self::Vec3(a), Self::Vec3(b)) => *a = *a * inv + *b * factor,
-            (Self::Vec4(a), Self::Vec4(b)) => *a = *a * inv + *b * factor,
+            (Self::Float(a), Self::Float(b)) => *a = *a * inv + *b * factor,
+            (Self::Vector2(a), Self::Vector2(b)) => *a = *a * inv + *b * factor,
+            (Self::Vector3(a), Self::Vector3(b)) => *a = *a * inv + *b * factor,
+            (Self::Vector4(a), Self::Vector4(b)) => *a = *a * inv + *b * factor,
             (Self::Color(a), Self::Color(b)) => {
                 *a = Color::from_linear(a.to_linear() * inv + b.to_linear() * factor);
             }

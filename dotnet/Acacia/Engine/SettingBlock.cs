@@ -30,7 +30,7 @@ public sealed class SettingBlock
     {
         int index = Schema.FieldIndex(name);
         return index < 0
-            ? throw new SettingError(
+            ? throw new SettingException(
                 SettingErrorCode.UnknownField,
                 "Unknown field.",
                 typeName: Schema.TypeName,
@@ -69,7 +69,7 @@ public sealed class SettingBlock
     internal static SettingBlock Decode(SettingSchema schema, byte[] bytes)
     {
         if (BinaryValueReader.DecodeValue(bytes) is not IReadOnlyList<object> fields)
-            throw new SettingError(SettingErrorCode.InvalidValue, "Field block must be a flat list.");
+            throw new SettingException(SettingErrorCode.InvalidValue, "Field block must be a flat list.");
         var block = new SettingBlock(schema);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (object item in fields)
@@ -79,7 +79,7 @@ public sealed class SettingBlock
             var descriptor = block.Resolve(name);
             if (!seen.Add(descriptor.Name))
             {
-                throw new SettingError(
+                throw new SettingException(
                     SettingErrorCode.InvalidValue,
                     "Duplicate field.",
                     typeName: schema.TypeName,

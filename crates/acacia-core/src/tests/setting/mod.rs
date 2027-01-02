@@ -8,23 +8,18 @@ use crate::{AssetId, Vector2};
 use super::*;
 
 fn field(name: &str, kind: SettingValueKind, default: SettingValue, blend: SettingBlend) -> SettingField {
-    SettingField {
-        name: name.to_string(),
-        value_kind: kind,
-        default_value: default,
-        blend,
-        label: name.to_string(),
-        units: String::new(),
-        range: None,
-        enum_values: Vec::new(),
-        asset_type: None,
-        name_scope: None,
-        former_names: Vec::new(),
-    }
+    let mut field = SettingField::new(name, default).with_blend(blend).with_label(name);
+    field.value_kind = kind;
+    field
 }
 
 fn float(name: &str) -> SettingField {
-    field(name, SettingValueKind::F32, SettingValue::F32(0.0), SettingBlend::Lerp)
+    field(
+        name,
+        SettingValueKind::Float,
+        SettingValue::Float(0.0),
+        SettingBlend::Lerp,
+    )
 }
 
 fn flag(name: &str) -> SettingField {
@@ -84,7 +79,7 @@ fn ranges_must_be_ordered_and_finite_and_apply_to_numeric_kinds() {
     let range = SettingRange::new(Some(0.0), Some(1.0)).unwrap();
     let mut density = float("density");
     density.range = Some(range);
-    density.default_value = SettingValue::F32(2.0);
+    density.default_value = SettingValue::Float(2.0);
     assert_eq!(check(density).unwrap_err().code, SettingErrorCode::InvalidSchema);
     let mut named = flag("enabled");
     named.range = Some(range);
@@ -112,10 +107,10 @@ fn enum_domains_are_unique_and_only_enum_fields_have_one() {
 fn values_are_checked_against_kind_range_and_enum_domain() {
     let mut density = float("density");
     density.range = Some(SettingRange::new(Some(0.0), Some(1.0)).unwrap());
-    assert!(density.validate_value(&SettingValue::F32(0.5)).is_ok());
+    assert!(density.validate_value(&SettingValue::Float(0.5)).is_ok());
     for bad in [
-        SettingValue::F32(f32::NAN),
-        SettingValue::F32(2.0),
+        SettingValue::Float(f32::NAN),
+        SettingValue::Float(2.0),
         SettingValue::Bool(true),
     ] {
         assert_eq!(
@@ -138,8 +133,8 @@ fn values_are_checked_against_kind_range_and_enum_domain() {
 
 #[test]
 fn conversions_round_trip_and_refuse_other_kinds() {
-    assert_eq!(SettingValue::from(2.5_f32), SettingValue::F32(2.5));
-    assert_eq!(f32::try_from(SettingValue::F32(2.5)).unwrap(), 2.5);
+    assert_eq!(SettingValue::from(2.5_f32), SettingValue::Float(2.5));
+    assert_eq!(f32::try_from(SettingValue::Float(2.5)).unwrap(), 2.5);
     assert_eq!(
         f32::try_from(SettingValue::Bool(true)).unwrap_err().code,
         SettingErrorCode::InvalidValue
@@ -152,15 +147,15 @@ fn conversions_round_trip_and_refuse_other_kinds() {
 
 #[test]
 fn vector2_lerp_preserves_both_endpoints_and_the_weighted_interior() {
-    let source = SettingValue::Vec2(Vector2::new(10.0, 4.0));
+    let source = SettingValue::Vector2(Vector2::new(10.0, 4.0));
     for (factor, expected) in [
         (0.0, Vector2::new(2.0, -4.0)),
         (0.25, Vector2::new(4.0, -2.0)),
         (1.0, Vector2::new(10.0, 4.0)),
     ] {
-        let mut value = SettingValue::Vec2(Vector2::new(2.0, -4.0));
+        let mut value = SettingValue::Vector2(Vector2::new(2.0, -4.0));
         value.lerp_in_place(&source, factor);
-        assert_eq!(value, SettingValue::Vec2(expected));
+        assert_eq!(value, SettingValue::Vector2(expected));
     }
 }
 
@@ -188,17 +183,17 @@ fn block_starts_at_defaults_and_rejects_invalid_edits_atomically() {
     assert!(block.values().iter().all(|v| !v.overrides));
     let before = block.clone();
     let error = block
-        .set("density", SettingOverride::set(SettingValue::F32(f32::NAN)))
+        .set("density", SettingOverride::set(SettingValue::Float(f32::NAN)))
         .unwrap_err();
     assert_eq!(error.code, SettingErrorCode::InvalidValue);
     assert_eq!(error.type_name.as_deref(), Some("acacia.tests.Fog"));
     assert_eq!(block, before);
     block
-        .set("density", SettingOverride::set(SettingValue::F32(0.5)))
+        .set("density", SettingOverride::set(SettingValue::Float(0.5)))
         .unwrap();
     assert_eq!(
         block.get("density").unwrap(),
-        SettingOverride::set(SettingValue::F32(0.5))
+        SettingOverride::set(SettingValue::Float(0.5))
     );
     assert_eq!(block.get("missing").unwrap_err().code, SettingErrorCode::UnknownField);
 }
@@ -219,7 +214,7 @@ fn block_from_values_needs_one_valid_value_per_field() {
         SettingErrorCode::InvalidValue
     );
     let mut wrong = values;
-    wrong[2] = SettingOverride::set(SettingValue::F32(1.0));
+    wrong[2] = SettingOverride::set(SettingValue::Float(1.0));
     assert_eq!(
         SettingBlock::try_from((schema, wrong)).unwrap_err().code,
         SettingErrorCode::InvalidValue
@@ -242,13 +237,16 @@ fn a_field_reads_by_its_current_or_a_former_name() {
     assert_eq!(schema.field_index("missing"), None);
     let mut block = SettingBlock::new(Arc::new(schema)).unwrap();
     block
-        .set("thickness", SettingOverride::set(SettingValue::F32(0.5)))
+        .set("thickness", SettingOverride::set(SettingValue::Float(0.5)))
         .unwrap();
     assert_eq!(
         block.get("density").unwrap(),
-        SettingOverride::set(SettingValue::F32(0.5))
+        SettingOverride::set(SettingValue::Float(0.5))
     );
-    assert_eq!(block.get("haze").unwrap(), SettingOverride::set(SettingValue::F32(0.5)));
+    assert_eq!(
+        block.get("haze").unwrap(),
+        SettingOverride::set(SettingValue::Float(0.5))
+    );
 }
 
 #[test]

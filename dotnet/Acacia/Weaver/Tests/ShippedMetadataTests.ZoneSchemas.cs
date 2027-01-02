@@ -65,6 +65,41 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal("game.Zulu", schemas[1].GetProperty("typeName").GetString());
     }
 
+    [Theory]
+    [InlineData("Bool", "Step")]
+    [InlineData("Int", "Step")]
+    [InlineData("UInt", "Step")]
+    [InlineData("Float", "Lerp")]
+    [InlineData("Vector2", "Lerp")]
+    [InlineData("Vector3", "Lerp")]
+    [InlineData("Vector4", "Lerp")]
+    [InlineData("Color", "Lerp")]
+    public void Merge_takes_every_plain_value_kind_a_zone_schema_declares(string kind, string blend)
+    {
+        string manifest = $$"""
+            {
+              "schemaVersion": {{ManifestSchema}},
+              "schemas": [{
+                "typeName": "game.Kind",
+                "resolveMode": "Ordered",
+                "fields": [{
+                  "name": "value", "valueKind": "{{kind}}", "blend": "{{blend}}",
+                  "label": "Value", "units": "", "range": null, "enumValues": [],
+                  "assetType": null, "nameScope": null
+                }]
+              }]
+            }
+            """;
+
+        ShippedMetadataArtifacts merged = ShippedMetadataCompiler.Merge([
+            ZoneSchemaAssembly("KindZone", 9106, manifest),
+        ]);
+
+        using JsonDocument doc = JsonDocument.Parse(merged.ZoneSchemaManifest);
+        JsonElement field = doc.RootElement.GetProperty("schemas")[0].GetProperty("fields")[0];
+        Assert.Equal(kind, field.GetProperty("valueKind").GetString());
+    }
+
     [Fact]
     public void Merge_rejects_conflicting_and_invalid_zone_schemas()
     {

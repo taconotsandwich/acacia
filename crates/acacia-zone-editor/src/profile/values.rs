@@ -113,12 +113,12 @@ pub enum ZoneFieldValueError {
 pub fn zone_field_value_to_toml_edit(value: &SettingValue) -> Result<toml_edit::Value, ZoneFieldValueError> {
     let encoded = match value {
         SettingValue::Bool(v) => acacia_binary::to_value(v),
-        SettingValue::I32(v) | SettingValue::Enum(v) => acacia_binary::to_value(v),
-        SettingValue::U32(v) => acacia_binary::to_value(v),
-        SettingValue::F32(v) => acacia_binary::to_value(v),
-        SettingValue::Vec2(v) => acacia_binary::to_value(v),
-        SettingValue::Vec3(v) => acacia_binary::to_value(v),
-        SettingValue::Vec4(v) => acacia_binary::to_value(v),
+        SettingValue::Int(v) | SettingValue::Enum(v) => acacia_binary::to_value(v),
+        SettingValue::UInt(v) => acacia_binary::to_value(v),
+        SettingValue::Float(v) => acacia_binary::to_value(v),
+        SettingValue::Vector2(v) => acacia_binary::to_value(v),
+        SettingValue::Vector3(v) => acacia_binary::to_value(v),
+        SettingValue::Vector4(v) => acacia_binary::to_value(v),
         SettingValue::Color(v) => acacia_binary::to_value(v),
         SettingValue::AssetReference(v) => acacia_binary::to_value(v),
         SettingValue::NameReference(v) => acacia_binary::to_value(v),
@@ -130,14 +130,14 @@ pub fn zone_field_value_to_toml_edit(value: &SettingValue) -> Result<toml_edit::
 pub fn format_field_display(schema: &SettingField, value: &SettingValue) -> String {
     match value {
         SettingValue::Bool(v) => v.to_string(),
-        SettingValue::I32(v) => v.to_string(),
-        SettingValue::U32(v) => v.to_string(),
-        SettingValue::F32(v) => format_scalar(*v),
-        SettingValue::Vec2(v) => format!("{}, {}", format_scalar(v.x), format_scalar(v.y)),
-        SettingValue::Vec3(v) => {
+        SettingValue::Int(v) => v.to_string(),
+        SettingValue::UInt(v) => v.to_string(),
+        SettingValue::Float(v) => format_scalar(*v),
+        SettingValue::Vector2(v) => format!("{}, {}", format_scalar(v.x), format_scalar(v.y)),
+        SettingValue::Vector3(v) => {
             format!("{}, {}, {}", format_scalar(v.x), format_scalar(v.y), format_scalar(v.z))
         }
-        SettingValue::Vec4(v) => format!(
+        SettingValue::Vector4(v) => format!(
             "{}, {}, {}, {}",
             format_scalar(v.x),
             format_scalar(v.y),
@@ -186,7 +186,7 @@ pub fn parse_and_validate_field_value(
     let trimmed = raw.trim();
     match schema.value_kind {
         SettingValueKind::Bool => parse_bool(trimmed).map(SettingValue::Bool),
-        SettingValueKind::I32 => {
+        SettingValueKind::Int => {
             let value = trimmed
                 .parse::<i32>()
                 .map_err(|source| ZoneFieldValueError::InvalidInteger {
@@ -195,9 +195,9 @@ pub fn parse_and_validate_field_value(
                     source,
                 })?;
             check_range(schema, f64::from(value))?;
-            Ok(SettingValue::I32(value))
+            Ok(SettingValue::Int(value))
         }
-        SettingValueKind::U32 => {
+        SettingValueKind::UInt => {
             let value = trimmed
                 .parse::<u32>()
                 .map_err(|source| ZoneFieldValueError::InvalidUnsignedInteger {
@@ -206,32 +206,32 @@ pub fn parse_and_validate_field_value(
                     source,
                 })?;
             check_range(schema, f64::from(value))?;
-            Ok(SettingValue::U32(value))
+            Ok(SettingValue::UInt(value))
         }
-        SettingValueKind::F32 => {
+        SettingValueKind::Float => {
             let value = parse_finite_f32(trimmed, &schema.name)?;
             check_range(schema, f64::from(value))?;
-            Ok(SettingValue::F32(value))
+            Ok(SettingValue::Float(value))
         }
-        SettingValueKind::Vec2 => {
+        SettingValueKind::Vector2 => {
             let [x, y] = parse_float_tuple::<2>(trimmed, &schema.name)?;
             check_range(schema, f64::from(x))?;
             check_range(schema, f64::from(y))?;
-            Ok(SettingValue::Vec2(Vector2::new(x, y)))
+            Ok(SettingValue::Vector2(Vector2::new(x, y)))
         }
-        SettingValueKind::Vec3 => {
+        SettingValueKind::Vector3 => {
             let [x, y, z] = parse_float_tuple::<3>(trimmed, &schema.name)?;
             for component in [x, y, z] {
                 check_range(schema, f64::from(component))?;
             }
-            Ok(SettingValue::Vec3(Vector3::new(x, y, z)))
+            Ok(SettingValue::Vector3(Vector3::new(x, y, z)))
         }
-        SettingValueKind::Vec4 => {
+        SettingValueKind::Vector4 => {
             let [x, y, z, w] = parse_float_tuple::<4>(trimmed, &schema.name)?;
             for component in [x, y, z, w] {
                 check_range(schema, f64::from(component))?;
             }
-            Ok(SettingValue::Vec4(Vector4::new(x, y, z, w)))
+            Ok(SettingValue::Vector4(Vector4::new(x, y, z, w)))
         }
         SettingValueKind::Color => {
             let color = parse_color(trimmed, &schema.name)?;
@@ -271,9 +271,9 @@ pub fn validate_field_value(
     }
     match value {
         SettingValue::Bool(_) | SettingValue::NameReference(_) => Ok(()),
-        SettingValue::I32(v) => check_range(schema, f64::from(*v)),
-        SettingValue::U32(v) => check_range(schema, f64::from(*v)),
-        SettingValue::F32(v) => {
+        SettingValue::Int(v) => check_range(schema, f64::from(*v)),
+        SettingValue::UInt(v) => check_range(schema, f64::from(*v)),
+        SettingValue::Float(v) => {
             if !v.is_finite() {
                 return Err(ZoneFieldValueError::NonFiniteField {
                     field: schema.name.clone(),
@@ -281,9 +281,9 @@ pub fn validate_field_value(
             }
             check_range(schema, f64::from(*v))
         }
-        SettingValue::Vec2(v) => validate_floats(schema, &[v.x, v.y]),
-        SettingValue::Vec3(v) => validate_floats(schema, &[v.x, v.y, v.z]),
-        SettingValue::Vec4(v) => validate_floats(schema, &[v.x, v.y, v.z, v.w]),
+        SettingValue::Vector2(v) => validate_floats(schema, &[v.x, v.y]),
+        SettingValue::Vector3(v) => validate_floats(schema, &[v.x, v.y, v.z]),
+        SettingValue::Vector4(v) => validate_floats(schema, &[v.x, v.y, v.z, v.w]),
         SettingValue::Color(c) => validate_floats(schema, &[c.r(), c.g(), c.b(), c.a()]),
         SettingValue::Enum(discriminant) => {
             if schema.enum_values.iter().any(|choice| choice.value == *discriminant) {
@@ -302,12 +302,12 @@ pub fn validate_field_value(
 fn value_kind_of(value: &SettingValue) -> SettingValueKind {
     match value {
         SettingValue::Bool(_) => SettingValueKind::Bool,
-        SettingValue::I32(_) => SettingValueKind::I32,
-        SettingValue::U32(_) => SettingValueKind::U32,
-        SettingValue::F32(_) => SettingValueKind::F32,
-        SettingValue::Vec2(_) => SettingValueKind::Vec2,
-        SettingValue::Vec3(_) => SettingValueKind::Vec3,
-        SettingValue::Vec4(_) => SettingValueKind::Vec4,
+        SettingValue::Int(_) => SettingValueKind::Int,
+        SettingValue::UInt(_) => SettingValueKind::UInt,
+        SettingValue::Float(_) => SettingValueKind::Float,
+        SettingValue::Vector2(_) => SettingValueKind::Vector2,
+        SettingValue::Vector3(_) => SettingValueKind::Vector3,
+        SettingValue::Vector4(_) => SettingValueKind::Vector4,
         SettingValue::Color(_) => SettingValueKind::Color,
         SettingValue::Enum(_) => SettingValueKind::Enum,
         SettingValue::AssetReference(_) => SettingValueKind::AssetReference,

@@ -562,7 +562,7 @@ fn authored_fields_reach_a_script() {
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn native_zone_declarations_install_zones_and_skip_engine_owners() {
-    use acacia_core::{SettingBlend, SettingField, SettingSchema, SettingValue, SettingValueKind};
+    use acacia_core::{SettingBlend, SettingField, SettingSchema, SettingValue};
     use acacia_scripting_core::zone_schema_records::ZoneSchemaDeclaration;
     use acacia_zone::{ZoneOverrideRegistry, ZoneResolveMode};
 
@@ -570,20 +570,9 @@ fn native_zone_declarations_install_zones_and_skip_engine_owners() {
         let schema = SettingSchema::new(
             name.into(),
             vec![
-                SettingField::new(
-                    "density".into(),
-                    SettingValueKind::F32,
-                    SettingValue::F32(0.5),
-                    SettingBlend::Lerp,
-                    "Density".into(),
-                    String::new(),
-                    None,
-                    Vec::new(),
-                    None,
-                    None,
-                    Vec::new(),
-                )
-                .unwrap(),
+                SettingField::new("density", SettingValue::Float(0.5))
+                    .with_blend(SettingBlend::Lerp)
+                    .with_label("Density"),
             ],
         )
         .unwrap();

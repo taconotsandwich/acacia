@@ -397,13 +397,13 @@ fn camera_render_overrides_layer_between_renderer_and_zone_for_shared_post_effec
     let camera = world.spawn();
     let mut overrides = CameraRenderOverrides::default();
     overrides.set_feature_enabled("acacia::bloom", true);
-    overrides.set_feature_setting("acacia::bloom", "threshold", SettingValue::F32(1.4));
-    overrides.set_feature_setting("acacia::bloom", "intensity", SettingValue::F32(0.6));
+    overrides.set_feature_setting("acacia::bloom", "threshold", SettingValue::Float(1.4));
+    overrides.set_feature_setting("acacia::bloom", "intensity", SettingValue::Float(0.6));
     overrides.set_feature_enabled("acacia::color_grading", false);
-    overrides.set_feature_setting("acacia::color_grading", "saturation", SettingValue::F32(0.8));
-    overrides.set_feature_setting("acacia::tonemap", "contrast", SettingValue::F32(1.2));
+    overrides.set_feature_setting("acacia::color_grading", "saturation", SettingValue::Float(0.8));
+    overrides.set_feature_setting("acacia::tonemap", "contrast", SettingValue::Float(1.2));
     overrides.set_feature_enabled("acacia::anti_aliasing", false);
-    overrides.set_feature_setting("acacia::anti_aliasing", "quality", SettingValue::U32(5));
+    overrides.set_feature_setting("acacia::anti_aliasing", "quality", SettingValue::UInt(5));
     world.add_component(camera, overrides);
     world.insert_resource(acacia_render::camera::CurrentRenderCamera {
         entity: Some(camera),

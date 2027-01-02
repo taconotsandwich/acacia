@@ -4,34 +4,18 @@ use acacia_core::{SettingField, SettingValue};
 use super::*;
 use crate::RenderingPath;
 
-fn field(name: &str, kind: SettingValueKind, default: SettingValue, blend: SettingBlend) -> SettingField {
-    SettingField::new(
-        name.to_owned(),
-        kind,
-        default,
-        blend,
-        name.to_owned(),
-        String::new(),
-        None,
-        Vec::new(),
-        None,
-        None,
-        Vec::new(),
-    )
-    .unwrap()
+fn field(name: &str, default: SettingValue, blend: SettingBlend) -> SettingField {
+    SettingField::new(name.to_owned(), default)
+        .with_blend(blend)
+        .with_label(name.to_owned())
 }
 
 fn glow() -> SettingSchema {
     SettingSchema::new(
         "package::glow".to_owned(),
         vec![
-            field(
-                "strength",
-                SettingValueKind::F32,
-                SettingValue::F32(1.0),
-                SettingBlend::Lerp,
-            ),
-            field("steps", SettingValueKind::U32, SettingValue::U32(4), SettingBlend::Step),
+            field("strength", SettingValue::Float(1.0), SettingBlend::Lerp),
+            field("steps", SettingValue::UInt(4), SettingBlend::Step),
         ],
     )
     .unwrap()
@@ -80,7 +64,7 @@ fn the_builders_set_what_the_descriptor_declares() {
     let block = descriptor
         .settings_block(&Table::from([("steps".to_owned(), Value::Integer(9))]))
         .unwrap();
-    assert_eq!(block.get("steps").unwrap().value, SettingValue::U32(9));
+    assert_eq!(block.get("steps").unwrap().value, SettingValue::UInt(9));
 }
 
 #[test]
@@ -90,42 +74,17 @@ fn a_zone_override_blends_only_the_settings_that_lerp() {
     let accepted = descriptor
         .clone()
         .with_zone_override(&zone(vec![
-            field(
-                "enabled",
-                SettingValueKind::Bool,
-                SettingValue::Bool(true),
-                SettingBlend::Step,
-            ),
-            field(
-                "strength",
-                SettingValueKind::F32,
-                SettingValue::F32(0.0),
-                SettingBlend::Lerp,
-            ),
+            field("enabled", SettingValue::Bool(true), SettingBlend::Step),
+            field("strength", SettingValue::Float(0.0), SettingBlend::Lerp),
         ]))
         .unwrap();
     assert_eq!(accepted.zone_override(), Some("package::GlowZone"));
 
     for refused in [
-        field("steps", SettingValueKind::U32, SettingValue::U32(4), SettingBlend::Step),
-        field(
-            "radius",
-            SettingValueKind::F32,
-            SettingValue::F32(1.0),
-            SettingBlend::Lerp,
-        ),
-        field(
-            "strength",
-            SettingValueKind::I32,
-            SettingValue::I32(1),
-            SettingBlend::Step,
-        ),
-        field(
-            "enabled",
-            SettingValueKind::F32,
-            SettingValue::F32(1.0),
-            SettingBlend::Lerp,
-        ),
+        field("steps", SettingValue::UInt(4), SettingBlend::Step),
+        field("radius", SettingValue::Float(1.0), SettingBlend::Lerp),
+        field("strength", SettingValue::Int(1), SettingBlend::Step),
+        field("enabled", SettingValue::Float(1.0), SettingBlend::Lerp),
     ] {
         let key = refused.name.clone();
         assert_eq!(

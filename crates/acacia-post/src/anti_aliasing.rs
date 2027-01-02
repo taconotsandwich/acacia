@@ -166,10 +166,10 @@ impl AcaciaAntiAliasingFeature {
                     AntiAliasingMode::Fxaa
                 };
             }
-            if let Some(SettingValue::U32(quality)) = overrides.feature_setting(self.id(), "quality") {
+            if let Some(SettingValue::UInt(quality)) = overrides.feature_setting(self.id(), "quality") {
                 base.quality = *quality;
             }
-            if let Some(SettingValue::F32(sharpness)) = overrides.feature_setting(self.id(), "sharpness")
+            if let Some(SettingValue::Float(sharpness)) = overrides.feature_setting(self.id(), "sharpness")
                 && sharpness.is_finite()
                 && *sharpness >= 0.0
             {

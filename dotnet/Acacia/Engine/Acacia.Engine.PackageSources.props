@@ -452,7 +452,7 @@
     <Compile Include="Zones/ZoneShape2D.cs" />
     <Compile Include="Zones/ZoneShape3D.cs" />
     <Compile Include="SettingBlend.cs" />
-    <Compile Include="SettingError.cs" />
+    <Compile Include="SettingException.cs" />
     <Compile Include="SettingErrorCode.cs" />
     <Compile Include="Zones/ZoneError.cs" />
     <Compile Include="Zones/ZoneErrorCode.cs" />

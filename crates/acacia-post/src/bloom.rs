@@ -167,25 +167,25 @@ impl AcaciaBloomFeature {
             if let Some(enabled) = overrides.feature_enabled(self.id()) {
                 base.enabled = enabled;
             }
-            if let Some(SettingValue::F32(threshold)) = overrides.feature_setting(self.id(), "threshold")
+            if let Some(SettingValue::Float(threshold)) = overrides.feature_setting(self.id(), "threshold")
                 && threshold.is_finite()
                 && *threshold >= 0.0
             {
                 base.threshold = *threshold;
             }
-            if let Some(SettingValue::F32(intensity)) = overrides.feature_setting(self.id(), "intensity")
+            if let Some(SettingValue::Float(intensity)) = overrides.feature_setting(self.id(), "intensity")
                 && intensity.is_finite()
                 && *intensity >= 0.0
             {
                 base.intensity = *intensity;
             }
-            if let Some(SettingValue::F32(scatter)) = overrides.feature_setting(self.id(), "scatter")
+            if let Some(SettingValue::Float(scatter)) = overrides.feature_setting(self.id(), "scatter")
                 && scatter.is_finite()
                 && (0.0..=1.0).contains(scatter)
             {
                 base.scatter = *scatter;
             }
-            if let Some(SettingValue::U32(max_iterations)) = overrides.feature_setting(self.id(), "max_iterations")
+            if let Some(SettingValue::UInt(max_iterations)) = overrides.feature_setting(self.id(), "max_iterations")
                 && *max_iterations >= 1
             {
                 base.max_iterations = *max_iterations;

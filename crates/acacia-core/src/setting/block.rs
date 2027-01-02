@@ -62,7 +62,7 @@ impl SettingBlock {
 
     /// The values in schema field order, for evaluation that writes values it
     /// has already validated.
-    pub fn values_mut(&mut self) -> &mut [SettingOverride<SettingValue>] {
+    pub(crate) fn values_mut(&mut self) -> &mut [SettingOverride<SettingValue>] {
         &mut self.values
     }
 

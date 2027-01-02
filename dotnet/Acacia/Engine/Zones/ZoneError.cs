@@ -25,9 +25,9 @@ public sealed class ZoneError : Exception
         Field = field;
     }
 
-    internal static ZoneError From(SettingError error) =>
+    internal static ZoneError From(SettingException error) =>
         new(
-            error.Code switch
+            error.Error switch
             {
                 SettingErrorCode.InvalidSchema => ZoneErrorCode.InvalidSchema,
                 SettingErrorCode.InvalidValue => ZoneErrorCode.InvalidValue,
@@ -44,7 +44,7 @@ public sealed class ZoneError : Exception
         {
             return action();
         }
-        catch (SettingError error)
+        catch (SettingException error)
         {
             throw From(error);
         }

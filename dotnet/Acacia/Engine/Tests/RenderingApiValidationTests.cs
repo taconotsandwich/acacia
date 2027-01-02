@@ -443,19 +443,19 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentException>(() => overrides.FeatureSetting("", "threshold"));
         Assert.Throws<ArgumentException>(() => overrides.FeatureSetting("acacia::bloom", " "));
         Assert.Throws<ArgumentException>(() =>
-            overrides.SetFeatureSetting("", "threshold", new SettingValue.F32(1.0f))
+            overrides.SetFeatureSetting("", "threshold", new SettingValue.Float(1.0f))
         );
         Assert.Throws<ArgumentException>(() =>
-            overrides.SetFeatureSetting("acacia::bloom", "", new SettingValue.F32(1.0f))
+            overrides.SetFeatureSetting("acacia::bloom", "", new SettingValue.Float(1.0f))
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            overrides.SetFeatureSetting("acacia::bloom", "threshold", new SettingValue.F32(float.NaN))
+            overrides.SetFeatureSetting("acacia::bloom", "threshold", new SettingValue.Float(float.NaN))
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             overrides.SetFeatureSetting(
                 "acacia::bloom",
                 "offset",
-                new SettingValue.Vec2(new Vector2(float.PositiveInfinity, 0f))
+                new SettingValue.Vector2(new Vector2(float.PositiveInfinity, 0f))
             )
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>

@@ -260,7 +260,12 @@ pub(crate) fn resolve_contributions<T>(
                 continue;
             };
             any_hit = true;
-            apply_ordered_block(schema, base_block.values_mut(), block.values(), hit.factor);
+            apply_ordered_block(
+                schema,
+                acacia_core::engine::setting_block_values_mut(&mut base_block),
+                block.values(),
+                hit.factor,
+            );
         }
         if !any_hit {
             return Ok(base);
@@ -300,7 +305,12 @@ pub(crate) fn resolve_contributions<T>(
     match binding.resolve_mode() {
         ZoneResolveMode::Ordered => {
             for item in &matched {
-                apply_ordered_block(schema, base_block.values_mut(), item.block.values(), item.hit.factor);
+                apply_ordered_block(
+                    schema,
+                    acacia_core::engine::setting_block_values_mut(&mut base_block),
+                    item.block.values(),
+                    item.hit.factor,
+                );
             }
         }
         ZoneResolveMode::Normalized => {
@@ -311,11 +321,15 @@ pub(crate) fn resolve_contributions<T>(
                         if let Some(next) =
                             normalized_lerp(&base_block.values()[field_idx].value, &matched, field_idx, field_schema)
                         {
-                            base_block.values_mut()[field_idx].value = next;
+                            acacia_core::engine::setting_block_values_mut(&mut base_block)[field_idx].value = next;
                         }
                     }
                     SettingBlend::Step => {
-                        normalized_step(&mut base_block.values_mut()[field_idx].value, &matched, field_idx);
+                        normalized_step(
+                            &mut acacia_core::engine::setting_block_values_mut(&mut base_block)[field_idx].value,
+                            &matched,
+                            field_idx,
+                        );
                     }
                 }
             }
@@ -366,60 +380,60 @@ fn normalized_lerp(
     }
     let base_weight = (1.0 - weight_sum).max(0.0);
     match base {
-        SettingValue::F32(b) => {
+        SettingValue::Float(b) => {
             let mut acc = f64::from(*b) * base_weight;
             for item in matched {
                 let src = &item.block.values()[field_idx];
                 if src.overrides
-                    && let SettingValue::F32(v) = src.value
+                    && let SettingValue::Float(v) = src.value
                 {
                     acc += f64::from(v) * item.resolved_weight;
                 }
             }
-            Some(SettingValue::F32(clamp_scalar_to_range(acc, schema)))
+            Some(SettingValue::Float(clamp_scalar_to_range(acc, schema)))
         }
-        SettingValue::Vec2(b) => {
+        SettingValue::Vector2(b) => {
             let mut acc = b.to_glam().as_dvec2() * base_weight;
             for item in matched {
                 let src = &item.block.values()[field_idx];
                 if src.overrides
-                    && let SettingValue::Vec2(v) = src.value
+                    && let SettingValue::Vector2(v) = src.value
                 {
                     acc += v.to_glam().as_dvec2() * item.resolved_weight;
                 }
             }
-            Some(SettingValue::Vec2(Vector2::new(
+            Some(SettingValue::Vector2(Vector2::new(
                 clamp_scalar_to_range(acc.x, schema),
                 clamp_scalar_to_range(acc.y, schema),
             )))
         }
-        SettingValue::Vec3(b) => {
+        SettingValue::Vector3(b) => {
             let mut acc = b.to_glam().as_dvec3() * base_weight;
             for item in matched {
                 let src = &item.block.values()[field_idx];
                 if src.overrides
-                    && let SettingValue::Vec3(v) = src.value
+                    && let SettingValue::Vector3(v) = src.value
                 {
                     acc += v.to_glam().as_dvec3() * item.resolved_weight;
                 }
             }
-            Some(SettingValue::Vec3(Vector3::new(
+            Some(SettingValue::Vector3(Vector3::new(
                 clamp_scalar_to_range(acc.x, schema),
                 clamp_scalar_to_range(acc.y, schema),
                 clamp_scalar_to_range(acc.z, schema),
             )))
         }
-        SettingValue::Vec4(b) => {
+        SettingValue::Vector4(b) => {
             let mut acc = b.to_glam().as_dvec4() * base_weight;
             for item in matched {
                 let src = &item.block.values()[field_idx];
                 if src.overrides
-                    && let SettingValue::Vec4(v) = src.value
+                    && let SettingValue::Vector4(v) = src.value
                 {
                     acc += v.to_glam().as_dvec4() * item.resolved_weight;
                 }
             }
-            Some(SettingValue::Vec4(Vector4::new(
+            Some(SettingValue::Vector4(Vector4::new(
                 clamp_scalar_to_range(acc.x, schema),
                 clamp_scalar_to_range(acc.y, schema),
                 clamp_scalar_to_range(acc.z, schema),

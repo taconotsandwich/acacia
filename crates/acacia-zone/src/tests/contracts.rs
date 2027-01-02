@@ -99,15 +99,15 @@ fn normalized_vectors_share_weight_with_a_nonzero_base() {
 
 #[test]
 fn vector2_lerp_preserves_both_endpoints_and_the_weighted_interior() {
-    let source = SettingValue::Vec2(Vector2::new(10.0, 4.0));
+    let source = SettingValue::Vector2(Vector2::new(10.0, 4.0));
     for (factor, expected) in [
         (0.0, Vec2::new(2.0, -4.0)),
         (0.25, Vec2::new(4.0, -2.0)),
         (1.0, Vec2::new(10.0, 4.0)),
     ] {
-        let mut value = SettingValue::Vec2(Vector2::new(2.0, -4.0));
+        let mut value = SettingValue::Vector2(Vector2::new(2.0, -4.0));
         value.lerp_in_place(&source, factor);
-        assert_eq!(value, SettingValue::Vec2(expected.to_script()));
+        assert_eq!(value, SettingValue::Vector2(expected.to_script()));
     }
 }
 

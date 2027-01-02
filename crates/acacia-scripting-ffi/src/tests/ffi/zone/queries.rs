@@ -52,34 +52,10 @@ fn scalar_schema(type_name: &str, mode: acacia_zone::ZoneResolveMode) -> Vec<u8>
     let schema = SettingSchema::new(
         type_name.into(),
         vec![
-            acacia_core::SettingField::new(
-                "gain".into(),
-                acacia_core::SettingValueKind::F32,
-                acacia_core::SettingValue::F32(1.0),
-                acacia_core::SettingBlend::Lerp,
-                "Gain".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
-            acacia_core::SettingField::new(
-                "tag".into(),
-                acacia_core::SettingValueKind::I32,
-                acacia_core::SettingValue::I32(0),
-                acacia_core::SettingBlend::Step,
-                "Tag".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
+            acacia_core::SettingField::new("gain", acacia_core::SettingValue::Float(1.0))
+                .with_blend(acacia_core::SettingBlend::Lerp)
+                .with_label("Gain"),
+            acacia_core::SettingField::new("tag", acacia_core::SettingValue::Int(0)).with_label("Tag"),
         ],
     )
     .unwrap();
@@ -361,11 +337,11 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
         });
         assert_eq!(
             resolved_val.get("gain").unwrap().value,
-            acacia_core::SettingValue::F32(4.0)
+            acacia_core::SettingValue::Float(4.0)
         );
         assert_eq!(
             resolved_val.get("tag").unwrap().value,
-            acacia_core::SettingValue::I32(7)
+            acacia_core::SettingValue::Int(7)
         );
 
         assert_eq!(acacia_zone_query2d_release(leased_q), StatusCode::Ok);
@@ -513,8 +489,11 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
             let rust_binding = acacia_zone::engine::bind_zone_type(&reg, "ffi.test.GainNorm3D").unwrap();
             rust_binding.decode_block(filtered_bytes.as_slice()).unwrap()
         });
-        assert_eq!(filtered.get("gain").unwrap().value, acacia_core::SettingValue::F32(2.0));
-        assert_eq!(filtered.get("tag").unwrap().value, acacia_core::SettingValue::I32(2));
+        assert_eq!(
+            filtered.get("gain").unwrap().value,
+            acacia_core::SettingValue::Float(2.0)
+        );
+        assert_eq!(filtered.get("tag").unwrap().value, acacia_core::SettingValue::Int(2));
 
         let mut total = 0_u32;
         // SAFETY: a null output with no capacity only asks for the total.

@@ -266,3 +266,9 @@ pub const fn playback_stop_from_raw(raw: u8) -> Option<PlaybackStop> {
 pub fn task_from_handle<T: Send + 'static, E: Send + 'static>(handle: impl TaskHandle<T, E> + 'static) -> Task<T, E> {
     Task::from_handle(handle)
 }
+
+/// The values of `block` in schema field order, for evaluation that writes
+/// values already checked against the schema.
+pub fn setting_block_values_mut(block: &mut crate::SettingBlock) -> &mut [crate::SettingOverride<crate::SettingValue>] {
+    block.values_mut()
+}

@@ -15,6 +15,7 @@ ACACIA014 | Acacia.Usage | Error | Invalid reference field initializer
 ACACIA015 | Acacia.Usage | Error | Replicated field must use native ECS storage
 ACACIA016 | Acacia.Usage | Error | Invalid script class attribute
 ACACIA017 | Acacia.Usage | Error | Serialized field is hidden by a non-serialized field
+ACACIA018 | Acacia.Usage | Error | Project settings are read only
 ACACIA_TWEEN_001 | Acacia.Usage | Error | TweenBinding selector must target a float or Vector4 field
 ACACIA_ZONE001 | Acacia.Zones | Error | Invalid zone override or zone field declaration
 ACASER001 | Acacia.Serialization | Error | Unsupported serialized field type

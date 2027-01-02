@@ -49,16 +49,16 @@ pub fn check_setting_key(key: &str) -> Result<&str, CameraRenderOverridesWriteEr
 /// Validate a [`SettingValue`] before writing it into [`CameraRenderOverrides`].
 pub fn check_setting_value(value: &SettingValue) -> Result<(), CameraRenderOverridesWriteError> {
     match value {
-        SettingValue::F32(v) if !v.is_finite() => Err(CameraRenderOverridesWriteError::InvalidSettingValue(
+        SettingValue::Float(v) if !v.is_finite() => Err(CameraRenderOverridesWriteError::InvalidSettingValue(
             "F32 setting value must be finite",
         )),
-        SettingValue::Vec2(v) if !v.is_finite() => Err(CameraRenderOverridesWriteError::InvalidSettingValue(
+        SettingValue::Vector2(v) if !v.is_finite() => Err(CameraRenderOverridesWriteError::InvalidSettingValue(
             "Vec2 setting value must be finite",
         )),
-        SettingValue::Vec3(v) if !v.is_finite() => Err(CameraRenderOverridesWriteError::InvalidSettingValue(
+        SettingValue::Vector3(v) if !v.is_finite() => Err(CameraRenderOverridesWriteError::InvalidSettingValue(
             "Vec3 setting value must be finite",
         )),
-        SettingValue::Vec4(v) if !v.is_finite() => Err(CameraRenderOverridesWriteError::InvalidSettingValue(
+        SettingValue::Vector4(v) if !v.is_finite() => Err(CameraRenderOverridesWriteError::InvalidSettingValue(
             "Vec4 setting value must be finite",
         )),
         SettingValue::Color(c)
@@ -79,16 +79,16 @@ pub fn setting_value_to_binary_value(value: &SettingValue) -> Result<Value, Came
     check_setting_value(value)?;
     Ok(match value {
         SettingValue::Bool(v) => Value::Boolean(*v),
-        SettingValue::I32(v) | SettingValue::Enum(v) => Value::Integer(i64::from(*v)),
-        SettingValue::U32(v) => Value::Integer(i64::from(*v)),
-        SettingValue::F32(v) => Value::Float(f64::from(*v)),
-        SettingValue::Vec2(v) => Value::Array(vec![Value::Float(f64::from(v.x)), Value::Float(f64::from(v.y))]),
-        SettingValue::Vec3(v) => Value::Array(vec![
+        SettingValue::Int(v) | SettingValue::Enum(v) => Value::Integer(i64::from(*v)),
+        SettingValue::UInt(v) => Value::Integer(i64::from(*v)),
+        SettingValue::Float(v) => Value::Float(f64::from(*v)),
+        SettingValue::Vector2(v) => Value::Array(vec![Value::Float(f64::from(v.x)), Value::Float(f64::from(v.y))]),
+        SettingValue::Vector3(v) => Value::Array(vec![
             Value::Float(f64::from(v.x)),
             Value::Float(f64::from(v.y)),
             Value::Float(f64::from(v.z)),
         ]),
-        SettingValue::Vec4(v) => Value::Array(vec![
+        SettingValue::Vector4(v) => Value::Array(vec![
             Value::Float(f64::from(v.x)),
             Value::Float(f64::from(v.y)),
             Value::Float(f64::from(v.z)),
@@ -138,32 +138,32 @@ pub fn setting_value_from_binary_value(
                 .as_bool()
                 .ok_or_else(|| invalid("expected a Bool setting value"))?,
         ),
-        SettingValueKind::I32 => {
+        SettingValueKind::Int => {
             let int = value
                 .as_integer()
                 .and_then(|v| i32::try_from(v).ok())
                 .ok_or_else(|| invalid("expected an I32 setting value"))?;
-            SettingValue::I32(int)
+            SettingValue::Int(int)
         }
-        SettingValueKind::U32 => {
+        SettingValueKind::UInt => {
             let uint = value
                 .as_integer()
                 .and_then(|v| u32::try_from(v).ok())
                 .ok_or_else(|| invalid("expected a U32 setting value"))?;
-            SettingValue::U32(uint)
+            SettingValue::UInt(uint)
         }
-        SettingValueKind::F32 => SettingValue::F32(read_f32(value)?),
-        SettingValueKind::Vec2 => {
+        SettingValueKind::Float => SettingValue::Float(read_f32(value)?),
+        SettingValueKind::Vector2 => {
             let coords = read_vec(value, 2)?;
-            SettingValue::Vec2(Vector2::new(coords[0], coords[1]))
+            SettingValue::Vector2(Vector2::new(coords[0], coords[1]))
         }
-        SettingValueKind::Vec3 => {
+        SettingValueKind::Vector3 => {
             let coords = read_vec(value, 3)?;
-            SettingValue::Vec3(Vector3::new(coords[0], coords[1], coords[2]))
+            SettingValue::Vector3(Vector3::new(coords[0], coords[1], coords[2]))
         }
-        SettingValueKind::Vec4 => {
+        SettingValueKind::Vector4 => {
             let coords = read_vec(value, 4)?;
-            SettingValue::Vec4(Vector4::new(coords[0], coords[1], coords[2], coords[3]))
+            SettingValue::Vector4(Vector4::new(coords[0], coords[1], coords[2], coords[3]))
         }
         SettingValueKind::Color => {
             let table = value
@@ -218,12 +218,12 @@ pub fn setting_value_from_binary_value(
 pub const fn setting_value_kind_to_u8(kind: SettingValueKind) -> u8 {
     match kind {
         SettingValueKind::Bool => 0,
-        SettingValueKind::I32 => 1,
-        SettingValueKind::U32 => 2,
-        SettingValueKind::F32 => 3,
-        SettingValueKind::Vec2 => 4,
-        SettingValueKind::Vec3 => 5,
-        SettingValueKind::Vec4 => 6,
+        SettingValueKind::Int => 1,
+        SettingValueKind::UInt => 2,
+        SettingValueKind::Float => 3,
+        SettingValueKind::Vector2 => 4,
+        SettingValueKind::Vector3 => 5,
+        SettingValueKind::Vector4 => 6,
         SettingValueKind::Color => 7,
         SettingValueKind::Enum => 8,
         SettingValueKind::AssetReference => 9,
@@ -235,12 +235,12 @@ pub const fn setting_value_kind_to_u8(kind: SettingValueKind) -> u8 {
 pub const fn setting_value_kind_from_u8(tag: u8) -> Option<SettingValueKind> {
     match tag {
         0 => Some(SettingValueKind::Bool),
-        1 => Some(SettingValueKind::I32),
-        2 => Some(SettingValueKind::U32),
-        3 => Some(SettingValueKind::F32),
-        4 => Some(SettingValueKind::Vec2),
-        5 => Some(SettingValueKind::Vec3),
-        6 => Some(SettingValueKind::Vec4),
+        1 => Some(SettingValueKind::Int),
+        2 => Some(SettingValueKind::UInt),
+        3 => Some(SettingValueKind::Float),
+        4 => Some(SettingValueKind::Vector2),
+        5 => Some(SettingValueKind::Vector3),
+        6 => Some(SettingValueKind::Vector4),
         7 => Some(SettingValueKind::Color),
         8 => Some(SettingValueKind::Enum),
         9 => Some(SettingValueKind::AssetReference),
@@ -252,12 +252,12 @@ pub const fn setting_value_kind_from_u8(tag: u8) -> Option<SettingValueKind> {
 fn kind_name(kind: SettingValueKind) -> &'static str {
     match kind {
         SettingValueKind::Bool => "Bool",
-        SettingValueKind::I32 => "I32",
-        SettingValueKind::U32 => "U32",
-        SettingValueKind::F32 => "F32",
-        SettingValueKind::Vec2 => "Vec2",
-        SettingValueKind::Vec3 => "Vec3",
-        SettingValueKind::Vec4 => "Vec4",
+        SettingValueKind::Int => "I32",
+        SettingValueKind::UInt => "U32",
+        SettingValueKind::Float => "F32",
+        SettingValueKind::Vector2 => "Vec2",
+        SettingValueKind::Vector3 => "Vec3",
+        SettingValueKind::Vector4 => "Vec4",
         SettingValueKind::Color => "Color",
         SettingValueKind::Enum => "Enum",
         SettingValueKind::AssetReference => "AssetReference",
@@ -268,12 +268,12 @@ fn kind_name(kind: SettingValueKind) -> &'static str {
 fn parse_kind_name(name: &str) -> Option<SettingValueKind> {
     match name {
         "Bool" => Some(SettingValueKind::Bool),
-        "I32" => Some(SettingValueKind::I32),
-        "U32" => Some(SettingValueKind::U32),
-        "F32" => Some(SettingValueKind::F32),
-        "Vec2" => Some(SettingValueKind::Vec2),
-        "Vec3" => Some(SettingValueKind::Vec3),
-        "Vec4" => Some(SettingValueKind::Vec4),
+        "I32" => Some(SettingValueKind::Int),
+        "U32" => Some(SettingValueKind::UInt),
+        "F32" => Some(SettingValueKind::Float),
+        "Vec2" => Some(SettingValueKind::Vector2),
+        "Vec3" => Some(SettingValueKind::Vector3),
+        "Vec4" => Some(SettingValueKind::Vector4),
         "Color" => Some(SettingValueKind::Color),
         "Enum" => Some(SettingValueKind::Enum),
         "AssetReference" => Some(SettingValueKind::AssetReference),
@@ -285,12 +285,12 @@ fn parse_kind_name(name: &str) -> Option<SettingValueKind> {
 fn format_authored_setting_value(value: &SettingValue) -> String {
     match value {
         SettingValue::Bool(v) => v.to_string(),
-        SettingValue::I32(v) | SettingValue::Enum(v) => v.to_string(),
-        SettingValue::U32(v) => v.to_string(),
-        SettingValue::F32(v) => v.to_string(),
-        SettingValue::Vec2(v) => format!("{}, {}", v.x, v.y),
-        SettingValue::Vec3(v) => format!("{}, {}, {}", v.x, v.y, v.z),
-        SettingValue::Vec4(v) => format!("{}, {}, {}, {}", v.x, v.y, v.z, v.w),
+        SettingValue::Int(v) | SettingValue::Enum(v) => v.to_string(),
+        SettingValue::UInt(v) => v.to_string(),
+        SettingValue::Float(v) => v.to_string(),
+        SettingValue::Vector2(v) => format!("{}, {}", v.x, v.y),
+        SettingValue::Vector3(v) => format!("{}, {}, {}", v.x, v.y, v.z),
+        SettingValue::Vector4(v) => format!("{}, {}, {}, {}", v.x, v.y, v.z, v.w),
         SettingValue::Color(c) => format!("{}, {}, {}, {}", c.r(), c.g(), c.b(), c.a()),
         SettingValue::AssetReference(id) => id.to_string(),
         SettingValue::NameReference(name) => name.clone(),
@@ -318,24 +318,24 @@ fn parse_authored_setting_value(kind: SettingValueKind, raw: &str) -> Result<Set
     let trimmed = raw.trim();
     let value = match kind {
         SettingValueKind::Bool => SettingValue::Bool(trimmed.parse::<bool>().map_err(|_| "expected true or false")?),
-        SettingValueKind::I32 => SettingValue::I32(trimmed.parse::<i32>().map_err(|_| "expected a 32-bit integer")?),
-        SettingValueKind::U32 => SettingValue::U32(
+        SettingValueKind::Int => SettingValue::Int(trimmed.parse::<i32>().map_err(|_| "expected a 32-bit integer")?),
+        SettingValueKind::UInt => SettingValue::UInt(
             trimmed
                 .parse::<u32>()
                 .map_err(|_| "expected an unsigned 32-bit integer")?,
         ),
-        SettingValueKind::F32 => SettingValue::F32(trimmed.parse::<f32>().map_err(|_| "expected a float")?),
-        SettingValueKind::Vec2 => {
+        SettingValueKind::Float => SettingValue::Float(trimmed.parse::<f32>().map_err(|_| "expected a float")?),
+        SettingValueKind::Vector2 => {
             let [x, y] = parse_csv_f32s::<2>(trimmed)?;
-            SettingValue::Vec2(Vector2::new(x, y))
+            SettingValue::Vector2(Vector2::new(x, y))
         }
-        SettingValueKind::Vec3 => {
+        SettingValueKind::Vector3 => {
             let [x, y, z] = parse_csv_f32s::<3>(trimmed)?;
-            SettingValue::Vec3(Vector3::new(x, y, z))
+            SettingValue::Vector3(Vector3::new(x, y, z))
         }
-        SettingValueKind::Vec4 => {
+        SettingValueKind::Vector4 => {
             let [x, y, z, w] = parse_csv_f32s::<4>(trimmed)?;
-            SettingValue::Vec4(Vector4::new(x, y, z, w))
+            SettingValue::Vector4(Vector4::new(x, y, z, w))
         }
         SettingValueKind::Color => {
             let [r, g, b, a] = parse_csv_f32s::<4>(trimmed)?;
@@ -767,16 +767,16 @@ pub fn camera_render_overrides_bit_eq(a: &CameraRenderOverrides, b: &CameraRende
 fn setting_value_bit_eq(a: &SettingValue, b: &SettingValue) -> bool {
     match (a, b) {
         (SettingValue::Bool(a), SettingValue::Bool(b)) => a == b,
-        (SettingValue::I32(a), SettingValue::I32(b)) => a == b,
-        (SettingValue::U32(a), SettingValue::U32(b)) => a == b,
-        (SettingValue::F32(a), SettingValue::F32(b)) => a.to_bits() == b.to_bits(),
-        (SettingValue::Vec2(a), SettingValue::Vec2(b)) => {
+        (SettingValue::Int(a), SettingValue::Int(b)) => a == b,
+        (SettingValue::UInt(a), SettingValue::UInt(b)) => a == b,
+        (SettingValue::Float(a), SettingValue::Float(b)) => a.to_bits() == b.to_bits(),
+        (SettingValue::Vector2(a), SettingValue::Vector2(b)) => {
             a.x.to_bits() == b.x.to_bits() && a.y.to_bits() == b.y.to_bits()
         }
-        (SettingValue::Vec3(a), SettingValue::Vec3(b)) => {
+        (SettingValue::Vector3(a), SettingValue::Vector3(b)) => {
             a.x.to_bits() == b.x.to_bits() && a.y.to_bits() == b.y.to_bits() && a.z.to_bits() == b.z.to_bits()
         }
-        (SettingValue::Vec4(a), SettingValue::Vec4(b)) => {
+        (SettingValue::Vector4(a), SettingValue::Vector4(b)) => {
             a.x.to_bits() == b.x.to_bits()
                 && a.y.to_bits() == b.y.to_bits()
                 && a.z.to_bits() == b.z.to_bits()
