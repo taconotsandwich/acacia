@@ -4,7 +4,7 @@ use acacia_audio::engine::AudioState;
 use acacia_audio::*;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{BodyType, Entity, Vector2, Vector3};
-use acacia_ecs::{CollisionFilter, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
+use acacia_ecs::{CollisionFilter, PhysicsLayerMask, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia_node::{NodeDimension, NodePlugin, create_node};
 use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
@@ -136,7 +136,7 @@ impl Scene {
                 Some(
                     AudioGeometryOcclusion::default()
                         .with_dimension(self.dimension)
-                        .with_layer_mask(layers)
+                        .with_layer_mask(PhysicsLayerMask::new(layers))
                         .with_include_triggers(triggers)
                         .with_query_interval_seconds(0.0),
                 ),

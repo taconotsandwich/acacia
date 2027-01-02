@@ -7,7 +7,7 @@ use acacia_app::App;
 use acacia_audio::engine::AudioState;
 use acacia_audio::*;
 use acacia_core::{AssetId, BodyType, Entity};
-use acacia_ecs::{CollisionFilter, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
+use acacia_ecs::{CollisionFilter, PhysicsLayerMask, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia_loader::{AssetError, AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
 use acacia_node::{NodeDimension, NodePlugin, create_node};
 use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
@@ -190,7 +190,7 @@ impl Playing {
                 Some(
                     AudioGeometryOcclusion::default()
                         .with_dimension(self.scene.dimension)
-                        .with_layer_mask(layer_mask)
+                        .with_layer_mask(PhysicsLayerMask::new(layer_mask))
                         .with_query_interval_seconds(0.0)
                         .with_surface_materials(surface_materials),
                 ),
