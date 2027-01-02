@@ -159,8 +159,8 @@ impl RoutingPanel {
             key_bus: self.typed(KEY_BUS).to_string(),
             threshold_db: self.number(THRESHOLD, "threshold in dB", defaults.threshold_db)?,
             ratio: self.number(RATIO, "ratio", defaults.ratio)?,
-            attack_ms: self.number(ATTACK, "time in ms", defaults.attack_ms)?,
-            release_ms: self.number(RELEASE, "time in ms", defaults.release_ms)?,
+            attack_seconds: self.number(ATTACK, "time in seconds", defaults.attack_seconds)?,
+            release_seconds: self.number(RELEASE, "time in seconds", defaults.release_seconds)?,
         })
     }
 

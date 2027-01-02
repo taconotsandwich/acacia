@@ -200,7 +200,7 @@ impl AudioEvents {
             return Ok(());
         };
         let lookahead = u64::from(tick.beat.sample_rate()) * LOOKAHEAD_SECONDS;
-        if at.dsp_sample().saturating_sub(tick.beat.clock_sample()) > lookahead {
+        if at.deadline_sample().saturating_sub(tick.beat.clock_sample()) > lookahead {
             return Ok(());
         }
         refuse_cycle(instance, &next.definition)?;
@@ -249,7 +249,7 @@ impl AudioEvents {
                 return Err(AudioError::InvalidEvent(error.clone()));
             }
             if !self.destination_ready(held.child) {
-                if clock >= held.at.dsp_sample() {
+                if clock >= held.at.deadline_sample() {
                     self.move_held_boundary(instance, tick, &mut held)?;
                     playlist_run(instance).held = Some(held);
                 }
@@ -262,7 +262,7 @@ impl AudioEvents {
         if let Some(playing) = playing.and_then(|id| self.instances.get_mut(&id)) {
             stop_event_voices_at(playing, tick.audio, &held.at, AudioFade::IMMEDIATE)?;
         }
-        if clock >= held.at.dsp_sample() {
+        if clock >= held.at.deadline_sample() {
             self.replace_child(instance, held.child, AudioFade::IMMEDIATE)?;
             self.instances.get_mut(&held.child).expect("held segment").music.held = false;
             let run = playlist_run(instance);

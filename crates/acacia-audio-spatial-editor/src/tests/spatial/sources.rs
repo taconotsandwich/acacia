@@ -1,4 +1,4 @@
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_3};
 
 use acacia_editor_protocol::viewport::{ToolHandleKind, ToolShape};
 use acacia_editor_rs::PropertyValue;
@@ -25,8 +25,8 @@ fn audio_source(cone: bool) -> Fields {
         ("MinDistance", double(2.0)),
         ("MaxDistance", double(10.0)),
         ("ConeEnabled", PropertyValue::bool(cone)),
-        ("ConeInnerAngle", double(60.0)),
-        ("ConeOuterAngle", double(120.0)),
+        ("ConeInnerAngle", double(f64::from(FRAC_PI_3))),
+        ("ConeOuterAngle", double(f64::from(2.0 * FRAC_PI_3))),
     ])
 }
 
@@ -98,16 +98,16 @@ fn a_cone_handle_gives_the_full_angle_around_forward() {
     let outer = handle(&gizmo, "ConeOuterAngle");
     let half = 30f32.to_radians();
     assert!(near(inner.at, Vec3::new(half.sin(), 0.0, half.cos()) * 10.0));
-    assert!((scalar(inner.evaluate(pos3(Vec3::new(1.0, 0.0, 1.0)))) - 90.0).abs() < 1e-3);
+    assert_eq!(scalar(inner.evaluate(pos3(Vec3::new(1.0, 0.0, 1.0)))), 1.571);
     assert_eq!(
         scalar(inner.evaluate(pos3(Vec3::new(1.0, 0.0, -1.0)))),
-        120.0,
+        2.0 * FRAC_PI_3,
         "the outer angle bounds the inner"
     );
-    assert!((scalar(outer.evaluate(pos3(Vec3::new(1.0, 0.0, -1.0)))) - 270.0).abs() < 1e-3);
+    assert_eq!(scalar(outer.evaluate(pos3(Vec3::new(1.0, 0.0, -1.0)))), 4.712);
     assert_eq!(
         scalar(outer.evaluate(pos3(Vec3::new(0.0, 0.0, 1.0)))),
-        60.0,
+        FRAC_PI_3,
         "the inner angle bounds the outer"
     );
 }

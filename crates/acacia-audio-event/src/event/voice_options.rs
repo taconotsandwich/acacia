@@ -172,7 +172,11 @@ fn storage_bytes(instance: &EventInstance, markers: bool) -> Result<u64, AudioEr
         + instance.sends.iter().flatten().count() * size_of::<acacia_audio_voice::voice::routing::VoiceSend>()
         + acacia_audio_voice::voice::modulation::MAX_MODULATORS
             * size_of::<Option<acacia_audio_voice::voice::modulation::AudioModulator>>()
-        + instance.definition.spatializer.as_ref().map_or(0, String::len);
+        + instance
+            .definition
+            .spatializer
+            .as_ref()
+            .map_or(0, |value| value.name().len());
     if markers {
         bytes += (instance.definition.timeline.markers.len() + instance.definition.timeline.actions.len())
             * size_of::<f32>();

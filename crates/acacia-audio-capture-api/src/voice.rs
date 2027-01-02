@@ -1,4 +1,4 @@
-use acacia_audio_clock::FadeShape;
+use acacia_audio_effects::{CurveShape, CurveShapeInternal as _};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -15,23 +15,23 @@ pub struct FadeState {
     pub current: f32,
     pub target: f32,
     pub active: bool,
-    pub shape: FadeShape,
+    pub shape: CurveShape,
     start: f32,
     elapsed: u32,
     duration: u32,
 }
 
 impl FadeState {
-    pub fn new_fade_in(duration_samples: u32, shape: FadeShape) -> Self {
+    pub fn new_fade_in(duration_samples: u32, shape: CurveShape) -> Self {
         Self::new_transition(0.0, 1.0, duration_samples, shape)
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn new_fade_out(duration_samples: u32, shape: FadeShape) -> Self {
+    pub fn new_fade_out(duration_samples: u32, shape: CurveShape) -> Self {
         Self::new_transition(1.0, 0.0, duration_samples, shape)
     }
 
-    pub fn new_transition(current: f32, target: f32, duration_samples: u32, shape: FadeShape) -> Self {
+    pub fn new_transition(current: f32, target: f32, duration_samples: u32, shape: CurveShape) -> Self {
         Self {
             current: if duration_samples == 0 { target } else { current },
             target,
@@ -44,7 +44,7 @@ impl FadeState {
     }
 
     pub fn new_instant(value: f32) -> Self {
-        Self::new_transition(value, value, 0, FadeShape::Linear)
+        Self::new_transition(value, value, 0, CurveShape::Linear)
     }
 
     pub fn advance(&mut self) -> f32 {
@@ -81,7 +81,7 @@ impl FadeState {
             return self.current;
         }
         let t = self.elapsed as f32 / self.duration as f32;
-        let weight = acacia_audio_clock::engine::sample_fade(self.shape, t);
+        let weight = self.shape.sample(f64::from(t)) as f32;
         self.current = self.start + (self.target - self.start) * weight;
         self.current
     }
@@ -105,7 +105,7 @@ pub struct RecordedFade {
     pub current: f32,
     pub target: f32,
     pub active: bool,
-    pub shape: FadeShape,
+    pub shape: CurveShape,
     pub start: f32,
     pub elapsed: u32,
     pub duration: u32,

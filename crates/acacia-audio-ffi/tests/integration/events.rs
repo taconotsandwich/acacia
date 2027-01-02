@@ -1,6 +1,8 @@
 use super::support::{audio_world, kept, make_audio_handle, written};
 use acacia_audio::engine::AudioState;
 use acacia_audio::*;
+use acacia_audio_clock::AudioClockInternal as _;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event_model::Timeline;
 use acacia_audio_ffi::ffi_types::FfiAudioPlacement;
 use acacia_audio_ffi::*;
@@ -57,7 +59,7 @@ fn configured_asset(configure: impl FnOnce(&mut AudioEventDefinition)) -> u64 {
         spatializer: None,
         name: "dialogue".into(),
         bus: "Master".into(),
-        priority: 100,
+        priority: acacia_audio_core::AudioPriority::new(100),
         max_instances: 4,
         stealing: StealingMode::None,
         instrument: Instrument::Programmer { name: "speech".into() },
@@ -107,7 +109,7 @@ fn tick(world: &mut World) {
     let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
     let mut beat = world
         .remove_resource::<BeatClock>()
-        .unwrap_or_else(|| BeatClock::new(world.resource::<AudioClock>().0.clone()));
+        .unwrap_or_else(|| BeatClock::new(world.resource::<AudioClock>().dsp().clone()));
     events.update(
         &mut audio,
         &mut mixer,
@@ -196,7 +198,10 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
         };
         assert_eq!(start.volume, 0.4);
         assert_eq!(start.playback_rate, 1.5);
-        assert_eq!(start.start_at.as_ref().map(AudioScheduledTime::dsp_sample), Some(0));
+        assert_eq!(
+            start.start_at.as_ref().map(AudioScheduledTime::deadline_sample),
+            Some(0)
+        );
         assert_eq!(clip_data.len(), 4);
         assert_eq!(acacia_audio_event_key_off(id), StatusCode::Ok);
         scope.with_mut(tick);
@@ -209,7 +214,7 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
     })
     .expect("no world is bound");
     let events = world.resource::<AudioEvents>();
-    let instance = events.instance(AudioEventId(id)).unwrap();
+    let instance = events.instance(AudioEventId::from_raw(id)).unwrap();
     assert!(instance.is_released());
     assert_eq!(instance.state(), EventState::Playing);
     assert!(rx.is_empty(), "release must not send a stop command");
@@ -268,8 +273,18 @@ fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_
         (first, second)
     })
     .expect("no world is bound");
-    assert!(world.resource::<AudioEvents>().instance(AudioEventId(first)).is_none());
-    assert!(world.resource::<AudioEvents>().instance(AudioEventId(second)).is_none());
+    assert!(
+        world
+            .resource::<AudioEvents>()
+            .instance(AudioEventId::from_raw(first))
+            .is_none()
+    );
+    assert!(
+        world
+            .resource::<AudioEvents>()
+            .instance(AudioEventId::from_raw(second))
+            .is_none()
+    );
     assert_eq!(acacia_audio_event_get_state(first), u8::MAX);
     assert_eq!(acacia_audio_event_start(first, 0, 1), StatusCode::InternalError);
 }
@@ -452,12 +467,12 @@ fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
         let definition = configured_asset(|event| {
             event.sends = vec![
                 VoiceSend {
-                    bus: AudioBusId(0),
+                    bus: AudioBusId::MASTER,
                     level: 0.25,
                     tap: AudioSendTap::PostFader,
                 },
                 VoiceSend {
-                    bus: AudioBusId(0),
+                    bus: AudioBusId::MASTER,
                     level: 0.5,
                     tap: AudioSendTap::PreFader,
                 },
@@ -479,7 +494,7 @@ fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
         assert_eq!(
             start.sends[0],
             Some(VoiceSend {
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 level: 0.25,
                 tap: AudioSendTap::PostFader
             })
@@ -487,7 +502,7 @@ fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
         assert_eq!(
             start.sends[1],
             Some(VoiceSend {
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 level: 0.5,
                 tap: AudioSendTap::PreFader
             })

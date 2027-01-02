@@ -23,7 +23,7 @@ public class AudioStreamBufferTests
                 new AudioStreamBufferOptions { PrebufferPercent = uint.MaxValue },
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.StreamBuffers = options);
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.StreamBuffers = options);
     }
 
     [Fact]

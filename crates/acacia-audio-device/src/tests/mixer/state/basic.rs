@@ -1,4 +1,5 @@
 use acacia_core::Vector3;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use glam::Vec3;
@@ -12,7 +13,7 @@ fn apply_test_voice(
 ) {
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(voice_id),
+            voice_id: AudioVoiceId::from_raw(voice_id),
             source: VoiceSource::Buffer,
             clip_data: clip,
             clip_sample_rate: 48_000,
@@ -73,7 +74,7 @@ fn stereo_energy(samples: &[f32]) -> (f32, f32) {
 fn master_bus_is_first() {
     let config = AudioMixerSettings::default();
     let mixer = MixerEngine::new_from_config(&config);
-    assert_eq!(mixer.graph.buses[0].id, AudioBusId(0));
+    assert_eq!(mixer.graph.buses[0].id, AudioBusId::MASTER);
     assert_eq!(mixer.graph.buses[0].name, "Master");
     assert!(mixer.graph.buses[0].parent.is_none());
 }
@@ -83,7 +84,7 @@ fn sub_buses_have_correct_parent() {
     let config = AudioMixerSettings::default();
     let mixer = MixerEngine::new_from_config(&config);
     for bus in &mixer.graph.buses[1..] {
-        assert_eq!(bus.parent, Some(AudioBusId(0)));
+        assert_eq!(bus.parent, Some(AudioBusId::MASTER));
     }
 }
 
@@ -93,7 +94,7 @@ fn master_bus_children_match_sub_buses() {
     let mixer = MixerEngine::new_from_config(&config);
     assert_eq!(
         &*mixer.graph.buses[0].children,
-        &[AudioBusId(1), AudioBusId(2), AudioBusId(3), AudioBusId(4)]
+        &[AudioBusId::from_raw(1), AudioBusId::from_raw(2), AudioBusId::from_raw(3), AudioBusId::from_raw(4)]
     );
 }
 
@@ -101,7 +102,7 @@ fn master_bus_children_match_sub_buses() {
 fn apply_bus_mute() {
     let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
-    let sfx_id = AudioBusId(2); // "SFX" bus
+    let sfx_id = AudioBusId::from_raw(2); // "SFX" bus
     assert!(!mixer.graph.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 
     mixer
@@ -127,12 +128,12 @@ fn apply_bus_volume() {
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer
         .apply_command(AudioCommand::SetBusVolume {
-            bus: AudioBusId(1),
+            bus: AudioBusId::from_raw(1),
             volume: 0.5,
             fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
-    let bus = mixer.graph.buses.iter().find(|b| b.id == AudioBusId(1)).unwrap();
+    let bus = mixer.graph.buses.iter().find(|b| b.id == AudioBusId::from_raw(1)).unwrap();
     assert!((bus.volume - 0.5).abs() < 1e-6);
 }
 
@@ -191,7 +192,7 @@ fn render_zero_fills() {
 
 #[test]
 fn render_play_voice_writes_non_silent_pcm() {
-    let output = render_test_clip(AudioBusId(0), None, false, None);
+    let output = render_test_clip(AudioBusId::MASTER, None, false, None);
 
     assert!(
         output.iter().any(|sample| sample.abs() > 0.0),
@@ -201,15 +202,15 @@ fn render_play_voice_writes_non_silent_pcm() {
 
 #[test]
 fn render_bus_volume_scales_pcm() {
-    let full = render_test_clip(AudioBusId(1), Some(1.0), false, None);
-    let quiet = render_test_clip(AudioBusId(1), Some(0.25), false, None);
+    let full = render_test_clip(AudioBusId::from_raw(1), Some(1.0), false, None);
+    let quiet = render_test_clip(AudioBusId::from_raw(1), Some(0.25), false, None);
 
     assert!(peak_abs(&full) > peak_abs(&quiet) * 3.5);
 }
 
 #[test]
 fn render_bus_mute_silences_pcm() {
-    let output = render_test_clip(AudioBusId(1), Some(1.0), true, None);
+    let output = render_test_clip(AudioBusId::from_raw(1), Some(1.0), true, None);
 
     assert!(
         output.iter().all(|sample| sample.abs() == 0.0),
@@ -220,7 +221,7 @@ fn render_bus_mute_silences_pcm() {
 #[test]
 fn render_spatial_position_biases_stereo_energy() {
     let output = render_test_clip(
-        AudioBusId(0),
+        AudioBusId::MASTER,
         None,
         false,
         Some(SpatialParams {
@@ -250,7 +251,7 @@ fn spatial_voice_pan_biases_rendered_channels() {
 
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(31),
+            voice_id: AudioVoiceId::from_raw(31),
             source: VoiceSource::Buffer,
             clip_data: clip,
             clip_sample_rate: 48000,
@@ -298,14 +299,14 @@ fn source_frames_consumed_for_velocity(velocity: Vec3) -> u64 {
     let frames = 64usize;
     // Clip long enough that consumption is bounded by `frames`, not length.
     let clip: Arc<[f32]> = vec![0.5f32; frames * 8].into();
-    apply_test_voice(&mut mixer, 1, AudioBusId(0), clip, Some(spatial_with_velocity(velocity)));
+    apply_test_voice(&mut mixer, 1, AudioBusId::MASTER, clip, Some(spatial_with_velocity(velocity)));
 
     let mut output = vec![0.0f32; frames * 2];
     mixer.render(&mut output, frames, 2, 48_000);
 
     mixer
         .active_voices
-        .get(&AudioVoiceId(1))
+        .get(&AudioVoiceId::from_raw(1))
         .expect("test voice remains active")
         .playback_position
 }

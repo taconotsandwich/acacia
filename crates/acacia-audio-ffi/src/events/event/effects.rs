@@ -1,16 +1,24 @@
 use crate::ffi_types::FfiAudioEffectParameterInfo;
 use crate::value;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_effects::effects::AudioEffectParameterValue;
+use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
+use acacia_audio_effects::effects::{AudioEffectParameterId, AudioEffectParameterValue};
+use acacia_audio_event::AudioEvents;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
+
+/// The place of the parameter `code` names, refused on another kind of effect.
+fn index(events: &AudioEvents, event: u32, slot: u32, code: u32) -> Result<usize, acacia_audio_core::AudioError> {
+    AudioEffectParameterId::from_code(code)?.index_on(events.effect_kind(AudioEventId::from_raw(event), slot as usize)?)
+}
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_count(event: u32) -> i32 {
     acacia_ffi_abi::guard(|| {
-        super::read(|events| events.effect_count(AudioEventId(event))).map_or(-1, |count| count as i32)
+        super::read(|events| events.effect_count(AudioEventId::from_raw(event))).map_or(-1, |count| count as i32)
     })
 }
 
@@ -18,19 +26,20 @@ pub extern "C" fn acacia_audio_event_get_effect_count(event: u32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_kind(event: u32, slot: u32) -> i32 {
     acacia_ffi_abi::guard(|| {
-        super::read(|events| events.effect_kind(AudioEventId(event), slot as usize)).map_or(-1, |kind| kind as i32)
+        super::read(|events| events.effect_kind(AudioEventId::from_raw(event), slot as usize))
+            .map_or(-1, |kind| kind as i32)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_get_effect_param(event: u32, slot: u32, index: u32) -> f32 {
+pub extern "C" fn acacia_audio_event_get_effect_param(event: u32, slot: u32, parameter: u32) -> f32 {
     acacia_ffi_abi::guard(|| {
         super::read(|events| {
             acacia_audio_effects::engine::float_value(&events.effect_param(
-                AudioEventId(event),
+                AudioEventId::from_raw(event),
                 slot as usize,
-                index as usize,
+                index(events, event, slot, parameter)?,
             )?)
             .ok_or(acacia_audio_core::AudioError::InvalidParameter {
                 name: "event effect",
@@ -43,9 +52,16 @@ pub extern "C" fn acacia_audio_event_get_effect_param(event: u32, slot: u32, ind
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_effect_param(event: u32, slot: u32, index: u32, value: f32) -> StatusCode {
+pub extern "C" fn acacia_audio_event_set_effect_param(event: u32, slot: u32, parameter: u32, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        super::mutate(|events| events.set_effect_param(AudioEventId(event), slot as usize, index as usize, value))
+        super::mutate(|events| {
+            events.set_effect_param(
+                AudioEventId::from_raw(event),
+                slot as usize,
+                index(events, event, slot, parameter)?,
+                value,
+            )
+        })
     })
 }
 
@@ -53,7 +69,7 @@ pub extern "C" fn acacia_audio_event_set_effect_param(event: u32, slot: u32, ind
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_bypass(event: u32, slot: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
-        super::read(|events| events.effect_bypass(AudioEventId(event), slot as usize)).map_or(255, u8::from)
+        super::read(|events| events.effect_bypass(AudioEventId::from_raw(event), slot as usize)).map_or(255, u8::from)
     })
 }
 
@@ -64,7 +80,7 @@ pub extern "C" fn acacia_audio_event_set_effect_bypass(event: u32, slot: u32, by
         if bypass > 1 {
             return value::invalid("bypass must be 0 or 1");
         }
-        super::mutate(|events| events.set_effect_bypass(AudioEventId(event), slot as usize, bypass != 0))
+        super::mutate(|events| events.set_effect_bypass(AudioEventId::from_raw(event), slot as usize, bypass != 0))
     })
 }
 
@@ -79,7 +95,7 @@ fn invalid_parameter() -> acacia_audio_core::AudioError {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_param_count(event: u32, slot: u32) -> i32 {
     acacia_ffi_abi::guard(|| {
-        super::read(|events| events.effect_param_count(AudioEventId(event), slot as usize))
+        super::read(|events| events.effect_param_count(AudioEventId::from_raw(event), slot as usize))
             .map_or(-1, |count| count as i32)
     })
 }
@@ -89,13 +105,17 @@ pub extern "C" fn acacia_audio_event_get_effect_param_count(event: u32, slot: u3
 pub extern "C" fn acacia_audio_event_get_effect_param_info(
     event: u32,
     slot: u32,
-    index: u32,
+    parameter: u32,
     out: Out<'_, FfiAudioEffectParameterInfo>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let result = super::read(|events| {
             events
-                .effect_param_info(AudioEventId(event), slot as usize, index as usize)
+                .effect_param_info(
+                    AudioEventId::from_raw(event),
+                    slot as usize,
+                    index(events, event, slot, parameter)?,
+                )
                 .map(crate::device::effects::encode_parameter)
         });
         value::write(out, result)
@@ -109,13 +129,17 @@ pub extern "C" fn acacia_audio_event_get_effect_param_info(
 pub unsafe extern "C" fn acacia_audio_event_get_effect_param_name(
     event: u32,
     slot: u32,
-    index: u32,
+    parameter: u32,
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
         super::read(|events| {
-            let parameter = events.effect_param_info(AudioEventId(event), slot as usize, index as usize)?;
+            let parameter = events.effect_param_info(
+                AudioEventId::from_raw(event),
+                slot as usize,
+                index(events, event, slot, parameter)?,
+            )?;
             // SAFETY: the caller passes `out` as null or writable for `capacity`
             // bytes, as this export's contract states.
             let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -127,9 +151,21 @@ pub unsafe extern "C" fn acacia_audio_event_get_effect_param_name(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_effect_param_int(event: u32, slot: u32, index: u32, value: i32) -> StatusCode {
+pub extern "C" fn acacia_audio_event_set_effect_param_int(
+    event: u32,
+    slot: u32,
+    parameter: u32,
+    value: i32,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        super::mutate(|events| events.set_effect_param(AudioEventId(event), slot as usize, index as usize, value))
+        super::mutate(|events| {
+            events.set_effect_param(
+                AudioEventId::from_raw(event),
+                slot as usize,
+                index(events, event, slot, parameter)?,
+                value,
+            )
+        })
     })
 }
 
@@ -138,29 +174,44 @@ pub extern "C" fn acacia_audio_event_set_effect_param_int(event: u32, slot: u32,
 pub extern "C" fn acacia_audio_event_get_effect_param_int(
     event: u32,
     slot: u32,
-    index: u32,
+    parameter: u32,
     out: Out<'_, i32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let result =
-            super::read(
-                |events| match events.effect_param(AudioEventId(event), slot as usize, index as usize)? {
-                    AudioEffectParameterValue::Integer(value) => Ok(value),
-                    _ => Err(invalid_parameter()),
-                },
-            );
+        let result = super::read(|events| {
+            match events.effect_param(
+                AudioEventId::from_raw(event),
+                slot as usize,
+                index(events, event, slot, parameter)?,
+            )? {
+                AudioEffectParameterValue::Integer(value) => Ok(value),
+                _ => Err(invalid_parameter()),
+            }
+        });
         value::write(out, result)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_effect_param_bool(event: u32, slot: u32, index: u32, value: u8) -> StatusCode {
+pub extern "C" fn acacia_audio_event_set_effect_param_bool(
+    event: u32,
+    slot: u32,
+    parameter: u32,
+    value: u8,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if value > 1 {
             return value::invalid("parameter boolean must be 0 or 1");
         }
-        super::mutate(|events| events.set_effect_param(AudioEventId(event), slot as usize, index as usize, value != 0))
+        super::mutate(|events| {
+            events.set_effect_param(
+                AudioEventId::from_raw(event),
+                slot as usize,
+                index(events, event, slot, parameter)?,
+                value != 0,
+            )
+        })
     })
 }
 
@@ -169,17 +220,20 @@ pub extern "C" fn acacia_audio_event_set_effect_param_bool(event: u32, slot: u32
 pub extern "C" fn acacia_audio_event_get_effect_param_bool(
     event: u32,
     slot: u32,
-    index: u32,
+    parameter: u32,
     out: Out<'_, u8>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let result =
-            super::read(
-                |events| match events.effect_param(AudioEventId(event), slot as usize, index as usize)? {
-                    AudioEffectParameterValue::Boolean(value) => Ok(u8::from(value)),
-                    _ => Err(invalid_parameter()),
-                },
-            );
+        let result = super::read(|events| {
+            match events.effect_param(
+                AudioEventId::from_raw(event),
+                slot as usize,
+                index(events, event, slot, parameter)?,
+            )? {
+                AudioEffectParameterValue::Boolean(value) => Ok(u8::from(value)),
+                _ => Err(invalid_parameter()),
+            }
+        });
         value::write(out, result)
     })
 }
@@ -191,7 +245,7 @@ pub extern "C" fn acacia_audio_event_get_effect_param_bool(
 pub unsafe extern "C" fn acacia_audio_event_set_effect_param_data(
     event: u32,
     slot: u32,
-    index: u32,
+    parameter: u32,
     data: *const u8,
     len: i32,
 ) -> StatusCode {
@@ -205,7 +259,14 @@ pub unsafe extern "C" fn acacia_audio_event_set_effect_param_data(
             Ok(data) => data,
             Err(err) => return report("data", err),
         };
-        super::mutate(|events| events.set_effect_param(AudioEventId(event), slot as usize, index as usize, data))
+        super::mutate(|events| {
+            events.set_effect_param(
+                AudioEventId::from_raw(event),
+                slot as usize,
+                index(events, event, slot, parameter)?,
+                data,
+            )
+        })
     })
 }
 
@@ -219,7 +280,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_effect_param_data(
 pub unsafe extern "C" fn acacia_audio_event_get_effect_param_data(
     event: u32,
     slot: u32,
-    index: u32,
+    parameter: u32,
     default_value: u8,
     out: *mut u8,
     capacity: i32,
@@ -241,12 +302,16 @@ pub unsafe extern "C" fn acacia_audio_event_get_effect_param_data(
         super::read(|events| {
             let data = if default_value != 0 {
                 acacia_audio_effects::engine::default_value(events.effect_param_info(
-                    AudioEventId(event),
+                    AudioEventId::from_raw(event),
                     slot as usize,
-                    index as usize,
+                    index(events, event, slot, parameter)?,
                 )?)
             } else {
-                events.effect_param(AudioEventId(event), slot as usize, index as usize)?
+                events.effect_param(
+                    AudioEventId::from_raw(event),
+                    slot as usize,
+                    index(events, event, slot, parameter)?,
+                )?
             };
             let AudioEffectParameterValue::Data(data) = data else {
                 return Err(invalid_parameter());

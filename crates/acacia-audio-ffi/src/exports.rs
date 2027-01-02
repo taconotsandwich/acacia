@@ -168,6 +168,8 @@ sync::with_sync_exports! {
     acacia_audio_get_session_state,
     acacia_audio_get_session_error,
     acacia_audio_last_error,
+    acacia_audio_last_error_numbers,
+    acacia_audio_last_error_text,
     acacia_audio_resume_session,
     acacia_audio_get_mix_format,
     acacia_audio_get_mix_layout,

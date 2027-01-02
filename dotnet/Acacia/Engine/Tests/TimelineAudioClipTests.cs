@@ -529,9 +529,9 @@ public sealed class TimelineAudioClipTests : IDisposable
 
         public void Validate(Entity target) { }
 
-        public ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, in AudioPlayOptions options)
+        public ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, float startTime, float? rate)
         {
-            var voice = new RecordedVoice(target, options.StartTime, options.PlaybackRate);
+            var voice = new RecordedVoice(target, startTime, rate);
             Voices.Add(voice);
             return voice;
         }

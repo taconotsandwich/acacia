@@ -2,6 +2,7 @@
 //! `RemoteInspectionServer` at an address the window is told, polled from
 //! this thread as the game's frames would.
 
+use acacia_audio::engine::AudioClipInternal;
 use std::net::SocketAddr;
 use std::sync::Arc;
 

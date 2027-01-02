@@ -1,6 +1,7 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::config::AudioSendConfig;
 #[cfg(test)]
@@ -21,9 +22,9 @@ const WINDOW: AudioHdrConfig = AudioHdrConfig {
     release_mode: AudioHdrReleaseMode::Exponential,
 };
 const FULL_SCALE_REDUCTION_DB: f32 = 9.0;
-const MASTER: AudioBusId = AudioBusId(0);
-const MUSIC: AudioBusId = AudioBusId(1);
-const SFX: AudioBusId = AudioBusId(2);
+const MASTER: AudioBusId = AudioBusId::MASTER;
+const MUSIC: AudioBusId = AudioBusId::MUSIC;
+const SFX: AudioBusId = AudioBusId::SFX;
 
 struct Mix {
     audio: AudioState,
@@ -393,7 +394,7 @@ fn hdr_graph_reset_clears_every_window() {
 fn hdr_api_refuses_unknown_buses_and_invalid_windows() {
     let mut mix = Mix::new();
     assert!(matches!(
-        mix.audio.set_bus_hdr(AudioBusId(999), Some(WINDOW)),
+        mix.audio.set_bus_hdr(AudioBusId::from_raw(999), Some(WINDOW)),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(

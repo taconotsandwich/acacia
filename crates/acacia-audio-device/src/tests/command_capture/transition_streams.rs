@@ -48,7 +48,7 @@ pub(super) fn transition(
         PreparedResampleHistory::new(stream.monitor().channels(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let voice = ActiveVoice::from_prepared(
         AudioCommand::PlayStream {
-            voice_id: AudioVoiceId(90),
+            voice_id: AudioVoiceId::from_raw(90),
             stream,
             release,
             start: options,
@@ -198,10 +198,10 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
         let next = transition(old, consumer, Some(release), options);
         run.audio.try_send(AudioCommand::TransitionGroup(next)).unwrap();
         run.render(213);
-        run.audio.pause(AudioVoiceId(90)).unwrap();
+        run.audio.pause(AudioVoiceId::from_raw(90)).unwrap();
         run.render(39);
-        run.audio.resume(AudioVoiceId(90)).unwrap();
-        run.audio.key_off(AudioVoiceId(90)).unwrap();
+        run.audio.resume(AudioVoiceId::from_raw(90)).unwrap();
+        run.audio.key_off(AudioVoiceId::from_raw(90)).unwrap();
         run.render(3501);
         drop(producer);
         drop(tail);

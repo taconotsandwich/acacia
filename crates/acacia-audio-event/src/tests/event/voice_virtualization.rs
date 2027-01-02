@@ -1,5 +1,6 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::BeatClock;
@@ -133,7 +134,7 @@ fn definition(instrument: Instrument) -> AudioEventDefinition {
         spatializer: None,
         name: "test".into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument,
@@ -286,7 +287,7 @@ fn kill_ends_the_event_when_its_only_voice_loses_its_slot() {
         .play_oscillator(
             AudioOscillatorOptions::default(),
             &AudioPlayOptions {
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 ..Default::default()
             },
         )

@@ -88,7 +88,7 @@ public sealed class ManagedTimelineAudio
     // The source's own gain, measured without the binder: the 3D path decides it, not the signal.
     private static double Calibrate(AudioSource3D source)
     {
-        AudioVoice direct = source.Play(new AudioPlayOptions { Looping = true });
+        AudioVoice direct = Looped(source);
         Audio.Render(Block);
         float[] held = RenderMono(Block);
         double gain = held[Block - 1] / Level;
@@ -99,6 +99,15 @@ public sealed class ManagedTimelineAudio
         Audio.Render(Block);
         ExpectSilent("after the calibration voice stopped");
         return gain;
+    }
+
+    // A voice that loops with the source's settings. The timeline plays with them too, and does not loop.
+    private static AudioVoice Looped(AudioSource3D source)
+    {
+        source.Looping = true;
+        AudioVoice voice = source.Play();
+        source.Looping = false;
+        return voice;
     }
 
     private static float[] RenderMono(int frames)
@@ -234,7 +243,7 @@ public sealed class ManagedTimelineAudio
         public async Task StopLeavesAnUnrelatedVoice(AudioClipAsset sound)
         {
             source.SetSound(sound);
-            AudioVoice unrelated = source.Play(new AudioPlayOptions { Looping = true });
+            AudioVoice unrelated = Looped(source);
             Use(timelines.OneClip, LoopMode.Once, source);
             player.Play();
             ExpectRamp(await SeekAndTick(1f), "a timeline voice beside an unrelated one", Level);

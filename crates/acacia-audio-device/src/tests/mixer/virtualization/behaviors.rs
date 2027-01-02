@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_core::AudioConcurrencyOptions;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::command::DuckingRamp;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
@@ -58,7 +59,7 @@ fn ramp_clip() -> AudioClip {
 
 fn low_priority() -> AudioPlayOptions {
     AudioPlayOptions {
-        priority: 1,
+        priority: acacia_audio_core::AudioPriority::new(1),
         ..Default::default()
     }
 }
@@ -122,7 +123,7 @@ fn away_and_back(settings: VirtualSettings) -> Return {
     h.render(320);
     let while_away = monitor.position_seconds();
     let state_away = monitor.read().state;
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     let output = left(&h.render(256));
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
     Return {
@@ -195,7 +196,7 @@ fn kill_ends_a_voice_that_loses_its_slot_for_good() {
     h.render(16);
     assert_eq!(monitor.read().state, AudioRenderState::Evicted);
     assert!(!h.mixer.active_voices.contains_key(&voice));
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     assert!(h.render(160).iter().all(|sample| *sample == 0.0));
 }
 
@@ -203,7 +204,7 @@ fn kill_ends_a_voice_that_loses_its_slot_for_good() {
 fn kill_spares_a_protected_voice_which_stays_virtual() {
     let mut h = Harness::new(1, 4);
     let options = AudioPlayOptions {
-        priority: 1,
+        priority: acacia_audio_core::AudioPriority::new(1),
         concurrency: AudioConcurrencyOptions {
             protected: true,
             ..Default::default()
@@ -217,7 +218,7 @@ fn kill_spares_a_protected_voice_which_stays_virtual() {
     h.render(16);
     assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), seconds(32));
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     let output = left(&h.render(16));
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
     for (frame, sample) in output.iter().enumerate() {
@@ -238,7 +239,7 @@ fn a_paused_voice_neither_dies_nor_rewinds() {
         let paused = h.mixer.active_voices.get(&voice).expect("still present");
         assert!(!paused.virtual_away, "{settings:?}");
         assert_eq!(monitor.position_seconds(), seconds(160), "{settings:?}");
-        h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+        h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
         h.audio.resume(voice).unwrap();
         let output = left(&h.render(16));
         assert_eq!(monitor.read().state, AudioRenderState::Playing, "{settings:?}");
@@ -348,7 +349,7 @@ fn default_settings_render_exactly_like_plain_play_through_a_virtual_cycle() {
         let mut output = h.render(160);
         let high = h.tone(255);
         output.extend(h.render(320));
-        h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+        h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
         output.extend(h.render(320));
         output
     };
@@ -359,7 +360,7 @@ fn default_settings_render_exactly_like_plain_play_through_a_virtual_cycle() {
 fn every_behavior_leaves_and_returns_without_allocating() {
     let mut h = Harness::new(4, 8);
     let looping = AudioPlayOptions {
-        priority: 1,
+        priority: acacia_audio_core::AudioPriority::new(1),
         looping: true,
         ..Default::default()
     };
@@ -386,7 +387,7 @@ fn every_behavior_leaves_and_returns_without_allocating() {
     assert_eq!(h.mixer.active_voices.len(), 7);
     measured(&mut h);
     for high in highs {
-        h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+        h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     }
     measured(&mut h);
     assert_eq!(h.mixer.active_voices.len(), 3);

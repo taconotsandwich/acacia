@@ -6,8 +6,8 @@ using Acacia.Engine.Audio;
 public sealed class ManagedLiveAudio
 {
     private LiveFixture? fixture;
-    private AssetHandle<AudioClipAsset>? clip;
-    private AssetHandle<AudioClipAsset>? take;
+    private RuntimeAudioClip? clip;
+    private RuntimeAudioClip? take;
     private AudioVoice? voice;
     private AudioVoice? recordedVoice;
     private AudioVoiceMonitor? monitor;
@@ -36,7 +36,7 @@ public sealed class ManagedLiveAudio
             pcm[frame * 2] = 0.125f;
             pcm[frame * 2 + 1] = -0.25f;
         }
-        clip = AudioClipAsset.Buffered(pcm);
+        clip = RuntimeAudioClip.Buffered(pcm);
         voice = Audio.Play(clip.Asset, Options(true));
         monitor = voice.Value.GetMonitor();
         Audio.SwitchOutputDevice(fixture.Output, fixture.Backend);

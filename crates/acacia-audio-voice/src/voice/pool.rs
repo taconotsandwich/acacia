@@ -1,5 +1,6 @@
 use crate::voice::scoring::VirtualVoice;
 use crate::voice::source::AudioPlaybackState;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory, AudioVoiceId};
 
@@ -10,6 +11,8 @@ pub struct VoicePool {
     pub virtual_voices: DspVec<VirtualVoice>,
     memory: AudioMemory,
     pub max_virtual_voices: usize,
+    /// The id of the next voice. Zero is never a voice: C# reads it as an
+    /// empty handle.
     next_id: u32,
 }
 
@@ -120,7 +123,7 @@ impl VoicePoolInternal for VoicePool {
         } else {
             None
         };
-        let id = AudioVoiceId(self.next_id);
+        let id = AudioVoiceId::from_raw(self.next_id);
         self.next_id += 1;
         voice.id = id;
         self.virtual_voices.push_reserved(voice);
@@ -156,7 +159,7 @@ impl VoicePoolInternal for VoicePool {
             virtual_voices: DspVec::retaining_capacity(),
             memory,
             max_virtual_voices,
-            next_id: 0,
+            next_id: 1,
         }
     }
 }

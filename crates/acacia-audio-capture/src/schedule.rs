@@ -1,9 +1,9 @@
 use acacia_audio_clock::AudioFade;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::clock::deadline::{
     DeadlineUpdate, RecordedDeadlineUpdate, RecordedScheduledTime, ReplaySchedule,
 };
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_mixer::mixer::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ pub struct RecordedSnapshotRamp {
     pub to_weight: f32,
     pub start_at: RecordedScheduledTime,
     pub duration_samples: u64,
-    pub shape: FadeShape,
+    pub shape: CurveShape,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

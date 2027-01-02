@@ -1,3 +1,4 @@
+use acacia_audio::engine::RawId as _;
 #[cfg(feature = "acacia-audio")]
 use acacia_audio::engine::AudioMixerInternal as _;
 #[test]
@@ -190,7 +191,7 @@ fn generated_bus_ids_match_the_runtime_mixer() {
         for (name, id) in &generated {
             assert_eq!(
                 mixer.find_bus(name),
-                Some(acacia_audio::AudioBusId(*id)),
+                Some(acacia_audio::AudioBusId::from_raw(*id)),
                 "generated constant {name} = {id} disagrees with the runtime mixer"
             );
         }

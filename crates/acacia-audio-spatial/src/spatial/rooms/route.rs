@@ -10,7 +10,7 @@ const PROJECTIONS: usize = 4;
 pub struct RoomRoute<P> {
     pub crossings: Vec<P>,
     pub length: f32,
-    pub angle_degrees: f32,
+    pub angle: f32,
     pub openness: f32,
     pub virtual_position: P,
 }
@@ -87,12 +87,12 @@ pub(super) fn shortest_with_portals<S: RoomSpace>(
 fn measure<S: RoomSpace>(portals: &[&Edge<S>], source: S::Point, listener: S::Point) -> RoomRoute<S::Point> {
     let crossings = pull_crossings(portals, source, listener);
     let mut length = 0.0;
-    let mut angle_degrees = 0.0;
+    let mut angle = 0.0;
     let mut before = source;
     for (index, crossing) in crossings.iter().enumerate() {
         let after = crossings.get(index + 1).copied().unwrap_or(listener);
         length += S::distance(before, *crossing);
-        angle_degrees += turn_degrees::<S>(before, *crossing, after);
+        angle += turn_angle::<S>(before, *crossing, after);
         before = *crossing;
     }
     length += S::distance(before, listener);
@@ -104,7 +104,7 @@ fn measure<S: RoomSpace>(portals: &[&Edge<S>], source: S::Point, listener: S::Po
         .unwrap_or_else(S::zero);
     RoomRoute {
         length,
-        angle_degrees: angle_degrees.min(180.0),
+        angle: angle.min(std::f32::consts::PI),
         openness: portals.iter().map(|portal| portal.openness).product(),
         virtual_position: S::add(listener, S::mul(arrival, length)),
         crossings,
@@ -137,12 +137,12 @@ fn nearest_on_segment<S: RoomSpace>(start: S::Point, end: S::Point, point: S::Po
     S::add(start, S::mul(line, along.clamp(0.0, 1.0)))
 }
 
-fn turn_degrees<S: RoomSpace>(before: S::Point, at: S::Point, after: S::Point) -> f32 {
+fn turn_angle<S: RoomSpace>(before: S::Point, at: S::Point, after: S::Point) -> f32 {
     match (
         S::try_normalize(S::sub(at, before)),
         S::try_normalize(S::sub(after, at)),
     ) {
-        (Some(incoming), Some(outgoing)) => S::dot(incoming, outgoing).clamp(-1.0, 1.0).acos().to_degrees(),
+        (Some(incoming), Some(outgoing)) => S::dot(incoming, outgoing).clamp(-1.0, 1.0).acos(),
         _ => 0.0,
     }
 }

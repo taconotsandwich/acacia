@@ -4,6 +4,7 @@
 //! mixer, and the part that turns the mixer's sample cursor into the master
 //! position the video clock follows.
 
+use acacia_audio::engine::RawId as _;
 use std::sync::Arc;
 
 use acacia_audio::{AudioClock, engine::AudioState};
@@ -95,7 +96,7 @@ pub(crate) fn route_audio_and_master(
         if (session.audio.volume - volume).abs() > f32::EPSILON
             && audio_state
                 .try_send(AudioCommand::SetVoiceVolume {
-                    voice_id: AudioVoiceId(voice),
+                    voice_id: AudioVoiceId::from_raw(voice),
                     volume,
                     fade: AudioFade::IMMEDIATE,
                 })
@@ -149,7 +150,7 @@ fn start_stream_voice(
         return;
     };
     let command = AudioCommand::PlayStream {
-        voice_id: AudioVoiceId(voice_id),
+        voice_id: AudioVoiceId::from_raw(voice_id),
         stream: consumer,
         release: None,
         start: VoiceStart {
@@ -168,7 +169,7 @@ fn start_stream_voice(
             listeners: Default::default(),
             monitor: None,
             bus: settings.bus(),
-            priority: settings.priority().0,
+            priority: settings.priority().value(),
             protected: false,
             virtualization: Default::default(),
             evicted_voice: None,
@@ -207,7 +208,7 @@ fn resume_stream_voice(session: &mut PlaybackSession, audio_state: &AudioState) 
     };
     if audio_state
         .try_send(AudioCommand::ResumeVoice {
-            voice_id: AudioVoiceId(voice),
+            voice_id: AudioVoiceId::from_raw(voice),
         })
         .is_err()
     {
@@ -231,7 +232,7 @@ fn pause_for_transport(session: &mut PlaybackSession, audio_state: &AudioState) 
     };
     if audio_state
         .try_send(AudioCommand::PauseVoice {
-            voice_id: AudioVoiceId(voice),
+            voice_id: AudioVoiceId::from_raw(voice),
         })
         .is_ok()
     {
@@ -269,7 +270,7 @@ fn flush_pending_audio_seek(
         };
         if audio_state
             .try_send(AudioCommand::PauseVoice {
-                voice_id: AudioVoiceId(voice),
+                voice_id: AudioVoiceId::from_raw(voice),
             })
             .is_err()
         {
@@ -294,7 +295,7 @@ pub(crate) fn stop_audio(session: &mut PlaybackSession, audio_state: Option<&Aud
         };
         if audio_state
             .try_send(AudioCommand::StopVoice {
-                voice_id: AudioVoiceId(voice),
+                voice_id: AudioVoiceId::from_raw(voice),
                 fade: AudioFade::IMMEDIATE,
             })
             .is_err()

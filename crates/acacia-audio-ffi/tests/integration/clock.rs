@@ -1,5 +1,6 @@
 use super::support::{audio_world, make_audio_handle, play};
 use acacia_audio::{AudioClock, AudioCommand, BeatClock};
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_ffi::ffi_types::FfiAudioQuantization;
 use acacia_audio_ffi::*;
 
@@ -21,7 +22,7 @@ fn quantize(kind: u8, multiple: u8) -> Result<(u64, f64), StatusCode> {
 #[test]
 fn tick_resolution_crosses_ffi_and_invalid_changes_preserve_the_grid() {
     let (mut world, _rx) = audio_world();
-    let dsp = world.resource::<AudioClock>().0.clone();
+    let dsp = world.resource::<AudioClock>().dsp().clone();
     world.insert_resource(BeatClock::new(dsp.clone()));
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_clock_get_ticks_per_quarter_note(), 480);
@@ -48,7 +49,7 @@ fn tick_resolution_crosses_ffi_and_invalid_changes_preserve_the_grid() {
 #[test]
 fn note_grids_cross_ffi_at_exact_sample_boundaries() {
     let (mut world, _rx) = audio_world();
-    let dsp = world.resource::<AudioClock>().0.clone();
+    let dsp = world.resource::<AudioClock>().dsp().clone();
     world.insert_resource(BeatClock::new(dsp.clone()));
     enter_world(&mut world, |_| {
         dsp.advance(1);
@@ -79,7 +80,7 @@ fn note_grids_cross_ffi_at_exact_sample_boundaries() {
 fn musical_subscriptions_and_catchup_loss_cross_ffi_with_their_grid_identity() {
     use acacia_audio::{Audio, AudioEvents, AudioMixer, engine::AudioState};
     let (mut world, _rx) = audio_world();
-    let dsp = world.resource::<AudioClock>().0.clone();
+    let dsp = world.resource::<AudioClock>().dsp().clone();
     world.insert_resource(BeatClock::new(dsp.clone()));
     enter_world(&mut world, |_| {
         for (kind, multiple) in [(23, 1), (14, 1), (4, 3), (24, 5)] {
@@ -152,7 +153,7 @@ fn musical_subscriptions_and_catchup_loss_cross_ffi_with_their_grid_identity() {
 #[test]
 fn managed_clock_controls_preserve_tempo_continuity_and_quantize_to_exact_samples() {
     let (mut world, _rx) = audio_world();
-    let dsp = world.resource::<AudioClock>().0.clone();
+    let dsp = world.resource::<AudioClock>().dsp().clone();
     world.insert_resource(BeatClock::new(dsp.clone()));
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_clock_get_bpm(), 120.0);
@@ -231,7 +232,7 @@ fn explicit_start_sample_crosses_ffi_without_truncation_or_confusion_with_absenc
 #[test]
 fn subdivisions_and_output_latency_cross_ffi() {
     let (mut world, _rx) = audio_world();
-    let dsp = world.resource::<AudioClock>().0.clone();
+    let dsp = world.resource::<AudioClock>().dsp().clone();
     world.insert_resource(BeatClock::new(dsp));
     let empty = FfiAudioQuantization { kind: 0, multiple: 0 };
     let mut divisions = [empty; 4];

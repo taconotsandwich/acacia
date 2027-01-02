@@ -74,7 +74,7 @@ public static partial class Audio
                 if (written != count)
                     throw AudioException.Failure("Diffraction settings read failed");
             }
-            var points = new (float Degrees, float Obstruction)[count / 2];
+            var points = new (float Angle, float Obstruction)[count / 2];
             for (int index = 0; index < points.Length; index++)
                 points[index] = (values[index * 2], values[index * 2 + 1]);
             return new AudioDiffractionSettings

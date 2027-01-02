@@ -29,12 +29,12 @@ public class AudioEventApiTests
         Assert.NotEqual(0, (int)NativeMethods.acacia_audio_event_set_snapshot_intensity(1, 0.5f, 0.1f, 0));
         var instance = new AudioEventInstance(1);
         foreach (var intensity in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity, -0.1f, 1.1f })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SnapshotIntensity = intensity);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.SnapshotIntensity = intensity);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             instance.SetSnapshotIntensity(0.5f, new AudioFade { Seconds = -1 })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            instance.SetSnapshotIntensity(0.5f, new AudioFade { Shape = (FadeShape)255 })
+            instance.SetSnapshotIntensity(0.5f, new AudioFade { Shape = (CurveShape)255 })
         );
         Assert.Throws<InvalidOperationException>(() => instance.SnapshotIntensity);
         Assert.Throws<InvalidOperationException>(() => instance.SetSnapshotIntensity(0.5f, AudioFade.SCurve(0.1f)));
@@ -76,10 +76,10 @@ public class AudioEventApiTests
     public void EventPlayValidationRunsBeforeAllocatingANativeInstance()
     {
         var asset = new AudioEventAsset(AssetId.New(), 1);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayEvent(asset, new AudioEventPlayOptions { Volume = float.NaN })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayEvent(asset, new AudioEventPlayOptions { PlaybackRate = 0 })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -88,10 +88,10 @@ public class AudioEventApiTests
         Assert.Throws<ArgumentException>(() =>
             Audio.Audio.PlayEvent(asset, new AudioEventPlayOptions { Placement = default(AudioPlacement) })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioPlacement.At3D(new Vector3(float.NaN, 0, 0))
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioPlacement.At2D(new Vector2(0, float.PositiveInfinity))
         );
         Assert.Throws<ArgumentNullException>(() => Audio.Audio.CreateEvent(null!));
@@ -102,7 +102,7 @@ public class AudioEventApiTests
     public void EventControlsRejectInvalidInputAndReportMissingRuntime()
     {
         var instance = new AudioEventInstance(1);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SetParameter(Mood, float.NaN));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.SetParameter(Mood, float.NaN));
         Assert.Throws<ArgumentException>(() => new AudioParameter(" "));
         Assert.Throws<ArgumentNullException>(() => instance.GetParameter(default));
         Assert.Throws<ArgumentException>(() => new AudioTransition(" "));
@@ -117,24 +117,24 @@ public class AudioEventApiTests
         Assert.Throws<InvalidOperationException>(() =>
             instance.TriggerTransition(Chorus, AudioTransitionLatePolicy.KeepDeadline)
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SetParameterLabel(Mood, ""));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.SetParameterLabel(Mood, ""));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple(0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Stop(-1));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.Stop(new AudioFade { Seconds = -1 }));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.Stop(new AudioFade { Seconds = -1 }));
         Assert.Throws<ArgumentException>(() => instance.SetPlacement(default));
         Assert.Throws<InvalidOperationException>(() => instance.SetPlacement(AudioPlacement.At3D(Vector3.Zero)));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.TimelinePosition = -1);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.TimelinePosition = double.NaN);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.TimelinePosition = -1);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.TimelinePosition = double.NaN);
         Assert.Throws<InvalidOperationException>(() => instance.TimelinePosition = 1);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.Volume = float.NaN);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.PlaybackRate = 0);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.Tempo = 0.2f);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.TransposeSemitones = float.NaN);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetEffectParameterInfo(0, 64));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            instance.SetEffectParameter(0, 0, new AudioEffectParameterValue.Data(new byte[65_537]))
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.Volume = float.NaN);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.PlaybackRate = 0);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.Tempo = 0.2f);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.TransposeSemitones = float.NaN);
+        Assert.Throws<InvalidOperationException>(() => instance.GetEffectParameterInfo(0, default));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            instance.SetEffectParameter(0, AudioGainParam.GainDb, new AudioEffectParameterValue.Data(new byte[65_537]))
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.SetGlobalParameter(Intensity, float.NaN)
         );
         Assert.Throws<InvalidOperationException>(() => Audio.Audio.GetGlobalParameter(Intensity));

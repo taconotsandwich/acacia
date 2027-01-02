@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioBusId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
@@ -34,7 +35,7 @@ fn harness(capacity: usize) -> Harness {
 
 fn send(level: f32) -> VoiceSend {
     VoiceSend {
-        bus: AudioBusId(9),
+        bus: AudioBusId::from_raw(9),
         level,
         tap: AudioSendTap::PreFader,
     }
@@ -65,18 +66,22 @@ fn authored_sends_start_atomically_with_modulation_and_survive_restart() {
         rate_hz: 0.0,
         seed: 0,
         target: AudioModulationTarget::SendLevel {
-            bus: AudioBusId(9),
-            pre_fader: true,
+            bus: AudioBusId::from_raw(9),
+            tap: AudioSendTap::PreFader,
         },
         combination: AudioModulationCombination::Multiply,
     }];
     let id = h.events.create(Arc::new(definition)).unwrap();
     assert_eq!(
-        h.events.send_level(id, AudioBusId(9), AudioSendTap::PreFader).unwrap(),
+        h.events
+            .send_level(id, AudioBusId::from_raw(9), AudioSendTap::PreFader)
+            .unwrap(),
         0.5
     );
     assert_eq!(
-        h.events.send_level(id, AudioBusId(9), AudioSendTap::PostFader).unwrap(),
+        h.events
+            .send_level(id, AudioBusId::from_raw(9), AudioSendTap::PostFader)
+            .unwrap(),
         0.0
     );
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -85,14 +90,16 @@ fn authored_sends_start_atomically_with_modulation_and_survive_restart() {
     assert_level(&h.render(8), 0.25);
     h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
-    h.render(1);
+    h.render(240);
     h.tick();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_eq!(h.receiver.len(), 1);
     assert_level(&h.render(8), 0.25);
     assert_eq!(
-        h.events.send_level(id, AudioBusId(9), AudioSendTap::PreFader).unwrap(),
+        h.events
+            .send_level(id, AudioBusId::from_raw(9), AudioSendTap::PreFader)
+            .unwrap(),
         0.5
     );
 }
@@ -116,7 +123,7 @@ fn authored_full_send_sets_render_and_reject_invalid_definitions_and_released_qu
     let mut definition = event();
     definition.sends = (100..108)
         .map(|bus| VoiceSend {
-            bus: AudioBusId(bus),
+            bus: AudioBusId::from_raw(bus),
             level: 0.5,
             tap: AudioSendTap::PostFader,
         })
@@ -127,7 +134,7 @@ fn authored_full_send_sets_render_and_reject_invalid_definitions_and_released_qu
     assert_level(&h.render(1), 4.0);
     assert_eq!(
         h.events
-            .send_level(id, AudioBusId(100), AudioSendTap::PostFader)
+            .send_level(id, AudioBusId::from_raw(100), AudioSendTap::PostFader)
             .unwrap(),
         0.5
     );
@@ -135,7 +142,7 @@ fn authored_full_send_sets_render_and_reject_invalid_definitions_and_released_qu
     h.events.release(id).unwrap();
     assert!(
         h.events
-            .send_level(id, AudioBusId(100), AudioSendTap::PostFader)
+            .send_level(id, AudioBusId::from_raw(100), AudioSendTap::PostFader)
             .is_err()
     );
     let mut invalid = event();

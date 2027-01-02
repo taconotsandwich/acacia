@@ -45,6 +45,18 @@ pub const fn effect_params(kind: AudioEffectKind) -> &'static [AudioEffectParame
     }
 }
 
+/// The parameter at `index` in the table of an effect of `kind`.
+pub const fn effect_parameter(kind: AudioEffectKind, index: usize) -> AudioEffectParameterId {
+    AudioEffectParameterId::at(
+        kind,
+        if index > u16::MAX as usize {
+            u16::MAX
+        } else {
+            index as u16
+        },
+    )
+}
+
 /// The authored name of an effect kind.
 pub const fn effect_name(kind: AudioEffectKind) -> &'static str {
     match kind {

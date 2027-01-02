@@ -1,5 +1,6 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_pcm::engine::pcm_stream_voice;
 
@@ -74,7 +75,7 @@ impl Harness {
                     ..Default::default()
                 },
                 &AudioPlayOptions {
-                    priority,
+                    priority: acacia_audio_core::AudioPriority::new(priority),
                     ..Default::default()
                 },
             )
@@ -95,7 +96,7 @@ fn virtual_oscillator_preserves_phase_and_resumes_without_restarting() {
     assert_eq!(high_monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Virtualized);
     assert_eq!(low_monitor.position_seconds(), 13.0 / 48_000.0);
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     let resumed = h.render(11);
     assert_eq!(low_monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Playing);
@@ -115,7 +116,7 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
         .play(
             &clip,
             &AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 looping: true,
                 loop_region: Some(2..6),
                 marker_positions: vec![3.0 / 48_000.0],
@@ -198,7 +199,7 @@ fn virtual_voices_skip_inserts_and_physical_slots_survive_slot_reuse() {
     h.audio.resume(high).unwrap();
     h.render(8);
     assert_eq!(blocks.load(Ordering::Relaxed), 1);
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     h.render(8);
     assert_eq!(blocks.load(Ordering::Relaxed), 2);
 }
@@ -214,7 +215,7 @@ fn virtual_voices_finish_and_retire_without_render_thread_memory_operations() {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    priority,
+                    priority: acacia_audio_core::AudioPriority::new(priority),
                     ..Default::default()
                 },
             )
@@ -252,7 +253,7 @@ fn scheduled_voice_uses_no_physical_slot_until_its_start() {
         .play_oscillator(
             AudioOscillatorOptions::default(),
             &AudioPlayOptions {
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 start_at: Some(12.into()),
                 ..Default::default()
             },
@@ -290,7 +291,7 @@ fn virtual_pcm_stream_consumes_input_and_finishes_after_its_writer() {
             sample_rate: 48_000,
             channels: 1,
             latency_ms: 1,
-            priority: 1,
+            priority: acacia_audio_core::AudioPriority::new(1),
             ..Default::default()
         })
         .unwrap();
@@ -322,7 +323,7 @@ fn virtual_state_is_published_with_device_consumption_and_can_be_promoted() {
     batch.finish();
     assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), 8.0 / 48_000.0);
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     h.render(8);
     assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     delivery.take(&mut batch);
@@ -339,7 +340,7 @@ fn virtual_resampling_keeps_fractional_phase_and_loop_history_for_promotion() {
             let pcm: Arc<[f32]> = (0..4096).map(|frame| (frame as f32 * 0.17).sin()).collect();
             let clip = AudioClip::buffered(pcm, rate, 1, 4096, 4096.0 / f64::from(rate));
             let options = AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 playback_rate,
                 looping,
                 loop_region: looping.then_some(37..199),
@@ -358,7 +359,7 @@ fn virtual_resampling_keeps_fractional_phase_and_loop_history_for_promotion() {
                     reference.audio.voice_monitor(expected).unwrap().position_seconds()
                 );
             }
-            h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+            h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
             assert_eq!(h.render(13), reference.render(13), "rate={rate} looping={looping}");
         }
     }
@@ -370,7 +371,7 @@ fn virtual_stream_resampling_preserves_history_when_it_becomes_physical() {
         sample_rate: 44_100,
         channels: 1,
         latency_ms: 8,
-        priority: 1,
+        priority: acacia_audio_core::AudioPriority::new(1),
         ..Default::default()
     };
     let pcm: Vec<_> = (0..350).map(|frame| (frame as f32 * 0.23).sin()).collect();
@@ -389,6 +390,6 @@ fn virtual_stream_resampling_preserves_history_when_it_becomes_physical() {
         acacia_audio_pcm::engine::pcm_stream_completion(&actual).position_seconds(),
         acacia_audio_pcm::engine::pcm_stream_completion(&expected).position_seconds()
     );
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     assert_eq!(h.render(13), reference.render(13));
 }

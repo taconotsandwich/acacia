@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn clip(samples: Vec<f32>, channels: u16) -> AudioClip {

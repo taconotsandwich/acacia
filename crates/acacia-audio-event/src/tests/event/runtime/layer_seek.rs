@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioVoiceId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEventDefinition;
@@ -229,7 +230,7 @@ fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full(
     }
     for _ in 0..10_000 {
         let command = AudioCommand::SetVoiceEffect {
-            voice_id: AudioVoiceId(u32::MAX),
+            voice_id: AudioVoiceId::from_raw(u32::MAX),
             slot: 0,
             bypass: false,
             effect: Some(

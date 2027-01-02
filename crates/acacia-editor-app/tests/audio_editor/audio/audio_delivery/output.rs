@@ -35,7 +35,7 @@ const HAPTIC_SET: &str = "output-haptic-set";
 const HAPTIC_REMOVE: &str = "output-haptic-remove";
 const TAKEN: &str = "The engine takes these rows.";
 const SECONDARY_LINE: &str = "Secondary output Monitor on Music: device default, backend default, -3 dB";
-const OBJECTS_LINE: &str = "Audio objects on Stems: up to 8, then Panning";
+const OBJECTS_LINE: &str = "Audio objects on Stems: up to 8, then panning";
 const HAPTIC_LINE: &str = "Haptic bus Music: device 1, low 0.5, high 1.5, attack 5 ms, release 50 ms, hop 128, Rms";
 
 fn set_inputs(editor: &mut Documents, inputs: &[(&str, &str)]) {
@@ -70,7 +70,7 @@ fn set_objects(editor: &mut Documents) {
         &[
             (OBJECTS_BUS, "Stems"),
             (OBJECTS_MAX, "8"),
-            (OBJECTS_FALLBACK, "Panning"),
+            (OBJECTS_FALLBACK, "panning"),
         ],
     );
     editor.click(OBJECTS_SET);

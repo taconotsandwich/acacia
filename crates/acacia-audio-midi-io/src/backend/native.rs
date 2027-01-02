@@ -6,7 +6,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 pub(crate) fn access_status() -> MidiAccessStatus {
     MidiAccessStatus {
         state: MidiAccessState::Granted,
-        sysex_enabled: true,
+        sys_ex_enabled: true,
         last_error: None,
     }
 }

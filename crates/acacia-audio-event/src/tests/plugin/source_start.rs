@@ -1,5 +1,7 @@
 use super::*;
 use acacia_audio_core::AudioBusId;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioSourceKey;
 use acacia_audio_device::{Audio, AudioState};
@@ -48,7 +50,8 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
             &handle,
             AudioClip::buffered(vec![0.25; 128].into(), 48_000, 4, 32, 0.0)
                 .with_ambisonic_format(Some(acacia_audio_core::AudioAmbisonicFormat::Ambix))
-                .unwrap(),
+                .unwrap()
+                .into(),
         );
         let entity = app.world.spawn();
         let position = glam::Vec3::new(3.0, 4.0, 0.0);
@@ -109,7 +112,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
                 blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted,
             },
             play_on_start: true,
-            bus: AudioBusId(1),
+            bus: AudioBusId::from_raw(1),
             volume: 0.3,
             playback_rate: 1.5,
             time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
@@ -133,7 +136,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         panic!("play command")
     };
     assert_eq!((start.volume, start.playback_rate, start.pan), (0.3, 1.5, -0.25));
-    assert_eq!(start.bus, AudioBusId(1));
+    assert_eq!(start.bus, AudioBusId::from_raw(1));
     assert!(start.looping);
     assert_eq!(
         start.listeners,
@@ -182,7 +185,7 @@ fn full_queue_retries_2d_start_without_duplicate_instances() {
         AudioSource2D::from(AudioSourceSettings {
             sound: Some(loaded()),
             play_on_start: true,
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             ..Default::default()
         }),
     );

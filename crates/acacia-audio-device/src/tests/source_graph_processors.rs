@@ -1,4 +1,5 @@
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 #[cfg(feature = "convolution")]
 use acacia_audio_core::{AudioChannelMixMatrix, AudioCodec, AudioSpeaker, AudioSpeakerLayout};
 
@@ -134,10 +135,11 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
                 frame.reverse();
             }
         }
-        let ir = Arc::new(
+        let ir: Arc<AudioClip> = Arc::new(
             AudioClip::buffered(ordered.into(), 48_000, channels, 2, 2.0 / 48_000.0)
                 .with_speaker_layout(layout)
-                .unwrap(),
+                .unwrap()
+                .into(),
         );
         let mut definition = AudioSourceGraphDefinition::default();
         definition

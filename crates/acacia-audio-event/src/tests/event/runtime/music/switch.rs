@@ -4,6 +4,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -152,7 +153,7 @@ fn boundary_of(h: &mut Harness, root: AudioEventId, sync: &MusicSync) -> u64 {
     music_boundary(segment, sync, Quantization::Immediate, &h.audio, &mut h.beat)
         .unwrap()
         .expect("a sync point")
-        .dsp_sample()
+        .deadline_sample()
 }
 
 /// One frame of a one second ramp is about 1.5e-5, so this tells neighbouring

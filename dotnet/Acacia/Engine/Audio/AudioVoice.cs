@@ -3,7 +3,7 @@ namespace Acacia.Engine.Audio;
 /// <summary>Lightweight handle to one runtime audio voice.</summary>
 public readonly partial struct AudioVoice : IEquatable<AudioVoice>
 {
-    internal AudioVoice(uint voiceId) => Id = AudioVoiceId.FromNative(voiceId);
+    internal AudioVoice(uint voiceId) => Id = new AudioVoiceId(voiceId);
 
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
@@ -144,7 +144,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
-    /// <summary>Stop this voice, optionally fading out over the given duration in seconds.</summary>
+    /// <summary>
+    /// Stops at once, with a few milliseconds of ramp so that it does not click, or fades out over
+    /// <paramref name="fadeSeconds"/>.
+    /// </summary>
     public void Stop(float fadeSeconds = 0f) => Stop(AudioFade.Linear(fadeSeconds));
 
     public void Stop(AudioFade fade)
@@ -238,21 +241,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         get
         {
             ThrowIfInvalid();
-            int state = NativeMethods.acacia_audio_voice_get_preset_load_state(Id.NativeValue);
-            if (state < 0 || state > (int)AudioEffectLoadState.Failed)
-                throw AudioException.Failure("Audio voice preset state read failed");
-            return (AudioEffectLoadState)state;
-        }
-    }
-
-    internal string PresetLoadError
-    {
-        get
-        {
-            ThrowIfInvalid();
-            return AudioInterop.ReadText(Id.NativeValue, (voice, buffer, capacity) =>
-                NativeMethods.acacia_audio_voice_get_preset_error(voice, buffer, capacity)
-            );
+            uint voice = Id.NativeValue;
+            return AudioEffectLoadState.FromNative(NativeMethods.acacia_audio_voice_get_preset_load_state(voice), () =>
+                AudioInterop.ReadText(voice, NativeMethods.acacia_audio_voice_get_preset_error)
+            ) ?? throw AudioException.Failure("Audio voice preset state read failed");
         }
     }
 
@@ -287,7 +279,6 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
 
     public float GetSendLevel(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ThrowIfInvalid();
         float level = NativeMethods.acacia_audio_voice_get_send(
             Id.NativeValue,
@@ -464,15 +455,17 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     }
 
     /// <summary>Fade out at an absolute DSP sample or retained musical boundary.</summary>
-    public void StopAt(AudioScheduledTime time, AudioFade fade)
+    public void StopAt(AudioScheduledTime at, AudioFade fade)
     {
+        ArgumentNullException.ThrowIfNull(at);
         uint fadeMs = AudioGuards.FadeMilliseconds(fade, nameof(fade));
         ThrowIfInvalid();
-        var (kind, value) = time.Native;
+        var (kind, value) = at.Native;
         AudioInterop.Check(
             NativeMethods.acacia_audio_voice_stop_at(Id.NativeValue, kind, value, fadeMs, (byte)fade.Shape),
             "Audio voice scheduled stop failed"
         );
+        GC.KeepAlive(at);
     }
 
     public unsafe void SetCone(AudioCone? cone)

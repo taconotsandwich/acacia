@@ -2,6 +2,7 @@
 //! and the platform's permission answer are the test's: a synthetic microphone,
 //! attached to the engine's own `AudioInput`, opens in place of a device.
 
+use acacia_audio::engine::RawId as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -480,15 +481,15 @@ fn the_form_means_the_runtime_defaults_until_it_is_filled_in() {
     assert!(form.options().unwrap_err().contains("'-1'"));
 
     let buses = [
-        (AudioBusId(0), "Master".to_owned()),
-        (AudioBusId(1), "Music".to_owned()),
+        (AudioBusId::MASTER, "Master".to_owned()),
+        (AudioBusId::from_raw(1), "Music".to_owned()),
     ];
     form.next_bus(&buses);
     form.next_bus(&buses);
     form.volume = "0.5".to_owned();
     form.monitor_latency = "40".to_owned();
     let monitor = form.monitor(&buses).unwrap();
-    assert_eq!(monitor.bus, AudioBusId(1));
+    assert_eq!(monitor.bus, AudioBusId::from_raw(1));
     assert_eq!(monitor.volume, 0.5);
     assert_eq!(monitor.latency_ms, 40);
     assert!(form.monitor(&buses[..1]).unwrap_err().contains("Music"));

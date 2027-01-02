@@ -2,6 +2,7 @@ use super::*;
 use crate::ffi_types::{FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot};
 use acacia_audio_analysis::AudioClipAnalysisState;
 use acacia_audio_core::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_scripting_core::assets::release_asset_handle;
 use acacia_scripting_core::error_buffer::peek_last_error;
 

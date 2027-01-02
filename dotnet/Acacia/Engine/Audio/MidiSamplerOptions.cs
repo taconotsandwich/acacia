@@ -2,14 +2,37 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiSamplerOptions
 {
-    public MidiSamplerOptions() { }
+    private readonly ushort? _maxVoices;
+    private readonly ushort? _drumChannels;
+    private readonly uint? _maxMessageBytes;
+    private readonly MidiQueueOptions? _queue;
 
-    public ushort MaxVoices { get; init; } = 32;
-    public ushort DrumChannels { get; init; } = 1 << 9;
-    public byte DeviceId { get; init; } = 0;
-    public bool Looping { get; init; } = false;
-    public MidiQueueOptions Queue { get; init; } = new() { Capacity = 128, MaxBytes = 65_536 };
-    public uint MaxMessageBytes { get; init; } = 1024;
+    private static MidiQueueOptions DefaultQueue => new() { Capacity = 128, MaxBytes = 65_536 };
+
+    public ushort MaxVoices
+    {
+        get => _maxVoices ?? 32;
+        init => _maxVoices = Unset.Store<ushort>(value, 32);
+    }
+    public ushort DrumChannels
+    {
+        get => _drumChannels ?? 1 << 9;
+        init => _drumChannels = Unset.Store<ushort>(value, 1 << 9);
+    }
+    public byte DeviceId { get; init; }
+    public bool Looping { get; init; }
+
+    /// <summary>The queue of waiting messages: 128 of them and 64 KiB when unset.</summary>
+    public MidiQueueOptions Queue
+    {
+        get => _queue ?? DefaultQueue;
+        init => _queue = Unset.Store(value, DefaultQueue);
+    }
+    public uint MaxMessageBytes
+    {
+        get => _maxMessageBytes ?? 1024;
+        init => _maxMessageBytes = Unset.Store<uint>(value, 1024);
+    }
 
     internal FfiMidiSamplerOptions ToNative()
     {

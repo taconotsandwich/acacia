@@ -139,8 +139,8 @@ pub fn plan_set_sidechain(
     for (key, value) in [
         ("threshold_db", sidechain.threshold_db),
         ("ratio", sidechain.ratio),
-        ("attack_ms", sidechain.attack_ms),
-        ("release_ms", sidechain.release_ms),
+        ("attack_seconds", sidechain.attack_seconds),
+        ("release_seconds", sidechain.release_seconds),
     ] {
         edits.push(FieldEdit::set(format!("{path}.{key}"), value.to_string()));
     }
@@ -336,13 +336,13 @@ impl Routing {
         lines_or(self.buses.iter().filter_map(|bus| {
             let sidechain = bus.sidechain.as_ref()?;
             Some(format!(
-                "{} ducked by {}: {} dB {}:1, {} ms in, {} ms out",
+                "{} ducked by {}: {} dB {}:1, {} s in, {} s out",
                 bus.name,
                 sidechain.key_bus,
                 sidechain.threshold_db,
                 sidechain.ratio,
-                sidechain.attack_ms,
-                sidechain.release_ms
+                sidechain.attack_seconds,
+                sidechain.release_seconds
             ))
         }))
     }

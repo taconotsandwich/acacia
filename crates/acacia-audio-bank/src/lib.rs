@@ -62,6 +62,7 @@ pub mod residency;
 #[cfg(not(feature = "test-support"))]
 mod residency;
 
+use acacia_audio_core::engine::RawId;
 use acacia_audio_core::memory::table::Table;
 pub use loading::AudioBankLoadOptions;
 pub use residency::AudioBankLease;
@@ -70,8 +71,21 @@ pub const MAX_AUDIO_BANKS: usize = 128;
 pub const MAX_AUDIO_BANK_ASSETS: usize = 4096;
 static NEXT_BANK_ID: AtomicU64 = AtomicU64::new(1);
 
+/// A loaded bank, as [`AudioBanks`] hands it out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
-pub struct AudioBank(pub u64);
+pub struct AudioBank(u64);
+
+impl RawId for AudioBank {
+    type Raw = u64;
+
+    fn from_raw(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    fn raw(self) -> u64 {
+        self.0
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioBankInfo {
@@ -414,7 +428,7 @@ impl<H: ControlHost> Registry<H> {
 
     fn touch(&mut self) -> u64 {
         if self.usage == u64::MAX {
-            let mut order = [(0, AudioBank(0)); MAX_AUDIO_BANKS];
+            let mut order = [(0, AudioBank::from_raw(0)); MAX_AUDIO_BANKS];
             let order = &mut order[..self.banks.len()];
             for (target, (&id, bank)) in order.iter_mut().zip(self.banks.iter()) {
                 *target = (bank.last_used, id);

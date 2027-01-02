@@ -28,11 +28,13 @@ const NOTE: &str = "blend-note";
 const FIELDS: &str = "blend-part-fields";
 
 /// Each shape button, and how the panel names the shape.
-const SHAPES: [(&str, CurveShape, &str); 5] = [
+const SHAPES: [(&str, CurveShape, &str); 7] = [
     ("blend-shape-linear", CurveShape::Linear, "linear"),
+    ("blend-shape-ease-in", CurveShape::EaseIn, "ease-in"),
+    ("blend-shape-ease-out", CurveShape::EaseOut, "ease-out"),
+    ("blend-shape-s-curve", CurveShape::SCurve, "s-curve"),
     ("blend-shape-log", CurveShape::Log, "log"),
     ("blend-shape-exponential", CurveShape::Exponential, "exponential"),
-    ("blend-shape-s-curve", CurveShape::SCurve, "s-curve"),
     ("blend-shape-constant", CurveShape::Constant, "constant"),
 ];
 
@@ -47,8 +49,8 @@ audio_panel! {
     order: 40,
     actions: &[
         LAYER_PREVIOUS, LAYER_NEXT, PARAMETER, ADD, REMOVE,
-        "blend-shape-linear", "blend-shape-log", "blend-shape-exponential",
-        "blend-shape-s-curve", "blend-shape-constant",
+        "blend-shape-linear", "blend-shape-ease-in", "blend-shape-ease-out", "blend-shape-s-curve",
+        "blend-shape-log", "blend-shape-exponential", "blend-shape-constant",
         "blend-surface", "blend-cancel", "blend-delete", "blend-zoom-in", "blend-zoom-out",
         "blend-point-0", "blend-point-1", "blend-point-2", "blend-point-3",
         "blend-insert-0", "blend-insert-1", "blend-insert-2",

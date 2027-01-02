@@ -8,6 +8,8 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioWaveform;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::AudioGraphReplacementState;
 use acacia_audio_source_graph::AudioGraphValue;
@@ -64,10 +66,10 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
         &clip,
     );
     for shape in [
-        FadeShape::Linear,
-        FadeShape::EaseIn,
-        FadeShape::EaseOut,
-        FadeShape::SCurve,
+        CurveShape::Linear,
+        CurveShape::EaseIn,
+        CurveShape::EaseOut,
+        CurveShape::SCurve,
     ] {
         for (before, elapsed) in [(79, 0), (113, 13), (197, 61)] {
             for paused in [false, true] {
@@ -154,7 +156,7 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
                 graph.sample(at, 0.731, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
             }
             let command = AudioCommand::PlaySourceGraph {
-                voice_id: AudioVoiceId(71),
+                voice_id: AudioVoiceId::from_raw(71),
                 graph,
                 start: VoiceStart::default(),
             };
@@ -167,7 +169,7 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
                 capture
             };
             run.render(37);
-            assert!(run.mixer.active_voices.get(&AudioVoiceId(71)).is_some());
+            assert!(run.mixer.active_voices.get(&AudioVoiceId::from_raw(71)).is_some());
             let mut log = checkpoint::finish(run, capture);
             if !checkpoint && before > 5 {
                 let mut broken = log.clone();
@@ -343,7 +345,7 @@ fn command_capture_checkpoint_rejects_inconsistent_graph_replacement_state() {
                     saved.graph.history.as_mut().unwrap().pop();
                 }
                 8 => saved.graph.id = 0,
-                _ => saved.fade.shape = FadeShape::EaseIn,
+                _ => saved.fade.shape = CurveShape::EaseIn,
             }
             assert!(
                 AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err(),

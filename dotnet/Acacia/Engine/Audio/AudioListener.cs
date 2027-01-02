@@ -2,22 +2,52 @@ using System.Numerics;
 
 namespace Acacia.Engine.Audio;
 
+/// <summary>Where one listener hears from. Unset, it faces +Z at the origin with full volume.</summary>
 public readonly record struct AudioListener
 {
-    public Vector3 Position { get; init; }
-    public Vector3 Forward { get; init; }
-    public Vector3 Up { get; init; }
-    public Vector3 Velocity { get; init; }
-    public float Volume { get; init; }
-    public float Weight { get; init; }
-    public bool Enabled { get; init; }
+    private readonly Vector3? _forward;
+    private readonly Vector3? _up;
+    private readonly float? _volume;
+    private readonly float? _weight;
+    private readonly bool _disabled;
 
-    public AudioListener()
+    public Vector3 Position { get; init; }
+
+    /// <summary>Where the listener faces. Defaults to +Z.</summary>
+    public Vector3 Forward
     {
-        Forward = Vector3.UnitZ;
-        Up = Vector3.UnitY;
-        Volume = Weight = 1;
-        Enabled = true;
+        get => _forward ?? Vector3.UnitZ;
+        init => _forward = Unset.Store(value, Vector3.UnitZ);
+    }
+
+    /// <summary>Which way is up for the listener. Defaults to +Y.</summary>
+    public Vector3 Up
+    {
+        get => _up ?? Vector3.UnitY;
+        init => _up = Unset.Store(value, Vector3.UnitY);
+    }
+
+    public Vector3 Velocity { get; init; }
+
+    /// <summary>Linear volume of everything the listener hears. Defaults to 1.</summary>
+    public float Volume
+    {
+        get => _volume ?? 1f;
+        init => _volume = Unset.Store(value, 1f);
+    }
+
+    /// <summary>The listener's share when several blend. Defaults to 1.</summary>
+    public float Weight
+    {
+        get => _weight ?? 1f;
+        init => _weight = Unset.Store(value, 1f);
+    }
+
+    /// <summary>Whether the listener hears anything. Defaults to true.</summary>
+    public bool Enabled
+    {
+        get => !_disabled;
+        init => _disabled = !value;
     }
 
     internal FfiAudioListener ToNative()

@@ -1,16 +1,39 @@
 namespace Acacia.Engine.Audio;
 
+/// <summary>How a sound fades with distance. Unset, it falls by the inverse square from 1 to 100 meters.</summary>
 public readonly record struct AudioAttenuation
 {
-    /// <summary>Distance where attenuation begins.</summary>
-    public float MinDistance { get; init; }
+    private const float DefaultMinDistance = 1f;
+    private const float DefaultMaxDistance = 100f;
 
-    /// <summary>Distance where attenuation reaches its minimum gain.</summary>
-    public float MaxDistance { get; init; }
+    private readonly float? _minDistance;
+    private readonly float? _maxDistance;
+    private readonly AudioAttenuationMode? _model;
 
-    /// <summary>Distance falloff model.</summary>
-    public AudioAttenuationMode Mode { get; init; }
-    public IReadOnlyList<AudioAttenuationPoint>? Curve { get; init; }
+    /// <summary>Distance where attenuation begins. Defaults to 1.</summary>
+    public float MinDistance
+    {
+        get => _minDistance ?? DefaultMinDistance;
+        init => _minDistance = Unset.Store(value, DefaultMinDistance);
+    }
+
+    /// <summary>Distance where attenuation reaches its minimum gain. Defaults to 100.</summary>
+    public float MaxDistance
+    {
+        get => _maxDistance ?? DefaultMaxDistance;
+        init => _maxDistance = Unset.Store(value, DefaultMaxDistance);
+    }
+
+    /// <summary>Distance falloff model. Defaults to <see cref="AudioAttenuationMode.InverseSquared"/>.</summary>
+    public AudioAttenuationMode Model
+    {
+        get => _model ?? AudioAttenuationMode.Default;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _model = value is AudioAttenuationMode.InverseSquared ? null : value;
+        }
+    }
 
     internal static unsafe AudioAttenuationPoint[] ReadCurve(Entity entity, bool spatial3D)
     {
@@ -33,15 +56,18 @@ public readonly record struct AudioAttenuation
         return points.Select(point => new AudioAttenuationPoint(point.Distance, point.Gain)).ToArray();
     }
 
+    /// <summary>The points of a custom model, copied, and none for a built-in one.</summary>
+    internal FfiAudioAttenuationPoint[] CopyCurve() =>
+        Model is AudioAttenuationMode.Custom { Curve: { } curve }
+            ? curve
+                .Select(point => new FfiAudioAttenuationPoint { Distance = point.Distance, Gain = point.Gain })
+                .ToArray()
+            : [];
+
     internal unsafe void WriteSource(Entity entity, bool spatial3D)
     {
         AudioGuards.RequireAttenuation(this, nameof(AudioAttenuation));
-        var snapshot = this with { Curve = Curve?.ToArray() };
-        AudioGuards.RequireAttenuation(snapshot, nameof(AudioAttenuation));
-        FfiAudioAttenuationPoint[] points = snapshot
-            .Curve?.Select(point => new FfiAudioAttenuationPoint { Distance = point.Distance, Gain = point.Gain })
-            .ToArray()
-            ?? [];
+        FfiAudioAttenuationPoint[] points = CopyCurve();
         fixed (FfiAudioAttenuationPoint* buffer = points)
         {
             StatusCode status = spatial3D
@@ -49,7 +75,7 @@ public readonly record struct AudioAttenuation
                     entity,
                     MinDistance,
                     MaxDistance,
-                    (byte)Mode,
+                    Model.Code,
                     (IntPtr)buffer,
                     (uint)points.Length
                 )
@@ -57,19 +83,11 @@ public readonly record struct AudioAttenuation
                     entity,
                     MinDistance,
                     MaxDistance,
-                    (byte)Mode,
+                    Model.Code,
                     (IntPtr)buffer,
                     (uint)points.Length
                 );
             AudioInterop.Check(status, "Audio attenuation write failed");
         }
     }
-
-    public static AudioAttenuation Default =>
-        new()
-        {
-            MinDistance = 1f,
-            MaxDistance = 100f,
-            Mode = AudioAttenuationMode.InverseSquared,
-        };
 }

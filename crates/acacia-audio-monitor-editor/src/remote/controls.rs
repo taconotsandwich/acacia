@@ -2,9 +2,10 @@
 //! is a word for the moment: it is matched against the newest report and any
 //! handle in it is taken from there, so none is ever kept.
 
+use acacia_audio::engine::RawId as _;
 use acacia_audio::{
     AudioBusId, AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioFade,
-    AudioHdrConfig, AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, VcaId,
+    AudioHdrConfig, AudioInspection, AudioLiveEdit, AudioSendTap, AudioVcaId, AudioVoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -33,7 +34,7 @@ pub struct Control {
 #[derive(Clone, Debug)]
 enum What {
     Bus(AudioBusId),
-    Vca(VcaId),
+    Vca(AudioVcaId),
     Send {
         source: AudioBusId,
         target: AudioBusId,
@@ -123,7 +124,7 @@ pub fn controls(mix: &AudioInspection) -> Vec<Control> {
             for parameter in &instance.parameters {
                 let name = &parameter.definition.name;
                 add(
-                    format!("event {} {} {name}", instance.name, instance.id.0),
+                    format!("event {} {} {name}", instance.name, instance.id.raw()),
                     parameter.value.to_string(),
                     What::EventParameter {
                         event: instance.id,
@@ -143,7 +144,7 @@ pub fn controls(mix: &AudioInspection) -> Vec<Control> {
     }
     for voice in &mix.voices {
         add(
-            format!("voice {}", voice.id.0),
+            format!("voice {}", voice.id.raw()),
             format!("{} (this run only)", voice.volume),
             What::Voice(voice.id),
         );

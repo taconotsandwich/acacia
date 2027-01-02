@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::AudioClipInternal;
 use std::hint::black_box;
 
 use acacia_audio_core::clip::AudioClip;

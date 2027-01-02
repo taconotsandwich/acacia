@@ -1,6 +1,7 @@
 use crate::config::{AudioBusConfig, AudioMixerSettings};
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioSpeakerLayout, AudioVoiceId};
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
 use acacia_audio_spatial::{MAX_REVERB_BUSES, RecordedAudioReverbZones, SpatialParams};
@@ -35,14 +36,14 @@ fn a_room_send_fades_in_on_the_dsp_clock() {
     });
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0; 512]),
             clip_sample_rate: 1_000,
             clip_channels: 1,
             start: VoiceStart {
                 looping: true,
-                bus: AudioBusId(41),
+                bus: AudioBusId::from_raw(41),
                 spatial: Some(SpatialParams {
                     position: Vec3::ZERO,
                     ..Default::default()
@@ -52,14 +53,14 @@ fn a_room_send_fades_in_on_the_dsp_clock() {
         })
         .unwrap();
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(AudioBusId(9));
+    buses[0] = Some(AudioBusId::from_raw(9));
     let zones = RecordedAudioReverbZones {
         buses,
         rooms_3d: vec![RecordedAudioRoomSend3D {
             priority: 0,
             geometry: serde_json::from_str(r#"{"Sphere":{"translation":[0.0,0.0,0.0],"radius":5.0}}"#).unwrap(),
             send: Some(RecordedAudioSendPayload {
-                bus: AudioBusId(9),
+                bus: AudioBusId::from_raw(9),
                 layers: u32::MAX,
                 listener_mask: 0xFF,
                 weight: 1.0,

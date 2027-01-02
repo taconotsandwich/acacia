@@ -41,12 +41,12 @@ pub(super) fn refresh(
         .iter()
         .flatten()
         .filter_map(|voice| voice.start_at.as_ref())
-        .map(acacia_audio_clock::AudioScheduledTime::dsp_sample)
+        .map(acacia_audio_clock::AudioScheduledTime::deadline_sample)
         .max()
         .unwrap_or(group.at);
     for source in scheduled.slots().iter().flatten() {
         if group.old.contains(&source.voice.id) {
-            at = at.max(source.dsp_sample());
+            at = at.max(source.deadline_sample());
         }
     }
     let sounding = group.old.iter().any(|id| {

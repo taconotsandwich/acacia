@@ -135,14 +135,10 @@ internal static class AudioGuards
             );
         }
 
-        EnumGuards.ThrowIfUndefined(attenuation.Mode, $"{name}.{nameof(AudioAttenuation.Mode)}");
-        if (attenuation.Curve is { Count: > 0 } curve)
+        if (attenuation.Model is AudioAttenuationMode.Custom(var curve))
         {
-            if (attenuation.Mode != AudioAttenuationMode.Custom || curve.Count > 4096)
-                throw new ArgumentException(
-                    "Custom attenuation accepts at most 4096 points; built-in models accept none.",
-                    name
-                );
+            if (curve is null || curve.Count > 4096)
+                throw new ArgumentException("Custom attenuation accepts at most 4096 points.", name);
             float previous = -1f;
             foreach (AudioAttenuationPoint point in curve)
             {
@@ -183,48 +179,55 @@ internal static class AudioGuards
     {
         if (options.Placement is { } placement)
             RequirePlacement(placement, $"{name}.{nameof(AudioPlayOptions.Placement)}");
-        options.Listeners?.Validate();
-        options.Concurrency?.CopyNames();
-        options.TimeStretch?.Validate();
-        // Rust finds no registered spatializer under an empty or overlong name.
+        options.Listeners.Validate();
+        options.Concurrency.CopyNames();
+        options.TimeStretch.Validate();
         if (options.Spatializer is { } spatializer)
-            RequireParameter(
-                !string.IsNullOrWhiteSpace(spatializer.Name)
-                    && System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) <= 256,
-                "spatializer",
-                "must name a registered spatializer with its build feature enabled"
-            );
+            RequireSpatializer(spatializer);
         RequireParameter(
-            !(options.StartAt.HasValue && options.Quantize.HasValue),
+            !(options.StartAt is not null && options.Quantize.HasValue),
             "quantize",
             "cannot combine start_at and quantize"
         );
         if (options.Quantize is { } quantization)
             AudioClock.Validate(quantization);
         options.Cone?.Validate();
-        options.Occlusion?.Validate();
-        if (options.Volume is { } volume)
-            RequireNonNegativeParameter(volume, "volume");
-        if (options.PlaybackRate is { } playbackRate)
-            RequirePositiveParameter(playbackRate, "playback_rate");
-        if (options.Pan is { } pan)
-            RequirePanParameter(pan);
-        if (options.StartTime is { } startTime)
-            RequireNonNegativeParameter(startTime, "start_time");
+        options.Occlusion.Validate();
+        RequireNonNegativeParameter(options.Volume, "volume");
+        RequirePositiveParameter(options.PlaybackRate, "playback_rate");
+        RequirePanParameter(options.Pan);
+        RequireNonNegativeParameter(options.StartTime, "start_time");
         if (options.LoopRegion is { } loop)
             RequireLoopRegion(loop);
-        if (options.MarkerPositions is { } markers)
-        {
-            bool valid = markers.Count <= 4096;
-            foreach (float marker in markers)
-                valid &= float.IsFinite(marker) && marker >= 0f;
-            RequireParameter(valid, "marker positions", "at most 4096 finite, non-negative positions are supported");
-        }
-        if (options.FadeIn is { } fade)
-            RequireFade(fade, $"{name}.{nameof(AudioPlayOptions.FadeIn)}");
+        bool valid = options.MarkerPositions.Count <= 4096;
+        foreach (float marker in options.MarkerPositions)
+            valid &= float.IsFinite(marker) && marker >= 0f;
+        RequireParameter(valid, "marker positions", "at most 4096 finite, non-negative positions are supported");
+        RequireFade(options.FadeIn, $"{name}.{nameof(AudioPlayOptions.FadeIn)}");
         if (options.Attenuation is { } attenuation)
             RequireAttenuation(attenuation, $"{name}.{nameof(AudioPlayOptions.Attenuation)}");
     }
+
+    internal static void RequireEnvelope(AudioEnvelopeOptions options, string name)
+    {
+        RequireParameter(
+            options.AttackMs is >= 0f and <= 60000f
+                && options.ReleaseMs is >= 0f and <= 60000f
+                && options.HopSize is >= 1 and <= 65536,
+            "envelope",
+            "attack/release must be finite in 0..=60000 ms, hop size in 1..=65536, and sample rate positive"
+        );
+        EnumGuards.ThrowIfUndefined(options.Mode, name);
+    }
+
+    /// <summary>Refuses a name no spatializer is registered under: an empty or overlong one.</summary>
+    internal static void RequireSpatializer(AudioSpatializer spatializer) =>
+        RequireParameter(
+            !string.IsNullOrWhiteSpace(spatializer.Name)
+                && System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) <= 256,
+            "spatializer",
+            "must name a registered spatializer with its build feature enabled"
+        );
 
     internal static void RequireSourceData(in FfiAudioSource data, string name)
     {
@@ -241,7 +244,7 @@ internal static class AudioGuards
             {
                 MinDistance = data.MinDistance,
                 MaxDistance = data.MaxDistance,
-                Mode = (AudioAttenuationMode)data.FalloffModel,
+                Model = AudioAttenuationMode.FromNative(data.FalloffModel, []),
             },
             $"{name}.Attenuation"
         );

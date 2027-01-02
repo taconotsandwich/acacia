@@ -9,6 +9,7 @@ use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventCommand;
@@ -85,15 +86,18 @@ fn command_launched_programmer_remains_accessible_through_ffi_until_completion()
     world.insert_resource(BeatClock::new(h.engine.clock_handle()));
     let mut reference = [0; 8];
     let (notices, copied) = enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_event_is_runtime_owned(target.0), 1);
-        assert_eq!(acacia_audio_event_is_released(target.0), 0);
-        assert_eq!(acacia_audio_event_release(target.0), StatusCode::InvalidArgument);
-        assert_eq!(acacia_audio_event_start(target.0, 0, 1), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_event_is_runtime_owned(target.raw()), 1);
+        assert_eq!(acacia_audio_event_is_released(target.raw()), 0);
+        assert_eq!(acacia_audio_event_release(target.raw()), StatusCode::InvalidArgument);
+        assert_eq!(
+            acacia_audio_event_start(target.raw(), 0, 1),
+            StatusCode::InvalidArgument
+        );
         // SAFETY: `reference` holds 8 writable bytes.
         unsafe {
             (
                 drain_audio_engine_events().0,
-                acacia_audio_event_get_asset_reference(target.0, reference.as_mut_ptr(), 8),
+                acacia_audio_event_get_asset_reference(target.raw(), reference.as_mut_ptr(), 8),
             )
         }
     })
@@ -101,7 +105,7 @@ fn command_launched_programmer_remains_accessible_through_ffi_until_completion()
     assert!(
         notices
             .iter()
-            .any(|notice| notice.event_id == EventId::AUDIO_PROGRAMMER_REQUEST.0 && notice.u32_0 == target.0)
+            .any(|notice| notice.event_id == EventId::AUDIO_PROGRAMMER_REQUEST.0 && notice.u32_0 == target.raw())
     );
     assert_eq!(copied, 8);
     assert_eq!(&reference, b"dialogue");
@@ -121,18 +125,18 @@ fn command_launched_programmer_remains_accessible_through_ffi_until_completion()
     let mut marker = [0; 3];
     let (notices, copied, owned) = enter_world(&mut world, |_| {
         // SAFETY: `marker` holds 3 writable bytes.
-        let copied = unsafe { acacia_audio_event_get_marker_name(target.0, 0, marker.as_mut_ptr(), 3) };
+        let copied = unsafe { acacia_audio_event_get_marker_name(target.raw(), 0, marker.as_mut_ptr(), 3) };
         (
             drain_audio_engine_events().0,
             copied,
-            acacia_audio_event_is_runtime_owned(target.0),
+            acacia_audio_event_is_runtime_owned(target.raw()),
         )
     })
     .expect("no world is bound");
     assert!(
         notices
             .iter()
-            .any(|n| n.event_id == EventId::AUDIO_EVENT_STOPPED.0 && n.u32_0 == target.0 && n.u32_1 == 1)
+            .any(|n| n.event_id == EventId::AUDIO_EVENT_STOPPED.0 && n.u32_0 == target.raw() && n.u32_1 == 1)
     );
     assert_eq!(copied, 3);
     assert_eq!(&marker, b"cue");

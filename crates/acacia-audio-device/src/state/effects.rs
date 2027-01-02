@@ -1,7 +1,9 @@
 use super::{AudioState, TrackedVoice};
 use acacia_audio_clock::AudioEffect;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
@@ -25,25 +27,25 @@ impl AudioState {
 
     pub fn effect_handle(&self, voice: AudioVoiceId, slot: usize) -> Option<AudioEffect> {
         let effect = self.effect_voice(voice)?.effects.get(slot)?.as_ref()?;
-        Some(AudioEffect {
-            target_kind: AudioEffectTargetKind::Voice(voice),
+        Some(AudioEffect::from_parts(
+            AudioEffectTargetKind::Voice(voice),
             slot,
-            generation: effect.generation,
-        })
+            effect.generation,
+        ))
     }
 
     pub fn effect(&self, handle: AudioEffect) -> Option<&EffectControl> {
-        let AudioEffectTargetKind::Voice(voice) = handle.target_kind else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target_kind() else {
             return None;
         };
-        let effect = self.effect_voice(voice)?.effects.get(handle.slot)?.as_ref()?;
-        (effect.generation == handle.generation).then_some(effect)
+        let effect = self.effect_voice(voice)?.effects.get(handle.slot())?.as_ref()?;
+        (effect.generation == handle.generation()).then_some(effect)
     }
 
     fn validate_effect(&self, handle: AudioEffect) -> Result<AudioVoiceId, AudioError> {
         self.effect(handle)
             .ok_or_else(|| invalid("effect", "effect handle is stale or belongs to another target"))?;
-        let AudioEffectTargetKind::Voice(voice) = handle.target_kind else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target_kind() else {
             unreachable!()
         };
         Ok(voice)
@@ -52,7 +54,7 @@ impl AudioState {
     /// Zero-based processing position, independent of the handle's storage slot.
     pub fn effect_position(&self, handle: AudioEffect) -> Option<usize> {
         let voice = self.validate_effect(handle).ok()?;
-        self.effect_voice(voice)?.effect_order.position(handle.slot)
+        self.effect_voice(voice)?.effect_order.position(handle.slot())
     }
 
     /// Move to a zero-based position within the occupied chain. The handle,
@@ -60,10 +62,10 @@ impl AudioState {
     pub fn move_effect(&mut self, handle: AudioEffect, position: usize) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         let mut order = self.tracked_voices[&voice].effect_order;
-        order.move_to(handle.slot, position)?;
+        order.move_to(handle.slot(), position)?;
         self.command_sink().send(AudioCommand::MoveEffect {
-            target: handle.target_kind,
-            slot: handle.slot,
+            target: handle.target_kind(),
+            slot: handle.slot(),
             position,
         })?;
         self.tracked_voices
@@ -100,7 +102,7 @@ impl AudioState {
 
     pub fn reset_effect_cost(&self, handle: AudioEffect) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
-        self.tracked_voices[&voice].monitor.effect_meters()[handle.slot]
+        self.tracked_voices[&voice].monitor.effect_meters()[handle.slot()]
             .cost
             .reset();
         Ok(())
@@ -109,7 +111,7 @@ impl AudioState {
     pub fn effect_cost(&self, handle: AudioEffect) -> Option<CpuCost> {
         let voice = self.validate_effect(handle).ok()?;
         Some(
-            self.tracked_voices.get(&voice)?.monitor.effect_meters()[handle.slot]
+            self.tracked_voices.get(&voice)?.monitor.effect_meters()[handle.slot()]
                 .cost
                 .read(),
         )
@@ -117,12 +119,12 @@ impl AudioState {
 
     pub fn effect_latency_frames(&self, handle: AudioEffect) -> Option<usize> {
         let effect = self.effect(handle)?;
-        let AudioEffectTargetKind::Voice(voice) = handle.target_kind else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target_kind() else {
             return None;
         };
         let tracked = self.tracked_voices.get(&voice)?;
         Some(
-            tracked.monitor.effect_meters()[handle.slot]
+            tracked.monitor.effect_meters()[handle.slot()]
                 .latency_frames()
                 .unwrap_or(if effect.bypass { 0 } else { effect.latency_frames }),
         )
@@ -181,11 +183,11 @@ impl AudioState {
         let effect = self.tracked_voices[&voice].effects[slot]
             .as_ref()
             .expect("installed effect");
-        Ok(AudioEffect {
-            target_kind: AudioEffectTargetKind::Voice(voice),
+        Ok(AudioEffect::from_parts(
+            AudioEffectTargetKind::Voice(voice),
             slot,
-            generation: effect.generation,
-        })
+            effect.generation,
+        ))
     }
 
     pub fn add_custom_effect(
@@ -230,11 +232,11 @@ impl AudioState {
         let effect = self.tracked_voices[&voice].effects[slot]
             .as_ref()
             .expect("installed effect");
-        Ok(AudioEffect {
-            target_kind: AudioEffectTargetKind::Voice(voice),
+        Ok(AudioEffect::from_parts(
+            AudioEffectTargetKind::Voice(voice),
             slot,
-            generation: effect.generation,
-        })
+            effect.generation,
+        ))
     }
 
     fn install_voice_effect(
@@ -271,9 +273,9 @@ impl AudioState {
 
     pub fn remove_effect(&mut self, handle: AudioEffect) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
-        self.install_voice_effect(voice, handle.slot, None)?;
+        self.install_voice_effect(voice, handle.slot(), None)?;
         #[cfg(feature = "convolution")]
-        self.pending_voice_impulses.remove(&(voice.0, handle.slot));
+        self.pending_voice_impulses.remove(&(voice.raw(), handle.slot()));
         Ok(())
     }
 
@@ -285,7 +287,7 @@ impl AudioState {
     ) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         let value = acacia_audio_effects::PreparedAudioEffectParameterValue::new(
-            &self.tracked_voices[&voice].effects[handle.slot]
+            &self.tracked_voices[&voice].effects[handle.slot()]
                 .as_ref()
                 .expect("validated effect")
                 .clamp_value(index, value.into())?,
@@ -293,11 +295,11 @@ impl AudioState {
         )?;
         self.command_sink().send(AudioCommand::SetVoiceEffectParam {
             voice_id: voice,
-            slot: handle.slot,
+            slot: handle.slot(),
             index,
             value: value.clone(),
         })?;
-        self.tracked_voices.get_mut(&voice).expect("validated voice").effects[handle.slot]
+        self.tracked_voices.get_mut(&voice).expect("validated voice").effects[handle.slot()]
             .as_mut()
             .expect("validated effect")
             .values[index] = value;
@@ -320,11 +322,11 @@ impl AudioState {
         }
         let (limits, _) = self.effect_format();
         self.command_sink().send(AudioCommand::SetEffectSidechain {
-            target: handle.target_kind,
-            slot: handle.slot,
+            target: handle.target_kind(),
+            slot: handle.slot(),
             key,
         })?;
-        let effect = self.tracked_voices.get_mut(&voice).expect("validated voice").effects[handle.slot]
+        let effect = self.tracked_voices.get_mut(&voice).expect("validated voice").effects[handle.slot()]
             .as_mut()
             .expect("validated effect");
         effect.update_sidechain(key, limits.max_frames);
@@ -338,7 +340,7 @@ impl AudioState {
         if let Some(key) = key {
             acacia_audio_mixer::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
                 if layout.index(key).is_none() {
-                    return Err(AudioError::InvalidBus(key.0.to_string()));
+                    return Err(AudioError::InvalidBus(key.raw().to_string()));
                 }
                 Ok(())
             })?;
@@ -350,10 +352,10 @@ impl AudioState {
         let voice = self.validate_effect(handle)?;
         self.command_sink().send(AudioCommand::SetVoiceEffectBypass {
             voice_id: voice,
-            slot: handle.slot,
+            slot: handle.slot(),
             bypass,
         })?;
-        self.tracked_voices.get_mut(&voice).expect("validated voice").effects[handle.slot]
+        self.tracked_voices.get_mut(&voice).expect("validated voice").effects[handle.slot()]
             .as_mut()
             .expect("validated effect")
             .bypass = bypass;

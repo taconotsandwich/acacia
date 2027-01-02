@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_core::Vector3;
 
 use acacia_audio_core::{AudioError, clip::AudioClip};
@@ -61,7 +62,9 @@ fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
             }))
         })
         .unwrap();
-    audio.set_default_spatializer(Some("echo")).unwrap();
+    audio
+        .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("echo")))
+        .unwrap();
     let clip = AudioClip::buffered(Arc::from([1.0]), 48_000, 1, 1, 1.0 / 48_000.0);
     for _ in 0..2 {
         audio
@@ -100,7 +103,11 @@ fn missing_or_failed_factory_leaves_voice_capacity_and_queue_untouched() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let clip = AudioClip::buffered(Arc::from([1.0]), 48_000, 1, 1, 1.0 / 48_000.0);
-    assert!(audio.set_default_spatializer(Some("absent")).is_err());
+    assert!(
+        audio
+            .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("absent")))
+            .is_err()
+    );
     audio
         .register_spatializer("failed", |_| Err(AudioError::InvalidClipMetadata))
         .unwrap();
@@ -110,7 +117,7 @@ fn missing_or_failed_factory_leaves_voice_capacity_and_queue_untouched() {
                 .play(
                     &clip,
                     &AudioPlayOptions {
-                        spatializer: Some(name.into()),
+                        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(name)),
                         ..Default::default()
                     }
                 )

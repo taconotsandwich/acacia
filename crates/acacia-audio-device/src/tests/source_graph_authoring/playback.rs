@@ -3,6 +3,7 @@
 
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind as Kind;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_source_graph::AudioGraphSignal;
 use acacia_audio_source_graph::AudioGraphValue;
 use std::sync::Arc;

@@ -180,7 +180,7 @@ impl AudioEvents {
                 .start_at
                 .as_ref()
                 .filter(|_| !paused)
-                .map_or(0, |start| endpoint.saturating_sub(last.max(start.dsp_sample())));
+                .map_or(0, |start| endpoint.saturating_sub(last.max(start.deadline_sample())));
             let elapsed = frames as f64 / rate;
             if matches!(instance.definition.instrument, Instrument::Layered { .. }) {
                 let emit_notices = instance.seek.is_none();

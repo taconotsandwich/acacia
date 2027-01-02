@@ -1,8 +1,15 @@
 namespace Acacia.Engine.Audio;
 
-/// <summary>Runtime identifier for a playing audio voice.</summary>
-public readonly record struct AudioVoiceId(uint Value)
+/// <summary>
+/// A playing voice, which only the mixer gives out. The value is the number of the Rust <c>AudioVoiceId</c>; zero is no
+/// voice.
+/// </summary>
+public readonly record struct AudioVoiceId
 {
+    internal AudioVoiceId(uint value) => Value = value;
+
+    public uint Value { get; }
+
     public bool IsEmpty => Value == 0;
 
     public static AudioVoiceId Empty => default;
@@ -13,9 +20,7 @@ public readonly record struct AudioVoiceId(uint Value)
         {
             if (IsEmpty)
                 throw new InvalidOperationException("Audio voice handle is empty.");
-            return Value - 1u;
+            return Value;
         }
     }
-
-    internal static AudioVoiceId FromNative(uint value) => new(checked(value + 1u));
 }

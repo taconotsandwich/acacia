@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 #[test]
 fn command_capture_replay_keeps_grouped_graph_inputs_waiting_for_the_group() {
@@ -24,7 +25,7 @@ fn command_capture_replay_keeps_grouped_graph_inputs_waiting_for_the_group() {
         .try_send(AudioCommand::PlayGroup(acacia_audio_mixer::command::VoiceGroup {
             _storage: acacia_audio_mixer::command::VoiceGroup::reserve(1, &run.audio.memory()).unwrap(),
             commands: vec![Some(AudioCommand::PlaySourceGraph {
-                voice_id: AudioVoiceId(91),
+                voice_id: AudioVoiceId::from_raw(91),
                 start: VoiceStart::default(),
                 graph: acacia_audio_source_graph::engine::replacement::GraphVoice::new(renderer).unwrap(),
             })]

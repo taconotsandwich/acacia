@@ -1,4 +1,5 @@
 use super::graph::BusGraph;
+use acacia_audio_core::engine::RawId as _;
 
 use super::state::ActiveVoice;
 
@@ -295,7 +296,7 @@ impl LatencyCompensation {
         self.mix(
             slot * VOICE_ROUTES + route,
             RouteKey {
-                owner: voice.id.0,
+                owner: voice.id.raw(),
                 target: bus as u32,
                 tap,
                 epoch: voice.routing_epoch,

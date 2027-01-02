@@ -3,6 +3,7 @@ use crate::AudioState;
 use crate::source_graph::AudioSourceGraphDefinition;
 #[cfg(test)]
 use crate::source_graph::SourceGraphNodeKind as Kind;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 #[cfg(test)]
 use acacia_audio_source_graph::AudioGraphPin;

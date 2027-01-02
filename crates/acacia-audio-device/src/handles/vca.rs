@@ -1,7 +1,8 @@
 //! The script handle of one VCA, `AudioVca`.
 
 use acacia_audio_clock::AudioFade;
-use acacia_audio_core::{AudioError, VcaId};
+use acacia_audio_core::engine::RawId as _;
+use acacia_audio_core::{AudioError, AudioVcaId};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
@@ -17,18 +18,18 @@ use crate::engine::access::{read_mixer, write_mixer};
 /// take `&ScriptCtx` and `call_write(AudioVca)` for the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AudioVca {
-    id: VcaId,
+    id: AudioVcaId,
 }
 
 impl AudioVca {
     /// The handle of VCA `id`.
-    pub(crate) const fn of(id: VcaId) -> Self {
+    pub(crate) const fn of(id: AudioVcaId) -> Self {
         Self { id }
     }
 
     /// The runtime identifier of the VCA.
-    pub const fn id(&self) -> u32 {
-        self.id.0
+    pub const fn id(&self) -> AudioVcaId {
+        self.id
     }
 }
 
@@ -37,8 +38,8 @@ impl CallAccess for AudioVca {
     const WRITE: &'static [LayoutClaim] = &[layout_claim::<AudioMixer>("AudioMixer", CLAIM_AXIS_RESOURCE_WRITE)];
 }
 
-fn unknown(id: VcaId) -> AudioError {
-    AudioError::InvalidBus(format!("VCA {}", id.0))
+fn unknown(id: AudioVcaId) -> AudioError {
+    AudioError::InvalidBus(format!("VCA {}", id.raw()))
 }
 
 impl AudioVca {

@@ -1,4 +1,5 @@
 use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_audio_core::engine::AudioClipInternal;
 use std::sync::Arc;
 
 use acacia_core::AssetId;

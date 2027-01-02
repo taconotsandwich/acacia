@@ -2,6 +2,7 @@ use super::*;
 use crate::AudioMixer;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -36,7 +37,7 @@ fn delayed_voice(h: &mut Harness, frames: usize) -> AudioVoiceId {
         .play(
             &impulse_clip(frames),
             &AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 ..Default::default()
             },
         )
@@ -61,7 +62,7 @@ fn promotion_does_not_replay_insert_history_and_preserves_effect_parameters() {
     assert_eq!(h.render(4), [0.0; 8]);
     let high = h.tone(255);
     render_without_memory_operations(&mut h, &mut [0.0; 64]);
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     let mut promoted = [0.0; 128];
     render_without_memory_operations(&mut h, &mut promoted);
     for (frame, stereo) in promoted.as_chunks::<2>().0.iter().enumerate() {
@@ -132,8 +133,8 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
         .play(
             &impulse_clip(128),
             &AudioPlayOptions {
-                priority: 1,
-                spatializer: Some("delayed".into()),
+                priority: acacia_audio_core::AudioPriority::new(1),
+                spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("delayed")),
                 ..Default::default()
             },
         )
@@ -156,7 +157,7 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
         resets.load(Ordering::Relaxed),
         acacia_audio_spatial::spatial::listeners::MAX_LISTENERS
     );
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     assert_eq!(h.render(1), [0.0; 2]);
     assert_eq!(
         resets.load(Ordering::Relaxed),
@@ -179,7 +180,7 @@ fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves()
         .play(
             &impulse_clip(128),
             &AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 ..Default::default()
             },
         )
@@ -188,12 +189,14 @@ fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves()
     let high = h
         .audio
         .play_pcm_stream(AudioPcmStreamOptions {
-            priority: 255,
+            priority: acacia_audio_core::AudioPriority::new(255),
             ..Default::default()
         })
         .unwrap();
     assert_eq!(h.render(32), [0.0; 64]);
-    h.audio.stop(pcm_stream_voice(&high), AudioFade::IMMEDIATE).unwrap();
+    h.audio
+        .stop_at(pcm_stream_voice(&high), 0.into(), AudioFade::IMMEDIATE)
+        .unwrap();
     let mut promoted = [0.0; 32];
     render_without_memory_operations(&mut h, &mut promoted);
     assert_eq!(promoted, [0.0; 32]);

@@ -4,7 +4,7 @@
 use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
-use acacia_audio::{AudioEventDefinition, AudioFade, FadeShape, Instrument, Region, SelectionMode};
+use acacia_audio::{AudioEventDefinition, AudioFade, CurveShape, Instrument, Region, SelectionMode};
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 
 use acacia_audio_session_editor::document::{Diagnostic, DocumentCheck};
@@ -56,7 +56,7 @@ fn a_continuous_sequence_round_trips_in_the_runtimes_types() {
                 loop_count: 3,
                 item_crossfade: AudioFade {
                     seconds: 0.5,
-                    shape: FadeShape::SCurve,
+                    shape: CurveShape::SCurve,
                 },
             })
         )

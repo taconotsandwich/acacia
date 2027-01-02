@@ -1,3 +1,5 @@
+use acacia_audio_clock::AudioClockInternal as _;
+use acacia_audio_spatial::AudioSpatializer;
 use acacia_ffi_abi as abi;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -75,7 +77,7 @@ pub unsafe extern "C" fn acacia_audio_set_default_spatializer(name: *const u8, l
             Ok(name) => name,
             Err(status) => return status,
         };
-        with_state_update(|state| state.set_default_spatializer(name))
+        with_state_update(|state| state.set_default_spatializer(name.map(AudioSpatializer::new).as_ref()))
     })
 }
 
@@ -122,7 +124,7 @@ pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
     acacia_ffi_abi::guard(
-        || match read_resource_optional::<AudioClock, _>(|clock| clock.0.current_seconds()) {
+        || match read_resource_optional::<AudioClock, _>(|clock| clock.dsp().current_seconds()) {
             Some(Some(time)) => time,
             Some(None) => {
                 set_last_error("AudioClock resource not found");

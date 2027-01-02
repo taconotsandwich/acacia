@@ -1,6 +1,7 @@
 use super::*;
 use crate::handles::AudioBus;
 use acacia_audio_clock::AudioScheduledTime;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_midi::message::MidiMessage;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_audio_spatial::spatial::cone::AudioCone;
@@ -132,7 +133,7 @@ fn a_call_of_another_kind_of_source_is_refused() {
         assert_eq!(clip.ambisonic(ctx).unwrap(), None);
         assert!(clip.ambisonic_rotation(ctx).is_err());
         assert!(
-            clip.rotate_soundfield(ctx, AmbisonicOrder(1), Quaternion::IDENTITY)
+            clip.rotate_soundfield(ctx, AmbisonicOrder::new(1).unwrap(), Quaternion::IDENTITY)
                 .is_err()
         );
         clip.set_tempo(ctx, 0.5).unwrap();

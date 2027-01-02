@@ -355,7 +355,7 @@ impl AudioEvents {
             return Ok(false);
         }
         let request = instance.transition.as_ref().expect("pending transition");
-        let start = destination_start(request, tick.beat.sample_rate()).dsp_sample();
+        let start = destination_start(request, tick.beat.sample_rate()).deadline_sample();
         if tick.beat.clock_sample() < start {
             return Ok(false);
         }
@@ -485,7 +485,7 @@ impl AudioEvents {
                 return Ok(false);
             }
             let clock = tick.beat.clock_sample();
-            let at = request.at.as_ref().expect("selected boundary").dsp_sample();
+            let at = request.at.as_ref().expect("selected boundary").deadline_sample();
             if !self.destination_ready(held) {
                 if clock >= at && policy == AudioTransitionLatePolicy::WaitForReady {
                     self.move_boundary(instance, index, quantization, tick, held)?;
@@ -493,7 +493,7 @@ impl AudioEvents {
                 self.tick_destination(held, tick)?;
             }
             let request = instance.transition.as_mut().expect("pending transition");
-            let at = request.at.as_ref().expect("selected boundary").dsp_sample();
+            let at = request.at.as_ref().expect("selected boundary").deadline_sample();
             let ready = self.destination_ready(held);
             let deadline = clock >= at && policy == AudioTransitionLatePolicy::KeepDeadline;
             if !ready && !deadline {

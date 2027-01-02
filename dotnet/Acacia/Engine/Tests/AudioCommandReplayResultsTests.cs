@@ -127,7 +127,7 @@ public sealed class AudioCommandReplayResultsTests
         ulong pcm = expected.GetProperty("ids")[0].GetUInt64();
         ulong recording = expected.GetProperty("ids")[1].GetUInt64();
         using var replay = AudioCommandReplay.Create(log, memory);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => replay.TakeRecording(recording));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => replay.TakeRecording(recording));
         Finish(replay);
         Assert.Equal(new AudioPcmFormat(48000, 2), replay.PcmFormat(pcm));
         Assert.Null(replay.PcmFormat(recording));
@@ -136,7 +136,7 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Equal(expected.GetProperty("dropped").GetUInt64(), initial.DroppedFrames);
         Assert.True(initial.DroppedFrames > 0);
         float[] invalid = [99, 99, 99];
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => replay.ReadPcm(pcm, invalid));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => replay.ReadPcm(pcm, invalid));
         Assert.Equal(new float[] { 99, 99, 99 }, invalid);
         Assert.Equal(initial, replay.PcmStatus(pcm));
         float[] samples = new float[38];
@@ -159,12 +159,12 @@ public sealed class AudioCommandReplayResultsTests
         Assert.True(recorded.Status.LimitReached);
         Assert.True(recorded.Status.Finished);
         Assert.Null(replay.RecordingStatus(recording));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => replay.TakeRecording(recording));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => replay.TakeRecording(recording));
         replay.Dispose();
         Assert.Equal(0ul, memory.Usage(AudioMemoryCategory.Recording).ReservedBytes);
         Assert.True(memory.Usage(AudioMemoryCategory.Samples).ReservedBytes > 0);
         Assert.Equal(31ul * 2 * sizeof(float), clip.Asset.SampleBytes);
-        using var original = AudioClipAsset.Buffered(Samples(expected, "recording"));
+        using var original = RuntimeAudioClip.Buffered(Samples(expected, "recording"));
         using var actualAnalysis = new AudioClipAnalysis(clip.Asset, analysisMemory);
         using var originalAnalysis = new AudioClipAnalysis(original.Asset, analysisMemory);
         Assert.Equal(originalAnalysis.Step(), actualAnalysis.Step());
@@ -184,17 +184,17 @@ public sealed class AudioCommandReplayResultsTests
         try
         {
             using var replay = AudioCommandReplay.Create(log, memory);
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => replay.ExportCapture(analyzer, path));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => replay.ExportCapture(analyzer, path));
             Assert.False(File.Exists(path));
             Finish(replay);
-            AudioExceptionTests.Refused(AudioError.IO, () =>
+            AudioExceptionTests.Refused<AudioError.IO>(() =>
                 replay.ExportCapture(analyzer, Path.Combine(directory, "missing", "capture.wav"))
             );
             byte[] sentinel = [1, 2, 3, 4];
             File.WriteAllBytes(path, sentinel);
             ulong recordingBytes = memory.Usage(AudioMemoryCategory.Recording).ReservedBytes;
             memory.SetLimit(recordingBytes, AudioMemoryCategory.Recording);
-            AudioExceptionTests.Refused(AudioError.MemoryBudget, () => replay.ExportCapture(analyzer, path));
+            AudioExceptionTests.Refused<AudioError.MemoryBudget>(() => replay.ExportCapture(analyzer, path));
             Assert.Equal(sentinel, File.ReadAllBytes(path));
             Assert.Equal(recordingBytes, memory.Usage(AudioMemoryCategory.Recording).ReservedBytes);
             memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Recording);
@@ -206,7 +206,7 @@ public sealed class AudioCommandReplayResultsTests
                 Assert.Null(status.Error);
                 Assert.Equal(wave, File.ReadAllBytes(path));
             }
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => replay.ExportCapture(ulong.MaxValue, path));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => replay.ExportCapture(ulong.MaxValue, path));
             Assert.Equal(wave, File.ReadAllBytes(path));
         }
         finally

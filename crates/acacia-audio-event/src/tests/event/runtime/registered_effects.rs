@@ -99,7 +99,7 @@ fn registered_event_values_retry_under_queue_pressure_and_survive_restart() {
     assert!(h.receiver.is_empty());
     h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
-    h.render(1);
+    h.render(240);
     h.tick();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -164,8 +164,7 @@ fn registered_event_modulation_uses_registered_float_descriptors() {
         seed: 0,
         target: AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Custom,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Custom, 0),
             amount: 1.0,
         },
         combination: AudioModulationCombination::Add,
@@ -174,8 +173,7 @@ fn registered_event_modulation_uses_registered_float_descriptors() {
     let id = h.events.create(Arc::new(definition.clone())).unwrap();
     definition.modulators[0] = modulator.with_target(AudioModulationTarget::EffectParameter {
         slot: 0,
-        effect: AudioEffectKind::Custom,
-        parameter: 1,
+        parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Custom, 1),
         amount: 1.0,
     });
     assert!(h.events.create(Arc::new(definition)).is_err());
@@ -219,7 +217,7 @@ fn event_voices_retain_the_factory_resolved_at_creation_after_reregistration() {
             assert_eq!(replacement.created.load(Ordering::Relaxed), 0);
             h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
             h.tick();
-            h.render(1);
+            h.render(240);
             h.tick();
         }
         h.events.release(id).unwrap();

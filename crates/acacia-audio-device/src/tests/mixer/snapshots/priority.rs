@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 
 fn close(actual: f32, db: f32) {
     let expected = 10.0_f32.powf(db / 20.0);
@@ -15,7 +16,13 @@ fn snapshot_priority_preserves_lower_mix_until_scheduled_start_inside_a_block() 
         let mut high = snapshot("high", high_db, 0.0);
         high.priority = 2;
         h.mixer
-            .acquire_snapshot_event(AudioEventId(1), Arc::new(high), 200.into(), 1.0, AudioFade::IMMEDIATE)
+            .acquire_snapshot_event(
+                AudioEventId::from_raw(1),
+                Arc::new(high),
+                200.into(),
+                1.0,
+                AudioFade::IMMEDIATE,
+            )
             .unwrap();
         h.mixer.update_snapshots().unwrap();
         let output = h.render(300);
@@ -58,7 +65,7 @@ fn snapshot_priority_uses_activation_order_for_equal_priorities_and_restores_the
     h.activate(snapshot("first", -3.0, 0.0));
     h.mixer
         .acquire_snapshot_event(
-            AudioEventId(1),
+            AudioEventId::from_raw(1),
             Arc::new(snapshot("second", -9.0, 0.0)),
             10.into(),
             1.0,
@@ -70,7 +77,7 @@ fn snapshot_priority_uses_activation_order_for_equal_priorities_and_restores_the
     close(output[9], -3.0);
     close(output[10], -9.0);
     h.mixer
-        .release_snapshot_event(AudioEventId(1), "second", 20, AudioFade::linear(0.01))
+        .release_snapshot_event(AudioEventId::from_raw(1), "second", 20, AudioFade::linear(0.01))
         .unwrap();
     h.mixer.update_snapshots().unwrap();
     let output = h.render(20);
@@ -96,7 +103,7 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
     assert_eq!(operations.deallocations, 0);
     close(h.engine.graph.buses[0].snapshot.gain_at(0), -12.0);
     let unknown = AudioCommand::SetBusSnapshot {
-        bus: AudioBusId(u32::MAX),
+        bus: AudioBusId::from_raw(u32::MAX),
         mix: h.engine.graph.buses[0].snapshot.clone(),
     };
     let memory = h.audio.memory();
@@ -117,7 +124,7 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
     )
     .unwrap();
     let invalid = AudioCommand::SetBusSnapshot {
-        bus: AudioBusId(0),
+        bus: AudioBusId::MASTER,
         mix: invalid,
     };
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -132,7 +139,7 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
         h.engine.render(&mut [0.0; 16], 16, 1, 1_000);
         h.engine
             .apply_command(AudioCommand::SetBusSnapshot {
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 mix: Default::default(),
             })
             .unwrap();

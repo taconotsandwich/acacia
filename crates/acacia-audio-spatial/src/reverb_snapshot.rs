@@ -449,7 +449,7 @@ fn collect_2d_rows(
             };
             room_entries.push(RawRoomRow2D {
                 priority: row.priority,
-                name: &room.name,
+                name: room.name(),
                 entity: row.entity,
                 geometry: geometry.to_placed(),
                 send: payload,
@@ -553,7 +553,7 @@ fn collect_3d_rows(
             };
             room_entries.push(RawRoomRow3D {
                 priority: row.priority,
-                name: &room.name,
+                name: room.name(),
                 entity: row.entity,
                 geometry: geometry.to_placed(),
                 send: payload,

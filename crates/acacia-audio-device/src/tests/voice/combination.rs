@@ -3,8 +3,8 @@ use AudioModulationCombination::{Add, Multiply, Replace};
 use acacia_audio_clock::AudioAutomationPoint;
 use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_voice::voice::modulation::{AudioModulationTarget, AudioModulator};
@@ -13,7 +13,7 @@ fn point(value: f32) -> [AudioAutomationPoint; 1] {
     [AudioAutomationPoint {
         dsp_sample: 0,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }]
 }
 
@@ -32,7 +32,13 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
         let effect = h.audio.effect_handle(h.voice, 0).unwrap();
         let curve = h
             .audio
-            .schedule_automation(AudioAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
+            .schedule_automation(
+                AudioAutomationTarget::EffectParameter {
+                    effect,
+                    parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
+                },
+                &point(5.0),
+            )
             .unwrap();
         let mut output = [0.0; 128];
         for block in output.chunks_mut(chunk) {
@@ -54,7 +60,13 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
         let effect = h.audio.effect_handle(h.voice, 0).unwrap();
         let curve = h
             .audio
-            .schedule_automation(AudioAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
+            .schedule_automation(
+                AudioAutomationTarget::EffectParameter {
+                    effect,
+                    parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
+                },
+                &point(5.0),
+            )
             .unwrap();
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -140,13 +152,13 @@ fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
 fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base() {
     for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         let send = acacia_audio_voice::voice::routing::VoiceSend {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             level: 0.25,
             tap,
         };
         let multiply = constant(2.0).with_target(AudioModulationTarget::SendLevel {
-            bus: AudioBusId(0),
-            pre_fader: tap == AudioSendTap::PreFader,
+            bus: AudioBusId::MASTER,
+            tap,
         });
         let mut h = Harness::new(&[0.1; 4], true, vec![], vec![]);
         h.audio
@@ -158,8 +170,8 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
                         Some(
                             constant(0.25)
                                 .with_target(AudioModulationTarget::SendLevel {
-                                    bus: AudioBusId(0),
-                                    pre_fader: tap == AudioSendTap::PreFader,
+                                    bus: AudioBusId::MASTER,
+                                    tap,
                                 })
                                 .with_combination(Add),
                         ),
@@ -174,7 +186,7 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
             .schedule_automation(
                 AudioAutomationTarget::VoiceSend {
                     voice: h.voice,
-                    bus: AudioBusId(0),
+                    bus: AudioBusId::MASTER,
                     tap,
                 },
                 &point(0.0),
@@ -192,8 +204,8 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
                         Some(
                             constant(0.125)
                                 .with_target(AudioModulationTarget::SendLevel {
-                                    bus: AudioBusId(0),
-                                    pre_fader: tap == AudioSendTap::PreFader,
+                                    bus: AudioBusId::MASTER,
+                                    tap,
                                 })
                                 .with_combination(Replace),
                         ),
@@ -224,8 +236,10 @@ fn composed_delay_bounds_keep_the_entire_tail() {
             source
                 .with_target(AudioModulationTarget::EffectParameter {
                     slot: 0,
-                    effect: AudioEffectKind::Delay,
-                    parameter: acacia_audio_effects::effects::Delay::TIME_MS,
+                    parameter: acacia_audio_effects::engine::effect_parameter(
+                        AudioEffectKind::Delay,
+                        acacia_audio_effects::effects::Delay::TIME_MS,
+                    ),
                     amount,
                 })
                 .with_combination(combination)

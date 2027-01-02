@@ -1,6 +1,7 @@
 //! A script reads an installed modulator's definition from what owns it.
 
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 use acacia_audio_mixer_control::preset::PresetPlayOptions;
@@ -20,11 +21,11 @@ fn lfo() -> AudioModulator {
 
 fn envelope() -> AudioModulator {
     AudioModulator::Ahdsr {
-        attack: 0.01,
-        hold: 0.0,
-        decay: 0.1,
+        attack_seconds: 0.01,
+        hold_seconds: 0.0,
+        decay_seconds: 0.1,
         sustain: 0.5,
-        release: 0.2,
+        release_seconds: 0.2,
         target: AudioModulationTarget::Pan,
         combination: AudioModulationCombination::Add,
     }
@@ -76,7 +77,7 @@ fn a_script_reads_the_definition_each_owner_installed_until_it_is_gone() {
         let on_bus = ctx
             .resource_mut::<AudioMixer>()
             .unwrap()
-            .set_modulator(AudioBusId(0), 0, Some(random()))
+            .set_modulator(AudioBusId::MASTER, 0, Some(random()))
             .unwrap()
             .expect("bus modulator");
         assert_eq!(on_bus.definition(ctx).unwrap(), random());
@@ -90,7 +91,7 @@ fn a_script_reads_the_definition_each_owner_installed_until_it_is_gone() {
         assert!(on_voice.definition(ctx).is_err());
         ctx.resource_mut::<AudioMixer>()
             .unwrap()
-            .set_modulator(AudioBusId(0), 0, None)
+            .set_modulator(AudioBusId::MASTER, 0, None)
             .unwrap();
         assert!(on_bus.definition(ctx).is_err());
         assert_eq!(on_event.definition(ctx).unwrap(), lfo());
@@ -106,7 +107,7 @@ fn a_definition_needs_the_resource_of_its_owner() {
         let on_bus = ctx
             .resource_mut::<AudioMixer>()
             .unwrap()
-            .set_modulator(AudioBusId(0), 0, Some(random()))
+            .set_modulator(AudioBusId::MASTER, 0, Some(random()))
             .unwrap()
             .expect("bus modulator");
         let mut audio = ctx.resource_mut::<Audio>().unwrap();

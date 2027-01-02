@@ -1,3 +1,5 @@
+use std::f32::consts::TAU;
+
 use acacia_audio_core::engine::Validate;
 use acacia_core::Vector3;
 use serde::{Deserialize, Serialize};
@@ -6,7 +8,7 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct AudioCone {
     pub forward: Vector3,
-    /// Full cone angles in degrees.
+    /// Full cone angles in radians, up to a whole turn.
     pub inner_angle: f32,
     pub outer_angle: f32,
     pub outer_gain: f32,
@@ -16,8 +18,8 @@ impl Default for AudioCone {
     fn default() -> Self {
         Self {
             forward: Vector3::UNIT_Z,
-            inner_angle: 360.0,
-            outer_angle: 360.0,
+            inner_angle: TAU,
+            outer_angle: TAU,
             outer_gain: 1.0,
         }
     }
@@ -31,14 +33,15 @@ impl Validate for AudioCone {
             || cone.forward.length_squared() == 0.0
             || !cone.inner_angle.is_finite()
             || !cone.outer_angle.is_finite()
-            || !(0.0..=360.0).contains(&cone.inner_angle)
-            || !(cone.inner_angle..=360.0).contains(&cone.outer_angle)
+            || !(0.0..=TAU).contains(&cone.inner_angle)
+            || !(cone.inner_angle..=TAU).contains(&cone.outer_angle)
             || !cone.outer_gain.is_finite()
             || !(0.0..=1.0).contains(&cone.outer_gain)
         {
             return Err(acacia_audio_core::AudioError::InvalidParameter {
                 name: "cone",
-                reason: "requires a finite nonzero forward, 0 <= inner <= outer <= 360 degrees and gain in 0..=1",
+                reason: "requires a finite nonzero forward, 0 <= inner <= outer <= a whole turn in radians \
+                         and gain in 0..=1",
             });
         }
         Ok(())

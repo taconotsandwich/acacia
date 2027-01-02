@@ -37,7 +37,7 @@ fn full_source_table(sound_id: AssetId) -> Table {
         ("Occlusion", 0.5),
         ("Obstruction", 0.25),
     ] {
-        table.insert(key.into(), Value::Float(value));
+        table.insert(key.into(), acacia_binary::f32_to_value(value));
     }
     table
 }
@@ -63,13 +63,13 @@ fn default_source_table() -> Table {
     table.insert("PlayOnStart".to_string(), Value::Boolean(false));
     table.insert("ConeEnabled".into(), Value::Boolean(false));
     for (key, value) in [
-        ("ConeInnerAngle", 360.0),
-        ("ConeOuterAngle", 360.0),
+        ("ConeInnerAngle", std::f32::consts::TAU),
+        ("ConeOuterAngle", std::f32::consts::TAU),
         ("ConeOuterGain", 1.0),
         ("Occlusion", 0.0),
         ("Obstruction", 0.0),
     ] {
-        table.insert(key.into(), Value::Float(value));
+        table.insert(key.into(), acacia_binary::f32_to_value(value));
     }
     table
 }
@@ -101,7 +101,7 @@ fn assert_full_round_trip<T>(
     );
     assert_eq!(settings.sound.as_ref().map(|sound| sound.id()), Some(sound_id));
     assert!(settings.instances.is_empty());
-    assert_eq!(settings.bus, AudioBusId(7));
+    assert_eq!(settings.bus, AudioBusId::from_raw(7));
     assert_eq!(settings.volume, 0.75);
     assert_eq!(settings.playback_rate, 1.25);
     assert_eq!(
@@ -144,7 +144,7 @@ where
     assert!(settings.sound_id.is_none());
     assert!(settings.sound.is_none());
     assert!(settings.instances.is_empty());
-    assert_eq!(settings.bus, AudioBusId(0));
+    assert_eq!(settings.bus, AudioBusId::MASTER);
     assert_eq!(settings.volume, 1.0);
     assert_eq!(settings.playback_rate, 1.0);
     assert_eq!(

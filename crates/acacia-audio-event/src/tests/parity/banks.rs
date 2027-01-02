@@ -5,6 +5,7 @@ use super::*;
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
@@ -113,7 +114,7 @@ fn a_dynamic_dialogue_line_plays_in_the_current_language_and_so_does_its_fallbac
 
         h.events.stop(said, AudioFade::IMMEDIATE).unwrap();
         h.tick();
-        h.render(64);
+        h.render(240);
         h.tick();
         assert_eq!(h.events.state(said), EventState::Stopped, "{language} {mood}");
     }

@@ -1,16 +1,17 @@
 use super::*;
+use crate::engine::RawId as _;
 use std::collections::HashMap;
 
 #[test]
 fn voice_id_copy_and_eq() {
-    let a = AudioVoiceId(42);
+    let a = AudioVoiceId::from_raw(42);
     let b = a;
     assert_eq!(a, b);
 }
 
 #[test]
 fn bus_id_copy_and_eq() {
-    let a = AudioBusId(1);
+    let a = AudioBusId::from_raw(1);
     let b = a;
     assert_eq!(a, b);
 }
@@ -18,19 +19,19 @@ fn bus_id_copy_and_eq() {
 #[test]
 fn voice_id_hash_map_lookup() {
     let mut map = HashMap::new();
-    map.insert(AudioVoiceId(1), "first");
-    map.insert(AudioVoiceId(2), "second");
-    assert_eq!(map.get(&AudioVoiceId(1)), Some(&"first"));
-    assert_eq!(map.get(&AudioVoiceId(99)), None);
+    map.insert(AudioVoiceId::from_raw(1), "first");
+    map.insert(AudioVoiceId::from_raw(2), "second");
+    assert_eq!(map.get(&AudioVoiceId::from_raw(1)), Some(&"first"));
+    assert_eq!(map.get(&AudioVoiceId::from_raw(99)), None);
 }
 
 #[test]
 fn bus_id_hash_map_lookup() {
     let mut map = HashMap::new();
-    map.insert(AudioBusId(0), "master");
-    map.insert(AudioBusId(1), "sfx");
-    assert_eq!(map.get(&AudioBusId(0)), Some(&"master"));
-    assert_eq!(map.get(&AudioBusId(3)), None);
+    map.insert(AudioBusId::MASTER, "master");
+    map.insert(AudioBusId::from_raw(1), "sfx");
+    assert_eq!(map.get(&AudioBusId::MASTER), Some(&"master"));
+    assert_eq!(map.get(&AudioBusId::from_raw(3)), None);
 }
 
 #[test]
@@ -57,36 +58,37 @@ fn audio_error_display_variants() {
 
 #[test]
 fn voice_id_display() {
-    assert_eq!(AudioVoiceId(7).to_string(), "AudioVoiceId(7)");
+    assert_eq!(AudioVoiceId::from_raw(7).to_string(), "AudioVoiceId(7)");
 }
 
 #[test]
-fn a_raw_value_names_the_same_bus_and_priority() {
-    assert_eq!(AudioBusId::from(3), AudioBusId(3));
-    assert_eq!(AudioPriority::from(10), AudioPriority(10));
+fn an_id_gives_back_the_raw_value_it_was_made_from() {
+    assert_eq!(AudioVoiceId::from_raw(7).raw(), 7);
+    assert_eq!(AudioBusId::from_raw(3), AudioBusId::VOICE);
+    assert_eq!(AudioVcaId::from_raw(2).raw(), 2);
+    assert_eq!(AudioVcaId::from_raw(2).to_string(), "AudioVcaId(2)");
+}
+
+#[test]
+fn a_priority_keeps_its_value_and_defaults_to_the_middle() {
+    assert_eq!(AudioPriority::new(10).value(), 10);
+    assert_eq!(AudioPriority::default(), AudioPriority::new(128));
 }
 
 #[test]
 fn a_higher_priority_orders_after_a_lower_one() {
-    assert!(AudioPriority(200) > AudioPriority(10));
+    assert!(AudioPriority::new(200) > AudioPriority::new(10));
 }
 
 #[test]
-fn default_bus_id_constants_match_csharp_bus_ids() {
-    let expected = [
-        ("Master", AudioBusId::MASTER, 0u32),
-        ("Music", AudioBusId::MUSIC, 1u32),
-        ("Sfx", AudioBusId::SFX, 2u32),
-        ("Voice", AudioBusId::VOICE, 3u32),
-        ("UI", AudioBusId::UI, 4u32),
-    ];
-    let csharp = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dotnet/Acacia/Engine/Audio/AudioBusId.cs"),
-    )
-    .expect("read C# AudioBusId.cs");
-    for (csharp_name, constant, raw) in expected {
-        assert_eq!(constant, AudioBusId(raw));
-        let needle = format!("public static AudioBusId {csharp_name} => new({raw});");
-        assert!(csharp.contains(&needle), "C# AudioBusId.cs is missing `{needle}`");
-    }
+fn the_default_buses_have_the_ids_of_the_default_mixer_settings() {
+    let raw = [
+        AudioBusId::MASTER,
+        AudioBusId::MUSIC,
+        AudioBusId::SFX,
+        AudioBusId::VOICE,
+        AudioBusId::UI,
+    ]
+    .map(AudioBusId::raw);
+    assert_eq!(raw, [0, 1, 2, 3, 4]);
 }

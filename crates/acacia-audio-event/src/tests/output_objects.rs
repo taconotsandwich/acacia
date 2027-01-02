@@ -1,5 +1,7 @@
 use acacia_app::App;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_core::Vector3;
 use acacia_core::engine::ToScript;
@@ -8,7 +10,7 @@ use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_device::state::output::objects::NamedSpatializer;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
-use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
+use acacia_audio_spatial::spatial::spatializer::AudioSpatializer;
 use acacia_loader::AssetLoaderPlugin;
 use crossbeam_channel::Receiver;
 use glam::Vec3;
@@ -65,7 +67,9 @@ impl Engine {
         audio
             .register_spatializer("named", |_| Ok(Box::new(Marked([0.6, 0.1]))))
             .unwrap();
-        audio.set_default_spatializer(default).unwrap();
+        audio
+            .set_default_spatializer(default.map(acacia_audio_spatial::AudioSpatializer::new).as_ref())
+            .unwrap();
         let mut mixer = MixerEngine::new_from_config(&config);
         mixer.clock = audio.clock_handle();
         let control = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -84,7 +88,7 @@ impl Engine {
                 &AudioObjectConfig {
                     bus: "Master".into(),
                     max_objects,
-                    fallback: AudioSpatializer::Panning,
+                    fallback: AudioSpatializer::PANNING,
                 },
             )
             .unwrap();
@@ -96,8 +100,8 @@ impl Engine {
                 &voice.clip,
                 &AudioPlayOptions {
                     looping: true,
-                    priority: voice.priority,
-                    spatializer: spatializer.map(str::to_owned),
+                    priority: acacia_audio_core::AudioPriority::new(voice.priority),
+                    spatializer: spatializer.map(acacia_audio_spatial::AudioSpatializer::new),
                     placement: Some(AudioPlacement::At3D(voice.position.to_script())),
                     ..Default::default()
                 },
@@ -295,7 +299,7 @@ fn only_positioned_voices_on_the_exact_bus_count() {
             &voices[0].clip,
             &AudioPlayOptions {
                 looping: true,
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 ..Default::default()
             },
         )
@@ -308,7 +312,7 @@ fn only_positioned_voices_on_the_exact_bus_count() {
             &voices[2].clip,
             &AudioPlayOptions {
                 looping: true,
-                priority: 255,
+                priority: acacia_audio_core::AudioPriority::new(255),
                 bus: music,
                 placement: Some(AudioPlacement::At3D(Vector3::UNIT_X)),
                 ..Default::default()
@@ -443,10 +447,10 @@ fn a_bad_configuration_is_refused_and_changes_nothing() {
         };
         assert!(engine.audio.set_audio_objects(&engine.control, &config).is_err());
     };
-    refused(&mut engine, "Nowhere", 4, AudioSpatializer::Panning);
-    refused(&mut engine, "Master", 0, AudioSpatializer::Panning);
+    refused(&mut engine, "Nowhere", 4, AudioSpatializer::PANNING);
+    refused(&mut engine, "Master", 0, AudioSpatializer::PANNING);
     #[cfg(not(feature = "hrtf"))]
-    refused(&mut engine, "Master", 4, AudioSpatializer::Hrtf);
+    refused(&mut engine, "Master", 4, AudioSpatializer::HRTF);
     assert!(engine.audio.audio_object_config().is_none());
 }
 
@@ -454,10 +458,10 @@ fn a_bad_configuration_is_refused_and_changes_nothing() {
 #[test]
 fn a_fold_for_a_missing_voice_retires_its_payload_without_allocating() {
     let mut engine = Engine::new(None);
-    let spatializer = engine.audio.prepare_fallback(AudioSpatializer::Panning).unwrap();
+    let spatializer = engine.audio.prepare_fallback(&AudioSpatializer::PANNING).unwrap();
     engine
         .audio
-        .send_voice_spatializer(AudioVoiceId(u32::MAX), spatializer)
+        .send_voice_spatializer(AudioVoiceId::from_raw(u32::MAX), spatializer)
         .unwrap();
     engine.render(64, 64);
 }
@@ -478,7 +482,7 @@ fn place(app: &mut App, tone: f32, priority: u8) -> AudioVoiceId {
             &clip,
             &AudioPlayOptions {
                 looping: true,
-                priority,
+                priority: acacia_audio_core::AudioPriority::new(priority),
                 bus,
                 placement: Some(AudioPlacement::At3D(Vector3::new(1.0, 0.0, 1.0))),
                 ..Default::default()
@@ -522,14 +526,14 @@ fn the_plugin_ranks_every_frame_and_edits_and_inspection_reach_it() {
     assert!(inspect(&app).output.is_none());
     apply(
         &mut app,
-        r#"{"operation":"set_objects","config":{"bus":"Music","max_objects":1,"fallback":"Panning"}}"#,
+        r#"{"operation":"set_objects","config":{"bus":"Music","max_objects":1,"fallback":"panning"}}"#,
     )
     .unwrap();
     app.run_once();
     let inspection = inspect(&app).output.unwrap().objects.unwrap();
     assert_eq!(inspection.bus, "Music");
     assert_eq!(inspection.max_objects, 1);
-    assert_eq!(inspection.fallback, AudioSpatializer::Panning);
+    assert_eq!(inspection.fallback, AudioSpatializer::PANNING);
     assert_eq!(inspection.objects, [kept]);
     assert_eq!(inspection.folded, [folded]);
     assert_eq!(inspection.error, None);
@@ -537,7 +541,7 @@ fn the_plugin_ranks_every_frame_and_edits_and_inspection_reach_it() {
     assert!(
         apply(
             &mut app,
-            r#"{"operation":"set_objects","config":{"bus":"Nowhere","max_objects":1,"fallback":"Panning"}}"#,
+            r#"{"operation":"set_objects","config":{"bus":"Nowhere","max_objects":1,"fallback":"panning"}}"#,
         )
         .is_err()
     );

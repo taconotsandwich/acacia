@@ -1,3 +1,5 @@
+use acacia_audio::engine::AudioClipInternal;
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_app::App;
 use acacia_audio::{
     AudioBackend, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioInputSession, AudioMixerSettings,
@@ -53,7 +55,7 @@ pub unsafe extern "C" fn audio_probe_voice_processing(
         _ => Mode::Disabled,
     };
     let probe = unsafe { &mut *probe };
-    let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
+    let clock = AudioClock::from_dsp(probe.app.world.resource::<AudioClock>().dsp().clone());
     let memory = acacia_audio::engine::AudioState::of(&probe.app.world.resource::<acacia_audio::Audio>()).memory();
     match probe.app.world.resource_mut::<AudioInput>().open(
         &AudioInputOptions {
@@ -90,7 +92,7 @@ pub unsafe extern "C" fn audio_probe_processing(probe: *mut Probe, mode: i32) ->
         return i32::from(capabilities.echo_cancellation) << 8
             | probe.input.processing_status().unwrap().echo_cancellation as i32;
     }
-    let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
+    let clock = AudioClock::from_dsp(probe.app.world.resource::<AudioClock>().dsp().clone());
     let memory = acacia_audio::engine::AudioState::of(&probe.app.world.resource::<acacia_audio::Audio>()).memory();
     let mode = match mode {
         1 => Mode::Preferred,
@@ -158,7 +160,7 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
             },
         )
         .unwrap();
-    let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let clock = AudioClock::from_dsp(app.world.resource::<AudioClock>().dsp().clone());
     let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let input = match app
         .world
@@ -190,7 +192,7 @@ pub unsafe extern "C" fn audio_probe_secondary(probe: *mut Probe, rate: i32) -> 
         return 0;
     }
     if rate > 0 {
-        let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
+        let clock = AudioClock::from_dsp(probe.app.world.resource::<AudioClock>().dsp().clone());
         let memory = acacia_audio::engine::AudioState::of(&probe.app.world.resource::<acacia_audio::Audio>()).memory();
         match probe.app.world.resource_mut::<AudioInput>().open(
             &AudioInputOptions {
@@ -263,7 +265,7 @@ pub unsafe extern "C" fn audio_probe_samples(probe: *mut Probe) -> u64 {
         .app
         .world
         .resource::<AudioClock>()
-        .0
+        .dsp()
         .current_samples()
 }
 

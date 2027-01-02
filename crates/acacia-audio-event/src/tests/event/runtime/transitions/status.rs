@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
@@ -65,7 +66,7 @@ fn status_follows_renderer_commit_and_retains_the_actual_start_after_completion(
     assert_eq!(h.events.transition_status(id).unwrap(), None);
     h.events.release(id).unwrap();
     assert!(h.events.transition_status(id).is_err());
-    assert!(h.events.transition_status(AudioEventId(u32::MAX)).is_err());
+    assert!(h.events.transition_status(AudioEventId::from_raw(u32::MAX)).is_err());
 }
 
 #[test]

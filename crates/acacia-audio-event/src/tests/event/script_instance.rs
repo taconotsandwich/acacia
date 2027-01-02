@@ -1,3 +1,5 @@
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -7,7 +9,9 @@ use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId};
 use acacia_audio_device::handles::AudioMixerScriptExt as _;
 use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
+use acacia_audio_effects::effects::params::{AudioGainParam, AudioPanParam};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, AudioEffectParameterValue};
+use acacia_audio_effects::engine::effect_parameter;
 use acacia_audio_event_model::{
     AudioEvent, AudioEventDefinition, EventTransition, Instrument, Marker, StealingMode, Timeline,
     TransitionDestination,
@@ -52,6 +56,9 @@ mod services;
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[path = "script_instance/sources.rs"]
 mod sources;
+
+#[path = "script_instance/transitions.rs"]
+mod transitions;
 
 struct TestCatalog {
     entries: Vec<CatalogEntry>,
@@ -145,7 +152,7 @@ fn base_event(name: &str, bus: &str, instrument: Instrument) -> AudioEventDefini
         spatializer: None,
         name: name.to_owned(),
         bus: bus.to_owned(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 8,
         stealing: StealingMode::Oldest,
         instrument,
@@ -369,7 +376,7 @@ fn rig_with_event() -> (ScriptEventRig, AssetRef<AudioEvent>) {
 
 /// The engine's id of the event `handle` names.
 fn engine_id(handle: AudioEventInstance) -> AudioEventId {
-    AudioEventId(handle.id)
+    AudioEventId::from_raw(handle.id)
 }
 
 fn is_released_error<T: std::fmt::Debug>(result: Result<T, AudioError>) -> bool {
@@ -462,7 +469,7 @@ fn the_default_handle_names_no_event() {
         assert!(is_released_error(none.volume(ctx)));
         assert!(is_released_error(none.set_volume(ctx, 0.5)));
         assert!(is_released_error(none.start(ctx, Quantization::Immediate)));
-        assert!(is_released_error(none.stop_default(ctx)));
+        assert!(is_released_error(none.stop(ctx, AudioFade::IMMEDIATE)));
         assert!(is_released_error(none.child(ctx)));
         assert!(is_released_error(none.on_marker(ctx, no_marker)));
         assert!(is_released_error(none.on_stopped(ctx, no_stop)));
@@ -490,8 +497,13 @@ fn create_play_and_release_lifecycle() {
         assert_eq!(created.volume(ctx).unwrap(), 0.75);
         created.set_playback_rate(ctx, 1.25).unwrap();
         assert_eq!(created.playback_rate(ctx).unwrap(), 1.25);
-        created.set_concurrency_owner(ctx, 99).unwrap();
-        assert_eq!(created.concurrency_owner(ctx).unwrap(), 99);
+        created
+            .set_concurrency_owner(ctx, acacia_audio_core::engine::owner_from_code(99))
+            .unwrap();
+        assert_eq!(
+            created.concurrency_owner(ctx).unwrap(),
+            acacia_audio_core::engine::owner_from_code(99)
+        );
         created.set_timeline_position(ctx, 0.25).unwrap();
         assert_eq!(created.timeline_position(ctx).unwrap(), 0.25);
 
@@ -519,7 +531,7 @@ fn create_play_and_release_lifecycle() {
         let options = AudioEventPlayOptions {
             volume: Some(0.5),
             playback_rate: Some(1.5),
-            concurrency_owner: 7,
+            concurrency_owner: acacia_audio_core::engine::owner_from_code(7),
             ..Default::default()
         };
         let played = Audio::play_event(ctx, &asset, &options).unwrap();
@@ -527,7 +539,10 @@ fn create_play_and_release_lifecycle() {
         assert_eq!(played.state(ctx).unwrap(), EventState::Playing);
         assert_eq!(played.volume(ctx).unwrap(), 0.5);
         assert_eq!(played.playback_rate(ctx).unwrap(), 1.5);
-        assert_eq!(played.concurrency_owner(ctx).unwrap(), 7);
+        assert_eq!(
+            played.concurrency_owner(ctx).unwrap(),
+            acacia_audio_core::engine::owner_from_code(7)
+        );
         played
     });
 
@@ -546,31 +561,31 @@ fn create_play_and_release_lifecycle() {
 }
 
 #[test]
-fn a_stop_with_the_default_fade_fades_over_a_tenth_of_a_second() {
+fn a_stop_takes_the_fade_it_is_given() {
     let (mut rig, event_ref) = rig_with_event();
-    let (default_stop, explicit_stop) = rig.harness.ctx(rig.node, |ctx| {
+    let (faded, plain) = rig.harness.ctx(rig.node, |ctx| {
         let asset = Assets::load::<AudioEvent>(ctx, event_ref).unwrap();
-        let default_stop = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
-        let explicit_stop = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
-        (default_stop, explicit_stop)
+        let faded = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
+        let plain = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
+        (faded, plain)
     });
     rig.tick_audio(256);
     rig.harness.ctx(rig.node, |ctx| {
-        default_stop.stop_default(ctx).unwrap();
-        explicit_stop.stop(ctx, AudioFade::IMMEDIATE).unwrap();
+        faded.stop(ctx, AudioFade::linear(0.1)).unwrap();
+        plain.stop(ctx, AudioFade::IMMEDIATE).unwrap();
     });
-    // 4,800 frames are the tenth of a second: the unfaded stop is over after
-    // the first block, the default one only once the fade ran out.
+    // 4,800 frames are the tenth of a second: the plain stop is over after the
+    // first block, the other one only once its fade ran out.
     rig.tick_audio(2_400);
     rig.tick_audio(0);
     rig.harness.ctx(rig.node, |ctx| {
-        assert_eq!(explicit_stop.state(ctx).unwrap(), EventState::Stopped);
-        assert_eq!(default_stop.state(ctx).unwrap(), EventState::Stopping);
+        assert_eq!(plain.state(ctx).unwrap(), EventState::Stopped);
+        assert_eq!(faded.state(ctx).unwrap(), EventState::Stopping);
     });
     rig.tick_audio(4_800);
     rig.tick_audio(0);
     rig.harness.ctx(rig.node, |ctx| {
-        assert_eq!(default_stop.state(ctx).unwrap(), EventState::Stopped);
+        assert_eq!(faded.state(ctx).unwrap(), EventState::Stopped);
     });
 }
 
@@ -685,30 +700,43 @@ fn values_out_of_range_are_refused_as_csharp_refuses_them() {
             assert!(instance.set_playback_rate(ctx, value).is_err());
             assert!(instance.set_tempo(ctx, value).is_err());
             assert!(instance.set_transpose_semitones(ctx, value).is_err());
-            assert!(instance.set_effect_parameter(ctx, 0, 0, value).is_err());
+            assert!(
+                instance
+                    .set_effect_parameter(ctx, 0, AudioGainParam::GainDb, value)
+                    .is_err()
+            );
             assert!(instance.stop(ctx, AudioFade::linear(value)).is_err());
         }
         assert!(instance.set_timeline_position(ctx, f64::NAN).is_err());
         assert_eq!(instance.get_parameter(ctx, "Intensity").unwrap(), 0.2);
         assert_eq!(instance.volume(ctx).unwrap(), 1.0);
 
-        // Effect slots are 0..8 and parameter indices 0..64.
+        // Effect slots are 0..8, and a gain has one parameter.
+        let past = effect_parameter(AudioEffectKind::Gain, 1);
         assert_eq!(instance.get_effect_kind(ctx, 0).unwrap(), AudioEffectKind::Gain);
         assert!(instance.get_effect_kind(ctx, 8).is_err());
-        assert!(instance.get_effect_parameter_count(ctx, 8).is_err());
+        assert!(instance.get_effect_parameters(ctx, 8).is_err());
         assert!(instance.get_effect_bypass(ctx, 8).is_err());
         assert!(instance.set_effect_bypass(ctx, 8, true).is_err());
-        assert!(instance.get_effect_parameter_info(ctx, 0, 64).is_err());
-        assert!(instance.get_effect_parameter(ctx, 0, 64).is_err());
-        assert!(instance.set_effect_parameter(ctx, 0, 64, 0.0_f32).is_err());
-        assert!(instance.set_effect_parameter(ctx, 8, 0, 0.0_f32).is_err());
+        assert!(instance.get_effect_parameter_info(ctx, 0, past).is_err());
+        assert!(instance.get_effect_parameter(ctx, 0, past).is_err());
+        assert!(instance.set_effect_parameter(ctx, 0, past, 0.0_f32).is_err());
+        assert!(
+            instance
+                .set_effect_parameter(ctx, 8, AudioGainParam::GainDb, 0.0_f32)
+                .is_err()
+        );
         assert!(instance.get_modulator(ctx, 8).is_err());
 
         // A data payload holds at most 65,536 bytes.
         let oversized = vec![0_u8; 65_537];
-        assert!(instance.set_effect_parameter(ctx, 0, 0, oversized.as_slice()).is_err());
+        assert!(
+            instance
+                .set_effect_parameter(ctx, 0, AudioGainParam::GainDb, oversized.as_slice())
+                .is_err()
+        );
         assert_eq!(
-            instance.get_effect_parameter(ctx, 0, 0).unwrap(),
+            instance.get_effect_parameter(ctx, 0, AudioGainParam::GainDb).unwrap(),
             AudioEffectParameterValue::Float(-3.0)
         );
 
@@ -823,16 +851,26 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         // Effects parameter read/write and bypass.
         assert_eq!(inst.effect_count(ctx).unwrap(), 1);
         assert_eq!(inst.get_effect_kind(ctx, 0).unwrap(), AudioEffectKind::Gain);
-        assert!(inst.get_effect_parameter_count(ctx, 0).unwrap() >= 1);
-        let info = inst.get_effect_parameter_info(ctx, 0, 0).unwrap();
+        assert_eq!(
+            inst.get_effect_parameters(ctx, 0).unwrap(),
+            [AudioGainParam::GainDb.into()]
+        );
+        assert_eq!(
+            inst.find_effect_parameter(ctx, 0, "gain_db").unwrap(),
+            Some(AudioGainParam::GainDb.into())
+        );
+        assert_eq!(inst.find_effect_parameter(ctx, 0, "mix").unwrap(), None);
+        assert!(inst.get_effect_parameter(ctx, 0, AudioPanParam::Pan).is_err());
+        let info = inst.get_effect_parameter_info(ctx, 0, AudioGainParam::GainDb).unwrap();
         assert!(!info.name.is_empty());
         assert_eq!(
-            inst.get_effect_parameter(ctx, 0, 0).unwrap(),
+            inst.get_effect_parameter(ctx, 0, AudioGainParam::GainDb).unwrap(),
             AudioEffectParameterValue::Float(-3.0)
         );
-        inst.set_effect_parameter(ctx, 0, 0, -6.0_f32).unwrap();
+        inst.set_effect_parameter(ctx, 0, AudioGainParam::GainDb, -6.0_f32)
+            .unwrap();
         assert_eq!(
-            inst.get_effect_parameter(ctx, 0, 0).unwrap(),
+            inst.get_effect_parameter(ctx, 0, AudioGainParam::GainDb).unwrap(),
             AudioEffectParameterValue::Float(-6.0)
         );
         assert!(!inst.get_effect_bypass(ctx, 0).unwrap());
@@ -906,103 +944,5 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
 
         inst.release(ctx).unwrap();
         snap.release(ctx).unwrap();
-    });
-}
-
-#[test]
-fn transitions_and_nested_child_and_parent_handles() {
-    let mut rig = ScriptEventRig::new();
-    rig.register_clip("clips/loop", 48_000);
-
-    let mut child_def = single_event("child", "clips/loop");
-    child_def.timeline = Timeline {
-        markers: vec![Marker {
-            name: "Bridge".into(),
-            position_seconds: 0.25,
-        }],
-        transitions: vec![EventTransition {
-            name: "to_bridge".into(),
-            source_region: None,
-            conditions: Vec::new(),
-            destination: TransitionDestination::Marker {
-                name: "Bridge".into(),
-                offset_seconds: 0.0,
-            },
-            quantization: Quantization::NextBar,
-            fade: AudioFade::linear(0.05),
-            late_policy: AudioTransitionLatePolicy::WaitForReady,
-            automatic: false,
-            instrument: None,
-            bridge_seconds: None,
-        }],
-        ..Default::default()
-    };
-    rig.register_event("events/child", child_def);
-
-    let parent_def = base_event(
-        "parent",
-        "Music",
-        Instrument::Nested {
-            event: "events/child".into(),
-            parameters: Default::default(),
-            inherit_bus: false,
-            inherit_parameters: false,
-        },
-    );
-    let parent_ref = rig.register_event("events/parent", parent_def);
-
-    let parent = rig.harness.ctx(rig.node, |ctx| {
-        let asset = Assets::load::<AudioEvent>(ctx, parent_ref).unwrap();
-        let parent = Audio::create_event(ctx, &asset).unwrap();
-        assert!(!parent.inherit_bus(ctx).unwrap());
-        parent.set_inherit_bus(ctx, true).unwrap();
-        assert!(parent.inherit_bus(ctx).unwrap());
-        assert!(!parent.inherit_parameters(ctx).unwrap());
-        parent.set_inherit_parameters(ctx, true).unwrap();
-        assert!(parent.inherit_parameters(ctx).unwrap());
-        assert!(parent.child(ctx).unwrap().is_none());
-        assert!(parent.parent(ctx).unwrap().is_none());
-        parent.start(ctx, Quantization::Immediate).unwrap();
-        parent
-    });
-
-    // Tick once so the nested child spawns.
-    rig.tick_audio(256);
-
-    rig.harness.ctx(rig.node, |ctx| {
-        let child = parent.child(ctx).unwrap().expect("nested child spawned");
-        assert_ne!(child, parent);
-        assert!(child.is_runtime_owned(ctx).unwrap());
-        assert_eq!(child.asset_reference(ctx).unwrap(), "events/child");
-        assert_eq!(child.bus(ctx).unwrap().id(), AudioBusId::MUSIC);
-        assert_eq!(child.parent(ctx).unwrap(), Some(parent));
-
-        // Trigger and cancel a transition on the playing child.
-        child
-            .trigger_transition(ctx, "to_bridge", Some(AudioTransitionLatePolicy::KeepDeadline))
-            .unwrap();
-        let status = child.transition(ctx).unwrap().expect("transition status");
-        assert_eq!(status.phase, AudioTransitionPhase::Preparing);
-        assert_eq!(status.late_policy, AudioTransitionLatePolicy::KeepDeadline);
-        assert!(child.cancel_transition(ctx).unwrap());
-        assert!(child.trigger_transition(ctx, "missing", None).is_err());
-
-        // The engine owns the child: releasing its handle releases nothing.
-        child.release(ctx).unwrap();
-        assert!(!child.is_released(ctx));
-        assert!(!parent.is_released(ctx));
-    });
-
-    rig.tick_audio(0);
-    rig.harness.ctx(rig.node, |ctx| {
-        let child = parent.child(ctx).unwrap().expect("the child plays on");
-        // The parent's handle from the child is the parent's own.
-        child
-            .parent(ctx)
-            .unwrap()
-            .expect("child knows parent")
-            .release(ctx)
-            .unwrap();
-        assert!(parent.is_released(ctx));
     });
 }

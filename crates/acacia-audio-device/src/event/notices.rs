@@ -7,6 +7,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioInputPermission;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_io::{
     AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange, AudioDevices, AudioInput, AudioInputSessionId,
@@ -260,7 +261,7 @@ pub fn publish_notice_to_engine_queue(
                 return false;
             };
             let draft = EventDraft {
-                u32_0: event.0,
+                u32_0: event.raw(),
                 u32_1: *index,
                 u32_2: sample_rate,
                 u64_aux: *dsp_sample,
@@ -318,7 +319,7 @@ pub fn publish_notice_to_engine_queue(
             }
             queue
                 .push(EventDraft {
-                    u32_0: event.0,
+                    u32_0: event.raw(),
                     u32_2: sample_rate,
                     u64_aux: *dsp_sample,
                     ..EventDraft::new(EventId::AUDIO_PROGRAMMER_REQUEST, EventPhase::End)
@@ -327,7 +328,7 @@ pub fn publish_notice_to_engine_queue(
         }
         PendingNotice::EventStopped(AudioEventStoppedNotice { event }) => queue
             .push(EventDraft {
-                u32_0: event.0,
+                u32_0: event.raw(),
                 u32_1: u32::from(event_released),
                 ..EventDraft::new(EventId::AUDIO_EVENT_STOPPED, EventPhase::End)
             })
@@ -347,16 +348,16 @@ pub trait EngineQueueNotice {
 impl EngineQueueNotice for crate::AudioConcurrencyDecision {
     fn publish(&self, queue: &mut EngineEventQueue) -> bool {
         let (playback_kind, playback_id) = match self.playback {
-            crate::AudioConcurrencyPlayback::Event(id) => (0u8, id.0),
-            crate::AudioConcurrencyPlayback::Voice(id) => (1u8, id.0),
+            crate::AudioConcurrencyPlayback::Event(id) => (0u8, id.raw()),
+            crate::AudioConcurrencyPlayback::Voice(id) => (1u8, id.raw()),
         };
         let (replacement_kind, replacement_id) = match self.replacement {
-            Some(crate::AudioConcurrencyPlayback::Event(id)) => (0u8, id.0),
-            Some(crate::AudioConcurrencyPlayback::Voice(id)) => (1u8, id.0),
+            Some(crate::AudioConcurrencyPlayback::Event(id)) => (0u8, id.raw()),
+            Some(crate::AudioConcurrencyPlayback::Voice(id)) => (1u8, id.raw()),
             None => (255u8, 0),
         };
         let draft = EventDraft {
-            source_id: self.owner,
+            source_id: acacia_audio_core::engine::owner_code(self.owner),
             u64_aux: self.dsp_sample,
             u32_0: self.sample_rate,
             u32_1: playback_id,
@@ -403,7 +404,7 @@ impl EngineQueueNotice for AudioInputDeviceLost {
     fn publish(&self, queue: &mut EngineEventQueue) -> bool {
         queue
             .push(EventDraft {
-                source_id: self.session.0,
+                source_id: self.session.raw(),
                 ..EventDraft::new(EventId::AUDIO_INPUT_DEVICE_LOST, EventPhase::End)
             })
             .is_some()

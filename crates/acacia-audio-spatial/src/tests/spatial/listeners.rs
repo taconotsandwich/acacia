@@ -133,8 +133,8 @@ fn dominant_listener_accounts_for_attenuation_and_source_cone() {
     );
     spatial.cone = Some(AudioCone {
         forward: -Vector3::UNIT_X,
-        inner_angle: 30.0,
-        outer_angle: 60.0,
+        inner_angle: 30.0_f32.to_radians(),
+        outer_angle: 60.0_f32.to_radians(),
         outer_gain: 0.0,
     });
     assert_eq!(

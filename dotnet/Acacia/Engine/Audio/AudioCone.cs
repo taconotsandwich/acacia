@@ -2,14 +2,43 @@ using System.Numerics;
 
 namespace Acacia.Engine.Audio;
 
+/// <summary>The directions a source is loud in. Unset, it is equally loud all around.</summary>
 public readonly record struct AudioCone
 {
-    public AudioCone() { }
+    private readonly float? _innerAngle;
+    private readonly float? _outerAngle;
+    private readonly float? _outerGain;
+    private readonly Vector3? _forward;
 
-    public float InnerAngle { get; init; } = 360f;
-    public float OuterAngle { get; init; } = 360f;
-    public float OuterGain { get; init; } = 1f;
-    public Vector3 Forward { get; init; } = Vector3.UnitZ;
+    /// <summary>Full angle in radians within which the gain is 1. Defaults to a whole turn.</summary>
+    public float InnerAngle
+    {
+        get => _innerAngle ?? MathF.Tau;
+        init => _innerAngle = Unset.Store(value, MathF.Tau);
+    }
+
+    /// <summary>
+    /// Full angle in radians beyond which the gain is <see cref="OuterGain"/>. Defaults to a whole turn.
+    /// </summary>
+    public float OuterAngle
+    {
+        get => _outerAngle ?? MathF.Tau;
+        init => _outerAngle = Unset.Store(value, MathF.Tau);
+    }
+
+    /// <summary>Gain outside the cone, from 0 to 1. Defaults to 1.</summary>
+    public float OuterGain
+    {
+        get => _outerGain ?? 1f;
+        init => _outerGain = Unset.Store(value, 1f);
+    }
+
+    /// <summary>The axis of the cone in the source's space. Defaults to +Z.</summary>
+    public Vector3 Forward
+    {
+        get => _forward ?? Vector3.UnitZ;
+        init => _forward = Unset.Store(value, Vector3.UnitZ);
+    }
 
     internal void Validate()
     {
@@ -20,12 +49,12 @@ public readonly record struct AudioCone
                 && float.IsFinite(Forward.Z)
                 && float.IsFinite(forwardLength)
                 && forwardLength != 0f
-                && InnerAngle is >= 0f and <= 360f
+                && InnerAngle is >= 0f and <= MathF.Tau
                 && OuterAngle >= InnerAngle
-                && OuterAngle <= 360f
+                && OuterAngle <= MathF.Tau
                 && OuterGain is >= 0f and <= 1f,
             "cone",
-            "requires a finite nonzero forward, 0 <= inner <= outer <= 360 degrees and gain in 0..=1"
+            "requires a finite nonzero forward, 0 <= inner <= outer <= a whole turn in radians and gain in 0..=1"
         );
     }
 

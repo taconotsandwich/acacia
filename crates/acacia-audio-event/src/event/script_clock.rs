@@ -1,5 +1,6 @@
 //! What a script reads and controls of the beat clock, on `AudioClock`.
 
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_clock::clock::deadline::BeatClockSchedulingInternal;
 use acacia_audio_clock::ports::ScheduleHost;
 use acacia_audio_clock::{AudioClock, AudioScheduledTime, BeatClock, Quantization};
@@ -105,7 +106,7 @@ fn read_output<R>(ctx: &ScriptCtx<'_>, read: impl FnOnce(&acacia_audio_clock::Ds
     let clock = ctx
         .resource::<AudioClock>()
         .ok_or_else(|| AudioError::InvalidEvent("AudioClock resource is not installed".into()))?;
-    Ok(read(&clock.0))
+    Ok(read(clock.dsp()))
 }
 
 /// Keep the beat `beat` picks as a time that follows the tempo.

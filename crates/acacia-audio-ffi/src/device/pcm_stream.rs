@@ -1,6 +1,7 @@
 use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus,
 };
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_pcm::engine::pcm_stream_voice;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
@@ -78,9 +79,9 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
             sample_rate: options.sample_rate,
             channels: options.channels,
             latency_ms: options.latency_ms,
-            bus: AudioBusId(options.bus),
+            bus: AudioBusId::from_raw(options.bus),
             volume: options.volume,
-            priority: options.priority,
+            priority: acacia_audio_core::AudioPriority::new(options.priority),
             fade_in,
         };
         let mut voice_id = 0;
@@ -88,7 +89,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
             out,
             |audio| {
                 let stream = AudioState::of_mut(audio).play_pcm_stream(options)?;
-                voice_id = pcm_stream_voice(&stream).0;
+                voice_id = pcm_stream_voice(&stream).raw();
                 Ok(stream)
             },
             ManagedSubscriptions::insert_stream,

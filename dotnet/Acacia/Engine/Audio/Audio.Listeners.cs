@@ -2,10 +2,13 @@ namespace Acacia.Engine.Audio;
 
 public static partial class Audio
 {
-    public const int MaxListeners = 8;
+    private const int ListenerSlots = 8;
+
+    /// <summary>How many listener slots there are.</summary>
+    public static int MaxListeners => ListenerSlots;
 
     /// <summary>Maximum number of distinct reverb return buses mixed concurrently.</summary>
-    public const int MaxReverbBuses = 8;
+    public static int MaxReverbBuses => 8;
 
     public static unsafe AudioListener? GetListener(int index)
     {
@@ -29,18 +32,19 @@ public static partial class Audio
         );
     }
 
-    public static unsafe AudioListener?[] Listeners
+    /// <summary>Every listener slot in order; an empty one is null.</summary>
+    public static unsafe IReadOnlyList<AudioListener?> Listeners
     {
         get
         {
-            FfiAudioListener* values = stackalloc FfiAudioListener[MaxListeners];
+            FfiAudioListener* values = stackalloc FfiAudioListener[ListenerSlots];
             byte mask = 0;
             AudioInterop.Check(
-                NativeMethods.acacia_audio_get_listeners((IntPtr)values, MaxListeners, (IntPtr)(&mask)),
+                NativeMethods.acacia_audio_get_listeners((IntPtr)values, ListenerSlots, (IntPtr)(&mask)),
                 "Listener snapshot failed"
             );
-            var result = new AudioListener?[MaxListeners];
-            for (int index = 0; index < MaxListeners; index++)
+            var result = new AudioListener?[ListenerSlots];
+            for (int index = 0; index < ListenerSlots; index++)
                 if ((mask & (1 << index)) != 0)
                     result[index] = AudioListener.FromNative(values[index]);
             return result;
@@ -71,5 +75,5 @@ public static partial class Audio
     }
 
     internal static void RequireListenerIndex(int index) =>
-        AudioGuards.RequireParameter(index is >= 0 and < MaxListeners, "listener", "listener index must be in 0..8");
+        AudioGuards.RequireParameter(index is >= 0 and < ListenerSlots, "listener", "listener index must be in 0..8");
 }

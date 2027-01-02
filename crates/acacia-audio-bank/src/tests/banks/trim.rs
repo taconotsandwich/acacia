@@ -18,7 +18,7 @@ fn resolving_a_bank_entry_makes_its_bank_the_last_trimmed() {
     let older = unpinned(&banks, "older", own_clip());
     let newer = unpinned(&banks, "newer", own_clip());
     banks
-        .resolve::<AudioClip>(&format!("bank:{}/tone", older.0))
+        .resolve::<AudioClip>(&format!("bank:{}/tone", older.raw()))
         .unwrap()
         .unwrap();
     assert_eq!(trim_after_an_unload(&banks, 64), 64);

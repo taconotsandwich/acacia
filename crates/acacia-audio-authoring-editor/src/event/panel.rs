@@ -60,7 +60,7 @@ impl AudioPanel for EventPanel {
         let event: AudioEventDefinition = host.document.read()?;
         host.set_text(NAME, &event.name)?;
         host.set_text(BUS, &event.bus)?;
-        host.set_text(PRIORITY, &event.priority.to_string())?;
+        host.set_text(PRIORITY, &event.priority.value().to_string())?;
         let clip = match &event.instrument {
             Instrument::Single { clip } => clip.as_str(),
             _ => "",
@@ -81,9 +81,9 @@ impl AudioPanel for EventPanel {
                 .stage(|event: &mut AudioEventDefinition| event.bus = text)?),
             CLIP => set_clip(host, text),
             PRIORITY => match text.parse::<u8>() {
-                Ok(priority) => Ok(host
-                    .document
-                    .stage(|event: &mut AudioEventDefinition| event.priority = priority)?),
+                Ok(priority) => Ok(host.document.stage(|event: &mut AudioEventDefinition| {
+                    event.priority = acacia_audio::AudioPriority::new(priority)
+                })?),
                 Err(_) => {
                     host.document.report(Diagnostic::error(
                         Some("priority"),

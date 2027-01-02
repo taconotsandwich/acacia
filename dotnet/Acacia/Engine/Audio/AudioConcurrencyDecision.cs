@@ -1,10 +1,12 @@
+#nullable enable
+
 namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioConcurrencyDecision(
     AudioConcurrencyDecisionKind Kind,
     AudioConcurrencyPlayback Playback,
     AudioConcurrencyPlayback? Replacement,
-    ulong Owner,
+    AudioOwnerId? Owner,
     AudioConcurrencyScope Scope,
     string Name,
     AudioConcurrencyReason Reason,
@@ -28,7 +30,7 @@ public readonly record struct AudioConcurrencyDecision(
         uint replacement = evt.U322;
         if (
             !EnumGuards.IsDefined((AudioConcurrencyDecisionKind)kind)
-            || !EnumGuards.IsDefined((AudioConcurrencyPlaybackKind)playbackKind)
+            || AudioConcurrencyPlayback.FromNative(playbackKind, playback) is not { } started
             || !EnumGuards.IsDefined((AudioConcurrencyScope)scope)
             || !EnumGuards.IsDefined((AudioConcurrencyReason)reason)
             || (rule != byte.MaxValue && !EnumGuards.IsDefined((AudioConcurrencyRule)rule))
@@ -36,17 +38,16 @@ public readonly record struct AudioConcurrencyDecision(
         )
             throw new InvalidOperationException("Invalid native concurrency decision.");
         bool stolen = kind == (byte)AudioConcurrencyDecisionKind.Stolen;
-        if (
-            stolen
-                ? !EnumGuards.IsDefined((AudioConcurrencyPlaybackKind)replacementKind)
-                : replacementKind != byte.MaxValue
-        )
+        AudioConcurrencyPlayback? replaced = stolen
+            ? AudioConcurrencyPlayback.FromNative(replacementKind, replacement)
+            : null;
+        if (stolen ? replaced is null : replacementKind != byte.MaxValue)
             throw new InvalidOperationException("Invalid native concurrency replacement.");
         return new(
             (AudioConcurrencyDecisionKind)kind,
-            new((AudioConcurrencyPlaybackKind)playbackKind, playback),
-            stolen ? new AudioConcurrencyPlayback((AudioConcurrencyPlaybackKind)replacementKind, replacement) : null,
-            evt.SourceId,
+            started,
+            replaced,
+            AudioOwnerId.FromNative(evt.SourceId),
             (AudioConcurrencyScope)scope,
             name,
             (AudioConcurrencyReason)reason,

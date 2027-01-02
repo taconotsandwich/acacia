@@ -7,7 +7,7 @@ fn route_changes_keep_their_cause_when_delivered_through_the_c_abi() {
     use acacia_events::EventId;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let mut app = app();
-    let clock = app.world.resource::<AudioClock>().0.clone();
+    let clock = app.world.resource::<AudioClock>().dsp().clone();
     acacia_audio_io::session::Session::for_clock(&clock).route_changed(false);
     acacia_audio_io::session::Session::for_clock(&clock).route_changed(true);
     app.update();

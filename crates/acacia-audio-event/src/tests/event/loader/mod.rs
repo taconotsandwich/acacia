@@ -21,7 +21,7 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
         spatializer: None,
         name: "Door".to_string(),
         bus: "SFX".to_string(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 1,
         stealing: StealingMode::Oldest,
         instrument: Instrument::Single {

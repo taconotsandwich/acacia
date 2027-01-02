@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio::engine::RawId as _;
 
 use acacia_core::{AssetId, Entity};
 use acacia_loader::Handle;
@@ -210,10 +211,10 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     #[cfg(feature = "audio")]
     {
         state
-            .set_audio_bus(surface, acacia_audio::AudioBusId(2))
+            .set_audio_bus(surface, acacia_audio::AudioBusId::from_raw(2))
             .expect("the surface is live");
         state
-            .set_audio_priority(surface, acacia_audio::AudioPriority(10))
+            .set_audio_priority(surface, acacia_audio::AudioPriority::new(10))
             .expect("the surface is live");
     }
 
@@ -222,8 +223,8 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     assert!(settings.muted());
     #[cfg(feature = "audio")]
     {
-        assert_eq!(settings.bus(), acacia_audio::AudioBusId(2));
-        assert_eq!(settings.priority(), acacia_audio::AudioPriority(10));
+        assert_eq!(settings.bus(), acacia_audio::AudioBusId::from_raw(2));
+        assert_eq!(settings.priority(), acacia_audio::AudioPriority::new(10));
     }
     let snapshot = state.snapshot(surface).expect("the surface is live");
     assert_eq!(snapshot.volume, 0.25);
@@ -231,8 +232,8 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     assert!(snapshot.audio_enabled);
     #[cfg(feature = "audio")]
     {
-        assert_eq!(snapshot.audio_bus, acacia_audio::AudioBusId(2));
-        assert_eq!(snapshot.audio_priority, acacia_audio::AudioPriority(10));
+        assert_eq!(snapshot.audio_bus, acacia_audio::AudioBusId::from_raw(2));
+        assert_eq!(snapshot.audio_priority, acacia_audio::AudioPriority::new(10));
     }
 }
 

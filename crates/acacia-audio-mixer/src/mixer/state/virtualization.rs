@@ -1,6 +1,6 @@
 use super::*;
 use crate::event::VirtualBehavior;
-use acacia_audio_clock::FadeShape;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_spatial::PreparedSpatializersInternal;
 use acacia_audio_spatial::VoicePathsInternal;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
@@ -137,7 +137,7 @@ impl ActiveVoice {
         // A voice leaving through a transition fades on this same ramp, and a
         // pending jump owns it until the jump lands.
         if !self.transition_out && self.pending_seek.is_none() {
-            self.seek_ramp = FadeState::new_fade_in(ramp, FadeShape::Linear);
+            self.seek_ramp = FadeState::new_fade_in(ramp, CurveShape::Linear);
         }
     }
 

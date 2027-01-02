@@ -141,10 +141,10 @@ fn musical_deadlines_follow_accepted_tempo_edits_and_reorder_against_absolute_sa
     let musical = scheduler.schedule(at.clone(), note(60)).unwrap();
     let absolute = scheduler.schedule(36000, note(61)).unwrap();
     beats.set_bpm(60.0).unwrap();
-    assert_eq!(at.dsp_sample(), 24000);
+    assert_eq!(at.deadline_sample(), 24000);
     let update = rx.recv().unwrap();
     update.apply();
-    assert_eq!(at.dsp_sample(), 48000);
+    assert_eq!(at.deadline_sample(), 48000);
     clock.advance(36000);
     assert_eq!(scheduler.pop_due().unwrap().unwrap().id, absolute);
     assert!(scheduler.pop_due().unwrap().is_none());

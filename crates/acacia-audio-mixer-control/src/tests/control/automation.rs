@@ -6,9 +6,10 @@
 use super::*;
 use crate::control::effect_control::EffectControlInternal;
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioBusId;
-use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, Limiter, MultibandDynamics};
+use acacia_audio_effects::CurveShape;
+use acacia_audio_effects::effects::params::{AudioGateParam, AudioLimiterParam, AudioMultibandDynamicsParam};
+use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_source_graph::MixerHost;
 
@@ -23,7 +24,7 @@ fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }
 }
 
@@ -32,7 +33,7 @@ const LOOKAHEAD_REFUSAL: &str = "latency-changing lookahead requires a prepared 
 #[test]
 fn only_the_live_handle_reads_and_edits_its_curve() {
     let (mut mixer, receiver) = controls();
-    let target = AudioAutomationTarget::BusGain(AudioBusId(0));
+    let target = AudioAutomationTarget::BusGain(AudioBusId::MASTER);
     let first = mixer
         .schedule_automation(target, &[point(0, 1.0), point(480, 0.5)])
         .unwrap();
@@ -59,7 +60,7 @@ fn only_the_live_handle_reads_and_edits_its_curve() {
 #[test]
 fn cancelling_sends_an_empty_curve_and_retires_the_handle() {
     let (mut mixer, receiver) = controls();
-    let target = AudioAutomationTarget::BusGain(AudioBusId(0));
+    let target = AudioAutomationTarget::BusGain(AudioBusId::MASTER);
     let handle = mixer.schedule_automation(target, &[point(0, 0.5)]).unwrap();
     assert!(matches!(
         receiver.try_recv(),
@@ -82,24 +83,24 @@ fn latency_changing_lookahead_is_never_automated() {
     let (mut mixer, receiver) = controls();
     let limiter = mixer
         .add_effect(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &AudioEffectConfig::for_kind(AudioEffectKind::Limiter).unwrap(),
         )
         .unwrap();
     let multiband = mixer
         .add_effect(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
     receiver.try_iter().for_each(drop);
-    for (effect, index) in [
-        (limiter, Limiter::LOOKAHEAD_MS),
-        (multiband, MultibandDynamics::LOOKAHEAD_MS),
+    for (effect, parameter) in [
+        (limiter, AudioLimiterParam::LookaheadMs.into()),
+        (multiband, AudioMultibandDynamicsParam::LookaheadMs.into()),
     ] {
         assert!(matches!(
             mixer.schedule_automation(
-                AudioAutomationTarget::EffectParameter { effect, index },
+                AudioAutomationTarget::EffectParameter { effect, parameter },
                 &[point(0, 1.0)],
             ),
             Err(AudioError::InvalidParameter {
@@ -113,7 +114,7 @@ fn latency_changing_lookahead_is_never_automated() {
         .schedule_automation(
             AudioAutomationTarget::EffectParameter {
                 effect: limiter,
-                index: 0,
+                parameter: AudioLimiterParam::CeilingDb.into(),
             },
             &[point(0, -6.0)],
         )
@@ -126,25 +127,26 @@ fn effect_control_reports_float_bounds_for_automation_except_lookahead() {
     let (mut mixer, _receiver) = controls();
     let limiter = mixer
         .add_effect(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &AudioEffectConfig::for_kind(AudioEffectKind::Limiter).unwrap(),
         )
         .unwrap();
     let control = mixer.effect(limiter).unwrap();
     assert_eq!(
-        EffectControlInternal::automation_bounds(control, 0).unwrap(),
+        EffectControlInternal::automation_bounds(control, AudioLimiterParam::CeilingDb.into()).unwrap(),
         (-24.0, 0.0)
     );
     assert_eq!(
-        EffectControlInternal::automation_bounds(control, 2).unwrap(),
+        EffectControlInternal::automation_bounds(control, AudioLimiterParam::ReleaseMs.into()).unwrap(),
         (0.0, 2000.0)
     );
     assert!(matches!(
-        EffectControlInternal::automation_bounds(control, Limiter::LOOKAHEAD_MS),
+        EffectControlInternal::automation_bounds(control, AudioLimiterParam::LookaheadMs.into()),
         Err(AudioError::InvalidParameter {
             reason: LOOKAHEAD_REFUSAL,
             ..
         })
     ));
-    assert!(EffectControlInternal::automation_bounds(control, 3).is_err());
+    let of_another_kind = AudioGateParam::ThresholdDb.into();
+    assert!(EffectControlInternal::automation_bounds(control, of_another_kind).is_err());
 }

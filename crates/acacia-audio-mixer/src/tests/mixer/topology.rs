@@ -1,8 +1,9 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 
 fn layout() -> GraphLayout<Vec<BusRoute>, Vec<Option<BusSend>>> {
     let route = |id, parent| BusRoute {
-        id: AudioBusId(id),
+        id: AudioBusId::from_raw(id),
         parent,
         vca: None,
         sidechain: None,
@@ -37,7 +38,7 @@ fn a_recording_restores_a_finite_send_and_refuses_one_that_is_not() {
 /// The master and two children, with room for one send.
 fn siblings() -> GraphLayout<Vec<BusRoute>, Vec<Option<BusSend>>> {
     let route = |id, parent| BusRoute {
-        id: AudioBusId(id),
+        id: AudioBusId::from_raw(id),
         parent,
         vca: None,
         sidechain: None,

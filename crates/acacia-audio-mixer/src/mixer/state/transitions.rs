@@ -104,7 +104,7 @@ impl MixerEngine {
                             .pending_stop
                             .as_ref()
                             .filter(|stop| !stop.started)
-                            .map(|stop| stop.at.dsp_sample())
+                            .map(|stop| stop.at.deadline_sample())
                     }))
             })
             .filter(|sample| *sample > now)
@@ -130,7 +130,7 @@ impl MixerEngine {
                 voice
                     .pending_stop
                     .as_ref()
-                    .filter(|stop| !stop.started && stop.at.dsp_sample() <= sample)
+                    .filter(|stop| !stop.started && stop.at.deadline_sample() <= sample)
                     .map(|stop| {
                         stop.at.trigger();
                         (voice.id, stop.fade)

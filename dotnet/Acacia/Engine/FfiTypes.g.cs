@@ -233,7 +233,7 @@ internal struct FfiAudioAutomationTarget
     public uint Owner;
     public uint Destination;
     public uint Slot;
-    public uint Index;
+    public uint Parameter;
     public byte Kind;
     public byte Tap;
 }
@@ -639,6 +639,16 @@ internal struct FfiAudioTransitionStatus
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioErrorNumbers
+{
+    public ulong Requested;
+    public ulong Available;
+    public double Ratio;
+    public float MaxRatio;
+    public byte Choice;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioBackendInfo
 {
     public byte Backend;
@@ -809,8 +819,7 @@ internal struct FfiAudioModulator
     public float Release;
     public uint TargetBus;
     public byte TargetSlot;
-    public byte TargetEffect;
-    public ushort TargetParameter;
+    public uint TargetParameter;
     public float Amount;
     public uint SourceBus;
     public float FloorDb;
@@ -955,7 +964,7 @@ internal struct FfiMidiDispatchInfo
 internal struct FfiMidiAccessStatus
 {
     public byte State;
-    public byte SysexEnabled;
+    public byte SysExEnabled;
 }
 
 [StructLayout(LayoutKind.Sequential)]

@@ -1,3 +1,4 @@
+use acacia_audio::engine::RawId as _;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -51,7 +52,7 @@ fn play(stream: &mut AudioDecodeStream, voice_id: AudioVoiceId) -> MixerEngine {
                 sends: Default::default(),
                 spatializer: None,
                 monitor: None,
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 priority: 128,
                 start_at: None,
                 start_frame: 0,
@@ -99,7 +100,7 @@ fn a_cold_stream_primes_then_plays_through_without_underrunning() {
     assert_eq!(stream.buffered_frames(), primed_frames);
     assert_eq!(stream.underrun_frames(), 0);
 
-    let mut mixer = play(&mut stream, AudioVoiceId(1));
+    let mut mixer = play(&mut stream, AudioVoiceId::from_raw(1));
     let mut output = [0.0; BLOCK_FRAMES];
     let mut rendered_frames = 0;
     let mut heard_signal = false;
@@ -123,7 +124,7 @@ fn seeking_discards_every_queued_pre_seek_sample() {
     let clip = clip();
     let mut sought = open_stream(&clip, 0.0);
     let old_generation = sought.generation();
-    let mut sought_mixer = play(&mut sought, AudioVoiceId(2));
+    let mut sought_mixer = play(&mut sought, AudioVoiceId::from_raw(2));
     let mut before_seek = [0.0; BLOCK_FRAMES];
     sought_mixer.render(&mut before_seek, BLOCK_FRAMES, 1, OUTPUT_SAMPLE_RATE);
     assert!(
@@ -136,7 +137,7 @@ fn seeking_discards_every_queued_pre_seek_sample() {
     assert_ne!(sought.generation(), old_generation);
 
     let mut reference = open_stream(&clip, TARGET);
-    let mut reference_mixer = play(&mut reference, AudioVoiceId(3));
+    let mut reference_mixer = play(&mut reference, AudioVoiceId::from_raw(3));
     let mut sought_output = [0.0; COMPARED_FRAMES];
     let mut reference_output = [0.0; COMPARED_FRAMES];
     sought_mixer.render(&mut sought_output, COMPARED_FRAMES, 1, OUTPUT_SAMPLE_RATE);
@@ -155,7 +156,7 @@ fn end_of_stream_finishes_the_seek_generation_in_its_final_render() {
     let clip = clip();
     let mut stream = open_stream(&clip, 0.0);
     let old_generation = stream.generation();
-    let voice_id = AudioVoiceId(4);
+    let voice_id = AudioVoiceId::from_raw(4);
     let mut mixer = play(&mut stream, voice_id);
 
     stream.seek(TARGET).expect("seek request is accepted");
@@ -199,7 +200,7 @@ fn seeking_into_the_duration_padding_primes_silence_and_finishes() {
     assert!(stream.ended());
     assert_eq!(stream.buffered_frames(), remaining_frames);
 
-    let voice_id = AudioVoiceId(5);
+    let voice_id = AudioVoiceId::from_raw(5);
     let mut mixer = play(&mut stream, voice_id);
     let mut output = vec![1.0; remaining_frames + EXTRA_FRAMES];
     mixer.render(&mut output, remaining_frames + EXTRA_FRAMES, 1, OUTPUT_SAMPLE_RATE);
@@ -271,7 +272,7 @@ fn seeking_into_audible_media_decodes_non_silent_samples() {
 
     let clip = clip();
     let mut stream = open_stream(&clip, TARGET);
-    let mut mixer = play(&mut stream, AudioVoiceId(6));
+    let mut mixer = play(&mut stream, AudioVoiceId::from_raw(6));
     let mut output = [0.0; RENDER_FRAMES];
     mixer.render(&mut output, RENDER_FRAMES, 1, OUTPUT_SAMPLE_RATE);
 

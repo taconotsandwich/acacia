@@ -1,4 +1,5 @@
 use acacia_audio_core::RenderLimits;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::effects::chain::EffectChain;
@@ -113,7 +114,7 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert!(matches!(
-        mixer.add_effect(AudioBusId(0), &gain()),
+        mixer.add_effect(AudioBusId::MASTER, &gain()),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert!(matches!(
@@ -121,7 +122,7 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(state.effect_count(voice).unwrap(), 0);
-    assert_eq!(mixer.effect_count(AudioBusId(0)).unwrap(), 0);
+    assert_eq!(mixer.effect_count(AudioBusId::MASTER).unwrap(), 0);
     assert!(rx.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();

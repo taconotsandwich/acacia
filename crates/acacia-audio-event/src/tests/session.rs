@@ -1,5 +1,7 @@
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_clock::AudioSessionState;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_io::session::Session;
 
 use crate::AudioPlugin;
@@ -14,7 +16,7 @@ fn resume(session: &Session) {
 #[test]
 fn background_notices_are_bounded_and_overflow_is_reported() {
     let mut app = app();
-    let clock = app.world.resource::<AudioClock>().0.clone();
+    let clock = app.world.resource::<AudioClock>().dsp().clone();
     for _ in 0..3000 {
         acacia_audio_io::session::Session::for_clock(&clock)
             .interrupted(acacia_audio_io::AudioSessionReason::Interruption);
@@ -65,7 +67,7 @@ fn manual_render_continues_through_a_physical_output_interruption() {
     for app in [&mut control, &mut interrupted] {
         AudioState::of(&app.world.resource::<Audio>())
             .try_send(acacia_audio_mixer::command::AudioCommand::PlayVoice {
-                voice_id: acacia_audio_core::AudioVoiceId(1),
+                voice_id: acacia_audio_core::AudioVoiceId::from_raw(1),
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: (0..4800).map(|frame| (frame % 83) as f32 / 100.0).collect(),
                 clip_sample_rate: 48_000,
@@ -80,7 +82,7 @@ fn manual_render_continues_through_a_physical_output_interruption() {
             .render(100)
             .unwrap(),
     );
-    let clock = interrupted.world.resource::<AudioClock>().0.clone();
+    let clock = interrupted.world.resource::<AudioClock>().dsp().clone();
     acacia_audio_io::session::Session::for_clock(&clock).interrupted(acacia_audio_io::AudioSessionReason::Interruption);
     let rendered = AudioState::of(&interrupted.world.resource::<Audio>())
         .render(200)

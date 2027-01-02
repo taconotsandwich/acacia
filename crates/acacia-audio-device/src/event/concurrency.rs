@@ -1,5 +1,6 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioConcurrencyOptions;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::{
     event::concurrency::AudioConcurrencyRule, event::concurrency::AudioConcurrencySettings,
@@ -44,7 +45,7 @@ pub enum MemberSource {
 pub struct Member {
     pub ducking: acacia_audio_mixer::event::ducking::DuckGains,
     pub source: MemberSource,
-    pub owner: u64,
+    pub owner: Option<acacia_audio_core::AudioOwnerId>,
     pub order: u64,
     pub priority: u8,
     pub volume: f32,
@@ -112,6 +113,9 @@ impl SharedConcurrency {
     }
 }
 
+/// The group and the owner an admission is counted under.
+type HistoryKey = (u64, Option<acacia_audio_core::AudioOwnerId>);
+
 pub struct Concurrency {
     pub decisions: super::notices::Notices,
     pub rejected: u64,
@@ -122,7 +126,7 @@ pub struct Concurrency {
     pub members: Table<AudioConcurrencyPlayback, Member>,
     pub forced_stops: Table<AudioConcurrencyPlayback, AudioFade>,
     pub(super) ducking_scratch: acacia_audio_core::memory::vector::DspVec<super::ducking::DuckCandidate>,
-    history: Table<(u64, u64), u64>,
+    history: Table<HistoryKey, u64>,
     next_group: u64,
     memory: acacia_audio_core::AudioMemory,
     _storage: acacia_audio_core::memory::MemoryReservation,
@@ -164,7 +168,7 @@ impl Concurrency {
     }
 
     pub fn event_id(&mut self) -> Result<AudioEventId, AudioError> {
-        let id = AudioEventId(self.next_event);
+        let id = AudioEventId::from_raw(self.next_event);
         self.next_event = self
             .next_event
             .checked_add(1)
@@ -262,7 +266,7 @@ impl Concurrency {
             })?;
             let settings = &group.value;
             let reject = |reason, message| Rejection::group(name, Some(settings.rule), reason, message);
-            let owner = if settings.limit_to_owner { incoming.owner } else { 0 };
+            let owner = if settings.limit_to_owner { incoming.owner } else { None };
             let wait = retrigger_frames(*settings, rate);
             if self
                 .history

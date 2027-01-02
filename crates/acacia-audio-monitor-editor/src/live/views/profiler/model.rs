@@ -1,6 +1,7 @@
 //! The profiler view: the newest look at the game's audio, what has gone wrong
 //! since the view began watching, and the one object it was asked to follow.
 
+use acacia_audio::engine::RawId as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -223,7 +224,7 @@ fn followed_row(snapshot: &AudioInspection, typed: &str) -> Option<String> {
         return None;
     }
     let budget = block_budget_micros(&snapshot.diagnostics);
-    if let Ok(voice) = typed.parse().map(AudioVoiceId) {
+    if let Ok(voice) = typed.parse().map(AudioVoiceId::from_raw) {
         return snapshot
             .voices
             .iter()
@@ -237,7 +238,7 @@ fn followed_row(snapshot: &AudioInspection, typed: &str) -> Option<String> {
     let event = events.instances.iter().find(|event| event.name == typed)?;
     Some(format!(
         "Event {} {}: {:?}, {} voices",
-        event.id.0,
+        event.id.raw(),
         event.name,
         event.state,
         event.voices.len(),

@@ -1,6 +1,7 @@
 use acacia_app::SettingsError;
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio_clock::AudioSendTap;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{
     config::AudioBusConfig, config::AudioMixerSettings, config::AudioSendConfig, config::AudioSidechainConfig,
@@ -354,9 +355,12 @@ fn a_retired_id_is_not_handed_to_a_bus_without_an_explicit_id() {
     let state = crate::AudioState::new(sender, &config);
     let mixer = crate::AudioMixer::new(state.mixer_parts(), &config).unwrap();
 
-    assert_eq!(mixer.find_bus("Master"), Some(acacia_audio_core::AudioBusId(0)));
-    assert_eq!(mixer.find_bus("Music"), Some(acacia_audio_core::AudioBusId(2)));
-    assert_eq!(mixer.find_bus("SFX"), Some(acacia_audio_core::AudioBusId(4)));
+    assert_eq!(mixer.find_bus("Master"), Some(acacia_audio_core::AudioBusId::MASTER));
+    assert_eq!(
+        mixer.find_bus("Music"),
+        Some(acacia_audio_core::AudioBusId::from_raw(2))
+    );
+    assert_eq!(mixer.find_bus("SFX"), Some(acacia_audio_core::AudioBusId::from_raw(4)));
 }
 
 #[test]

@@ -5,7 +5,7 @@ use acacia_audio_clock::{
     AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AudioEffect, AudioFade, AudioScheduledTime,
     AudioSendTap,
 };
-use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId, AudioMemory, VcaId};
+use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId, AudioMemory, AudioVcaId};
 use acacia_audio_dsp::processor::NativeEffectFactory;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::{
@@ -203,13 +203,13 @@ pub trait AudioMixerInternal: Sized {
     fn find_bus(&self, path: &str) -> Option<AudioBusId>;
 
     /// The VCA called `name`.
-    fn find_vca(&self, name: &str) -> Option<VcaId>;
+    fn find_vca(&self, name: &str) -> Option<AudioVcaId>;
 
     /// The VCA `id` names, `None` for an unknown one.
-    fn vca(&self, id: VcaId) -> Option<&VcaInfo>;
+    fn vca(&self, id: AudioVcaId) -> Option<&VcaInfo>;
 
     /// Linear volume of a VCA.
-    fn vca_volume(&self, id: VcaId) -> Option<f32>;
+    fn vca_volume(&self, id: AudioVcaId) -> Option<f32>;
 
     /// The levels a bus last rendered.
     fn bus_meter(&self, id: AudioBusId) -> Option<BusMeterSnapshot>;
@@ -232,7 +232,7 @@ pub trait AudioMixerInternal: Sized {
     fn set_bus_paused(&mut self, bus: AudioBusId, paused: bool) -> Result<(), AudioError>;
 
     /// Set the linear volume of a VCA, reached over `fade`.
-    fn set_vca_volume(&mut self, vca: VcaId, volume: f32, fade: AudioFade) -> Result<(), AudioError>;
+    fn set_vca_volume(&mut self, vca: AudioVcaId, volume: f32, fade: AudioFade) -> Result<(), AudioError>;
 
     /// The control state of a bus effect, `None` for a stale handle.
     fn effect(&self, handle: AudioEffect) -> Option<&EffectControl>;
@@ -540,15 +540,15 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         AudioMixer::<H>::find_bus(self, path)
     }
 
-    fn find_vca(&self, name: &str) -> Option<VcaId> {
+    fn find_vca(&self, name: &str) -> Option<AudioVcaId> {
         AudioMixer::<H>::find_vca(self, name)
     }
 
-    fn vca(&self, id: VcaId) -> Option<&VcaInfo> {
+    fn vca(&self, id: AudioVcaId) -> Option<&VcaInfo> {
         AudioMixer::<H>::vca(self, id)
     }
 
-    fn vca_volume(&self, id: VcaId) -> Option<f32> {
+    fn vca_volume(&self, id: AudioVcaId) -> Option<f32> {
         AudioMixer::<H>::vca_volume(self, id)
     }
 
@@ -576,7 +576,7 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         AudioMixer::<H>::set_bus_paused(self, bus, paused)
     }
 
-    fn set_vca_volume(&mut self, vca: VcaId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
+    fn set_vca_volume(&mut self, vca: AudioVcaId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
         AudioMixer::<H>::set_vca_volume(self, vca, volume, fade)
     }
 

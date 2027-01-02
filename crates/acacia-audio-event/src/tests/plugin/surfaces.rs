@@ -36,7 +36,7 @@ fn filter_gain(value: &AudioSurfaceMaterialDefinition) -> f32 {
 /// hall's entity.
 fn behind_a_wall(app: &mut App, reference: &str) -> Entity {
     let mut hall = room("Hall");
-    hall.wall_material = Some(reference.into());
+    hall.set_wall_material(Some(reference.into())).unwrap();
     let hall = spawn_room(app, hall, HALL);
     spawn_room(app, room("Kitchen"), KITCHEN);
     // Off the axis, so the listener hears no exact hard pan.
@@ -210,7 +210,11 @@ fn a_bank_holds_its_material_until_no_wall_names_it() {
         assert!(issues.is_empty(), "{issues:?}");
 
         // Once no wall names it, the unload finishes and nothing retains it.
-        app.world.get_component_mut::<AudioRoom>(hall).unwrap().wall_material = None;
+        app.world
+            .get_component_mut::<AudioRoom>(hall)
+            .unwrap()
+            .set_wall_material(None)
+            .unwrap();
         level(&mut app);
         assert!(banks.info(bank).is_err(), "the bank unloaded");
         assert!(version.upgrade().is_none(), "nothing retains the material");
@@ -227,7 +231,11 @@ fn a_bank_no_wall_names_any_more_trims_as_any_other() {
     assert!(level(&mut app) > 0.0);
 
     // The wall names another material, and the scene lets this one go.
-    app.world.get_component_mut::<AudioRoom>(hall).unwrap().wall_material = Some("missing".into());
+    app.world
+        .get_component_mut::<AudioRoom>(hall)
+        .unwrap()
+        .set_wall_material(Some("missing".into()))
+        .unwrap();
     level(&mut app);
     assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
     banks.trim(0);

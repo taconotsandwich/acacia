@@ -1,17 +1,17 @@
 use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 
-use super::invalid;
+use super::{require, require_finite, require_non_negative};
 use acacia_audio_core::AudioError;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AudioHdrReleaseMode {
-    /// The window falls 10 dB every `release_seconds`.
-    Linear,
     /// The window closes on its target with `release_seconds` as time constant.
     #[default]
     Exponential,
+    /// The window falls 10 dB every `release_seconds`.
+    Linear,
 }
 
 /// The loudest voices lower the rest of the bus so quiet detail stays audible.
@@ -43,18 +43,13 @@ impl Default for AudioHdrConfig {
 
 impl Validate for AudioHdrConfig {
     fn validate(&self) -> Result<(), AudioError> {
-        if !self.threshold_db.is_finite() {
-            return Err(invalid("threshold_db: must be finite"));
-        }
-        if !(self.ratio.is_finite() && self.ratio >= 1.0) {
-            return Err(invalid("ratio: must be finite and at least 1"));
-        }
-        if !(self.attack_seconds.is_finite() && self.attack_seconds >= 0.0) {
-            return Err(invalid("attack_seconds: must be finite and non-negative"));
-        }
-        if !(self.release_seconds.is_finite() && self.release_seconds >= 0.0) {
-            return Err(invalid("release_seconds: must be finite and non-negative"));
-        }
-        Ok(())
+        require_finite("threshold_db", self.threshold_db)?;
+        require(
+            self.ratio.is_finite() && self.ratio >= 1.0,
+            "ratio",
+            "must be finite and at least 1",
+        )?;
+        require_non_negative("attack_seconds", self.attack_seconds)?;
+        require_non_negative("release_seconds", self.release_seconds)
     }
 }

@@ -1,3 +1,4 @@
+use acacia_audio::engine::AudioClockInternal as _;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
@@ -207,7 +208,7 @@ fn acacia_open_error(input: bool) -> Option<String> {
         engine::AudioState,
     };
     if input {
-        let clock = AudioClock(Arc::new(DspClock::new(48000)));
+        let clock = AudioClock::from_dsp(Arc::new(DspClock::new(48000)));
         AudioInput::default()
             .open(
                 &AudioInputOptions {

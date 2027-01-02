@@ -20,12 +20,15 @@ fn sphere(center: Vec3, radius: f32) -> ZoneGeometry3D {
 
 fn room(name: &str, priority: i32, center: Vec3, wall: Option<&str>) -> (AudioRoom, i32, ZoneGeometry3D) {
     (
-        AudioRoom {
-            name: name.into(),
-            room_tone: None,
-            room_tone_volume: 1.0,
-            wall_material: wall.map(str::to_string),
-        },
+        AudioRoom::default()
+            .with_name(name)
+            .unwrap()
+            .with_room_tone(None)
+            .unwrap()
+            .with_room_tone_volume(1.0)
+            .unwrap()
+            .with_wall_material(wall.map(str::to_string))
+            .unwrap(),
         priority,
         sphere(center, 5.0),
     )
@@ -33,12 +36,15 @@ fn room(name: &str, priority: i32, center: Vec3, wall: Option<&str>) -> (AudioRo
 
 fn door(openness: f32) -> (AudioPortal, ZoneGeometry3D) {
     (
-        AudioPortal {
-            name: "Door".into(),
-            front_room: Some("Hall".into()),
-            back_room: Some("Kitchen".into()),
-            openness,
-        },
+        AudioPortal::default()
+            .with_name("Door")
+            .unwrap()
+            .with_front_room(Some("Hall".into()))
+            .unwrap()
+            .with_back_room(Some("Kitchen".into()))
+            .unwrap()
+            .with_openness(openness)
+            .unwrap(),
         sphere(Vec3::new(10.0, 0.0, 0.0), 1.0),
     )
 }
@@ -177,7 +183,7 @@ fn door_and_wall_compare_by_gain_times_filter_gain() {
     // A fully obstructing bend keeps 1 - 0.4 = 0.6 of the door's level;
     // brick keeps (1 - 0.65 * 0.75) * (1 - 0.4 * 0.5) = 0.41.
     let settings = AudioDiffractionSettings {
-        points: vec![(0.0, 1.0), (180.0, 1.0)],
+        points: vec![(0.0, 1.0), (std::f32::consts::PI, 1.0)],
         ..Default::default()
     };
     let rooms = walled(Some("brick"), None);

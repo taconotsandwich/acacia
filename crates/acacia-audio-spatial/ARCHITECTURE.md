@@ -15,7 +15,8 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns per-voice spatial parameters (`SpatialParams`, `AudioAttenuation`,
   `AudioCone`, `AudioOcclusion`) and the math that turns them into
   gain, pan and pitch.
-- Owns the spatializers: constant-power panning, the measured
+- Owns the spatializers: `AudioSpatializer`, the name a voice, event or
+  mixer selects one by; constant-power panning, the measured
   `MeasuredHrtf` (with `hrtf`) and the `SpeakerPanner` for speaker
   layouts.
 - Owns the room model: `AudioRoom`, `AudioPortal`, the room graph, routes
@@ -31,7 +32,8 @@ Package: `acacia-audio`. Zone: runtime.
 | `schema` | Scene components: `AudioListener2D`, `AudioListener3D`, `AudioRoom`, `AudioPortal`, `AudioDiffractionSettings`, `AudioSurface`, `AudioSurfaceMaterial`, `AudioReflectSettings`, `MultiPositionEmitter`, `MultiPositionMode` |
 | `spatial::listeners` | `AudioListener`, `ListenerSet`, `AudioListenerSelection`, `AudioListenerBlend`, `ListenerZoneFilter`, `ListenerMix`, `listener_gain`; `descriptors` |
 | `spatial::attenuation`, `spatial::cone`, `spatial::doppler`, `spatial::panning` | `AudioAttenuation`, `AudioAttenuationMode` (including a custom curve); `AudioCone`; `doppler_pitch`; `constant_power_pan`, `compute_pan_angle` |
-| `spatial::hrtf` | `AudioSpatializer`, `HrtfSpatializer`, `PanningSpatializer`, `build`; `HrtfDataset`, `HrtfMeasurement`, `MeasuredHrtf` (`hrtf`) |
+| `spatial::spatializer` | `AudioSpatializer`: `PANNING`, `HRTF` or the name a plugin registers |
+| `spatial::hrtf` | `BuiltInSpatializer` (the two the engine has), `HrtfSpatializer`, `PanningSpatializer`, `build`; `HrtfDataset`, `HrtfMeasurement`, `MeasuredHrtf` (`hrtf`) |
 | `spatial::speakers`, `spatial::speaker_output` | `SpeakerPanner` over a layout's speaker triangles and pairs; `SpeakerOutput` with LFE and stereo mixdown matrices |
 | `spatial::occlusion` | `AudioOcclusion`, `OcclusionFilter`, `RecordedOcclusionFilter` |
 | `spatial::renderers` | `PreparedSpatializers` (one history per listener slot), `prepare_renderers` |
@@ -47,6 +49,11 @@ Package: `acacia-audio`. Zone: runtime.
 - `ListenerSet`: eight fixed slots, starting with listener zero at the
   origin. A voice's `AudioListenerSelection` mask picks slots; each listener
   is spatialized on its own, then weighted and summed.
+- `AudioListener2D`, `AudioListener3D`, `AudioRoom`, `AudioPortal` and
+  `MultiPositionEmitter` keep their fields private. A setter refuses a bad
+  value with `AudioError::InvalidParameter` and keeps the one before; what
+  takes two fields, such as a portal between different rooms, is in
+  `validate`.
 - `HrtfSpatializer`: the render-thread trait every spatializer
   implements; its `latency_frames` stays constant across direction
   changes.
@@ -80,13 +87,14 @@ voice's spatializer, and mixes the reverb sends from `ZoneMix`.
    before they reach render storage.
 3. HRTF uses the KEMAR set in `data/kemar.bin`, resampled from 44100 Hz
    when needed and shared per sample rate through `AudioMemory`. Without
-   `hrtf`, asking for `AudioSpatializer::Hrtf` is an error.
+   `hrtf`, asking for `AudioSpatializer::HRTF` is an error.
 4. At most `MAX_REVERB_BUSES` reverb buses are active at once; a compile
    that would need more fails. `mix` allocates nothing.
 5. Reflections follow the zone shape: 3D reflects off `Box` zones to
    several orders, 2D off `Rect` lattices and first-order `Polygon`
    edges; round shapes and 3D `ConvexHull` produce none.
 6. `doppler_pitch` clamps the pitch multiplier to 0.5 to 2.0.
+7. Cone angles and diffraction angles are radians, in memory and in files.
 
 ## Dependencies
 

@@ -13,7 +13,9 @@ AudioEventDefinition {
     spatializer: None,
     name: "Footstep",
     bus: "SFX/Footsteps",
-    priority: 128,
+    priority: AudioPriority(
+        128,
+    ),
     max_instances: 4,
     stealing: Oldest,
     instrument: Multi {

@@ -10,6 +10,7 @@ use acacia_audio_core::AudioCodec;
 use acacia_audio_core::AudioError;
 #[cfg(test)]
 use acacia_audio_core::RenderLimits;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::mixer::state::MixerEngine;

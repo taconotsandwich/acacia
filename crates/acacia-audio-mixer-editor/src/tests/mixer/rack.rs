@@ -2,6 +2,7 @@
 //! against the file as written, and a live rack's order and handles hold up in
 //! the PCM of a real mixer.
 
+use acacia_audio::engine::RawId as _;
 use acacia_audio::{
     AudioEffectConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
     AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
@@ -400,7 +401,7 @@ fn a_live_target_is_a_bus_or_a_voice() {
     assert_eq!(LiveTarget::parse("Music").unwrap(), music());
     assert!(matches!(
         LiveTarget::parse("voice 7").unwrap(),
-        LiveTarget::Voice(voice) if voice.0 == 7
+        LiveTarget::Voice(voice) if voice.raw() == 7
     ));
     assert!(LiveTarget::parse("voice x").is_err());
 

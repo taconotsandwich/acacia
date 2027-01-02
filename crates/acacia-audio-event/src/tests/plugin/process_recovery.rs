@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 
@@ -49,7 +50,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default();
     state
         .try_send(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: vec![0.0; sample_rate as usize].into(),
             clip_sample_rate: sample_rate,

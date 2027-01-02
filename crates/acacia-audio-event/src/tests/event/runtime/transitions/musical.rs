@@ -59,7 +59,7 @@ fn tempo_edits_move_the_transition_fade_and_all_destination_layers() {
                     .enumerate()
                     .find(|(_, value)| (**value - expected).abs() >= 1e-6)
             );
-            assert_eq!(boundary(&h, id).dsp_sample(), at);
+            assert_eq!(boundary(&h, id).deadline_sample(), at);
             marker(&mut h, id, at);
         }
     }
@@ -87,7 +87,7 @@ fn starting_the_outgoing_fade_freezes_the_deadline_even_for_a_delayed_tempo_comm
             h.beat.set_bpm(60.0).unwrap();
         }
         h.render(200);
-        assert_eq!(time.dsp_sample(), 24_000);
+        assert_eq!(time.deadline_sample(), 24_000);
         marker(&mut h, id, 24_000);
     }
 }
@@ -102,6 +102,7 @@ fn cancellation_before_a_retimed_fade_releases_the_retained_grid() {
     h.beat.set_bpm(60.0).unwrap();
     h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
+    h.render(240);
     assert!(h.render(50_000).iter().all(|value| *value == 0.0));
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
@@ -177,7 +178,7 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
     h.render(16);
     second.set_bpm(60.0).unwrap();
     let at = second.sample_for_beat(0.75);
-    assert!(at > first_time.dsp_sample());
+    assert!(at > first_time.deadline_sample());
     let frames = (at - h.beat.clock_sample()) as usize;
     let mut output = vec![0.0; (frames + 128) * 2];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -194,6 +195,6 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
     h.beat.set_bpm(240.0).unwrap();
     second.set_bpm(240.0).unwrap();
     h.render(1);
-    assert_eq!(first_time.dsp_sample(), 24_000);
-    assert_eq!(second_time.dsp_sample(), at);
+    assert_eq!(first_time.deadline_sample(), 24_000);
+    assert_eq!(second_time.deadline_sample(), at);
 }

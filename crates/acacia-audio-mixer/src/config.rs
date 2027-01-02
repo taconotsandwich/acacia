@@ -102,7 +102,7 @@ pub struct AudioMixerSettings {
     pub max_stream_voices: u32,
     pub speed_of_sound: f32,
     #[serde(default)]
-    pub spatializer: acacia_audio_spatial::spatial::hrtf::AudioSpatializer,
+    pub spatializer: acacia_audio_spatial::spatial::spatializer::AudioSpatializer,
     pub buses: Vec<AudioBusConfig>,
     /// Ids of removed buses, which a bus without an explicit id skips.
     #[serde(default)]
@@ -466,9 +466,9 @@ impl AuthoringSettingsProvider for AudioMixerSettings {
                             ),
                             range: None,
                             variants: Some(if cfg!(feature = "hrtf") {
-                                vec!["Panning".into(), "Hrtf".into()]
+                                vec!["panning".into(), "hrtf".into()]
                             } else {
-                                vec!["Panning".into()]
+                                vec!["panning".into()]
                             }),
                         },
                     ],

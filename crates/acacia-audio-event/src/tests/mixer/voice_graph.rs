@@ -3,6 +3,8 @@
 //! as it does in a running game.
 
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -25,7 +27,7 @@ use std::sync::Arc;
 
 use crate::*;
 
-const MASTER: AudioBusId = AudioBusId(0);
+const MASTER: AudioBusId = AudioBusId::MASTER;
 const BLOCK: usize = 480;
 /// Full-scale controls sit 12 dB over this window, so it holds 9 dB.
 const WINDOW: AudioHdrConfig = AudioHdrConfig {
@@ -159,7 +161,7 @@ fn a_cleared_window_reads_nothing() {
 #[test]
 fn a_bus_the_game_does_not_have_reads_nothing() {
     let mix = Mix::new();
-    assert_eq!(mix.mixer.bus_hdr(AudioBusId(u32::MAX)), None);
+    assert_eq!(mix.mixer.bus_hdr(AudioBusId::from_raw(u32::MAX)), None);
 }
 
 #[test]
@@ -190,23 +192,27 @@ fn a_voice_heard_through_a_door_reads_its_route() {
     };
     let room = |name: &str, center| {
         (
-            AudioRoom {
-                name: name.into(),
-                room_tone: None,
-                room_tone_volume: 1.0,
-                wall_material: None,
-            },
+            AudioRoom::default()
+                .with_name(name)
+                .unwrap()
+                .with_room_tone(None)
+                .unwrap()
+                .with_room_tone_volume(1.0)
+                .unwrap(),
             0,
             ball(center, 4.0),
         )
     };
     let (hall, kitchen) = (room("Hall", Vec3::ZERO), room("Kitchen", kitchen_at));
-    let door = AudioPortal {
-        name: "Door".into(),
-        front_room: Some("Hall".into()),
-        back_room: Some("Kitchen".into()),
-        openness: 0.5,
-    };
+    let door = AudioPortal::default()
+        .with_name("Door")
+        .unwrap()
+        .with_front_room(Some("Hall".into()))
+        .unwrap()
+        .with_back_room(Some("Kitchen".into()))
+        .unwrap()
+        .with_openness(0.5)
+        .unwrap();
     let door_geom = ball(Vec3::new(5.0, 0.0, 0.0), 1.0);
     let graph = RoomGraph3D::new(
         &[(&hall.0, hall.1, &hall.2), (&kitchen.0, kitchen.1, &kitchen.2)],

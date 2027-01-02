@@ -15,7 +15,7 @@ fn mix(memory: &AudioMemory) -> Result<SnapshotMix, AudioError> {
                     to_weight: 1.0,
                     start_at: 0.into(),
                     duration_samples: 100,
-                    shape: acacia_audio_clock::FadeShape::Linear,
+                    shape: acacia_audio_effects::CurveShape::Linear,
                 })]
                 .into_iter(),
                 memory,
@@ -137,7 +137,7 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
     let mut mixer = crate::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let handle = mixer
         .add_effect(
-            acacia_audio_core::AudioBusId(0),
+            acacia_audio_core::AudioBusId::MASTER,
             &acacia_audio_effects::effects::AudioEffectConfig::Gain { gain_db: 0.0 },
         )
         .unwrap();
@@ -194,7 +194,7 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
     let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let handle = mixer
         .add_effect(
-            acacia_audio_core::AudioBusId(0),
+            acacia_audio_core::AudioBusId::MASTER,
             &acacia_audio_effects::effects::AudioEffectConfig::Gain { gain_db: 0.0 },
         )
         .unwrap();

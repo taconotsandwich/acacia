@@ -12,7 +12,7 @@ test-support = []
 
 [dependencies]
 acacia-audio-core = { path = "../acacia-audio-core" }
-acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
 serde.workspace = true
 serde_json.workspace = true
 

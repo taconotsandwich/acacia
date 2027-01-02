@@ -3,6 +3,7 @@
 //! saved. Then the documents are closed and opened again.
 
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -150,7 +151,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterialDefinition
             )
             .unwrap();
     }
-    let wall_material = wall.map(|_| format!("bank:{}/wall", stage.bank.0));
+    let wall_material = wall.map(|_| format!("bank:{}/wall", stage.bank.raw()));
     let world = &mut stage.app.world;
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let mut place = |at: [f32; 3]| {
@@ -163,11 +164,16 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterialDefinition
     world.add_component(voice, AudioSource3D::from(settings));
     world.add_component(ear, AudioListener3D::default());
     if wall_material.is_some() {
-        let room = |name: &str, wall_material| AudioRoom {
-            name: name.to_owned(),
-            room_tone: None,
-            room_tone_volume: 1.0,
-            wall_material,
+        let room = |name: &str, wall_material| {
+            AudioRoom::default()
+                .with_name(name)
+                .unwrap()
+                .with_room_tone(None)
+                .unwrap()
+                .with_room_tone_volume(1.0)
+                .unwrap()
+                .with_wall_material(wall_material)
+                .unwrap()
         };
         let walls = Zone3D::default()
             .with_shape(ZoneShape3D::cuboid([10.0, 6.0, 8.0].into()))

@@ -23,6 +23,8 @@ pub struct RecordedVoiceTransport<S = Vec<u8>, M = Box<acacia_audio_midi::sample
     pub compensation_tail: usize,
     pub routing_epoch: u64,
     pub transition_out: bool,
+    pub sounded: bool,
+    pub cut: bool,
 }
 
 impl<'a>
@@ -48,6 +50,8 @@ impl<'a>
             compensation_tail: voice.compensation_tail,
             routing_epoch: voice.routing_epoch,
             transition_out: voice.transition_out,
+            sounded: voice.sounded,
+            cut: voice.cut,
         })
     }
 }
@@ -95,6 +99,8 @@ impl RecordedVoiceTransport {
         voice.compensation_tail = self.compensation_tail;
         voice.routing_epoch = self.routing_epoch;
         voice.transition_out = self.transition_out;
+        voice.sounded = self.sounded;
+        voice.cut = self.cut;
         Ok(())
     }
 }

@@ -3,7 +3,7 @@ use acacia_audio_spatial::AudioListener;
 use acacia_audio_spatial::PreparedSpatialParams;
 use acacia_audio_spatial::PreparedSpatializersInternal;
 use acacia_audio_spatial::spatial::hrtf;
-use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
+use acacia_audio_spatial::spatial::hrtf::BuiltInSpatializer;
 use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
 use acacia_audio_spatial::spatial::listeners::ListenerMix;
 use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
@@ -14,7 +14,7 @@ use acacia_core::engine::ToGlam;
 pub struct SpatialVoiceState {
     pub voice: Option<AudioVoiceId>,
     pub listeners: [SpatialListenerState; MAX_LISTENERS],
-    pub kind: AudioSpatializer,
+    pub kind: BuiltInSpatializer,
 }
 
 #[derive(Debug)]
@@ -29,7 +29,7 @@ pub struct SpatialListenerState {
 
 impl SpatialVoiceState {
     pub fn new(
-        kind: AudioSpatializer,
+        kind: BuiltInSpatializer,
         rate: u32,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
@@ -49,7 +49,7 @@ impl SpatialVoiceState {
         })
     }
     pub fn uses_speaker_panning(&self, custom: Option<&PreparedSpatializers>) -> bool {
-        custom.map_or(Some(self.kind), |custom| custom.builtin()) == Some(AudioSpatializer::Panning)
+        custom.map_or(Some(self.kind), |custom| custom.builtin()) == Some(BuiltInSpatializer::Panning)
     }
     pub fn reset(&mut self) {
         self.voice = None;

@@ -23,7 +23,7 @@ public sealed unsafe class MidiFileTimeline : IDisposable
         }
     }
 
-    private MidiFileTimedInfo Read(uint index, Span<byte> destination)
+    private FfiMidiFileTimedInfo Read(uint index, Span<byte> destination)
     {
         FfiMidiFileTimedInfo info;
         fixed (byte* data = destination)
@@ -37,36 +37,26 @@ public sealed unsafe class MidiFileTimeline : IDisposable
                 ),
                 "MIDI timeline event read failed"
             );
-        return MidiFileTimedInfo.FromNative(info);
-    }
-
-    public MidiFileTimedInfo ReadEvent(uint index, Span<byte> destination)
-    {
-        lock (_handle.Gate)
-        {
-            var info = Read(index, destination);
-            if (info.Event.ByteCount > destination.Length)
-                throw new ArgumentException("MIDI destination is too short.", nameof(destination));
-            return info;
-        }
+        return info;
     }
 
     public MidiFileTimedEvent GetEvent(uint index)
     {
         lock (_handle.Gate)
         {
-            var info = Read(index, Span<byte>.Empty);
+            FfiMidiFileTimedInfo info = Read(index, Span<byte>.Empty);
             byte[] bytes = new byte[checked((int)info.Event.ByteCount)];
             if (bytes.Length != 0)
                 Read(index, bytes);
-            return new(info.Sample, info.Track, new(info.Event, bytes));
+            return new(info.Sample, info.Track, MidiFileEvent.FromNative(in info.Event, bytes));
         }
     }
 
-    public MidiFilePlayback CreatePlayback(ulong sample) => CreatePlayback(AudioScheduledTime.AtSample(sample));
+    public MidiFilePlayback CreatePlayback(ulong sample) => CreatePlayback(new AudioScheduledTime.DspSample(sample));
 
     public MidiFilePlayback CreatePlayback(AudioScheduledTime at)
     {
+        ArgumentNullException.ThrowIfNull(at);
         lock (_handle.Gate)
         {
             var time = at.Native;
@@ -75,6 +65,7 @@ public sealed unsafe class MidiFileTimeline : IDisposable
                 NativeMethods.acacia_audio_midi_file_playback_create(_handle.Id, time.Kind, time.Value, (IntPtr)(&id)),
                 "MIDI file playback creation failed"
             );
+            GC.KeepAlive(at);
             return new(id);
         }
     }

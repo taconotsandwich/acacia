@@ -84,7 +84,7 @@ impl AudioState {
                     .borrow()
                     .start_at
                     .as_ref()
-                    .map(acacia_audio_clock::AudioScheduledTime::dsp_sample)
+                    .map(acacia_audio_clock::AudioScheduledTime::deadline_sample)
             })
             .max()
             .unwrap_or(self.clock.current_samples());

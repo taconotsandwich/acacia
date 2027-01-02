@@ -4,7 +4,7 @@ public static class AudioClock
 {
     /// <summary>Retain the next position on a grid, inclusive of now. It follows
     /// tempo changes until first rendered use. Immediate is not a musical grid.</summary>
-    public static unsafe AudioSchedule ScheduleQuantized(Quantization quantization)
+    public static unsafe AudioScheduledTime ScheduleQuantized(Quantization quantization)
     {
         Validate(quantization);
         AudioGuards.RequireParameter(
@@ -21,12 +21,12 @@ public static class AudioClock
             ),
             "Quantized schedule creation failed"
         );
-        return new AudioSchedule(handle);
+        return new AudioScheduledTime.Musical(new MusicalTime(handle));
     }
 
     /// <summary>Retain a beat position that follows tempo changes until its
     /// first rendered use. Absolute sample schedules remain fixed.</summary>
-    public static unsafe AudioSchedule ScheduleBeat(double beat)
+    public static unsafe AudioScheduledTime ScheduleBeat(double beat)
     {
         AudioGuards.RequireParameter(
             double.IsFinite(beat) && beat >= 0,
@@ -38,7 +38,7 @@ public static class AudioClock
             NativeMethods.acacia_audio_clock_schedule_beat(beat, (IntPtr)(&handle)),
             "Musical schedule creation failed"
         );
-        return new AudioSchedule(handle);
+        return new AudioScheduledTime.Musical(new MusicalTime(handle));
     }
 
     /// <summary>

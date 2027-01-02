@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_core::AudioError;
 use acacia_audio_io::AudioInput;
 use acacia_audio_mixer::input::AudioInputProcessingOptionsInternal as _;
@@ -81,7 +82,7 @@ fn unsupported_required_processing_fails_before_opening_a_device() {
     assert!(matches!(
         input.open(
             &options,
-            &AudioClock(clock(48_000)),
+            &AudioClock::from_dsp(clock(48_000)),
             &acacia_audio_core::AudioMemory::default()
         ),
         Err(AudioError::InvalidParameter {

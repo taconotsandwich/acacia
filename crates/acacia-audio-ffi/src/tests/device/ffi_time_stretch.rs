@@ -1,6 +1,7 @@
 use super::*;
 use crate::device::options::{FfiAudioPlayOptions, resolve_play_options};
 use acacia_audio_core::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
@@ -23,32 +24,32 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
     let mut lookahead = 123_u32;
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_audio_voice_get_time_stretch_lookahead(voice.0, Out::from(&mut lookahead)),
+            acacia_audio_voice_get_time_stretch_lookahead(voice.raw(), Out::from(&mut lookahead)),
             StatusCode::Ok
         );
         assert_eq!(lookahead, 0);
         for (tempo, transpose, quality) in [(f32::NAN, 0.0, 1), (0.1, 0.0, 1), (1.0, 25.0, 1), (1.0, 0.0, 255)] {
             assert_eq!(
-                acacia_audio_voice_set_time_stretch(voice.0, tempo, transpose, quality),
+                acacia_audio_voice_set_time_stretch(voice.raw(), tempo, transpose, quality),
                 StatusCode::InvalidArgument
             );
             assert!(rx.is_empty());
         }
         assert_eq!(
-            acacia_audio_voice_set_time_stretch(voice.0, 0.75, 7.0, 0),
+            acacia_audio_voice_set_time_stretch(voice.raw(), 0.75, 7.0, 1),
             StatusCode::Ok
         );
         assert_eq!(
             acacia_audio_voice_get_time_stretch(
-                voice.0,
+                voice.raw(),
                 Out::from(&mut tempo),
                 Out::from(&mut transpose),
                 Out::from(&mut quality),
             ),
             StatusCode::Ok
         );
-        assert_eq!((tempo, transpose, quality), (0.75, 7.0, 0));
-        assert_eq!(acacia_audio_voice_set_tempo(voice.0, 1.5), StatusCode::PoolFull);
+        assert_eq!((tempo, transpose, quality), (0.75, 7.0, 1));
+        assert_eq!(acacia_audio_voice_set_tempo(voice.raw(), 1.5), StatusCode::PoolFull);
         let kept = scope.with_mut(|world| {
             AudioState::of(&world.resource::<Audio>())
                 .time_stretch(voice)
@@ -61,7 +62,7 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
             AudioCommand::SetVoiceTimeStretch { prepared: Some(_), .. }
         ));
         assert_eq!(
-            acacia_audio_voice_get_time_stretch_lookahead(voice.0, Out::from(&mut lookahead)),
+            acacia_audio_voice_get_time_stretch_lookahead(voice.raw(), Out::from(&mut lookahead)),
             StatusCode::Ok
         );
         assert_eq!(
@@ -69,11 +70,11 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
             acacia_audio_voice::engine::max_lookahead_frames(AudioTimeStretchQuality::LowLatency)
         );
         assert_eq!(
-            acacia_audio_voice_set_time_stretch(voice.0, 0.75, 7.0, 2),
+            acacia_audio_voice_set_time_stretch(voice.raw(), 0.75, 7.0, 2),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_audio_voice_set_transpose_semitones(voice.0, -12.0),
+            acacia_audio_voice_set_transpose_semitones(voice.raw(), -12.0),
             StatusCode::Ok
         );
         assert!(matches!(
@@ -89,7 +90,7 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
         assert_eq!(transposed, -12.0);
         assert_eq!(
             acacia_audio_voice_get_time_stretch(
-                voice.0,
+                voice.raw(),
                 Out::null(),
                 Out::from(&mut transpose),
                 Out::from(&mut quality),
@@ -98,7 +99,7 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
         );
         assert_eq!(peek_last_error(), "tempo: null pointer");
         assert_eq!(
-            acacia_audio_voice_get_time_stretch_lookahead(voice.0, Out::null()),
+            acacia_audio_voice_get_time_stretch_lookahead(voice.raw(), Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");
@@ -176,7 +177,7 @@ fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
     assert_eq!(resolve(Some(&explicit)).unwrap().time_stretch, source.time_stretch);
     explicit.flags = 1 << 15;
     explicit.tempo = 1.0;
-    explicit.time_stretch_quality = 1;
+    explicit.time_stretch_quality = 0;
     let override_options = resolve(Some(&explicit)).unwrap();
     assert_eq!(override_options.time_stretch, AudioTimeStretchOptions::default());
     assert_eq!(source.time_stretch.tempo, 0.75);

@@ -80,12 +80,12 @@ impl AudioEvents {
         } else {
             self.stop_chain_at(current, tick.audio, &handover.at, fade)?;
             self.stop_chain_at(handover.bridge, tick.audio, &arrival, fade)?;
-            if let Some(bridge) = handover.bridge.filter(|_| clock >= handover.at.dsp_sample()) {
+            if let Some(bridge) = handover.bridge.filter(|_| clock >= handover.at.deadline_sample()) {
                 self.take_over(instance, bridge, fade)?;
                 handover.departed = true;
             }
         }
-        if clock < arrival.dsp_sample() {
+        if clock < arrival.deadline_sample() {
             return Ok(false);
         }
         let destination = handover.destination.expect("the stops wait for it");
@@ -110,7 +110,7 @@ impl AudioEvents {
         on: &SwitchTick<'_>,
         handover: &mut Handover,
     ) -> Result<bool, AudioError> {
-        let late = tick.beat.clock_sample() >= handover.at.dsp_sample();
+        let late = tick.beat.clock_sample() >= handover.at.deadline_sample();
         if handover.arrival.is_none() {
             let bridge = handover.bridge.expect("without one the arrival is known");
             if !self.held_ready(bridge, tick)? {

@@ -1,6 +1,7 @@
 //! The running window's hands, and a game for it to read: real audio and a real
 //! remote inspection server, polled deterministically as its frames would.
 
+use acacia_audio::engine::AudioClipInternal;
 use std::cell::RefCell;
 use std::f32::consts::PI;
 use std::path::{Path, PathBuf};
@@ -211,7 +212,7 @@ impl Game {
     pub(in crate::audio_authoring) fn silence(&mut self, voice: AudioVoiceId) {
         self.with_world(|world| {
             AudioState::of_mut(&mut world.resource_mut::<Audio>())
-                .stop(voice, AudioFade::IMMEDIATE)
+                .stop_at(voice, 0.into(), AudioFade::IMMEDIATE)
                 .unwrap()
         });
     }

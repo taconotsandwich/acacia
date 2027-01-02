@@ -1,3 +1,4 @@
+use acacia_audio::engine::AudioClockInternal as _;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -36,7 +37,7 @@ pub(super) fn released(env: &mut Env<'_>) -> Result<(), String> {
 }
 
 fn state(clock: &AudioClock, expected: AudioSessionState) -> Result<(), String> {
-    let actual = clock.0.session_state();
+    let actual = clock.dsp().session_state();
     if actual != expected {
         return Err(format!("focus state {actual:?}, expected {expected:?}"));
     }
@@ -45,7 +46,7 @@ fn state(clock: &AudioClock, expected: AudioSessionState) -> Result<(), String> 
 
 fn wait_state(clock: &AudioClock, expected: AudioSessionState) -> Result<(), String> {
     crate::wait::wait_until("focus state did not arrive", None, || {
-        (clock.0.session_state() == expected).then_some(())
+        (clock.dsp().session_state() == expected).then_some(())
     })?;
     state(clock, expected)
 }
@@ -96,7 +97,7 @@ pub(super) fn check(
     capture: &mut AudioInputSession,
 ) -> Result<(), String> {
     use AudioSessionState::{Active, Interrupted, ResumeRequired};
-    let other_clock = AudioClock(Arc::new(DspClock::new(48_000)));
+    let other_clock = AudioClock::from_dsp(Arc::new(DspClock::new(48_000)));
     let mut other = input
         .open(
             &AudioInputOptions::default(),
@@ -117,12 +118,12 @@ pub(super) fn check(
     change(env, -2, false)?;
     state(clock, Interrupted)?;
     state(&other_clock, Interrupted)?;
-    if clock.0.resume_session().is_ok() {
+    if clock.dsp().resume_session().is_ok() {
         return Err("resumed during transient focus loss".into());
     }
-    let before = clock.0.current_samples();
-    clock.0.advance(128);
-    if clock.0.current_samples() != before {
+    let before = clock.dsp().current_samples();
+    clock.dsp().advance(128);
+    if clock.dsp().current_samples() != before {
         return Err("clock advanced during focus loss".into());
     }
     crate::wait::wait_until("capture did not suspend after focus loss", None, || {
@@ -134,15 +135,15 @@ pub(super) fn check(
     if capture.position() != position {
         return Err("capture continued during focus loss".into());
     }
-    clock.0.set_paused(true);
+    clock.dsp().set_paused(true);
     change(env, 1, false)?;
     state(clock, Active)?;
-    if !clock.0.is_paused() {
+    if !clock.dsp().is_paused() {
         return Err("focus gain cleared manual pause".into());
     }
     discontinuity(capture)?;
     discontinuity(&mut other)?;
-    clock.0.set_paused(false);
+    clock.dsp().set_paused(false);
     drop(other);
     drop(other_clock);
     super::read_audio(capture)?;
@@ -152,7 +153,7 @@ pub(super) fn check(
     change(env, 1, true)?;
     state(clock, ResumeRequired)?;
     clock
-        .0
+        .dsp()
         .resume_session()
         .map_err(|error| error.to_string())?;
     state(clock, Active)?;

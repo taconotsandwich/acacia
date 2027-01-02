@@ -1,5 +1,7 @@
 use crate::AudioState;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
@@ -37,8 +39,7 @@ fn gain(amount: f32, source: AudioModulator) -> AudioModulator {
     source
         .with_target(AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount,
         })
         .with_combination(AudioModulationCombination::Add)
@@ -173,8 +174,10 @@ fn gate_hold_survives_callback_boundaries_with_modulated_parameters() {
                 constant(1.0)
                     .with_target(AudioModulationTarget::EffectParameter {
                         slot: 0,
-                        effect: AudioEffectKind::Gate,
-                        parameter: acacia_audio_effects::effects::Gate::HOLD_MS,
+                        parameter: acacia_audio_effects::engine::effect_parameter(
+                            AudioEffectKind::Gate,
+                            acacia_audio_effects::effects::Gate::HOLD_MS,
+                        ),
                         amount: 20.0,
                     })
                     .with_combination(AudioModulationCombination::Add),
@@ -251,14 +254,14 @@ fn dormant_and_bypassed_effects_keep_phase_while_voice_and_bus_pause_freeze_it()
     assert!((h.sample() - 0.1 * db(5.0)).abs() < 1e-6);
     h.engine
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: AudioBusId(0),
+            bus_id: AudioBusId::MASTER,
             paused: true,
         })
         .unwrap();
     h.render(&mut [0.0; 13]);
     h.engine
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: AudioBusId(0),
+            bus_id: AudioBusId::MASTER,
             paused: false,
         })
         .unwrap();
@@ -289,8 +292,10 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
                 constant(1.0)
                     .with_target(AudioModulationTarget::EffectParameter {
                         slot: 0,
-                        effect: AudioEffectKind::Delay,
-                        parameter: acacia_audio_effects::effects::Delay::TIME_MS,
+                        parameter: acacia_audio_effects::engine::effect_parameter(
+                            AudioEffectKind::Delay,
+                            acacia_audio_effects::effects::Delay::TIME_MS,
+                        ),
                         amount,
                     })
                     .with_combination(AudioModulationCombination::Add)
@@ -375,8 +380,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
             constant(1.0)
                 .with_target(AudioModulationTarget::EffectParameter {
                     slot,
-                    effect: kind,
-                    parameter: index,
+                    parameter: acacia_audio_effects::engine::effect_parameter(kind, index),
                     amount
                 })
                 .with_combination(AudioModulationCombination::Add)
@@ -388,8 +392,8 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         AudioModulationTarget::Volume,
         AudioModulationTarget::PlaybackRate,
         AudioModulationTarget::SendLevel {
-            bus: AudioBusId(0),
-            pre_fader: false,
+            bus: AudioBusId::MASTER,
+            tap: AudioSendTap::PostFader,
         },
     ] {
         assert!(

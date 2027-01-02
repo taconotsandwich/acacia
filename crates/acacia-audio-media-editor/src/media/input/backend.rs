@@ -3,6 +3,7 @@
 //! gets a real session back; only the device list is its own.
 
 use acacia_app::App;
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_audio::{
     Audio, AudioClock, AudioDeviceInfo, AudioError, AudioInput, AudioInputOptions, AudioInputPermission,
     AudioInputProcessingCapabilities, AudioInputSession, engine::AudioState,
@@ -41,7 +42,7 @@ impl InputBackend for LiveInput {
 
     fn open(&mut self, app: &mut App, options: &AudioInputOptions) -> Result<AudioInputSession, AudioError> {
         let memory = AudioState::of(&app.world.resource::<Audio>()).memory();
-        let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+        let clock = AudioClock::from_dsp(app.world.resource::<AudioClock>().dsp().clone());
         app.world.resource_mut::<AudioInput>().open(options, &clock, &memory)
     }
 }

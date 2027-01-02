@@ -1,4 +1,5 @@
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::AudioClipInternal;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 

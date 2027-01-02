@@ -38,8 +38,13 @@ fn a_secondary_output_crosses_the_c_abi() {
             )
         }
     };
-    // SAFETY: `name` is a live slice of `name.len()` readable bytes.
-    let close = || unsafe { acacia_audio_output_close_secondary(name.as_ptr(), name.len() as i32) };
+    let close = || {
+        let mut closed = 2;
+        // SAFETY: `name` is a live slice of `name.len()` readable bytes.
+        let status =
+            unsafe { acacia_audio_output_close_secondary(name.as_ptr(), name.len() as i32, Out::from(&mut closed)) };
+        (status, closed)
+    };
     enter_world(&mut app.world, |scope| {
         assert_eq!(open(254), StatusCode::InvalidArgument);
         assert_eq!(open(255), StatusCode::Ok);
@@ -54,8 +59,8 @@ fn a_secondary_output_crosses_the_c_abi() {
                 .volume_db
         });
         assert_eq!(volume_db, -3.0);
-        assert_eq!(close(), StatusCode::Ok);
-        assert_eq!(close(), StatusCode::InvalidArgument);
+        assert_eq!(close(), (StatusCode::Ok, 1));
+        assert_eq!(close(), (StatusCode::Ok, 0));
     })
     .expect("no world is bound");
 }
@@ -66,20 +71,25 @@ fn a_haptic_bus_crosses_the_c_abi() {
     let bus = b"Music";
     let start = |device: u32, low: f32| {
         // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
-        unsafe { acacia_audio_output_start_haptic(bus.as_ptr(), bus.len() as i32, device, low, 0.5, 5.0, 50.0) }
+        unsafe { acacia_audio_output_start_haptic(bus.as_ptr(), bus.len() as i32, device, low, 0.5, 5.0, 50.0, 256, 0) }
     };
-    // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
-    let stop = || unsafe { acacia_audio_output_stop_haptic(bus.as_ptr(), bus.len() as i32) };
+    let stop = || {
+        let mut stopped = 2;
+        // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
+        let status =
+            unsafe { acacia_audio_output_stop_haptic(bus.as_ptr(), bus.len() as i32, Out::from(&mut stopped)) };
+        (status, stopped)
+    };
     enter_world(&mut app.world, |scope| {
-        assert_eq!(stop(), StatusCode::InvalidArgument);
+        assert_eq!(stop(), (StatusCode::Ok, 0));
         assert_eq!(start(3, f32::NAN), StatusCode::InvalidArgument);
         assert_eq!(start(3, 1.0), StatusCode::Ok);
         assert_eq!(start(4, 1.0), StatusCode::InvalidArgument);
         let (device, _, low, high) =
             scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).haptic_bus("Music").unwrap());
         assert_eq!((device, low, high), (3, 1.0, 0.5));
-        assert_eq!(stop(), StatusCode::Ok);
-        assert_eq!(stop(), StatusCode::InvalidArgument);
+        assert_eq!(stop(), (StatusCode::Ok, 1));
+        assert_eq!(stop(), (StatusCode::Ok, 0));
     })
     .expect("no world is bound");
 }
@@ -88,14 +98,22 @@ fn a_haptic_bus_crosses_the_c_abi() {
 fn audio_objects_cross_the_c_abi() {
     let mut app = app();
     let bus = b"Music";
-    let set = |max_objects: u32, fallback: u8| {
-        // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
-        unsafe { acacia_audio_output_set_objects(bus.as_ptr(), bus.len() as i32, max_objects, fallback) }
+    let set = |max_objects: u32, fallback: &[u8]| {
+        // SAFETY: `bus` and `fallback` are live slices of their lengths.
+        unsafe {
+            acacia_audio_output_set_objects(
+                bus.as_ptr(),
+                bus.len() as i32,
+                max_objects,
+                fallback.as_ptr(),
+                fallback.len() as i32,
+            )
+        }
     };
     enter_world(&mut app.world, |scope| {
-        assert_eq!(set(4, 2), StatusCode::InvalidArgument);
-        assert_eq!(set(0, 0), StatusCode::InvalidArgument);
-        assert_eq!(set(4, 0), StatusCode::Ok);
+        assert_eq!(set(4, b"absent"), StatusCode::InvalidArgument);
+        assert_eq!(set(0, b"panning"), StatusCode::InvalidArgument);
+        assert_eq!(set(4, b"panning"), StatusCode::Ok);
         let max_objects = scope.with_mut(|world| {
             AudioState::of(&world.resource::<Audio>())
                 .audio_object_config()
@@ -130,7 +148,10 @@ fn soundfield_matrices_cross_the_c_abi() {
     // SAFETY: `encoded` holds the 16 writable floats claimed.
     let status = unsafe { acacia_audio_output_soundfield_encoding_matrix(3, 1.0, 0.0, 0.0, encoded.as_mut_ptr(), 16) };
     assert_eq!(status, StatusCode::Ok);
-    let expected = AmbisonicOrder(3).encoding_matrix(Vector3::UNIT_X).unwrap();
+    let expected = AmbisonicOrder::new(3)
+        .unwrap()
+        .encoding_matrix(Vector3::UNIT_X)
+        .unwrap();
     assert_eq!(encoded, expected.gains());
 
     let stereo = acacia_audio_core::AudioSpeakerLayout::stereo();
@@ -153,7 +174,7 @@ fn soundfield_matrices_cross_the_c_abi() {
     };
     assert_eq!(decode(32), StatusCode::Ok);
     assert_ne!(decode(31), StatusCode::Ok);
-    let expected = AmbisonicOrder(3).decoding_matrix(&stereo).unwrap();
+    let expected = AmbisonicOrder::new(3).unwrap().decoding_matrix(&stereo).unwrap();
     assert_eq!(decoded, expected.gains());
 
     // SAFETY: `encoded` holds the 16 writable floats claimed.

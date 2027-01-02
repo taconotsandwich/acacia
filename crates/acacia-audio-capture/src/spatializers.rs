@@ -5,12 +5,12 @@ use acacia_audio_spatial::MAX_LISTENERS;
 use acacia_audio_spatial::PreparedSpatializers;
 use acacia_audio_spatial::PreparedSpatializersInternal;
 use acacia_audio_spatial::spatial::hrtf;
-use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
+use acacia_audio_spatial::spatial::hrtf::BuiltInSpatializer;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedSpatializers<S = [Vec<u8>; MAX_LISTENERS]> {
-    pub kind: AudioSpatializer,
+    pub kind: BuiltInSpatializer,
     pub sample_rate: u32,
     pub renderers: S,
 }
@@ -24,7 +24,7 @@ impl<'a> BorrowedSpatializers<'a> {
     }
 
     pub(crate) fn capture_renderers(
-        kind: AudioSpatializer,
+        kind: BuiltInSpatializer,
         sample_rate: u32,
         renderer: impl Fn(usize) -> &'a dyn acacia_audio_spatial::HrtfSpatializer,
     ) -> Option<Self> {
@@ -44,7 +44,7 @@ impl RecordedSpatializers {
     pub(crate) fn validate(&self) -> Result<(), AudioError> {
         if self.sample_rate == 0
             || self.sample_rate > 384000
-            || (self.kind == AudioSpatializer::Hrtf
+            || (self.kind == BuiltInSpatializer::Hrtf
                 && (!cfg!(feature = "hrtf") || !(8000..=192000).contains(&self.sample_rate)))
             || self.renderers.iter().any(Vec::is_empty)
         {

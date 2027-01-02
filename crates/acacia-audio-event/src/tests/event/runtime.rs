@@ -1,5 +1,6 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Vector3};
@@ -182,7 +183,7 @@ fn definition(instrument: Instrument) -> AudioEventDefinition {
         spatializer: None,
         name: "test".into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument,
@@ -582,12 +583,14 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     h.audio
         .register_spatializer("unusable-default", |_| Err(AudioError::InvalidClipMetadata))
         .unwrap();
-    h.audio.set_default_spatializer(Some("unusable-default")).unwrap();
+    h.audio
+        .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("unusable-default")))
+        .unwrap();
     h.audio
         .register_spatializer("event-pan", |_| Ok(Box::new(PanningSpatializer::default())))
         .unwrap();
     let mut event = definition(Instrument::Single { clip: "tone".into() });
-    event.spatializer = Some("event-pan".into());
+    event.spatializer = Some(acacia_audio_spatial::AudioSpatializer::new("event-pan"));
     let event = AudioEventDefinition::from_value(acacia_binary::to_value(&event).unwrap()).unwrap();
     let id = h.events.create(Arc::new(event)).unwrap();
     h.events

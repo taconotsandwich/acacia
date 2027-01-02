@@ -1,6 +1,7 @@
 //! What the panel saved, on the output of the engine that plays it.
 
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::RawId as _;
 use std::sync::Arc;
 
 use acacia_audio::{Audio, AudioBankAsset, engine::AudioState};
@@ -23,7 +24,7 @@ fn segment_event(stage: &Stage, name: &str, frames: u32) -> String {
             AudioBankAsset::Event(AssetId::new(), Arc::new(parse(&event_playing(&clip)).into())),
         )
         .unwrap();
-    format!("bank:{}/{name}", bank.0)
+    format!("bank:{}/{name}", bank.raw())
 }
 
 /// Each unbroken run of a clip: the frame it began on, and how long it played.

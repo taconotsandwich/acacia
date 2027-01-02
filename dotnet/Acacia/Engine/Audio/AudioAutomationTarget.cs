@@ -1,104 +1,77 @@
 namespace Acacia.Engine.Audio;
 
-public readonly record struct AudioAutomationTarget
+/// <summary>The value an automation curve moves.</summary>
+public abstract record AudioAutomationTarget
 {
-    private AudioAutomationTarget(
-        AudioAutomationTargetKind kind,
-        uint owner,
-        uint destination = 0,
-        AudioSendTap tap = AudioSendTap.PostFader,
-        ulong generation = 0,
-        uint slot = 0,
-        uint index = 0
-    )
-    {
-        Kind = kind;
-        OwnerId = owner;
-        DestinationId = destination;
-        Tap = tap;
-        Generation = generation;
-        Slot = slot;
-        ParameterIndex = index;
-    }
+    private AudioAutomationTarget() { }
 
-    public AudioAutomationTargetKind Kind { get; }
-    internal uint OwnerId { get; }
-    internal uint DestinationId { get; }
-    public AudioSendTap Tap { get; }
-    internal ulong Generation { get; }
-    internal uint Slot { get; }
-    internal uint ParameterIndex { get; }
+    /// <summary>Multiplies the voice's base gain and volume fades before modulation.</summary>
+    public sealed record VoiceGain(AudioVoiceId Voice) : AudioAutomationTarget;
 
-    internal FfiAudioAutomationTarget ToNative() =>
-        new()
-        {
-            Generation = Generation,
-            Slot = Slot,
-            Index = ParameterIndex,
-            Owner = OwnerId,
-            Destination = DestinationId,
-            Kind = (byte)Kind,
-            Tap = Tap == AudioSendTap.PreFader ? (byte)1 : (byte)0,
-        };
-
-    public static AudioAutomationTarget VoiceGain(AudioVoice voice) =>
-        new(AudioAutomationTargetKind.VoiceGain, voice.Id.NativeValue);
-
-    public static AudioAutomationTarget VoicePan(AudioVoice voice) =>
-        new(AudioAutomationTargetKind.VoicePan, voice.Id.NativeValue);
+    /// <summary>Overrides base pan in -1..1 before modulation; cancellation reveals the current base pan.</summary>
+    public sealed record VoicePan(AudioVoiceId Voice) : AudioAutomationTarget;
 
     /// <summary>
-    /// Override independent transposition in -24..24 semitones. Clips and PCM streams retain their pitch processor's
+    /// Overrides independent transposition in -24..24 semitones. Clips and PCM streams retain their pitch processor's
     /// analysis window and lookahead. Cancellation restores the latest base value.
     /// </summary>
-    public static AudioAutomationTarget VoiceTransposition(AudioVoice voice) =>
-        new(AudioAutomationTargetKind.VoiceTransposition, voice.Id.NativeValue);
+    public sealed record VoiceTransposition(AudioVoiceId Voice) : AudioAutomationTarget;
 
-    public static AudioAutomationTarget BusGain(AudioBus bus)
-    {
-        ArgumentNullException.ThrowIfNull(bus);
-        return new(AudioAutomationTargetKind.BusGain, bus.Id.Value);
-    }
+    /// <summary>Multiplies bus gain, fades, snapshots and VCA gain.</summary>
+    public sealed record BusGain(AudioBusId Bus) : AudioAutomationTarget;
 
-    public static AudioAutomationTarget VoiceSend(
-        AudioVoice voice,
-        AudioBus destination,
-        AudioSendTap tap = AudioSendTap.PostFader
-    )
-    {
-        ArgumentNullException.ThrowIfNull(destination);
-        return new(AudioAutomationTargetKind.VoiceSend, voice.Id.NativeValue, destination.Id.Value, tap);
-    }
+    /// <summary>Multiplies an existing voice send's base level before modulation.</summary>
+    public sealed record VoiceSend(AudioVoiceId Voice, AudioBusId Bus, AudioSendTap Tap = AudioSendTap.PostFader)
+        : AudioAutomationTarget;
 
-    public static AudioAutomationTarget BusSend(
-        AudioBus source,
-        AudioBus destination,
-        AudioSendTap tap = AudioSendTap.PostFader
-    )
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(destination);
-        return new(AudioAutomationTargetKind.BusSend, source.Id.Value, destination.Id.Value, tap);
-    }
+    /// <summary>Multiplies an existing bus send's base level at the source bus's DSP sample.</summary>
+    public sealed record BusSend(AudioBusId Source, AudioBusId Destination, AudioSendTap Tap = AudioSendTap.PostFader)
+        : AudioAutomationTarget;
 
     /// <summary>
-    /// Override the base or snapshot float value, then add modulator offsets. Cancellation reveals the latest
-    /// underlying value.
+    /// Overrides the base or snapshot value of a float parameter with fixed latency, then adds modulator offsets.
+    /// Cancellation reveals the latest underlying value.
     /// </summary>
-    public static AudioAutomationTarget EffectParameter(AudioEffect effect, int index)
+    public sealed record EffectParameter(AudioEffect Effect, AudioEffectParameterId Parameter) : AudioAutomationTarget;
+
+    internal FfiAudioAutomationTarget ToNative() =>
+        this switch
+        {
+            VoiceGain target => new() { Kind = 0, Owner = target.Voice.NativeValue },
+            VoicePan target => new() { Kind = 1, Owner = target.Voice.NativeValue },
+            BusGain target => new() { Kind = 2, Owner = target.Bus.Value },
+            VoiceSend target => new()
+            {
+                Kind = 3,
+                Owner = target.Voice.NativeValue,
+                Destination = target.Bus.Value,
+                Tap = Code(target.Tap),
+            },
+            BusSend target => new()
+            {
+                Kind = 4,
+                Owner = target.Source.Value,
+                Destination = target.Destination.Value,
+                Tap = Code(target.Tap),
+            },
+            VoiceTransposition target => new() { Kind = 7, Owner = target.Voice.NativeValue },
+            EffectParameter target => EffectToNative(target),
+            _ => throw new InvalidOperationException("Unknown audio automation target."),
+        };
+
+    private static byte Code(AudioSendTap tap) => tap == AudioSendTap.PreFader ? (byte)1 : (byte)0;
+
+    private static FfiAudioAutomationTarget EffectToNative(EffectParameter target)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        AudioGuards.RequireParameter(index < 64, "automation", "requires a float effect parameter");
-        FfiAudioEffectHandle handle = effect.RequireHandle();
-        return new(
-            handle.TargetKind == 0
-                ? AudioAutomationTargetKind.BusEffectParameter
-                : AudioAutomationTargetKind.VoiceEffectParameter,
-            handle.TargetId,
-            generation: handle.Generation,
-            slot: handle.Slot,
-            index: (uint)index
-        );
+        FfiAudioEffectHandle handle = target.Effect.RequireHandle();
+        return new()
+        {
+            Kind = handle.TargetKind == 0 ? (byte)6 : (byte)5,
+            Owner = handle.TargetId,
+            Generation = handle.Generation,
+            Slot = handle.Slot,
+            Parameter = target.Parameter.RequireCode(),
+        };
     }
 
     internal FfiAudioAutomationPoint Resolve(AudioAutomationPoint point)
@@ -132,11 +105,11 @@ public readonly record struct AudioAutomationTarget
 
     private void RequireInRange(float value) =>
         AudioGuards.RequireParameter(
-            Kind switch
+            this switch
             {
-                AudioAutomationTargetKind.VoicePan => value is >= -1 and <= 1,
-                AudioAutomationTargetKind.VoiceTransposition => value is >= -24 and <= 24,
-                AudioAutomationTargetKind.VoiceEffectParameter or AudioAutomationTargetKind.BusEffectParameter => true,
+                VoicePan => value is >= -1 and <= 1,
+                VoiceTransposition => value is >= -24 and <= 24,
+                EffectParameter => true,
                 _ => value >= 0,
             },
             "automation points",

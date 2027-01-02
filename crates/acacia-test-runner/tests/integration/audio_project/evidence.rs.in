@@ -46,7 +46,7 @@ pub fn cleanup(
     let capture = cx
         .resource_mut::<AudioMixer>()
         .ok_or_else(|| failure("missing AudioMixer"))?
-        .stop_capture(AudioBusId(0))
+        .stop_capture(AudioBusId::MASTER)
         .map_err(failure)?;
     cx.resource_mut::<Audio>()
         .ok_or_else(|| failure("missing AudioState"))?

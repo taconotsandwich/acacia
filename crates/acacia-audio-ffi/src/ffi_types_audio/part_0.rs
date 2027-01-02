@@ -331,7 +331,7 @@ pub struct FfiAudioAutomationTarget {
     pub owner: u32,
     pub destination: u32,
     pub slot: u32,
-    pub index: u32,
+    pub parameter: u32,
     pub kind: u8,
     pub tap: u8,
 }
@@ -341,7 +341,7 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiAudioAutomationTarget, owner) == 8);
     assert!(core::mem::offset_of!(FfiAudioAutomationTarget, destination) == 12);
     assert!(core::mem::offset_of!(FfiAudioAutomationTarget, slot) == 16);
-    assert!(core::mem::offset_of!(FfiAudioAutomationTarget, index) == 20);
+    assert!(core::mem::offset_of!(FfiAudioAutomationTarget, parameter) == 20);
     assert!(core::mem::offset_of!(FfiAudioAutomationTarget, kind) == 24);
     assert!(core::mem::offset_of!(FfiAudioAutomationTarget, tap) == 25);
 };

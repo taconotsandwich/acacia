@@ -13,7 +13,7 @@ use acacia_audio_core::memory::{AudioMemoryCategory, MemoryReservation};
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::OutputCommand;
 use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
-use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
+use acacia_audio_spatial::spatial::spatializer::AudioSpatializer;
 
 #[derive(Default)]
 pub(crate) struct AudioObjects {
@@ -39,13 +39,6 @@ impl NamedSpatializer {
     }
 }
 
-fn builtin_name(kind: AudioSpatializer) -> &'static str {
-    match kind {
-        AudioSpatializer::Panning => "panning",
-        AudioSpatializer::Hrtf => "hrtf",
-    }
-}
-
 impl AudioState {
     /// Keep the highest-ranked `max_objects` positioned voices on exactly this
     /// bus as objects, and fold the rest through `fallback`. Rank is priority,
@@ -56,7 +49,7 @@ impl AudioState {
         let bus = mixer
             .find_bus(&config.bus)
             .ok_or_else(|| AudioError::InvalidBus(config.bus.clone()))?;
-        self.prepare_fallback(config.fallback)?;
+        self.prepare_fallback(&config.fallback)?;
         self.lanes.output.objects.routing = Some((config.clone(), bus));
         self.lanes.output.objects.error = None;
         Ok(())
@@ -91,7 +84,7 @@ impl AudioState {
 
     fn route_audio_objects(&mut self, folded: &mut Vec<(AudioVoiceId, AudioSpatializer)>) -> Result<(), AudioError> {
         let routing = self.lanes.output.objects.routing.as_ref();
-        let target = routing.map(|(config, bus)| (*bus, config.max_objects, config.fallback));
+        let target = routing.map(|(config, bus)| (*bus, config.max_objects, config.fallback.clone()));
         let Some((bus, budget, fallback)) = target else {
             return self.restore_audio_objects(folded, &[]);
         };
@@ -101,7 +94,7 @@ impl AudioState {
         let mut wanted = folding.clone();
         wanted.sort_unstable();
         self.restore_audio_objects(folded, &wanted)?;
-        self.fold_audio_objects(folded, &folding, fallback)
+        self.fold_audio_objects(folded, &folding, &fallback)
     }
 
     /// Everything that may be an object on `bus`, best first. A voice without a
@@ -169,28 +162,28 @@ impl AudioState {
         &mut self,
         folded: &mut Vec<(AudioVoiceId, AudioSpatializer)>,
         folding: &[AudioVoiceId],
-        fallback: AudioSpatializer,
+        fallback: &AudioSpatializer,
     ) -> Result<(), AudioError> {
         for voice in folding {
             let index = folded.binary_search_by_key(voice, |entry| entry.0);
-            if index.is_ok_and(|index| folded[index].1 == fallback) {
+            if index.is_ok_and(|index| folded[index].1 == *fallback) {
                 continue;
             }
             let spatializer = self.prepare_fallback(fallback)?;
             self.send_voice_spatializer(*voice, spatializer)?;
             match index {
-                Ok(index) => folded[index].1 = fallback,
-                Err(index) => folded.insert(index, (*voice, fallback)),
+                Ok(index) => folded[index].1 = fallback.clone(),
+                Err(index) => folded.insert(index, (*voice, fallback.clone())),
             }
         }
         Ok(())
     }
     pub fn prepare_fallback(
         &self,
-        kind: AudioSpatializer,
+        fallback: &AudioSpatializer,
     ) -> Result<Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>, AudioError> {
         self.spatializers
-            .prepare(Some(builtin_name(kind)), self.clock.sample_rate(), &self.memory())
+            .prepare(Some(fallback.name()), self.clock.sample_rate(), &self.memory())
     }
 
     pub fn send_voice_spatializer(

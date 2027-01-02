@@ -8,6 +8,7 @@ use acacia_audio_effects::CurveShapeInternal as _;
 use acacia_core::engine::ToScript;
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::{Quat, Vec3};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);
@@ -29,12 +30,13 @@ fn box_geom(center: Vec3, half_extents: Vec3) -> ZoneGeometry3D {
 
 fn room(name: &str, center: Vec3) -> (AudioRoom, i32, ZoneGeometry3D) {
     (
-        AudioRoom {
-            name: name.into(),
-            room_tone: None,
-            room_tone_volume: 1.0,
-            wall_material: None,
-        },
+        AudioRoom::default()
+            .with_name(name)
+            .unwrap()
+            .with_room_tone(None)
+            .unwrap()
+            .with_room_tone_volume(1.0)
+            .unwrap(),
         0,
         sphere(center, 4.0),
     )
@@ -53,12 +55,15 @@ fn door_with(
     geom: ZoneGeometry3D,
 ) -> (AudioPortal, ZoneGeometry3D) {
     (
-        AudioPortal {
-            name: name.into(),
-            front_room: Some(front.into()),
-            back_room: Some(back.into()),
-            openness,
-        },
+        AudioPortal::default()
+            .with_name(name)
+            .unwrap()
+            .with_front_room(Some(front.into()))
+            .unwrap()
+            .with_back_room(Some(back.into()))
+            .unwrap()
+            .with_openness(openness)
+            .unwrap(),
         geom,
     )
 }
@@ -98,7 +103,7 @@ fn a_straight_line_through_a_door_does_not_turn() {
     );
     let route = route(&graph, HALL, KITCHEN);
     near(route.length, 10.0);
-    near(route.angle_degrees, 0.0);
+    near(route.angle, 0.0);
     near_point(route.virtual_position, HALL);
 
     let settings = AudioDiffractionSettings::default();
@@ -119,7 +124,7 @@ fn a_right_angle_gives_ninety_degrees_and_half_obstruction() {
         &[door("Door", "Hall", "Kitchen", Vec3::new(5.0, 0.0, 0.0))],
     );
     let route = route(&graph, HALL, listener);
-    near(route.angle_degrees, 90.0);
+    near(route.angle, FRAC_PI_2);
     near(route.length, 10.0);
     near_point(route.crossings[0], Vec3::new(5.0, 0.0, 0.0));
     near_point(route.virtual_position, Vec3::new(5.0, -5.0, 0.0));
@@ -138,7 +143,7 @@ fn a_wide_opening_on_the_line_of_sight_does_not_bend_the_route() {
     let graph = graph(&two_rooms(), &[opening]);
     let (source, listener) = (Vec3::new(0.0, 1.0, 0.0), Vec3::new(10.0, -1.0, 0.0));
     let route = route(&graph, source, listener);
-    near(route.angle_degrees, 0.0);
+    near(route.angle, 0.0);
     near(route.length, source.distance(listener));
     near_point(route.virtual_position, source);
 }
@@ -146,14 +151,14 @@ fn a_wide_opening_on_the_line_of_sight_does_not_bend_the_route() {
 #[test]
 fn an_opening_off_the_line_is_crossed_at_its_near_edge() {
     let expected_length = 2.0 * Vec3::new(5.0, 2.0, 0.0).length();
-    let expected_turn = 2.0 * 2.0_f32.atan2(5.0).to_degrees();
+    let expected_turn = 2.0 * 2.0_f32.atan2(5.0);
 
     let sphere_door = door_with("Door", "Hall", "Kitchen", 1.0, sphere(Vec3::new(5.0, 3.0, 0.0), 1.0));
     let graph_sphere = graph(&two_rooms(), &[sphere_door]);
     let route_sphere = route(&graph_sphere, HALL, KITCHEN);
     near_point(route_sphere.crossings[0], Vec3::new(5.0, 2.0, 0.0));
     near(route_sphere.length, expected_length);
-    near(route_sphere.angle_degrees, expected_turn);
+    near(route_sphere.angle, expected_turn);
 
     let box_door = door_with(
         "Door",
@@ -217,7 +222,7 @@ fn a_chain_of_portals_adds_its_lengths_and_turns() {
     );
     let route = route(&graph, HALL, CELLAR);
     assert_eq!(route.crossings.len(), 2);
-    near(route.angle_degrees, 90.0 + 45.0);
+    near(route.angle, FRAC_PI_2 + FRAC_PI_4);
     near(route.length, 5.0 + 5.0 + Vec3::new(5.0, 5.0, 0.0).length());
     assert_eq!(route.openness, 0.25);
     let away = Vec3::new(5.0, -5.0, 0.0).normalize();
@@ -225,7 +230,7 @@ fn a_chain_of_portals_adds_its_lengths_and_turns() {
 }
 
 #[test]
-fn turns_beyond_half_a_circle_hold_at_180_degrees() {
+fn turns_beyond_half_a_circle_hold_at_pi() {
     let graph = graph(
         &[room("Hall", HALL), room("Kitchen", KITCHEN), room("Cellar", CELLAR)],
         &[
@@ -234,7 +239,7 @@ fn turns_beyond_half_a_circle_hold_at_180_degrees() {
         ],
     );
     let route = route(&graph, HALL, CELLAR);
-    assert_eq!(route.angle_degrees, 180.0);
+    assert_eq!(route.angle, PI);
     let settings = AudioDiffractionSettings::default();
     let path = graph.path(HALL, CELLAR, &settings).unwrap();
     assert_eq!(path.occlusion.obstruction, 1.0);
@@ -302,21 +307,21 @@ fn zero_max_portals_keeps_the_level_and_drops_the_bend() {
 #[test]
 fn the_curve_joins_its_points_and_holds_its_ends() {
     let settings = AudioDiffractionSettings {
-        points: vec![(30.0, 0.1), (90.0, 0.4), (150.0, 1.0)],
+        points: vec![(0.5, 0.1), (1.5, 0.4), (2.5, 1.0)],
         ..Default::default()
     };
     assert_eq!(settings.obstruction(0.0), 0.1);
-    assert_eq!(settings.obstruction(30.0), 0.1);
-    near(settings.obstruction(60.0), 0.25);
-    assert_eq!(settings.obstruction(90.0), 0.4);
-    near(settings.obstruction(120.0), 0.7);
-    assert_eq!(settings.obstruction(180.0), 1.0);
+    assert_eq!(settings.obstruction(0.5), 0.1);
+    near(settings.obstruction(1.0), 0.25);
+    assert_eq!(settings.obstruction(1.5), 0.4);
+    near(settings.obstruction(2.0), 0.7);
+    assert_eq!(settings.obstruction(PI), 1.0);
 }
 
 #[test]
 fn the_curve_shape_bends_between_points_and_keeps_them() {
     let settings = |shape| AudioDiffractionSettings {
-        points: vec![(0.0, 0.2), (100.0, 0.8)],
+        points: vec![(0.0, 0.2), (2.0, 0.8)],
         shape,
         ..Default::default()
     };
@@ -329,11 +334,11 @@ fn the_curve_shape_bends_between_points_and_keeps_them() {
     ] {
         let settings = settings(shape);
         assert_eq!(settings.obstruction(0.0), 0.2);
-        assert_eq!(settings.obstruction(100.0), 0.8);
-        near(settings.obstruction(25.0), 0.2 + 0.6 * shape.sample(0.25) as f32);
+        assert_eq!(settings.obstruction(2.0), 0.8);
+        near(settings.obstruction(0.5), 0.2 + 0.6 * shape.sample(0.25) as f32);
     }
-    near(settings(CurveShape::Constant).obstruction(99.0), 0.2);
-    assert!(settings(CurveShape::Log).obstruction(50.0) > settings(CurveShape::Exponential).obstruction(50.0));
+    near(settings(CurveShape::Constant).obstruction(1.98), 0.2);
+    assert!(settings(CurveShape::Log).obstruction(1.0) > settings(CurveShape::Exponential).obstruction(1.0));
 }
 
 fn at(position: Vec3) -> AudioListener {

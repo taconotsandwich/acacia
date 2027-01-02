@@ -1,3 +1,9 @@
 namespace Acacia.Engine.Audio;
 
-public readonly record struct AudioInputSessionId(ulong Value);
+/// <summary>A capture session, as the input events name it.</summary>
+public readonly record struct AudioInputSessionId
+{
+    internal AudioInputSessionId(ulong value) => Value = value;
+
+    internal ulong Value { get; }
+}

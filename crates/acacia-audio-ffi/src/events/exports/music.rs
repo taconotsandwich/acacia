@@ -2,6 +2,7 @@ use crate::events::event::{mutate, read};
 use crate::ffi_types::FfiAudioMusicTriggerStatus;
 use crate::value;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event::event::AudioMusicTriggerStatus;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
@@ -18,7 +19,7 @@ pub unsafe extern "C" fn acacia_audio_music_post_trigger(event: u32, trigger: *c
             Ok(trigger) => trigger,
             Err(status) => return status,
         };
-        mutate(|events| events.post_trigger(AudioEventId(event), trigger))
+        mutate(|events| events.post_trigger(AudioEventId::from_raw(event), trigger))
     })
 }
 
@@ -50,7 +51,7 @@ pub unsafe extern "C" fn acacia_audio_music_get_trigger_status(
         };
         value::write(
             out,
-            read(|events| events.trigger_status(AudioEventId(event), trigger)).map(|status| encode(&status)),
+            read(|events| events.trigger_status(AudioEventId::from_raw(event), trigger)).map(|status| encode(&status)),
         )
     })
 }
@@ -76,7 +77,7 @@ pub unsafe extern "C" fn acacia_audio_music_get_trigger_error(
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
-        read(|events| events.trigger_status(AudioEventId(event), trigger)).map_or(-1, |status| {
+        read(|events| events.trigger_status(AudioEventId::from_raw(event), trigger)).map_or(-1, |status| {
             value::copy_text(status.error.as_deref().unwrap_or_default(), out)
         })
     })

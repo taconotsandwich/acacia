@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_spatial::spatial::listeners::ListenerSet;
 
@@ -185,14 +186,18 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     command_tx
         .try_send(RuntimeAudioCommand {
             generation,
-            command: buffered_play_command(acacia_audio_core::AudioVoiceId(1), std::sync::Arc::from([0.25]), None),
+            command: buffered_play_command(
+                acacia_audio_core::AudioVoiceId::from_raw(1),
+                std::sync::Arc::from([0.25]),
+                None,
+            ),
         })
         .unwrap();
     command_tx
         .try_send(RuntimeAudioCommand {
             generation,
             command: buffered_play_command(
-                acacia_audio_core::AudioVoiceId(2),
+                acacia_audio_core::AudioVoiceId::from_raw(2),
                 std::sync::Arc::from([0.5]),
                 Some(10_000),
             ),
@@ -265,20 +270,24 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
     command_tx
         .try_send(RuntimeAudioCommand {
             generation: old_generation,
-            command: buffered_play_command(acacia_audio_core::AudioVoiceId(1), stale_samples, None),
+            command: buffered_play_command(acacia_audio_core::AudioVoiceId::from_raw(1), stale_samples, None),
         })
         .unwrap();
     command_tx
         .try_send(RuntimeAudioCommand {
             generation: new_generation,
-            command: buffered_play_command(acacia_audio_core::AudioVoiceId(2), std::sync::Arc::from([0.5]), None),
+            command: buffered_play_command(
+                acacia_audio_core::AudioVoiceId::from_raw(2),
+                std::sync::Arc::from([0.5]),
+                None,
+            ),
         })
         .unwrap();
     command_tx
         .try_send(RuntimeAudioCommand {
             generation: old_generation,
             command: acacia_audio_mixer::command::AudioCommand::StopVoice {
-                voice_id: acacia_audio_core::AudioVoiceId(2),
+                voice_id: acacia_audio_core::AudioVoiceId::from_raw(2),
                 fade: acacia_audio_clock::AudioFade::IMMEDIATE,
             },
         })
@@ -294,8 +303,16 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
         &mut pending_command,
     );
 
-    assert!(!mixer.active_voices.contains_key(&acacia_audio_core::AudioVoiceId(1)));
-    assert!(mixer.active_voices.contains_key(&acacia_audio_core::AudioVoiceId(2)));
+    assert!(
+        !mixer
+            .active_voices
+            .contains_key(&acacia_audio_core::AudioVoiceId::from_raw(1))
+    );
+    assert!(
+        mixer
+            .active_voices
+            .contains_key(&acacia_audio_core::AudioVoiceId::from_raw(2))
+    );
     assert!(stale_samples_weak.upgrade().is_some());
     mixer.drain_reclaims();
     assert!(stale_samples_weak.upgrade().is_none());
@@ -331,7 +348,7 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
         .try_send(RuntimeAudioCommand {
             generation: active,
             command: acacia_audio_mixer::command::AudioCommand::PlayVoice {
-                voice_id: acacia_audio_core::AudioVoiceId(1),
+                voice_id: acacia_audio_core::AudioVoiceId::from_raw(1),
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: samples,
                 clip_sample_rate: 48_000,
@@ -405,7 +422,11 @@ fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
         sender
             .try_send(RuntimeAudioCommand {
                 generation,
-                command: buffered_play_command(acacia_audio_core::AudioVoiceId(1), std::sync::Arc::from([0.5]), None),
+                command: buffered_play_command(
+                    acacia_audio_core::AudioVoiceId::from_raw(1),
+                    std::sync::Arc::from([0.5]),
+                    None,
+                ),
             })
             .unwrap();
     }

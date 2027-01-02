@@ -4,7 +4,9 @@
 //! its voices render at, which includes it.
 
 use acacia_app::App;
+use acacia_audio::engine::AudioClipInternal;
 use acacia_audio::engine::AudioMixerInternal as _;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 use acacia_audio::{
     Audio, AudioClip, AudioFade, AudioHdrConfig, AudioHdrReleaseMode, AudioInspection, AudioLiveEdit, AudioMixer,
@@ -281,7 +283,7 @@ pub fn live_window_text(mix: &AudioInspection, bus: &str) -> String {
         .map(|voice| {
             format!(
                 "Voice {} renders at {:.1} dB.",
-                voice.voice.0,
+                voice.voice.raw(),
                 20.0 * voice.rendered_gain.max(f32::MIN_POSITIVE).log10()
             )
         })

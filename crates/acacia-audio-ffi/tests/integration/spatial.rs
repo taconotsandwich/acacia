@@ -138,8 +138,8 @@ fn play_options_and_voice_controls_preserve_spatial_values_and_report_backpressu
         let asset = make_audio_handle();
         let mut options = FfiAudioPlayOptions {
             flags: (1 << 9) | (1 << 10),
-            cone_inner_angle: 30.0,
-            cone_outer_angle: 90.0,
+            cone_inner_angle: 30.0_f32.to_radians(),
+            cone_outer_angle: 90.0_f32.to_radians(),
             cone_outer_gain: 0.25,
             cone_forward_x: 1.0,
             occlusion: 0.4,
@@ -156,7 +156,7 @@ fn play_options_and_voice_controls_preserve_spatial_values_and_report_backpressu
         let cone = spatial.cone.unwrap();
         assert_eq!(
             (cone.inner_angle, cone.outer_angle, cone.outer_gain),
-            (30.0, 90.0, 0.25)
+            (30.0_f32.to_radians(), 90.0_f32.to_radians(), 0.25)
         );
         assert_eq!(cone.forward, Vector3::UNIT_X);
         assert_eq!((spatial.occlusion.occlusion, spatial.occlusion.obstruction), (0.4, 0.6));
@@ -170,12 +170,12 @@ fn play_options_and_voice_controls_preserve_spatial_values_and_report_backpressu
             panic!("occlusion command")
         };
         assert_eq!((occlusion.occlusion, occlusion.obstruction), (0.8, 0.2));
-        options.cone_outer_angle = 10.0;
+        options.cone_outer_angle = 10.0_f32.to_radians();
         let origin = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(play_at(asset, origin, &options), Err(StatusCode::InvalidArgument));
         let bad = FfiAudioCone {
-            inner_angle: 10.0,
-            outer_angle: 20.0,
+            inner_angle: 10.0_f32.to_radians(),
+            outer_angle: 20.0_f32.to_radians(),
             outer_gain: 0.0,
             forward_x: 0.0,
             forward_y: 0.0,
@@ -232,8 +232,8 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                 looping: 0,
                 is_playing: 0,
                 cone_enabled: 1,
-                cone_inner_angle: 30.0,
-                cone_outer_angle: 60.0,
+                cone_inner_angle: 30.0_f32.to_radians(),
+                cone_outer_angle: 60.0_f32.to_radians(),
                 cone_outer_gain: 0.5,
                 occlusion: 0.3,
                 obstruction: 0.4,
@@ -310,7 +310,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
             );
             let spatial = start.spatial.unwrap();
             assert!((spatial.cone.unwrap().forward.to_glam() - glam::Vec3::X).length() < 1e-5);
-            assert_eq!(spatial.cone.unwrap().inner_angle, 30.0);
+            assert_eq!(spatial.cone.unwrap().inner_angle, 30.0_f32.to_radians());
             assert_eq!((spatial.occlusion.occlusion, spatial.occlusion.obstruction), (0.3, 0.4));
             let invalid = FfiAudioSource {
                 cone_outer_gain: f32::NAN,

@@ -13,12 +13,7 @@ public sealed partial class AudioClipAsset : Asset
         _state = new AssetServerAssetState(handle);
     }
 
-    /// <summary>
-    /// Native handle for this audio clip asset. The handle is only valid while the
-    /// asset is loaded; holding a handle does not keep the asset alive, and a
-    /// handle obtained before an unload must not be passed back to the engine.
-    /// </summary>
-    public ulong Handle => _state.Handle;
+    internal ulong Handle => _state.Handle;
 
     /// <summary>Clip duration in seconds.</summary>
     public double Duration =>

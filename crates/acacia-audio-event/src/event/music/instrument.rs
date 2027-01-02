@@ -181,7 +181,7 @@ impl AudioEvents {
             return Ok(false);
         };
         let fade = request.fade;
-        let start = request.at.as_ref().map(AudioScheduledTime::dsp_sample);
+        let start = request.at.as_ref().map(AudioScheduledTime::deadline_sample);
         let jump = request.event.as_mut().expect("event jump");
         if !jump.stop_sent {
             return Ok(false);

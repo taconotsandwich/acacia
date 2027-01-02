@@ -1,14 +1,35 @@
 namespace Acacia.Engine.Audio;
 
-/// <summary>Independent clip/PCM tempo and musical pitch. Quality is fixed when processing is first enabled.</summary>
-public readonly record struct AudioTimeStretchOptions(
-    float Tempo,
-    float TransposeSemitones,
-    AudioTimeStretchQuality Quality
-)
+/// <summary>
+/// Independent clip/PCM tempo and musical pitch. Quality is fixed when processing is first enabled. Unset, it plays as
+/// recorded: tempo 1, no transposition, <see cref="AudioTimeStretchQuality.Balanced"/>.
+/// </summary>
+public readonly record struct AudioTimeStretchOptions
 {
-    public AudioTimeStretchOptions()
-        : this(1, 0, AudioTimeStretchQuality.Balanced) { }
+    private readonly float? _tempo;
+
+    public AudioTimeStretchOptions(
+        float tempo = 1f,
+        float transposeSemitones = 0f,
+        AudioTimeStretchQuality quality = AudioTimeStretchQuality.Balanced
+    )
+    {
+        Tempo = tempo;
+        TransposeSemitones = transposeSemitones;
+        Quality = quality;
+    }
+
+    /// <summary>Speed without a change of pitch, from 0.25 to 4. Defaults to 1.</summary>
+    public float Tempo
+    {
+        get => _tempo ?? 1f;
+        init => _tempo = Unset.Store(value, 1f);
+    }
+
+    /// <summary>Change of pitch without a change of speed, from -24 to 24 semitones.</summary>
+    public float TransposeSemitones { get; init; }
+
+    public AudioTimeStretchQuality Quality { get; init; }
 
     internal void Validate()
     {
@@ -18,7 +39,6 @@ public readonly record struct AudioTimeStretchOptions(
             "transposition",
             "must be finite and in -24..=24 semitones"
         );
-        if (Quality > AudioTimeStretchQuality.HighQuality)
-            throw new ArgumentOutOfRangeException(nameof(Quality));
+        EnumGuards.ThrowIfUndefined(Quality, nameof(Quality));
     }
 }

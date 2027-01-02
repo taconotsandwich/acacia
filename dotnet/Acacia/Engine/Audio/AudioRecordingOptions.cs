@@ -2,9 +2,13 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioRecordingOptions
 {
-    public AudioRecordingOptions() { }
+    private readonly uint? _maxFrames;
 
-    public uint MaxFrames { get; init; } = 2_880_000;
+    public uint MaxFrames
+    {
+        get => _maxFrames ?? 2_880_000;
+        init => _maxFrames = Unset.Store<uint>(value, 2_880_000);
+    }
 
     internal void Validate()
     {

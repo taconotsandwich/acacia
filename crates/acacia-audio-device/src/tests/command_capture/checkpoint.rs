@@ -10,7 +10,7 @@ use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
-use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
+use acacia_audio_spatial::spatial::hrtf::BuiltInSpatializer;
 use acacia_audio_spatial::{
     AudioGeometryDimension, MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones,
     spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
@@ -133,7 +133,7 @@ fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_t
     let first = voice(&mut run, 0.1, None);
     let second = voice(&mut run, 0.2, None);
     voice(&mut run, 0.3, None);
-    voice(&mut run, 0.4, Some(211.into()));
+    voice(&mut run, 0.4, Some(432.into()));
     run.render(17);
     run.audio
         .try_send(AudioCommand::StopVoice {
@@ -141,12 +141,12 @@ fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_t
             fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
-    run.render(19);
+    run.render(240);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.samples.clear();
     run.render(7);
     voice(&mut run, 0.13, None);
-    run.audio.stop_at(first, 133.into(), AudioFade::linear(0.001)).unwrap();
+    run.audio.stop_at(first, 354.into(), AudioFade::linear(0.001)).unwrap();
     run.render(311);
     let log = finish(run, capture);
     let state = log.checkpoint.unwrap();
@@ -157,9 +157,9 @@ fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_t
 
 #[test]
 fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed_bus_effects() {
-    let mut kinds = vec![AudioSpatializer::Panning];
+    let mut kinds = vec![BuiltInSpatializer::Panning];
     if cfg!(feature = "hrtf") {
-        kinds.push(AudioSpatializer::Hrtf);
+        kinds.push(BuiltInSpatializer::Hrtf);
     }
     for kind in kinds {
         for named in [false, true] {
@@ -167,7 +167,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 buffer_size: 64,
                 physical_voices: 4,
                 virtual_voices: 4,
-                spatializer: kind,
+                spatializer: kind.into(),
                 ..Default::default()
             };
             config.master.effects.push(AudioEffectConfig::Delay {
@@ -187,7 +187,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
             });
             let mut run = Run::configured(config);
             let mut buses = [None; MAX_REVERB_BUSES];
-            buses[0] = Some(AudioBusId(9));
+            buses[0] = Some(AudioBusId::from_raw(9));
             let prepared = RecordedAudioReverbZones {
                 buses,
                 #[cfg(feature = "dimension-2d")]
@@ -204,7 +204,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                         radius: 10.0,
                     },
                     send: Some(RecordedAudioSendPayload {
-                        bus: AudioBusId(9),
+                        bus: AudioBusId::from_raw(9),
                         layers: ZoneLayerMask::ALL.value(),
                         listener_mask: 0xFF,
                         weight: 1.0,
@@ -242,13 +242,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                     &clip(),
                     &AudioPlayOptions {
                         looping: true,
-                        spatializer: named.then(|| {
-                            match kind {
-                                AudioSpatializer::Panning => "panning",
-                                AudioSpatializer::Hrtf => "hrtf",
-                            }
-                            .into()
-                        }),
+                        spatializer: named.then(|| kind.into()),
                         ..Default::default()
                     },
                 )
@@ -369,7 +363,7 @@ fn command_capture_checkpoint_rejects_invalid_slots_filters_formats_and_position
         match fault {
             0 => state.limits.max_frames = usize::MAX,
             1 => state.sample_rate = 1,
-            2 => state.master_id = AudioBusId(999),
+            2 => state.master_id = AudioBusId::from_raw(999),
             3 => state.master_volume = f32::NAN,
             4 => {
                 state.active.pop();

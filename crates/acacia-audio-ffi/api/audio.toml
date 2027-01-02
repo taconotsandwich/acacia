@@ -713,7 +713,7 @@ fields = [
     { name = "owner", type = "u32" },
     { name = "destination", type = "u32" },
     { name = "slot", type = "u32" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "kind", type = "u8" },
     { name = "tap", type = "u8" },
 ]
@@ -728,7 +728,7 @@ params = [
     { name = "count", type = "i32" },
     { name = "out_id", type = "*mut u64" },
 ]
-doc = "Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3), bus send (4), voice effect parameter (5), bus effect parameter (6) or voice transposition (7). Transposition overrides the base in -24..24 semitones for clips and PCM streams, retaining the processor analysis window and lookahead. Sends must exist; tap 0 is post-fader, 1 is pre-fader. Effect targets require the current generation, slot and float parameter index; latency-changing parameters are rejected. Replaces the prior target handle. Gain and sends multiply their base levels; pan, transposition and effect parameters override base or snapshot values. Modulators combine afterward in slot order. Endpoints are held. Cancellation reveals the latest underlying value."
+doc = "Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3), bus send (4), voice effect parameter (5), bus effect parameter (6) or voice transposition (7). Transposition overrides the base in -24..24 semitones for clips and PCM streams, retaining the processor analysis window and lookahead. Sends must exist; tap 0 is post-fader, 1 is pre-fader. Effect targets require the current generation, slot and a float parameter of their kind; latency-changing parameters are rejected. Replaces the prior target handle. Gain and sends multiply their base levels; pan, transposition and effect parameters override base or snapshot values. Modulators combine afterward in slot order. Endpoints are held. Cancellation reveals the latest underlying value."
 
 [[functions]]
 name = "acacia_audio_automation_replace"
@@ -2112,7 +2112,7 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "f32" },
 ]
 
@@ -2122,7 +2122,7 @@ package = "acacia-audio"
 returns = "f32"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
 ]
 
 [[functions]]
@@ -2416,7 +2416,7 @@ params = [
     { name = "dimension", type = "u8" },
     { name = "layers", type = "u32" },
 ]
-doc = "Limit the zones a listener slot hears to one dimension, 2 or 3, and a layer mask."
+doc = "Limit the zones a listener slot hears to one dimension, 0 for 3D or 1 for 2D, and a layer mask."
 
 [[functions]]
 name = "acacia_audio_get_listener_zone_filter"
@@ -3037,6 +3037,7 @@ params = [
     { name = "fade_ms", type = "u32" },
     { name = "shape", type = "u8" },
 ]
+doc = "Shape 255 takes the authored fade-in of the snapshot."
 
 [[functions]]
 name = "acacia_audio_snapshot_deactivate"
@@ -3048,6 +3049,7 @@ params = [
     { name = "fade_ms", type = "u32" },
     { name = "shape", type = "u8" },
 ]
+doc = "Shape 255 takes the authored fade-out of the snapshot."
 
 [[functions]]
 name = "acacia_audio_snapshot_is_active"
@@ -3167,6 +3169,38 @@ package = "acacia-audio"
 returns = "u8"
 params = []
 doc = "The AudioError variant the message in this thread's error buffer was reported for, or 255 when an audio error did not leave it."
+
+[[types]]
+name = "AudioErrorNumbers"
+kind = "struct"
+generate_ffi = true
+rust_module = "audio"
+csharp_name = "FfiAudioErrorNumbers"
+fields = [
+    { name = "requested", type = "u64" },
+    { name = "available", type = "u64" },
+    { name = "ratio", type = "f64" },
+    { name = "max_ratio", type = "f32" },
+    { name = "choice", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_last_error_numbers"
+package = "acacia-audio"
+returns = "void"
+params = [{ name = "out", type = "*mut AudioErrorNumbers" }]
+doc = "The numbers of the error acacia_audio_last_error names; choice is the memory category or the permission, 255 for none."
+
+[[functions]]
+name = "acacia_audio_last_error_text"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "part", type = "u8" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+doc = "The text of the error acacia_audio_last_error names: part 0, and for a refused parameter its reason as part 1. Returns the byte count; an undersized buffer is left untouched."
 
 [[functions]]
 name = "acacia_audio_resume_session"
@@ -4368,8 +4402,7 @@ fields = [
     { name = "release", type = "f32" },
     { name = "target_bus", type = "u32" },
     { name = "target_slot", type = "u8" },
-    { name = "target_effect", type = "u8" },
-    { name = "target_parameter", type = "u16" },
+    { name = "target_parameter", type = "u32" },
     { name = "amount", type = "f32" },
     { name = "source_bus", type = "u32" },
     { name = "floor_db", type = "f32" },
@@ -4465,14 +4498,14 @@ doc = "Read an event voice effect kind, or -1 on error."
 name = "acacia_audio_event_get_effect_param"
 package = "acacia-audio"
 returns = "f32"
-params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "index", type = "u32" }]
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "parameter", type = "u32" }]
 doc = "Read the desired base parameter before modulation, or NaN on error."
 
 [[functions]]
 name = "acacia_audio_event_set_effect_param"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "index", type = "u32" }, { name = "value", type = "f32" }]
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "parameter", type = "u32" }, { name = "value", type = "f32" }]
 doc = "Set a base parameter on current and future event voices. Clamps finite values to the parameter range; event updates retry under queue pressure. Edits survive stop/start."
 
 [[functions]]
@@ -4818,7 +4851,7 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut AudioEffectParameterInfo" },
 ]
 
@@ -4828,7 +4861,7 @@ package = "acacia-audio"
 returns = "i32"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut u8" },
     { name = "capacity", type = "i32" },
 ]
@@ -4839,7 +4872,7 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "i32" },
 ]
 
@@ -4849,7 +4882,7 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut i32" },
 ]
 
@@ -4859,7 +4892,7 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "u8" },
 ]
 
@@ -4869,7 +4902,7 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut u8" },
 ]
 
@@ -4879,7 +4912,7 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "data", type = "*const u8" },
     { name = "len", type = "i32" },
 ]
@@ -4890,7 +4923,7 @@ package = "acacia-audio"
 returns = "i32"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "default_value", type = "u8" },
     { name = "out", type = "*mut u8" },
     { name = "capacity", type = "i32" },
@@ -5169,7 +5202,7 @@ returns = "StatusCode"
 params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut AudioEffectParameterInfo" },
 ]
 
@@ -5180,7 +5213,7 @@ returns = "i32"
 params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut u8" },
     { name = "capacity", type = "i32" },
 ]
@@ -5192,7 +5225,7 @@ returns = "StatusCode"
 params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "i32" },
 ]
 
@@ -5203,7 +5236,7 @@ returns = "StatusCode"
 params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut i32" },
 ]
 
@@ -5214,7 +5247,7 @@ returns = "StatusCode"
 params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "u8" },
 ]
 
@@ -5225,7 +5258,7 @@ returns = "StatusCode"
 params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut u8" },
 ]
 
@@ -5236,7 +5269,7 @@ returns = "StatusCode"
 params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "data", type = "*const u8" },
     { name = "len", type = "i32" },
 ]
@@ -5248,7 +5281,7 @@ returns = "i32"
 params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
-    { name = "index", type = "u32" },
+    { name = "parameter", type = "u32" },
     { name = "default_value", type = "u8" },
     { name = "out", type = "*mut u8" },
     { name = "capacity", type = "i32" },

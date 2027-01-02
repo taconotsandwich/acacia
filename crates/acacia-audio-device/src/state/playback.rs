@@ -2,6 +2,8 @@ use super::AudioState;
 use crate::state::source_tracking::AudioSourceTrackingInternal as _;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
+#[cfg(feature = "convolution")]
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
@@ -24,7 +26,7 @@ impl AudioState {
         #[cfg(feature = "convolution")]
         self.pending_voice_impulses.retain(|(voice, _), _| {
             self.tracked_voices
-                .get(&AudioVoiceId(*voice))
+                .get(&AudioVoiceId::from_raw(*voice))
                 .is_some_and(|tracked| !tracked.monitor.read().state.is_terminal())
         });
         self.tracked_voices.retain(|id, tracked| {

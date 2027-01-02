@@ -3,8 +3,8 @@ use super::*;
 fn source(key: AudioBusId, min: f32) -> AudioModulator {
     AudioModulator::Sidechain {
         key_bus: key,
-        attack: 0.0,
-        release: 0.0,
+        attack_seconds: 0.0,
+        release_seconds: 0.0,
         floor_db: -20.0,
         ceiling_db: 0.0,
         min,
@@ -26,31 +26,35 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
                 }
                 let mut h = Harness::new(config, 64);
                 assert_eq!(h.mixer.modulation_latency_frames(), 4);
-                h.play(AudioBusId(9), &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-                let key = source(AudioBusId(9), 0.0);
+                h.play(AudioBusId::from_raw(9), &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+                let key = source(AudioBusId::from_raw(9), 0.0);
                 let definition = match target {
                     0 => key,
                     1 => {
                         let gain = h
                             .mixer
-                            .add_effect(AudioBusId(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
+                            .add_effect(AudioBusId::from_raw(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
                             .unwrap();
                         key.with_target(AudioModulationTarget::EffectParameter {
-                            slot: gain.slot,
-                            effect: AudioEffectKind::Gain,
-                            parameter: 0,
+                            slot: gain.slot(),
+                            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
                             amount: -20.0,
                         })
                         .with_combination(AudioModulationCombination::Add)
                     }
                     _ => {
-                        h.mixer.set_bus_muted(AudioBusId(1), true).unwrap();
+                        h.mixer.set_bus_muted(AudioBusId::from_raw(1), true).unwrap();
                         h.mixer
-                            .set_send(AudioBusId(1), AudioBusId(2), 0.5, AudioSendTap::PreFader)
+                            .set_send(
+                                AudioBusId::from_raw(1),
+                                AudioBusId::from_raw(2),
+                                0.5,
+                                AudioSendTap::PreFader,
+                            )
                             .unwrap();
                         key.with_target(AudioModulationTarget::SendLevel {
-                            bus: AudioBusId(2),
-                            pre_fader: true,
+                            bus: AudioBusId::from_raw(2),
+                            tap: AudioSendTap::PreFader,
                         })
                     }
                 };
@@ -92,7 +96,7 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
 fn bus_modulation_self_feedback_is_delayed_and_missing_keys_are_silent() {
     let render = |chunk| {
         let mut h = Harness::new(config(), 64);
-        h.install(0, source(AudioBusId(1), 0.5));
+        h.install(0, source(AudioBusId::from_raw(1), 0.5));
         let mut output = [0.0; 64];
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -114,6 +118,6 @@ fn bus_modulation_self_feedback_is_delayed_and_missing_keys_are_silent() {
         assert_eq!(render(chunk), expected);
     }
     let mut h = Harness::new(config(), 64);
-    h.install(0, source(AudioBusId(999), 0.5));
+    h.install(0, source(AudioBusId::from_raw(999), 0.5));
     assert_eq!(h.samples::<8>(), [0.5; 8]);
 }

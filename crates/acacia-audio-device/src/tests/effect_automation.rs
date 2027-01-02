@@ -1,6 +1,7 @@
 use crate::*;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::clock::automation::control::AudioAutomationTargetInternal;
@@ -31,13 +32,14 @@ struct Harness {
     rx: crossbeam_channel::Receiver<AudioCommand>,
     voice: AudioVoiceId,
     effect: AudioEffect,
+    kind: AudioEffectKind,
 }
 
 fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }
 }
 
@@ -79,8 +81,9 @@ impl Harness {
                 },
             )
             .unwrap();
+        let kind = effect.kind();
         let effect = if bus {
-            mixer.add_effect(AudioBusId(0), &effect)
+            mixer.add_effect(AudioBusId::MASTER, &effect)
         } else {
             audio.add_effect(voice, &effect)
         }
@@ -92,6 +95,7 @@ impl Harness {
             rx,
             voice,
             effect,
+            kind,
         }
     }
 
@@ -101,7 +105,7 @@ impl Harness {
     fn target(&self, index: usize) -> AudioAutomationTarget {
         AudioAutomationTarget::EffectParameter {
             effect: self.effect,
-            index,
+            parameter: acacia_audio_effects::engine::effect_parameter(self.kind, index),
         }
     }
     fn schedule(&mut self, index: usize, points: &[AudioAutomationPoint]) -> Result<AudioAutomation, AudioError> {
@@ -146,7 +150,7 @@ impl Harness {
         let config = AudioEffectConfig::Gain { gain_db: 2.0 };
         self.effect = if self.target(0).is_bus() {
             self.mixer.remove_effect(self.effect).unwrap();
-            self.mixer.add_effect(AudioBusId(0), &config)
+            self.mixer.add_effect(AudioBusId::MASTER, &config)
         } else {
             self.audio.remove_effect(self.effect).unwrap();
             self.audio.add_effect(self.voice, &config)
@@ -204,8 +208,7 @@ fn effect_curves_override_base_before_modulation_and_keep_time_through_bypass() 
         seed: 0,
         target: AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount: 2.0,
         },
         combination: AudioModulationCombination::Add,
@@ -213,7 +216,7 @@ fn effect_curves_override_base_before_modulation_and_keep_time_through_bypass() 
     for bus in [false, true] {
         let mut h = Harness::gain(bus);
         if bus {
-            h.mixer.set_modulator(AudioBusId(0), 0, Some(modulator)).unwrap();
+            h.mixer.set_modulator(AudioBusId::MASTER, 0, Some(modulator)).unwrap();
         } else {
             h.audio
                 .apply_preset(
@@ -232,7 +235,7 @@ fn effect_curves_override_base_before_modulation_and_keep_time_through_bypass() 
         h.set(0, 5.0);
         assert!((h.sample() - 0.1 * db(-9.0)).abs() < 1e-6);
         if bus {
-            h.mixer.set_modulator(AudioBusId(0), 0, None).unwrap();
+            h.mixer.set_modulator(AudioBusId::MASTER, 0, None).unwrap();
             assert!((h.sample() - 0.1 * db(-10.0)).abs() < 1e-6);
         } else {
             assert!((h.sample() - 0.1 * db(-8.0)).abs() < 1e-6);

@@ -1,4 +1,5 @@
 use crate::AudioState;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::MixCommand;
@@ -19,7 +20,7 @@ impl AudioState {
         GraphLayout::with_config(self.runtime_config(), |layout| {
             layout
                 .index(bus)
-                .ok_or_else(|| AudioError::InvalidBus(bus.0.to_string()))
+                .ok_or_else(|| AudioError::InvalidBus(bus.raw().to_string()))
         })?;
         self.send_control(AudioCommand::Mix(MixCommand::SetBusHdr { bus, config }))
     }

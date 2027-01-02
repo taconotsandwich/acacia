@@ -1,4 +1,6 @@
 use crate::workloads::audio_fixture::{audio_world, control_surface, voice, wait_for_voice};
+use acacia_audio::engine::AudioClockInternal as _;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::{AudioBusId, AudioPriority};
 
 struct TestAudioRenderer(std::sync::Mutex<acacia_audio_mixer::mixer::state::MixerEngine>);
@@ -80,8 +82,8 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
         .expect("audio stream")
         .generation();
 
-    let rate = app.world.resource::<AudioClock>().0.sample_rate();
-    app.world.resource::<AudioClock>().0.advance(u64::from(rate) / 20);
+    let rate = app.world.resource::<AudioClock>().dsp().sample_rate();
+    app.world.resource::<AudioClock>().dsp().advance(u64::from(rate) / 20);
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(
         position(&app.world),
@@ -102,7 +104,7 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
 
     control(&mut app.world, entity, |video, surface| video.pause(surface));
     acacia_ui_mount::ui_extension_system(&mut app.world);
-    app.world.resource::<AudioClock>().0.advance(u64::from(rate) / 10);
+    app.world.resource::<AudioClock>().dsp().advance(u64::from(rate) / 10);
     acacia_ui_mount::ui_extension_system(&mut app.world);
     let paused_clock = position(&app.world);
     assert!((paused_clock - 0.05).abs() < 1e-3);
@@ -161,7 +163,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
             .lock()
             .unwrap()
             .active_voices
-            .contains_key(&AudioVoiceId(voice_id))
+            .contains_key(&AudioVoiceId::from_raw(voice_id))
     );
 
     let duration = app
@@ -200,7 +202,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
         .prepare_render(RenderLimits::new(RENDER_FRAMES, 1), SAMPLE_RATE)
         .unwrap();
     mixer.render(&mut output, RENDER_FRAMES, 1, SAMPLE_RATE);
-    assert!(!mixer.active_voices.contains_key(&AudioVoiceId(voice_id)));
+    assert!(!mixer.active_voices.contains_key(&AudioVoiceId::from_raw(voice_id)));
     assert_eq!(mixer.drain_reclaims(), 1);
     assert!(
         !app.world
@@ -315,16 +317,16 @@ fn a_bus_or_priority_change_restarts_the_voice_on_the_new_one() {
     let (started_as, gain, bus, priority) = voice(&app.world).expect("voice");
     assert_eq!(
         (gain, bus, priority),
-        (1.0, AudioBusId(0), AudioPriority(200)),
+        (1.0, AudioBusId::MASTER, AudioPriority::new(200)),
         "the defaults are what the routing hardcoded before this existed"
     );
 
-    control_surface(&mut app, entity, |video, surface| video.set_audio_bus(surface, AudioBusId(3)));
-    control_surface(&mut app, entity, |video, surface| video.set_audio_priority(surface, AudioPriority(10)));
+    control_surface(&mut app, entity, |video, surface| video.set_audio_bus(surface, AudioBusId::from_raw(3)));
+    control_surface(&mut app, entity, |video, surface| video.set_audio_priority(surface, AudioPriority::new(10)));
     wait_for_voice(&mut app);
 
     let (still, _, bus, priority) = voice(&app.world).expect("the voice was restarted, not dropped");
-    assert_eq!((bus, priority), (AudioBusId(3), AudioPriority(10)));
+    assert_eq!((bus, priority), (AudioBusId::from_raw(3), AudioPriority::new(10)));
     assert_eq!(
         still, started_as,
         "the voice id is the surface's, so a restart reuses it"
@@ -415,7 +417,7 @@ fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(matches!(
         command_rx.try_recv(),
-        Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == AudioVoiceId(started_voice)
+        Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == AudioVoiceId::from_raw(started_voice)
     ));
     assert!(
         app.world
@@ -463,7 +465,7 @@ fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(matches!(
         command_rx.try_recv(),
-        Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId(old_voice)
+        Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId::from_raw(old_voice)
     ));
     assert_eq!(
         app.world

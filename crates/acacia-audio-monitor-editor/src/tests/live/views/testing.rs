@@ -1,6 +1,7 @@
 //! A game for a view to read: real audio, a real service, a real socket. And a
 //! scripted link, for what a game cannot be asked to do on cue.
 
+use acacia_audio::engine::AudioClipInternal;
 use std::collections::HashMap;
 use std::f32::consts::PI;
 use std::io::Write;

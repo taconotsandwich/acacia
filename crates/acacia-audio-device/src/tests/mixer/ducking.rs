@@ -3,15 +3,15 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioSidechainConfig;
 
-fn render(chunk: usize, attack_ms: f32, release_ms: f32) -> [f32; 192] {
+fn render(chunk: usize, attack_seconds: f32, release_seconds: f32) -> [f32; 192] {
     let config = config(vec![
         AudioBusConfig {
             sidechain: Some(AudioSidechainConfig {
                 key_bus: "Key".into(),
                 threshold_db: -20.0,
                 ratio: 2.0,
-                attack_ms,
-                release_ms,
+                attack_seconds,
+                release_seconds,
             }),
             ..bus("Music")
         },
@@ -56,12 +56,12 @@ fn sidechain_pulses_neither_anticipate_nor_smear_across_callbacks() {
 
 #[test]
 fn sidechain_attack_and_release_are_independent_of_callback_size() {
-    let expected = render(1, 4.0, 20.0);
+    let expected = render(1, 0.004, 0.02);
     assert_eq!(&expected[..13], &[1.0; 13]);
     assert!(expected[13] < 1.0);
     assert!(expected[14] > expected[13]);
     for chunk in [3, 8, 32, 64] {
-        assert_eq!(render(chunk, 4.0, 20.0), expected);
+        assert_eq!(render(chunk, 0.004, 0.02), expected);
     }
 }
 
@@ -73,8 +73,8 @@ fn sidechain_uses_the_key_after_fader_and_combines_channel_power() {
                 key_bus: "Key".into(),
                 threshold_db: -20.0,
                 ratio: 2.0,
-                attack_ms: 0.0,
-                release_ms: 0.0,
+                attack_seconds: 0.0,
+                release_seconds: 0.0,
             }),
             ..bus("Music")
         },

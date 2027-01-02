@@ -13,9 +13,9 @@ pub struct AdmissionUndo {
     pub(super) id: AudioConcurrencyPlayback,
     order: u64,
     pub(super) victims: DspVec<(AudioConcurrencyPlayback, Member)>,
-    history: DspVec<((u64, u64), Option<u64>)>,
+    history: DspVec<(HistoryKey, Option<u64>)>,
     members_storage: Option<Table<AudioConcurrencyPlayback, Member>>,
-    history_storage: Option<Table<(u64, u64), u64>>,
+    history_storage: Option<Table<HistoryKey, u64>>,
     stops_storage: Option<Table<AudioConcurrencyPlayback, AudioFade>>,
     ducking_storage: Option<DspVec<super::super::ducking::DuckCandidate>>,
 }
@@ -77,7 +77,7 @@ impl Concurrency {
             let group = &self.settings[name];
             let settings = group.value;
             if settings.retrigger_seconds > 0.0 {
-                let key = (group.id, if settings.limit_to_owner { member.owner } else { 0 });
+                let key = (group.id, if settings.limit_to_owner { member.owner } else { None });
                 let previous = self
                     .history
                     .replace_or_insert_reserved(key, now.saturating_add(retrigger_frames(settings, rate)));

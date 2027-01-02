@@ -1,4 +1,6 @@
 use acacia_audio::{Audio, AudioClip, AudioCommand, AudioPlayOptions, AudioVoiceId, engine::AudioState};
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::device::placement::{
     PLACEMENT_AT_2D, PLACEMENT_AT_3D, PLACEMENT_ATTACHED_2D, PLACEMENT_ATTACHED_3D,
 };
@@ -39,7 +41,7 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
                 ..Default::default()
             };
             assert_eq!(
-                acacia_audio_voice_set_placement(voice.0, Some(&placement)),
+                acacia_audio_voice_set_placement(voice.raw(), Some(&placement)),
                 StatusCode::Ok
             );
             scope.with_mut(|world| {
@@ -61,7 +63,7 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
             ..Default::default()
         };
         assert_eq!(
-            acacia_audio_voice_set_placement(voice.0, Some(&position)),
+            acacia_audio_voice_set_placement(voice.raw(), Some(&position)),
             StatusCode::Ok
         );
         scope.with_mut(|world| {
@@ -81,7 +83,7 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
             ..Default::default()
         };
         assert_eq!(
-            acacia_audio_voice_set_placement(voice.0, Some(&position_2d)),
+            acacia_audio_voice_set_placement(voice.raw(), Some(&position_2d)),
             StatusCode::Ok
         );
         assert!(
@@ -107,21 +109,21 @@ fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
             ..Default::default()
         };
         assert_eq!(
-            acacia_audio_voice_set_placement(voice.0, Some(&attached_3d)),
+            acacia_audio_voice_set_placement(voice.raw(), Some(&attached_3d)),
             StatusCode::InvalidArgument
         );
         scope.with_mut(|world| {
             world.add_component(acacia_core::Entity::from(entity), WorldTransform3D::default());
         });
         assert_eq!(
-            acacia_audio_voice_set_placement(voice.0, Some(&attached_3d)),
+            acacia_audio_voice_set_placement(voice.raw(), Some(&attached_3d)),
             StatusCode::Ok
         );
         rx.recv().unwrap();
 
         assert_eq!(
             acacia_audio_voice_set_placement(
-                voice.0,
+                voice.raw(),
                 Some(&FfiAudioPlacement {
                     x: f32::NAN,
                     kind: PLACEMENT_AT_3D,
@@ -132,7 +134,7 @@ fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
         );
         assert_eq!(
             acacia_audio_voice_set_placement(
-                voice.0,
+                voice.raw(),
                 Some(&FfiAudioPlacement {
                     y: f32::INFINITY,
                     kind: PLACEMENT_AT_2D,
@@ -143,7 +145,7 @@ fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
         );
         assert_eq!(
             acacia_audio_voice_set_placement(
-                voice.0,
+                voice.raw(),
                 Some(&FfiAudioPlacement {
                     kind: 0,
                     ..Default::default()
@@ -244,8 +246,8 @@ fn key_off_propagates_commands_backpressure_and_missing_world() {
         assert!(matches!(
             rx.recv().unwrap(),
             AudioCommand::KeyOffVoice {
-                voice_id: AudioVoiceId(42)
-            }
+                voice_id
+            } if voice_id == AudioVoiceId::from_raw(42)
         ));
         drop(rx);
         assert_eq!(acacia_audio_voice_key_off(42), StatusCode::PoolFull);

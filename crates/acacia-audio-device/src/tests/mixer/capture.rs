@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -44,7 +45,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
             let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
             mixer
                 .start_capture(
-                    AudioBusId(0),
+                    AudioBusId::MASTER,
                     &file.0,
                     &AudioCaptureOptions {
                         format,
@@ -52,7 +53,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
                     },
                 )
                 .unwrap();
-            let mut tap = take_analyzer(&receiver, AudioBusId(0)).unwrap();
+            let mut tap = take_analyzer(&receiver, AudioBusId::MASTER).unwrap();
             let samples: Vec<f32> = (0..4)
                 .flat_map(|frame| {
                     (0..channels)
@@ -61,7 +62,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
                 .collect();
             let operations = measure_memory_operations(|| tap.analyze(&samples, channels, RATE, 0));
             assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-            let status = mixer.stop_capture(AudioBusId(0)).unwrap().unwrap();
+            let status = mixer.stop_capture(AudioBusId::MASTER).unwrap().unwrap();
             assert_eq!(status.frames, 4);
             assert!(status.error.is_none(), "{status:?}");
             let bytes = std::fs::read(&file.0).unwrap();
@@ -169,7 +170,7 @@ fn clip(frames: usize) -> Arc<[f32]> {
 fn play(engine: &mut MixerEngine, bus: AudioBusId, data: Arc<[f32]>) {
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: data,
             clip_sample_rate: RATE,
@@ -341,11 +342,11 @@ fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
 fn pausing_requires_an_active_capture_on_a_valid_bus() {
     let (mut mixer, receiver) = controls();
     assert!(matches!(
-        mixer.set_capture_paused(AudioBusId(99), true),
+        mixer.set_capture_paused(AudioBusId::from_raw(99), true),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(matches!(
-        mixer.set_capture_paused(AudioBusId(0), true),
+        mixer.set_capture_paused(AudioBusId::MASTER, true),
         Err(AudioError::InvalidParameter { name: "capture", .. })
     ));
     assert!(receiver.is_empty());
@@ -441,11 +442,11 @@ fn unknown_buses_and_bad_options_are_refused_before_the_file_exists() {
     let bus = mixer.find_bus("Voice").unwrap();
     let file = Scratch::new("refused");
     assert!(matches!(
-        mixer.start_capture(AudioBusId(99), &file.0, &float_options()),
+        mixer.start_capture(AudioBusId::from_raw(99), &file.0, &float_options()),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(matches!(
-        mixer.stop_capture(AudioBusId(99)),
+        mixer.stop_capture(AudioBusId::from_raw(99)),
         Err(AudioError::InvalidBus(_))
     ));
     let options = AudioCaptureOptions {

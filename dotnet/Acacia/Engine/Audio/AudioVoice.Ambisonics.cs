@@ -48,7 +48,6 @@ public readonly partial struct AudioVoice
     /// </summary>
     public void RotateSoundfield(AmbisonicOrder order, Quaternion rotation)
     {
-        order.Validate();
         AudioGuards.RequireParameter(
             float.IsFinite(rotation.X)
                 && float.IsFinite(rotation.Y)

@@ -6,7 +6,7 @@ use super::*;
 
 fn playing(voices: &[u32]) -> AudioSourceSettings {
     AudioSourceSettings {
-        instances: voices.iter().copied().map(AudioVoiceId).collect(),
+        instances: voices.iter().copied().map(AudioVoiceId::from_raw).collect(),
         volume: 0.4,
         ..Default::default()
     }
@@ -40,7 +40,10 @@ fn a_cloned_3d_audio_source_starts_without_the_original_voices() {
     assert_eq!(copied.settings().volume, 0.4);
     drop(copied);
     let original = app.world.get_component::<AudioSource3D>(source).unwrap();
-    assert_eq!(original.settings().instances, [AudioVoiceId(3), AudioVoiceId(9)]);
+    assert_eq!(
+        original.settings().instances,
+        [AudioVoiceId::from_raw(3), AudioVoiceId::from_raw(9)]
+    );
 }
 
 #[test]
@@ -56,5 +59,5 @@ fn a_cloned_2d_audio_source_starts_without_the_original_voices() {
     assert_eq!(copied.settings().volume, 0.4);
     drop(copied);
     let original = app.world.get_component::<AudioSource2D>(source).unwrap();
-    assert_eq!(original.settings().instances, [AudioVoiceId(4)]);
+    assert_eq!(original.settings().instances, [AudioVoiceId::from_raw(4)]);
 }

@@ -1,3 +1,4 @@
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_app::App;
 use acacia_audio::{AudioClock, AudioPlugin, Audio, engine::AudioState};
 use acacia_audio_ffi::ffi_types::{
@@ -62,7 +63,7 @@ fn device_error(id: u64) -> Result<Option<String>, JsValue> {
 pub fn midi_access() -> Result<String, JsValue> {
     let mut info = FfiMidiAccessStatus {
         state: 0,
-        sysex_enabled: 0,
+        sys_ex_enabled: 0,
     };
     let mut snapshot = 0;
     check(acacia_audio_midi_access_snapshot(
@@ -81,7 +82,7 @@ pub fn midi_access() -> Result<String, JsValue> {
         Ok(format!(
             "{{\"state\":{},\"sysex\":{},\"error\":{}}}",
             super::json_string(state),
-            info.sysex_enabled != 0,
+            info.sys_ex_enabled != 0,
             super::json_option((!detail.is_empty()).then_some(detail.as_str()))
         ))
     })();
@@ -149,7 +150,7 @@ impl MidiProbe {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin)
             .add_plugin(AudioPlugin::without_output());
-        app.world.resource::<AudioClock>().0.advance(100);
+        app.world.resource::<AudioClock>().dsp().advance(100);
         Self {
             app,
             inputs: Vec::new(),
@@ -283,10 +284,10 @@ impl MidiProbe {
         })
     }
     pub fn pause(&self, paused: bool) {
-        self.app.world.resource::<AudioClock>().0.set_paused(paused);
+        self.app.world.resource::<AudioClock>().dsp().set_paused(paused);
     }
     pub fn advance(&self, frames: u64) {
-        self.app.world.resource::<AudioClock>().0.advance(frames);
+        self.app.world.resource::<AudioClock>().dsp().advance(frames);
     }
     pub fn reserved_bytes(&self) -> u64 {
         AudioState::of(&self.app

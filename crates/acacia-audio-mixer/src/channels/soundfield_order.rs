@@ -22,8 +22,7 @@ impl AmbisonicOrder {
     /// Encode mono PCM at a finite, nonzero direction in the Ambisonics axes:
     /// X forward, Y left, Z up. Channels are ACN with SN3D normalization.
     pub fn encoding_matrix(self, direction: Vector3) -> Result<AudioChannelMixMatrix, AudioError> {
-        self.validate()?;
-        if self.0 == 1 {
+        if self.value() == 1 {
             return AudioAmbisonicFormat::Ambix.encoding_matrix(direction);
         }
         let direction = direction
@@ -32,7 +31,7 @@ impl AmbisonicOrder {
             .flatten()
             .ok_or_else(|| invalid("encoding direction must be finite and nonzero"))?;
         let mut basis = vec![0.0; usize::from(self.channel_count())];
-        harmonics(usize::from(self.0), direction, &mut basis);
+        harmonics(usize::from(self.value()), direction, &mut basis);
         AudioChannelMixMatrix::new(
             1,
             self.channel_count(),
@@ -55,10 +54,9 @@ impl AmbisonicOrder {
         layout: &AudioSpeakerLayout,
         rotation: Quaternion,
     ) -> Result<AudioChannelMixMatrix, AudioError> {
-        self.validate()?;
         let rotation = normalize_rotation(rotation.to_glam())?;
         let first = AudioAmbisonicFormat::Ambix.decoding_matrix(layout)?;
-        if self.0 == 1 {
+        if self.value() == 1 {
             return rotate_first_order(&first, rotation);
         }
         let speakers = layout
@@ -72,7 +70,7 @@ impl AmbisonicOrder {
         let gains = if full_range == 1 {
             omnidirectional(&first, channels)
         } else {
-            all_round(usize::from(self.0), layout, rotation, first.gains())?
+            all_round(usize::from(self.value()), layout, rotation, first.gains())?
         };
         AudioChannelMixMatrix::new(self.channel_count(), speakers.len() as u16, gains)
     }

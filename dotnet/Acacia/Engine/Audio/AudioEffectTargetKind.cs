@@ -1,7 +1,13 @@
 namespace Acacia.Engine.Audio;
 
-public enum AudioEffectTargetKind : byte
+/// <summary>What an effect is installed on.</summary>
+public abstract record AudioEffectTargetKind
 {
-    Bus,
-    Voice,
+    private AudioEffectTargetKind() { }
+
+    /// <summary>A mixer bus.</summary>
+    public sealed record Bus(AudioBusId Id) : AudioEffectTargetKind;
+
+    /// <summary>One playing voice.</summary>
+    public sealed record Voice(AudioVoiceId Id) : AudioEffectTargetKind;
 }

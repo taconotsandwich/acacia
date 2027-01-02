@@ -1,4 +1,5 @@
 use crate::ffi_types::{FfiAudioVoiceMarker, FfiAudioVoiceStatus};
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{Out, SyncHandleTable};
 use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
 
@@ -22,7 +23,7 @@ pub extern "C" fn acacia_audio_voice_monitor_acquire(voice_id: u32, out: Out<'_,
             Ok(out) => out,
             Err(status) => return status,
         };
-        let monitor = match crate::read_audio_optional(|state| state.voice_monitor(AudioVoiceId(voice_id))) {
+        let monitor = match crate::read_audio_optional(|state| state.voice_monitor(AudioVoiceId::from_raw(voice_id))) {
             Some(Some(Some(monitor))) => monitor,
             Some(Some(None)) => return value::invalid("audio voice monitor is unavailable"),
             _ => {

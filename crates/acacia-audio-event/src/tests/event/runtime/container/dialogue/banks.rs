@@ -3,6 +3,7 @@ use acacia_audio_bank::AudioBank;
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioBanks;
 use acacia_audio_event_model::AudioEventDefinition;

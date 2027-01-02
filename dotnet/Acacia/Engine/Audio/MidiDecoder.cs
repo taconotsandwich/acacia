@@ -13,7 +13,7 @@ public sealed unsafe class MidiDecoder : IDisposable
     public MidiDecoder(int maxMessageBytes = 4096)
     {
         AudioGuards.RequireParameter(
-            maxMessageBytes is >= 3 and <= MidiMessage.MaxBytes,
+            maxMessageBytes >= 3 && maxMessageBytes <= MidiMessage.MaxBytes,
             "MIDI",
             "decoder capacity must be 3..=1048576 bytes"
         );

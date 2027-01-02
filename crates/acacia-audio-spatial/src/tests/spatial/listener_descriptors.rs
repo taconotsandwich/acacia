@@ -115,12 +115,13 @@ fn listener3d_descriptor_round_trips() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        AudioListener3D {
-            index: 7,
-            weight: 2.5,
-            volume: 0.375,
-            ..Default::default()
-        },
+        AudioListener3D::default()
+            .with_index(7)
+            .unwrap()
+            .with_weight(2.5)
+            .unwrap()
+            .with_volume(0.375)
+            .unwrap(),
     );
 
     let descriptor = registry.get_by_name("AudioListener3D").unwrap();
@@ -131,7 +132,10 @@ fn listener3d_descriptor_round_trips() {
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
     let listener = world.get_component::<AudioListener3D>(loaded).unwrap();
-    assert_eq!((listener.index, listener.weight, listener.volume), (7, 2.5, 0.375));
+    assert_eq!(
+        (listener.index(), listener.weight(), listener.volume()),
+        (7, 2.5, 0.375)
+    );
 }
 
 #[test]
@@ -144,12 +148,13 @@ fn listener2d_descriptor_round_trips() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        AudioListener2D {
-            index: 3,
-            weight: 0.0,
-            volume: 2.5,
-            ..Default::default()
-        },
+        AudioListener2D::default()
+            .with_index(3)
+            .unwrap()
+            .with_weight(0.0)
+            .unwrap()
+            .with_volume(2.5)
+            .unwrap(),
     );
 
     let descriptor = registry.get_by_name("AudioListener2D").unwrap();
@@ -160,7 +165,7 @@ fn listener2d_descriptor_round_trips() {
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
     let listener = world.get_component::<AudioListener2D>(loaded).unwrap();
-    assert_eq!((listener.index, listener.weight, listener.volume), (3, 0.0, 2.5));
+    assert_eq!((listener.index(), listener.weight(), listener.volume()), (3, 0.0, 2.5));
 }
 
 /// A table carrying no `Volume` key decodes to full volume, not to the leaf
@@ -177,7 +182,7 @@ fn absent_listener_fields_decode_to_primary_at_full_weight_and_volume() {
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
 
     let listener = world.get_component::<AudioListener3D>(entity).unwrap();
-    assert_eq!((listener.index, listener.weight, listener.volume), (0, 1.0, 1.0));
+    assert_eq!((listener.index(), listener.weight(), listener.volume()), (0, 1.0, 1.0));
 }
 
 /// The adapter exists for this: the leaf `f32` conversion widens an integer

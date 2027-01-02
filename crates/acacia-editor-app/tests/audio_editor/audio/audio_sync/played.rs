@@ -370,7 +370,7 @@ fn a_saved_limit_steals_from_the_oldest() {
     stage.events().start(newest, Quantization::Immediate).unwrap();
     // The ramps add up to their places in the sound: the middle one's, ahead by the
     // time between them, and the newest's. The oldest would be further on still.
-    const PLAYED: usize = 256;
+    const PLAYED: usize = 512;
     let sum = frame_of(stage.rest(PLAYED), 1.0);
     let wanted = (APART + 2 * PLAYED) as f32;
     assert!((sum - wanted).abs() < 256.0, "heard {sum}, wanted {wanted}");

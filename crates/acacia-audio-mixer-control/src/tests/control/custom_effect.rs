@@ -3,7 +3,9 @@
 //! built-in effect.
 
 use crate::control::custom_effect_workload::{Harness, MASTER, Scale, override_gain};
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_effects::{
     effects::AudioEffectConfig, effects::AudioEffectKind, effects::AudioEffectParameterInfo,
@@ -162,8 +164,8 @@ fn a_removed_custom_effect_retires_through_the_reclaim_channel() {
     assert_eq!(h.engine.drain_reclaims(), 1);
     assert!(h.mixer.remove_effect(slot).is_err());
     let replacement = h.add_scale();
-    assert_eq!(replacement.slot, slot.slot, "the slot is free again");
-    assert_ne!(replacement.generation, slot.generation);
+    assert_eq!(replacement.slot(), slot.slot(), "the slot is free again");
+    assert_ne!(replacement.generation(), slot.generation());
 }
 
 #[test]
@@ -186,8 +188,8 @@ fn snapshots_override_a_custom_parameter_from_the_moment_it_is_installed() {
     // A replacement starts at the override before any snapshot update.
     h.mixer.remove_effect(slot).unwrap();
     let replacement = h.add_scale();
-    assert_eq!(replacement.slot, slot.slot);
-    assert_ne!(replacement.generation, slot.generation);
+    assert_eq!(replacement.slot(), slot.slot());
+    assert_ne!(replacement.generation(), slot.generation());
     assert_eq!(
         h.mixer
             .effect_param(slot, 0)
@@ -224,7 +226,8 @@ fn a_full_bus_an_unknown_bus_and_a_mislabelled_effect_are_refused() {
         })
     ));
     assert!(matches!(
-        h.mixer.add_custom_effect(AudioBusId(99), |_, _, _| Scale::boxed()),
+        h.mixer
+            .add_custom_effect(AudioBusId::from_raw(99), |_, _, _| Scale::boxed()),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(h.receiver.is_empty());
@@ -237,7 +240,7 @@ fn a_full_bus_an_unknown_bus_and_a_mislabelled_effect_are_refused() {
         } else {
             h.mixer.add_effect(MASTER, &gain).unwrap()
         };
-        assert_eq!(slot.slot, expected);
+        assert_eq!(slot.slot(), expected);
     }
     let mut built = false;
     let full = h.mixer.add_custom_effect(MASTER, |_, _, _| {

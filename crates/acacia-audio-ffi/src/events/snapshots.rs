@@ -1,5 +1,7 @@
 use crate::device::mixer;
 use crate::value;
+use acacia_audio_clock::AudioFade;
+use acacia_audio_core::AudioError;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi as abi;
@@ -9,6 +11,16 @@ use std::sync::Arc;
 
 fn snapshot(asset: u64) -> Result<Arc<AudioSnapshot>, StatusCode> {
     loaded_asset::<AudioSnapshot>(asset).ok_or_else(|| value::invalid("asset is not a loaded AudioSnapshotAsset"))
+}
+
+/// The shape number that leaves a fade to the snapshot.
+const AUTHORED: u8 = u8::MAX;
+
+fn fade(fade_ms: u32, shape: u8) -> Result<Option<AudioFade>, AudioError> {
+    if shape == AUTHORED {
+        return Ok(None);
+    }
+    crate::conversions::fade::resolve_fade(fade_ms as f32 / 1000.0, shape).map(Some)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -40,12 +52,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_activate(
             Ok(name) => name,
             Err(status) => return status,
         };
-        mixer::mutate(|mixer| {
-            mixer.activate_snapshot(
-                name,
-                crate::conversions::fade::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
-            )
-        })
+        mixer::mutate(|mixer| mixer.activate_snapshot(name, fade(fade_ms, shape)?))
     })
 }
 
@@ -66,12 +73,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
             Ok(name) => name,
             Err(status) => return status,
         };
-        mixer::mutate(|mixer| {
-            mixer.deactivate_snapshot(
-                name,
-                crate::conversions::fade::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
-            )
-        })
+        mixer::mutate(|mixer| mixer.deactivate_snapshot(name, fade(fade_ms, shape)?))
     })
 }
 

@@ -71,10 +71,10 @@ public class AudioFileRecordingTests
     {
         var session = new AudioInputSession(1);
         Assert.Throws<ArgumentException>(() => session.StartFileRecording(""));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             session.StartFileRecording("take.wav", new AudioFileRecordingOptions { BufferMs = 0 })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             session.StartFileRecording("take.wav", new AudioFileRecordingOptions { MaxFrames = 0 })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>

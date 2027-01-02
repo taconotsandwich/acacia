@@ -38,7 +38,10 @@ fn a_typed_priority_is_staged_on_the_event() {
         vec![Action::typed("event-priority", "64")],
     );
     assert!(document.is_dirty(), "a typed field stages, unsaved");
-    assert_eq!(document.read::<AudioEventDefinition>().unwrap().priority, 64);
+    assert_eq!(
+        document.read::<AudioEventDefinition>().unwrap().priority,
+        acacia_audio::AudioPriority::new(64)
+    );
 }
 
 #[test]

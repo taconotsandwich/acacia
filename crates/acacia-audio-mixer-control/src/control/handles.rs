@@ -1,31 +1,32 @@
 use super::*;
 use acacia_audio_clock::AudioEffect;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterInternal;
 
 impl<H: ControlHost> AudioMixer<H> {
     pub(crate) fn effect(&self, handle: AudioEffect) -> Option<&EffectControl> {
-        let acacia_audio_clock::AudioEffectTargetKind::Bus(bus) = handle.target_kind else {
+        let acacia_audio_clock::AudioEffectTargetKind::Bus(bus) = handle.target_kind() else {
             return None;
         };
-        let effect = self.bus(bus)?.effects.get(handle.slot)?.as_ref()?;
-        (effect.generation == handle.generation).then_some(effect)
+        let effect = self.bus(bus)?.effects.get(handle.slot())?.as_ref()?;
+        (effect.generation == handle.generation()).then_some(effect)
     }
 
     pub(crate) fn effect_handle(&self, bus: AudioBusId, slot: usize) -> Option<AudioEffect> {
         let effect = self.bus(bus)?.effects.get(slot)?.as_ref()?;
-        Some(AudioEffect {
-            target_kind: acacia_audio_clock::AudioEffectTargetKind::Bus(bus),
+        Some(AudioEffect::from_parts(
+            acacia_audio_clock::AudioEffectTargetKind::Bus(bus),
             slot,
-            generation: effect.generation,
-        })
+            effect.generation,
+        ))
     }
 
     pub(super) fn validate_effect_handle(&self, handle: AudioEffect) -> Result<(AudioBusId, usize), AudioError> {
         if self.effect(handle).is_none() {
             return Err(invalid("effect", "effect handle is stale or belongs to another target"));
         }
-        match handle.target_kind {
-            acacia_audio_clock::AudioEffectTargetKind::Bus(bus) => Ok((bus, handle.slot)),
+        match handle.target_kind() {
+            acacia_audio_clock::AudioEffectTargetKind::Bus(bus) => Ok((bus, handle.slot())),
             acacia_audio_clock::AudioEffectTargetKind::Voice(_) => unreachable!("validated bus effect"),
         }
     }
@@ -44,7 +45,7 @@ impl<H: ControlHost> AudioMixer<H> {
         let mut order = self.buses[index].effect_order;
         order.move_to(slot, position)?;
         self.sender.send(AudioCommand::MoveEffect {
-            target: handle.target_kind,
+            target: handle.target_kind(),
             slot,
             position,
         })?;

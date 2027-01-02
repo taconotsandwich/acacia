@@ -4,6 +4,7 @@
 #[path = "audio_remote/game.rs"]
 mod game;
 
+use acacia_audio::engine::RawId as _;
 use std::cell::RefCell;
 
 use acacia_audio::config::db_to_linear;
@@ -290,7 +291,7 @@ fn an_edit_on_a_run_that_has_gone_is_refused_and_keeps_nothing() {
 
     // A voice only the new run has shows its report has come.
     let voice = game.borrow_mut().voice();
-    settle_on(&mut editor, &game, "remote_controls", &format!("voice {}", voice.0));
+    settle_on(&mut editor, &game, "remote_controls", &format!("voice {}", voice.raw()));
     play(&mut editor, &game, "bus Music", "-6.5");
     settle_on(
         &mut editor,
@@ -312,7 +313,7 @@ fn an_event_saves_to_its_asset_and_a_voice_saves_to_nothing() {
     connect(&mut editor, &game, TOKEN);
     live(&mut editor, &game);
 
-    let key = format!("event footstep {} surface", event.0);
+    let key = format!("event footstep {} surface", event.raw());
     play(&mut editor, &game, &key, "0.75");
     settle_on(
         &mut editor,
@@ -322,7 +323,7 @@ fn an_event_saves_to_its_asset_and_a_voice_saves_to_nothing() {
     );
     assert_eq!(editor.disk(EVENT_PATH), EVENT);
 
-    play(&mut editor, &game, &format!("voice {}", voice.0), "0.5");
+    play(&mut editor, &game, &format!("voice {}", voice.raw()), "0.5");
     settle_on(&mut editor, &game, "remote_notes", "A voice lasts");
     assert!(!bound(&editor, "remote_changes").contains("voice"));
 

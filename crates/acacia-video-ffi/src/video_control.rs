@@ -140,9 +140,9 @@ pub extern "C" fn acacia_video_read_snapshot(
                 has_error: u8::from(error.is_some()),
                 audio_muted: u8::from(snapshot.is_muted),
                 audio_enabled: u8::from(snapshot.audio_enabled),
-                audio_priority: snapshot.audio_priority.0,
+                audio_priority: snapshot.audio_priority.value(),
                 audio_volume: snapshot.volume,
-                audio_bus: snapshot.audio_bus.0,
+                audio_bus: acacia_video::engine::audio_bus_code(snapshot.audio_bus),
                 abi_version: VIDEO_ABI_VERSION,
                 audio_underrun_frames: snapshot.audio_underrun_frames,
             };
@@ -285,7 +285,9 @@ pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> S
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| command(|video| video.set_audio_bus(VideoSurface::from_raw(surface), bus.into())))
+    acacia_ffi_abi::guard(|| {
+        command(|video| video.set_audio_bus(VideoSurface::from_raw(surface), acacia_video::engine::audio_bus(bus)))
+    })
 }
 
 /// Set what the surface's voice is worth when the mixer runs out of them, by
@@ -294,7 +296,12 @@ pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCo
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        command(|video| video.set_audio_priority(VideoSurface::from_raw(surface), priority.into()))
+        command(|video| {
+            video.set_audio_priority(
+                VideoSurface::from_raw(surface),
+                acacia_video::engine::audio_priority(priority),
+            )
+        })
     })
 }
 

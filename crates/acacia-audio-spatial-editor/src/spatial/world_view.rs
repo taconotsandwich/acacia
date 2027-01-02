@@ -61,7 +61,7 @@ pub(crate) const NEAR_ALPHA: f32 = 0.9;
 pub(crate) const FAR_ALPHA: f32 = 0.45;
 
 /// A source's near and far reach: the distance and, with the cone on, the
-/// cone's full angle in degrees.
+/// cone's full angle in radians.
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn reaches(settings: &AudioSourceSettings) -> [(f32, Option<f32>); 2] {
     [

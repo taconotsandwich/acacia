@@ -1,6 +1,7 @@
 //! The voice graph view: the newest look at the mix, for every voice or the one
 //! the box names.
 
+use acacia_audio::engine::RawId as _;
 use std::num::ParseIntError;
 use std::sync::Arc;
 
@@ -129,7 +130,7 @@ impl VoiceGraphView {
         let voices = if typed.is_empty() {
             voices_text(&seen.snapshot, None)
         } else if let Ok(voice) = typed.parse() {
-            voices_text(&seen.snapshot, Some(AudioVoiceId(voice)))
+            voices_text(&seen.snapshot, Some(AudioVoiceId::from_raw(voice)))
         } else {
             format!("'{typed}' is not a voice's number.")
         };

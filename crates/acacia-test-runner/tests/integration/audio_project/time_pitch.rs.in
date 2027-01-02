@@ -1,6 +1,6 @@
 use super::evidence::failure;
 use acacia_audio::{
-    AudioClip, engine::AudioState, AudioChannelMixMatrix, AudioEffectConfig, AudioFade, AudioPlayOptions,
+    RuntimeAudioClip, engine::AudioState, AudioChannelMixMatrix, AudioEffectConfig, AudioFade, AudioPlayOptions,
     AudioTimeStretchOptions, AudioTimeStretchQuality, AudioVoiceId,
 };
 use acacia_test::native::{Expect, TestContext};
@@ -32,7 +32,7 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
             [value, value * -0.4]
         })
         .collect::<Vec<_>>();
-    let clip = AudioClip::buffered(samples.into(), RATE, 2, u64::from(RATE) * 2, 1.0);
+    let clip = RuntimeAudioClip::buffered(samples, RATE, 2).map_err(failure)?;
     let options = AudioPlayOptions {
         looping: true,
         mix_matrix: Some(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).map_err(failure)?),

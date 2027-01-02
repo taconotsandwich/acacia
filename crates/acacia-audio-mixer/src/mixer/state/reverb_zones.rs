@@ -1,7 +1,8 @@
 use super::{ActiveVoice, MixerEngine, RenderScratch};
 use acacia_audio_capture_api::FadeState;
 use acacia_audio_clock::FadeInternal;
-use acacia_audio_clock::{AudioFade, AudioSendTap, FadeShape};
+use acacia_audio_clock::{AudioFade, AudioSendTap};
+use acacia_audio_effects::CurveShape;
 use acacia_audio_spatial::ListenerSet;
 use acacia_audio_spatial::MAX_REVERB_BUSES;
 use acacia_audio_spatial::ZoneMix;
@@ -128,7 +129,7 @@ impl ActiveVoice {
                     fade.current,
                     target,
                     AudioFade::linear(duration_secs).duration_samples(sample_rate),
-                    FadeShape::Linear,
+                    CurveShape::Linear,
                 );
             }
             if next_bus.is_none() && !fade.active && fade.current == 0.0 {

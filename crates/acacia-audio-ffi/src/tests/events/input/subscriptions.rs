@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_io::AudioInput;
 use acacia_audio_io::AudioInputSession;
 
@@ -29,7 +30,7 @@ fn managed_input_subscriptions_read_independently_through_the_common_abi() {
     enter_world(&mut world, |_| {
         let mut id = 0;
         assert_eq!(
-            crate::device::pcm::acacia_audio_input_subscribe_pcm(session_id.0, 8, Out::from(&mut id)),
+            crate::device::pcm::acacia_audio_input_subscribe_pcm(session_id.raw(), 8, Out::from(&mut id)),
             StatusCode::Ok
         );
         writer.write(&[0.5; 4]);
@@ -39,7 +40,7 @@ fn managed_input_subscriptions_read_independently_through_the_common_abi() {
             StatusCode::Ok
         );
         assert_eq!(
-            crate::device::input::acacia_audio_input_stop(session_id.0),
+            crate::device::input::acacia_audio_input_stop(session_id.raw()),
             StatusCode::Ok
         );
         assert_eq!(crate::device::pcm::acacia_audio_pcm_release(id), StatusCode::Ok);

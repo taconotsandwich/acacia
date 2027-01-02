@@ -1,6 +1,7 @@
 use super::*;
+use acacia_audio_effects::CurveShape;
 
-fn point(dsp_sample: u64, value: f32, shape: FadeShape) -> AudioAutomationPoint {
+fn point(dsp_sample: u64, value: f32, shape: CurveShape) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample,
         value,
@@ -9,7 +10,7 @@ fn point(dsp_sample: u64, value: f32, shape: FadeShape) -> AudioAutomationPoint 
 }
 
 fn linear(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
-    point(dsp_sample, value, FadeShape::Linear)
+    point(dsp_sample, value, CurveShape::Linear)
 }
 
 fn curve_bytes(points: usize) -> u64 {
@@ -23,7 +24,7 @@ fn a_curve_holds_its_end_values_and_eases_from_each_point_to_the_next() {
         &[
             linear(100, 0.0),
             linear(200, 1.0),
-            point(300, 3.0, FadeShape::EaseIn),
+            point(300, 3.0, CurveShape::EaseIn),
             linear(400, 7.0),
         ],
         &memory,

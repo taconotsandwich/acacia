@@ -1,4 +1,5 @@
 use crate::ffi_types::{FfiAudioBankInfo, FfiAudioSampleMemory};
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{self as abi, ArgError, IdOut, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{alloc_asset_handle, asset_handles};
@@ -31,7 +32,7 @@ pub unsafe extern "C" fn acacia_audio_bank_create(name: *const u8, len: i32, id:
         // SAFETY: the caller passes `name` as readable for `len` bytes, as this
         // export's contract states.
         let result = value::name("name", unsafe { abi::utf8(name, len) })
-            .and_then(|name| read(|banks| banks.create(name).map(|id| id.0)));
+            .and_then(|name| read(|banks| banks.create(name).map(|id| id.raw())));
         value::write(id, result)
     })
 }
@@ -40,7 +41,7 @@ pub unsafe extern "C" fn acacia_audio_bank_create(name: *const u8, len: i32, id:
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_unload(id: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read(|banks| banks.unload(AudioBank(id))).map_or_else(|status| status, |()| StatusCode::Ok)
+        read(|banks| banks.unload(AudioBank::from_raw(id))).map_or_else(|status| status, |()| StatusCode::Ok)
     })
 }
 
@@ -51,7 +52,8 @@ pub extern "C" fn acacia_audio_bank_set_pinned(id: u64, pinned: u8) -> StatusCod
         if pinned > 1 {
             return value::invalid("bank pinned flag must be zero or one");
         }
-        read(|banks| banks.set_pinned(AudioBank(id), pinned != 0)).map_or_else(|status| status, |()| StatusCode::Ok)
+        read(|banks| banks.set_pinned(AudioBank::from_raw(id), pinned != 0))
+            .map_or_else(|status| status, |()| StatusCode::Ok)
     })
 }
 
@@ -62,8 +64,8 @@ pub extern "C" fn acacia_audio_bank_get_info(id: u64, out: Out<'_, FfiAudioBankI
         value::write(
             out,
             read(|banks| {
-                banks.info(AudioBank(id)).map(|info| FfiAudioBankInfo {
-                    id: info.id.0,
+                banks.info(AudioBank::from_raw(id)).map(|info| FfiAudioBankInfo {
+                    id: info.id.raw(),
                     asset_count: info.asset_count as u32,
                     pinned: u8::from(info.pinned),
                     residency_leases: info.residency_leases,
@@ -83,7 +85,7 @@ pub unsafe extern "C" fn acacia_audio_bank_get_name(id: u64, out: *mut u8, capac
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
-        read(|banks| Ok(value::copy_text(&banks.info(AudioBank(id))?.name, out))).unwrap_or(-1)
+        read(|banks| Ok(value::copy_text(&banks.info(AudioBank::from_raw(id))?.name, out))).unwrap_or(-1)
     })
 }
 
@@ -97,7 +99,13 @@ pub unsafe extern "C" fn acacia_audio_bank_get_asset_names(id: u64, out: *mut u8
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
-        read(|banks| Ok(value::copy_text(&banks.asset_names(AudioBank(id))?.join("\n"), out))).unwrap_or(-1)
+        read(|banks| {
+            Ok(value::copy_text(
+                &banks.asset_names(AudioBank::from_raw(id))?.join("\n"),
+                out,
+            ))
+        })
+        .unwrap_or(-1)
     })
 }
 
@@ -120,7 +128,7 @@ pub unsafe extern "C" fn acacia_audio_bank_list(ids: *mut u64, capacity: u32, co
             return report("count", ArgError::Null { len: None });
         }
         let listed = read(|banks| {
-            let list: Vec<u64> = banks.list().iter().map(|bank| bank.0).collect();
+            let list: Vec<u64> = banks.list().iter().map(|bank| bank.raw()).collect();
             if !ids.is_empty() && !abi::copy_exact(ids, &list).is_complete() {
                 return Err(acacia_audio_bank::invalid("bank list capacity is too small"));
             }
@@ -144,7 +152,7 @@ pub unsafe extern "C" fn acacia_audio_bank_insert_asset(id: u64, name: *const u8
                 .ok_or_else(|| value::invalid("invalid bank asset handle"))?;
             let asset = AudioBankAsset::try_from(entry.handle()).map_err(status_from_audio_error)?;
             drop(entry);
-            read(|banks| banks.insert(AudioBank(id), name, asset))
+            read(|banks| banks.insert(AudioBank::from_raw(id), name, asset))
         });
         result.map_or_else(|status| status, |()| StatusCode::Ok)
     })
@@ -176,7 +184,7 @@ pub unsafe extern "C" fn acacia_audio_bank_get_asset(
         // export's contract states.
         let result = value::name("name", unsafe { abi::utf8(name, len) }).and_then(|name| {
             read(|banks| {
-                let asset = banks.entry(AudioBank(id), name)?;
+                let asset = banks.entry(AudioBank::from_raw(id), name)?;
                 if asset.kind() as u8 != kind {
                     return Err(acacia_audio_bank::invalid("bank asset type does not match"));
                 }
@@ -203,7 +211,7 @@ pub unsafe extern "C" fn acacia_audio_bank_remove_asset(id: u64, name: *const u8
         // SAFETY: the caller passes `name` as readable for `len` bytes, as this
         // export's contract states.
         let result = value::name("name", unsafe { abi::utf8(name, len) })
-            .and_then(|name| read(|banks| banks.remove_asset(AudioBank(id), name)));
+            .and_then(|name| read(|banks| banks.remove_asset(AudioBank::from_raw(id), name)));
         result.map_or_else(|status| status, |()| StatusCode::Ok)
     })
 }
@@ -228,7 +236,13 @@ pub unsafe extern "C" fn acacia_audio_bank_asset_reference(
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
-        read(|banks| Ok(value::copy_text(&banks.asset_reference(AudioBank(id), name)?, out))).unwrap_or(-1)
+        read(|banks| {
+            Ok(value::copy_text(
+                &banks.asset_reference(AudioBank::from_raw(id), name)?,
+                out,
+            ))
+        })
+        .unwrap_or(-1)
     })
 }
 
@@ -279,7 +293,7 @@ pub unsafe extern "C" fn acacia_audio_bank_load_file(
             let options = options(codec, load_type, max_frames)?;
             read(|banks| {
                 banks.load_clip(
-                    AudioBank(id),
+                    AudioBank::from_raw(id),
                     name,
                     acacia_audio_codec::stream::source::StreamSource::Path(std::path::Path::new(path).into()),
                     options,
@@ -317,7 +331,9 @@ pub unsafe extern "C" fn acacia_audio_bank_load_bytes(
         // export's contract states.
         let result = value::name("name", unsafe { abi::utf8(name, len) }).and_then(|name| {
             let options = options(codec, load_type, max_frames)?;
-            read(|banks| acacia_audio_bank::engine::load_clip_bytes(banks, AudioBank(id), name, bytes, options))
+            read(|banks| {
+                acacia_audio_bank::engine::load_clip_bytes(banks, AudioBank::from_raw(id), name, bytes, options)
+            })
         });
         result.map_or_else(|status| status, |()| StatusCode::Ok)
     })
@@ -381,7 +397,7 @@ pub unsafe extern "C" fn acacia_audio_bank_get_asset_kind(
         // SAFETY: the caller passes `name` as readable for `len` bytes, as this
         // export's contract states.
         let result = value::name("name", unsafe { abi::utf8(name, len) })
-            .and_then(|name| read(|banks| banks.asset_kind(AudioBank(id), name).map(|kind| kind as u8)));
+            .and_then(|name| read(|banks| banks.asset_kind(AudioBank::from_raw(id), name).map(|kind| kind as u8)));
         value::write(out, result)
     })
 }

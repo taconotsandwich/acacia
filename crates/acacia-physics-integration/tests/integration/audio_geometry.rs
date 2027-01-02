@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_audio::engine::AudioClipInternal;
 use acacia_audio::engine::AudioState;
 use acacia_audio::*;
 use acacia_core::engine::{ToGlam, ToScript};
@@ -83,22 +84,12 @@ impl Scene {
             let listener = body(&mut app, dimension, Vec3::X * x, 0, false);
             match dimension {
                 AudioGeometryDimension::TwoD => {
-                    app.world.add_component(
-                        listener,
-                        AudioListener2D {
-                            index,
-                            ..Default::default()
-                        },
-                    );
+                    app.world
+                        .add_component(listener, AudioListener2D::default().with_index(index).unwrap());
                 }
                 AudioGeometryDimension::ThreeD => {
-                    app.world.add_component(
-                        listener,
-                        AudioListener3D {
-                            index,
-                            ..Default::default()
-                        },
-                    );
+                    app.world
+                        .add_component(listener, AudioListener3D::default().with_index(index).unwrap());
                 }
             }
         }

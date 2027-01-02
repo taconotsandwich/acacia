@@ -5,9 +5,11 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::AudioAutomationPoint;
 use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioEffect;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 
@@ -35,12 +37,12 @@ fn processed(config: &AudioEffectConfig) -> PreparedEffect {
                 AudioAutomationPoint {
                     dsp_sample: 0,
                     value: min * 0.8 + max * 0.2,
-                    shape: FadeShape::Linear,
+                    shape: CurveShape::Linear,
                 },
                 AudioAutomationPoint {
                     dsp_sample: 300,
                     value: min * 0.6 + max * 0.4,
-                    shape: FadeShape::Linear,
+                    shape: CurveShape::Linear,
                 },
             ],
             &acacia_audio_core::AudioMemory::default(),
@@ -89,7 +91,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
         effects.install(3, Some(processed(&config)));
         run.audio
             .try_send(AudioCommand::PlayOscillator {
-                voice_id: AudioVoiceId(19),
+                voice_id: AudioVoiceId::from_raw(19),
                 oscillator: Default::default(),
                 start: VoiceStart {
                     effects,
@@ -99,7 +101,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             .unwrap();
         run.audio
             .try_send(AudioCommand::SetBusEffect {
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 slot: 1,
                 effect: Some(processed(&config)),
                 bypass: false,
@@ -107,8 +109,8 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             .unwrap();
         run.render(371);
         for target in [
-            AudioEffectTargetKind::Voice(AudioVoiceId(19)),
-            AudioEffectTargetKind::Bus(AudioBusId(0)),
+            AudioEffectTargetKind::Voice(AudioVoiceId::from_raw(19)),
+            AudioEffectTargetKind::Bus(AudioBusId::MASTER),
         ] {
             let slot = if matches!(target, AudioEffectTargetKind::Voice(_)) {
                 3
@@ -118,12 +120,8 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             run.audio
                 .try_send(AudioCommand::SetAutomation {
                     target: AudioAutomationTarget::EffectParameter {
-                        effect: AudioEffect {
-                            target_kind: target,
-                            slot,
-                            generation: 1,
-                        },
-                        index: 0,
+                        effect: AudioEffect::from_parts(target, slot, 1),
+                        parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
                     },
                     curve: Default::default(),
                     prepared: None,
@@ -175,7 +173,7 @@ fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             effect: Some(effect),
             bypass: false,
@@ -241,7 +239,7 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
     let effect = processed(&AudioEffectConfig::for_kind(AudioEffectKind::Delay).unwrap());
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             effect: Some(effect),
             bypass: false,
@@ -271,7 +269,7 @@ fn command_capture_rejects_processed_effects_without_a_reconstruction_recipe() {
     effect.preparation = None;
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             effect: Some(effect),
             bypass: false,
@@ -315,7 +313,7 @@ fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_cha
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             effect: Some(effect),
             bypass: false,
@@ -388,7 +386,7 @@ fn command_capture_keeps_loaded_convolution_history_and_partial_partitions() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             effect: Some(effect),
             bypass: false,

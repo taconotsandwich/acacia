@@ -184,8 +184,13 @@ internal sealed partial class AudioTrackBinder
         if (!sound.IsLoaded)
             return null;
 
-        var options = new AudioPlayOptions { StartTime = localTime, PlaybackRate = rate is 1f or <= 0f ? null : rate };
-        var voice = new ClipVoice(_output.Start(target, sound.Asset, options), context.Player, context.Track, rate);
+        float? played = rate is 1f or <= 0f ? null : rate;
+        var voice = new ClipVoice(
+            _output.Start(target, sound.Asset, localTime, played),
+            context.Player,
+            context.Track,
+            rate
+        );
         _voices[clip] = voice;
 
         // The watcher outlives the script that happened to be running, so it takes no scope.
@@ -295,10 +300,13 @@ internal sealed partial class AudioTrackBinder
 
         public void Validate(Entity target) => _ = RequireSource(target);
 
-        public ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, in AudioPlayOptions options)
+        public ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, float startTime, float? rate)
         {
             var source = RequireSource(target);
             source.SetSound(sound);
+            AudioPlayOptions options = source.PlayOptions with { StartTime = startTime };
+            if (rate is { } played)
+                options = options with { PlaybackRate = played };
             return new SourceVoice(source.Play(options));
         }
 

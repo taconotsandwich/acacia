@@ -10,7 +10,7 @@ public class MidiSamplerTests
     private static MidiSampleBank Bank()
     {
         using var memory = AudioMemory.Create();
-        using var sample = AudioClipAsset.Buffered([0.25f, -0.25f, 0.5f, -0.5f], channels: 1);
+        using var sample = RuntimeAudioClip.Buffered([0.25f, -0.25f, 0.5f, -0.5f], channels: 1);
         return new MidiSampleBank(
             memory,
             [sample.Asset],
@@ -72,14 +72,14 @@ public class MidiSamplerTests
                 },
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.PlayMidi(bank, sampler: invalid)
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.PlayMidi(bank, sampler: options));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.PlayMidi(bank, sampler: options));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayMidi(bank, options: new() { Looping = true })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayMidi(bank, options: new() { StartTime = 1 })
         );
         Assert.Throws<ArgumentException>(() =>
@@ -110,7 +110,7 @@ public class MidiSamplerTests
         Assert.Throws<InvalidOperationException>(() => voice.MidiLooping = true);
         Assert.Throws<InvalidOperationException>(() => voice.GetMidiSamplerMonitor());
         Assert.Throws<InvalidOperationException>(() => voice.SendMidi(message, 0));
-        Assert.Throws<InvalidOperationException>(() => voice.SendMidi(message, AudioScheduledTime.AtSample(0)));
+        Assert.Throws<InvalidOperationException>(() => voice.SendMidi(message, new AudioScheduledTime.DspSample(0)));
         Assert.Throws<InvalidOperationException>(() => voice.ClearMidiMessages());
         Assert.Throws<InvalidOperationException>(() => voice.SeekMidi(0));
         Assert.Throws<ArgumentNullException>(() => voice.SendMidi(null!, 0));

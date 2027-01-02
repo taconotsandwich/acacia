@@ -275,9 +275,9 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     {
         public void Validate(Entity target) { }
 
-        public ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, in AudioPlayOptions options)
+        public ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, float startTime, float? rate)
         {
-            starts.Add((target, sound.Id, options.StartTime ?? 0f));
+            starts.Add((target, sound.Id, startTime));
             return new RecordedVoice(new AudioVoice((uint)starts.Count), stops, stoppedVoices);
         }
     }

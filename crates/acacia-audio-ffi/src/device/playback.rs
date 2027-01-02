@@ -2,6 +2,7 @@ use crate::ffi_types::FfiAudioPreset;
 use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix,
 };
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
@@ -56,7 +57,7 @@ unsafe fn play_with(
             &resolved,
         ) {
             Ok(voice_id) => {
-                out_voice_id.write(voice_id.0);
+                out_voice_id.write(voice_id.raw());
                 StatusCode::Ok
             }
             Err(error) => status_from_audio_error(error),
@@ -172,7 +173,7 @@ pub unsafe extern "C" fn acacia_audio_play_soundfield(
         // SAFETY: caller upholds the pointer contracts for `playback`.
         unsafe {
             play_with(asset_handle, playback, out_voice_id, |audio, clip, resolved| {
-                audio.play_soundfield(clip, AmbisonicOrder(order), resolved)
+                audio.play_soundfield(clip, AmbisonicOrder::new(order)?, resolved)
             })
         }
     })
@@ -186,8 +187,8 @@ pub extern "C" fn acacia_audio_rotate_soundfield(voice: u32, order: u8, x: f32, 
     acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|audio| {
             audio.rotate_soundfield(
-                AudioVoiceId(voice),
-                AmbisonicOrder(order),
+                AudioVoiceId::from_raw(voice),
+                AmbisonicOrder::new(order)?,
                 glam::Quat::from_xyzw(x, y, z, w),
             )
         })

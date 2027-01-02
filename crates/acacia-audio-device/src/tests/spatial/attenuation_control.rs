@@ -1,3 +1,6 @@
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_core::Vector3;
 #[cfg(feature = "dimension-3d")]
 use std::sync::Arc;
@@ -23,7 +26,7 @@ fn refused_spatial_command_keeps_its_curve_until_the_caller_releases_it() {
     assert!(retained > before);
     let rejected = audio
         .try_send(acacia_audio_mixer::command::AudioCommand::SetVoiceSpatial {
-            voice_id: acacia_audio_core::AudioVoiceId(7),
+            voice_id: acacia_audio_core::AudioVoiceId::from_raw(7),
             spatial,
         })
         .unwrap_err();

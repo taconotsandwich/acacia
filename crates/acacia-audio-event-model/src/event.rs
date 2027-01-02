@@ -4,6 +4,7 @@ use crate::instrument::InstrumentInternal as _;
 use crate::transition::TransitionDestinationInternal as _;
 use acacia_audio_core::engine::AssetReferences;
 use acacia_audio_core::engine::Validate;
+use acacia_audio_spatial::AudioSpatializer;
 use acacia_audio_voice::voice::modulation::ModulatorInternal as _;
 use acacia_binary::{Value, binary_value};
 use acacia_core::{Asset, Resource};
@@ -42,10 +43,10 @@ pub struct AudioEventDefinition {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub concurrency: Vec<String>,
     #[serde(default)]
-    pub spatializer: Option<String>,
+    pub spatializer: Option<AudioSpatializer>,
     pub name: String,
     pub bus: String,
-    pub priority: u8,
+    pub priority: acacia_audio_core::AudioPriority,
     pub max_instances: u8,
     pub stealing: StealingMode,
     #[serde(deserialize_with = "deserialize_instrument")]
@@ -320,10 +321,9 @@ impl Validate for AudioEventDefinition {
         for (index, modulator) in self.modulators.iter().enumerate() {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
             if let acacia_audio_voice::voice::modulation::AudioModulationTarget::EffectParameter {
-                slot,
-                effect: acacia_audio_effects::effects::AudioEffectKind::Custom,
-                ..
+                slot, parameter, ..
             } = modulator.target()
+                && parameter.kind() == acacia_audio_effects::effects::AudioEffectKind::Custom
                 && self
                     .effects
                     .get(slot)

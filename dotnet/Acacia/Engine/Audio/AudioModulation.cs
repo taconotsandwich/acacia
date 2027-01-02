@@ -13,7 +13,13 @@ public readonly struct AudioModulation : IEquatable<AudioModulation>
     internal static AudioModulation? FromNative(FfiAudioModulatorHandle handle) => handle.Id == 0 ? null : new(handle);
 
     public AudioModulatorOwner Owner => (AudioModulatorOwner)_handle.Kind;
-    public uint OwnerId => _handle.Owner;
+
+    /// <summary>The voice the modulator is installed on, or null when another owner has it.</summary>
+    public AudioVoiceId? Voice => Owner == AudioModulatorOwner.Voice ? new AudioVoiceId(_handle.Owner) : null;
+
+    /// <summary>The bus the modulator is installed on, or null when another owner has it.</summary>
+    public AudioBusId? Bus => Owner == AudioModulatorOwner.Bus ? new AudioBusId(_handle.Owner) : null;
+
     public int Slot => _handle.Slot;
 
     private FfiAudioModulatorHandle RequireHandle()

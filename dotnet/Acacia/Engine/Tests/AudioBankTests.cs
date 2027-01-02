@@ -25,7 +25,7 @@ public sealed class AudioBankTests
         Assert.Equal(1024UL, memory.LimitBytes);
         Assert.Equal(256UL, memory.PeakBytes);
         Assert.Equal(2UL, memory.RejectedAllocations);
-        using var handle = AudioClipAsset.Buffered([0.25f, -0.25f], 48_000, 1);
+        using var handle = RuntimeAudioClip.Buffered([0.25f, -0.25f], 48_000, 1);
         Assert.Equal(8UL, handle.Asset.SampleBytes);
         Assert.Equal(2UL, handle.Asset.Frames);
         var clip = handle.Asset;
@@ -37,17 +37,17 @@ public sealed class AudioBankTests
     [Fact]
     public void BankEntryPointsRejectInvalidNamesHandlesAndLoadOptions()
     {
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioBanks.Create(""));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioBanks.Create("a\nb"));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioBanks.Create(new string('x', 257)));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioBanks.Create(""));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioBanks.Create("a\nb"));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioBanks.Create(new string('x', 257)));
         Assert.Throws<InvalidOperationException>(() => default(AudioBank).Unload());
         Assert.Throws<InvalidOperationException>(() => default(AudioBank).Retain());
         var bank = new AudioBank(123);
         Assert.Equal(123UL, bank.Value);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 0))
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             bank.LoadClip("", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Streaming, 0))
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -58,16 +58,16 @@ public sealed class AudioBankTests
         );
         Assert.Equal(
             "invalid audio parameter audio bank: unknown bank asset",
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.Asset<AudioClipAsset>("a\0b")).Message
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => bank.Asset<AudioClipAsset>("a\0b")).Message
         );
         Assert.Equal(
             "invalid audio parameter audio bank: bank asset type does not match",
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.Asset<Asset>("tone")).Message
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => bank.Asset<Asset>("tone")).Message
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.AssetKind(""));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.RemoveAsset(new string('x', 257)));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.AssetReference("a\0b"));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => bank.AssetKind(""));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => bank.RemoveAsset(new string('x', 257)));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => bank.AssetReference("a\0b"));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             bank.Insert("a\nb", new AudioLanguageVariantsAsset(AssetId.New(), ulong.MaxValue))
         );
         Assert.Throws<ArgumentNullException>(() => bank.Insert("tone", null!));
@@ -91,7 +91,7 @@ public sealed class AudioBankTests
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Create("music"));
         Assert.Throws<InvalidOperationException>(() => AudioBanks.List());
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Trim(0));
-        using var clip = AudioClipAsset.Buffered([0.25f], 48_000, 1);
+        using var clip = RuntimeAudioClip.Buffered([0.25f], 48_000, 1);
         Assert.Throws<ArgumentNullException>(() => new AudioClipAnalysis(null!));
         Assert.Throws<InvalidOperationException>(() => new AudioClipAnalysis(clip.Asset));
         Assert.Throws<InvalidOperationException>(() => AudioInput.Open(new AudioInputOptions()));

@@ -6,9 +6,9 @@ use acacia_audio_core::{AudioError, AudioMemory};
 fn decision() -> crate::AudioConcurrencyDecision {
     crate::AudioConcurrencyDecision {
         kind: crate::AudioConcurrencyDecisionKind::Rejected,
-        playback: crate::AudioConcurrencyPlayback::Voice(acacia_audio_core::AudioVoiceId(1)),
+        playback: crate::AudioConcurrencyPlayback::Voice(acacia_audio_core::AudioVoiceId::from_raw(1)),
         replacement: None,
-        owner: 0,
+        owner: None,
         scope: crate::AudioConcurrencyScope::Group,
         name: String::new(),
         reason: crate::AudioConcurrencyReason::CountLimit,
@@ -76,7 +76,7 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
     let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for index in 0..MAX_PENDING_NOTICES + 5 {
             notices.push(PendingNotice::Marker(AudioMarkerNotice {
-                event: AudioEventId(1),
+                event: AudioEventId::from_raw(1),
                 index: index as u32,
                 dsp_sample: index as u64,
             }));
@@ -84,7 +84,9 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
         for (offset, notice) in notices.drain().enumerate() {
             assert!(matches!(notice, PendingNotice::Marker(marker) if marker.index as usize == offset + 5));
         }
-        let stopped = PendingNotice::EventStopped(AudioEventStoppedNotice { event: AudioEventId(1) });
+        let stopped = PendingNotice::EventStopped(AudioEventStoppedNotice {
+            event: AudioEventId::from_raw(1),
+        });
         notices.push(stopped.clone());
         assert_eq!(notices.drain().next(), Some(stopped));
     });
@@ -101,7 +103,7 @@ fn notices_encode_all_audio_variants_into_unified_engine_queue() {
     assert!(publish_notice_to_engine_queue(
         &mut queue,
         &PendingNotice::Marker(AudioMarkerNotice {
-            event: AudioEventId(7),
+            event: AudioEventId::from_raw(7),
             index: 2,
             dsp_sample: 96_000,
         }),
@@ -112,7 +114,7 @@ fn notices_encode_all_audio_variants_into_unified_engine_queue() {
     assert!(!publish_notice_to_engine_queue(
         &mut queue,
         &PendingNotice::Marker(AudioMarkerNotice {
-            event: AudioEventId(7),
+            event: AudioEventId::from_raw(7),
             index: 99,
             dsp_sample: 96_000,
         }),

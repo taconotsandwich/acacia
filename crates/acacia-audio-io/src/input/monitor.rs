@@ -33,7 +33,7 @@ pub struct StreamPlay {
     pub concurrency: AudioConcurrencyOptions,
     pub bus: AudioBusId,
     pub volume: f32,
-    pub priority: u8,
+    pub priority: acacia_audio_core::AudioPriority,
     pub fade_in: AudioFade,
 }
 
@@ -59,7 +59,7 @@ pub struct AudioInputMonitorOptions {
     /// The bus the voice plays on, with its effects and meters.
     pub bus: AudioBusId,
     pub volume: f32,
-    pub priority: u8,
+    pub priority: acacia_audio_core::AudioPriority,
     pub fade_in: AudioFade,
     /// Microphone audio queued before the voice starts, at the stable capture rate.
     /// The voice then plays that far behind the microphone; the queue takes
@@ -74,9 +74,9 @@ impl Default for AudioInputMonitorOptions {
     fn default() -> Self {
         Self {
             concurrency: Default::default(),
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             volume: 1.0,
-            priority: 128,
+            priority: acacia_audio_core::AudioPriority::default(),
             fade_in: AudioFade::IMMEDIATE,
             latency_ms: 20,
             drift: Some(AudioInputDriftOptions::default()),

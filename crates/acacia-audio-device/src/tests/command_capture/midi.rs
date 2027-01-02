@@ -13,6 +13,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_midi::bank::MidiArticulation;
 use acacia_audio_midi::bank::MidiEnvelope;
 use acacia_audio_midi::bank::MidiInstrument;
@@ -280,10 +281,10 @@ fn midi_checkpoint_live_queue_shares_retimed_and_frozen_musical_deadlines() {
     run.render(17);
     beats.set_bpm(240.0).unwrap();
     run.render(113);
-    assert_eq!(at.dsp_sample(), 144);
+    assert_eq!(at.deadline_sample(), 144);
     beats.set_bpm(60.0).unwrap();
     run.render(317);
-    assert_eq!(at.dsp_sample(), 144);
+    assert_eq!(at.deadline_sample(), 144);
     run.render(1000);
     finish(run, capture);
 }

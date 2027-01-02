@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-2d")]
@@ -188,12 +189,13 @@ fn a_clear_ray_clears_the_path_and_an_unavailable_world_is_reported() {
 fn a_listener_with_a_room_route_casts_no_ray() {
     let mut h = Harness::new(dc());
     // A room holding listener 0 alone: the voice and listener 7 are outdoors.
-    let room = AudioRoom {
-        name: "Hall".into(),
-        room_tone: None,
-        room_tone_volume: 1.0,
-        wall_material: None,
-    };
+    let room = AudioRoom::default()
+        .with_name("Hall")
+        .unwrap()
+        .with_room_tone(None)
+        .unwrap()
+        .with_room_tone_volume(1.0)
+        .unwrap();
     let geometry = ZoneGeometry3D::prepare(&ZoneShape3D::sphere(0.5), -Vec3::X, Quat::IDENTITY, Vec3::ONE).unwrap();
     let graph = RoomGraph3D::new(&[(&room, 0, &geometry)], &[]);
     h.audio.update_room_paths(

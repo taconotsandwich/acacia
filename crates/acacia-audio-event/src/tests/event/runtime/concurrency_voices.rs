@@ -186,13 +186,17 @@ fn owner_scopes_and_natural_completion_apply_across_playback_kinds() {
         )
         .unwrap();
     let mut raw = options();
-    raw.concurrency.owner = 7;
+    raw.concurrency.owner = acacia_audio_core::engine::owner_from_code(7);
     play(&mut h, raw).unwrap();
     let id = create(&mut h, "same-owner", &["shared"]);
-    h.events.set_concurrency_owner(id, 7).unwrap();
+    h.events
+        .set_concurrency_owner(id, acacia_audio_core::engine::owner_from_code(7))
+        .unwrap();
     assert!(h.events.start(id, Quantization::Immediate).is_err());
     let other = create(&mut h, "other-owner", &["shared"]);
-    h.events.set_concurrency_owner(other, 8).unwrap();
+    h.events
+        .set_concurrency_owner(other, acacia_audio_core::engine::owner_from_code(8))
+        .unwrap();
     start(&mut h, other);
     h.render(8);
     start(&mut h, id);
@@ -217,7 +221,7 @@ fn shared_priority_ducking_is_present_in_the_initial_raw_voice_command() {
         )
         .unwrap();
     let mut high = event("high", &["shared"]);
-    high.priority = 200;
+    high.priority = acacia_audio_core::AudioPriority::new(200);
     let id = h.events.create(Arc::new(high)).unwrap();
     start(&mut h, id);
     let raw = play(&mut h, options()).unwrap();

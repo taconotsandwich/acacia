@@ -11,6 +11,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerBlock;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::sync::Arc;
 
@@ -37,7 +38,7 @@ fn attach(run: &Run, capacity: usize) -> Arc<OnsetShared> {
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             analyzer: Some(Box::new(analyzer)),
         })

@@ -2,11 +2,16 @@ use super::*;
 use acacia_audio_clock::FadeInternal;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_effects::CurveShape;
 
 use crate::mixer::reclaim::Reclaim;
 
 use acacia_audio_clock::AudioFade;
-use acacia_audio_clock::FadeShape;
+
+/// How long the sound of a plain stop takes to reach silence, so that it does
+/// not click.
+const CUT_SECONDS: f32 = 0.005;
+
 /// A stop waiting for its sample on the output clock.
 #[derive(Debug)]
 pub struct PendingStop {
@@ -16,8 +21,16 @@ pub struct PendingStop {
 }
 
 impl ActiveVoice {
+    /// Whether its sound reaches the output now.
+    fn heard(&self) -> bool {
+        self.sounded
+            && self.physical_slot.is_some()
+            && self.state != AudioPlaybackState::Paused
+            && self.fade.current > 0.0
+    }
+
     /// Fade out from the current gain and finish once silent.
-    fn begin_stop(&mut self, duration: u32, shape: FadeShape, sample: u64) {
+    fn begin_stop(&mut self, duration: u32, shape: CurveShape, sample: u64) {
         if let Some(group) = &self.group_start {
             group.cancel();
         }
@@ -39,7 +52,32 @@ impl MixerEngine {
         self.stop_voice(id, AudioFade::IMMEDIATE, sample);
     }
 
-    /// Stop `voice_id` now. A scheduled voice never starts; an active one
+    /// Stop `voice_id` because a game asked for it. Without a fade the voice
+    /// has stopped at once for everyone who asks, and what is heard of it ramps
+    /// to silence.
+    pub(super) fn request_stop(&mut self, voice_id: AudioVoiceId, fade: AudioFade, sample: u64) {
+        if fade.duration_samples(self.output_sample_rate) == 0 {
+            let group = self.transitions.iter().flatten().find(|group| group.contains(voice_id));
+            let ids = group
+                .filter(|group| !group.stopping && !group.progress.cancellation_won())
+                .map_or(std::slice::from_ref(&voice_id), |group| &group.old);
+            let frames = AudioFade::linear(CUT_SECONDS).duration_samples(self.output_sample_rate);
+            for id in ids {
+                if let Some(voice) = self.active_voices.get_mut(id)
+                    && !voice.cut
+                    && voice.heard()
+                    && !self.graph.paused(voice.bus)
+                {
+                    voice.begin_stop(frames, CurveShape::Linear, sample);
+                    voice.report(AudioRenderState::Stopped, sample);
+                    voice.cut = true;
+                }
+            }
+        }
+        self.stop_voice(voice_id, fade, sample);
+    }
+
+    /// Stop `voice_id` on `sample`. A scheduled voice never starts; an active one
     /// fades out over `fade`, or leaves at once without one.
     pub(super) fn stop_voice(&mut self, voice_id: AudioVoiceId, fade: AudioFade, sample: u64) {
         if self.stop_transition(voice_id, fade, sample) {
@@ -48,6 +86,9 @@ impl MixerEngine {
         if let Some(scheduled) = self.scheduled_voices.take(&voice_id) {
             scheduled.voice.report(AudioRenderState::Stopped, sample);
             self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
+        }
+        if self.active_voices.get(&voice_id).is_some_and(|voice| voice.cut) {
+            return;
         }
         let duration = fade.duration_samples(self.output_sample_rate);
         if duration == 0
@@ -83,8 +124,8 @@ impl MixerEngine {
                     _ => None,
                 });
         let fixed_cancel = matches!(&at, acacia_audio_clock::AudioScheduledTime::DspSample(_))
-            && fixed_start.is_some_and(|start| at.dsp_sample() <= start);
-        if at.dsp_sample() <= now || fixed_cancel {
+            && fixed_start.is_some_and(|start| at.deadline_sample() <= start);
+        if at.deadline_sample() <= now || fixed_cancel {
             if self.voice_mut(&voice_id).is_some() {
                 at.trigger();
             }
@@ -133,7 +174,7 @@ impl MixerEngine {
                     .pending_stop
                     .as_ref()
                     .filter(|pending| !pending.started)
-                    .map(|pending| pending.at.dsp_sample())
+                    .map(|pending| pending.at.deadline_sample())
             })
             .filter(|sample| *sample > now)
             .min()
@@ -154,7 +195,7 @@ impl MixerEngine {
             let Some(pending) = slot
                 .as_ref()
                 .and_then(|voice| voice.pending_stop.as_ref())
-                .filter(|pending| !pending.started && pending.at.dsp_sample() <= sample)
+                .filter(|pending| !pending.started && pending.at.deadline_sample() <= sample)
             else {
                 continue;
             };
@@ -173,3 +214,7 @@ impl MixerEngine {
         self.active_voices.record_removed_slots(removed);
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/mixer/state/stop.rs"]
+mod tests;

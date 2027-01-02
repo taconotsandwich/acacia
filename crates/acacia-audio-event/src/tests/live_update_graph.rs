@@ -3,6 +3,7 @@ use acacia_audio_core::AudioMemory;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
@@ -203,7 +204,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
         .node(
             1,
             SourceGraphNodeKind::Clip {
-                clip: format!("bank:{}/tone", bank.0),
+                clip: format!("bank:{}/tone", bank.raw()),
                 channels: 1,
                 looping: true,
                 autoplay: true,

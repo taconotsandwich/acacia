@@ -23,14 +23,18 @@ fn cooldown_history_is_bounded_and_expired_owners_free_capacity() {
         .unwrap();
     for owner in 0..4096 {
         let id = create(&mut h, "owner", &["shared"]);
-        h.events.set_concurrency_owner(id, owner).unwrap();
+        h.events
+            .set_concurrency_owner(id, acacia_audio_core::engine::owner_from_code(owner))
+            .unwrap();
         start(&mut h, id);
         h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
         h.events.release(id).unwrap();
         h.tick();
     }
     let next = create(&mut h, "next", &["shared"]);
-    h.events.set_concurrency_owner(next, 4096).unwrap();
+    h.events
+        .set_concurrency_owner(next, acacia_audio_core::engine::owner_from_code(4096))
+        .unwrap();
     assert!(
         h.events
             .start(next, Quantization::Immediate)
@@ -72,7 +76,9 @@ fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
             parameters: Default::default(),
         };
         let id = h.events.create(Arc::new(definition)).unwrap();
-        h.events.set_concurrency_owner(id, owner).unwrap();
+        h.events
+            .set_concurrency_owner(id, acacia_audio_core::engine::owner_from_code(owner))
+            .unwrap();
         start(&mut h, id);
         h.tick();
         parents.push(id);
@@ -80,7 +86,10 @@ fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
     h.tick();
     for (index, owner) in [10, 20].into_iter().enumerate() {
         let child = h.events.child(parents[index]).unwrap().unwrap();
-        assert_eq!(h.events.instance(child).unwrap().concurrency_owner(), owner);
+        assert_eq!(
+            h.events.instance(child).unwrap().concurrency_owner(),
+            acacia_audio_core::engine::owner_from_code(owner)
+        );
         assert_eq!(h.events.state(child), EventState::Playing);
     }
     assert_eq!(h.events.state(parents[2]), EventState::Stopped);
@@ -115,7 +124,9 @@ fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
             },
         };
         let command = h.events.create(Arc::new(command)).unwrap();
-        h.events.set_concurrency_owner(command, 42).unwrap();
+        h.events
+            .set_concurrency_owner(command, acacia_audio_core::engine::owner_from_code(42))
+            .unwrap();
         start(&mut h, command);
         h.tick();
         h.tick();
@@ -126,7 +137,10 @@ fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
         } else {
             let (_, launched) = h.events.instances.iter().find(|(id, _)| **id != command).unwrap();
             assert_eq!(launched.state(), EventState::Playing);
-            assert_eq!(launched.concurrency_owner(), 42);
+            assert_eq!(
+                launched.concurrency_owner(),
+                acacia_audio_core::engine::owner_from_code(42)
+            );
             assert!(h.events.instance(command).unwrap().error().is_none());
         }
     }

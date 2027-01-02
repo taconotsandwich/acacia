@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -18,7 +19,7 @@ pub extern "C" fn acacia_audio_event_set_time_stretch(
     acacia_ffi_abi::guard(|| {
         mutate(|events| {
             events.set_time_stretch(
-                AudioEventId(id),
+                AudioEventId::from_raw(id),
                 AudioTimeStretchOptions {
                     tempo,
                     transpose_semitones,
@@ -62,11 +63,11 @@ pub extern "C" fn acacia_audio_event_get_time_stretch(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_tempo(id: u32, tempo: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| mutate(|events| events.set_tempo(AudioEventId(id), tempo)))
+    acacia_ffi_abi::guard(|| mutate(|events| events.set_tempo(AudioEventId::from_raw(id), tempo)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_transpose_semitones(id: u32, semitones: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| mutate(|events| events.set_transpose_semitones(AudioEventId(id), semitones)))
+    acacia_ffi_abi::guard(|| mutate(|events| events.set_transpose_semitones(AudioEventId::from_raw(id), semitones)))
 }

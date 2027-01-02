@@ -41,11 +41,10 @@ public sealed class AudioInspectionTests
         Assert.Null(voice.GraphId);
         var effect = Assert.Single(voice.Effects);
         Assert.Equal(AudioEffectKind.Custom, effect.Kind);
-        Assert.Equal(AudioEffectTargetKind.Voice, effect.Handle.TargetKind);
+        Assert.IsType<AudioEffectTargetKind.Voice>(effect.Handle.TargetKind);
         Assert.Equal(voice.Id, effect.Handle.Voice!.Id);
-        Assert.True(effect.Handle.Generation > 0);
-        Assert.Equal(AudioEffectLoadState.Ready, effect.LoadState);
-        Assert.Null(effect.LoadError);
+        Assert.True(effect.Handle.RequireHandle().Generation > 0);
+        Assert.IsType<AudioEffectLoadState.Ready>(effect.LoadState);
         Assert.Equal(4, effect.Parameters.Count);
         Assert.Equal(new AudioEffectParameterValue.Float(1f), effect.Parameters[0].Value);
         Assert.Equal(new AudioEffectParameterValue.Integer(1), effect.Parameters[1].Value);
@@ -63,7 +62,7 @@ public sealed class AudioInspectionTests
         );
         Assert.Equal(AudioBusId.Master, master.Effects[2].Sidechain);
         Assert.Null(master.Effects[0].Sidechain);
-        Assert.Equal(AudioEffectTargetKind.Bus, master.Effects[0].Handle.TargetKind);
+        Assert.IsType<AudioEffectTargetKind.Bus>(master.Effects[0].Handle.TargetKind);
         Assert.Equal(64, master.Meter.Peak.Count);
         Assert.Null(master.Parent);
         var listener = Assert.Single(snapshot.Listeners);
@@ -85,9 +84,9 @@ public sealed class AudioInspectionTests
         Assert.Equal("music", instance.Name);
         Assert.Equal(EventState.Created, instance.State);
         var withVoices = System.Text.Json.Nodes.JsonNode.Parse(snapshot.ToJson())!;
-        withVoices["events"]!["instances"]![0]!["voices"] = new System.Text.Json.Nodes.JsonArray(0);
+        withVoices["events"]!["instances"]![0]!["voices"] = new System.Text.Json.Nodes.JsonArray(1);
         withVoices["events"]!["instances"]![0]!["retiring_voices"] = new System.Text.Json.Nodes.JsonArray(
-            uint.MaxValue - 1
+            uint.MaxValue
         );
         var playing = AudioInspection.FromJson(System.Text.Encoding.UTF8.GetBytes(withVoices.ToJsonString()));
         Assert.Equal(new AudioVoiceId(1), Assert.Single(playing.Events!.Instances[0].Voices));
@@ -110,7 +109,7 @@ public sealed class AudioInspectionTests
         Assert.True(voice.GraphId > 0);
         var input = Assert.Single(voice.GraphInputs!);
         Assert.Equal("value", input.Name);
-        Assert.Equal(AudioGraphSignal.Float, input.Signal);
+        Assert.Equal(new AudioGraphSignal.Float(), input.Signal);
         Assert.Equal(new AudioGraphPin(1, "out"), input.Source);
     }
 
@@ -120,9 +119,9 @@ public sealed class AudioInspectionTests
         Assert.Throws<InvalidOperationException>(AudioInspection.Capture);
         Assert.Equal(
             "invalid audio parameter inspection: invalid inspection JSON or snapshot exceeds 16 MiB",
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioInspection.FromJson([])).Message
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioInspection.FromJson([])).Message
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioInspection.FromJson(new byte[AudioInspection.MaxBytes + 1])
         );
         Assert.ThrowsAny<JsonException>(() => AudioInspection.FromJson("invalid"u8));
@@ -148,7 +147,7 @@ public sealed class AudioInspectionTests
         Assert.Equal(AudioInputProcessingState.Unknown, session.Processing!.Value.EchoCancellation);
         Assert.Null(session.MonitorVoice);
         var withMonitor = System.Text.Json.Nodes.JsonNode.Parse(snapshot.ToJson())!;
-        withMonitor["input"]!["sessions"]![0]!["monitor_voice"] = 0;
+        withMonitor["input"]!["sessions"]![0]!["monitor_voice"] = 1;
         var monitored = AudioInspection.FromJson(System.Text.Encoding.UTF8.GetBytes(withMonitor.ToJsonString()));
         Assert.Equal(new AudioVoiceId(1), Assert.Single(monitored.Input!.Sessions).MonitorVoice);
         Assert.Null(session.MonitorDrift);

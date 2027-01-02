@@ -2,7 +2,7 @@
 
 use acacia_audio::{
     AudioConcurrencyDucking, AudioConcurrencyRule, AudioConcurrencySettings, AudioDuckingMode, AudioEventDefinition,
-    AudioFade, AudioMixerSettings, FadeShape,
+    AudioFade, AudioMixerSettings, CurveShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
@@ -27,7 +27,7 @@ const SETTINGS: AudioConcurrencySettings = AudioConcurrencySettings {
     retrigger_seconds: 0.25,
     steal_fade: AudioFade {
         seconds: 0.5,
-        shape: FadeShape::SCurve,
+        shape: CurveShape::SCurve,
     },
     ducking: AudioConcurrencyDucking {
         volume_scale: 0.5,
@@ -162,7 +162,7 @@ fn the_names_the_page_takes_are_the_files() {
         Err(MixerPlanError::InvalidNamedValue { ref value, expected, .. })
             if value == "sudden" && expected.contains("stop_quietest")
     ));
-    assert_eq!(parse_steal_shape("ease_out").unwrap(), FadeShape::EaseOut);
+    assert_eq!(parse_steal_shape("ease_out").unwrap(), CurveShape::EaseOut);
     assert!(matches!(
         parse_steal_shape("sudden"),
         Err(MixerPlanError::InvalidNamedValue { .. })
@@ -220,7 +220,7 @@ fn settings_that_work_against_each_other_show() {
             AudioConcurrencySettings {
                 steal_fade: AudioFade {
                     seconds: 0.5,
-                    shape: FadeShape::Linear,
+                    shape: CurveShape::Linear,
                 },
                 ..quiet
             },

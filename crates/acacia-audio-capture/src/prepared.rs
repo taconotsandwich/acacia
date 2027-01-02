@@ -1,4 +1,6 @@
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_core::engine::Validate;
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
 use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
@@ -248,9 +250,9 @@ impl RecordedPreparedCommand {
                 prepared,
             } => {
                 acacia_audio_clock::engine::validate_automation_points(*target, points)?;
-                if let acacia_audio_clock::AudioAutomationTarget::EffectParameter { effect, index } = target
-                    && (effect.slot >= acacia_audio_effects::MAX_EFFECTS
-                        || *index >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS)
+                if let acacia_audio_clock::AudioAutomationTarget::EffectParameter { effect, parameter } = target
+                    && (effect.slot() >= acacia_audio_effects::MAX_EFFECTS
+                        || parameter.index() >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS)
                 {
                     return Err(super::replay::invalid("automation effect parameter is out of range"));
                 }

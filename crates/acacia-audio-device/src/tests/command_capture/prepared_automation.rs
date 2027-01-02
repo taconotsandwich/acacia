@@ -6,10 +6,12 @@ use acacia_audio_capture_api::FadeState;
 use acacia_audio_clock::AudioAutomationPoint;
 use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioEffect;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -29,12 +31,12 @@ fn curve(first: f32, last: f32) -> AutomationCurve {
             AudioAutomationPoint {
                 dsp_sample: 17,
                 value: first,
-                shape: FadeShape::SCurve,
+                shape: CurveShape::SCurve,
             },
             AudioAutomationPoint {
                 dsp_sample: 417,
                 value: last,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         ],
         &acacia_audio_core::AudioMemory::default(),
@@ -54,12 +56,8 @@ fn clear(run: &Run, target: AudioAutomationTarget) {
 
 fn effect_target(target: AudioEffectTargetKind) -> AudioAutomationTarget {
     AudioAutomationTarget::EffectParameter {
-        effect: AudioEffect {
-            target_kind: target,
-            slot: 0,
-            generation: 1,
-        },
-        index: 0,
+        effect: AudioEffect::from_parts(target, 0, 1),
+        parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
     }
 }
 
@@ -85,7 +83,7 @@ fn effects() -> EffectChain {
 fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cancellation() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let voice_id = AudioVoiceId(72);
+    let voice_id = AudioVoiceId::from_raw(72);
     run.audio
         .try_send(AudioCommand::PlayOscillator {
             voice_id,
@@ -110,7 +108,7 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
         .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             effect: effects().slots[0].take(),
             bypass: true,
@@ -119,14 +117,14 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
     run.render(13);
     run.audio
         .try_send(AudioCommand::SetBusEffectBypass {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             bypass: false,
         })
         .unwrap();
     run.render(59);
     clear(&run, effect_target(AudioEffectTargetKind::Voice(voice_id)));
-    clear(&run, effect_target(AudioEffectTargetKind::Bus(AudioBusId(0))));
+    clear(&run, effect_target(AudioEffectTargetKind::Bus(AudioBusId::MASTER)));
     run.render(97);
     assert_eq!(
         acacia_audio_effects::engine::float_value(
@@ -156,7 +154,7 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
                     AudioAutomationPoint {
                         dsp_sample: 0,
                         value: 0.0,
-                        shape: FadeShape::Linear,
+                        shape: CurveShape::Linear,
                     };
                     AutomationCurve::MAX_POINTS + 1
                 ]
@@ -206,10 +204,14 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    graph.find_bus_mut(AudioBusId(41)).unwrap().gain_automation = curve(0.03, 0.8);
+    graph.find_bus_mut(AudioBusId::from_raw(41)).unwrap().gain_automation = curve(0.03, 0.8);
     let slot = graph
         .layout
-        .send_index(AudioBusId(41), AudioBusId(9), AudioSendTap::PreFader)
+        .send_index(
+            AudioBusId::from_raw(41),
+            AudioBusId::from_raw(9),
+            AudioSendTap::PreFader,
+        )
         .unwrap();
     graph.send_automation[slot] = curve(0.1, 1.5);
     graph.buses[0].effects = effects();
@@ -218,7 +220,7 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
         .play(
             &clip(),
             &AudioPlayOptions {
-                bus: AudioBusId(41),
+                bus: AudioBusId::from_raw(41),
                 looping: true,
                 ..Default::default()
             },
@@ -227,28 +229,28 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
     run.render(93);
     run.audio
         .try_send(AudioCommand::SetBusPause {
-            bus_id: AudioBusId(41),
+            bus_id: AudioBusId::from_raw(41),
             paused: true,
         })
         .unwrap();
     run.render(131);
     run.audio
         .try_send(AudioCommand::SetBusPause {
-            bus_id: AudioBusId(41),
+            bus_id: AudioBusId::from_raw(41),
             paused: false,
         })
         .unwrap();
     run.render(73);
-    clear(&run, AudioAutomationTarget::BusGain(AudioBusId(41)));
+    clear(&run, AudioAutomationTarget::BusGain(AudioBusId::from_raw(41)));
     clear(
         &run,
         AudioAutomationTarget::BusSend {
-            source: AudioBusId(41),
-            destination: AudioBusId(9),
+            source: AudioBusId::from_raw(41),
+            destination: AudioBusId::from_raw(9),
             tap: AudioSendTap::PreFader,
         },
     );
-    clear(&run, effect_target(AudioEffectTargetKind::Bus(AudioBusId(0))));
+    clear(&run, effect_target(AudioEffectTargetKind::Bus(AudioBusId::MASTER)));
     run.render(187);
     let log = streams::finish(run, capture);
     for fault in 0..4 {
@@ -286,9 +288,9 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     voice.effects = effects();
     voice.volume = 0.7;
     voice.pan = 0.4;
-    voice.volume_fade = FadeState::new_transition(0.05, 0.7, 217, FadeShape::Linear);
-    voice.tape = FadeState::new_transition(0.2, 1.0, 169, FadeShape::SCurve);
-    voice.seek_ramp = FadeState::new_transition(0.1, 1.0, 71, FadeShape::Linear);
+    voice.volume_fade = FadeState::new_transition(0.05, 0.7, 217, CurveShape::Linear);
+    voice.tape = FadeState::new_transition(0.2, 1.0, 169, CurveShape::SCurve);
+    voice.seek_ramp = FadeState::new_transition(0.1, 1.0, 71, CurveShape::Linear);
     voice.gain_automation = curve(0.07, 0.9);
     voice.pan_automation = curve(-0.8, 0.2);
     voice.transpose_automation = curve(-4.0, 7.0);
@@ -305,7 +307,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
         .unwrap(),
     );
     voice.sends[2] = Some(VoiceSend {
-        bus: AudioBusId(9),
+        bus: AudioBusId::from_raw(9),
         level: 0.7,
         tap: AudioSendTap::PostFader,
     });
@@ -314,26 +316,26 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     run.render(111);
     run.audio
         .try_send(AudioCommand::PauseVoice {
-            voice_id: AudioVoiceId(90),
+            voice_id: AudioVoiceId::from_raw(90),
         })
         .unwrap();
     run.render(67);
     run.audio
         .try_send(AudioCommand::ResumeVoice {
-            voice_id: AudioVoiceId(90),
+            voice_id: AudioVoiceId::from_raw(90),
         })
         .unwrap();
     run.render(3073);
     for target in [
-        AudioAutomationTarget::VoiceGain(AudioVoiceId(90)),
-        AudioAutomationTarget::VoicePan(AudioVoiceId(90)),
-        AudioAutomationTarget::VoiceTransposition(AudioVoiceId(90)),
+        AudioAutomationTarget::VoiceGain(AudioVoiceId::from_raw(90)),
+        AudioAutomationTarget::VoicePan(AudioVoiceId::from_raw(90)),
+        AudioAutomationTarget::VoiceTransposition(AudioVoiceId::from_raw(90)),
         AudioAutomationTarget::VoiceSend {
-            voice: AudioVoiceId(90),
-            bus: AudioBusId(9),
+            voice: AudioVoiceId::from_raw(90),
+            bus: AudioBusId::from_raw(9),
             tap: AudioSendTap::PostFader,
         },
-        effect_target(AudioEffectTargetKind::Voice(AudioVoiceId(90))),
+        effect_target(AudioEffectTargetKind::Voice(AudioVoiceId::from_raw(90))),
     ] {
         clear(&run, target);
     }

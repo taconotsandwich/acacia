@@ -82,7 +82,7 @@ fn nested_controls_multiply_and_parent_owns_lifetime() {
     level(&h.render(16), 0.0625);
     h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
     h.tick();
-    h.render(1);
+    h.render(240);
     h.tick();
     assert_eq!(h.events.state(root), EventState::Stopped);
     assert!(h.events.instance(child).is_none());

@@ -1,6 +1,7 @@
 use super::PresetApplication;
 use crate::AudioState;
 use crate::state::TrackedVoice;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioVoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::config::AudioConfigInternal;
@@ -119,7 +120,7 @@ impl AudioState {
             };
             if tracked.preset_load.load.complete_poll(result, pending, &memory) {
                 tracked.preset_load = PresetLoad::default();
-                self.pending_voice_impulses.retain(|(id, _), _| *id != voice.0);
+                self.pending_voice_impulses.retain(|(id, _), _| *id != voice.raw());
             }
         }
     }

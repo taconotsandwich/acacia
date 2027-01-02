@@ -3,6 +3,8 @@
 
 use crate::ffi_types::{FfiAudioFileRecordingStatus, FfiAudioPcmFormat};
 #[cfg(feature = "wav")]
+use acacia_audio_core::engine::RawId as _;
+#[cfg(feature = "wav")]
 use acacia_ffi_abi as abi;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
@@ -105,7 +107,7 @@ pub unsafe extern "C" fn acacia_audio_input_start_file_recording(
             pcm::register::<acacia_audio_io::AudioInput, _>(
                 out,
                 |input| {
-                    acacia_audio_io::engine::managed_input(input, AudioInputSessionId(session))?
+                    acacia_audio_io::engine::managed_input(input, AudioInputSessionId::from_raw(session))?
                         .start_file_recording(path, options)
                 },
                 ManagedSubscriptions::insert_file_recording,

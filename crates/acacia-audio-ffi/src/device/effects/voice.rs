@@ -41,7 +41,9 @@ pub extern "C" fn acacia_audio_voice_add_effect(
         };
         let result = change(|state| {
             let config = AudioEffectConfig::for_kind(AudioEffectKind::try_from(kind)?)?;
-            state.add_effect(AudioVoiceId(voice), &config).map(IntoFfi::into_ffi)
+            state
+                .add_effect(AudioVoiceId::from_raw(voice), &config)
+                .map(IntoFfi::into_ffi)
         });
         value::write(out, result)
     })
@@ -57,7 +59,7 @@ pub extern "C" fn acacia_audio_voice_get_effect(
     acacia_ffi_abi::guard(|| {
         let result = read(|state| {
             state
-                .effect_handle(AudioVoiceId(voice), slot as usize)
+                .effect_handle(AudioVoiceId::from_raw(voice), slot as usize)
                 .map(IntoFfi::into_ffi)
                 .ok_or_else(missing_effect)
         });
@@ -69,6 +71,11 @@ pub extern "C" fn acacia_audio_voice_get_effect(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_effect_count(voice: u32) -> i32 {
     acacia_ffi_abi::guard(|| {
-        read(|state| state.effect_count(AudioVoiceId(voice)).map(|count| count as i32)).unwrap_or(-1)
+        read(|state| {
+            state
+                .effect_count(AudioVoiceId::from_raw(voice))
+                .map(|count| count as i32)
+        })
+        .unwrap_or(-1)
     })
 }

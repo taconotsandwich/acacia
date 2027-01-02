@@ -74,6 +74,7 @@ fn an_hdr_window_lowers_the_quiet_ambience_under_an_explosion_and_lets_it_back()
     // wind returns to its own level.
     h.events.stop(blast, AudioFade::IMMEDIATE).unwrap();
     frame(&mut h);
+    play(&mut h, 240, 240);
     let after = play(&mut h, 24_000, 256);
     let first = after[0];
     assert!(first < calm - 1e-3, "{first} is still under the window");

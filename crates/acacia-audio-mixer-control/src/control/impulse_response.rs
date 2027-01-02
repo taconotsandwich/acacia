@@ -27,7 +27,7 @@ pub fn next_pending(
 
 impl<H: ControlHost> AudioMixer<H> {
     pub(super) fn queue_impulse_response(&mut self, bus: AudioBusId, slot: usize, config: Option<&AudioEffectConfig>) {
-        self.pending_impulses.remove(&(bus.0, slot));
+        self.pending_impulses.remove(&(bus.raw(), slot));
         if let Some(config @ AudioEffectConfig::ConvolutionReverb { ir, .. }) = config {
             if ir.is_empty() {
                 self.set_effect_load_state(bus, slot, AudioEffectLoadState::NeedsImpulse);
@@ -40,7 +40,7 @@ impl<H: ControlHost> AudioMixer<H> {
                     return;
                 }
             };
-            self.pending_impulses.insert((bus.0, slot), pending);
+            self.pending_impulses.insert((bus.raw(), slot), pending);
             if let Some(effect) = self
                 .buses
                 .iter_mut()
@@ -54,7 +54,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     pub(super) fn queue_config_impulses(&mut self, config: &AudioMixerSettings) {
         for (slot, effect) in config.master.effects.iter().enumerate() {
-            self.queue_impulse_response(AudioBusId(0), slot, Some(effect));
+            self.queue_impulse_response(AudioBusId::MASTER, slot, Some(effect));
         }
         for bus in &config.buses {
             if let Some(id) = self.find_bus(&bus.name) {
@@ -76,12 +76,12 @@ impl<H: ControlHost> AudioMixer<H> {
         while let Some(key @ (bus, slot)) = next_pending(&self.pending_impulses, after) {
             after = Some(key);
             let mut pending = self.pending_impulses.remove(&key).expect("pending impulse response");
-            match self.prepare_impulse(AudioBusId(bus), slot, &mut pending, &mut resolve) {
-                Ok(true) => self.set_effect_load_state(AudioBusId(bus), slot, AudioEffectLoadState::Ready),
+            match self.prepare_impulse(AudioBusId::from_raw(bus), slot, &mut pending, &mut resolve) {
+                Ok(true) => self.set_effect_load_state(AudioBusId::from_raw(bus), slot, AudioEffectLoadState::Ready),
                 Ok(false) => {
                     self.pending_impulses.insert(key, pending);
                 }
-                Err(error) => self.set_effect_load_error(AudioBusId(bus), slot, &error),
+                Err(error) => self.set_effect_load_error(AudioBusId::from_raw(bus), slot, &error),
             }
         }
     }
@@ -129,7 +129,7 @@ impl<H: ControlHost> AudioMixer<H> {
         )?;
         self.submit_impulse(handle, effect)
             .map_err(|_| AudioError::CommandQueueFull)?;
-        self.pending_impulses.remove(&(bus.0, slot));
+        self.pending_impulses.remove(&(bus.raw(), slot));
         self.set_effect_load_state(bus, slot, AudioEffectLoadState::Ready);
         Ok(())
     }

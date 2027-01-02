@@ -34,16 +34,16 @@ public class AudioPcmTests
     [Fact]
     public void InvalidCapacityFailsBeforeTheNativeCall()
     {
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioMixer.SubscribePcm(AudioBusId.Master, new AudioPcmOptions { CapacityFrames = 0 })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioMixer.SubscribePcm(AudioBusId.Master, new AudioPcmOptions { CapacityFrames = 1_048_577 })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioInputSession(1).SubscribePcm(new AudioPcmOptions { CapacityFrames = 0 })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             default(AudioVoice).SubscribePcm(new AudioPcmOptions { CapacityFrames = 0 })
         );
     }

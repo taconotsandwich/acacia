@@ -2,6 +2,7 @@ use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, SnapshotCover};
+use acacia_audio_effects::CurveShapeInternal as _;
 use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -10,7 +11,7 @@ pub struct SnapshotRamp {
     pub to_weight: f32,
     pub start_at: acacia_audio_clock::AudioScheduledTime,
     pub duration_samples: u64,
-    pub shape: acacia_audio_clock::FadeShape,
+    pub shape: acacia_audio_effects::CurveShape,
 }
 
 impl Default for SnapshotRamp {
@@ -27,7 +28,7 @@ impl Default for SnapshotRamp {
 
 impl SnapshotRamp {
     pub(crate) fn weight_at(&self, sample: u64) -> f32 {
-        let start = self.start_at.dsp_sample();
+        let start = self.start_at.deadline_sample();
         if sample < start {
             self.from_weight
         } else {
@@ -36,8 +37,7 @@ impl SnapshotRamp {
             } else {
                 ((sample - start) as f64 / self.duration_samples as f64).min(1.0) as f32
             };
-            self.from_weight
-                + (self.to_weight - self.from_weight) * acacia_audio_clock::engine::sample_fade(self.shape, weight)
+            self.from_weight + (self.to_weight - self.from_weight) * self.shape.sample(f64::from(weight)) as f32
         }
     }
 }
@@ -135,7 +135,7 @@ impl SnapshotMix {
         // Covered layers still advance. A delayed tempo command must not
         // retime their fades after the renderer has crossed the boundary.
         for ramp in self.layers().iter().flat_map(|layer| &layer.ramps) {
-            if ramp.start_at.dsp_sample() <= sample {
+            if ramp.start_at.deadline_sample() <= sample {
                 ramp.start_at.trigger();
             }
         }

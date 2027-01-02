@@ -1,4 +1,6 @@
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -44,7 +46,7 @@ fn managed_voice_subscriptions_share_the_reader_abi() {
     enter_world(&mut world, |_| {
         let mut id = 0;
         assert_eq!(
-            crate::device::pcm::acacia_audio_voice_subscribe_pcm(voice.0, 8, Out::from(&mut id)),
+            crate::device::pcm::acacia_audio_voice_subscribe_pcm(voice.raw(), 8, Out::from(&mut id)),
             StatusCode::Ok
         );
         while let Ok(command) = receiver.try_recv() {

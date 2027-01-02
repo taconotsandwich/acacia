@@ -1,5 +1,6 @@
 use super::AudioState;
 use acacia_audio_clock::AudioSendTap;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 
@@ -17,7 +18,7 @@ impl AudioState {
         }
         acacia_audio_mixer::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
             if layout.index(target).is_none() {
-                return Err(AudioError::InvalidBus(target.0.to_string()));
+                return Err(AudioError::InvalidBus(target.raw().to_string()));
             }
             Ok(())
         })

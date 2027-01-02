@@ -10,25 +10,31 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_spatial::{
     schema::AudioDiffractionSettings, schema::AudioPortal, schema::AudioReflectSettings, schema::AudioRoom,
-    schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::hrtf::AudioSpatializer,
+    schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::spatializer::AudioSpatializer,
 };
 
 fn room() -> AudioRoom {
-    AudioRoom {
-        name: "hall".into(),
-        room_tone: Some("audio://tone".into()),
-        room_tone_volume: 0.25,
-        wall_material: Some("audio://concrete".into()),
-    }
+    AudioRoom::default()
+        .with_name("hall")
+        .unwrap()
+        .with_room_tone(Some("audio://tone".into()))
+        .unwrap()
+        .with_room_tone_volume(0.25)
+        .unwrap()
+        .with_wall_material(Some("audio://concrete".into()))
+        .unwrap()
 }
 
 fn portal() -> AudioPortal {
-    AudioPortal {
-        name: "door".into(),
-        front_room: Some("hall".into()),
-        back_room: None,
-        openness: 0.5,
-    }
+    AudioPortal::default()
+        .with_name("door")
+        .unwrap()
+        .with_front_room(Some("hall".into()))
+        .unwrap()
+        .with_back_room(None)
+        .unwrap()
+        .with_openness(0.5)
+        .unwrap()
 }
 
 fn secondary_output() -> SecondaryOutputConfig {
@@ -48,6 +54,16 @@ fn language_variants() -> AudioLanguageVariantsDefinition {
             language: "fr".into(),
             reference: "audio://line_fr".into(),
         }],
+    }
+}
+
+fn assert_refused(result: Result<(), AudioError>, expected: &str) {
+    match result {
+        Err(AudioError::InvalidParameter { name, reason }) => {
+            let text = format!("{name}: {reason}");
+            assert!(text.contains(expected), "'{expected}' not in: {text}");
+        }
+        other => panic!("expected a refused parameter naming '{expected}', got {other:?}"),
     }
 }
 
@@ -71,16 +87,13 @@ fn settings_round_trip() {
         max_distance: 40.0,
         level_db: -6.0,
     });
-    round_trip(&MultiPositionEmitter {
-        positions: vec![Vec3::ZERO, Vec3::X],
-        mode: MultiPositionMode::MultiSource,
-    });
+    round_trip(&MultiPositionEmitter::new(vec![Vec3::ZERO, Vec3::X], MultiPositionMode::MultiSource).unwrap());
     round_trip(&secondary_output());
-    round_trip(&AmbisonicOrder(5));
+    round_trip(&AmbisonicOrder::new(5).unwrap());
     round_trip(&AudioObjectConfig {
         bus: "objects".into(),
         max_objects: 16,
-        fallback: AudioSpatializer::Hrtf,
+        fallback: AudioSpatializer::HRTF,
     });
     round_trip(&language_variants());
     round_trip(&language_variants().variants[0]);
@@ -98,23 +111,22 @@ fn hdr_rejects_invalid_data() {
     for (edit, expected) in cases {
         let mut hdr = AudioHdrConfig::default();
         edit(&mut hdr);
-        assert_invalid(hdr.validate(), expected);
+        assert_refused(hdr.validate(), expected);
     }
 }
 
 #[test]
-fn rooms_reject_invalid_data() {
-    room().validate().unwrap();
-    let cases: Edits<AudioRoom, 4> = [
-        (|room| room.name.clear(), "name"),
-        (|room| room.room_tone = Some(String::new()), "room_tone"),
-        (|room| room.room_tone_volume = f32::NAN, "room_tone_volume"),
-        (|room| room.wall_material = Some(String::new()), "wall_material"),
+fn rooms_refuse_invalid_data_and_keep_what_they_had() {
+    let cases: Refusals<AudioRoom, 4> = [
+        (|room| room.set_name(""), "name"),
+        (|room| room.set_room_tone(Some(String::new())), "room_tone"),
+        (|room| room.set_room_tone_volume(f32::NAN), "room_tone_volume"),
+        (|room| room.set_wall_material(Some(String::new())), "wall_material"),
     ];
     for (edit, expected) in cases {
-        let mut invalid = room();
-        edit(&mut invalid);
-        assert_invalid(invalid.validate(), expected);
+        let mut kept = room();
+        assert_refused(edit(&mut kept), expected);
+        assert_eq!(kept, room());
     }
 }
 
@@ -135,20 +147,25 @@ fn rooms_report_their_assets() {
 }
 
 #[test]
-fn portals_reject_invalid_data() {
+fn portals_refuse_invalid_data_and_keep_what_they_had() {
     portal().validate().unwrap();
-    let cases: Edits<AudioPortal, 5> = [
-        (|portal| portal.name.clear(), "name"),
-        (|portal| portal.front_room = Some(String::new()), "front_room"),
-        (|portal| portal.front_room = None, "a room on one side"),
-        (|portal| portal.back_room = portal.front_room.clone(), "must differ"),
-        (|portal| portal.openness = 1.5, "openness"),
+    let cases: Refusals<AudioPortal, 3> = [
+        (|portal| portal.set_name(""), "name"),
+        (|portal| portal.set_front_room(Some(String::new())), "front_room"),
+        (|portal| portal.set_openness(1.5), "openness"),
     ];
     for (edit, expected) in cases {
-        let mut invalid = portal();
-        edit(&mut invalid);
-        assert_invalid(invalid.validate(), expected);
+        let mut kept = portal();
+        assert_refused(edit(&mut kept), expected);
+        assert_eq!(kept, portal());
     }
+    let mut same = portal();
+    same.set_back_room(same.front_room().map(str::to_owned)).unwrap();
+    assert_refused(same.validate(), "must differ");
+    let mut lone = portal();
+    lone.set_front_room(None).unwrap();
+    lone.set_back_room(None).unwrap();
+    assert_refused(lone.validate(), "a room on one side");
 }
 
 #[test]
@@ -157,14 +174,14 @@ fn diffraction_rejects_invalid_data() {
     let cases: Edits<AudioDiffractionSettings, 5> = [
         (|settings| settings.points.clear(), "points"),
         (|settings| settings.points = vec![(0.0, 0.0); 65], "points"),
-        (|settings| settings.points[0].0 = -1.0, "points[0].0"),
-        (|settings| settings.points[1].1 = 1.5, "points[1].1"),
-        (|settings| settings.points[1].0 = 0.0, "points[1].0"),
+        (|settings| settings.points[0].0 = -1.0, "points: each angle"),
+        (|settings| settings.points[1].1 = 1.5, "points: must be between 0 and 1"),
+        (|settings| settings.points[1].0 = 0.0, "points:"),
     ];
     for (edit, expected) in cases {
         let mut settings = AudioDiffractionSettings::default();
         edit(&mut settings);
-        assert_invalid(settings.validate(), expected);
+        assert_refused(settings.validate(), expected);
     }
 }
 
@@ -181,17 +198,14 @@ fn reflections_and_positions_reject_invalid_data() {
     for (edit, expected) in cases {
         let mut settings = AudioReflectSettings::default();
         edit(&mut settings);
-        assert_invalid(settings.validate(), expected);
+        assert_refused(settings.validate(), expected);
     }
 
-    let emitter = |positions| MultiPositionEmitter {
-        positions,
-        mode: MultiPositionMode::default(),
-    };
-    emitter(vec![Vec3::ZERO]).validate().unwrap();
-    assert_invalid(emitter(Vec::new()).validate(), "positions");
-    assert_invalid(emitter(vec![Vec3::ZERO; 65]).validate(), "positions");
-    assert_invalid(emitter(vec![Vec3::ZERO, Vec3::NAN]).validate(), "positions[1]");
+    let emitter = |positions| MultiPositionEmitter::new(positions, MultiPositionMode::default());
+    emitter(vec![Vec3::ZERO]).unwrap().validate().unwrap();
+    for refused in [Vec::new(), vec![Vec3::ZERO; 65], vec![Vec3::ZERO, Vec3::NAN]] {
+        assert_refused(emitter(refused).map(drop), "positions");
+    }
 }
 
 #[test]
@@ -206,17 +220,17 @@ fn outputs_reject_invalid_data() {
     for (edit, expected) in cases {
         let mut output = secondary_output();
         edit(&mut output);
-        assert_invalid(output.validate(), expected);
+        assert_refused(output.validate(), expected);
     }
 
     for order in 1..=5 {
-        AmbisonicOrder(order).validate().unwrap();
+        assert_eq!(AmbisonicOrder::new(order).unwrap().value(), order);
     }
-    assert_eq!(AmbisonicOrder::default(), AmbisonicOrder(1));
-    assert_eq!(AmbisonicOrder(1).channel_count(), 4);
-    assert_eq!(AmbisonicOrder(5).channel_count(), 36);
-    assert_invalid(AmbisonicOrder(0).validate(), "order");
-    assert_invalid(AmbisonicOrder(6).validate(), "order");
+    assert_eq!(AmbisonicOrder::default(), AmbisonicOrder::new(1).unwrap());
+    assert_eq!(AmbisonicOrder::new(1).unwrap().channel_count(), 4);
+    assert_eq!(AmbisonicOrder::new(5).unwrap().channel_count(), 36);
+    assert_refused(AmbisonicOrder::new(0).map(drop), "order");
+    assert_refused(AmbisonicOrder::new(6).map(drop), "order");
 
     let objects = |bus: &str, max_objects| AudioObjectConfig {
         bus: bus.into(),
@@ -224,8 +238,8 @@ fn outputs_reject_invalid_data() {
         fallback: AudioSpatializer::default(),
     };
     objects("objects", 1).validate().unwrap();
-    assert_invalid(objects("", 1).validate(), "bus");
-    assert_invalid(objects("objects", 0).validate(), "max_objects");
+    assert_refused(objects("", 1).validate(), "bus");
+    assert_refused(objects("objects", 0).validate(), "max_objects");
 }
 
 #[test]

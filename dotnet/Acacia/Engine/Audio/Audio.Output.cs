@@ -179,29 +179,24 @@ public static unsafe partial class Audio
     /// Opens a named output fed from a bus, post-fader. A failure leaves the main output running. A device without the
     /// mix rate is refused.
     /// </summary>
-    public static void OpenSecondaryOutput(
-        string name,
-        string bus,
-        string? deviceId = null,
-        AudioBackend? backend = null,
-        float volumeDb = 0f
-    )
+    public static void OpenSecondaryOutput(in SecondaryOutputConfig config)
     {
-        if (backend.HasValue)
-            EnumGuards.ThrowIfUndefined(backend.Value, nameof(backend));
-        byte selection = backend.HasValue ? (byte)backend.Value : (byte)255;
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(bus);
-        AudioGuards.RequireEvent(name.Length > 0, "name: must not be empty");
-        AudioGuards.RequireEvent(bus.Length > 0, "bus: must not be empty");
-        AudioGuards.RequireEvent(deviceId is not { Length: 0 }, "device: must not be empty");
+        if (config.Backend is { } backend)
+            EnumGuards.ThrowIfUndefined(backend, nameof(config));
+        byte selection = config.Backend is { } selected ? (byte)selected : (byte)255;
+        string name = config.Name;
+        string bus = config.Bus;
+        string? deviceId = config.Device;
+        AudioGuards.RequireParameter(name.Length > 0, "name", "must not be empty");
+        AudioGuards.RequireParameter(bus.Length > 0, "bus", "must not be empty");
+        AudioGuards.RequireParameter(deviceId is not { Length: 0 }, "device", "must not be empty");
         AudioGuards.RequireParameter(
             deviceId is null || !string.IsNullOrWhiteSpace(deviceId),
             "device",
             "must name a device or be None"
         );
-        byte[] nameBytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
-        byte[] busBytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
+        byte[] nameBytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(config));
+        byte[] busBytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(config));
         byte[] deviceBytes = deviceId is null ? [] : RuntimeReferenceGuards.StrictUtf8.GetBytes(deviceId);
         fixed (
             byte* nameData = nameBytes,
@@ -217,21 +212,23 @@ public static unsafe partial class Audio
                     (IntPtr)deviceData,
                     deviceBytes.Length,
                     selection,
-                    volumeDb
+                    config.VolumeDb
                 ),
                 "Audio secondary output open failed"
             );
     }
 
-    /// <summary>Stops and forgets a secondary output. Throws when no secondary output has this name.</summary>
-    public static void CloseSecondaryOutput(string name)
+    /// <summary>Stops and forgets a secondary output, and returns whether one had this name.</summary>
+    public static bool CloseSecondaryOutput(string name)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        byte closed;
         fixed (byte* data = bytes)
             AudioInterop.Check(
-                NativeMethods.acacia_audio_output_close_secondary((IntPtr)data, bytes.Length),
+                NativeMethods.acacia_audio_output_close_secondary((IntPtr)data, bytes.Length, (IntPtr)(&closed)),
                 "Audio secondary output close failed"
             );
+        return closed != 0;
     }
 
     /// <summary>
@@ -260,13 +257,12 @@ public static unsafe partial class Audio
         uint device,
         float lowGain = 1f,
         float highGain = 1f,
-        float attackMs = 10f,
-        float releaseMs = 100f
+        AudioEnvelopeOptions envelope = default
     )
     {
-        ArgumentNullException.ThrowIfNull(bus);
         if (string.IsNullOrWhiteSpace(bus))
             throw AudioException.InvalidBus(bus);
+        AudioGuards.RequireEnvelope(envelope, nameof(envelope));
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
         fixed (byte* data = bytes)
             AudioInterop.Check(
@@ -276,44 +272,54 @@ public static unsafe partial class Audio
                     device,
                     lowGain,
                     highGain,
-                    attackMs,
-                    releaseMs
+                    envelope.AttackMs,
+                    envelope.ReleaseMs,
+                    (uint)envelope.HopSize,
+                    (byte)envelope.Mode
                 ),
                 "Audio haptic bus start failed"
             );
     }
 
     /// <summary>
-    /// Stops driving from a bus. The next drive stops the device. Throws when no row drives from this bus.
+    /// Stops driving from a bus, and returns whether it drove a device. The next drive stops the device.
     /// </summary>
-    public static void StopHapticBus(string bus)
+    public static bool StopHapticBus(string bus)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
+        byte stopped;
         fixed (byte* data = bytes)
             AudioInterop.Check(
-                NativeMethods.acacia_audio_output_stop_haptic((IntPtr)data, bytes.Length),
+                NativeMethods.acacia_audio_output_stop_haptic((IntPtr)data, bytes.Length, (IntPtr)(&stopped)),
                 "Audio haptic bus stop failed"
             );
+        return stopped != 0;
     }
 
     /// <summary>
-    /// Ranks positioned voices on exactly this bus by priority and then age. Those over <paramref name="maxObjects"/>
-    /// fold through the fallback; the rest keep their spatializer. No backend passes objects to the operating system.
+    /// Ranks positioned voices on exactly this bus by priority and then age. Those over
+    /// <see cref="AudioObjectConfig.MaxObjects"/> fold through the fallback; the rest keep their spatializer.
+    /// No backend passes objects to the operating system.
     /// </summary>
-    public static void SetAudioObjects(string bus, uint maxObjects, bool hrtfFallback = false)
+    public static void SetAudioObjects(in AudioObjectConfig config)
     {
-        ArgumentNullException.ThrowIfNull(bus);
-        AudioGuards.RequireEvent(bus.Length > 0, "bus: must not be empty");
+        string bus = config.Bus;
+        AudioGuards.RequireParameter(bus.Length > 0, "bus", "must not be empty");
         if (string.IsNullOrWhiteSpace(bus))
             throw AudioException.InvalidBus(bus);
+        AudioGuards.RequireParameter(config.MaxObjects >= 0, "max_objects", "must not be negative");
+        AudioGuards.RequireSpatializer(config.Fallback);
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
+        byte[] renderer = RuntimeReferenceGuards.GetUtf8Bytes(config.Fallback.Name, nameof(config));
         fixed (byte* data = bytes)
+        fixed (byte* name = renderer)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_output_set_objects(
                     (IntPtr)data,
                     bytes.Length,
-                    maxObjects,
-                    hrtfFallback ? (byte)1 : (byte)0
+                    (uint)config.MaxObjects,
+                    (IntPtr)name,
+                    renderer.Length
                 ),
                 "Audio objects configuration failed"
             );

@@ -20,10 +20,10 @@ public class MidiTests
         var sysex = new MidiMessage(new byte[] { 0xf0, 1, 2, 0xf7 }.AsSpan());
         Assert.True(sysex.IsSysEx);
         Assert.Null(sysex.Channel);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new MidiMessage(new byte[] { 0x90, 60 }.AsSpan())
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => new MidiMessage(ReadOnlySpan<byte>.Empty));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => new MidiMessage(ReadOnlySpan<byte>.Empty));
     }
 
     [Fact]
@@ -73,13 +73,13 @@ public class MidiTests
     [Fact]
     public void SchedulerValidatesBudgetsAndRequiresAnAudioRuntime()
     {
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new MidiScheduler(new MidiQueueOptions { Capacity = 0 })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new MidiScheduler(new MidiQueueOptions { MaxBytes = 0 })
         );
         Assert.Throws<InvalidOperationException>(() => new MidiScheduler());
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => new MidiDecoder(2));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => new MidiDecoder(2));
     }
 }

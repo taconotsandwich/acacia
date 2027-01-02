@@ -136,24 +136,24 @@ fn capture_io_and_queue_failures_release_prepared_budgets() {
     let before = memory.usage(None).reserved_bytes;
     let invalid = FilePath::new("missing-parent");
     assert!(matches!(
-        mixer.start_capture(AudioBusId(0), invalid.0.join("take.wav"), &options()),
+        mixer.start_capture(AudioBusId::MASTER, invalid.0.join("take.wav"), &options()),
         Err(AudioError::IO(_))
     ));
     assert!(receiver.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, before);
     sender
         .send(acacia_audio_mixer::command::AudioCommand::SetBusAnalyzer {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             analyzer: None,
         })
         .unwrap();
     let path = FilePath::new("queue-full");
     assert!(matches!(
-        mixer.start_capture(AudioBusId(0), &path.0, &options()),
+        mixer.start_capture(AudioBusId::MASTER, &path.0, &options()),
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(memory.usage(None).reserved_bytes, before);
-    assert!(!mixer.capture_running(AudioBusId(0)));
+    assert!(!mixer.capture_running(AudioBusId::MASTER));
     assert!(!path.0.exists());
 }

@@ -11,7 +11,7 @@ use acacia_audio::spatial::rooms::RoomGraph2D;
 use acacia_audio::spatial::rooms::RoomGraph3D;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio::{
-    AudioDiffractionSettings, AudioOcclusion, AudioPortal, AudioRoom, AudioSurfaceMaterialDefinition,
+    AudioDiffractionSettings, AudioError, AudioOcclusion, AudioPortal, AudioRoom, AudioSurfaceMaterialDefinition,
     spatial::{
         paths::VoicePath,
         rooms::{RoomGraph, RoomRoute, RoomSpace},
@@ -77,23 +77,19 @@ fn optional(text: &str) -> Option<String> {
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-fn authored_room(fields: &Fields) -> AudioRoom {
-    AudioRoom {
-        name: fields.text("Name").to_owned(),
-        room_tone: None,
-        room_tone_volume: 0.0,
-        wall_material: optional(fields.text("WallMaterial")),
-    }
+fn authored_room(fields: &Fields) -> Result<AudioRoom, AudioError> {
+    AudioRoom::default()
+        .with_name(fields.text("Name").to_owned())?
+        .with_wall_material(optional(fields.text("WallMaterial")))
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-fn authored_portal(fields: &Fields) -> AudioPortal {
-    AudioPortal {
-        name: fields.text("Name").to_owned(),
-        front_room: optional(fields.text("FrontRoom")),
-        back_room: optional(fields.text("BackRoom")),
-        openness: fields.scalar("Openness"),
-    }
+fn authored_portal(fields: &Fields) -> Result<AudioPortal, AudioError> {
+    AudioPortal::default()
+        .with_name(fields.text("Name").to_owned())?
+        .with_front_room(optional(fields.text("FrontRoom")))?
+        .with_back_room(optional(fields.text("BackRoom")))?
+        .with_openness(fields.scalar("Openness"))
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -127,11 +123,12 @@ impl Placed {
                             if matches!(shape, ZoneShape2D::Global) {
                                 continue;
                             }
-                            if let Ok(geom) =
-                                ZoneGeometry2D::prepare(&shape, pose2d.position, pose2d.rotation, pose2d.scale)
-                            {
+                            if let (Ok(room), Ok(geom)) = (
+                                authored_room(&component.fields),
+                                ZoneGeometry2D::prepare(&shape, pose2d.position, pose2d.rotation, pose2d.scale),
+                            ) {
                                 let priority = zone_fields.scalar("Priority") as i32;
-                                self.rooms_2d.push((authored_room(&component.fields), priority, geom));
+                                self.rooms_2d.push((room, priority, geom));
                             }
                         }
                         #[cfg(not(feature = "dimension-2d"))]
@@ -145,11 +142,12 @@ impl Placed {
                             if matches!(shape, ZoneShape3D::Global) {
                                 continue;
                             }
-                            if let Ok(geom) =
-                                ZoneGeometry3D::prepare(&shape, pose3d.position, pose3d.rotation, pose3d.scale)
-                            {
+                            if let (Ok(room), Ok(geom)) = (
+                                authored_room(&component.fields),
+                                ZoneGeometry3D::prepare(&shape, pose3d.position, pose3d.rotation, pose3d.scale),
+                            ) {
                                 let priority = zone_fields.scalar("Priority") as i32;
-                                self.rooms_3d.push((authored_room(&component.fields), priority, geom));
+                                self.rooms_3d.push((room, priority, geom));
                             }
                         }
                         #[cfg(not(feature = "dimension-3d"))]
@@ -165,10 +163,11 @@ impl Placed {
                             if !is_portal_shape_2d(&shape) {
                                 continue;
                             }
-                            if let Ok(geom) =
-                                ZoneGeometry2D::prepare(&shape, pose2d.position, pose2d.rotation, pose2d.scale)
-                            {
-                                self.portals_2d.push((authored_portal(&component.fields), geom));
+                            if let (Ok(portal), Ok(geom)) = (
+                                authored_portal(&component.fields),
+                                ZoneGeometry2D::prepare(&shape, pose2d.position, pose2d.rotation, pose2d.scale),
+                            ) {
+                                self.portals_2d.push((portal, geom));
                             }
                         }
                         #[cfg(not(feature = "dimension-2d"))]
@@ -182,10 +181,11 @@ impl Placed {
                             if !is_portal_shape_3d(&shape) {
                                 continue;
                             }
-                            if let Ok(geom) =
-                                ZoneGeometry3D::prepare(&shape, pose3d.position, pose3d.rotation, pose3d.scale)
-                            {
-                                self.portals_3d.push((authored_portal(&component.fields), geom));
+                            if let (Ok(portal), Ok(geom)) = (
+                                authored_portal(&component.fields),
+                                ZoneGeometry3D::prepare(&shape, pose3d.position, pose3d.rotation, pose3d.scale),
+                            ) {
+                                self.portals_3d.push((portal, geom));
                             }
                         }
                         #[cfg(not(feature = "dimension-3d"))]
@@ -302,7 +302,7 @@ fn through_portals<S: RoomSpace>(
         offset: S::lift_offset(S::sub(route.virtual_position, source)),
         occlusion: AudioOcclusion {
             occlusion: 0.0,
-            obstruction: settings.obstruction(route.angle_degrees),
+            obstruction: settings.obstruction(route.angle),
         },
     }
 }

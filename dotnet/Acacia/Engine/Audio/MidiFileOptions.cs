@@ -2,11 +2,25 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiFileOptions
 {
-    public MidiFileOptions() { }
+    private readonly uint? _maxBytes;
+    private readonly uint? _maxEvents;
+    private readonly ushort? _maxTracks;
 
-    public uint MaxBytes { get; init; } = 67_108_864;
-    public uint MaxEvents { get; init; } = 1_048_576;
-    public ushort MaxTracks { get; init; } = 1024;
+    public uint MaxBytes
+    {
+        get => _maxBytes ?? 67_108_864;
+        init => _maxBytes = Unset.Store<uint>(value, 67_108_864);
+    }
+    public uint MaxEvents
+    {
+        get => _maxEvents ?? 1_048_576;
+        init => _maxEvents = Unset.Store<uint>(value, 1_048_576);
+    }
+    public ushort MaxTracks
+    {
+        get => _maxTracks ?? 1024;
+        init => _maxTracks = Unset.Store<ushort>(value, 1024);
+    }
 
     internal void Validate() =>
         AudioGuards.RequireParameter(

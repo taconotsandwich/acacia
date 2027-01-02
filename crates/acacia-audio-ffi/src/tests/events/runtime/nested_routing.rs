@@ -3,6 +3,7 @@ use crate::events::event::acacia_audio_event_get_bus;
 use crate::events::event::acacia_audio_event_get_inherit_bus;
 use crate::events::event::acacia_audio_event_set_inherit_bus;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEventDefinition;
@@ -90,14 +91,14 @@ fn nested_bus_inheritance_ffi_reports_effective_route_and_rejects_active_changes
         AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
     ));
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_event_get_inherit_bus(root.0), 1);
+        assert_eq!(acacia_audio_event_get_inherit_bus(root.raw()), 1);
         assert_eq!(
-            acacia_audio_event_set_inherit_bus(root.0, 2),
+            acacia_audio_event_set_inherit_bus(root.raw(), 2),
             StatusCode::InvalidArgument
         );
-        assert_eq!(acacia_audio_event_set_inherit_bus(root.0, 0), StatusCode::Ok);
-        assert_eq!(acacia_audio_event_get_inherit_bus(root.0), 0);
-        assert_eq!(acacia_audio_event_set_inherit_bus(root.0, 1), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_set_inherit_bus(root.raw(), 0), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_get_inherit_bus(root.raw()), 0);
+        assert_eq!(acacia_audio_event_set_inherit_bus(root.raw(), 1), StatusCode::Ok);
     })
     .expect("no world is bound");
     h.events = world.remove_resource::<AudioEvents>().unwrap();
@@ -110,18 +111,18 @@ fn nested_bus_inheritance_ffi_reports_effective_route_and_rejects_active_changes
     ));
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_audio_event_set_inherit_bus(root.0, 0),
+            acacia_audio_event_set_inherit_bus(root.raw(), 0),
             StatusCode::InvalidArgument
         );
         let mut name = [0; 6];
         // SAFETY: `name` holds 6 writable bytes.
-        let copied = unsafe { acacia_audio_event_get_bus(child.0, name.as_mut_ptr(), 6) };
+        let copied = unsafe { acacia_audio_event_get_bus(child.raw(), name.as_mut_ptr(), 6) };
         assert_eq!(copied, 6);
         assert_eq!(&name, b"Parent");
         // SAFETY: a null output with zero capacity only queries the length.
-        let length = unsafe { acacia_audio_event_get_bus(child.0, std::ptr::null_mut(), 0) };
+        let length = unsafe { acacia_audio_event_get_bus(child.raw(), std::ptr::null_mut(), 0) };
         assert_eq!(length, 6);
-        assert_eq!(acacia_audio_event_get_inherit_bus(child.0), u8::MAX);
+        assert_eq!(acacia_audio_event_get_inherit_bus(child.raw()), u8::MAX);
     })
     .expect("no world is bound");
 }

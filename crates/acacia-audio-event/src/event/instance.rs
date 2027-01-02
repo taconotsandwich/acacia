@@ -50,7 +50,7 @@ pub struct EventInstance {
     pub(super) timeline_actions: super::timeline_actions::TimelineActions,
     pub(super) time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub(super) ducking: acacia_audio_mixer::event::ducking::DuckingState,
-    pub(super) concurrency_owner: u64,
+    pub(super) concurrency_owner: Option<acacia_audio_core::AudioOwnerId>,
     pub(super) transition: Option<super::transition_runtime::PendingTransition>,
     pub(super) last_transition: Option<acacia_audio_mixer::event::transition_status::TransitionObservation>,
     pub(super) transition_matches: acacia_audio_core::memory::buffer::DspBuffer<bool>,
@@ -136,7 +136,7 @@ impl EventInstance {
             timeline_actions: Default::default(),
             time_stretch: definition.time_stretch,
             ducking: Default::default(),
-            concurrency_owner: 0,
+            concurrency_owner: None,
             transition: None,
             last_transition: None,
             transition_matches,
@@ -224,7 +224,7 @@ impl EventInstance {
     pub fn state(&self) -> EventState {
         self.state
     }
-    pub fn concurrency_owner(&self) -> u64 {
+    pub fn concurrency_owner(&self) -> Option<acacia_audio_core::AudioOwnerId> {
         self.concurrency_owner
     }
     pub fn is_released(&self) -> bool {

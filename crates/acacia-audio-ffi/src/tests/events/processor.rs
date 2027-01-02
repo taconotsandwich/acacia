@@ -1,5 +1,6 @@
 use crate::device::effects::acacia_audio_effect_remove;
 use crate::device::effects::acacia_audio_effect_set_param;
+use crate::device::effects::parameters::param;
 use crate::device::global::acacia_audio_set_default_spatializer;
 use crate::device::processors::acacia_audio_bus_add_processor;
 use crate::device::processors::acacia_audio_processor_find;
@@ -17,6 +18,8 @@ use crate::device::processors::parameters::acacia_audio_processor_get_param_name
 use crate::ffi_types::FfiAudioEffectParameterInfo;
 use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioProcessorInfo};
 use acacia_audio_core::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -257,21 +260,28 @@ fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_of
             };
             counts.create_fails.store(true, Ordering::Relaxed);
             assert_eq!(
-                add(on_voice, voice.0, id, Out::from(&mut handle)),
+                add(on_voice, voice.raw(), id, Out::from(&mut handle)),
                 StatusCode::InvalidArgument
             );
             assert_eq!(handle.generation, 999);
             assert_eq!(info(id).live_instances, 0);
             assert_eq!(info(id).faults, 1);
             counts.create_fails.store(false, Ordering::Relaxed);
-            assert_eq!(add(on_voice, voice.0, id, Out::null()), StatusCode::InvalidArgument);
+            assert_eq!(add(on_voice, voice.raw(), id, Out::null()), StatusCode::InvalidArgument);
             assert_eq!(counts.created.load(Ordering::Relaxed), 1);
-            assert_eq!(add(on_voice, voice.0, id, Out::from(&mut handle)), StatusCode::Ok);
+            assert_eq!(add(on_voice, voice.raw(), id, Out::from(&mut handle)), StatusCode::Ok);
             assert_eq!(info(id).live_instances, 1);
-            assert_eq!(acacia_audio_effect_set_param(handle, 0, 2.0), StatusCode::Ok);
+            assert_eq!(
+                acacia_audio_effect_set_param(
+                    handle,
+                    param(acacia_audio_effects::effects::AudioEffectKind::Custom, 0),
+                    2.0
+                ),
+                StatusCode::Ok
+            );
             assert_eq!(acacia_audio_processor_unregister(id), StatusCode::Ok);
             assert_eq!(
-                add(on_voice, voice.0, id, Out::from(&mut handle)),
+                add(on_voice, voice.raw(), id, Out::from(&mut handle)),
                 StatusCode::InvalidArgument
             );
             assert_eq!(counts.released.load(Ordering::Relaxed), 0);

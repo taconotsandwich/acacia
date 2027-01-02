@@ -5,6 +5,7 @@ use acacia_audio::{
     Audio, AudioAttenuationMode, AudioBusId, AudioCommand, AudioFade, AudioPlaybackState, AudioVoiceId, VirtualVoice,
     engine::AudioState,
 };
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::{
     acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_volume, acacia_audio_voice_is_finished,
     acacia_audio_voice_pause, acacia_audio_voice_resume, acacia_audio_voice_set_playback_rate,
@@ -19,7 +20,7 @@ use super::support::voice_world;
 
 fn virtual_voice(volume: f32, playback_rate: f32) -> VirtualVoice {
     VirtualVoice {
-        id: AudioVoiceId(0),
+        id: AudioVoiceId::from_raw(0),
         position: Vec3::ZERO,
         velocity: Vec3::ZERO,
         volume,
@@ -35,7 +36,7 @@ fn virtual_voice(volume: f32, playback_rate: f32) -> VirtualVoice {
         )
         .unwrap(),
         state: AudioPlaybackState::Playing,
-        bus: AudioBusId(1),
+        bus: AudioBusId::from_raw(1),
         playback_position: 0,
     }
 }
@@ -50,7 +51,7 @@ fn voice_stop_sends_command() {
         let AudioCommand::StopVoice { voice_id, fade } = cmd else {
             panic!("expected StopVoice command");
         };
-        assert_eq!(voice_id, AudioVoiceId(42));
+        assert_eq!(voice_id, AudioVoiceId::from_raw(42));
         assert_eq!(fade, AudioFade::ease_out(0.1));
     })
     .expect("no world is bound");
@@ -66,8 +67,8 @@ fn voice_pause_sends_command() {
         assert!(matches!(
             cmd,
             AudioCommand::PauseVoice {
-                voice_id: AudioVoiceId(7)
-            }
+                voice_id
+            } if voice_id == AudioVoiceId::from_raw(7)
         ));
     })
     .expect("no world is bound");
@@ -83,8 +84,8 @@ fn voice_resume_sends_command() {
         assert!(matches!(
             cmd,
             AudioCommand::ResumeVoice {
-                voice_id: AudioVoiceId(7)
-            }
+                voice_id
+            } if voice_id == AudioVoiceId::from_raw(7)
         ));
     })
     .expect("no world is bound");
@@ -100,7 +101,7 @@ fn voice_set_volume_sends_command() {
         let AudioCommand::SetVoiceVolume { voice_id, volume, fade } = cmd else {
             panic!("expected SetVoiceVolume command");
         };
-        assert_eq!(voice_id, AudioVoiceId(5));
+        assert_eq!(voice_id, AudioVoiceId::from_raw(5));
         assert!((volume - 0.75).abs() < f32::EPSILON);
         assert_eq!(fade, AudioFade::ease_in(0.2));
     })
@@ -117,9 +118,9 @@ fn voice_set_playback_rate_sends_command() {
         assert!(matches!(
             cmd,
             AudioCommand::SetVoicePlaybackRate {
-                voice_id: AudioVoiceId(5),
+                voice_id,
                 ..
-            }
+            } if voice_id == AudioVoiceId::from_raw(5)
         ));
     })
     .expect("no world is bound");
@@ -171,7 +172,7 @@ fn voice_get_volume_returns_value() {
         })
         .unwrap()
         .unwrap();
-        assert!((acacia_audio_voice_get_volume(allocated_id.0) - 0.75).abs() < f32::EPSILON);
+        assert!((acacia_audio_voice_get_volume(allocated_id.raw()) - 0.75).abs() < f32::EPSILON);
     })
     .expect("no world is bound");
 }
@@ -231,7 +232,7 @@ fn voice_get_playback_rate_returns_value() {
         })
         .unwrap()
         .unwrap();
-        assert!((acacia_audio_voice_get_playback_rate(allocated_id.0) - 2.0).abs() < f32::EPSILON);
+        assert!((acacia_audio_voice_get_playback_rate(allocated_id.raw()) - 2.0).abs() < f32::EPSILON);
     })
     .expect("no world is bound");
 }

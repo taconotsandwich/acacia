@@ -130,8 +130,10 @@ impl OutputPanel {
                 plan_remove_secondary(&config, self.input(SECONDARY_NAME)).map_err(PanelError::InvalidInput)?
             }
             ORDER_SET => {
-                let order = self.inputs.parse_or(ORDER, AmbisonicOrder::default().0, "an order")?;
-                plan_order(AmbisonicOrder(order)).map_err(PanelError::InvalidInput)?
+                let order = self
+                    .inputs
+                    .parse_or(ORDER, AmbisonicOrder::default().value(), "an order")?;
+                plan_order(order).map_err(PanelError::InvalidInput)?
             }
             OBJECTS_SET => plan_objects(&config, self.objects_row()?).map_err(PanelError::InvalidInput)?,
             OBJECTS_CLEAR => plan_clear_objects(&config).map_err(PanelError::InvalidInput)?,
@@ -159,9 +161,8 @@ impl OutputPanel {
 
     fn objects_row(&self) -> Result<AudioObjectConfig, PanelError> {
         let fallback = match self.input(OBJECTS_FALLBACK) {
-            "" | "Panning" => AudioSpatializer::Panning,
-            "Hrtf" => AudioSpatializer::Hrtf,
-            other => return Err(PanelError::InvalidInput(format!("'{other}' is not Panning or Hrtf."))),
+            "" => AudioSpatializer::PANNING,
+            name => AudioSpatializer::new(name),
         };
         Ok(AudioObjectConfig {
             bus: self.input(OBJECTS_BUS).to_owned(),
@@ -199,7 +200,7 @@ fn or_default(text: &str) -> &str {
 
 /// One line for each row, in the order the file holds them.
 fn rows_text(config: &AudioMixerSettings) -> String {
-    let mut lines = vec![format!("Ambisonic order {}", config.ambisonic_order.0)];
+    let mut lines = vec![format!("Ambisonic order {}", config.ambisonic_order.value())];
     lines.extend(config.secondary_outputs.iter().map(|row| {
         format!(
             "Secondary output {} on {}: device {}, backend {}, {} dB",
@@ -212,8 +213,10 @@ fn rows_text(config: &AudioMixerSettings) -> String {
     }));
     lines.extend(config.audio_objects.iter().map(|row| {
         format!(
-            "Audio objects on {}: up to {}, then {:?}",
-            row.bus, row.max_objects, row.fallback
+            "Audio objects on {}: up to {}, then {}",
+            row.bus,
+            row.max_objects,
+            row.fallback.name()
         )
     }));
     lines.extend(config.haptic_buses.iter().map(|row| {

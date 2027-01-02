@@ -1,4 +1,5 @@
 use crate::ffi_types::FfiAudioBusCpuCost;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
@@ -12,7 +13,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_cost(bus: u32, out: Out<'_, FfiAudi
     acacia_ffi_abi::guard(|| {
         let result = super::mixer::read(|mixer| {
             let cost = mixer
-                .bus(AudioBusId(bus))
+                .bus(AudioBusId::from_raw(bus))
                 .ok_or_else(|| AudioError::InvalidBus(bus.to_string()))?
                 .cost();
             Ok(FfiAudioBusCpuCost {
@@ -50,7 +51,7 @@ pub extern "C" fn acacia_audio_mixer_reset_bus_cost(bus: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         super::mixer::read(|mixer| {
             mixer
-                .bus(AudioBusId(bus))
+                .bus(AudioBusId::from_raw(bus))
                 .ok_or_else(|| AudioError::InvalidBus(bus.to_string()))?
                 .reset_cost();
             Ok(())

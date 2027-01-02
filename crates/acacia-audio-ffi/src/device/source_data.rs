@@ -1,7 +1,8 @@
+use crate::device::attenuation;
 use crate::ffi_types::FfiAudioSource;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::components::AudioSourceSettings;
-use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use acacia_core::Vector3;
 
 pub fn source_cone(data: FfiAudioSource) -> Option<acacia_audio_spatial::spatial::cone::AudioCone> {
@@ -25,29 +26,6 @@ pub fn source_time_stretch(
     Ok(options)
 }
 
-fn attenuation_model_to_ffi(model: &AudioAttenuationMode) -> u8 {
-    match model {
-        AudioAttenuationMode::Linear => 0,
-        AudioAttenuationMode::Inverse => 1,
-        AudioAttenuationMode::InverseSquared => 2,
-        AudioAttenuationMode::Logarithmic => 3,
-        AudioAttenuationMode::Custom { .. } => 4,
-    }
-}
-
-fn apply_attenuation_model(value: u8, existing: &mut AudioAttenuationMode) {
-    let next = match value {
-        0 => AudioAttenuationMode::Linear,
-        1 => AudioAttenuationMode::Inverse,
-        2 => AudioAttenuationMode::InverseSquared,
-        3 => AudioAttenuationMode::Logarithmic,
-        4 if matches!(existing, AudioAttenuationMode::Custom { .. }) => return,
-        4 => AudioAttenuationMode::Custom { curve: Vec::new() },
-        _ => unreachable!("validated attenuation model"),
-    };
-    *existing = next;
-}
-
 pub fn source_data(source: &AudioSourceSettings) -> FfiAudioSource {
     FfiAudioSource {
         listener_mask: source.listeners.mask,
@@ -58,7 +36,7 @@ pub fn source_data(source: &AudioSourceSettings) -> FfiAudioSource {
         cone_outer_gain: source.cone.unwrap_or_default().outer_gain,
         occlusion: source.occlusion.occlusion,
         obstruction: source.occlusion.obstruction,
-        bus_id: source.bus.0,
+        bus_id: source.bus.raw(),
         volume: source.volume,
         playback_rate: source.playback_rate,
         tempo: source.time_stretch.tempo,
@@ -67,7 +45,7 @@ pub fn source_data(source: &AudioSourceSettings) -> FfiAudioSource {
         pan: source.pan,
         min_distance: source.min_distance,
         max_distance: source.max_distance,
-        falloff_model: attenuation_model_to_ffi(&source.attenuation_model),
+        falloff_model: attenuation::code(&source.attenuation_model),
         looping: if source.looping { 1 } else { 0 },
         is_playing: if !source.instances.is_empty() { 1 } else { 0 },
     }
@@ -82,12 +60,15 @@ pub fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudioSource)
         obstruction: data.obstruction,
     };
     source.volume = data.volume;
-    source.bus = acacia_audio_core::AudioBusId(data.bus_id);
+    source.bus = acacia_audio_core::AudioBusId::from_raw(data.bus_id);
     source.playback_rate = data.playback_rate;
     source.time_stretch = source_time_stretch(data).expect("validated source processing options");
     source.pan = data.pan;
     source.min_distance = data.min_distance;
     source.max_distance = data.max_distance;
-    apply_attenuation_model(data.falloff_model, &mut source.attenuation_model);
+    if data.falloff_model != attenuation::code(&source.attenuation_model) {
+        source.attenuation_model =
+            attenuation::from_code(data.falloff_model, Vec::new).expect("validated attenuation model");
+    }
     source.looping = data.looping != 0;
 }

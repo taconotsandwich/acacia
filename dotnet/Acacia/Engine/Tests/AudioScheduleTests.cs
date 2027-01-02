@@ -8,21 +8,20 @@ public class AudioScheduleTests
     [Fact]
     public void ScheduledTimeMarshalsAbsoluteAndRetainedBoundaries()
     {
-        var absolute = AudioScheduledTime.AtSample(ulong.MaxValue);
-        Assert.False(absolute.IsMusical);
-        Assert.Equal(ulong.MaxValue, absolute.DspSample);
+        var absolute = new AudioScheduledTime.DspSample(ulong.MaxValue);
+        Assert.Equal(ulong.MaxValue, absolute.DeadlineSample);
         var options = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = absolute });
         Assert.Equal(ulong.MaxValue, options.StartSample);
         Assert.Equal(1u << 11, options.Flags);
-        var schedule = new AudioSchedule(123);
-        Assert.True(schedule.Time.IsMusical);
-        options = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = schedule.Time });
+        var musical = new AudioScheduledTime.Musical(new MusicalTime(123));
+        options = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = musical });
         Assert.Equal(123ul, options.StartSample);
         Assert.Equal((1u << 11) | (1u << 16), options.Flags);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => _ = schedule.DspSample);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => schedule.Dispose());
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = musical.DeadlineSample);
+        musical.Time.Dispose();
+        Assert.Null(AudioError.TakeNative());
         Assert.Throws<ObjectDisposedException>(() =>
-            FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = schedule.Time })
+            FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = musical })
         );
     }
 
@@ -32,9 +31,8 @@ public class AudioScheduleTests
         foreach (double beat in new[] { double.NaN, double.PositiveInfinity, -1.0 })
             Assert.Equal(
                 "invalid audio parameter musical schedule: beat must be finite and nonnegative",
-                AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioClock.ScheduleBeat(beat)).Message
+                AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioClock.ScheduleBeat(beat)).Message
             );
-        Assert.Throws<ArgumentNullException>(() => AudioScheduledTime.AtBeat(null!));
         Assert.Throws<InvalidOperationException>(() => AudioClock.ScheduleBeat(1));
     }
 
@@ -44,7 +42,7 @@ public class AudioScheduleTests
         Assert.Equal(
             "invalid audio parameter musical schedule: quantized schedule requires a musical grid",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () => AudioClock.ScheduleQuantized(Quantization.Immediate))
+                .Refused<AudioError.InvalidParameter>(() => AudioClock.ScheduleQuantized(Quantization.Immediate))
                 .Message
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -71,7 +69,7 @@ public class AudioScheduleTests
                 new AudioTimeStretchOptions(1, float.NaN, AudioTimeStretchQuality.Balanced),
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.NextBeat, TimeStretch = stretch })
             );
         Assert.Throws<ArgumentOutOfRangeException>(() =>

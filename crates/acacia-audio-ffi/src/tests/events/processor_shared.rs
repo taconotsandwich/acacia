@@ -1,3 +1,5 @@
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
@@ -82,7 +84,7 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
                 target_kind: 99,
             };
             let status = if on_voice {
-                acacia_audio_voice_add_processor(voice.0, id.0, Out::from(&mut effect))
+                acacia_audio_voice_add_processor(voice.raw(), id.0, Out::from(&mut effect))
             } else {
                 acacia_audio_bus_add_processor(0, id.0, Out::from(&mut effect))
             };

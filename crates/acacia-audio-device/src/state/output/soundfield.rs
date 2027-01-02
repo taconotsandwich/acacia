@@ -18,7 +18,6 @@ impl AudioState {
         options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
     ) -> Result<AudioVoiceId, AudioError> {
         let base = options.borrow();
-        order.validate()?;
         if clip.channels != order.channel_count() {
             return Err(invalid("clip channels must match the ambisonic order"));
         }
@@ -58,8 +57,8 @@ impl AudioState {
     /// orders first, so a capped field takes its leading channels and the rest
     /// stay as zero columns, which keeps the matrix as wide as the clip.
     fn soundfield_decoder(&self, order: AmbisonicOrder, rotation: Quat) -> Result<AudioChannelMixMatrix, AudioError> {
-        order.validate()?;
-        let decoded = AmbisonicOrder(order.0.min(self.runtime_config.ambisonic_order.0));
+        let cap = self.runtime_config.ambisonic_order;
+        let decoded = if cap.value() < order.value() { cap } else { order };
         let decoder = decoded.rotated_decoding_matrix(&self.soundfield_layout(), rotation.to_script())?;
         if decoded == order {
             return Ok(decoder);

@@ -1,4 +1,5 @@
 use crate::ffi_types::{FfiAudioAmbisonicOptions, FfiAudioSpeakerLayout};
+use acacia_audio_core::engine::RawId as _;
 use acacia_core::{Quaternion, Vector3};
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
@@ -163,7 +164,7 @@ pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
         if present.is_null() {
             return report("present", ArgError::Null { len: None });
         }
-        let result = crate::read_audio(|audio| audio.voice_ambisonic_options(AudioVoiceId(voice)))
+        let result = crate::read_audio(|audio| audio.voice_ambisonic_options(AudioVoiceId::from_raw(voice)))
             .and_then(|result| result.map_err(status_from_audio_error));
         match result {
             Ok(value) => {
@@ -190,7 +191,7 @@ pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
 pub extern "C" fn acacia_audio_voice_set_ambisonic_rotation(voice: u32, x: f32, y: f32, z: f32, w: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|audio| {
-            audio.set_ambisonic_rotation(AudioVoiceId(voice), glam::Quat::from_xyzw(x, y, z, w))
+            audio.set_ambisonic_rotation(AudioVoiceId::from_raw(voice), glam::Quat::from_xyzw(x, y, z, w))
         })
     })
 }

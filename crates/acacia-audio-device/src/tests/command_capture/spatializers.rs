@@ -4,7 +4,7 @@ use acacia_audio_capture::RecordedSpatializers;
 use acacia_audio_capture::spatializers::BorrowedSpatializers;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_spatial::PreparedSpatializersInternal;
-use acacia_audio_spatial::spatial::hrtf::{self, AudioSpatializer};
+use acacia_audio_spatial::spatial::hrtf::{self, BuiltInSpatializer};
 use acacia_audio_spatial::{
     SpatialParams, spatial::hrtf::PanningSpatializer, spatial::listeners::AudioListener,
     spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
@@ -14,18 +14,18 @@ use acacia_core::Vector3;
 
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
-fn kinds() -> &'static [AudioSpatializer] {
+fn kinds() -> &'static [BuiltInSpatializer] {
     #[cfg(feature = "hrtf")]
     {
-        &[AudioSpatializer::Panning, AudioSpatializer::Hrtf]
+        &[BuiltInSpatializer::Panning, BuiltInSpatializer::Hrtf]
     }
     #[cfg(not(feature = "hrtf"))]
     {
-        &[AudioSpatializer::Panning]
+        &[BuiltInSpatializer::Panning]
     }
 }
 
-fn prepared(kind: AudioSpatializer) -> Box<PreparedSpatializers> {
+fn prepared(kind: BuiltInSpatializer) -> Box<PreparedSpatializers> {
     let memory = acacia_audio_core::AudioMemory::default();
     let mut prepared = PreparedSpatializers::new(|| hrtf::build(kind, 48000, &memory), &memory).unwrap();
     prepared.set_builtin(Some(kind), 48000);
@@ -83,8 +83,8 @@ fn command_capture_spatializers_preserve_each_listener_history_without_allocatin
 fn command_capture_replays_named_spatializers_with_weighted_and_changing_listeners() {
     for &kind in kinds() {
         let name = match kind {
-            AudioSpatializer::Panning => "panning",
-            AudioSpatializer::Hrtf => "hrtf",
+            BuiltInSpatializer::Panning => "panning",
+            BuiltInSpatializer::Hrtf => "hrtf",
         };
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -105,7 +105,7 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
             .play(
                 &clip(),
                 &AudioPlayOptions {
-                    spatializer: Some(name.into()),
+                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(name)),
                     looping: true,
                     ..Default::default()
                 },
@@ -174,8 +174,8 @@ fn command_capture_spatializers_reject_invalid_preparation_and_processing_state(
                 3 => invalid.renderers[3].push(0),
                 4 => {
                     invalid.kind = match kind {
-                        AudioSpatializer::Panning => AudioSpatializer::Hrtf,
-                        AudioSpatializer::Hrtf => AudioSpatializer::Panning,
+                        BuiltInSpatializer::Panning => BuiltInSpatializer::Hrtf,
+                        BuiltInSpatializer::Hrtf => BuiltInSpatializer::Panning,
                     }
                 }
                 _ => unreachable!(),
@@ -207,7 +207,7 @@ fn command_capture_spatializer_payload_limit_does_not_suppress_live_playback() {
             .unwrap();
         run.audio
             .try_send(AudioCommand::PlayVoice {
-                voice_id: AudioVoiceId(77),
+                voice_id: AudioVoiceId::from_raw(77),
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: vec![0.3; 200].into(),
                 clip_sample_rate: 48000,

@@ -16,7 +16,7 @@ impl<H: ControlHost> AudioMixer<H> {
     pub(crate) fn modulator_handle(&self, bus: AudioBusId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         let index = self.bus_index(bus)?;
-        Ok(self.buses[index].modulators[slot].map(|value| value.handle(AudioModulatorOwner::Bus, bus.0, slot)))
+        Ok(self.buses[index].modulators[slot].map(|value| value.handle(AudioModulatorOwner::Bus, bus.raw(), slot)))
     }
 
     pub(crate) fn modulator(&self, handle: AudioModulation) -> Result<AudioModulator, AudioError> {
@@ -57,7 +57,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.sender
             .send(AudioCommand::SetBusModulator { bus, slot, modulator })?;
         self.buses[index].modulators[slot] = modulator.map(ModulatorSlot::new);
-        Ok(self.buses[index].modulators[slot].map(|value| value.handle(AudioModulatorOwner::Bus, bus.0, slot)))
+        Ok(self.buses[index].modulators[slot].map(|value| value.handle(AudioModulatorOwner::Bus, bus.raw(), slot)))
     }
 
     /// Reset phase, seed and sidechain history, preserving the installation.

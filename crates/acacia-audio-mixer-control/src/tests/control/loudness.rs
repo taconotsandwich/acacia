@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use std::f32::consts::PI;
 use std::sync::Arc;
 
@@ -62,7 +63,7 @@ fn clip(dbfs: f32, seconds: f32) -> Arc<[f32]> {
 fn play(engine: &mut MixerEngine, id: u32, bus: AudioBusId, data: Arc<[f32]>) {
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(id),
+            voice_id: AudioVoiceId::from_raw(id),
             source: VoiceSource::Buffer,
             clip_data: data,
             clip_sample_rate: RATE,
@@ -191,20 +192,20 @@ fn a_reset_starts_the_measurement_over() {
 fn unknown_buses_are_refused_and_send_nothing() {
     let (mut mixer, receiver) = controls();
     assert!(matches!(
-        mixer.start_loudness(AudioBusId(7)),
+        mixer.start_loudness(AudioBusId::from_raw(7)),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(matches!(
-        mixer.stop_loudness(AudioBusId(7)),
+        mixer.stop_loudness(AudioBusId::from_raw(7)),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(matches!(
-        mixer.reset_loudness(AudioBusId(7)),
+        mixer.reset_loudness(AudioBusId::from_raw(7)),
         Err(AudioError::InvalidBus(_))
     ));
-    assert!(mixer.loudness(AudioBusId(7)).is_none());
-    assert!(!mixer.loudness_running(AudioBusId(7)));
-    mixer.reset_loudness(AudioBusId(0)).unwrap();
+    assert!(mixer.loudness(AudioBusId::from_raw(7)).is_none());
+    assert!(!mixer.loudness_running(AudioBusId::from_raw(7)));
+    mixer.reset_loudness(AudioBusId::MASTER).unwrap();
     assert!(receiver.is_empty());
 }
 
@@ -215,16 +216,16 @@ fn spectrum_and_loudness_taps_share_a_bus() {
 
     let (mut mixer, receiver) = controls();
     mixer
-        .start_spectrum(AudioBusId(0), &AudioSpectrumOptions::default())
+        .start_spectrum(AudioBusId::MASTER, &AudioSpectrumOptions::default())
         .unwrap();
-    mixer.start_loudness(AudioBusId(0)).unwrap();
-    assert!(take_analyzer(&receiver, AudioBusId(0), 0).is_some());
-    assert!(take_analyzer(&receiver, AudioBusId(0), SLOT).is_some());
-    mixer.stop_spectrum(AudioBusId(0)).unwrap();
-    assert!(take_analyzer(&receiver, AudioBusId(0), 0).is_none());
-    assert!(mixer.loudness_running(AudioBusId(0)));
-    assert!(!mixer.spectrum_running(AudioBusId(0)));
-    mixer.stop_loudness(AudioBusId(0)).unwrap();
-    assert!(take_analyzer(&receiver, AudioBusId(0), SLOT).is_none());
+    mixer.start_loudness(AudioBusId::MASTER).unwrap();
+    assert!(take_analyzer(&receiver, AudioBusId::MASTER, 0).is_some());
+    assert!(take_analyzer(&receiver, AudioBusId::MASTER, SLOT).is_some());
+    mixer.stop_spectrum(AudioBusId::MASTER).unwrap();
+    assert!(take_analyzer(&receiver, AudioBusId::MASTER, 0).is_none());
+    assert!(mixer.loudness_running(AudioBusId::MASTER));
+    assert!(!mixer.spectrum_running(AudioBusId::MASTER));
+    mixer.stop_loudness(AudioBusId::MASTER).unwrap();
+    assert!(take_analyzer(&receiver, AudioBusId::MASTER, SLOT).is_none());
     assert!(receiver.is_empty());
 }

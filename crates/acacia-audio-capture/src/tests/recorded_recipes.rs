@@ -1,6 +1,7 @@
 //! What a replay accepts from recipes built by hand: graphs and their clip
 //! nodes, bus presets and transitions.
 
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use std::collections::BTreeMap;
 
@@ -147,12 +148,12 @@ fn borrowed_clips_leave_out_their_samples_only_when_asked() {
 fn bus_preset(level: f32) -> RecordedPreparedCommand {
     let mut sends = [None; MAX_VOICE_SENDS];
     sends[0] = Some(VoiceSend {
-        bus: AudioBusId(1),
+        bus: AudioBusId::from_raw(1),
         level,
         tap: Default::default(),
     });
     RecordedPreparedCommand::SetBusPreset {
-        bus: AudioBusId(0),
+        bus: AudioBusId::MASTER,
         effects: Box::new(RecordedEffectChain {
             slots: std::array::from_fn(|_| None),
             order: Vec::new(),

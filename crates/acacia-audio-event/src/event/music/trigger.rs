@@ -181,7 +181,7 @@ impl AudioEvents {
         let Some(at) = self.stinger_boundary(instance, &post.stinger.sync, tick)? else {
             return Ok(());
         };
-        let sample = at.dsp_sample();
+        let sample = at.deadline_sample();
         let quiet = f64::from(post.stinger.dont_repeat_seconds) * f64::from(tick.beat.sample_rate());
         let repeats = entry
             .last_start

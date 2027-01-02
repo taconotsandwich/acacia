@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -22,7 +23,7 @@ pub extern "C" fn acacia_audio_voice_set_time_stretch(
     acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|state| {
             state.set_time_stretch(
-                AudioVoiceId(voice_id),
+                AudioVoiceId::from_raw(voice_id),
                 AudioTimeStretchOptions {
                     tempo,
                     transpose_semitones,
@@ -51,7 +52,7 @@ pub extern "C" fn acacia_audio_voice_get_time_stretch(
         if quality.is_null() {
             return report("quality", ArgError::Null { len: None });
         }
-        match crate::read_audio(|state| state.time_stretch(AudioVoiceId(voice_id)))
+        match crate::read_audio(|state| state.time_stretch(AudioVoiceId::from_raw(voice_id)))
             .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(options) => {
@@ -68,14 +69,14 @@ pub extern "C" fn acacia_audio_voice_get_time_stretch(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_tempo(voice_id: u32, tempo: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_audio_state_mut(|state| state.set_tempo(AudioVoiceId(voice_id), tempo)))
+    acacia_ffi_abi::guard(|| with_audio_state_mut(|state| state.set_tempo(AudioVoiceId::from_raw(voice_id), tempo)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_transpose_semitones(voice_id: u32, semitones: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        with_audio_state_mut(|state| state.set_transpose_semitones(AudioVoiceId(voice_id), semitones))
+        with_audio_state_mut(|state| state.set_transpose_semitones(AudioVoiceId::from_raw(voice_id), semitones))
     })
 }
 
@@ -85,7 +86,7 @@ pub extern "C" fn acacia_audio_voice_get_time_stretch_lookahead(voice_id: u32, o
     acacia_ffi_abi::guard(|| {
         value::write(
             out_frames,
-            crate::read_audio(|state| state.time_stretch_lookahead_frames(AudioVoiceId(voice_id)))
+            crate::read_audio(|state| state.time_stretch_lookahead_frames(AudioVoiceId::from_raw(voice_id)))
                 .and_then(|result| result.map_err(status_from_audio_error)),
         )
     })

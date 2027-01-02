@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget, AudioSendTap, FadeShape};
+use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget, AudioSendTap};
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
@@ -50,7 +51,7 @@ fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }
 }
 

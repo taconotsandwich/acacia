@@ -7,7 +7,7 @@ internal static class ManagedPresets
     internal static async Task Check(TestContext test, AudioVoice voice)
     {
         AudioBank bank = AudioBanks.Create("managed-presets");
-        using var impulse = AudioClipAsset.Buffered([0.25f], channels: 1);
+        using var impulse = RuntimeAudioClip.Buffered([0.25f], channels: 1);
         try {
             voice.ApplyPreset(new AudioPreset {
                 Effects = [new AudioEffectPreset(AudioEffectKind.Gain) {
@@ -17,25 +17,24 @@ internal static class ManagedPresets
             AudioEffect old = voice.GetEffect(0);
             Signal(Audio.Render(64), 0.5);
             voice.ApplyPreset(Convolution("project://assets/audio/missing-preset-impulse.wav"));
-            Expect.Equal(AudioEffectLoadState.Loading, voice.PresetLoadState);
+            Expect.IsTrue(voice.PresetLoadState is AudioEffectLoadState.Loading);
             Signal(Audio.Render(64), 0.5);
             await FinishLoading(test, voice);
-            Expect.Equal(AudioEffectLoadState.Failed, voice.PresetLoadState);
-            Expect.IsTrue(voice.PresetLoadError.Length > 0);
-            Expect.Near(-6.0206, old.GetParameter(0), 0.00001);
+            Expect.IsTrue(voice.PresetLoadState is AudioEffectLoadState.Failed);
+            Expect.IsTrue(voice.PresetLoadState is AudioEffectLoadState.Failed { Error.Length: > 0 });
+            Expect.Near(-6.0206, old.GetParameter(AudioGainParam.GainDb), 0.00001);
             Signal(Audio.Render(64), 0.5);
 
             bank.Insert("room", impulse.Asset);
             voice.ApplyPreset(Convolution(bank.AssetReference("room")));
-            Expect.Equal(AudioEffectLoadState.Loading, voice.PresetLoadState);
+            Expect.IsTrue(voice.PresetLoadState is AudioEffectLoadState.Loading);
             Signal(Audio.Render(64), 0.5);
             await FinishLoading(test, voice);
-            Expect.Equal(AudioEffectLoadState.Ready, voice.PresetLoadState);
-            Expect.Equal("", voice.PresetLoadError);
+            Expect.IsTrue(voice.PresetLoadState is AudioEffectLoadState.Ready);
             Audio.Render(4096);
             Signal(Audio.Render(64), 0.25);
             bool oldHandleRejected = false;
-            try { old.GetParameter(0); }
+            try { old.GetParameter(AudioGainParam.GainDb); }
             catch (InvalidOperationException) { oldHandleRejected = true; }
             Expect.IsTrue(oldHandleRejected);
             await InitialPlayback(test, voice, bank.AssetReference("room"));
@@ -63,7 +62,7 @@ internal static class ManagedPresets
 
     private static async Task InitialPlayback(TestContext test, AudioVoice background, string key)
     {
-        using var clip = AudioClipAsset.Buffered([0.125f, -0.25f]);
+        using var clip = RuntimeAudioClip.Buffered([0.125f, -0.25f]);
         background.Pause();
         AudioVoice? voice = null;
         try {
@@ -73,12 +72,12 @@ internal static class ManagedPresets
                 MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
             });
             using var monitor = voice.Value.GetMonitor();
-            Expect.Equal(AudioEffectLoadState.Loading, voice.Value.PresetLoadState);
+            Expect.IsTrue(voice.Value.PresetLoadState is AudioEffectLoadState.Loading);
             Expect.SequenceEqual(new float[128], Audio.Render(64));
             Expect.Equal(0.0, monitor.PositionSeconds);
             Expect.Equal(0.0, monitor.PlayedSeconds);
             await FinishLoading(test, voice.Value);
-            Expect.Equal(AudioEffectLoadState.Ready, voice.Value.PresetLoadState);
+            Expect.IsTrue(voice.Value.PresetLoadState is AudioEffectLoadState.Ready);
             Audio.Render(4096);
             Signal(Audio.Render(64), 0.25);
             Expect.IsTrue(monitor.PlayedSeconds > 0);
@@ -111,22 +110,21 @@ internal static class ManagedPresets
             AudioEffect old = bus.GetEffect(0);
             Signal(Audio.Render(64), 0.5);
             bus.ApplyPreset(Convolution("project://assets/audio/missing-bus-preset-impulse.wav"));
-            Expect.Equal(AudioEffectLoadState.Loading, bus.PresetLoadState);
+            Expect.IsTrue(bus.PresetLoadState is AudioEffectLoadState.Loading);
             Signal(Audio.Render(64), 0.5);
             await FinishLoading(test, bus);
-            Expect.Equal(AudioEffectLoadState.Failed, bus.PresetLoadState);
-            Expect.IsTrue(bus.PresetLoadError.Length > 0);
-            Expect.Near(-6.0206, old.GetParameter(0), 0.00001);
+            Expect.IsTrue(bus.PresetLoadState is AudioEffectLoadState.Failed);
+            Expect.IsTrue(bus.PresetLoadState is AudioEffectLoadState.Failed { Error.Length: > 0 });
+            Expect.Near(-6.0206, old.GetParameter(AudioGainParam.GainDb), 0.00001);
             Signal(Audio.Render(64), 0.5);
             bus.ApplyPreset(Convolution(key));
             Signal(Audio.Render(64), 0.5);
             await FinishLoading(test, bus);
-            Expect.Equal(AudioEffectLoadState.Ready, bus.PresetLoadState);
-            Expect.Equal("", bus.PresetLoadError);
+            Expect.IsTrue(bus.PresetLoadState is AudioEffectLoadState.Ready);
             Audio.Render(4096);
             Signal(Audio.Render(64), 0.25);
             bool retired = false;
-            try { old.GetParameter(0); }
+            try { old.GetParameter(AudioGainParam.GainDb); }
             catch (InvalidOperationException) { retired = true; }
             Expect.IsTrue(retired);
         }
@@ -138,16 +136,16 @@ internal static class ManagedPresets
 
     private static async Task FinishLoading(TestContext test, AudioBus bus)
     {
-        for (int frame = 0; frame < 16 && bus.PresetLoadState == AudioEffectLoadState.Loading; frame++)
+        for (int frame = 0; frame < 16 && bus.PresetLoadState is AudioEffectLoadState.Loading; frame++)
             await test.Wait.Frames(1);
-        Expect.IsTrue(bus.PresetLoadState != AudioEffectLoadState.Loading);
+        Expect.IsTrue(bus.PresetLoadState is not AudioEffectLoadState.Loading);
     }
 
     private static async Task FinishLoading(TestContext test, AudioVoice voice)
     {
-        for (int frame = 0; frame < 16 && voice.PresetLoadState == AudioEffectLoadState.Loading; frame++)
+        for (int frame = 0; frame < 16 && voice.PresetLoadState is AudioEffectLoadState.Loading; frame++)
             await test.Wait.Frames(1);
-        Expect.IsTrue(voice.PresetLoadState != AudioEffectLoadState.Loading);
+        Expect.IsTrue(voice.PresetLoadState is not AudioEffectLoadState.Loading);
     }
 
     private static void Signal(float[] samples, double gain)

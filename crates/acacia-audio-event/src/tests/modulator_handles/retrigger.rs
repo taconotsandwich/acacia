@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -75,11 +76,11 @@ impl Fixture {
 
 fn envelope() -> AudioModulator {
     AudioModulator::Ahdsr {
-        attack: 0.01,
-        hold: 0.0,
-        decay: 0.0,
+        attack_seconds: 0.01,
+        hold_seconds: 0.0,
+        decay_seconds: 0.0,
         sustain: 1.0,
-        release: 0.01,
+        release_seconds: 0.01,
         target: AudioModulationTarget::Volume,
         combination: AudioModulationCombination::Multiply,
     }
@@ -147,9 +148,9 @@ fn modulator_release_uses_current_level_and_restart_reopens_only_its_envelope() 
 #[test]
 fn modulator_restart_clears_sidechain_history() {
     let definition = AudioModulator::Sidechain {
-        key_bus: acacia_audio_core::AudioBusId(0),
-        attack: 0.0,
-        release: 1.0,
+        key_bus: acacia_audio_core::AudioBusId::MASTER,
+        attack_seconds: 0.0,
+        release_seconds: 1.0,
         floor_db: -60.0,
         ceiling_db: 0.0,
         min: 0.0,

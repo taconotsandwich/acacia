@@ -7,6 +7,8 @@ use acacia_audio_core::channels::AudioAmbisonicFormat;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioClipData;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -159,7 +161,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
             .play(
                 &source,
                 &AudioPlayOptions {
-                    spatializer: Some("builtin".into()),
+                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("builtin")),
                     ..options()
                 }
             )
@@ -334,7 +336,7 @@ fn raw_ambisonic_commands_validate_source_and_output_width_without_realtime_drop
     for (channels, layout) in [(3, AudioSpeakerLayout::stereo()), (4, AudioSpeakerLayout::mono())] {
         let (_, mut mixer, _) = engine(8);
         let command = AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: vec![0.25; usize::from(channels) * 128].into(),
             clip_sample_rate: 48_000,

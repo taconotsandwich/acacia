@@ -13,7 +13,7 @@ internal static class ManagedRecordingMemory
             AudioMemoryUsage buffers = memory.Usage(AudioMemoryCategory.Recording);
             AudioMemoryUsage samples = memory.Usage(AudioMemoryCategory.Samples);
             AudioRecording? recording = null;
-            AssetHandle<AudioClipAsset>? clip = null;
+            RuntimeAudioClip? clip = null;
             AudioRecording Create() => voice
                 ? background.StartRecording(options)
                 : AudioMixer.StartRecording(AudioBusId.Master, options);

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
@@ -89,7 +90,7 @@ fn nested_parameter_inheritance_drives_audio_and_restores_child_base() {
     level(&h.render(16), 0.25);
     h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
     h.tick();
-    h.render(1);
+    h.render(240);
     h.tick();
     assert!(h.events.instance(child).is_none());
     h.events.start(root, Quantization::Immediate).unwrap();
@@ -235,7 +236,7 @@ fn nested_parameter_inheritance_rejects_incompatible_children_atomically() {
         h.events.release(root).unwrap();
         assert!(h.events.inherit_parameters(root).is_err());
         assert!(h.events.set_inherit_parameters(root, false).is_err());
-        assert!(h.events.inherit_parameters(AudioEventId(u32::MAX)).is_err());
+        assert!(h.events.inherit_parameters(AudioEventId::from_raw(u32::MAX)).is_err());
     }
 }
 

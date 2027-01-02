@@ -1,7 +1,8 @@
 //! The modulator panel: what moves an event's sound on its own, from an LFO, an
 //! envelope, a random source or the level of another bus.
 
-use acacia_audio::{AudioBusId, AudioEventDefinition, AudioModulationTarget, AudioModulator, AudioSendTap};
+use acacia_audio::engine::RawId as _;
+use acacia_audio::{AudioBusId, AudioEventDefinition, AudioModulationTarget, AudioModulator};
 use acacia_audio_session_editor::document::project_buses;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use acacia_ui_api::UIEvent;
@@ -51,7 +52,7 @@ document_check!(EVENT_DATA_TYPE, check_modulators);
 /// silence, and a target with nothing to bind to keeps running unbound. A send or
 /// effect may still be added while the event plays, so these are warnings.
 pub(super) fn modulator_problems(event: &AudioEventDefinition, buses: &[AudioBusEntry]) -> Vec<Diagnostic> {
-    let declared = |bus: AudioBusId| bus == MASTER_ID || buses.iter().any(|known| known.id == bus.0);
+    let declared = |bus: AudioBusId| bus == MASTER_ID || buses.iter().any(|known| known.id == bus.raw());
     let mut problems = Vec::new();
     for (index, modulator) in event.modulators.iter().enumerate() {
         if let AudioModulator::Sidechain { key_bus, .. } = *modulator
@@ -61,7 +62,7 @@ pub(super) fn modulator_problems(event: &AudioEventDefinition, buses: &[AudioBus
                 Some(&format!("modulators[{index}].key_bus")),
                 format!(
                     "Key bus {} is not declared in {MIXER_SETTINGS_PATH}, so this modulator hears silence.",
-                    key_bus.0
+                    key_bus.raw()
                 ),
             ));
         }
@@ -72,27 +73,24 @@ pub(super) fn modulator_problems(event: &AudioEventDefinition, buses: &[AudioBus
                     Some(&field),
                     format!(
                         "Send bus {} is not declared in {MIXER_SETTINGS_PATH}, so this modulator scales nothing.",
-                        bus.0
+                        bus.raw()
                     ),
                 ));
             }
-            AudioModulationTarget::SendLevel { bus, pre_fader } => {
-                if !event
-                    .sends
-                    .iter()
-                    .any(|send| send.bus == bus && (send.tap == AudioSendTap::PreFader) == pre_fader)
-                {
+            AudioModulationTarget::SendLevel { bus, tap } => {
+                if !event.sends.iter().any(|send| send.bus == bus && send.tap == tap) {
                     problems.push(Diagnostic::warning(
                         Some(&field),
                         format!(
                             "This event has no {} send to {}, so this modulator scales nothing until one is added.",
-                            name_of(&TAPS, pre_fader),
+                            name_of(&TAPS, tap),
                             bus_text(bus, buses)
                         ),
                     ));
                 }
             }
-            AudioModulationTarget::EffectParameter { slot, effect: kind, .. } => {
+            AudioModulationTarget::EffectParameter { slot, parameter, .. } => {
+                let kind = parameter.kind();
                 let holds = event
                     .effects
                     .get(slot)

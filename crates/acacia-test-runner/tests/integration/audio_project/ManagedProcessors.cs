@@ -52,7 +52,7 @@ internal static class ManagedProcessors
         bool registered = true;
         AudioSourceGraph? program = null;
         AudioVoice? voice = null;
-        using var clip = AudioClipAsset.Buffered(new float[] { 0.125f, -0.25f }, channels: 2);
+        using var clip = RuntimeAudioClip.Buffered(new float[] { 0.125f, -0.25f }, channels: 2);
         source.Pause();
         try {
             byte[] payload = [2];
@@ -61,9 +61,9 @@ internal static class ManagedProcessors
                 .Node(2, AudioSourceGraphNode.Effect(new AudioEffectPreset(name) {
                     Parameters = [new(3, new AudioEffectParameterValue.Data(payload))],
                 }, 2))
-                .Node(3, AudioSourceGraphNode.Constant(new AudioGraphValue(0.5f)))
-                .Node(4, AudioSourceGraphNode.Constant(new AudioGraphValue(3)))
-                .Node(5, AudioSourceGraphNode.Constant(new AudioGraphValue(true)))
+                .Node(3, AudioSourceGraphNode.Constant(new AudioGraphValue.Float(0.5f)))
+                .Node(4, AudioSourceGraphNode.Constant(new AudioGraphValue.Integer(3)))
+                .Node(5, AudioSourceGraphNode.Constant(new AudioGraphValue.Boolean(true)))
                 .Connect(new(1, "audio"), new(2, "audio"))
                 .Connect(new(3, "out"), new(2, "param_0"))
                 .Connect(new(4, "out"), new(2, "param_1"))
@@ -144,17 +144,17 @@ internal static class ManagedProcessors
             Expect.Equal(0ul, bus.Value.LatencyFrames);
             Expect.Equal(0ul, voice.Value.LatencyFrames);
             bool wrongType = false;
-            try { bus.Value.SetIntegerParameter(0, 2); }
+            try { bus.Value.SetIntegerParameter(bus.Value.Parameters[0], 2); }
             catch (InvalidOperationException) { wrongType = true; }
             Expect.IsTrue(wrongType);
             RenderSignal(0.375f, -0.75f);
-            bus.Value.SetBooleanParameter(2, false);
+            bus.Value.SetBooleanParameter(bus.Value.Parameters[2], false);
             RenderSignal(0, 0);
             AudioEffect busEffect = bus.Value;
             busEffect.Bypass = true;
             RenderSignal(0.125f, -0.25f);
             busEffect.Bypass = false;
-            bus.Value.SetBooleanParameter(2, true);
+            bus.Value.SetBooleanParameter(bus.Value.Parameters[2], true);
             RenderSignal(0.375f, -0.75f);
             if (cycle == 0) {
                 await Snapshot(test, snapshot, bus.Value);
@@ -193,7 +193,7 @@ internal static class ManagedProcessors
         var (processor, root) = ProcessorFactory.Register(name, counts, true);
         AudioVoice? voice = null;
         bool registered = true;
-        using var clip = AudioClipAsset.Buffered(new float[] { 0.25f, 0.25f }, channels: 1);
+        using var clip = RuntimeAudioClip.Buffered(new float[] { 0.25f, 0.25f }, channels: 1);
         source.Pause();
         try {
             Collect();
@@ -230,7 +230,7 @@ internal static class ManagedProcessors
 
     private static async Task Snapshot(TestContext test, AudioSnapshotAsset snapshot, AudioEffect effect)
     {
-        Expect.Equal(0, effect.Slot);
+        Expect.Equal(0u, effect.RequireHandle().Slot);
         AudioMixer.ActivateSnapshot(snapshot, AudioFade.Immediate);
         try {
             // The continuation pump precedes LateUpdate's snapshot evaluation.
@@ -238,7 +238,7 @@ internal static class ManagedProcessors
             await test.Wait.Frames(2);
             Expect.IsTrue(AudioMixer.IsSnapshotActive(snapshot.Name));
             RenderSignal(0.1875f, -0.375f);
-            effect.SetParameter(0, 0.125f);
+            effect.SetParameter(effect.Parameters[0], 0.125f);
             RenderSignal(0.1875f, -0.375f);
             effect.Bypass = true;
             RenderSignal(0.125f, -0.25f);
@@ -250,24 +250,24 @@ internal static class ManagedProcessors
             await test.Wait.Frames(2);
         }
         Expect.IsFalse(AudioMixer.IsSnapshotActive(snapshot.Name));
-        Expect.Equal(0.125f, effect.GetParameter(0));
+        Expect.Equal(0.125f, effect.GetParameter(effect.Parameters[0]));
         RenderSignal(0.09375f, -0.1875f);
-        effect.SetParameter(0, 0.5f);
+        effect.SetParameter(effect.Parameters[0], 0.5f);
         RenderSignal(0.375f, -0.75f);
     }
 
     private static void Configure(AudioEffect effect, float gain, int steps, byte factor)
     {
         byte[] data = [factor];
-        effect.SetParameter(0, gain);
-        effect.SetIntegerParameter(1, steps);
-        effect.SetBooleanParameter(2, true);
-        effect.SetDataParameter(3, data);
+        effect.SetParameter(effect.Parameters[0], gain);
+        effect.SetIntegerParameter(effect.Parameters[1], steps);
+        effect.SetBooleanParameter(effect.Parameters[2], true);
+        effect.SetDataParameter(effect.Parameters[3], data);
         data[0] = 0;
-        Expect.Equal(gain, effect.GetParameter(0));
-        Expect.Equal(steps, effect.GetIntegerParameter(1));
-        Expect.IsTrue(effect.GetBooleanParameter(2));
-        Expect.SequenceEqual(new byte[] { factor }, effect.GetDataParameter(3));
+        Expect.Equal(gain, effect.GetParameter(effect.Parameters[0]));
+        Expect.Equal(steps, effect.GetIntegerParameter(effect.Parameters[1]));
+        Expect.IsTrue(effect.GetBooleanParameter(effect.Parameters[2]));
+        Expect.SequenceEqual(new byte[] { factor }, effect.GetDataParameter(effect.Parameters[3]));
     }
 
     private static void Pressure(TestContext test)

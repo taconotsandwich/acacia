@@ -6,6 +6,7 @@ use acacia_audio_clock::clock::automation::control::AudioAutomationValidationInt
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
 use acacia_audio_core::{AudioError, AudioMemory};
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use std::ops::RangeInclusive;
@@ -60,11 +61,11 @@ impl<H: ControlHost> AutomationHost for AudioMixer<H> {
 
     fn automation_track(&self, target: AudioAutomationTarget) -> Result<&AutomationTrack, AudioError> {
         match target {
-            AudioAutomationTarget::EffectParameter { effect, index } => {
+            AudioAutomationTarget::EffectParameter { effect, parameter } => {
                 self.validate_effect_handle(effect)?;
                 let control = self.effect(effect).expect("validated effect");
-                control.automation_bounds(index)?;
-                Ok(&control.automation[index])
+                control.automation_bounds(parameter)?;
+                Ok(&control.automation[parameter.index()])
             }
             AudioAutomationTarget::BusGain(bus) => Ok(&self
                 .bus(bus)
@@ -102,11 +103,11 @@ impl<H: ControlHost> AutomationHost for AudioMixer<H> {
     ) -> Result<(), AudioError> {
         handle.target().validate(&curve)?;
         self.automation_track(handle.target())?;
-        if let AudioAutomationTarget::EffectParameter { effect, index } = handle.target() {
+        if let AudioAutomationTarget::EffectParameter { effect, parameter } = handle.target() {
             let (min, max) = self
                 .effect(effect)
                 .expect("validated effect")
-                .automation_bounds(index)?;
+                .automation_bounds(parameter)?;
             curve.validate_range(min, max)?;
         }
         self.sender.send(AudioCommand::SetAutomation {
@@ -119,13 +120,13 @@ impl<H: ControlHost> AutomationHost for AudioMixer<H> {
             curve,
         };
         match handle.target() {
-            AudioAutomationTarget::EffectParameter { effect, index } => {
+            AudioAutomationTarget::EffectParameter { effect, parameter } => {
                 let (bus, slot) = self.validate_effect_handle(effect).expect("validated effect");
                 let bus = self.bus_index(bus).expect("validated bus");
                 self.buses[bus].effects[slot]
                     .as_mut()
                     .expect("validated effect")
-                    .automation[index] = track;
+                    .automation[parameter.index()] = track;
             }
             AudioAutomationTarget::BusGain(bus) => {
                 self.buses

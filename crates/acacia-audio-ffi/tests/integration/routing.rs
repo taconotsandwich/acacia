@@ -1,4 +1,6 @@
 use acacia_audio::{Audio, AudioBusConfig, AudioCommand, AudioMixer, AudioMixerSettings, engine::AudioState};
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::ffi_types::{FfiAudioPreset, FfiAudioSidechain, FfiAudioVoiceSend};
 use acacia_audio_ffi::*;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -40,7 +42,7 @@ fn voice_send_ffi_reads_preset_sends_and_rejects_invalid_queries() {
         .unwrap();
     rx.recv().unwrap();
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.0);
+        assert_eq!(acacia_audio_voice_get_send(voice.raw(), 701, 0), 0.0);
         let sends = [
             FfiAudioVoiceSend {
                 bus: 701,
@@ -62,12 +64,12 @@ fn voice_send_ffi_reads_preset_sends_and_rejects_invalid_queries() {
             modulator_count: 0,
         };
         // SAFETY: `sends` is valid for `send_count` elements.
-        let status = unsafe { acacia_audio_voice_apply_preset(voice.0, Some(&preset)) };
+        let status = unsafe { acacia_audio_voice_apply_preset(voice.raw(), Some(&preset)) };
         assert_eq!(status, StatusCode::Ok);
         rx.recv().unwrap();
-        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.25);
-        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 1), 0.5);
-        assert!(acacia_audio_voice_get_send(voice.0, 701, 2).is_nan());
+        assert_eq!(acacia_audio_voice_get_send(voice.raw(), 701, 0), 0.25);
+        assert_eq!(acacia_audio_voice_get_send(voice.raw(), 701, 1), 0.5);
+        assert!(acacia_audio_voice_get_send(voice.raw(), 701, 2).is_nan());
         assert!(acacia_audio_voice_get_send(u32::MAX, 701, 0).is_nan());
     })
     .expect("no world is bound");
@@ -131,7 +133,7 @@ fn sidechain_converts_seconds_and_preserves_control_on_rejected_changes() {
         else {
             panic!("sidechain command")
         };
-        assert_eq!((bus.0, duck.key_bus.0), (701, 42));
+        assert_eq!((bus.raw(), duck.key_bus.raw()), (701, 42));
         assert_eq!((duck.attack_ms, duck.release_ms), (10.0, 100.0));
         assert_eq!(acacia_audio_bus_set_send(701, 42, 0.5, 0), StatusCode::InvalidArgument);
         settings.ratio = 0.5;

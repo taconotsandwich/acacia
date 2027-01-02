@@ -1,5 +1,6 @@
 use crate::ffi_types::FfiAudioPlacement;
 use crate::value;
+use acacia_audio_core::engine::RawId as _;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_mixer::state::options::AudioPlacement;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -154,7 +155,7 @@ pub extern "C" fn acacia_audio_voice_set_placement(voice_id: u32, placement: In<
         };
         match resolve(placement) {
             Ok(placement) => super::voice::with_audio_state_mut(|state| {
-                state.set_placement(acacia_audio_core::AudioVoiceId(voice_id), placement)
+                state.set_placement(acacia_audio_core::AudioVoiceId::from_raw(voice_id), placement)
             }),
             Err(status) => status,
         }

@@ -33,10 +33,10 @@ public sealed class AudioRecordingTests
     public void InvalidBudgetsFailBeforeNativeCalls()
     {
         Assert.Equal(2_880_000u, new AudioRecordingOptions().MaxFrames);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = 0 })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = uint.MaxValue })
         );
         Assert.Throws<ArgumentException>(() => new AudioRecording(0));

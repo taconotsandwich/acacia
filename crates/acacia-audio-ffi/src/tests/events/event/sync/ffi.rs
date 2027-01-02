@@ -34,7 +34,7 @@ fn owner_scope_crosses_the_c_abi() {
         spatializer: None,
         name: "owner".into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 8,
         stealing: StealingMode::Oldest,
         instrument: Instrument::Single { clip: "tone".into() },
@@ -65,7 +65,7 @@ fn owner_scope_crosses_the_c_abi() {
         assert_ne!(acacia_audio_sync_register_owner(Out::from(&mut other)), StatusCode::Ok);
         assert_eq!(other, 0);
         assert!(acacia_audio_sync_owner_live(owner));
-        assert_eq!(acacia_audio_sync_set_event_owner(event.0, owner), StatusCode::Ok);
+        assert_eq!(acacia_audio_sync_set_event_owner(event.raw(), owner), StatusCode::Ok);
 
         // SAFETY: `name` holds 4 readable bytes.
         unsafe {

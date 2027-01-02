@@ -1,8 +1,9 @@
 use super::*;
 use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDisposition, AudioRecordedRenderBlock};
 use acacia_audio_clock::AudioFade;
-use acacia_audio_clock::FadeShape;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip, clip::AudioWaveform};
+use acacia_audio_effects::CurveShape;
 use acacia_core::engine::ToScript;
 
 use crate::{
@@ -228,7 +229,7 @@ fn command_capture_replay_preserves_buffered_samples_controls_and_callback_bound
             0.65,
             AudioFade {
                 seconds: 0.002,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         )
         .unwrap();
@@ -467,7 +468,7 @@ fn command_capture_replay_validates_imported_boundaries_and_resource_shapes() {
     assert!(AudioCommandReplay::new(altered, &acacia_audio_core::AudioMemory::default()).is_err());
     let mut altered = log.clone();
     altered.commands[0].command = RecordedAudioCommand::MoveEffect {
-        target: AudioEffectTargetKind::Bus(AudioBusId(0)),
+        target: AudioEffectTargetKind::Bus(AudioBusId::MASTER),
         slot: usize::MAX,
         position: 0,
     };
@@ -489,7 +490,7 @@ fn command_capture_replay_does_not_repair_a_start_rejected_by_the_original_mixer
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(0),
+            voice_id: AudioVoiceId::from_raw(0),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![0.25; 16 * 64].into(),
             clip_sample_rate: 48000,

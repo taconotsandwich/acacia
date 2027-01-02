@@ -1,6 +1,7 @@
 //! Where each edit goes, what each place holds, and how a change stands: what
 //! the file and a report of the game decide, with no socket between them.
 
+use acacia_audio::engine::AudioEffectInternal as _;
 use std::sync::Arc;
 
 use acacia_audio::{
@@ -193,14 +194,10 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
     let event = audio.events.create(Arc::new(definition)).unwrap();
     let mix = audio.snapshot();
     let music = bus(&mix, "Music");
-    let on_voice = AudioEffect {
-        target_kind: AudioEffectTargetKind::Voice(AudioVoiceId(1)),
-        slot: 0,
-        generation: 1,
-    };
+    let on_voice = AudioEffect::from_parts(AudioEffectTargetKind::Voice(AudioVoiceId::from_raw(1)), 0, 1);
     let edits = [
         AudioLiveEdit::VoiceVolume {
-            voice: AudioVoiceId(1),
+            voice: AudioVoiceId::from_raw(1),
             volume: 0.5,
             fade: AudioFade::IMMEDIATE,
         },
@@ -214,7 +211,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
             muted: true,
         },
         AudioLiveEdit::BusVolume {
-            bus: AudioBusId(4_000),
+            bus: AudioBusId::from_raw(4_000),
             volume: 0.5,
             fade: AudioFade::IMMEDIATE,
         },

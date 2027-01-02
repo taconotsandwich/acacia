@@ -6,6 +6,7 @@
 //! while decoding.
 
 use acacia_api_desc as desc;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
@@ -99,7 +100,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
         if let Some(sound_id) = value.sound_id {
             table.insert("Sound".to_string(), Value::String(sound_id.to_string()));
         }
-        table.insert("Bus".to_string(), Value::Integer(value.bus.0 as i64));
+        table.insert("Bus".to_string(), Value::Integer(value.bus.raw() as i64));
         table.insert("Volume".to_string(), acacia_binary::f32_to_value(value.volume));
         table.insert(
             "PlaybackRate".to_string(),
@@ -157,7 +158,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             sound_id,
             sound,
             instances: Vec::new(),
-            bus: AudioBusId(u32_field(component, table, "Bus", 0)?),
+            bus: AudioBusId::from_raw(u32_field(component, table, "Bus", 0)?),
             volume: f32_field(component, table, "Volume", 1.0)?,
             playback_rate: f32_field(component, table, "PlaybackRate", 1.0)?,
             time_stretch: time_stretch_field(component, table)?,
@@ -167,8 +168,8 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             attenuation_model: attenuation_model_field(component, table)?,
             cone: if bool_field(component, table, "ConeEnabled", false)? {
                 Some(acacia_audio_spatial::spatial::cone::AudioCone {
-                    inner_angle: f32_field(component, table, "ConeInnerAngle", 360.0)?,
-                    outer_angle: f32_field(component, table, "ConeOuterAngle", 360.0)?,
+                    inner_angle: f32_field(component, table, "ConeInnerAngle", std::f32::consts::TAU)?,
+                    outer_angle: f32_field(component, table, "ConeOuterAngle", std::f32::consts::TAU)?,
                     outer_gain: f32_field(component, table, "ConeOuterGain", 1.0)?,
                     ..Default::default()
                 })

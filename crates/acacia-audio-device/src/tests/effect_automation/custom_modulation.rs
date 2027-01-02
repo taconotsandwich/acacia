@@ -13,8 +13,9 @@ fn custom_bus() -> Harness {
     h.mixer.remove_effect(h.effect).unwrap();
     h.effect = h
         .mixer
-        .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(TypedEffect::new()))
+        .add_custom_effect(AudioBusId::MASTER, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();
+    h.kind = AudioEffectKind::Custom;
     h
 }
 
@@ -27,8 +28,7 @@ fn definition(index: usize) -> AudioModulator {
         max: 1.0,
         target: AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Custom,
-            parameter: index,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Custom, index),
             amount: 0.5,
         },
         combination: AudioModulationCombination::Add,
@@ -36,7 +36,7 @@ fn definition(index: usize) -> AudioModulator {
 }
 
 fn install(h: &mut Harness, definition: AudioModulator) -> Result<Option<AudioModulation>, AudioError> {
-    h.mixer.set_modulator(AudioBusId(0), 0, Some(definition))
+    h.mixer.set_modulator(AudioBusId::MASTER, 0, Some(definition))
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn custom_modulation_uses_dynamic_bounds_clock_curves_and_preserves_base_values(
         h.bypass(false);
         assert!((h.sample() - 0.075).abs() < 1e-6);
         assert_eq!(h.mixer.modulator(handle).unwrap(), definition(0));
-        h.mixer.set_modulator(AudioBusId(0), handle.slot(), None).unwrap();
+        h.mixer.set_modulator(AudioBusId::MASTER, handle.slot(), None).unwrap();
         assert!((h.sample() - 0.075).abs() < 1e-6);
     }
 }
@@ -87,8 +87,7 @@ fn custom_modulation_rejects_non_float_missing_and_uninstalled_parameters_atomic
     }
     let absent = definition(0).with_target(AudioModulationTarget::EffectParameter {
         slot: 7,
-        effect: AudioEffectKind::Custom,
-        parameter: 0,
+        parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Custom, 0),
         amount: 0.5,
     });
     assert!(install(&mut h, absent).is_err());
@@ -121,7 +120,7 @@ fn custom_modulation_clamps_to_processor_bounds_and_retires_with_its_effect() {
     h.mixer.remove_effect(h.effect).unwrap();
     h.effect = h
         .mixer
-        .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(TypedEffect::new()))
+        .add_custom_effect(AudioBusId::MASTER, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();
     assert!(h.mixer.modulator(handle).is_err());
     assert_eq!(h.sample(), 0.1);

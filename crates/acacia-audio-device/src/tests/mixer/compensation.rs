@@ -1,10 +1,11 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::channels::AudioSpeaker;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_core::Vector3;
 
@@ -150,7 +151,7 @@ impl Harness {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    bus: AudioBusId(bus),
+                    bus: AudioBusId::from_raw(bus),
                     looping,
                     ..Default::default()
                 },
@@ -187,7 +188,7 @@ fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
         })
         .unwrap();
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(AudioBusId(29));
+    buses[0] = Some(AudioBusId::from_raw(29));
     let prepared = PreparedAudioReverbZones::from_recorded(RecordedAudioReverbZones {
         buses,
         rooms_3d: vec![RecordedAudioRoomSend3D {
@@ -197,7 +198,7 @@ fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
                 radius: 10.0,
             },
             send: Some(RecordedAudioSendPayload {
-                bus: AudioBusId(29),
+                bus: AudioBusId::from_raw(29),
                 layers: ZoneLayerMask::ALL.value(),
                 listener_mask: 0xFF,
                 weight: 1.0,
@@ -226,7 +227,7 @@ fn compensation_aligns_voice_bus_and_send_paths_at_the_fixed_budget() {
     for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         let mut h = Harness::new();
         h.mixer.set_latency_compensation(8).unwrap();
-        h.mixer.add_effect(AudioBusId(0), &limiter(1.0)).unwrap();
+        h.mixer.add_effect(AudioBusId::MASTER, &limiter(1.0)).unwrap();
         let voice = h.play(&[0.1], 11, false);
         h.audio
             .apply_preset(
@@ -234,7 +235,7 @@ fn compensation_aligns_voice_bus_and_send_paths_at_the_fixed_budget() {
                 &acacia_audio_voice::voice::preset::AudioPreset {
                     effects: vec![limiter(2.0).into()],
                     sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
-                        bus: AudioBusId(29),
+                        bus: AudioBusId::from_raw(29),
                         level: 1.0,
                         tap,
                     }],
@@ -242,7 +243,9 @@ fn compensation_aligns_voice_bus_and_send_paths_at_the_fixed_budget() {
                 },
             )
             .unwrap();
-        h.mixer.set_send(AudioBusId(11), AudioBusId(29), 1.0, tap).unwrap();
+        h.mixer
+            .set_send(AudioBusId::from_raw(11), AudioBusId::from_raw(29), 1.0, tap)
+            .unwrap();
         h.play(&[0.1], 0, false);
         let output = h.render::<16>();
         assert_eq!(output[..8], [0.0; 8]);
@@ -290,7 +293,7 @@ fn compensation_tracks_physical_slots_when_retained_voice_indices_exceed_the_bud
                 .play(
                     &clip,
                     &AudioPlayOptions {
-                        priority: 255,
+                        priority: acacia_audio_core::AudioPriority::new(255),
                         looping: true,
                         ..Default::default()
                     },
@@ -302,7 +305,7 @@ fn compensation_tracks_physical_slots_when_retained_voice_indices_exceed_the_bud
     assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Virtualized);
     assert_eq!(h.mixer.latency_compensation().state, LatencyCompensationState::Active);
     for voice in high {
-        h.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
+        h.audio.stop_at(voice, 0.into(), AudioFade::IMMEDIATE).unwrap();
     }
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(h.render::<1>(), [0.25]);
@@ -419,7 +422,7 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
     let mut h = Harness::new();
     h.mixer.set_latency_compensation(8).unwrap();
     h.mixer
-        .set_bus_volume(AudioBusId(11), 0.0, AudioFade::IMMEDIATE)
+        .set_bus_volume(AudioBusId::from_raw(11), 0.0, AudioFade::IMMEDIATE)
         .unwrap();
     let voice = h.play(&[0.25; 16], 11, false);
     h.audio
@@ -427,7 +430,7 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
             voice,
             &acacia_audio_voice::voice::preset::AudioPreset {
                 sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
-                    bus: AudioBusId(29),
+                    bus: AudioBusId::from_raw(29),
                     level: 1.0,
                     tap: AudioSendTap::PostFader,
                 }],
@@ -438,8 +441,8 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
                     min: 0.0,
                     max: 1.0,
                     target: AudioModulationTarget::SendLevel {
-                        bus: AudioBusId(29),
-                        pre_fader: false,
+                        bus: AudioBusId::from_raw(29),
+                        tap: AudioSendTap::PostFader,
                     },
                     combination: AudioModulationCombination::Multiply,
                 })],
@@ -491,7 +494,7 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
                 .play(
                     &clip,
                     &AudioPlayOptions {
-                        spatializer: Some(spatializer.into()),
+                        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(spatializer)),
                         placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
                         ..Default::default()
                     },
@@ -552,8 +555,8 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    bus: AudioBusId(11),
-                    spatializer: Some(name.into()),
+                    bus: AudioBusId::from_raw(11),
+                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(name)),
                     placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
                     ..Default::default()
                 },

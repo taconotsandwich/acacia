@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::AudioClipInternal;
 use crate::memory::AudioMemoryInternal;
 use crate::memory::{AudioMemory, AudioMemoryCategory};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
@@ -105,10 +106,10 @@ fn clip_metadata_copy_on_write_retains_each_live_version_without_duplicate_sampl
     first.metadata = Arc::new(metadata());
     memory.admit([&first]).unwrap();
     let old = first.metadata.clone();
-    let changed = first
-        .clone()
+    let changed: crate::AudioClip = first
         .with_speaker_layout(crate::AudioSpeakerLayout::discrete(2).unwrap())
-        .unwrap();
+        .unwrap()
+        .into();
     assert!(!Arc::ptr_eq(&first.metadata, &changed.metadata));
     let new = changed.metadata.clone();
     memory.admit([&changed]).unwrap();

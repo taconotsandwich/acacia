@@ -24,11 +24,11 @@ struct Measurements {
 impl Measurements {
     fn read(mixer: &AudioMixer) -> Self {
         Self {
-            envelope: mixer.envelope(AudioBusId(0)),
-            loudness: mixer.loudness(AudioBusId(0)),
-            histogram: mixer.loudness_histogram(AudioBusId(0)),
-            spectrum: mixer.spectrum(AudioBusId(0)),
-            constant_q: mixer.constant_q(AudioBusId(0)),
+            envelope: mixer.envelope(AudioBusId::MASTER),
+            loudness: mixer.loudness(AudioBusId::MASTER),
+            histogram: mixer.loudness_histogram(AudioBusId::MASTER),
+            spectrum: mixer.spectrum(AudioBusId::MASTER),
+            constant_q: mixer.constant_q(AudioBusId::MASTER),
         }
     }
 
@@ -60,7 +60,7 @@ fn install(run: &Run) -> AudioMixer {
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     mixer
         .start_envelope(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &AudioEnvelopeOptions {
                 hop_size: 17,
                 mode: AudioEnvelopeMode::Rms,
@@ -68,10 +68,10 @@ fn install(run: &Run) -> AudioMixer {
             },
         )
         .unwrap();
-    mixer.start_loudness(AudioBusId(0)).unwrap();
+    mixer.start_loudness(AudioBusId::MASTER).unwrap();
     mixer
         .start_spectrum(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &AudioSpectrumOptions {
                 window_size: 128,
                 hop_size: 31,
@@ -82,7 +82,7 @@ fn install(run: &Run) -> AudioMixer {
         .unwrap();
     mixer
         .start_constant_q(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &AudioConstantQOptions {
                 min_hz: 800.0,
                 bands: 5,
@@ -116,8 +116,8 @@ fn command_capture_checkpoint_restores_analyzer_publications_histories_and_pendi
         if round == 1 {
             run.audio.set_paused(true).unwrap();
             run.render(7);
-            mixer.reset_envelope(AudioBusId(0)).unwrap();
-            mixer.reset_loudness(AudioBusId(0)).unwrap();
+            mixer.reset_envelope(AudioBusId::MASTER).unwrap();
+            mixer.reset_loudness(AudioBusId::MASTER).unwrap();
         }
         let before = Measurements::read(&mixer);
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -125,8 +125,8 @@ fn command_capture_checkpoint_restores_analyzer_publications_histories_and_pendi
         run.render(41);
         run.audio.set_paused(false).unwrap();
         run.render(7193);
-        mixer.reset_envelope(AudioBusId(0)).unwrap();
-        mixer.reset_loudness(AudioBusId(0)).unwrap();
+        mixer.reset_envelope(AudioBusId::MASTER).unwrap();
+        mixer.reset_loudness(AudioBusId::MASTER).unwrap();
         run.render(17);
         run.render(24073);
         let after = Measurements::read(&mixer);
@@ -207,7 +207,7 @@ fn command_capture_checkpoint_accounts_for_analyzer_history_before_writing() {
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 0,
             analyzer: Some(Box::new(analyzer)),
         })

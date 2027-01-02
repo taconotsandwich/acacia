@@ -10,9 +10,13 @@ use acacia_audio_event_model::StealingMode;
 use std::sync::Arc;
 
 impl AudioEvents {
-    /// Owner zero represents unowned playback. Ownership can be set before
-    /// starting or after stopping, and is inherited by referenced events.
-    pub fn set_concurrency_owner(&mut self, id: AudioEventId, owner: u64) -> Result<(), AudioError> {
+    /// `None` is unowned playback. Ownership can be set before starting or after stopping,
+    /// and is inherited by referenced events.
+    pub fn set_concurrency_owner(
+        &mut self,
+        id: AudioEventId,
+        owner: Option<acacia_audio_core::AudioOwnerId>,
+    ) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
         if !matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Err(invalid("cannot change concurrency owner while playing"));
@@ -149,7 +153,7 @@ fn member(instance: &EventInstance, listeners: &acacia_audio_spatial::spatial::l
     Member {
         ducking: [None; 8],
         source: MemberSource::Event(Arc::clone(&instance.definition)),
-        priority: instance.definition.priority,
+        priority: instance.definition.priority.value(),
         protected: false,
         monitor: None,
         position,

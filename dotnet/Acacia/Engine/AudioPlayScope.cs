@@ -21,7 +21,8 @@ internal sealed class AudioPlayScope : IDisposable
     private AudioConcurrencyPins? _concurrency;
     private AudioMixMatrixPins? _mixMatrix;
     private AudioAmbisonicPins? _ambisonic;
-    private AudioSchedule? _schedule;
+    private AudioScheduledTime? _at;
+    private MusicalTime? _schedule;
     internal FfiAudioPlayOptions Value { get; private set; }
     internal IntPtr SpatializerName { get; private set; }
     internal uint SpatializerLength { get; private set; }
@@ -44,22 +45,15 @@ internal sealed class AudioPlayScope : IDisposable
                 "channel layout",
                 "ambisonic playback owns channel decoding and cannot use a point spatializer or a custom mix matrix"
             );
-            float[]? positions = options.MarkerPositions?.ToArray();
-            AudioAttenuationPoint[]? curve = options.Attenuation?.Curve?.ToArray();
+            float[] positions = [.. options.MarkerPositions];
             AudioScheduledTime? at = options.StartAt;
             if (options.Quantize is { } grid && grid != Quantization.Immediate)
             {
-                _schedule = AudioClock.ScheduleQuantized(grid);
-                at = _schedule.Time;
+                at = AudioClock.ScheduleQuantized(grid);
+                _schedule = ((AudioScheduledTime.Musical)at).Time;
             }
-            Value = FfiAudioPlayOptions.From(
-                options with
-                {
-                    StartAt = at,
-                    Quantize = null,
-                    Attenuation = options.Attenuation is { } falloff ? falloff with { Curve = curve } : null,
-                }
-            );
+            _at = at;
+            Value = FfiAudioPlayOptions.From(options with { StartAt = at, Quantize = null });
             if (options.Spatializer is { } renderer)
             {
                 byte[] name = Encoding.UTF8.GetBytes(renderer.Name);
@@ -67,23 +61,20 @@ internal sealed class AudioPlayScope : IDisposable
                 SpatializerName = _spatializer.AddrOfPinnedObject();
                 SpatializerLength = (uint)name.Length;
             }
-            if (positions is { Length: > 0 })
+            if (positions.Length > 0)
             {
                 _markers = PinnedHandle.Alloc(positions, GCHandleType.Pinned);
                 MarkerPositions = _markers.AddrOfPinnedObject();
                 MarkerCount = (uint)positions.Length;
             }
-            if (curve is { Length: > 0 })
+            if (options.Attenuation?.CopyCurve() is { Length: > 0 } points)
             {
-                FfiAudioAttenuationPoint[] points = curve
-                    .Select(point => new FfiAudioAttenuationPoint { Distance = point.Distance, Gain = point.Gain })
-                    .ToArray();
                 _attenuation = PinnedHandle.Alloc(points, GCHandleType.Pinned);
                 AttenuationCurve = _attenuation.AddrOfPinnedObject();
                 AttenuationCurveCount = (uint)points.Length;
             }
             _preset = new AudioPresetScope(options.Preset);
-            _concurrency = new AudioConcurrencyPins(options.Concurrency);
+            _concurrency = new AudioConcurrencyPins(options.Concurrency == default ? null : options.Concurrency);
             _mixMatrix = new AudioMixMatrixPins(options.MixMatrix);
             _ambisonic = new AudioAmbisonicPins(options.Ambisonic);
             TransformFrameCache.CommitPendingWrites();
@@ -118,8 +109,9 @@ internal sealed class AudioPlayScope : IDisposable
         MarkerCount = 0;
         AttenuationCurve = IntPtr.Zero;
         AttenuationCurveCount = 0;
-        AudioSchedule? retained = _schedule;
+        GC.KeepAlive(_at);
+        _at = null;
+        _schedule?.Dispose();
         _schedule = null;
-        retained?.Dispose();
     }
 }

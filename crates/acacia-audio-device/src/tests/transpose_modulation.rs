@@ -211,7 +211,7 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
         .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     let queued = f.commands.len();
-    for voice in [oscillator, AudioVoiceId(u32::MAX)] {
+    for voice in [oscillator, AudioVoiceId::from_raw(u32::MAX)] {
         assert!(f.audio.apply_preset(voice, &preset).is_err());
         assert_eq!(f.commands.len(), queued);
     }

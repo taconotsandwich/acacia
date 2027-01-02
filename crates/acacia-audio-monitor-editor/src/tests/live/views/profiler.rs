@@ -1,6 +1,8 @@
 //! The profiler against what a real game reports over a real socket, against
 //! figures set by hand, and against the most a game can run.
 
+use acacia_audio::engine::AudioEffectInternal as _;
+use acacia_audio::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::time::{Duration, Instant};
 
@@ -34,7 +36,7 @@ fn snapshot_with_voice(voice: u32) -> AudioInspection {
     game.tone(1000.0, 0.5);
     game.frame();
     let mut snapshot = AudioInspection::capture(&game.state, &game.mixer, None, None);
-    snapshot.voices[0].id = AudioVoiceId(voice);
+    snapshot.voices[0].id = AudioVoiceId::from_raw(voice);
     snapshot
 }
 
@@ -47,7 +49,7 @@ fn what_it_shows_is_what_the_game_reported() {
     }
     let bus = game
         .mixer
-        .add_effect(AudioBusId(0), &AudioEffectConfig::Gain { gain_db: -6.0 })
+        .add_effect(AudioBusId::MASTER, &AudioEffectConfig::Gain { gain_db: -6.0 })
         .unwrap();
     let mut view = ProfilerView::default();
     game.drive(&mut client, "a look at the busy game", |client| {
@@ -81,7 +83,10 @@ fn what_it_shows_is_what_the_game_reported() {
     for voice in &snapshot.voices {
         let row = format!(
             "Voice {} on Master: {:?}, {:.2} s, volume {:.2}",
-            voice.id.0, voice.status.state, voice.position_seconds, voice.volume,
+            voice.id.raw(),
+            voice.status.state,
+            voice.position_seconds,
+            voice.volume,
         );
         assert!(text.voices.contains(&row), "{row} in {}", text.voices);
     }
@@ -98,7 +103,7 @@ fn what_it_shows_is_what_the_game_reported() {
         master.cost.inclusive.max_micros,
     );
     assert!(text.buses.contains(&row), "{row} in {}", text.buses);
-    assert_eq!(bus.slot, master.effects[0].handle.slot);
+    assert_eq!(bus.slot(), master.effects[0].handle.slot());
     let row = format!(
         "Master {:?}: {} us ({}), at most {} us, latency 0 frames",
         master.effects[0].kind,
@@ -146,7 +151,7 @@ fn figures_set_by_hand_read_as_set() {
         measurements: 10,
     };
     snapshot.banks = vec![AudioBankInfo {
-        id: AudioBank(1),
+        id: AudioBank::from_raw(1),
         name: "Forest".to_owned(),
         pinned: true,
         asset_count: 12,
@@ -155,7 +160,7 @@ fn figures_set_by_hand_read_as_set() {
     }];
     snapshot.events = Some(AudioEventsInspection {
         instances: vec![AudioEventInspection {
-            id: AudioEventId(9),
+            id: AudioEventId::from_raw(9),
             name: "Footstep".to_owned(),
             asset_reference: None,
             parent: None,
@@ -166,7 +171,7 @@ fn figures_set_by_hand_read_as_set() {
             paused: false,
             released: false,
             timeline_position: 1.5,
-            voices: vec![AudioVoiceId(7)],
+            voices: vec![AudioVoiceId::from_raw(7)],
             retiring_voices: Vec::new(),
             parameters: Vec::new(),
             builtins: Vec::new(),
@@ -343,7 +348,7 @@ fn a_list_shows_its_most_and_says_how_many_it_left_out() {
     snapshot.voices = (0..1000)
         .map(|id| {
             let mut row = voice.clone();
-            row.id = AudioVoiceId(id);
+            row.id = AudioVoiceId::from_raw(id);
             row
         })
         .collect();
@@ -365,7 +370,7 @@ fn the_costliest_voices_come_first() {
     game.frame();
     let look = AudioInspection::capture(&game.state, &game.mixer, None, None);
     let mut costly = look.voices[0].clone();
-    costly.id = AudioVoiceId(2);
+    costly.id = AudioVoiceId::from_raw(2);
     costly.effects[0].cost.avg_micros = 300;
     snapshot.voices.push(costly);
     let (view, _, now) = watching(snapshot);

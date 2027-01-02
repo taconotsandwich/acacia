@@ -39,7 +39,7 @@ fn command_capture_checkpoint_preserves_stream_lookahead_flushes_underruns_and_e
             run.render(19);
             run.audio
                 .try_send(AudioCommand::SetVoicePlaybackRate {
-                    voice_id: AudioVoiceId(41),
+                    voice_id: AudioVoiceId::from_raw(41),
                     playback_rate: 1.319,
                 })
                 .unwrap();
@@ -98,7 +98,7 @@ fn command_capture_checkpoint_preserves_unprimed_scheduled_and_paused_streams() 
         run.render(37);
         run.audio
             .try_send(AudioCommand::PauseVoice {
-                voice_id: AudioVoiceId(41),
+                voice_id: AudioVoiceId::from_raw(41),
             })
             .unwrap();
         run.render(19);
@@ -109,7 +109,7 @@ fn command_capture_checkpoint_preserves_unprimed_scheduled_and_paused_streams() 
         producer.prime();
         run.audio
             .try_send(AudioCommand::ResumeVoice {
-                voice_id: AudioVoiceId(41),
+                voice_id: AudioVoiceId::from_raw(41),
             })
             .unwrap();
         run.render(217);
@@ -129,7 +129,7 @@ fn command_capture_checkpoint_preserves_release_streams_before_key_off() {
     tail.finish();
     run.audio
         .try_send(AudioCommand::PlayStream {
-            voice_id: AudioVoiceId(41),
+            voice_id: AudioVoiceId::from_raw(41),
             stream,
             release: Some(release),
             start: VoiceStart {
@@ -145,7 +145,7 @@ fn command_capture_checkpoint_preserves_release_streams_before_key_off() {
     run.render(71);
     run.audio
         .try_send(AudioCommand::KeyOffVoice {
-            voice_id: AudioVoiceId(41),
+            voice_id: AudioVoiceId::from_raw(41),
         })
         .unwrap();
     run.render(1307);
@@ -311,7 +311,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
         tail.finish();
         run.audio
             .try_send(AudioCommand::PlayStream {
-                voice_id: AudioVoiceId(41),
+                voice_id: AudioVoiceId::from_raw(41),
                 stream,
                 release: Some(release),
                 start: VoiceStart {
@@ -338,7 +338,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
         if release_at_boundary {
             run.audio
                 .try_send(AudioCommand::KeyOffVoice {
-                    voice_id: AudioVoiceId(41),
+                    voice_id: AudioVoiceId::from_raw(41),
                 })
                 .unwrap();
             run.render(2017);
@@ -349,7 +349,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
         if !release_at_boundary {
             run.audio
                 .try_send(AudioCommand::KeyOffVoice {
-                    voice_id: AudioVoiceId(41),
+                    voice_id: AudioVoiceId::from_raw(41),
                 })
                 .unwrap();
         }

@@ -3,6 +3,7 @@ use crate::events::event::acacia_audio_event_get_inherit_parameters;
 use crate::events::event::acacia_audio_event_set_inherit_parameters;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
@@ -81,19 +82,19 @@ fn nested_parameter_inheritance_ffi_validates_flags_and_applies_live_changes() {
         AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
     ));
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_event_get_inherit_parameters(root.0), 1);
+        assert_eq!(acacia_audio_event_get_inherit_parameters(root.raw()), 1);
         assert_eq!(
-            acacia_audio_event_set_inherit_parameters(root.0, 2),
+            acacia_audio_event_set_inherit_parameters(root.raw(), 2),
             StatusCode::InvalidArgument
         );
-        assert_eq!(acacia_audio_event_get_inherit_parameters(root.0), 1);
-        assert_eq!(acacia_audio_event_get_inherit_parameters(child.0), u8::MAX);
+        assert_eq!(acacia_audio_event_get_inherit_parameters(root.raw()), 1);
+        assert_eq!(acacia_audio_event_get_inherit_parameters(child.raw()), u8::MAX);
         assert_eq!(
-            acacia_audio_event_set_inherit_parameters(child.0, 1),
+            acacia_audio_event_set_inherit_parameters(child.raw(), 1),
             StatusCode::InvalidArgument
         );
-        assert_eq!(acacia_audio_event_set_inherit_parameters(root.0, 0), StatusCode::Ok);
-        assert_eq!(acacia_audio_event_get_inherit_parameters(root.0), 0);
+        assert_eq!(acacia_audio_event_set_inherit_parameters(root.raw(), 0), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_get_inherit_parameters(root.raw()), 0);
     })
     .expect("no world is bound");
     h.events = world.remove_resource::<AudioEvents>().unwrap();

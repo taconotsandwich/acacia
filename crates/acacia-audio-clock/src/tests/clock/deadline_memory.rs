@@ -42,7 +42,7 @@ fn replay_deadline_owners_retain_exact_storage_and_release_after_registry_drop()
         arc_storage_bytes::<Deadline>() as u64
     );
     drop(held);
-    assert_eq!(retained.dsp_sample(), 500);
+    assert_eq!(retained.deadline_sample(), 500);
     drop(retained);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -84,14 +84,14 @@ fn replay_deadline_refuses_before_allocation_and_failed_updates_roll_back() {
     ));
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert_eq!(schedule.points.len(), 1);
-    assert_eq!(held.dsp_sample(), 500);
+    assert_eq!(held.deadline_sample(), 500);
     memory.set_limit(None, u64::MAX).unwrap();
     let update = schedule.update(updates()).unwrap();
     let second = schedule.time(time(record(2))).unwrap();
     let third = schedule.time(time(record(3))).unwrap();
     let operations = measure_memory_operations(|| update.apply());
     assert_eq!(operations, MemoryOperations::default());
-    assert_eq!((second.dsp_sample(), third.dsp_sample()), (2_000, 3_000));
+    assert_eq!((second.deadline_sample(), third.deadline_sample()), (2_000, 3_000));
     drop((schedule, update, held, second, third));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -120,7 +120,7 @@ fn invalid_replayed_batch_preserves_existing_deadlines_and_admission() {
     );
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert_eq!(schedule.points.len(), 1);
-    assert_eq!(held.dsp_sample(), 500);
+    assert_eq!(held.deadline_sample(), 500);
     let updates = schedule
         .update(vec![
             RecordedDeadlineUpdate {
@@ -134,6 +134,6 @@ fn invalid_replayed_batch_preserves_existing_deadlines_and_admission() {
         ])
         .unwrap();
     updates.apply();
-    assert_eq!(held.dsp_sample(), 3_000);
+    assert_eq!(held.deadline_sample(), 3_000);
     assert_eq!(schedule.points.len(), 1);
 }

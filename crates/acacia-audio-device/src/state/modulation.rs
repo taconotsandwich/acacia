@@ -1,4 +1,5 @@
 use super::AudioState;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
@@ -27,7 +28,7 @@ impl AudioState {
     pub fn modulator_handle(&self, voice: AudioVoiceId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         Ok(self.modulator_voice(voice)?.modulators[slot]
-            .map(|value| value.handle(AudioModulatorOwner::Voice, voice.0, slot)))
+            .map(|value| value.handle(AudioModulatorOwner::Voice, voice.raw(), slot)))
     }
 
     /// Read the accepted definition, rejecting replaced or retired handles.

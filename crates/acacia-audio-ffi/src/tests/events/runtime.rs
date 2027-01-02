@@ -1,4 +1,5 @@
 use acacia_audio_clock::{AudioFade, BeatClock};
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event::AudioEvents;
@@ -135,7 +136,7 @@ fn definition(instrument: Instrument) -> AudioEventDefinition {
         spatializer: None,
         name: "test".into(),
         bus: "Master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument,

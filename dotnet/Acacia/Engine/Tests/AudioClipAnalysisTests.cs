@@ -10,11 +10,11 @@ public class AudioClipAnalysisTests
     public void SelectedRange_ExcludesSurroundingAudioAndRetainsSourceClock()
     {
         using var memory = AudioMemory.Create();
-        using var clip = AudioClipAsset.Buffered([1f, 0.25f, -0.5f, 0.75f, 1f], 48_000, 1);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        using var clip = RuntimeAudioClip.Buffered([1f, 0.25f, -0.5f, 0.75f, 1f], 48_000, 1);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioClipAnalysis(clip.Asset, memory, new AudioClipAnalysisOptions { StartFrame = 3, EndFrame = 2 })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioClipAnalysis(clip.Asset, memory, new AudioClipAnalysisOptions { StartFrame = 1, EndFrame = 6 })
         );
         using var analysis = new AudioClipAnalysis(
@@ -46,7 +46,7 @@ public class AudioClipAnalysisTests
     public async Task IndependentJob_OwnsClipAndRunsEveryAnalyzerOnWorker()
     {
         using var analysisMemory = AudioMemory.Create();
-        var handle = AudioClipAsset.Generated(AudioWaveform.Sine, 1500, 0.04);
+        var handle = RuntimeAudioClip.Generated(AudioWaveform.Sine, 1500, 0.04);
         using var analysis = new AudioClipAnalysis(
             handle.Asset,
             analysisMemory,
@@ -72,8 +72,8 @@ public class AudioClipAnalysisTests
         handle.Dispose();
         Assert.Equal(AudioClipAnalysisState.Ready, analysis.Progress.State);
         Assert.Null(analysis.Loudness);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => analysis.Step(0));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => analysis.Step(65537));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => analysis.Step(0));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => analysis.Step(65537));
         Assert.Equal(0ul, analysis.Progress.ProcessedFrames);
         var progress = await Task.Run(() =>
         {
@@ -137,8 +137,8 @@ public class AudioClipAnalysisTests
             Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.Peak)).ToInt32()
         );
         Assert.Throws<ArgumentNullException>(() => new AudioClipAnalysis(null!, analysisMemory));
-        using var clip = AudioClipAsset.Generated(AudioWaveform.Sine, 440, 0.01);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        using var clip = RuntimeAudioClip.Generated(AudioWaveform.Sine, 440, 0.01);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioClipAnalysis(
                 clip.Asset,
                 analysisMemory,
@@ -152,7 +152,7 @@ public class AudioClipAnalysisTests
                 new AudioClipAnalysisOptions { Spectrum = new AudioSpectrumOptions { WindowSize = -1 } }
             )
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioClipAnalysis(
                 clip.Asset,
                 analysisMemory,
@@ -176,9 +176,9 @@ public class AudioClipAnalysisTests
     public async Task BudgetRejectsAdmissionBeforePublishingAndTheJobRetainsItsBudget()
     {
         using var memory = AudioMemory.Create();
-        using var clip = AudioClipAsset.Buffered([0.25f, -0.25f], 48_000, 1);
+        using var clip = RuntimeAudioClip.Buffered([0.25f, -0.25f], 48_000, 1);
         memory.SetLimit(0, AudioMemoryCategory.Analysis);
-        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => new AudioClipAnalysis(clip.Asset, memory));
+        AudioExceptionTests.Refused<AudioError.MemoryBudget>(() => new AudioClipAnalysis(clip.Asset, memory));
         Assert.Equal(0UL, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Analysis);
         using var analysis = await Task.Run(() => new AudioClipAnalysis(clip.Asset, memory));

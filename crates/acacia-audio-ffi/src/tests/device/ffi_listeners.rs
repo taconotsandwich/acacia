@@ -1,5 +1,6 @@
 use super::*;
 use crate::conversions::IntoFfi;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::Audio;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::spatial::listeners::AudioListenerSelection;
@@ -130,25 +131,28 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
     let (mut mask, mut blend) = (0, 0);
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_audio_voice_get_listeners(voice.0, Out::from(&mut mask), Out::from(&mut blend)),
+            acacia_audio_voice_get_listeners(voice.raw(), Out::from(&mut mask), Out::from(&mut blend)),
             StatusCode::Ok
         );
         assert_eq!((mask, blend), (0x80, 1));
-        assert_eq!(acacia_audio_voice_set_listeners(voice.0, 0, 0), StatusCode::PoolFull);
+        assert_eq!(
+            acacia_audio_voice_set_listeners(voice.raw(), 0, 0),
+            StatusCode::PoolFull
+        );
         rx.recv().unwrap();
         assert_eq!(
-            acacia_audio_voice_set_listeners(voice.0, 1, 2),
+            acacia_audio_voice_set_listeners(voice.raw(), 1, 2),
             StatusCode::InvalidArgument
         );
         assert!(rx.is_empty());
-        assert_eq!(acacia_audio_voice_set_listeners(voice.0, 0, 0), StatusCode::Ok);
+        assert_eq!(acacia_audio_voice_set_listeners(voice.raw(), 0, 0), StatusCode::Ok);
         assert_eq!(
-            acacia_audio_voice_get_listeners(voice.0, Out::from(&mut mask), Out::from(&mut blend)),
+            acacia_audio_voice_get_listeners(voice.raw(), Out::from(&mut mask), Out::from(&mut blend)),
             StatusCode::Ok
         );
         assert_eq!((mask, blend), (0, 0));
         assert_eq!(
-            acacia_audio_voice_get_listeners(voice.0, Out::null(), Out::from(&mut blend)),
+            acacia_audio_voice_get_listeners(voice.raw(), Out::null(), Out::from(&mut blend)),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "mask: null pointer");
@@ -158,9 +162,9 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
                 .stop(voice, acacia_audio_clock::AudioFade::IMMEDIATE)
                 .unwrap();
         });
-        assert_ne!(acacia_audio_voice_set_listeners(voice.0, 1, 0), StatusCode::Ok);
+        assert_ne!(acacia_audio_voice_set_listeners(voice.raw(), 1, 0), StatusCode::Ok);
         assert_ne!(
-            acacia_audio_voice_get_listeners(voice.0, Out::from(&mut mask), Out::from(&mut blend)),
+            acacia_audio_voice_get_listeners(voice.raw(), Out::from(&mut mask), Out::from(&mut blend)),
             StatusCode::Ok
         );
     })
@@ -189,12 +193,12 @@ fn a_zone_filter_reads_back_and_a_refused_one_changes_nothing() {
     let mut world = World::new();
     world.insert_resource(AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default()).into_audio());
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_set_listener_zone_filter(3, 2, 0b101), StatusCode::Ok);
-        assert_eq!(acacia_audio_set_listener_zone_filter(4, 3, 0b010), StatusCode::Ok);
-        assert_ne!(acacia_audio_set_listener_zone_filter(3, 4, 1), StatusCode::Ok);
-        assert_ne!(acacia_audio_set_listener_zone_filter(8, 2, 1), StatusCode::Ok);
-        assert_eq!(read(3), (StatusCode::Ok, 2, 0b101));
-        assert_eq!(read(4), (StatusCode::Ok, 3, 0b010));
+        assert_eq!(acacia_audio_set_listener_zone_filter(3, 0, 0b101), StatusCode::Ok);
+        assert_eq!(acacia_audio_set_listener_zone_filter(4, 1, 0b010), StatusCode::Ok);
+        assert_ne!(acacia_audio_set_listener_zone_filter(3, 2, 1), StatusCode::Ok);
+        assert_ne!(acacia_audio_set_listener_zone_filter(8, 0, 1), StatusCode::Ok);
+        assert_eq!(read(3), (StatusCode::Ok, 0, 0b101));
+        assert_eq!(read(4), (StatusCode::Ok, 1, 0b010));
         assert_ne!(read(8).0, StatusCode::Ok);
         let mut dimension = 9;
         assert_eq!(

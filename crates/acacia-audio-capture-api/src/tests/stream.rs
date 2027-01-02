@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory, MAX_AUDIO_CHANNELS};
 
@@ -181,7 +182,7 @@ fn recorded_stream_formats_validate_their_ranges() {
 #[test]
 fn replacements_validate_both_streams_and_the_offset() {
     let replacement = RecordedStreamReplacement {
-        voice_id: AudioVoiceId(4),
+        voice_id: AudioVoiceId::from_raw(4),
         stream: stream(2),
         release: Some(stream(1)),
         start_frame: 0,

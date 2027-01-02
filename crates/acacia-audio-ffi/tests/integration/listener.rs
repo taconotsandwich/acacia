@@ -63,8 +63,8 @@ fn deferred_listener_indices_and_weights_are_isolated_by_component_and_validated
         );
         assert_eq!(acacia_audio_listener3d_get_volume(ffi), 0.5);
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<AudioListener3D>(entity).unwrap().index, 0);
-            assert_eq!(world.get_component::<AudioListener2D>(entity).unwrap().weight, 1.0);
+            assert_eq!(world.get_component::<AudioListener3D>(entity).unwrap().index(), 0);
+            assert_eq!(world.get_component::<AudioListener2D>(entity).unwrap().weight(), 1.0);
         });
 
         end_script_overlay();
@@ -73,15 +73,15 @@ fn deferred_listener_indices_and_weights_are_isolated_by_component_and_validated
 
         scope.with_mut(|world| {
             let a = world.get_component::<AudioListener3D>(entity).unwrap();
-            assert_eq!((a.index, a.weight, a.volume), (7, 3.0, 0.5));
+            assert_eq!((a.index(), a.weight(), a.volume()), (7, 3.0, 0.5));
             let b = world.get_component::<AudioListener2D>(entity).unwrap();
-            assert_eq!((b.index, b.weight, b.volume), (2, 0.0, 1.0));
+            assert_eq!((b.index(), b.weight(), b.volume()), (2, 0.0, 1.0));
         });
         assert_eq!(acacia_audio_listener3d_set_index(ffi, 4), StatusCode::Ok);
         assert_eq!(acacia_audio_listener2d_set_weight(ffi, 2.0), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<AudioListener3D>(entity).unwrap().index, 4);
-            assert_eq!(world.get_component::<AudioListener2D>(entity).unwrap().weight, 2.0);
+            assert_eq!(world.get_component::<AudioListener3D>(entity).unwrap().index(), 4);
+            assert_eq!(world.get_component::<AudioListener2D>(entity).unwrap().weight(), 2.0);
             world.despawn(entity);
         });
         assert_eq!(acacia_audio_listener3d_get_index(ffi), -1);
@@ -102,13 +102,7 @@ fn listener_get_volume_returns_value() {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         with_world_mut(|w| {
             let e = acacia_core::Entity::from(entity);
-            w.add_component(
-                e,
-                AudioListener3D {
-                    volume: 0.6,
-                    ..Default::default()
-                },
-            );
+            w.add_component(e, AudioListener3D::default().with_volume(0.6).unwrap());
         });
 
         assert!((acacia_audio_listener3d_get_volume(entity) - 0.6).abs() < f32::EPSILON);
@@ -152,15 +146,7 @@ fn deferred_listener_volume_reads_through_and_flushes() {
     enter_world(&mut world, |scope| {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        scope.with_mut(|world| {
-            world.add_component(
-                e,
-                AudioListener3D {
-                    volume: 0.25,
-                    ..Default::default()
-                },
-            )
-        });
+        scope.with_mut(|world| world.add_component(e, AudioListener3D::default().with_volume(0.25).unwrap()));
 
         enter_deferred();
         begin_script_overlay();
@@ -168,7 +154,7 @@ fn deferred_listener_volume_reads_through_and_flushes() {
         assert_eq!(acacia_audio_listener3d_set_volume(entity, 0.75), StatusCode::Ok);
         assert!((acacia_audio_listener3d_get_volume(entity) - 0.75).abs() < f32::EPSILON);
         scope.with_mut(|world| {
-            assert!((world.get_component::<AudioListener3D>(e).unwrap().volume - 0.25).abs() < f32::EPSILON);
+            assert!((world.get_component::<AudioListener3D>(e).unwrap().volume() - 0.25).abs() < f32::EPSILON);
         });
 
         end_script_overlay();
@@ -176,7 +162,7 @@ fn deferred_listener_volume_reads_through_and_flushes() {
         scope.with_mut(flush_core_commands);
 
         scope.with_mut(|world| {
-            assert!((world.get_component::<AudioListener3D>(e).unwrap().volume - 0.75).abs() < f32::EPSILON);
+            assert!((world.get_component::<AudioListener3D>(e).unwrap().volume() - 0.75).abs() < f32::EPSILON);
         });
 
         reset_dispatch_state();
@@ -202,8 +188,8 @@ fn listener_volume_accepts_zero_and_refuses_negative_or_non_finite_values() {
             }
         }
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<AudioListener3D>(entity).unwrap().volume, 0.0);
-            assert_eq!(world.get_component::<AudioListener2D>(entity).unwrap().volume, 0.0);
+            assert_eq!(world.get_component::<AudioListener3D>(entity).unwrap().volume(), 0.0);
+            assert_eq!(world.get_component::<AudioListener2D>(entity).unwrap().volume(), 0.0);
         });
     })
     .expect("no world is bound");
@@ -264,7 +250,7 @@ fn listener2d_and_listener3d_zone_layers_round_trip_and_respect_deferred_overlay
                 world
                     .get_component::<AudioListener3D>(entity)
                     .unwrap()
-                    .zone_layers
+                    .zone_layers()
                     .value(),
                 u32::MAX
             );
@@ -272,7 +258,7 @@ fn listener2d_and_listener3d_zone_layers_round_trip_and_respect_deferred_overlay
                 world
                     .get_component::<AudioListener2D>(entity)
                     .unwrap()
-                    .zone_layers
+                    .zone_layers()
                     .value(),
                 u32::MAX
             );
@@ -286,7 +272,7 @@ fn listener2d_and_listener3d_zone_layers_round_trip_and_respect_deferred_overlay
                 world
                     .get_component::<AudioListener3D>(entity)
                     .unwrap()
-                    .zone_layers
+                    .zone_layers()
                     .value(),
                 0b1010
             );
@@ -294,7 +280,7 @@ fn listener2d_and_listener3d_zone_layers_round_trip_and_respect_deferred_overlay
                 world
                     .get_component::<AudioListener2D>(entity)
                     .unwrap()
-                    .zone_layers
+                    .zone_layers()
                     .value(),
                 0b0101
             );

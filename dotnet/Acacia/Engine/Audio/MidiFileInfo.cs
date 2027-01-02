@@ -8,5 +8,5 @@ public readonly record struct MidiFileInfo(
 )
 {
     internal static MidiFileInfo FromNative(FfiMidiFileInfo value) =>
-        new((MidiFileFormat)value.Format, new(value.Division), value.Tracks, value.Sequences);
+        new((MidiFileFormat)value.Format, MidiFileDivision.FromNative(value.Division), value.Tracks, value.Sequences);
 }

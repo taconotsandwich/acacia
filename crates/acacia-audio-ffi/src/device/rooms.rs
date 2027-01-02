@@ -1,4 +1,5 @@
 use crate::value::status_from_audio_error;
+use acacia_audio_core::AudioError;
 use acacia_audio_spatial::{AudioPortal, AudioRoom};
 use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
@@ -183,23 +184,27 @@ fn get_opt_string<T: acacia_ecs::Component>(
     })
 }
 
-fn set_value<T: acacia_ecs::Component, V: Clone + Send + Sync + 'static>(
+fn set_value<T: acacia_ecs::Component + Clone, V: Clone + Send + Sync + 'static>(
     entity: FfiEntity,
     comp_name: &'static str,
     key: &'static str,
     value: V,
-    apply: impl Fn(&mut T, V) + Send + Sync + 'static,
+    apply: impl Fn(&mut T, V) -> Result<(), AudioError> + Send + Sync + 'static,
 ) -> StatusCode {
     let e = Entity::from(entity);
     let status = if script_commands::is_deferred() {
         with_world(|world| {
-            if let Err(status) = require_component::<T>(world, e, comp_name) {
-                return status;
+            let mut checked = match require_component::<T>(world, e, comp_name) {
+                Ok(comp) => comp.clone(),
+                Err(status) => return status,
+            };
+            if let Err(error) = apply(&mut checked, value.clone()) {
+                return status_from_audio_error(error);
             }
             script_commands::overlay_record_value(e, key, value.clone());
             script_commands::push_world_command(move |world| {
                 if let Some(mut comp) = world.get_component_mut::<T>(e) {
-                    apply(&mut comp, value);
+                    let _checked = apply(&mut comp, value);
                 }
             });
             StatusCode::Ok
@@ -211,8 +216,7 @@ fn set_value<T: acacia_ecs::Component, V: Clone + Send + Sync + 'static>(
                 return StatusCode::EntityDead;
             }
             if let Some(mut comp) = world.get_component_mut::<T>(e) {
-                apply(&mut comp, value);
-                StatusCode::Ok
+                apply(&mut comp, value).map_or_else(status_from_audio_error, |()| StatusCode::Ok)
             } else {
                 set_last_error(&format!("entity does not have {comp_name} component"));
                 StatusCode::ComponentNotFound
@@ -268,7 +272,7 @@ pub extern "C" fn acacia_audio_room_get_name(
             entity,
             "AudioRoom",
             RoomField::Name.key(),
-            |r| &r.name,
+            |r| r.name(),
             out_buf,
             capacity,
             out_len,
@@ -284,7 +288,7 @@ pub extern "C" fn acacia_audio_room_set_name(entity: FfiEntity, ptr: *const u8, 
             Ok(text) => text,
             Err(status) => return status,
         };
-        set_value::<AudioRoom, _>(entity, "AudioRoom", RoomField::Name.key(), text, |r, v| r.name = v)
+        set_value::<AudioRoom, _>(entity, "AudioRoom", RoomField::Name.key(), text, |r, v| r.set_name(v))
     })
 }
 
@@ -302,7 +306,7 @@ pub extern "C" fn acacia_audio_room_get_room_tone(
             entity,
             "AudioRoom",
             RoomField::RoomTone.key(),
-            |r| r.room_tone.as_deref(),
+            |r| r.room_tone(),
             out_has,
             OutString {
                 buf: out_buf,
@@ -322,7 +326,7 @@ pub extern "C" fn acacia_audio_room_set_room_tone(entity: FfiEntity, has: u8, pt
             Err(status) => return status,
         };
         set_value::<AudioRoom, _>(entity, "AudioRoom", RoomField::RoomTone.key(), text, |r, v| {
-            r.room_tone = v;
+            r.set_room_tone(v)
         })
     })
 }
@@ -335,7 +339,7 @@ pub extern "C" fn acacia_audio_room_get_room_tone_volume(entity: FfiEntity, out_
             entity,
             "AudioRoom",
             RoomField::RoomToneVolume.key(),
-            |r| r.room_tone_volume,
+            |r| r.room_tone_volume(),
             out_volume,
         )
     })
@@ -345,12 +349,8 @@ pub extern "C" fn acacia_audio_room_get_room_tone_volume(entity: FfiEntity, out_
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_room_set_room_tone_volume(entity: FfiEntity, volume: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !volume.is_finite() || volume < 0.0 {
-            set_last_error("room_tone_volume must be finite and non-negative");
-            return StatusCode::InvalidArgument;
-        }
         set_value::<AudioRoom, _>(entity, "AudioRoom", RoomField::RoomToneVolume.key(), volume, |r, v| {
-            r.room_tone_volume = v
+            r.set_room_tone_volume(v)
         })
     })
 }
@@ -369,7 +369,7 @@ pub extern "C" fn acacia_audio_room_get_wall_material(
             entity,
             "AudioRoom",
             RoomField::WallMaterial.key(),
-            |r| r.wall_material.as_deref(),
+            |r| r.wall_material(),
             out_has,
             OutString {
                 buf: out_buf,
@@ -394,7 +394,7 @@ pub extern "C" fn acacia_audio_room_set_wall_material(
             Err(status) => return status,
         };
         set_value::<AudioRoom, _>(entity, "AudioRoom", RoomField::WallMaterial.key(), text, |r, v| {
-            r.wall_material = v;
+            r.set_wall_material(v)
         })
     })
 }
@@ -410,23 +410,27 @@ pub extern "C" fn acacia_audio_room_validate(entity: FfiEntity) -> StatusCode {
                 Err(status) => return status,
             };
             let mut room = comp.clone();
-            if script_commands::is_deferred() {
-                if let Some(v) = script_commands::overlay_get_value::<String>(e, RoomField::Name.key()) {
-                    room.name = v;
+            let result = (|| {
+                if script_commands::is_deferred() {
+                    if let Some(v) = script_commands::overlay_get_value::<String>(e, RoomField::Name.key()) {
+                        room.set_name(v)?;
+                    }
+                    if let Some(v) = script_commands::overlay_get_value::<Option<String>>(e, RoomField::RoomTone.key())
+                    {
+                        room.set_room_tone(v)?;
+                    }
+                    if let Some(v) = script_commands::overlay_get_value::<f32>(e, RoomField::RoomToneVolume.key()) {
+                        room.set_room_tone_volume(v)?;
+                    }
+                    if let Some(v) =
+                        script_commands::overlay_get_value::<Option<String>>(e, RoomField::WallMaterial.key())
+                    {
+                        room.set_wall_material(v)?;
+                    }
                 }
-                if let Some(v) = script_commands::overlay_get_value::<Option<String>>(e, RoomField::RoomTone.key()) {
-                    room.room_tone = v;
-                }
-                if let Some(v) = script_commands::overlay_get_value::<f32>(e, RoomField::RoomToneVolume.key()) {
-                    room.room_tone_volume = v;
-                }
-                if let Some(v) = script_commands::overlay_get_value::<Option<String>>(e, RoomField::WallMaterial.key())
-                {
-                    room.wall_material = v;
-                }
-            }
-            room.validate()
-                .map_or_else(status_from_audio_error, |()| StatusCode::Ok)
+                room.validate()
+            })();
+            result.map_or_else(status_from_audio_error, |()| StatusCode::Ok)
         })
         .unwrap_or_else(|| {
             set_last_error("no world pointer set");
@@ -448,7 +452,7 @@ pub extern "C" fn acacia_audio_portal_get_name(
             entity,
             "AudioPortal",
             PortalField::Name.key(),
-            |p| &p.name,
+            |p| p.name(),
             out_buf,
             capacity,
             out_len,
@@ -464,7 +468,9 @@ pub extern "C" fn acacia_audio_portal_set_name(entity: FfiEntity, ptr: *const u8
             Ok(text) => text,
             Err(status) => return status,
         };
-        set_value::<AudioPortal, _>(entity, "AudioPortal", PortalField::Name.key(), text, |p, v| p.name = v)
+        set_value::<AudioPortal, _>(entity, "AudioPortal", PortalField::Name.key(), text, |p, v| {
+            p.set_name(v)
+        })
     })
 }
 
@@ -482,7 +488,7 @@ pub extern "C" fn acacia_audio_portal_get_front_room(
             entity,
             "AudioPortal",
             PortalField::FrontRoom.key(),
-            |p| p.front_room.as_deref(),
+            |p| p.front_room(),
             out_has,
             OutString {
                 buf: out_buf,
@@ -507,7 +513,7 @@ pub extern "C" fn acacia_audio_portal_set_front_room(
             Err(status) => return status,
         };
         set_value::<AudioPortal, _>(entity, "AudioPortal", PortalField::FrontRoom.key(), text, |p, v| {
-            p.front_room = v;
+            p.set_front_room(v)
         })
     })
 }
@@ -526,7 +532,7 @@ pub extern "C" fn acacia_audio_portal_get_back_room(
             entity,
             "AudioPortal",
             PortalField::BackRoom.key(),
-            |p| p.back_room.as_deref(),
+            |p| p.back_room(),
             out_has,
             OutString {
                 buf: out_buf,
@@ -551,7 +557,7 @@ pub extern "C" fn acacia_audio_portal_set_back_room(
             Err(status) => return status,
         };
         set_value::<AudioPortal, _>(entity, "AudioPortal", PortalField::BackRoom.key(), text, |p, v| {
-            p.back_room = v;
+            p.set_back_room(v)
         })
     })
 }
@@ -564,7 +570,7 @@ pub extern "C" fn acacia_audio_portal_get_openness(entity: FfiEntity, out_openne
             entity,
             "AudioPortal",
             PortalField::Openness.key(),
-            |p| p.openness,
+            |p| p.openness(),
             out_openness,
         )
     })
@@ -574,12 +580,8 @@ pub extern "C" fn acacia_audio_portal_get_openness(entity: FfiEntity, out_openne
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_portal_set_openness(entity: FfiEntity, openness: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !openness.is_finite() || !(0.0..=1.0).contains(&openness) {
-            set_last_error("openness must be finite and in 0..=1");
-            return StatusCode::InvalidArgument;
-        }
         set_value::<AudioPortal, _>(entity, "AudioPortal", PortalField::Openness.key(), openness, |p, v| {
-            p.openness = v
+            p.set_openness(v)
         })
     })
 }
@@ -595,23 +597,28 @@ pub extern "C" fn acacia_audio_portal_validate(entity: FfiEntity) -> StatusCode 
                 Err(status) => return status,
             };
             let mut portal = comp.clone();
-            if script_commands::is_deferred() {
-                if let Some(v) = script_commands::overlay_get_value::<String>(e, PortalField::Name.key()) {
-                    portal.name = v;
+            let result = (|| {
+                if script_commands::is_deferred() {
+                    if let Some(v) = script_commands::overlay_get_value::<String>(e, PortalField::Name.key()) {
+                        portal.set_name(v)?;
+                    }
+                    if let Some(v) =
+                        script_commands::overlay_get_value::<Option<String>>(e, PortalField::FrontRoom.key())
+                    {
+                        portal.set_front_room(v)?;
+                    }
+                    if let Some(v) =
+                        script_commands::overlay_get_value::<Option<String>>(e, PortalField::BackRoom.key())
+                    {
+                        portal.set_back_room(v)?;
+                    }
+                    if let Some(v) = script_commands::overlay_get_value::<f32>(e, PortalField::Openness.key()) {
+                        portal.set_openness(v)?;
+                    }
                 }
-                if let Some(v) = script_commands::overlay_get_value::<Option<String>>(e, PortalField::FrontRoom.key()) {
-                    portal.front_room = v;
-                }
-                if let Some(v) = script_commands::overlay_get_value::<Option<String>>(e, PortalField::BackRoom.key()) {
-                    portal.back_room = v;
-                }
-                if let Some(v) = script_commands::overlay_get_value::<f32>(e, PortalField::Openness.key()) {
-                    portal.openness = v;
-                }
-            }
-            portal
-                .validate()
-                .map_or_else(status_from_audio_error, |()| StatusCode::Ok)
+                portal.validate()
+            })();
+            result.map_or_else(status_from_audio_error, |()| StatusCode::Ok)
         })
         .unwrap_or_else(|| {
             set_last_error("no world pointer set");

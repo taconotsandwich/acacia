@@ -134,7 +134,7 @@ pub struct VoicePortalRouteSnapshot {
     pub listener_room: Option<String>,
     pub portals: Vec<String>,
     pub openness: f32,
-    pub angle_degrees: f32,
+    pub angle: f32,
     pub transmission_gain: f32,
 }
 

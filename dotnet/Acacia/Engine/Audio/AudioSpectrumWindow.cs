@@ -6,11 +6,11 @@ namespace Acacia.Engine.Audio;
 /// </summary>
 public enum AudioSpectrumWindow : byte
 {
-    /// <summary>No taper: exact for tones centered on a bin, leaky otherwise.</summary>
-    Rectangular = 0,
-
     /// <summary>The usual choice for a live display.</summary>
-    Hann = 1,
+    Hann = 0,
+
+    /// <summary>No taper: exact for tones centered on a bin, leaky otherwise.</summary>
+    Rectangular = 1,
     Hamming = 2,
 
     /// <summary>Three-term Blackman window.</summary>

@@ -8817,7 +8817,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3), bus send (4), voice effect parameter (5), bus effect parameter (6) or voice transposition (7). Transposition overrides the base in -24..24 semitones for clips and PCM streams, retaining the processor analysis window and lookahead. Sends must exist; tap 0 is post-fader, 1 is pre-fader. Effect targets require the current generation, slot and float parameter index; latency-changing parameters are rejected. Replaces the prior target handle. Gain and sends multiply their base levels; pan, transposition and effect parameters override base or snapshot values. Modulators combine afterward in slot order. Endpoints are held. Cancellation reveals the latest underlying value.</summary>
+    /// <summary>Schedule voice gain (0), voice pan (1), bus gain (2), voice send (3), bus send (4), voice effect parameter (5), bus effect parameter (6) or voice transposition (7). Transposition overrides the base in -24..24 semitones for clips and PCM streams, retaining the processor analysis window and lookahead. Sends must exist; tap 0 is post-fader, 1 is pre-fader. Effect targets require the current generation, slot and a float parameter of their kind; latency-changing parameters are rejected. Replaces the prior target handle. Gain and sends multiply their base levels; pan, transposition and effect parameters override base or snapshot values. Modulators combine afterward in slot order. Endpoints are held. Cancellation reveals the latest underlying value.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_schedule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_automation_schedule_native(IntPtr target, IntPtr pointer, int count, IntPtr out_id);
@@ -11512,18 +11512,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_set_param")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_effect_set_param_native(FfiAudioEffectHandle effect, uint index, float value);
+    private static partial StatusCode acacia_audio_effect_set_param_native(FfiAudioEffectHandle effect, uint parameter, float value);
 
-    internal static StatusCode acacia_audio_effect_set_param(FfiAudioEffectHandle effect, uint index, float value)
+    internal static StatusCode acacia_audio_effect_set_param(FfiAudioEffectHandle effect, uint parameter, float value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_set_param_native(effect, index, value);
+            return acacia_audio_effect_set_param_native(effect, parameter, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_set_param_native(effect, index, value);
+            return acacia_audio_effect_set_param_native(effect, parameter, value);
         }
         finally
         {
@@ -11535,18 +11535,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_get_param")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_audio_effect_get_param_native(FfiAudioEffectHandle effect, uint index);
+    private static partial float acacia_audio_effect_get_param_native(FfiAudioEffectHandle effect, uint parameter);
 
-    internal static float acacia_audio_effect_get_param(FfiAudioEffectHandle effect, uint index)
+    internal static float acacia_audio_effect_get_param(FfiAudioEffectHandle effect, uint parameter)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_get_param_native(effect, index);
+            return acacia_audio_effect_get_param_native(effect, parameter);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_get_param_native(effect, index);
+            return acacia_audio_effect_get_param_native(effect, parameter);
         }
         finally
         {
@@ -12071,7 +12071,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Limit the zones a listener slot hears to one dimension, 2 or 3, and a layer mask.</summary>
+    /// <summary>Limit the zones a listener slot hears to one dimension, 0 for 3D or 1 for 2D, and a layer mask.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_listener_zone_filter")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_set_listener_zone_filter_native(uint index, byte dimension, uint layers);
@@ -13537,6 +13537,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Shape 255 takes the authored fade-in of the snapshot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_snapshot_activate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_snapshot_activate_native(IntPtr name, int len, uint fade_ms, byte shape);
@@ -13560,6 +13561,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Shape 255 takes the authored fade-out of the snapshot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_snapshot_deactivate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_snapshot_deactivate_native(IntPtr name, int len, uint fade_ms, byte shape);
@@ -13947,6 +13949,55 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>The numbers of the error acacia_audio_last_error names; choice is the memory category or the permission, 255 for none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_last_error_numbers")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_audio_last_error_numbers_native(IntPtr @out);
+
+    internal static void acacia_audio_last_error_numbers(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_audio_last_error_numbers_native(@out);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_audio_last_error_numbers_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_last_error_numbers", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>The text of the error acacia_audio_last_error names: part 0, and for a refused parameter its reason as part 1. Returns the byte count; an undersized buffer is left untouched.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_last_error_text")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_last_error_text_native(byte part, IntPtr @out, int capacity);
+
+    internal static int acacia_audio_last_error_text(byte part, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_last_error_text_native(part, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_last_error_text_native(part, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_last_error_text", __ffiStart);
         }
     }
 
@@ -16657,18 +16708,18 @@ internal static partial class NativeMethods
     /// <summary>Read the desired base parameter before modulation, or NaN on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_param")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_audio_event_get_effect_param_native(uint @event, uint slot, uint index);
+    private static partial float acacia_audio_event_get_effect_param_native(uint @event, uint slot, uint parameter);
 
-    internal static float acacia_audio_event_get_effect_param(uint @event, uint slot, uint index)
+    internal static float acacia_audio_event_get_effect_param(uint @event, uint slot, uint parameter)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_get_effect_param_native(@event, slot, index);
+            return acacia_audio_event_get_effect_param_native(@event, slot, parameter);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_get_effect_param_native(@event, slot, index);
+            return acacia_audio_event_get_effect_param_native(@event, slot, parameter);
         }
         finally
         {
@@ -16681,18 +16732,18 @@ internal static partial class NativeMethods
     /// <summary>Set a base parameter on current and future event voices. Clamps finite values to the parameter range; event updates retry under queue pressure. Edits survive stop/start.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_effect_param")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_set_effect_param_native(uint @event, uint slot, uint index, float value);
+    private static partial StatusCode acacia_audio_event_set_effect_param_native(uint @event, uint slot, uint parameter, float value);
 
-    internal static StatusCode acacia_audio_event_set_effect_param(uint @event, uint slot, uint index, float value)
+    internal static StatusCode acacia_audio_event_set_effect_param(uint @event, uint slot, uint parameter, float value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_set_effect_param_native(@event, slot, index, value);
+            return acacia_audio_event_set_effect_param_native(@event, slot, parameter, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_set_effect_param_native(@event, slot, index, value);
+            return acacia_audio_event_set_effect_param_native(@event, slot, parameter, value);
         }
         finally
         {
@@ -17413,18 +17464,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_get_param_info")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_effect_get_param_info_native(FfiAudioEffectHandle effect, uint index, IntPtr @out);
+    private static partial StatusCode acacia_audio_effect_get_param_info_native(FfiAudioEffectHandle effect, uint parameter, IntPtr @out);
 
-    internal static StatusCode acacia_audio_effect_get_param_info(FfiAudioEffectHandle effect, uint index, IntPtr @out)
+    internal static StatusCode acacia_audio_effect_get_param_info(FfiAudioEffectHandle effect, uint parameter, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_get_param_info_native(effect, index, @out);
+            return acacia_audio_effect_get_param_info_native(effect, parameter, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_get_param_info_native(effect, index, @out);
+            return acacia_audio_effect_get_param_info_native(effect, parameter, @out);
         }
         finally
         {
@@ -17436,18 +17487,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_get_param_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_effect_get_param_name_native(FfiAudioEffectHandle effect, uint index, IntPtr @out, int capacity);
+    private static partial int acacia_audio_effect_get_param_name_native(FfiAudioEffectHandle effect, uint parameter, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_effect_get_param_name(FfiAudioEffectHandle effect, uint index, IntPtr @out, int capacity)
+    internal static int acacia_audio_effect_get_param_name(FfiAudioEffectHandle effect, uint parameter, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_get_param_name_native(effect, index, @out, capacity);
+            return acacia_audio_effect_get_param_name_native(effect, parameter, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_get_param_name_native(effect, index, @out, capacity);
+            return acacia_audio_effect_get_param_name_native(effect, parameter, @out, capacity);
         }
         finally
         {
@@ -17459,18 +17510,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_set_param_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_effect_set_param_int_native(FfiAudioEffectHandle effect, uint index, int value);
+    private static partial StatusCode acacia_audio_effect_set_param_int_native(FfiAudioEffectHandle effect, uint parameter, int value);
 
-    internal static StatusCode acacia_audio_effect_set_param_int(FfiAudioEffectHandle effect, uint index, int value)
+    internal static StatusCode acacia_audio_effect_set_param_int(FfiAudioEffectHandle effect, uint parameter, int value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_set_param_int_native(effect, index, value);
+            return acacia_audio_effect_set_param_int_native(effect, parameter, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_set_param_int_native(effect, index, value);
+            return acacia_audio_effect_set_param_int_native(effect, parameter, value);
         }
         finally
         {
@@ -17482,18 +17533,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_get_param_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_effect_get_param_int_native(FfiAudioEffectHandle effect, uint index, IntPtr @out);
+    private static partial StatusCode acacia_audio_effect_get_param_int_native(FfiAudioEffectHandle effect, uint parameter, IntPtr @out);
 
-    internal static StatusCode acacia_audio_effect_get_param_int(FfiAudioEffectHandle effect, uint index, IntPtr @out)
+    internal static StatusCode acacia_audio_effect_get_param_int(FfiAudioEffectHandle effect, uint parameter, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_get_param_int_native(effect, index, @out);
+            return acacia_audio_effect_get_param_int_native(effect, parameter, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_get_param_int_native(effect, index, @out);
+            return acacia_audio_effect_get_param_int_native(effect, parameter, @out);
         }
         finally
         {
@@ -17505,18 +17556,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_set_param_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_effect_set_param_bool_native(FfiAudioEffectHandle effect, uint index, byte value);
+    private static partial StatusCode acacia_audio_effect_set_param_bool_native(FfiAudioEffectHandle effect, uint parameter, byte value);
 
-    internal static StatusCode acacia_audio_effect_set_param_bool(FfiAudioEffectHandle effect, uint index, byte value)
+    internal static StatusCode acacia_audio_effect_set_param_bool(FfiAudioEffectHandle effect, uint parameter, byte value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_set_param_bool_native(effect, index, value);
+            return acacia_audio_effect_set_param_bool_native(effect, parameter, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_set_param_bool_native(effect, index, value);
+            return acacia_audio_effect_set_param_bool_native(effect, parameter, value);
         }
         finally
         {
@@ -17528,18 +17579,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_get_param_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_effect_get_param_bool_native(FfiAudioEffectHandle effect, uint index, IntPtr @out);
+    private static partial StatusCode acacia_audio_effect_get_param_bool_native(FfiAudioEffectHandle effect, uint parameter, IntPtr @out);
 
-    internal static StatusCode acacia_audio_effect_get_param_bool(FfiAudioEffectHandle effect, uint index, IntPtr @out)
+    internal static StatusCode acacia_audio_effect_get_param_bool(FfiAudioEffectHandle effect, uint parameter, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_get_param_bool_native(effect, index, @out);
+            return acacia_audio_effect_get_param_bool_native(effect, parameter, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_get_param_bool_native(effect, index, @out);
+            return acacia_audio_effect_get_param_bool_native(effect, parameter, @out);
         }
         finally
         {
@@ -17551,18 +17602,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_set_param_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_effect_set_param_data_native(FfiAudioEffectHandle effect, uint index, IntPtr data, int len);
+    private static partial StatusCode acacia_audio_effect_set_param_data_native(FfiAudioEffectHandle effect, uint parameter, IntPtr data, int len);
 
-    internal static StatusCode acacia_audio_effect_set_param_data(FfiAudioEffectHandle effect, uint index, IntPtr data, int len)
+    internal static StatusCode acacia_audio_effect_set_param_data(FfiAudioEffectHandle effect, uint parameter, IntPtr data, int len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_set_param_data_native(effect, index, data, len);
+            return acacia_audio_effect_set_param_data_native(effect, parameter, data, len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_set_param_data_native(effect, index, data, len);
+            return acacia_audio_effect_set_param_data_native(effect, parameter, data, len);
         }
         finally
         {
@@ -17574,18 +17625,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_get_param_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_effect_get_param_data_native(FfiAudioEffectHandle effect, uint index, byte default_value, IntPtr @out, int capacity);
+    private static partial int acacia_audio_effect_get_param_data_native(FfiAudioEffectHandle effect, uint parameter, byte default_value, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_effect_get_param_data(FfiAudioEffectHandle effect, uint index, byte default_value, IntPtr @out, int capacity)
+    internal static int acacia_audio_effect_get_param_data(FfiAudioEffectHandle effect, uint parameter, byte default_value, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_get_param_data_native(effect, index, default_value, @out, capacity);
+            return acacia_audio_effect_get_param_data_native(effect, parameter, default_value, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_get_param_data_native(effect, index, default_value, @out, capacity);
+            return acacia_audio_effect_get_param_data_native(effect, parameter, default_value, @out, capacity);
         }
         finally
         {
@@ -18234,18 +18285,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_param_info")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_get_effect_param_info_native(uint @event, uint slot, uint index, IntPtr @out);
+    private static partial StatusCode acacia_audio_event_get_effect_param_info_native(uint @event, uint slot, uint parameter, IntPtr @out);
 
-    internal static StatusCode acacia_audio_event_get_effect_param_info(uint @event, uint slot, uint index, IntPtr @out)
+    internal static StatusCode acacia_audio_event_get_effect_param_info(uint @event, uint slot, uint parameter, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_get_effect_param_info_native(@event, slot, index, @out);
+            return acacia_audio_event_get_effect_param_info_native(@event, slot, parameter, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_get_effect_param_info_native(@event, slot, index, @out);
+            return acacia_audio_event_get_effect_param_info_native(@event, slot, parameter, @out);
         }
         finally
         {
@@ -18257,18 +18308,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_param_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_event_get_effect_param_name_native(uint @event, uint slot, uint index, IntPtr @out, int capacity);
+    private static partial int acacia_audio_event_get_effect_param_name_native(uint @event, uint slot, uint parameter, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_event_get_effect_param_name(uint @event, uint slot, uint index, IntPtr @out, int capacity)
+    internal static int acacia_audio_event_get_effect_param_name(uint @event, uint slot, uint parameter, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_get_effect_param_name_native(@event, slot, index, @out, capacity);
+            return acacia_audio_event_get_effect_param_name_native(@event, slot, parameter, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_get_effect_param_name_native(@event, slot, index, @out, capacity);
+            return acacia_audio_event_get_effect_param_name_native(@event, slot, parameter, @out, capacity);
         }
         finally
         {
@@ -18280,18 +18331,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_effect_param_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_set_effect_param_int_native(uint @event, uint slot, uint index, int value);
+    private static partial StatusCode acacia_audio_event_set_effect_param_int_native(uint @event, uint slot, uint parameter, int value);
 
-    internal static StatusCode acacia_audio_event_set_effect_param_int(uint @event, uint slot, uint index, int value)
+    internal static StatusCode acacia_audio_event_set_effect_param_int(uint @event, uint slot, uint parameter, int value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_set_effect_param_int_native(@event, slot, index, value);
+            return acacia_audio_event_set_effect_param_int_native(@event, slot, parameter, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_set_effect_param_int_native(@event, slot, index, value);
+            return acacia_audio_event_set_effect_param_int_native(@event, slot, parameter, value);
         }
         finally
         {
@@ -18303,18 +18354,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_param_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_get_effect_param_int_native(uint @event, uint slot, uint index, IntPtr @out);
+    private static partial StatusCode acacia_audio_event_get_effect_param_int_native(uint @event, uint slot, uint parameter, IntPtr @out);
 
-    internal static StatusCode acacia_audio_event_get_effect_param_int(uint @event, uint slot, uint index, IntPtr @out)
+    internal static StatusCode acacia_audio_event_get_effect_param_int(uint @event, uint slot, uint parameter, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_get_effect_param_int_native(@event, slot, index, @out);
+            return acacia_audio_event_get_effect_param_int_native(@event, slot, parameter, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_get_effect_param_int_native(@event, slot, index, @out);
+            return acacia_audio_event_get_effect_param_int_native(@event, slot, parameter, @out);
         }
         finally
         {
@@ -18326,18 +18377,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_effect_param_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_set_effect_param_bool_native(uint @event, uint slot, uint index, byte value);
+    private static partial StatusCode acacia_audio_event_set_effect_param_bool_native(uint @event, uint slot, uint parameter, byte value);
 
-    internal static StatusCode acacia_audio_event_set_effect_param_bool(uint @event, uint slot, uint index, byte value)
+    internal static StatusCode acacia_audio_event_set_effect_param_bool(uint @event, uint slot, uint parameter, byte value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_set_effect_param_bool_native(@event, slot, index, value);
+            return acacia_audio_event_set_effect_param_bool_native(@event, slot, parameter, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_set_effect_param_bool_native(@event, slot, index, value);
+            return acacia_audio_event_set_effect_param_bool_native(@event, slot, parameter, value);
         }
         finally
         {
@@ -18349,18 +18400,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_param_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_get_effect_param_bool_native(uint @event, uint slot, uint index, IntPtr @out);
+    private static partial StatusCode acacia_audio_event_get_effect_param_bool_native(uint @event, uint slot, uint parameter, IntPtr @out);
 
-    internal static StatusCode acacia_audio_event_get_effect_param_bool(uint @event, uint slot, uint index, IntPtr @out)
+    internal static StatusCode acacia_audio_event_get_effect_param_bool(uint @event, uint slot, uint parameter, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_get_effect_param_bool_native(@event, slot, index, @out);
+            return acacia_audio_event_get_effect_param_bool_native(@event, slot, parameter, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_get_effect_param_bool_native(@event, slot, index, @out);
+            return acacia_audio_event_get_effect_param_bool_native(@event, slot, parameter, @out);
         }
         finally
         {
@@ -18372,18 +18423,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_effect_param_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_set_effect_param_data_native(uint @event, uint slot, uint index, IntPtr data, int len);
+    private static partial StatusCode acacia_audio_event_set_effect_param_data_native(uint @event, uint slot, uint parameter, IntPtr data, int len);
 
-    internal static StatusCode acacia_audio_event_set_effect_param_data(uint @event, uint slot, uint index, IntPtr data, int len)
+    internal static StatusCode acacia_audio_event_set_effect_param_data(uint @event, uint slot, uint parameter, IntPtr data, int len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_set_effect_param_data_native(@event, slot, index, data, len);
+            return acacia_audio_event_set_effect_param_data_native(@event, slot, parameter, data, len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_set_effect_param_data_native(@event, slot, index, data, len);
+            return acacia_audio_event_set_effect_param_data_native(@event, slot, parameter, data, len);
         }
         finally
         {
@@ -18395,18 +18446,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_param_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_event_get_effect_param_data_native(uint @event, uint slot, uint index, byte default_value, IntPtr @out, int capacity);
+    private static partial int acacia_audio_event_get_effect_param_data_native(uint @event, uint slot, uint parameter, byte default_value, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_event_get_effect_param_data(uint @event, uint slot, uint index, byte default_value, IntPtr @out, int capacity)
+    internal static int acacia_audio_event_get_effect_param_data(uint @event, uint slot, uint parameter, byte default_value, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_get_effect_param_data_native(@event, slot, index, default_value, @out, capacity);
+            return acacia_audio_event_get_effect_param_data_native(@event, slot, parameter, default_value, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_get_effect_param_data_native(@event, slot, index, default_value, @out, capacity);
+            return acacia_audio_event_get_effect_param_data_native(@event, slot, parameter, default_value, @out, capacity);
         }
         finally
         {
@@ -20078,18 +20129,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_request_access")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_midi_request_access_native(byte sysex);
+    private static partial StatusCode acacia_audio_midi_request_access_native(byte sys_ex);
 
-    internal static StatusCode acacia_audio_midi_request_access(byte sysex)
+    internal static StatusCode acacia_audio_midi_request_access(byte sys_ex)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_midi_request_access_native(sysex);
+            return acacia_audio_midi_request_access_native(sys_ex);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_midi_request_access_native(sysex);
+            return acacia_audio_midi_request_access_native(sys_ex);
         }
         finally
         {
@@ -21323,21 +21374,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Stop and forget a secondary output. Fails when no secondary output has this name.</summary>
+    /// <summary>Stop and forget a secondary output. Writes whether one had this name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_close_secondary")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_output_close_secondary_native(IntPtr name, int name_len);
+    private static partial StatusCode acacia_audio_output_close_secondary_native(IntPtr name, int name_len, IntPtr closed);
 
-    internal static StatusCode acacia_audio_output_close_secondary(IntPtr name, int name_len)
+    internal static StatusCode acacia_audio_output_close_secondary(IntPtr name, int name_len, IntPtr closed)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_output_close_secondary_native(name, name_len);
+            return acacia_audio_output_close_secondary_native(name, name_len, closed);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_output_close_secondary_native(name, name_len);
+            return acacia_audio_output_close_secondary_native(name, name_len, closed);
         }
         finally
         {
@@ -21419,21 +21470,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Rank positioned voices on exactly this bus by priority and then age. Those over max_objects fold through the fallback, 0 panning or 1 HRTF; the rest keep their spatializer. No backend passes objects to the operating system.</summary>
+    /// <summary>Rank positioned voices on exactly this bus by priority and then age. Those over max_objects fold through the fallback, named as it is registered; the rest keep their spatializer. No backend passes objects to the operating system.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_set_objects")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_output_set_objects_native(IntPtr bus, int bus_len, uint max_objects, byte fallback);
+    private static partial StatusCode acacia_audio_output_set_objects_native(IntPtr bus, int bus_len, uint max_objects, IntPtr fallback, int fallback_len);
 
-    internal static StatusCode acacia_audio_output_set_objects(IntPtr bus, int bus_len, uint max_objects, byte fallback)
+    internal static StatusCode acacia_audio_output_set_objects(IntPtr bus, int bus_len, uint max_objects, IntPtr fallback, int fallback_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback);
+            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback, fallback_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback);
+            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback, fallback_len);
         }
         finally
         {
@@ -21494,18 +21545,18 @@ internal static partial class NativeMethods
     /// <summary>Move a device with the post-fader envelope of a bus: each motor runs at the level times its gain, clamped to 0 to 1. A bus and a device each take one row. A meter already on this bus shares its analyzer, whose attack and release then win.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_start_haptic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_output_start_haptic_native(IntPtr bus, int bus_len, uint device, float low_gain, float high_gain, float attack_ms, float release_ms);
+    private static partial StatusCode acacia_audio_output_start_haptic_native(IntPtr bus, int bus_len, uint device, float low_gain, float high_gain, float attack_ms, float release_ms, uint hop_size, byte mode);
 
-    internal static StatusCode acacia_audio_output_start_haptic(IntPtr bus, int bus_len, uint device, float low_gain, float high_gain, float attack_ms, float release_ms)
+    internal static StatusCode acacia_audio_output_start_haptic(IntPtr bus, int bus_len, uint device, float low_gain, float high_gain, float attack_ms, float release_ms, uint hop_size, byte mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_output_start_haptic_native(bus, bus_len, device, low_gain, high_gain, attack_ms, release_ms);
+            return acacia_audio_output_start_haptic_native(bus, bus_len, device, low_gain, high_gain, attack_ms, release_ms, hop_size, mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_output_start_haptic_native(bus, bus_len, device, low_gain, high_gain, attack_ms, release_ms);
+            return acacia_audio_output_start_haptic_native(bus, bus_len, device, low_gain, high_gain, attack_ms, release_ms, hop_size, mode);
         }
         finally
         {
@@ -21515,21 +21566,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Stop driving from a bus. The next drive stops the device. Fails when no row drives from this bus.</summary>
+    /// <summary>Stop driving from a bus. The next drive stops the device. Writes whether the bus drove one.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_stop_haptic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_output_stop_haptic_native(IntPtr bus, int bus_len);
+    private static partial StatusCode acacia_audio_output_stop_haptic_native(IntPtr bus, int bus_len, IntPtr stopped);
 
-    internal static StatusCode acacia_audio_output_stop_haptic(IntPtr bus, int bus_len)
+    internal static StatusCode acacia_audio_output_stop_haptic(IntPtr bus, int bus_len, IntPtr stopped)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_output_stop_haptic_native(bus, bus_len);
+            return acacia_audio_output_stop_haptic_native(bus, bus_len, stopped);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_output_stop_haptic_native(bus, bus_len);
+            return acacia_audio_output_stop_haptic_native(bus, bus_len, stopped);
         }
         finally
         {
@@ -22070,7 +22121,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Set how sound bends through portals. Points hold two floats each: a turn in degrees and the obstruction it picks up.</summary>
+    /// <summary>Set how sound bends through portals. Points hold two floats each: a turn in radians and the obstruction it picks up.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reflect_set_diffraction")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_reflect_set_diffraction_native(byte max_portals, byte shape, IntPtr points, uint count);

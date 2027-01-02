@@ -1,5 +1,6 @@
 use super::support::{audio_world, make_audio_handle, runtime_memory};
 use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::ffi_types::{FfiAudioBankInfo, FfiAudioSampleMemory};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -82,9 +83,15 @@ fn bank_leases_validate_before_retaining_and_release_without_the_original_world(
         let audio_res = world.get_resource::<acacia_audio::Audio>().unwrap();
         let audio = acacia_audio::engine::AudioState::of(&audio_res);
         let banks = audio.banks();
-        assert_eq!(banks.info(acacia_audio::AudioBank(id)).unwrap().residency_leases, 2);
+        assert_eq!(
+            banks
+                .info(acacia_audio::AudioBank::from_raw(id))
+                .unwrap()
+                .residency_leases,
+            2
+        );
         banks
-            .asset::<acacia_audio::AudioClip>(acacia_audio::AudioBank(id), "tone")
+            .asset::<acacia_audio::AudioClip>(acacia_audio::AudioBank::from_raw(id), "tone")
             .unwrap()
             .get()
             .unwrap()

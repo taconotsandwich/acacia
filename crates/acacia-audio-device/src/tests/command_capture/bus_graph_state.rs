@@ -7,6 +7,7 @@ use acacia_audio_clock::AudioAutomationPoint;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::config::{AudioBusConfig, AudioMixerSettings, BusSend, SidechainDuck};
@@ -61,25 +62,28 @@ fn graph() -> Box<BusGraph> {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    assert!(
-        graph
-            .layout
-            .set_send(AudioBusId(41), AudioBusId(0), 0.25, AudioSendTap::PreFader)
-    );
-    assert!(
-        graph
-            .layout
-            .set_send(AudioBusId(41), AudioBusId(9), 0.47, AudioSendTap::PostFader)
-    );
-    assert!(
-        graph
-            .layout
-            .set_send(AudioBusId(41), AudioBusId(0), 0.0, AudioSendTap::PreFader)
-    );
+    assert!(graph.layout.set_send(
+        AudioBusId::from_raw(41),
+        AudioBusId::MASTER,
+        0.25,
+        AudioSendTap::PreFader
+    ));
+    assert!(graph.layout.set_send(
+        AudioBusId::from_raw(41),
+        AudioBusId::from_raw(9),
+        0.47,
+        AudioSendTap::PostFader
+    ));
+    assert!(graph.layout.set_send(
+        AudioBusId::from_raw(41),
+        AudioBusId::MASTER,
+        0.0,
+        AudioSendTap::PreFader
+    ));
     assert!(graph.layout.set_sidechain(
-        AudioBusId(41),
+        AudioBusId::from_raw(41),
         Some(SidechainDuck {
-            key_bus: AudioBusId(23),
+            key_bus: AudioBusId::from_raw(23),
             threshold_db: -24.0,
             ratio: 3.5,
             attack_ms: 0.71,
@@ -88,8 +92,8 @@ fn graph() -> Box<BusGraph> {
     ));
     graph.send_automation[1] = curve(0.15, 0.83);
     graph.buses[1].gain_automation = curve(0.9, 0.37);
-    graph.buses[1].fade = FadeState::new_transition(0.1, 0.91, 531, FadeShape::EaseIn);
-    graph.vcas[0].fade = FadeState::new_transition(0.3, 0.73, 791, FadeShape::SCurve);
+    graph.buses[1].fade = FadeState::new_transition(0.1, 0.91, 531, CurveShape::EaseIn);
+    graph.vcas[0].fade = FadeState::new_transition(0.3, 0.73, 791, CurveShape::SCurve);
     graph.buses[1].snapshot = SnapshotMix::new(
         std::iter::once_with(|| {
             SnapshotLayer::new(
@@ -99,7 +103,7 @@ fn graph() -> Box<BusGraph> {
                     to_weight: 0.83,
                     start_at: 17.into(),
                     duration_samples: 719,
-                    shape: FadeShape::EaseOut,
+                    shape: CurveShape::EaseOut,
                 })]
                 .into_iter(),
                 &acacia_audio_core::AudioMemory::default(),
@@ -126,9 +130,9 @@ fn graph() -> Box<BusGraph> {
         combination: AudioModulationCombination::Multiply,
     }));
     graph.buses[1].modulators[2] = Some(ModulatorState::new(AudioModulator::Sidechain {
-        key_bus: AudioBusId(0),
-        attack: 0.001,
-        release: 0.03,
+        key_bus: AudioBusId::MASTER,
+        attack_seconds: 0.001,
+        release_seconds: 0.03,
         floor_db: -40.0,
         ceiling_db: 0.0,
         min: 0.0,
@@ -136,8 +140,7 @@ fn graph() -> Box<BusGraph> {
         inverted: false,
         target: AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount: -3.0,
         },
         combination: AudioModulationCombination::Add,
@@ -153,12 +156,12 @@ fn curve(from: f32, to: f32) -> AutomationCurve {
             AudioAutomationPoint {
                 dsp_sample: 0,
                 value: from,
-                shape: FadeShape::SCurve,
+                shape: CurveShape::SCurve,
             },
             AudioAutomationPoint {
                 dsp_sample: 817,
                 value: to,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         ],
         &acacia_audio_core::AudioMemory::default(),
@@ -259,7 +262,7 @@ fn command_capture_bus_checkpoint_rejects_malformed_histories_and_routing() {
                     tap: AudioSendTap::PreFader,
                 })
             }
-            3 => broken.sidechains[1].as_mut().unwrap().key_bus = AudioBusId(999),
+            3 => broken.sidechains[1].as_mut().unwrap().key_bus = AudioBusId::from_raw(999),
             4 => broken.sidechains[1].as_mut().unwrap().ratio = 0.1,
             5 => {
                 broken.sidechains.pop();
@@ -296,7 +299,7 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
         .play(
             &clip(),
             &AudioPlayOptions {
-                bus: AudioBusId(41),
+                bus: AudioBusId::from_raw(41),
                 looping: true,
                 ..Default::default()
             },
@@ -305,7 +308,7 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
     run.render(37);
     run.audio
         .try_send(AudioCommand::SetBusSolo {
-            bus_id: AudioBusId(9),
+            bus_id: AudioBusId::from_raw(9),
             soloed: true,
         })
         .unwrap();

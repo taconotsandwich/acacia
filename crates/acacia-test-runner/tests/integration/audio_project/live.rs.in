@@ -2,7 +2,7 @@ use super::evidence::failure;
 use super::live_support::{Fixture, InputProbe};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioClock, AudioInput, AudioInputOptions, AudioInputSession,
-    AudioOutputDeviceChanged, AudioOutputDeviceFailed, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, AudioFade,
+    AudioOutputDeviceChanged, AudioOutputDeviceFailed, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::{AudioClockInternal as _, AudioState}, AudioFade,
     AudioRenderState, AudioVoice, AudioVoiceMonitor,
 };
 use acacia::script::ScriptCtx;
@@ -157,7 +157,7 @@ impl ScriptTest for LiveLifecycle {
         let phase = self.phase;
         match phase {
             Phase::Opening if self.ready(cx) => {
-                let clock = AudioClock(AudioState::of(&cx.resource::<Audio>().unwrap()).clock_handle());
+                let clock = AudioClock::from_dsp(AudioState::of(&cx.resource::<Audio>().unwrap()).clock_handle());
                 let memory = cx.resource::<Audio>().unwrap().memory();
                 let capture = cx
                     .resource_mut::<AudioInput>()

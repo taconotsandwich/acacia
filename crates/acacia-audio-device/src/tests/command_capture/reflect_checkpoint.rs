@@ -118,10 +118,7 @@ fn a_capture_mid_sum_replays_every_position() {
     ];
     let mut scene = Scene::new(AudioReflectSettings::default(), 0.0);
     let voice = scene.play(&steady(), Vec3::ZERO, true);
-    let emitter = MultiPositionEmitter {
-        positions: positions.to_vec(),
-        mode: MultiPositionMode::MultiSource,
-    };
+    let emitter = MultiPositionEmitter::new(positions.to_vec(), MultiPositionMode::MultiSource).unwrap();
     let placed = VoiceEmitter::placed(&emitter, Vec3::ZERO, Quat::IDENTITY).unwrap();
     scene.run.audio.set_voice_emitters(HashMap::from([(voice, placed)]));
     scene.update_paths();

@@ -58,7 +58,7 @@ impl AnalysisWorkload {
         snapshot.mix = Some(MixInspection {
             voices: Vec::new(),
             analysis: vec![BusAnalysisInspection {
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 loudness_running: true,
                 spectrum_running: true,
                 loudness: Some(LoudnessInspection {

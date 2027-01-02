@@ -5,6 +5,7 @@ use crate::AudioMixerSettings;
 use crate::MixerEngine;
 use crate::VoiceStart;
 use acacia_audio_core::AudioVoiceId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_spatial::AudioSpatializer;
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -16,13 +17,13 @@ use std::sync::Arc;
 fn hrtf_tail_survives_callback_boundaries_without_allocating() {
     let config = AudioMixerSettings {
         buffer_size: 8,
-        spatializer: AudioSpatializer::Hrtf,
+        spatializer: AudioSpatializer::HRTF,
         ..Default::default()
     };
     let mut engine = MixerEngine::new_from_config(&config);
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0]),
             clip_sample_rate: 48000,

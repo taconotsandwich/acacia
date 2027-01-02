@@ -223,13 +223,13 @@ fn run_room_update(
             (Some(_), Some(_)) => {
                 issues.push(format!(
                     "room '{}': entity has both enabled Zone2D and Zone3D; choose one dimension",
-                    room.name
+                    room.name()
                 ));
             }
             (None, None) => {
                 issues.push(format!(
                     "room '{}': requires an enabled Zone2D or Zone3D component on the same entity",
-                    room.name
+                    room.name()
                 ));
             }
             (Some(_zone_2d), None) => {
@@ -237,9 +237,9 @@ fn run_room_update(
                 {
                     let q_tx = world.query_one::<&WorldTransform2D, Active, ()>(entity);
                     let tx = q_tx.as_ref().map(|r| r.get());
-                    if let Some((geom, priority)) = place_zone_2d("room", &room.name, _zone_2d, tx, &mut issues) {
+                    if let Some((geom, priority)) = place_zone_2d("room", room.name(), _zone_2d, tx, &mut issues) {
                         if room.validate().is_ok() {
-                            names_2d.insert(room.name.clone());
+                            names_2d.insert(room.name().to_owned());
                         }
                         placed_rooms_2d.push((entity, room.clone(), priority, geom));
                     }
@@ -250,9 +250,9 @@ fn run_room_update(
                 {
                     let q_tx = world.query_one::<&WorldTransform3D, Active, ()>(entity);
                     let tx = q_tx.as_ref().map(|r| r.get());
-                    if let Some((geom, priority)) = place_zone_3d("room", &room.name, _zone_3d, tx, &mut issues) {
+                    if let Some((geom, priority)) = place_zone_3d("room", room.name(), _zone_3d, tx, &mut issues) {
                         if room.validate().is_ok() {
-                            names_3d.insert(room.name.clone());
+                            names_3d.insert(room.name().to_owned());
                         }
                         placed_rooms_3d.push((entity, room.clone(), priority, geom));
                     }
@@ -299,13 +299,13 @@ fn run_room_update(
             (Some(_), Some(_)) => {
                 issues.push(format!(
                     "portal '{}': entity has both enabled Zone2D and Zone3D; choose one dimension",
-                    portal.name
+                    portal.name()
                 ));
             }
             (None, None) => {
                 issues.push(format!(
                     "portal '{}': requires an enabled Zone2D or Zone3D component on the same entity",
-                    portal.name
+                    portal.name()
                 ));
             }
             (Some(_zone_2d), None) => {
@@ -314,24 +314,24 @@ fn run_room_update(
                     if !matches!(_zone_2d.shape(), ZoneShape2D::Rect { .. } | ZoneShape2D::Circle { .. }) {
                         issues.push(format!(
                             "portal '{}': requires a Rect or Circle Zone2D boundary",
-                            portal.name
+                            portal.name()
                         ));
                         return;
                     }
-                    let wrong_dim = [portal.front_room.as_deref(), portal.back_room.as_deref()]
+                    let wrong_dim = [portal.front_room(), portal.back_room()]
                         .into_iter()
                         .flatten()
                         .any(|name| names_3d.contains(name) && !names_2d.contains(name));
                     if wrong_dim {
                         issues.push(format!(
                             "portal '{}': connects rooms across mismatched dimensions",
-                            portal.name
+                            portal.name()
                         ));
                         return;
                     }
                     let q_tx = world.query_one::<&WorldTransform2D, Active, ()>(entity);
                     let tx = q_tx.as_ref().map(|r| r.get());
-                    if let Some((geom, _)) = place_zone_2d("portal", &portal.name, _zone_2d, tx, &mut issues) {
+                    if let Some((geom, _)) = place_zone_2d("portal", portal.name(), _zone_2d, tx, &mut issues) {
                         placed_portals_2d.push((portal.clone(), geom));
                     }
                 }
@@ -342,24 +342,24 @@ fn run_room_update(
                     if !matches!(_zone_3d.shape(), ZoneShape3D::Box { .. } | ZoneShape3D::Sphere { .. }) {
                         issues.push(format!(
                             "portal '{}': requires a Box or Sphere Zone3D boundary",
-                            portal.name
+                            portal.name()
                         ));
                         return;
                     }
-                    let wrong_dim = [portal.front_room.as_deref(), portal.back_room.as_deref()]
+                    let wrong_dim = [portal.front_room(), portal.back_room()]
                         .into_iter()
                         .flatten()
                         .any(|name| names_2d.contains(name) && !names_3d.contains(name));
                     if wrong_dim {
                         issues.push(format!(
                             "portal '{}': connects rooms across mismatched dimensions",
-                            portal.name
+                            portal.name()
                         ));
                         return;
                     }
                     let q_tx = world.query_one::<&WorldTransform3D, Active, ()>(entity);
                     let tx = q_tx.as_ref().map(|r| r.get());
-                    if let Some((geom, _)) = place_zone_3d("portal", &portal.name, _zone_3d, tx, &mut issues) {
+                    if let Some((geom, _)) = place_zone_3d("portal", portal.name(), _zone_3d, tx, &mut issues) {
                         placed_portals_3d.push((portal.clone(), geom));
                     }
                 }
@@ -410,7 +410,7 @@ fn run_room_update(
             let room_refs: Vec<_> = placed_rooms_2d.iter().map(|(_, r, p, g)| (r, *p, g)).collect();
             graph_2d.resolve_walls(&room_refs, |reference| materials.transmission(reference, banks, assets));
             for ((_, room, _, _), reflective) in placed_rooms_2d.iter().zip(&mut reflective_2d) {
-                if let Some(reference) = &room.wall_material {
+                if let Some(reference) = room.wall_material() {
                     reflective.absorption = materials.absorption(reference, banks, assets).unwrap_or(0.0);
                 }
             }
@@ -420,7 +420,7 @@ fn run_room_update(
             let room_refs: Vec<_> = placed_rooms_3d.iter().map(|(_, r, p, g)| (r, *p, g)).collect();
             graph_3d.resolve_walls(&room_refs, |reference| materials.transmission(reference, banks, assets));
             for ((_, room, _, _), reflective) in placed_rooms_3d.iter().zip(&mut reflective_3d) {
-                if let Some(reference) = &room.wall_material {
+                if let Some(reference) = room.wall_material() {
                     reflective.absorption = materials.absorption(reference, banks, assets).unwrap_or(0.0);
                 }
             }
@@ -527,11 +527,11 @@ fn run_room_update(
                 }
             };
             if let Some(room) = room
-                && let Some(tone) = room.room_tone.as_deref()
+                && let Some(tone) = room.room_tone()
             {
                 desired
                     .entry(tone)
-                    .or_insert((position.to_glam(), dimension, room.room_tone_volume));
+                    .or_insert((position.to_glam(), dimension, room.room_tone_volume()));
             }
         }
         tones.update(&desired, audio, events, assets, &mut issues);

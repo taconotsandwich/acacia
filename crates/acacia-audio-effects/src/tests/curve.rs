@@ -1,10 +1,12 @@
 use super::*;
 
-const SHAPES: [CurveShape; 5] = [
+const SHAPES: [CurveShape; 7] = [
     CurveShape::Linear,
+    CurveShape::EaseIn,
+    CurveShape::EaseOut,
+    CurveShape::SCurve,
     CurveShape::Log,
     CurveShape::Exponential,
-    CurveShape::SCurve,
     CurveShape::Constant,
 ];
 
@@ -19,9 +21,14 @@ fn every_shape_meets_its_ends_and_holds_them_outside_the_range() {
 }
 
 #[test]
-fn linear_and_s_curve_follow_their_polynomials() {
+fn linear_eases_and_s_curve_follow_their_polynomials() {
     for t in [0.1, 0.25, 0.5, 0.75, 0.9] {
         assert_eq!(CurveShape::Linear.sample(t), t);
+        assert_eq!(CurveShape::EaseIn.sample(t), t * t);
+        assert!(
+            (CurveShape::EaseOut.sample(t) + CurveShape::EaseIn.sample(1.0 - t) - 1.0).abs() < 1e-12,
+            "{t}"
+        );
         let s = CurveShape::SCurve.sample(t);
         assert!((s - t * t * (3.0 - 2.0 * t)).abs() < 1e-12, "{t}: {s}");
         assert!((s + CurveShape::SCurve.sample(1.0 - t) - 1.0).abs() < 1e-12, "{t}: {s}");

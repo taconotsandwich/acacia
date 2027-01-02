@@ -2,6 +2,8 @@
 //! a playing voice, and the checks that refuse bad input before anything is
 //! sent.
 
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use std::sync::Arc;
 
 use acacia_audio::{Audio, AudioClip, AudioCommand, AudioFade, AudioPlayOptions, AudioVoiceId, engine::AudioState};
@@ -28,7 +30,7 @@ fn playing_voice() -> (World, Receiver<AudioCommand>, u32) {
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     while rx.try_recv().is_ok() {}
-    (world, rx, voice.0)
+    (world, rx, voice.raw())
 }
 
 /// The loop region the voice reports, `None` for 0; a failed read panics.
@@ -58,7 +60,7 @@ fn seek_sends_the_clip_frame_and_refuses_bad_positions() {
         let AudioCommand::SeekVoice { voice_id, frame } = rx.try_recv().unwrap() else {
             panic!("expected a seek command");
         };
-        assert_eq!((voice_id, frame), (AudioVoiceId(voice), 12_000));
+        assert_eq!((voice_id, frame), (AudioVoiceId::from_raw(voice), 12_000));
 
         for seconds in [-1.0, f32::NAN, f32::INFINITY, 2.0] {
             assert_eq!(acacia_audio_voice_seek(voice, seconds), StatusCode::InvalidArgument);
@@ -133,7 +135,10 @@ fn stop_at_sends_the_sample_and_the_resolved_fade() {
         else {
             panic!("expected a scheduled stop");
         };
-        assert_eq!((voice_id, dsp_sample.dsp_sample()), (AudioVoiceId(voice), at));
+        assert_eq!(
+            (voice_id, dsp_sample.deadline_sample()),
+            (AudioVoiceId::from_raw(voice), at)
+        );
         assert_eq!(fade, AudioFade::ease_out(0.1));
 
         assert_eq!(

@@ -2,6 +2,7 @@ use crate::config::AudioMixerSettings;
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioMemory, AudioVoiceId};
 use acacia_audio_voice::voice::monitor::{AudioVoiceMonitor, AudioVoiceMonitorInternal};
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -19,7 +20,7 @@ fn a_slowed_tape_late_in_its_clip_reports_progress_frame_by_frame() {
     let monitor = AudioVoiceMonitor::new(&[1.25, 1.51], 1_000, 1.5, 0.0, &AudioMemory::default()).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from(vec![0.5; 2_000]),
             clip_sample_rate: 1_000,
@@ -33,7 +34,7 @@ fn a_slowed_tape_late_in_its_clip_reports_progress_frame_by_frame() {
         .unwrap();
     engine
         .apply_command(AudioCommand::SetVoiceTapeSpeed {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             speed: 0.5,
             ramp: AudioFade::IMMEDIATE,
         })

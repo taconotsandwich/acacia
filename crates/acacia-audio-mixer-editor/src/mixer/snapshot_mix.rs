@@ -2,6 +2,7 @@
 //! of them. Blending is the runtime's: an audition renders the real mix through
 //! the current mixer, and never works out a weighted sum here.
 
+use acacia_audio::engine::AudioClipInternal;
 use acacia_audio::engine::Validate;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;

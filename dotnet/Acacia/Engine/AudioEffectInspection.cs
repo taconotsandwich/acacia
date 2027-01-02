@@ -7,7 +7,6 @@ internal sealed record AudioEffectInspection(
     AudioEffectKind Kind,
     bool Bypass,
     AudioEffectLoadState LoadState,
-    string? LoadError,
     ulong LatencyFrames,
     AudioCpuCost Cost,
     IReadOnlyList<AudioEffectParameterInspection> Parameters,

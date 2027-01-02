@@ -2,14 +2,18 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioConcurrencySettings
 {
-    public uint MaxCount { get; init; } = 1;
+    private readonly uint? _maxCount;
+
+    public uint MaxCount
+    {
+        get => _maxCount ?? 1;
+        init => _maxCount = Unset.Store<uint>(value, 1);
+    }
     public AudioConcurrencyRule Rule { get; init; }
     public bool LimitToOwner { get; init; }
     public float RetriggerSeconds { get; init; }
     public AudioFade StealFade { get; init; }
-    public AudioConcurrencyDucking Ducking { get; init; } = new();
-
-    public AudioConcurrencySettings() { }
+    public AudioConcurrencyDucking Ducking { get; init; }
 
     internal FfiAudioConcurrencySettings ToNative()
     {
@@ -45,7 +49,7 @@ public readonly record struct AudioConcurrencySettings
             Rule = (AudioConcurrencyRule)value.Rule,
             LimitToOwner = value.LimitToOwner != 0,
             RetriggerSeconds = value.RetriggerSeconds,
-            StealFade = new AudioFade { Seconds = value.StealFadeSeconds, Shape = (FadeShape)value.StealFadeShape },
+            StealFade = new AudioFade { Seconds = value.StealFadeSeconds, Shape = (CurveShape)value.StealFadeShape },
             Ducking = new AudioConcurrencyDucking
             {
                 VolumeScale = value.DuckVolumeScale,

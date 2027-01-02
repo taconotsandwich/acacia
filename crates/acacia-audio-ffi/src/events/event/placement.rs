@@ -1,6 +1,7 @@
 use super::mutate;
 use crate::ffi_types::FfiAudioPlacement;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -14,7 +15,7 @@ pub extern "C" fn acacia_audio_event_set_placement(id: u32, placement: In<'_, Ff
             Err(err) => return report("placement", err),
         };
         match crate::device::placement::resolve(placement) {
-            Ok(placement) => mutate(|events| events.set_placement(AudioEventId(id), placement)),
+            Ok(placement) => mutate(|events| events.set_placement(AudioEventId::from_raw(id), placement)),
             Err(status) => status,
         }
     })

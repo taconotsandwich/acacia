@@ -157,7 +157,7 @@ impl Snapshots {
             .map(|(_, claim)| claim)
             .filter(|claim| claim.held)
             .ok_or_else(|| AudioError::InvalidEvent("snapshot owner is missing".into()))?;
-        let start = if sample < claim.ramp.start_at.dsp_sample() {
+        let start = if sample < claim.ramp.start_at.deadline_sample() {
             claim.ramp.start_at.clone()
         } else {
             sample.into()

@@ -2,7 +2,7 @@
 //! refuses, the runtime's answer for a chosen pair, and the very file it saved
 //! played in a real engine, heard moving at the rule's sync point.
 
-use acacia_audio::{AudioFade, FadeShape, Instrument};
+use acacia_audio::{AudioFade, CurveShape, Instrument};
 use acacia_audio_event_model::music_switch::{MusicRuleMatch, MusicTransitionRule};
 use acacia_audio_event_model::stinger::MusicSync;
 
@@ -123,11 +123,11 @@ fn typed_rules(first: &str, second: &str) -> Vec<MusicTransitionRule> {
         MusicTransitionRule {
             fade_out: AudioFade {
                 seconds: 0.25,
-                shape: FadeShape::SCurve,
+                shape: CurveShape::SCurve,
             },
             fade_in: AudioFade {
                 seconds: 0.5,
-                shape: FadeShape::EaseOut,
+                shape: CurveShape::EaseOut,
             },
             bridge: Some(BRIDGE.to_owned()),
             destination_marker: Some("mid".to_owned()),

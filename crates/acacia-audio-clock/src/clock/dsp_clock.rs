@@ -119,7 +119,23 @@ impl DspClock {
 impl Resource for DspClock {}
 
 /// The world's handle on the running DSP clock.
-pub struct AudioClock(pub Arc<DspClock>);
+pub struct AudioClock(Arc<DspClock>);
+
+/// What the audio crates need of an [`AudioClock`].
+pub trait AudioClockInternal: Sized {
+    fn from_dsp(clock: Arc<DspClock>) -> Self;
+    fn dsp(&self) -> &Arc<DspClock>;
+}
+
+impl AudioClockInternal for AudioClock {
+    fn from_dsp(clock: Arc<DspClock>) -> Self {
+        Self(clock)
+    }
+
+    fn dsp(&self) -> &Arc<DspClock> {
+        &self.0
+    }
+}
 
 impl Resource for AudioClock {}
 

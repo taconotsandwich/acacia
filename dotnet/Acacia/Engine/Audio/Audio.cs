@@ -66,7 +66,6 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(clip);
         EnsureUsableAsset(clip);
-        order.Validate();
         AudioGuards.RequirePlayOptions(options, nameof(options));
         AudioGuards.RequireParameter(
             options.MixMatrix is null && options.Ambisonic is null && options.Spatializer is null,
@@ -304,11 +303,11 @@ public static partial class Audio
     )
     {
         AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
-        if (!options.ShouldAutoPlay)
+        if (!options.AutoPlay)
             return;
 
         source.Play(options.Playback);
-        if (destroyOwnedNode && options.AutoDestroy && options.Playback.Looping != true && sound.Duration > 0.0)
+        if (destroyOwnedNode && options.AutoDestroy && !options.Playback.Looping && sound.Duration > 0.0)
             source.Node.DestroyAfter(TimeSpan.FromSeconds(sound.Duration));
     }
 
@@ -320,11 +319,11 @@ public static partial class Audio
     )
     {
         AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
-        if (!options.ShouldAutoPlay)
+        if (!options.AutoPlay)
             return;
 
         source.Play(options.Playback);
-        if (destroyOwnedNode && options.AutoDestroy && options.Playback.Looping != true && sound.Duration > 0.0)
+        if (destroyOwnedNode && options.AutoDestroy && !options.Playback.Looping && sound.Duration > 0.0)
             source.Node.DestroyAfter(TimeSpan.FromSeconds(sound.Duration));
     }
 

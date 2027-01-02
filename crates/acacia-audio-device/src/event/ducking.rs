@@ -3,7 +3,7 @@ use acacia_audio_mixer::event::ducking::DuckGains;
 
 pub(crate) struct DuckCandidate {
     id: AudioConcurrencyPlayback,
-    owner: u64,
+    owner: Option<acacia_audio_core::AudioOwnerId>,
     order: u64,
     distance: f32,
     priority: u8,
@@ -21,7 +21,7 @@ impl Concurrency {
                 if member.groups().contains(name) {
                     self.ducking_scratch.push_reserved(DuckCandidate {
                         id: *id,
-                        owner: if settings.limit_to_owner { member.owner } else { 0 },
+                        owner: if settings.limit_to_owner { member.owner } else { None },
                         order: member.order,
                         distance: member.distance,
                         priority: member.priority,

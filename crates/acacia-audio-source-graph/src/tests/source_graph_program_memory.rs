@@ -1,6 +1,7 @@
 use super::*;
 use crate::playback::SourceGraphInternal as _;
 use crate::{AudioGraphPin, AudioSourceGraphOptions};
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 

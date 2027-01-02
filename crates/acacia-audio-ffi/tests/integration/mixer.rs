@@ -1,5 +1,6 @@
 //! Mixer bus volume, mute and pause.
 
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::{
     FFI_ERROR_BOOL, acacia_audio_mixer_get_bus_muted, acacia_audio_mixer_get_bus_volume,
     acacia_audio_mixer_set_bus_muted, acacia_audio_mixer_set_bus_volume,
@@ -94,9 +95,9 @@ fn bus_solo_roundtrips_and_failed_commands_do_not_change_the_mirror() {
         assert!(matches!(
             rx.recv().unwrap(),
             acacia_audio::AudioCommand::SetBusSolo {
-                bus_id: acacia_audio::AudioBusId(1),
+                bus_id,
                 soloed: true
-            }
+            } if bus_id == acacia_audio::AudioBusId::from_raw(1)
         ));
         assert_eq!(acacia_audio_mixer_set_bus_soloed(1, 2), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_mixer_set_bus_soloed(999, 0), StatusCode::InvalidArgument);

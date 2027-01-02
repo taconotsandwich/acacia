@@ -3,7 +3,7 @@
 
 use acacia_audio::{
     AudioConcurrencyDucking, AudioConcurrencyRule, AudioConcurrencySettings, AudioDuckingMode, AudioEventDefinition,
-    AudioMixerSettings, FadeShape,
+    AudioMixerSettings, CurveShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use serde::Serialize;
@@ -17,7 +17,7 @@ use acacia_audio_session_editor::document::{FieldEdit, MIXER_SETTINGS_PATH};
 const RULES: &str = "prevent_new, stop_oldest, stop_farthest_then_prevent_new, \
                      stop_farthest_then_oldest, stop_lowest_priority, stop_quietest or \
                      stop_lowest_priority_then_prevent_new";
-const SHAPES: &str = "linear, ease_in, ease_out or s_curve";
+const SHAPES: &str = "linear, ease_in, ease_out, s_curve, log, exponential or constant";
 const MODES: &str = "age, distance or priority";
 
 /// The file's name for one of the settings' enums.
@@ -40,7 +40,7 @@ pub fn parse_rule(text: &str) -> Result<AudioConcurrencyRule, MixerPlanError> {
     named(text, "a concurrency rule", RULES)
 }
 
-pub fn parse_steal_shape(text: &str) -> Result<FadeShape, MixerPlanError> {
+pub fn parse_steal_shape(text: &str) -> Result<CurveShape, MixerPlanError> {
     named(text, "a fade shape", SHAPES)
 }
 

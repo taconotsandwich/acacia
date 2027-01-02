@@ -1,6 +1,8 @@
 //! Remote changes against the real service over loopback, on this thread as a
 //! game's frame would run it. Every token here is a generated test value.
 
+use acacia_audio::engine::AudioClipInternal;
+use acacia_audio::engine::RawId as _;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -220,7 +222,7 @@ fn an_edit_still_unanswered_names_the_file_its_base_is_read_from() {
     let mut session = connected(&mut audio, &game);
     let observation = session.observation().unwrap().clone();
     let list = controls(&observation.snapshot);
-    let key = format!("event footstep {} surface", event.0);
+    let key = format!("event footstep {} surface", event.raw());
     let control = list.iter().find(|control| control.key == key).unwrap();
     let edit = control.edit("0.75").unwrap();
     session.play(edit, &|_| Ok("footstep".to_owned())).unwrap();
@@ -243,7 +245,7 @@ fn a_voice_played_on_the_real_game_keeps_nothing() {
         let mix = &session.observation().unwrap().snapshot;
         mix.voices.iter().any(|held| held.id == voice)
     });
-    play(&mut session, &format!("voice {}", voice.0), "0.5");
+    play(&mut session, &format!("voice {}", voice.raw()), "0.5");
     run_until(&mut session, &mut audio, &game, "it plays", |session| {
         session.notes_text().contains("A voice lasts")
     });

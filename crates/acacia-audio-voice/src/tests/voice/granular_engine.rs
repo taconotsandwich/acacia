@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 fn constant_clip() -> AudioClip {
     AudioClip::buffered(vec![1.0; 100].into(), 100, 1, 100, 1.0)

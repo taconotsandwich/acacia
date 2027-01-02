@@ -2,13 +2,22 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioConcurrencyDucking
 {
-    public float VolumeScale { get; init; } = 1;
+    private readonly float? _volumeScale;
+    private readonly bool _notCanRecover;
+
+    public float VolumeScale
+    {
+        get => _volumeScale ?? 1;
+        init => _volumeScale = Unset.Store(value, 1);
+    }
     public AudioDuckingMode Mode { get; init; }
     public float AttackSeconds { get; init; }
     public float RecoverySeconds { get; init; }
-    public bool CanRecover { get; init; } = true;
-
-    public AudioConcurrencyDucking() { }
+    public bool CanRecover
+    {
+        get => !_notCanRecover;
+        init => _notCanRecover = !value;
+    }
 
     internal void Validate()
     {

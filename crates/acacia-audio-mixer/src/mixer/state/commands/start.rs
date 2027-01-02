@@ -110,6 +110,8 @@ impl ActiveVoice {
             fade: FadeState::new_fade_in(start.fade_in.duration_samples(output_sample_rate), start.fade_in.shape),
             seek_ramp: FadeState::new_instant(1.0),
             transition_out: false,
+            sounded: false,
+            cut: false,
             pending_seek: None,
             pending_stop: None,
             start_at: start.start_at,
@@ -135,7 +137,7 @@ impl MixerEngine {
         if voice
             .start_at
             .as_ref()
-            .is_some_and(|at| at.dsp_sample() > self.clock.current_samples())
+            .is_some_and(|at| at.deadline_sample() > self.clock.current_samples())
         {
             self.insert_scheduled(ScheduledVoice { voice });
         } else {

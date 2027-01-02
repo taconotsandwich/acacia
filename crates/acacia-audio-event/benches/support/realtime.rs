@@ -1,5 +1,6 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_codec::stream::source::StreamSource;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioChannelMixMatrix, AudioSpeakerLayout, AudioVoiceId};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
@@ -182,7 +183,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                         .unwrap()
                 }),
                 monitor: Some(acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default()),
-                bus: AudioBusId(1),
+                bus: AudioBusId::from_raw(1),
                 looping: true,
                 volume: 0.01,
                 playback_rate: if id % 2 == 0 { buffer_pitch } else { stream_pitch },
@@ -191,7 +192,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
             };
             commands.push(if id % 2 == 0 {
                 AudioCommand::PlayVoice {
-                    voice_id: AudioVoiceId(id as u32),
+                    voice_id: AudioVoiceId::from_raw(id as u32),
                     source: VoiceSource::Buffer,
                     clip_data: Arc::clone(&pcm),
                     clip_sample_rate: buffer_rate,
@@ -219,7 +220,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                     .unwrap();
                 monitors.push(stream.monitor());
                 AudioCommand::PlayStream {
-                    voice_id: AudioVoiceId(id as u32),
+                    voice_id: AudioVoiceId::from_raw(id as u32),
                     stream,
                     release,
                     start,

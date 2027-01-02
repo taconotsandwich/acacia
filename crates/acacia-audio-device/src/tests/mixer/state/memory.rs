@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 #[cfg(test)]
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -69,8 +70,8 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
     let mut reference = MixerEngine::new_from_config(&config);
     let samples: Arc<[f32]> = (0..128).map(|sample| (sample as f32 * 0.07).sin()).collect();
-    apply_test_voice(&mut mixer, 1, AudioBusId(0), Arc::clone(&samples), None);
-    apply_test_voice(&mut reference, 1, AudioBusId(0), samples, None);
+    apply_test_voice(&mut mixer, 1, AudioBusId::MASTER, Arc::clone(&samples), None);
+    apply_test_voice(&mut reference, 1, AudioBusId::MASTER, samples, None);
     let mut actual = [0.0; 16];
     let mut expected = [0.0; 16];
     mixer.render(&mut actual, 8, 2, 48_000);
@@ -133,8 +134,8 @@ fn prepared_graph_is_released_if_later_render_scratch_admission_fails() {
     let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
     let mut reference = MixerEngine::new_from_config(&config);
     let samples: Arc<[f32]> = (0..128).map(|sample| (sample as f32 * 0.07).sin()).collect();
-    apply_test_voice(&mut mixer, 1, AudioBusId(0), Arc::clone(&samples), None);
-    apply_test_voice(&mut reference, 1, AudioBusId(0), samples, None);
+    apply_test_voice(&mut mixer, 1, AudioBusId::MASTER, Arc::clone(&samples), None);
+    apply_test_voice(&mut reference, 1, AudioBusId::MASTER, samples, None);
     let mut actual = [0.0; 16];
     let mut expected = [0.0; 16];
     mixer.render(&mut actual, 8, 2, 48_000);

@@ -3,23 +3,23 @@ namespace Acacia.Engine.Audio;
 public static partial class Audio
 {
     /// <summary>Registers a game object. Throws once the owner budget is reached.</summary>
-    public static unsafe ulong RegisterOwner()
+    public static unsafe AudioOwnerId RegisterOwner()
     {
         ulong owner;
         AudioInterop.Check(
             NativeMethods.acacia_audio_sync_register_owner((IntPtr)(&owner)),
             "Audio owner registration failed"
         );
-        return owner;
+        return new(owner);
     }
 
     /// <summary>Releases a game object. Its playing instances fall back to the global value.</summary>
-    public static void ReleaseOwner(ulong owner)
+    public static void ReleaseOwner(AudioOwnerId owner)
     {
-        AudioInterop.Check(NativeMethods.acacia_audio_sync_release_owner(owner), "Audio owner release failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_sync_release_owner(owner.Value), "Audio owner release failed");
     }
 
-    public static bool IsOwnerLive(ulong owner) => NativeMethods.acacia_audio_sync_owner_live(owner) != 0;
+    public static bool IsOwnerLive(AudioOwnerId owner) => NativeMethods.acacia_audio_sync_owner_live(owner.Value) != 0;
 
     public static void SetOwnerBudget(uint budget)
     {
@@ -29,39 +29,39 @@ public static partial class Audio
         );
     }
 
-    public static void SetEventOwner(AudioEventInstance instance, ulong owner)
+    public static void SetEventOwner(AudioEventInstance instance, AudioOwnerId owner)
     {
         ArgumentNullException.ThrowIfNull(instance);
         AudioInterop.Check(
-            NativeMethods.acacia_audio_sync_set_event_owner(instance.Id, owner),
+            NativeMethods.acacia_audio_sync_set_event_owner(instance.NativeId, owner.Value),
             "Audio event owner change failed"
         );
     }
 
-    public static unsafe void SetOwnerParameter(ulong owner, string name, float value)
+    public static unsafe void SetOwnerParameter(AudioOwnerId owner, string name, float value)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         fixed (byte* data = bytes)
             AudioInterop.Check(
-                NativeMethods.acacia_audio_sync_set_owner_parameter(owner, (IntPtr)data, bytes.Length, value),
+                NativeMethods.acacia_audio_sync_set_owner_parameter(owner.Value, (IntPtr)data, bytes.Length, value),
                 "Audio owner parameter change failed"
             );
     }
 
-    public static unsafe float GetOwnerParameter(ulong owner, string name)
+    public static unsafe float GetOwnerParameter(AudioOwnerId owner, string name)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         fixed (byte* data = bytes)
-            return NativeMethods.acacia_audio_sync_get_owner_parameter(owner, (IntPtr)data, bytes.Length);
+            return NativeMethods.acacia_audio_sync_get_owner_parameter(owner.Value, (IntPtr)data, bytes.Length);
     }
 
-    public static unsafe void ClearOwnerParameter(ulong owner, string name)
+    public static unsafe void ClearOwnerParameter(AudioOwnerId owner, string name)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         fixed (byte* data = bytes)
             AudioInterop.Check(
-                NativeMethods.acacia_audio_sync_clear_owner_parameter(owner, (IntPtr)data, bytes.Length),
+                NativeMethods.acacia_audio_sync_clear_owner_parameter(owner.Value, (IntPtr)data, bytes.Length),
                 "Audio owner parameter clear failed"
             );
     }

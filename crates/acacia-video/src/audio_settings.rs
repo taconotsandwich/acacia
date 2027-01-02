@@ -38,9 +38,9 @@ impl Default for VideoAudioSettings {
             muted: false,
             enabled: true,
             #[cfg(feature = "audio")]
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             #[cfg(feature = "audio")]
-            priority: AudioPriority(200),
+            priority: AudioPriority::new(200),
         }
     }
 }

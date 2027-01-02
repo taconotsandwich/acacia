@@ -1,5 +1,6 @@
 use super::support::{audio_world, make_audio_handle};
-use acacia_audio::{AudioBusId, AudioMixer, AudioSnapshot, FadeShape};
+use acacia_audio::{AudioBusId, AudioMixer, AudioSnapshot};
+use acacia_audio_effects::CurveShape;
 use acacia_audio_ffi::*;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_core::AssetId;
@@ -53,17 +54,17 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
     let acacia_audio::AudioCommand::SetBusSnapshot { bus, mix } = rx.recv().unwrap() else {
         panic!("snapshot ramp");
     };
-    assert_eq!(bus, AudioBusId(0));
+    assert_eq!(bus, AudioBusId::MASTER);
     let ramp = &mix.layers()[0].ramps[0];
     assert_eq!(ramp.duration_samples, 24_000);
-    assert_eq!(ramp.shape, FadeShape::SCurve);
+    assert_eq!(ramp.shape, CurveShape::SCurve);
     assert_eq!(ramp.to_weight, 1.0);
     assert_eq!(mix.layers()[0].volume_db, -12.0);
     // SAFETY: each name points at its own bytes for the length passed with
     // it, and the null name comes with length 0.
     enter_world(&mut world, |_| unsafe {
         assert_eq!(
-            acacia_audio_snapshot_deactivate(name.as_ptr(), 6, 0, 255),
+            acacia_audio_snapshot_deactivate(name.as_ptr(), 6, 0, 7),
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_snapshot_is_active(name.as_ptr(), 6), 1);
@@ -89,6 +90,33 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
         unsafe { acacia_audio_snapshot_is_active(name.as_ptr(), 6) },
         255
     );
+}
+
+#[test]
+fn shape_255_blends_over_the_authored_fades() {
+    let (mut world, rx) = audio_world();
+    let name = "水中";
+    for (activate, samples, weight) in [(true, 96_000, 1.0), (false, 144_000, 0.0)] {
+        enter_world(&mut world, |_| {
+            // SAFETY: `name` is readable for the 6 bytes passed with it.
+            let status = unsafe {
+                if activate {
+                    assert_eq!(acacia_audio_snapshot_register(asset()), StatusCode::Ok);
+                    acacia_audio_snapshot_activate(name.as_ptr(), 6, 0, 255)
+                } else {
+                    acacia_audio_snapshot_deactivate(name.as_ptr(), 6, 0, 255)
+                }
+            };
+            assert_eq!(status, StatusCode::Ok);
+        })
+        .expect("no world is bound");
+        world.resource_mut::<AudioMixer>().update_snapshots().unwrap();
+        let acacia_audio::AudioCommand::SetBusSnapshot { mix, .. } = rx.recv().unwrap() else {
+            panic!("snapshot ramp");
+        };
+        let ramp = mix.layers()[0].ramps.last().unwrap();
+        assert_eq!((ramp.duration_samples, ramp.to_weight), (samples, weight));
+    }
 }
 
 #[test]

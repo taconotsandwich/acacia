@@ -388,7 +388,7 @@ pub mod tween_test_fixtures;
 #[cfg(feature = "test-fixtures")]
 pub use tween_test_fixtures::acacia_test_tween_audio_voice;
 
-pub use value::acacia_audio_last_error;
+pub use value::{acacia_audio_last_error, acacia_audio_last_error_numbers, acacia_audio_last_error_text};
 
 mod exports;
 pub use exports::{DOMAIN_FFI_EXPORTS, retain_domain_ffi_exports};

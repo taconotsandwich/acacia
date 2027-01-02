@@ -1,20 +1,28 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::engine::Validate;
+use acacia_audio_effects::CurveShape;
 
 pub fn resolve_fade(seconds: f32, shape: u8) -> Result<AudioFade, acacia_audio_core::AudioError> {
-    let shape = match shape {
-        0 => acacia_audio_clock::FadeShape::Linear,
-        1 => acacia_audio_clock::FadeShape::EaseIn,
-        2 => acacia_audio_clock::FadeShape::EaseOut,
-        3 => acacia_audio_clock::FadeShape::SCurve,
-        _ => {
-            return Err(acacia_audio_core::AudioError::InvalidParameter {
-                name: "fade shape",
-                reason: "must be in 0..=3",
-            });
-        }
-    };
+    let shape = curve_shape(shape).ok_or(acacia_audio_core::AudioError::InvalidParameter {
+        name: "fade shape",
+        reason: "must be in 0..=6",
+    })?;
     let fade = AudioFade { seconds, shape };
     fade.validate()?;
     Ok(fade)
+}
+
+/// Each shape at its number in the C ABI.
+const SHAPES: [CurveShape; 7] = [
+    CurveShape::Linear,
+    CurveShape::EaseIn,
+    CurveShape::EaseOut,
+    CurveShape::SCurve,
+    CurveShape::Log,
+    CurveShape::Exponential,
+    CurveShape::Constant,
+];
+
+pub fn curve_shape(value: u8) -> Option<CurveShape> {
+    SHAPES.get(usize::from(value)).copied()
 }

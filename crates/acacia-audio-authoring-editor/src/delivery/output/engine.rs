@@ -29,7 +29,6 @@ pub(super) fn stage(config: &AudioMixerSettings) -> App {
 
 /// Open every row, and say which one the engine refused and why.
 pub(super) fn open_rows(app: &App, config: &AudioMixerSettings) -> Result<(), String> {
-    check_order(config)?;
     if config.audio_objects.len() > 1 {
         return Err(format!(
             "The engine takes one audio objects row, and the file has {}.",
@@ -72,18 +71,11 @@ pub(super) fn open_rows(app: &App, config: &AudioMixerSettings) -> Result<(), St
     Ok(())
 }
 
-fn check_order(config: &AudioMixerSettings) -> Result<(), String> {
-    config
-        .ambisonic_order
-        .validate()
-        .map_err(|error| format!("Ambisonic order: {error}"))
-}
-
 /// Whether the engine takes every row of the file. A file with none needs no
 /// engine.
 pub(super) fn check_rows(config: &AudioMixerSettings) -> Result<(), String> {
     if config.secondary_outputs.is_empty() && config.audio_objects.is_empty() && config.haptic_buses.is_empty() {
-        return check_order(config);
+        return Ok(());
     }
     open_rows(&stage(config), config)
 }

@@ -2,6 +2,8 @@
 //! mixer rendered, and a replay refuses a log it cannot reproduce before it
 //! renders anything.
 
+use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use std::sync::Arc;
 
@@ -9,7 +11,7 @@ use acacia_audio_analysis::LoudnessAnalyzer;
 use acacia_audio_capture_api::{
     AudioCheckpointStatus, AudioCommandCaptureLog, AudioCommandCaptureOptions, CommandRecorder,
 };
-use acacia_audio_clock::{AudioFade, AudioScheduledTime, FadeShape};
+use acacia_audio_clock::{AudioFade, AudioScheduledTime};
 use acacia_audio_core::{
     AudioBusId, AudioChannelMixMatrix, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId, PreparedMixMatrix,
 };
@@ -103,7 +105,7 @@ fn tone() -> Arc<[f32]> {
 
 fn play(id: u32, start: VoiceStart) -> AudioCommand {
     AudioCommand::PlayVoice {
-        voice_id: AudioVoiceId(id),
+        voice_id: AudioVoiceId::from_raw(id),
         source: VoiceSource::Buffer,
         clip_data: tone(),
         clip_sample_rate: 48_000,
@@ -199,7 +201,7 @@ fn a_bus_analyzer_running_at_the_checkpoint_comes_back_with_its_history() {
     let layout = AudioSpeakerLayout::for_channels(2).unwrap();
     let loudness = LoudnessAnalyzer::new(48_000, &layout, Some(&live.memory)).unwrap();
     live.send(AudioCommand::SetBusAnalyzer {
-        bus: AudioBusId(0),
+        bus: AudioBusId::MASTER,
         slot: 1,
         analyzer: Some(Box::new(loudness)),
     });
@@ -265,7 +267,7 @@ fn an_analyzer_command_for_a_slot_past_the_bus_slots_is_refused_up_front() {
     let mut live = Live::new();
     let capture = live.capture();
     live.send(AudioCommand::SetBusAnalyzer {
-        bus: AudioBusId(0),
+        bus: AudioBusId::MASTER,
         slot: 0,
         analyzer: None,
     });
@@ -284,11 +286,11 @@ fn a_scheduled_stop_with_a_negative_fade_is_refused_up_front() {
     live.send(play(1, looping(0.5)));
     let capture = live.capture();
     live.send(AudioCommand::StopVoiceAt {
-        voice_id: AudioVoiceId(1),
+        voice_id: AudioVoiceId::from_raw(1),
         at: AudioScheduledTime::DspSample(96),
         fade: AudioFade {
             seconds: 0.001,
-            shape: FadeShape::Linear,
+            shape: CurveShape::Linear,
         },
     });
     live.render(128);
@@ -387,7 +389,7 @@ fn a_stream_playing_at_the_checkpoint_replays_from_its_recorded_reads() {
     producer.prime();
     producer.finish();
     live.send(AudioCommand::PlayStream {
-        voice_id: AudioVoiceId(3),
+        voice_id: AudioVoiceId::from_raw(3),
         stream: consumer,
         release: None,
         start: VoiceStart {
@@ -438,7 +440,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
         GraphVoice::new(instantiate_source_graph(&tone(&live.memory, 220.0), None, &live.memory).unwrap()).unwrap();
     let _ = old.take_control();
     live.send(AudioCommand::PlaySourceGraph {
-        voice_id: AudioVoiceId(5),
+        voice_id: AudioVoiceId::from_raw(5),
         graph: old,
         start: VoiceStart::default(),
     });
@@ -446,13 +448,13 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
     let mut new = instantiate_source_graph(&tone(&live.memory, 660.0), None, &live.memory).unwrap();
     let _ = new.take_control();
     live.send(AudioCommand::ReplaceSourceGraph {
-        voice_id: AudioVoiceId(5),
+        voice_id: AudioVoiceId::from_raw(5),
         replacement: GraphReplacement::new(
             new,
             200,
             AudioFade {
                 seconds: 64.0 / 48_000.0,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         )
         .unwrap(),

@@ -1,3 +1,5 @@
+use acacia_audio_core::AudioError;
+use acacia_audio_spatial::BuiltInSpatializer;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use std::sync::Arc;
 
@@ -114,6 +116,10 @@ pub struct ActiveVoice {
     pub fade: FadeState,
     pub seek_ramp: FadeState,
     pub transition_out: bool,
+    /// Whether any block of this voice was mixed.
+    pub sounded: bool,
+    /// Whether this is only the ramp of a stop that was already reported.
+    pub cut: bool,
     pub pending_seek: Option<playhead::PendingSeek>,
     pub start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     pub pending_stop: Option<stop::PendingStop>,
@@ -132,6 +138,9 @@ impl ActiveVoice {
         }
     }
     pub(crate) fn report(&self, state: acacia_audio_core::AudioRenderState, sample: u64) {
+        if self.cut {
+            return;
+        }
         if state.is_terminal() {
             if let Some(group) = &self.group_start {
                 if state == acacia_audio_core::AudioRenderState::Rejected {
@@ -182,7 +191,7 @@ pub struct MixerEngine {
     pub spatial_voices: acacia_audio_core::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
     pub reflections: Option<Box<ReflectionStorage>>,
     voice_ranking: Vec<(usize, f32)>,
-    pub spatializer: acacia_audio_spatial::spatial::hrtf::AudioSpatializer,
+    pub spatializer: acacia_audio_spatial::spatial::hrtf::BuiltInSpatializer,
     diagnostics: AudioDiagnostics,
     reclaimer: Reclaimer,
     local_reclaim_rx: Option<ReclaimReceiver>,
@@ -221,8 +230,12 @@ impl MixerEngine {
     ) -> Result<Self, acacia_audio_core::AudioError> {
         let mix_layout = crate::state::prepared_layout::PreparedLayout::from_config(config, memory)?;
         let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
+        let spatializer = BuiltInSpatializer::of(&config.spatializer).ok_or(AudioError::InvalidParameter {
+            name: "spatializer",
+            reason: "the mixer starts with a built-in spatializer",
+        })?;
         let render_scratch = RenderScratch::new(limits, memory)?;
-        let master_id = AudioBusId(0);
+        let master_id = AudioBusId::MASTER;
         let graph = BusGraph::from_config(config, &limits, memory)?;
         let physical_voices = config.physical_voices as usize;
         let virtual_voices = (config.virtual_voices as usize)
@@ -252,9 +265,9 @@ impl MixerEngine {
             spatial_voices: acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
                 physical_voices.clamp(1, 256),
                 memory,
-                |_| crate::spatial::voice::SpatialVoiceState::new(config.spatializer, config.sample_rate, memory),
+                |_| crate::spatial::voice::SpatialVoiceState::new(spatializer, config.sample_rate, memory),
             )?,
-            spatializer: config.spatializer,
+            spatializer,
             diagnostics: diagnostics.clone(),
             reclaimer: Reclaimer::new(reclaim_tx, virtual_voices, diagnostics, memory)?,
             local_reclaim_rx,

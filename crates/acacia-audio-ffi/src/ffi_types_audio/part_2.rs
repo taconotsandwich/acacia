@@ -45,8 +45,7 @@ pub struct FfiAudioModulator {
     pub release: f32,
     pub target_bus: u32,
     pub target_slot: u8,
-    pub target_effect: u8,
-    pub target_parameter: u16,
+    pub target_parameter: u32,
     pub amount: f32,
     pub source_bus: u32,
     pub floor_db: f32,
@@ -72,14 +71,13 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiAudioModulator, release) == 44);
     assert!(core::mem::offset_of!(FfiAudioModulator, target_bus) == 48);
     assert!(core::mem::offset_of!(FfiAudioModulator, target_slot) == 52);
-    assert!(core::mem::offset_of!(FfiAudioModulator, target_effect) == 53);
-    assert!(core::mem::offset_of!(FfiAudioModulator, target_parameter) == 54);
-    assert!(core::mem::offset_of!(FfiAudioModulator, amount) == 56);
-    assert!(core::mem::offset_of!(FfiAudioModulator, source_bus) == 60);
-    assert!(core::mem::offset_of!(FfiAudioModulator, floor_db) == 64);
-    assert!(core::mem::offset_of!(FfiAudioModulator, ceiling_db) == 68);
-    assert!(core::mem::offset_of!(FfiAudioModulator, source_inverted) == 72);
-    assert!(core::mem::offset_of!(FfiAudioModulator, combination) == 73);
+    assert!(core::mem::offset_of!(FfiAudioModulator, target_parameter) == 56);
+    assert!(core::mem::offset_of!(FfiAudioModulator, amount) == 60);
+    assert!(core::mem::offset_of!(FfiAudioModulator, source_bus) == 64);
+    assert!(core::mem::offset_of!(FfiAudioModulator, floor_db) == 68);
+    assert!(core::mem::offset_of!(FfiAudioModulator, ceiling_db) == 72);
+    assert!(core::mem::offset_of!(FfiAudioModulator, source_inverted) == 76);
+    assert!(core::mem::offset_of!(FfiAudioModulator, combination) == 77);
 };
 
 #[repr(C)]
@@ -294,12 +292,12 @@ const _: () = {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMidiAccessStatus {
     pub state: u8,
-    pub sysex_enabled: u8,
+    pub sys_ex_enabled: u8,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiMidiAccessStatus>() == 2);
     assert!(core::mem::offset_of!(FfiMidiAccessStatus, state) == 0);
-    assert!(core::mem::offset_of!(FfiMidiAccessStatus, sysex_enabled) == 1);
+    assert!(core::mem::offset_of!(FfiMidiAccessStatus, sys_ex_enabled) == 1);
 };
 
 #[repr(C)]

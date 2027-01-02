@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Audio;
 
-/// <summary>Typed handle to an audio mixer bus.</summary>
-public sealed class AudioBus : IEquatable<AudioBus>
+/// <summary>Typed handle to an audio mixer bus. The default handle is the master bus.</summary>
+public readonly record struct AudioBus
 {
     internal AudioBus(AudioBusId id) => Id = id;
 
@@ -107,7 +107,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         get
         {
             FfiAudioBusInfo info = Info;
-            return (info.Flags & 2) != 0 ? new AudioVca(info.Vca) : null;
+            return (info.Flags & 2) != 0 ? new AudioVca(new AudioVcaId(info.Vca)) : null;
         }
     }
 
@@ -316,7 +316,6 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     internal void SetSend(AudioBus target, float level, AudioSendTap tap = AudioSendTap.PostFader)
     {
-        ArgumentNullException.ThrowIfNull(target);
         AudioGuards.RequireParameter(
             float.IsFinite(level) && level >= 0,
             "send",
@@ -347,21 +346,15 @@ public sealed class AudioBus : IEquatable<AudioBus>
     {
         get
         {
-            int state = NativeMethods.acacia_audio_bus_get_preset_load_state(Id.Value);
-            if (state < 0 || state > (int)AudioEffectLoadState.Failed)
-                throw AudioException.Failure("Audio bus preset state read failed");
-            return (AudioEffectLoadState)state;
+            uint bus = Id.Value;
+            return AudioEffectLoadState.FromNative(NativeMethods.acacia_audio_bus_get_preset_load_state(bus), () =>
+                AudioInterop.ReadText(bus, NativeMethods.acacia_audio_bus_get_preset_error)
+            ) ?? throw AudioException.Failure("Audio bus preset state read failed");
         }
     }
 
-    internal string PresetLoadError =>
-        AudioInterop.ReadText(Id.Value, (bus, buffer, capacity) =>
-            NativeMethods.acacia_audio_bus_get_preset_error(bus, buffer, capacity)
-        );
-
     public float GetSendLevel(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
-        ArgumentNullException.ThrowIfNull(target);
         float level = NativeMethods.acacia_audio_bus_get_send(
             Id.Value,
             target.Id.Value,
@@ -374,7 +367,6 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     internal void RemoveSend(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
-        ArgumentNullException.ThrowIfNull(target);
         AudioInterop.Check(
             NativeMethods.acacia_audio_bus_remove_send(
                 Id.Value,
@@ -387,7 +379,6 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     internal unsafe void SetSidechain(AudioBus key, AudioSidechain settings)
     {
-        ArgumentNullException.ThrowIfNull(key);
         FfiAudioSidechain ffi = settings.ToNative();
         AudioInterop.Check(
             NativeMethods.acacia_audio_bus_set_sidechain(Id.Value, key.Id.Value, (IntPtr)(&ffi)),
@@ -397,16 +388,6 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     internal void ClearSidechain() =>
         AudioInterop.Check(NativeMethods.acacia_audio_bus_clear_sidechain(Id.Value), "Audio sidechain removal failed");
-
-    public bool Equals(AudioBus? other) => other is not null && Id == other.Id;
-
-    public override bool Equals(object? obj) => obj is AudioBus other && Equals(other);
-
-    public override int GetHashCode() => Id.GetHashCode();
-
-    public static bool operator ==(AudioBus? left, AudioBus? right) => left?.Equals(right) ?? right is null;
-
-    public static bool operator !=(AudioBus? left, AudioBus? right) => !(left == right);
 
     private static float LinearToDb(float value) => value <= 0.0001f ? -80f : 20f * MathF.Log10(value);
 

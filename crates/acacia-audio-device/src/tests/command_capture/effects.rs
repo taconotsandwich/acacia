@@ -7,6 +7,9 @@ use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::RenderLimits;
+#[cfg(feature = "convolution")]
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -140,12 +143,12 @@ fn points(first: f32, last: f32) -> [AudioAutomationPoint; 2] {
         AudioAutomationPoint {
             dsp_sample: 100,
             value: first,
-            shape: FadeShape::Linear,
+            shape: CurveShape::Linear,
         },
         AudioAutomationPoint {
             dsp_sample: 6000,
             value: last,
-            shape: FadeShape::Linear,
+            shape: CurveShape::Linear,
         },
     ]
 }
@@ -236,7 +239,7 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
     chain.order.move_to(2, 0).unwrap();
     run.audio
         .try_send(AudioCommand::PlayOscillator {
-            voice_id: AudioVoiceId(42),
+            voice_id: AudioVoiceId::from_raw(42),
             oscillator: AudioOscillatorOptions::default(),
             start: VoiceStart {
                 effects: chain,
@@ -331,13 +334,16 @@ fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() 
         .unwrap();
     run.audio
         .schedule_automation(
-            AudioAutomationTarget::EffectParameter { effect, index: 0 },
+            AudioAutomationTarget::EffectParameter {
+                effect,
+                parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
+            },
             &points(-3.0, -12.0),
         )
         .unwrap();
     let bus = buses
         .add_effect(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             &AudioEffectConfig::Delay {
                 time_ms: 1.0,
                 feedback: 0.3,
@@ -376,7 +382,10 @@ fn command_capture_replay_owns_resampled_impulses_and_preserves_reload_automatio
         .unwrap();
     run.audio
         .schedule_automation(
-            AudioAutomationTarget::EffectParameter { effect, index: 1 },
+            AudioAutomationTarget::EffectParameter {
+                effect,
+                parameter: acacia_audio_effects::effects::params::AudioConvolutionReverbParam::GainDb.into(),
+            },
             &points(-1.0, -16.0),
         )
         .unwrap();

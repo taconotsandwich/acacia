@@ -15,9 +15,10 @@ use acacia_audio_mixer::schema::output::{AmbisonicOrder, AudioObjectConfig, Seco
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{AudioPcmStream, AudioPcmStreamOptions};
+use acacia_audio_spatial::AudioSpatializer;
 use acacia_audio_spatial::ListenerZoneFilter;
 use acacia_audio_spatial::schema::{AudioDiffractionSettings, AudioReflectSettings};
-use acacia_audio_spatial::spatial::listeners::{AudioListener, ListenerSet};
+use acacia_audio_spatial::spatial::listeners::{AudioListener, MAX_LISTENERS};
 use acacia_audio_voice::stream::prefetch::AudioStreamPrefetch;
 use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
@@ -127,12 +128,14 @@ impl Audio {
         self.state.play_soundfield(clip, order, options).map(AudioVoice::of)
     }
 
-    pub fn set_default_spatializer(&mut self, name: Option<&str>) -> Result<(), AudioError> {
-        self.state.set_default_spatializer(name)
+    pub fn set_default_spatializer(&mut self, spatializer: Option<&AudioSpatializer>) -> Result<(), AudioError> {
+        self.state.set_default_spatializer(spatializer)
     }
 
-    pub fn listeners(&self) -> ListenerSet {
-        self.state.listeners()
+    /// Every listener slot in order; an empty one is `None`.
+    pub fn listeners(&self) -> [Option<AudioListener>; MAX_LISTENERS] {
+        let listeners = self.state.listeners();
+        std::array::from_fn(|index| listeners.get(index).copied())
     }
 
     pub fn get_listener(&self, index: usize) -> Result<Option<AudioListener>, AudioError> {

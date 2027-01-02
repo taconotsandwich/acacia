@@ -54,7 +54,7 @@ fn ffi_target(kind: u8, owner: u32) -> FfiAudioAutomationTarget {
         owner,
         destination: 0,
         slot: 0,
-        index: 0,
+        parameter: 0,
         kind,
         tap: 0,
     }

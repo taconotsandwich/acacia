@@ -1,6 +1,8 @@
 use crate::*;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_clock::AudioSendTap;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_core::engine::ToScript;
 
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
@@ -77,7 +79,7 @@ impl Harness {
                 &clip,
                 &AudioPlayOptions {
                     looping: true,
-                    bus: AudioBusId(41),
+                    bus: AudioBusId::from_raw(41),
                     ..Default::default()
                 },
             )
@@ -126,7 +128,7 @@ impl Harness {
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn payload(bus: u32, level: f32, fade_seconds: f32, listener_mask: u8, layers: u32) -> RecordedAudioSendPayload {
     RecordedAudioSendPayload {
-        bus: AudioBusId(bus),
+        bus: AudioBusId::from_raw(bus),
         layers,
         listener_mask,
         weight: 1.0,
@@ -145,7 +147,7 @@ fn room_3d_snapshot(
     layers: u32,
 ) -> PreparedAudioReverbZones {
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(AudioBusId(bus));
+    buses[0] = Some(AudioBusId::from_raw(bus));
     RecordedAudioReverbZones {
         buses,
         rooms_3d: vec![RecordedAudioRoomSend3D {
@@ -176,7 +178,7 @@ fn reverb_zone_routes_preserve_manual_sends_and_fade_on_the_dsp_clock() {
             h.voice,
             &acacia_audio_voice::voice::preset::AudioPreset {
                 sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
-                    bus: AudioBusId(9),
+                    bus: AudioBusId::from_raw(9),
                     level: 0.25,
                     tap: AudioSendTap::PostFader,
                 }],
@@ -202,7 +204,7 @@ fn reverb_zone_routes_preserve_manual_sends_and_fade_on_the_dsp_clock() {
     }
     assert_eq!(
         h.audio
-            .send_level(h.voice, AudioBusId(9), AudioSendTap::PostFader)
+            .send_level(h.voice, AudioBusId::from_raw(9), AudioSendTap::PostFader)
             .unwrap(),
         0.25
     );
@@ -240,7 +242,7 @@ fn reverb_zone_routes_follow_listener_selection_and_keep_returns_with_solo() {
     }
     h.engine
         .apply_command(AudioCommand::SetBusSolo {
-            bus_id: AudioBusId(41),
+            bus_id: AudioBusId::from_raw(41),
             soloed: true,
         })
         .unwrap();
@@ -305,7 +307,7 @@ fn reverb_publish_rolls_back_on_queue_failure_and_retries_pending_revision() {
     }
 
     let mut bad_buses = [None; MAX_REVERB_BUSES];
-    bad_buses[0] = Some(AudioBusId(999));
+    bad_buses[0] = Some(AudioBusId::from_raw(999));
     let invalid = PreparedAudioReverbZones::from_recorded(RecordedAudioReverbZones {
         buses: bad_buses,
         ..Default::default()
@@ -322,7 +324,7 @@ fn reverb_publish_rolls_back_on_queue_failure_and_retries_pending_revision() {
 fn reverb_publish_rolls_back_on_queue_failure_and_retries_pending_revision() {
     let mut h = Harness::new(1);
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(AudioBusId(9));
+    buses[0] = Some(AudioBusId::from_raw(9));
     let first = PreparedAudioReverbZones::from_recorded(RecordedAudioReverbZones {
         buses,
         #[cfg(feature = "dimension-2d")]
@@ -338,7 +340,7 @@ fn reverb_publish_rolls_back_on_queue_failure_and_retries_pending_revision() {
     h.audio.publish_reverb_sends(first, 1).unwrap();
     assert_eq!(h.audio.committed_reverb_revision(), Some(1));
 
-    buses[1] = Some(AudioBusId(10));
+    buses[1] = Some(AudioBusId::from_raw(10));
     let second = PreparedAudioReverbZones::from_recorded(RecordedAudioReverbZones {
         buses,
         #[cfg(feature = "dimension-2d")]
@@ -362,7 +364,7 @@ fn reverb_publish_rolls_back_on_queue_failure_and_retries_pending_revision() {
     h.audio.retry_pending_reverb_sends().unwrap();
     assert_eq!(h.audio.committed_reverb_revision(), Some(2));
     assert_eq!(h.audio.pending_reverb_revision(), None);
-    assert_eq!(h.audio.reverb_sends().buses()[1], Some(AudioBusId(10)));
+    assert_eq!(h.audio.reverb_sends().buses()[1], Some(AudioBusId::from_raw(10)));
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -383,7 +385,7 @@ fn reverb_zone_fades_freeze_while_voice_is_paused_and_reset_with_the_runtime() {
         .play(
             &clip,
             &AudioPlayOptions {
-                bus: AudioBusId(41),
+                bus: AudioBusId::from_raw(41),
                 ..Default::default()
             },
         )
@@ -403,7 +405,7 @@ fn reverb_zone_fades_freeze_while_voice_is_paused_and_reset_with_the_runtime() {
 fn moving_across_regions_uses_max_fade_and_retains_fade_seconds_on_exit() {
     let mut h = Harness::new(16);
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(AudioBusId(9));
+    buses[0] = Some(AudioBusId::from_raw(9));
     let prepared = RecordedAudioReverbZones {
         buses,
         soft_3d: vec![
@@ -453,8 +455,8 @@ fn moving_across_regions_uses_max_fade_and_retains_fade_seconds_on_exit() {
 fn listener_zone_filter_filters_dimensions_and_layers() {
     let mut h = Harness::new(16);
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(AudioBusId(9));
-    buses[1] = Some(AudioBusId(10));
+    buses[0] = Some(AudioBusId::from_raw(9));
+    buses[1] = Some(AudioBusId::from_raw(10));
     let prepared = RecordedAudioReverbZones {
         buses,
         #[cfg(feature = "dimension-2d")]
@@ -530,7 +532,7 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
 fn retired_reverb_sends_defer_reclaim_to_control_thread_without_rt_dealloc() {
     let mut h = Harness::new(16);
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(AudioBusId(9));
+    buses[0] = Some(AudioBusId::from_raw(9));
     let first = PreparedAudioReverbZones::from_recorded(RecordedAudioReverbZones {
         buses,
         #[cfg(feature = "dimension-2d")]
@@ -547,7 +549,7 @@ fn retired_reverb_sends_defer_reclaim_to_control_thread_without_rt_dealloc() {
     let _ = h.render::<8>();
     assert_eq!(h.engine.drain_reclaims(), 1);
 
-    buses[1] = Some(AudioBusId(10));
+    buses[1] = Some(AudioBusId::from_raw(10));
     let second = PreparedAudioReverbZones::from_recorded(RecordedAudioReverbZones {
         buses,
         #[cfg(feature = "dimension-2d")]

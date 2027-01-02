@@ -57,7 +57,10 @@ public partial class ProjectSettingsTests
                     "virtual_voices",
                 }
             },
-            { typeof(AudioSidechainConfig), new[] { "attack_ms", "key_bus", "ratio", "release_ms", "threshold_db" } },
+            {
+                typeof(AudioSidechainConfig),
+                new[] { "attack_seconds", "key_bus", "ratio", "release_seconds", "threshold_db" }
+            },
             { typeof(AudioVcaConfig), new[] { "name", "volume_db" } },
             { typeof(CollisionSettingsAsset), new[] { "layer_names", "presets" } },
             { typeof(InputSettingsAsset), new[] { "log_capacity" } },

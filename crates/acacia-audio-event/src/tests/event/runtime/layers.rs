@@ -4,6 +4,8 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -152,6 +154,7 @@ fn queue_saturation_retries_the_whole_group_without_partial_starts() {
         h.render(1);
     }
     assert_eq!(h.events.state(id), EventState::Stopped);
+    h.render(240);
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     level(&h.render(8), 0.375);
@@ -268,7 +271,7 @@ fn failed_preparation_restores_an_evicted_voice_and_queues_nothing() {
         .play(
             &clip,
             &AudioPlayOptions {
-                priority: 1,
+                priority: acacia_audio_core::AudioPriority::new(1),
                 ..Default::default()
             },
         )
@@ -380,7 +383,7 @@ fn group_backpressure_leaves_every_start_pending_until_reclamation_catches_up() 
     let mut group = Some(h.receiver.recv().unwrap());
     for _ in 0..10_000 {
         let command = AudioCommand::SetVoiceEffect {
-            voice_id: AudioVoiceId(u32::MAX),
+            voice_id: AudioVoiceId::from_raw(u32::MAX),
             slot: 0,
             bypass: false,
             effect: Some(

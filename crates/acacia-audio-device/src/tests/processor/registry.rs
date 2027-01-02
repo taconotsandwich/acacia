@@ -2,6 +2,7 @@ use crate::AudioState;
 use crate::processor::AudioProcessorRegistry;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::processor::registry::AudioProcessorKind;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -49,7 +50,9 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
     let counts = Arc::new(Counters::default());
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
     let id = unsafe { registry.register_spatializer(&mut audio, "native", &spatial_descriptor(&counts)) }.unwrap();
-    audio.set_default_spatializer(Some("native")).unwrap();
+    audio
+        .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("native")))
+        .unwrap();
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
     let voice = audio
         .play(
@@ -68,13 +71,17 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
     drop(registry.unregister(&mut audio, id).unwrap());
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
     assert!(registry.get(id).is_err());
-    assert!(audio.set_default_spatializer(Some("native")).is_err());
+    assert!(
+        audio
+            .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("native")))
+            .is_err()
+    );
     assert!(
         audio
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    spatializer: Some("native".into()),
+                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("native")),
                     ..Default::default()
                 }
             )

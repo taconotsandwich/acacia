@@ -2,7 +2,7 @@
 //! module.
 
 use crate::clock::automation::control::{AudioAutomation, AudioAutomationTarget};
-use crate::{AudioAutomationPoint, AutomationCurve, FadeShape, Quantization};
+use crate::{AudioAutomationPoint, AutomationCurve, Quantization};
 use acacia_audio_core::AudioError;
 
 /// Stable `(kind, multiple)` ABI wire pair shared across event transport and FFI.
@@ -52,14 +52,4 @@ pub fn validate_automation_points(
         Some((min, max)) => AutomationCurve::validate_points_range(points, min, max),
         None => AutomationCurve::validate_points(points),
     }
-}
-
-pub fn sample_fade(shape: FadeShape, t: f32) -> f32 {
-    let ease = match shape {
-        FadeShape::Linear => acacia_curve::Ease::Linear,
-        FadeShape::EaseIn => acacia_curve::Ease::InQuad,
-        FadeShape::EaseOut => acacia_curve::Ease::OutQuad,
-        FadeShape::SCurve => acacia_curve::Ease::SMOOTH_STEP,
-    };
-    ease.evaluate(t)
 }

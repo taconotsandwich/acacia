@@ -1,4 +1,6 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -15,8 +17,8 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         let mut mixer = crate::MixerEngine::new_from_config(&config);
         let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
         let cone = acacia_audio_spatial::spatial::cone::AudioCone {
-            inner_angle: 30.0,
-            outer_angle: 90.0,
+            inner_angle: 30.0_f32.to_radians(),
+            outer_angle: 90.0_f32.to_radians(),
             outer_gain: 0.2,
             ..Default::default()
         };
@@ -116,7 +118,7 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
             .set_cone(
                 voice,
                 Some(acacia_audio_spatial::spatial::cone::AudioCone {
-                    inner_angle: 361.0,
+                    inner_angle: 361.0_f32.to_radians(),
                     ..Default::default()
                 })
             )
@@ -135,16 +137,19 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
     );
     assert!(receiver.is_empty());
     assert!(matches!(
-        audio.set_cone(AudioVoiceId(u32::MAX), None),
+        audio.set_cone(AudioVoiceId::from_raw(u32::MAX), None),
         Err(AudioError::NoVoiceSlot)
     ));
 }
 
 #[test]
 fn fade_factories_keep_the_requested_shape() {
-    assert_eq!(AudioFade::ease_in(0.5).shape, acacia_audio_clock::FadeShape::EaseIn);
-    assert_eq!(AudioFade::ease_out(0.5).shape, acacia_audio_clock::FadeShape::EaseOut);
-    assert_eq!(AudioFade::s_curve(0.5).shape, acacia_audio_clock::FadeShape::SCurve);
+    assert_eq!(AudioFade::ease_in(0.5).shape, acacia_audio_effects::CurveShape::EaseIn);
+    assert_eq!(
+        AudioFade::ease_out(0.5).shape,
+        acacia_audio_effects::CurveShape::EaseOut
+    );
+    assert_eq!(AudioFade::s_curve(0.5).shape, acacia_audio_effects::CurveShape::SCurve);
 }
 
 #[test]
@@ -205,7 +210,7 @@ fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
             fade,
         } => {
             assert_eq!(voice_id, voice);
-            assert_eq!(dsp_sample.dsp_sample(), 96_000);
+            assert_eq!(dsp_sample.deadline_sample(), 96_000);
             assert_eq!(fade, AudioFade::linear(0.5));
         }
         _ => panic!("expected a scheduled stop"),

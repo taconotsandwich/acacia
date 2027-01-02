@@ -1,6 +1,7 @@
 //! The script handle of one mixer bus, `AudioBus`.
 
 use acacia_audio_clock::{AudioEffect, AudioFade, AudioSendTap};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::units::db_to_linear_clamped;
 use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_mixer::mixer::graph::meter::BusMeterSnapshot;
@@ -51,7 +52,7 @@ impl CallAccess for AudioBus {
 }
 
 fn unknown(id: AudioBusId) -> AudioError {
-    AudioError::InvalidBus(id.0.to_string())
+    AudioError::InvalidBus(id.raw().to_string())
 }
 
 fn channel_level(levels: &[f32], channels: u32, channel: usize) -> Result<f32, AudioError> {

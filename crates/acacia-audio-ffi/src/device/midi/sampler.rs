@@ -8,6 +8,7 @@ use crate::ffi_types::{
     FfiMidiSamplerOptions, FfiMidiSamplerStatus,
 };
 use acacia_audio_core::AudioVoiceId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::AudioState;
 use acacia_ffi_abi::In;
 use types::{resolve_sampler_options, sampler_options_info, sampler_status_info};
@@ -86,7 +87,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
         };
         with_audio_state_mut(|audio| {
             let voice = audio.play_midi(&bank, timeline.as_ref(), sampler, &options)?;
-            out.write(voice.0);
+            out.write(voice.raw());
             Ok(())
         })
     })
@@ -97,7 +98,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_midi_sampler(voice: u32, out: Out<'_, FfiMidiSamplerOptions>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let result = crate::read_audio(|audio| audio.midi_sampler(AudioVoiceId(voice)))
+        let result = crate::read_audio(|audio| audio.midi_sampler(AudioVoiceId::from_raw(voice)))
             .and_then(|value| value.map(sampler_options_info).map_err(status_from_audio_error));
         value::write(out, result)
     })
@@ -113,7 +114,7 @@ pub extern "C" fn acacia_audio_voice_midi_monitor_create(voice: u32, out: Out<'_
             Ok(out) => out,
             Err(status) => return status,
         };
-        let result = crate::read_audio(|audio| audio.midi_sampler_monitor(AudioVoiceId(voice)))
+        let result = crate::read_audio(|audio| audio.midi_sampler_monitor(AudioVoiceId::from_raw(voice)))
             .and_then(|value| value.map_err(status_from_audio_error))
             .and_then(|value| insert(Entry::SamplerMonitor(value)));
         value::write(out, result)
@@ -160,14 +161,14 @@ pub unsafe extern "C" fn acacia_audio_voice_send_midi(
             Ok(at) => at,
             Err(error) => return status_from_audio_error(error),
         };
-        with_audio_state_mut(|audio| audio.send_midi_bytes(AudioVoiceId(voice), bytes, at))
+        with_audio_state_mut(|audio| audio.send_midi_bytes(AudioVoiceId::from_raw(voice), bytes, at))
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_clear_midi_messages(voice: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_audio_state_mut(|audio| audio.clear_midi_messages(AudioVoiceId(voice))))
+    acacia_ffi_abi::guard(|| with_audio_state_mut(|audio| audio.clear_midi_messages(AudioVoiceId::from_raw(voice))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -177,12 +178,12 @@ pub extern "C" fn acacia_audio_voice_set_midi_looping(voice: u32, looping: u8) -
         if looping > 1 {
             return value::invalid("MIDI looping must be 0 or 1");
         }
-        with_audio_state_mut(|audio| audio.set_midi_looping(AudioVoiceId(voice), looping != 0))
+        with_audio_state_mut(|audio| audio.set_midi_looping(AudioVoiceId::from_raw(voice), looping != 0))
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_seek_midi(voice: u32, frame: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_audio_state_mut(|audio| audio.seek_midi(AudioVoiceId(voice), frame)))
+    acacia_ffi_abi::guard(|| with_audio_state_mut(|audio| audio.seek_midi(AudioVoiceId::from_raw(voice), frame)))
 }

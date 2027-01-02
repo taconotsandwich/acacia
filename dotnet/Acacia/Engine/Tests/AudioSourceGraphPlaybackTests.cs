@@ -13,7 +13,7 @@ public class AudioSourceGraphPlaybackTests
             .Node(1, AudioSourceGraphNode.Oscillator())
             .Output("audio", new(1, "audio"));
         memory.SetLimit(0, AudioMemoryCategory.Dsp);
-        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => definition.Prepare(memory, 48000));
+        AudioExceptionTests.Refused<AudioError.MemoryBudget>(() => definition.Prepare(memory, 48000));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Dsp);
         using var graph = await Task.Run(() => definition.Prepare(memory, 48000));
@@ -32,7 +32,7 @@ public class AudioSourceGraphPlaybackTests
     private static AudioSourceGraphDefinition Definition() =>
         new AudioSourceGraphDefinition()
             .Node(1, AudioSourceGraphNode.Clip("tone", 1))
-            .Node(2, AudioSourceGraphNode.Input("gain", AudioGraphSignal.Float, new AudioGraphValue(0.5f)))
+            .Node(2, AudioSourceGraphNode.Input("gain", new AudioGraphSignal.Float(), new AudioGraphValue.Float(0.5f)))
             .Node(3, AudioSourceGraphNode.Gain(1))
             .Connect(new(1, "audio"), new(3, "audio"))
             .Connect(new(2, "out"), new(3, "gain"))
@@ -43,7 +43,7 @@ public class AudioSourceGraphPlaybackTests
     public void PreparationRetainsClipsAndExposesTheCompiledInterface()
     {
         using var memory = AudioMemory.Create();
-        using var clip = AudioClipAsset.Generated(AudioWaveform.Sine, 440, 0.01, 48000);
+        using var clip = RuntimeAudioClip.Generated(AudioWaveform.Sine, 440, 0.01, 48000);
         var clips = new Dictionary<string, AudioClipAsset> { ["tone"] = clip.Asset };
         var limits = new AudioSourceGraphOptions { TailSeconds = 0.25f, ControlCapacity = 16 };
         using var graph = Definition().Prepare(memory, 48000, limits, clips);
@@ -51,7 +51,7 @@ public class AudioSourceGraphPlaybackTests
         Assert.Equal(48000u, graph.SampleRate);
         Assert.Equal(limits, graph.Options);
         Assert.Equal("gain", Assert.Single(graph.Layout.Inputs).Name);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.Play(graph, new AudioPlayOptions { Looping = true })
         );
         // No AudioState is installed by this managed fixture; preparation is
@@ -66,23 +66,27 @@ public class AudioSourceGraphPlaybackTests
     public void PreparationRejectsMissingAssetsAndBadLimitsAndPlaybackOutputs()
     {
         using var memory = AudioMemory.Create();
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () => Definition().Prepare(memory, 48000));
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () => Definition().Prepare(memory, 0));
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => Definition().Prepare(memory, 48000));
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => Definition().Prepare(memory, 0));
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() =>
             Definition().Prepare(memory, 48000, new() { ControlCapacity = 0 })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() =>
             Definition().Prepare(memory, 48000, new() { TailSeconds = float.NaN })
         );
         var scalar = new AudioSourceGraphDefinition()
-            .Node(1, AudioSourceGraphNode.Constant(new AudioGraphValue(1f)))
+            .Node(1, AudioSourceGraphNode.Constant(new AudioGraphValue.Float(1f)))
             .Output("audio", new(1, "out"));
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () => scalar.Prepare(memory, 48000));
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => scalar.Prepare(memory, 48000));
         var voice = new AudioVoice(999);
         Assert.Throws<InvalidOperationException>(() => voice.TriggerGraph("play", 123));
-        Assert.Throws<InvalidOperationException>(() => voice.SetGraphValue("gain", new AudioGraphValue(1f), 123));
-        Assert.Throws<InvalidOperationException>(() => voice.SetGraphValue("count", new AudioGraphValue(1), 123));
-        Assert.Throws<InvalidOperationException>(() => voice.SetGraphValue("enabled", new AudioGraphValue(true), 123));
+        Assert.Throws<InvalidOperationException>(() => voice.SetGraphValue("gain", new AudioGraphValue.Float(1f), 123));
+        Assert.Throws<InvalidOperationException>(() =>
+            voice.SetGraphValue("count", new AudioGraphValue.Integer(1), 123)
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            voice.SetGraphValue("enabled", new AudioGraphValue.Boolean(true), 123)
+        );
     }
 
     [Fact]
@@ -95,7 +99,7 @@ public class AudioSourceGraphPlaybackTests
             .Prepare(memory, 48000);
         var voice = new AudioVoice(999);
         Assert.Throws<ArgumentNullException>(() => voice.ReplaceGraph(null!));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             voice.ReplaceGraph(graph, 0, new AudioFade { Seconds = float.NaN })
         );
         Assert.Throws<InvalidOperationException>(() => voice.ReplaceGraph(graph));

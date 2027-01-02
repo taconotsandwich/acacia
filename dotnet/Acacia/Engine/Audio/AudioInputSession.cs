@@ -259,7 +259,7 @@ public sealed unsafe class AudioInputSession : IDisposable
                 RequireSession(),
                 options.Bus.Value,
                 options.Volume,
-                options.Priority,
+                options.Priority.Value,
                 fadeMs,
                 (byte)options.FadeIn.Shape,
                 options.LatencyMs,

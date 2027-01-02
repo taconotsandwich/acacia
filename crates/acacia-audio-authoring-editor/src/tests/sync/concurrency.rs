@@ -65,7 +65,7 @@ fn the_form_shows_what_it_applies() {
     let event = applied(&typed).unwrap();
     assert_eq!(event.concurrency, ["music", "Wet, slick stone", "石畳"]);
     assert_eq!(event.max_instances, 2);
-    assert_eq!(event.priority, 200);
+    assert_eq!(event.priority, acacia_audio::AudioPriority::new(200));
     assert_eq!(event.stealing, StealingMode::Quietest);
     assert_eq!(ConcurrencyForm::of(&event), typed);
 

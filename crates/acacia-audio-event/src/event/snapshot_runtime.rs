@@ -110,7 +110,8 @@ impl AudioEvents {
             && instance.state != EventState::Stopping
             && let Some(start) = &instance.start_at
         {
-            let delta = sample.saturating_sub(last.max(start.dsp_sample())) as f64 / f64::from(tick.beat.sample_rate());
+            let delta =
+                sample.saturating_sub(last.max(start.deadline_sample())) as f64 / f64::from(tick.beat.sample_rate());
             instance.timeline += delta;
             instance.played_seconds += delta;
             for value in &mut instance.parameters {
@@ -191,7 +192,7 @@ impl AudioEvents {
         instance.state = if instance
             .start_at
             .as_ref()
-            .is_some_and(|start| start.dsp_sample() > sample)
+            .is_some_and(|start| start.deadline_sample() > sample)
         {
             EventState::Playing
         } else {

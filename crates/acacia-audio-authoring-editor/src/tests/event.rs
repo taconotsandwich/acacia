@@ -14,6 +14,8 @@ mod variants;
 #[path = "event/virtualization.rs"]
 mod virtualization;
 
+use acacia_audio::engine::AudioClipInternal;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::{AudioBanksInternal as _, AudioMixerInternal as _};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -216,7 +218,7 @@ impl Stage {
                 },
             )
             .unwrap();
-        format!("bank:{}/{name}", self.bank.0)
+        format!("bank:{}/{name}", self.bank.raw())
     }
 
     /// Render `frames`, then run the frame that follows.

@@ -3,7 +3,8 @@
 
 use crate::ffi_types::{FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions};
 use acacia_audio_clock::AudioFade;
-use acacia_audio_clock::FadeShape;
+use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::CurveShape;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
@@ -72,13 +73,16 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
         let Ok(AudioCommand::PlayStream { voice_id, start, .. }) = commands.try_recv() else {
             panic!("the monitor did not play a stream");
         };
-        assert_eq!(voice_id, AudioVoiceId(voice));
-        assert_eq!((start.bus, start.volume, start.priority), (AudioBusId(0), 0.5, 200));
+        assert_eq!(voice_id, AudioVoiceId::from_raw(voice));
+        assert_eq!(
+            (start.bus, start.volume, start.priority),
+            (AudioBusId::MASTER, 0.5, 200)
+        );
         assert_eq!(
             start.fade_in,
             AudioFade {
                 seconds: 0.1,
-                shape: FadeShape::EaseOut,
+                shape: CurveShape::EaseOut,
             }
         );
         assert_eq!(monitor_voice(session), Some(voice));
@@ -87,12 +91,12 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
         let Ok(AudioCommand::StopVoice { voice_id, fade }) = commands.try_recv() else {
             panic!("the monitor voice did not stop");
         };
-        assert_eq!(voice_id, AudioVoiceId(voice));
+        assert_eq!(voice_id, AudioVoiceId::from_raw(voice));
         assert_eq!(
             fade,
             AudioFade {
                 seconds: 0.25,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             }
         );
         assert_eq!(monitor_voice(session), None);
@@ -115,7 +119,7 @@ fn a_monitor_is_refused_before_anything_reaches_the_mixer() {
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
         for (volume, fade_shape, latency_ms, error) in [
-            (1.0, 9, 20, "invalid audio parameter fade shape: must be in 0..=3"),
+            (1.0, 9, 20, "invalid audio parameter fade shape: must be in 0..=6"),
             (
                 1.0,
                 0,

@@ -1,6 +1,7 @@
 use super::*;
 use crate::ffi_types::{FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, FfiAudioRecordingStatus};
 use acacia_audio_core::AudioBusId;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::{AudioCommandCaptureLog, AudioMixer, RecordedAudioCommand};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -142,12 +143,15 @@ fn command_replay_pcm_and_recordings_preserve_drops_and_owned_clip_lifetimes() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let mut pcm = run
         .control
-        .subscribe_pcm(AudioBusId(0), acacia_audio_pcm::AudioPcmOptions { capacity_frames: 19 })
+        .subscribe_pcm(
+            AudioBusId::MASTER,
+            acacia_audio_pcm::AudioPcmOptions { capacity_frames: 19 },
+        )
         .unwrap();
     let recording = run
         .control
         .start_recording(
-            AudioBusId(0),
+            AudioBusId::MASTER,
             acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 31 },
         )
         .unwrap();

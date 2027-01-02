@@ -26,7 +26,7 @@ internal sealed class AudioConcurrencyPins : IDisposable
                     {
                         Groups = groups.Length == 0 ? IntPtr.Zero : Pin(groups),
                         GroupCount = (uint)groups.Length,
-                        Owner = value.Owner,
+                        Owner = value.Owner?.Value ?? 0,
                         ProtectFromStealing = value.Protected ? (byte)1 : (byte)0,
                     },
                 }

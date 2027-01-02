@@ -7,6 +7,8 @@
 //! needs `AudioMixer`, and only the global and playback surface reaches for
 //! the config and the DSP clock.
 
+use acacia_audio_clock::AudioClockInternal as _;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -97,7 +99,7 @@ pub fn audio_world_with_config(config: AudioMixerSettings) -> (World, Receiver<A
     let mixer = AudioMixer::new(AudioState::of(&world.resource::<Audio>()).mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
     let clock = AudioState::of(&world.resource::<Audio>()).clock_handle();
-    world.insert_resource(AudioClock(clock));
+    world.insert_resource(AudioClock::from_dsp(clock));
     world.insert_resource(config);
     (world, rx)
 }
@@ -155,8 +157,8 @@ pub fn blank_source_data() -> FfiAudioSource {
         looping: 0,
         is_playing: 0,
         cone_enabled: 0,
-        cone_inner_angle: 360.0,
-        cone_outer_angle: 360.0,
+        cone_inner_angle: std::f32::consts::TAU,
+        cone_outer_angle: std::f32::consts::TAU,
         cone_outer_gain: 1.0,
         occlusion: 0.0,
         obstruction: 0.0,
@@ -242,4 +244,10 @@ pub fn generate_pcm16_wav_bytes(sample_rate: u32, channels: u16, frames: usize) 
     bytes.extend_from_slice(&(data_len as u32).to_le_bytes());
     bytes.resize(44 + data_len, 0);
     bytes
+}
+
+/// The C ABI value of the parameter at `index` of an effect of `kind`.
+pub fn param(kind: acacia_audio::AudioEffectKind, index: usize) -> u32 {
+    use acacia_audio_effects::AudioEffectParameterIdInternal as _;
+    acacia_audio_effects::engine::effect_parameter(kind, index).code()
 }

@@ -34,13 +34,14 @@ pub use schema::{
     AudioSurface, AudioSurfaceMaterial, AudioSurfaceMaterialDefinition, MultiPositionEmitter, MultiPositionMode,
 };
 pub use spatial::PreparedAttenuation;
-pub use spatial::hrtf::{AudioSpatializer, HrtfSpatializer, PanningSpatializer};
+pub use spatial::hrtf::{BuiltInSpatializer, HrtfSpatializer, PanningSpatializer};
 #[cfg(feature = "hrtf")]
 pub use spatial::hrtf::{HrtfDataset, HrtfMeasurement, MeasuredHrtf};
 pub use spatial::listeners::{
     AudioListener, AudioListenerBlend, AudioListenerSelection, ListenerSet, ListenerZoneFilter, MAX_LISTENERS,
 };
 pub use spatial::renderers::PreparedSpatializers;
+pub use spatial::spatializer::AudioSpatializer;
 pub use spatial::{
     attenuation::{AudioAttenuation, AudioAttenuationMode},
     cone::AudioCone,

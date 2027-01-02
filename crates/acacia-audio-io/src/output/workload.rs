@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use std::sync::Arc;
 
 use crate::{AudioOutputFormat, runtime_control::AudioRuntimeControl};
@@ -77,7 +78,7 @@ fn check_device_cycles(
             None,
             generation,
             AudioCommand::PlayVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 source: VoiceSource::Buffer,
                 clip_data: samples,
                 clip_sample_rate: 48_000,

@@ -4,6 +4,7 @@ use acacia_audio::{
     MidiEnvelope, MidiInstrument, MidiMessage, MidiRegion, MidiSampleBank, MidiSampleLoop, MidiSampleOptions,
     MidiSamplerOptions, engine::AudioState,
 };
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_loader::AssetLoaderPlugin;
 use std::time::{Duration, Instant};
@@ -143,7 +144,7 @@ pub fn run(timed: bool) -> Measurement {
     let meter = app
         .world
         .resource::<AudioMixer>()
-        .bus_meter(acacia_audio::AudioBusId(0))
+        .bus_meter(acacia_audio::AudioBusId::MASTER)
         .unwrap();
     AudioState::of(&app.world.resource::<Audio>()).key_off(voice).unwrap();
     let release = clock.current_samples() + u64::from(rate) / 4;

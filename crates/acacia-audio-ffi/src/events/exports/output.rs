@@ -8,14 +8,13 @@ use acacia_scripting_core::{StatusCode, error_buffer::set_last_error, ffi::acces
 use crate::device::voice::with_audio_state_mut;
 use crate::events::status_from_audio_error;
 use crate::{conversions::channels, value};
-use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::{AudioChannelMixMatrix, AudioError};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{
     backend::AudioBackend, schema::output::AmbisonicOrder, schema::output::AudioObjectConfig,
     schema::output::SecondaryOutputConfig,
 };
-use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
+use acacia_audio_spatial::spatial::spatializer::AudioSpatializer;
 
 fn with_state_and_mixer(update: impl FnOnce(&mut AudioState, &mut AudioMixer) -> Result<(), AudioError>) -> StatusCode {
     let result = write_world(|world| {
@@ -88,8 +87,15 @@ pub unsafe extern "C" fn acacia_audio_output_open_secondary(
 /// `name` must point to `name_len` readable UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_output_close_secondary(name: *const u8, name_len: i32) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_output_close_secondary(
+    name: *const u8,
+    name_len: i32,
+    closed: Out<'_, u8>,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        if closed.is_null() {
+            return report("closed", ArgError::Null { len: None });
+        }
         // SAFETY: the caller passes `name` as readable for `name_len` bytes, as
         // this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, name_len) }) {
@@ -97,14 +103,8 @@ pub unsafe extern "C" fn acacia_audio_output_close_secondary(name: *const u8, na
             Err(status) => return status,
         };
         with_audio_state_mut(|state| {
-            if state.close_secondary_output(name) {
-                Ok(())
-            } else {
-                Err(AudioError::InvalidParameter {
-                    name: "name",
-                    reason: "no secondary output has this name",
-                })
-            }
+            closed.write(u8::from(state.close_secondary_output(name)));
+            Ok(())
         })
     })
 }
@@ -130,18 +130,20 @@ pub unsafe extern "C" fn acacia_audio_output_set_secondary_volume(
 }
 
 /// Rank positioned voices on a bus and fold those over `max_objects` through a
-/// fallback: 0 is panning, 1 is HRTF.
+/// fallback, a registered spatializer's name.
 ///
 /// # Safety
 ///
-/// `bus` must point to `bus_len` readable UTF-8 bytes.
+/// `bus` and `fallback` must point to `bus_len` and `fallback_len` readable
+/// UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_set_objects(
     bus: *const u8,
     bus_len: i32,
     max_objects: u32,
-    fallback: u8,
+    fallback: *const u8,
+    fallback_len: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
@@ -150,15 +152,16 @@ pub unsafe extern "C" fn acacia_audio_output_set_objects(
             Ok(bus) => bus,
             Err(status) => return status,
         };
-        let fallback = match fallback {
-            0 => AudioSpatializer::Panning,
-            1 => AudioSpatializer::Hrtf,
-            _ => return value::invalid("unknown audio object fallback"),
+        // SAFETY: the caller passes `fallback` as readable for `fallback_len`
+        // bytes, as this export's contract states.
+        let fallback = match value::name("fallback", unsafe { abi::utf8(fallback, fallback_len) }) {
+            Ok(fallback) => fallback,
+            Err(status) => return status,
         };
         let config = AudioObjectConfig {
             bus: bus.to_owned(),
             max_objects,
-            fallback,
+            fallback: AudioSpatializer::new(fallback),
         };
         with_state_and_mixer(|state, mixer| state.set_audio_objects(mixer, &config))
     })
@@ -220,6 +223,8 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
     high_gain: f32,
     attack_ms: f32,
     release_ms: f32,
+    hop_size: u32,
+    mode: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
@@ -228,24 +233,31 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
             Ok(bus) => bus,
             Err(status) => return status,
         };
-        let envelope = AudioEnvelopeOptions {
-            attack_ms,
-            release_ms,
-            ..Default::default()
+        let envelope = match crate::device::envelope::options(attack_ms, release_ms, hop_size, mode) {
+            Ok(envelope) => envelope,
+            Err(status) => return status,
         };
         with_state_and_mixer(|state, mixer| state.start_haptic_bus(mixer, bus, device, low_gain, high_gain, &envelope))
     })
 }
 
-/// Stop driving from a bus. The next drive stops the device.
+/// Stop driving from a bus, writing whether it drove a device. The next drive
+/// stops the device.
 ///
 /// # Safety
 ///
 /// `bus` must point to `bus_len` readable UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_output_stop_haptic(bus: *const u8, bus_len: i32) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_output_stop_haptic(
+    bus: *const u8,
+    bus_len: i32,
+    stopped: Out<'_, u8>,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        if stopped.is_null() {
+            return report("stopped", ArgError::Null { len: None });
+        }
         // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
         // this export's contract states.
         let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
@@ -253,14 +265,8 @@ pub unsafe extern "C" fn acacia_audio_output_stop_haptic(bus: *const u8, bus_len
             Err(status) => return status,
         };
         with_state_and_mixer(|state, mixer| {
-            if state.stop_haptic_bus(mixer, bus)? {
-                Ok(())
-            } else {
-                Err(AudioError::InvalidParameter {
-                    name: "bus",
-                    reason: "no haptic row drives from this bus",
-                })
-            }
+            stopped.write(u8::from(state.stop_haptic_bus(mixer, bus)?));
+            Ok(())
         })
     })
 }
@@ -309,7 +315,7 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_encoding_matrix(
     count: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let matrix = AmbisonicOrder(order).encoding_matrix(Vector3::new(x, y, z));
+        let matrix = AmbisonicOrder::new(order).and_then(|order| order.encoding_matrix(Vector3::new(x, y, z)));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_soundfield_matrix(matrix, gains, count) }
     })
@@ -340,7 +346,8 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_decoding_matrix(
             Err(status) => return status,
         };
         let rotation = glam::Quat::from_xyzw(x, y, z, w);
-        let matrix = AmbisonicOrder(order).rotated_decoding_matrix(&layout, rotation.to_script());
+        let matrix =
+            AmbisonicOrder::new(order).and_then(|order| order.rotated_decoding_matrix(&layout, rotation.to_script()));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_soundfield_matrix(matrix, gains, count) }
     })

@@ -1,11 +1,11 @@
 //! The modulator panel's rules that hold without an editor.
 
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 use acacia_audio::{
     AudioBusId, AudioEffectKind, AudioEventDefinition, AudioLfoWaveform, AudioModulationCombination,
     AudioModulationTarget, AudioModulator, AudioSendTap, EventCommand, Instrument, VoiceSend,
 };
-use acacia_audio_effects::{effects::Limiter, effects::MultibandDynamics};
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
 use super::modulator_form::{ModulatorForm, parse_target, target_text};
@@ -72,22 +72,21 @@ fn every_target_round_trips_through_its_text() {
         AudioModulationTarget::Transposition { amount: -12.5 },
         AudioModulationTarget::EffectParameter {
             slot: 7,
-            effect: AudioEffectKind::LowPass,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::LowPass, 0),
             amount: 0.5,
         },
         AudioModulationTarget::SendLevel {
-            bus: AudioBusId(2),
-            pre_fader: true,
+            bus: AudioBusId::from_raw(2),
+            tap: AudioSendTap::PreFader,
         },
         AudioModulationTarget::SendLevel {
-            bus: AudioBusId(0),
-            pre_fader: false,
+            bus: AudioBusId::MASTER,
+            tap: AudioSendTap::PostFader,
         },
         // A bus the project does not declare keeps its number.
         AudioModulationTarget::SendLevel {
-            bus: AudioBusId(9),
-            pre_fader: false,
+            bus: AudioBusId::from_raw(9),
+            tap: AudioSendTap::PostFader,
         },
     ] {
         assert_eq!(
@@ -99,8 +98,8 @@ fn every_target_round_trips_through_its_text() {
     assert_eq!(
         target_text(
             &AudioModulationTarget::SendLevel {
-                bus: AudioBusId(2),
-                pre_fader: true
+                bus: AudioBusId::from_raw(2),
+                tap: AudioSendTap::PreFader
             },
             &buses
         ),
@@ -110,20 +109,18 @@ fn every_target_round_trips_through_its_text() {
 
 #[test]
 fn a_target_no_event_can_drive_is_refused() {
-    let limiter = format!("effect_param 0 Limiter {} 1", Limiter::LOOKAHEAD_MS);
-    let multiband = format!("effect_param 0 MultibandDynamics {} 1", MultibandDynamics::LOOKAHEAD_MS);
     for (target, reason) in [
         ("pitch", "not a target"),
         ("bus_volume Music", "not a target"),
         ("transposition", "not a target"),
         ("effect_param 0 LowPass 0", "not a target"),
         ("effect_param 0 Nothing 0 1", "not an effect"),
-        ("effect_param 8 LowPass 0 1", "slot 0..8"),
-        ("effect_param 0 LowPass 99 1", "parameter index"),
-        ("effect_param 0 LowPass 0 inf", "finite amount"),
+        ("effect_param 8 LowPass cutoff 1", "slot 0..8"),
+        ("effect_param 0 LowPass 0 1", "not a parameter"),
+        ("effect_param 0 LowPass cutoff inf", "finite amount"),
         ("transposition NaN", "finite"),
-        (limiter.as_str(), "lookahead"),
-        (multiband.as_str(), "lookahead"),
+        ("effect_param 0 Limiter lookahead_ms 1", "lookahead"),
+        ("effect_param 0 MultibandDynamics lookahead_ms 1", "lookahead"),
         ("send_level Nowhere post_fader", "no bus 'Nowhere'"),
         ("send_level Music sideways", "not a send tap"),
         ("send_level post_fader", "not a target"),
@@ -213,19 +210,19 @@ fn every_source_round_trips_through_its_fields() {
             combination: AudioModulationCombination::Multiply,
         },
         AudioModulator::Ahdsr {
-            attack: 0.01,
-            hold: 0.5,
-            decay: 0.25,
+            attack_seconds: 0.01,
+            hold_seconds: 0.5,
+            decay_seconds: 0.25,
             sustain: 0.75,
-            release: 2.0,
+            release_seconds: 2.0,
             target: AudioModulationTarget::Volume,
             combination: AudioModulationCombination::Multiply,
         },
         SEEDED,
         AudioModulator::Sidechain {
-            key_bus: AudioBusId(1),
-            attack: 0.1,
-            release: 0.2,
+            key_bus: AudioBusId::from_raw(1),
+            attack_seconds: 0.1,
+            release_seconds: 0.2,
             floor_db: -48.0,
             ceiling_db: -6.0,
             min: 0.25,
@@ -260,8 +257,8 @@ fn warnings(modulator: AudioModulator) -> Vec<Diagnostic> {
 fn sidechain(key_bus: AudioBusId) -> AudioModulator {
     AudioModulator::Sidechain {
         key_bus,
-        attack: 0.1,
-        release: 0.2,
+        attack_seconds: 0.1,
+        release_seconds: 0.2,
         floor_db: -48.0,
         ceiling_db: -6.0,
         min: 0.25,
@@ -274,9 +271,9 @@ fn sidechain(key_bus: AudioBusId) -> AudioModulator {
 
 #[test]
 fn a_missing_sidechain_is_reported_and_still_saves() {
-    assert!(warnings(sidechain(AudioBusId(1))).is_empty());
-    assert!(warnings(sidechain(AudioBusId(0))).is_empty());
-    let missing = warnings(sidechain(AudioBusId(7)));
+    assert!(warnings(sidechain(AudioBusId::from_raw(1))).is_empty());
+    assert!(warnings(sidechain(AudioBusId::MASTER)).is_empty());
+    let missing = warnings(sidechain(AudioBusId::from_raw(7)));
     assert_eq!(missing.len(), 1);
     assert_eq!(missing[0].field.as_deref(), Some("modulators[0].key_bus"));
     assert!(missing[0].message.contains("Key bus 7"), "{missing:?}");
@@ -294,22 +291,16 @@ fn a_missing_sidechain_is_reported_and_still_saves() {
 
 #[test]
 fn a_target_with_nothing_to_bind_is_reported() {
-    let send = |bus, tap| {
-        warnings(SEEDED.with_target(AudioModulationTarget::SendLevel {
-            bus,
-            pre_fader: tap == AudioSendTap::PreFader,
-        }))
-    };
-    let undeclared = send(AudioBusId(7), AudioSendTap::PostFader);
+    let send = |bus, tap| warnings(SEEDED.with_target(AudioModulationTarget::SendLevel { bus, tap }));
+    let undeclared = send(AudioBusId::from_raw(7), AudioSendTap::PostFader);
     assert!(undeclared[0].message.contains("Send bus 7"), "{undeclared:?}");
-    let unsent = send(AudioBusId(1), AudioSendTap::PreFader);
+    let unsent = send(AudioBusId::from_raw(1), AudioSendTap::PreFader);
     assert!(unsent[0].message.contains("no pre_fader send to Music"), "{unsent:?}");
     let unbound = warnings(
         SEEDED
             .with_target(AudioModulationTarget::EffectParameter {
                 slot: 3,
-                effect: AudioEffectKind::LowPass,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::LowPass, 0),
                 amount: 1.0,
             })
             .with_combination(AudioModulationCombination::Add),
@@ -318,14 +309,14 @@ fn a_target_with_nothing_to_bind_is_reported() {
 
     let mut sent = event();
     sent.sends.push(VoiceSend {
-        bus: AudioBusId(1),
+        bus: AudioBusId::from_raw(1),
         level: 1.0,
         tap: AudioSendTap::PreFader,
     });
     sent.modulators
         .push(SEEDED.with_target(AudioModulationTarget::SendLevel {
-            bus: AudioBusId(1),
-            pre_fader: true,
+            bus: AudioBusId::from_raw(1),
+            tap: AudioSendTap::PreFader,
         }));
     assert!(modulator_problems(&sent, &buses()).is_empty());
 }
@@ -359,8 +350,10 @@ fn the_form_lists_the_limits_and_an_effects_parameters() {
     assert!(form.limits().contains("sustain from 0 to 1"));
     form.target = "effect_param 0 Limiter".to_string();
     let limits = form.limits();
-    assert!(limits.contains("Limiter:"), "{limits}");
-    assert!(limits.contains("1 = lookahead_ms"), "{limits}");
+    assert!(
+        limits.contains("Limiter: ceiling_db, lookahead_ms, release_ms"),
+        "{limits}"
+    );
 }
 
 #[test]
@@ -370,15 +363,15 @@ fn a_line_names_the_source_and_where_it_goes() {
         modulator_line(
             1,
             &SEEDED.with_target(AudioModulationTarget::SendLevel {
-                bus: AudioBusId(1),
-                pre_fader: false
+                bus: AudioBusId::from_raw(1),
+                tap: AudioSendTap::PostFader
             }),
             &buses
         ),
         "1: random 4 Hz, 0.25 to 1, seed 9 -> send_level Music post_fader, multiply"
     );
     assert_eq!(
-        modulator_line(0, &sidechain(AudioBusId(7)), &buses),
+        modulator_line(0, &sidechain(AudioBusId::from_raw(7)), &buses),
         "0: sidechain from 7, 0.25 to 1 -> volume, multiply"
     );
 }
@@ -389,8 +382,7 @@ fn modulators_round_trip_through_the_document() {
         SEEDED
             .with_target(AudioModulationTarget::EffectParameter {
                 slot: 1,
-                effect: AudioEffectKind::LowPass,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::LowPass, 0),
                 amount: 0.5,
             })
             .with_combination(AudioModulationCombination::Add),
@@ -404,19 +396,19 @@ fn modulators_round_trip_through_the_document() {
             combination: AudioModulationCombination::Add,
         },
         SEEDED.with_target(AudioModulationTarget::SendLevel {
-            bus: AudioBusId(2),
-            pre_fader: true,
+            bus: AudioBusId::from_raw(2),
+            tap: AudioSendTap::PreFader,
         }),
         AudioModulator::Ahdsr {
-            attack: 0.5,
-            hold: 0.0,
-            decay: 0.25,
+            attack_seconds: 0.5,
+            hold_seconds: 0.0,
+            decay_seconds: 0.25,
             sustain: 0.5,
-            release: 1.0,
+            release_seconds: 1.0,
             target: AudioModulationTarget::Pan,
             combination: AudioModulationCombination::Add,
         },
-        sidechain(AudioBusId(7)),
+        sidechain(AudioBusId::from_raw(7)),
     ];
     let written = merged(EVENT, |event| event.modulators = modulators.clone());
     assert!(written.starts_with("# Footsteps on every surface."), "{written}");

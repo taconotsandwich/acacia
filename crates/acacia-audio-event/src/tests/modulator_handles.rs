@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -48,7 +49,10 @@ fn modulator_handles_reject_presets_and_retired_voices() {
         )
         .unwrap();
     let first = audio.modulator_handle(voice, 0).unwrap().unwrap();
-    assert_eq!((first.owner(), first.owner_id()), (AudioModulatorOwner::Voice, voice.0));
+    assert_eq!(
+        (first.owner(), first.voice()),
+        (AudioModulatorOwner::Voice, Some(voice))
+    );
     assert_eq!(first.slot(), 0);
     assert_eq!(audio.modulator(first).unwrap(), definition());
     assert!(

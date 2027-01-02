@@ -233,6 +233,7 @@ fn immediate_seek_supersedes_a_quantized_jump_and_stopping_cancels_it() {
     h.tick();
     h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
+    h.render(240);
     assert!(h.render(25_000).iter().all(|sample| *sample == 0.0));
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);

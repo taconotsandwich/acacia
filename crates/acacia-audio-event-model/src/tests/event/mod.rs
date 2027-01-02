@@ -25,7 +25,7 @@ fn footstep_event() -> AudioEventDefinition {
         spatializer: None,
         name: "Footstep".to_string(),
         bus: "SFX/Footsteps".to_string(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument: Instrument::Multi {
@@ -81,7 +81,7 @@ fn footstep_event() -> AudioEventDefinition {
         fade_in: acacia_audio_clock::AudioFade::default(),
         fade_out: acacia_audio_clock::AudioFade {
             seconds: 0.1,
-            shape: acacia_audio_clock::FadeShape::EaseOut,
+            shape: acacia_audio_effects::CurveShape::EaseOut,
         },
     }
 }
@@ -103,8 +103,10 @@ fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
             seed: 0,
             target: acacia_audio_voice::voice::modulation::AudioModulationTarget::EffectParameter {
                 slot: 0,
-                effect: acacia_audio_effects::effects::AudioEffectKind::Custom,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(
+                    acacia_audio_effects::effects::AudioEffectKind::Custom,
+                    0,
+                ),
                 amount: 1.0,
             },
             combination: acacia_audio_voice::voice::modulation::AudioModulationCombination::Add,

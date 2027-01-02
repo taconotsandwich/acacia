@@ -5,8 +5,8 @@ public readonly partial record struct AudioEffect
     private readonly FfiAudioEffectHandle _handle;
 
     public override string ToString() =>
-        $"AudioEffect {{ TargetKind = {(AudioEffectTargetKind)_handle.TargetKind}, TargetId = {_handle.TargetId}, Slot "
-        + $"= {_handle.Slot}, Generation = {_handle.Generation} }}";
+        $"AudioEffect {{ {(_handle.TargetKind == 0 ? "Bus" : "Voice")} = {_handle.TargetId}, Slot = {_handle.Slot}, "
+        + $"Generation = {_handle.Generation} }}";
 
     internal AudioEffect(FfiAudioEffectHandle handle)
     {
@@ -15,7 +15,17 @@ public readonly partial record struct AudioEffect
         _handle = handle;
     }
 
-    public AudioEffectTargetKind TargetKind => (AudioEffectTargetKind)RequireHandle().TargetKind;
+    public AudioEffectTargetKind TargetKind
+    {
+        get
+        {
+            var handle = RequireHandle();
+            return handle.TargetKind == 0
+                ? new AudioEffectTargetKind.Bus(new AudioBusId(handle.TargetId))
+                : new AudioEffectTargetKind.Voice(new AudioVoiceId(handle.TargetId));
+        }
+    }
+
     public unsafe ulong LatencyFrames
     {
         get
@@ -28,11 +38,6 @@ public readonly partial record struct AudioEffect
             return frames;
         }
     }
-
-    public ulong Generation => RequireHandle().Generation;
-
-    /// <summary>Stable storage slot; use Position for the current processing order.</summary>
-    public int Slot => (int)RequireHandle().Slot;
 
     /// <summary>Zero-based processing position among the occupied effects.</summary>
     public int Position
@@ -47,11 +52,11 @@ public readonly partial record struct AudioEffect
     }
 
     public AudioBus Bus =>
-        TargetKind == AudioEffectTargetKind.Bus
+        RequireHandle().TargetKind == 0
             ? AudioMixer.GetBus(new AudioBusId(_handle.TargetId))
             : throw new InvalidOperationException("This effect belongs to a voice.");
     public AudioVoice Voice =>
-        TargetKind == AudioEffectTargetKind.Voice
+        RequireHandle().TargetKind == 1
             ? new AudioVoice(_handle.TargetId)
             : throw new InvalidOperationException("This effect belongs to a bus.");
 
@@ -73,20 +78,18 @@ public readonly partial record struct AudioEffect
         }
     }
 
-    public void SetParameter(int index, float value)
+    public void SetParameter(AudioEffectParameterId parameter, float value)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
         RequireParameterValue(float.IsFinite(value));
         AudioInterop.Check(
-            NativeMethods.acacia_audio_effect_set_param(RequireHandle(), (uint)index, value),
+            NativeMethods.acacia_audio_effect_set_param(RequireHandle(), parameter.RequireCode(), value),
             "Audio effect parameter change failed"
         );
     }
 
-    public float GetParameter(int index)
+    public float GetParameter(AudioEffectParameterId parameter)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        float value = NativeMethods.acacia_audio_effect_get_param(RequireHandle(), (uint)index);
+        float value = NativeMethods.acacia_audio_effect_get_param(RequireHandle(), parameter.RequireCode());
         if (!float.IsFinite(value))
             throw AudioException.Failure("Audio effect parameter read failed");
         return value;
@@ -137,21 +140,12 @@ public readonly partial record struct AudioEffect
     {
         get
         {
-            int state = NativeMethods.acacia_audio_effect_get_load_state(RequireHandle());
-            if (state < 0 || state > (int)AudioEffectLoadState.Failed)
-                throw AudioException.Failure("Audio effect load state read failed");
-            return (AudioEffectLoadState)state;
-        }
-    }
-
-    public string LoadError
-    {
-        get
-        {
             var handle = RequireHandle();
-            return AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
-                NativeMethods.acacia_audio_effect_get_error(handle, buffer, capacity)
-            );
+            return AudioEffectLoadState.FromNative(NativeMethods.acacia_audio_effect_get_load_state(handle), () =>
+                AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
+                    NativeMethods.acacia_audio_effect_get_error(handle, buffer, capacity)
+                )
+            ) ?? throw AudioException.Failure("Audio effect load state read failed");
         }
     }
 
@@ -186,85 +180,110 @@ public readonly partial record struct AudioEffect
     internal void Remove() =>
         AudioInterop.Check(NativeMethods.acacia_audio_effect_remove(RequireHandle()), "Audio effect removal failed");
 
-    public int ParameterCount
+    /// <summary>
+    /// Every parameter of the effect, in the order of its parameter enum. A custom effect lists the ones its processor
+    /// declares.
+    /// </summary>
+    public AudioEffectParameterId[] Parameters
     {
         get
         {
+            AudioEffectKind kind = Kind;
             int count = NativeMethods.acacia_audio_effect_get_param_count(RequireHandle());
             if (count < 0)
                 throw AudioException.Failure("Audio parameter count read failed");
-            return count;
+            return AudioEffectParameterId.All(kind, count);
         }
     }
 
-    public unsafe AudioEffectParameterInfo GetParameterInfo(int index)
+    /// <summary>The parameter called <paramref name="name"/>, or null when the effect has no such one.</summary>
+    public AudioEffectParameterId? FindParameter(string name)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        var handle = RequireHandle();
-        FfiAudioEffectParameterInfo info;
-        AudioInterop.Check(
-            NativeMethods.acacia_audio_effect_get_param_info(handle, (uint)index, (IntPtr)(&info)),
-            "Audio parameter description read failed"
-        );
-        string name = AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
-            NativeMethods.acacia_audio_effect_get_param_name(handle, (uint)index, buffer, capacity)
-        );
-        return AudioEffectParameterInfo.FromNative(
-            name,
-            in info,
-            info.Shape == 3 ? GetDataParameter(index, true) : default
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        foreach (AudioEffectParameterId parameter in Parameters)
+        {
+            if (ReadParameterName(parameter) == name)
+                return parameter;
+        }
+        return null;
+    }
+
+    private string ReadParameterName(AudioEffectParameterId parameter)
+    {
+        FfiAudioEffectHandle handle = RequireHandle();
+        return AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
+            NativeMethods.acacia_audio_effect_get_param_name(handle, parameter.RequireCode(), buffer, capacity)
         );
     }
 
-    public void SetIntegerParameter(int index, int value)
+    public unsafe AudioEffectParameterInfo GetParameterInfo(AudioEffectParameterId parameter)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        var handle = RequireHandle();
+        FfiAudioEffectParameterInfo info;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_effect_set_param_int(RequireHandle(), (uint)index, value),
+            NativeMethods.acacia_audio_effect_get_param_info(handle, parameter.RequireCode(), (IntPtr)(&info)),
+            "Audio parameter description read failed"
+        );
+        string name = ReadParameterName(parameter);
+        return AudioEffectParameterInfo.FromNative(
+            name,
+            in info,
+            info.Shape == 3 ? GetDataParameter(parameter, true) : default
+        );
+    }
+
+    public void SetIntegerParameter(AudioEffectParameterId parameter, int value)
+    {
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_effect_set_param_int(RequireHandle(), parameter.RequireCode(), value),
             "Audio integer parameter change failed"
         );
     }
 
-    public unsafe int GetIntegerParameter(int index)
+    public unsafe int GetIntegerParameter(AudioEffectParameterId parameter)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
         int value;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_effect_get_param_int(RequireHandle(), (uint)index, (IntPtr)(&value)),
+            NativeMethods.acacia_audio_effect_get_param_int(RequireHandle(), parameter.RequireCode(), (IntPtr)(&value)),
             "Audio integer parameter read failed"
         );
         return value;
     }
 
-    public void SetBooleanParameter(int index, bool value)
+    public void SetBooleanParameter(AudioEffectParameterId parameter, bool value)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
         AudioInterop.Check(
-            NativeMethods.acacia_audio_effect_set_param_bool(RequireHandle(), (uint)index, value ? (byte)1 : (byte)0),
+            NativeMethods.acacia_audio_effect_set_param_bool(
+                RequireHandle(),
+                parameter.RequireCode(),
+                value ? (byte)1 : (byte)0
+            ),
             "Audio boolean parameter change failed"
         );
     }
 
-    public unsafe bool GetBooleanParameter(int index)
+    public unsafe bool GetBooleanParameter(AudioEffectParameterId parameter)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
         byte value;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_effect_get_param_bool(RequireHandle(), (uint)index, (IntPtr)(&value)),
+            NativeMethods.acacia_audio_effect_get_param_bool(
+                RequireHandle(),
+                parameter.RequireCode(),
+                (IntPtr)(&value)
+            ),
             "Audio boolean parameter read failed"
         );
         return value != 0;
     }
 
-    public unsafe void SetDataParameter(int index, ReadOnlySpan<byte> value)
+    public unsafe void SetDataParameter(AudioEffectParameterId parameter, ReadOnlySpan<byte> value)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
         RequireParameterValue(value.Length <= 65_536);
         fixed (byte* data = value)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_effect_set_param_data(
                     RequireHandle(),
-                    (uint)index,
+                    parameter.RequireCode(),
                     (IntPtr)data,
                     value.Length
                 ),
@@ -273,14 +292,17 @@ public readonly partial record struct AudioEffect
     }
 
     /// <returns>The required byte count. An undersized destination is left untouched.</returns>
-    public unsafe int ReadDataParameter(int index, Span<byte> destination, bool defaultValue = false)
+    public unsafe int ReadDataParameter(
+        AudioEffectParameterId parameter,
+        Span<byte> destination,
+        bool defaultValue = false
+    )
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
         fixed (byte* data = destination)
         {
             int length = NativeMethods.acacia_audio_effect_get_param_data(
                 RequireHandle(),
-                (uint)index,
+                parameter.RequireCode(),
                 defaultValue ? (byte)1 : (byte)0,
                 (IntPtr)data,
                 destination.Length
@@ -291,11 +313,11 @@ public readonly partial record struct AudioEffect
         }
     }
 
-    public byte[] GetDataParameter(int index, bool defaultValue = false)
+    public byte[] GetDataParameter(AudioEffectParameterId parameter, bool defaultValue = false)
     {
-        int length = ReadDataParameter(index, Span<byte>.Empty, defaultValue);
+        int length = ReadDataParameter(parameter, Span<byte>.Empty, defaultValue);
         byte[] data = new byte[length];
-        if (ReadDataParameter(index, data, defaultValue) != length)
+        if (ReadDataParameter(parameter, data, defaultValue) != length)
             throw new InvalidOperationException("Audio parameter data changed during the read.");
         return data;
     }

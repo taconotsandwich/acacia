@@ -3,6 +3,7 @@
 #[path = "support/wait.rs"]
 mod workloads;
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -92,7 +93,7 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
     read_signal(&mut app, &mut capture);
     let discovery = DiscoveryProbe::start();
     for (index, rate) in [44100, 48000].repeat(3).into_iter().enumerate() {
-        let before = app.world.resource::<AudioClock>().0.current_samples();
+        let before = app.world.resource::<AudioClock>().dsp().current_samples();
         let position = monitor.played_seconds();
         // The first outage exceeds the old 1.75-second retry window. Input
         // recovery runs on its owner while the app waits for this response.
@@ -108,7 +109,7 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
                 .is_some_and(|format| format.sample_rate == rate)
                 && capture.format().is_some_and(|format| format.device_sample_rate == rate)
                 && capture.is_capturing()
-                && app.world.resource::<AudioClock>().0.current_samples() > before;
+                && app.world.resource::<AudioClock>().dsp().current_samples() > before;
             if ready {
                 break;
             }
@@ -236,7 +237,7 @@ fn terminal_capture_releases_its_client_before_the_game_observes_loss() {
     use acacia_audio::{AudioError, AudioInput, AudioInputOptions, AudioMemory, AudioPcmOptions};
     use cpal::traits::HostTrait;
     let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
-    let clock = AudioClock(Arc::new(acacia_audio::DspClock::new(48_000)));
+    let clock = AudioClock::from_dsp(Arc::new(acacia_audio::DspClock::new(48_000)));
     let memory = AudioMemory::default();
     let mut input = AudioInput::default();
     let mut capture = input

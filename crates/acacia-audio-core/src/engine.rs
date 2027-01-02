@@ -6,8 +6,35 @@ use crate::{AudioAmbisonicFormat, AudioRenderState, AudioSpeaker};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::AudioInputPermission;
 use crate::{AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioError};
+use crate::{AudioInputPermission, AudioOwnerId, RuntimeAudioClip};
+
+/// A clip of samples the engine decoded or rendered. A game makes a
+/// [`crate::RuntimeAudioClip`].
+pub trait AudioClipInternal: Sized {
+    fn buffered(data: Arc<[f32]>, sample_rate: u32, channels: u16, frames: u64, duration: f64) -> Self;
+
+    /// The clip as one a script made, such as a finished recording.
+    fn into_runtime(self) -> RuntimeAudioClip;
+}
+
+impl AudioClipInternal for AudioClip {
+    fn buffered(data: Arc<[f32]>, sample_rate: u32, channels: u16, frames: u64, duration: f64) -> Self {
+        Self {
+            metadata: Default::default(),
+            load_type: AudioClipLoadType::Buffer,
+            data: AudioClipData::Buffer(data),
+            sample_rate,
+            channels,
+            frames,
+            duration,
+        }
+    }
+
+    fn into_runtime(self) -> RuntimeAudioClip {
+        RuntimeAudioClip(self)
+    }
+}
 
 /// What the file of `clip` says beside its samples.
 pub fn clip_metadata(clip: &AudioClip) -> &Arc<AudioClipMetadata> {
@@ -17,6 +44,26 @@ pub fn clip_metadata(clip: &AudioClip) -> &Arc<AudioClipMetadata> {
 /// [`clip_metadata`], to replace or change it.
 pub fn clip_metadata_mut(clip: &mut AudioClip) -> &mut Arc<AudioClipMetadata> {
     &mut clip.metadata
+}
+
+/// An id as the C ABI, a document or a table of the engine holds it. Games get
+/// ids from the mixer and cannot build one.
+pub trait RawId: Copy {
+    type Raw;
+
+    fn from_raw(raw: Self::Raw) -> Self;
+
+    fn raw(self) -> Self::Raw;
+}
+
+/// The owner the tables of the engine hold as `code`, where zero is none.
+pub fn owner_from_code(code: u64) -> Option<AudioOwnerId> {
+    (code != 0).then(|| AudioOwnerId::from_raw(code))
+}
+
+/// What the tables of the engine hold for `owner`.
+pub fn owner_code(owner: Option<AudioOwnerId>) -> u64 {
+    owner.map_or(0, AudioOwnerId::raw)
 }
 
 /// Options or a document the engine refuses unless every value is usable.

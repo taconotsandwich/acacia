@@ -106,7 +106,7 @@ fn audio_room_ffi_round_trips_and_validates() {
         );
         scope.with_mut(|w| {
             assert_eq!(
-                w.get_component::<AudioRoom>(entity).unwrap().room_tone.as_deref(),
+                w.get_component::<AudioRoom>(entity).unwrap().room_tone(),
                 Some("audio://amb")
             );
         });
@@ -114,7 +114,7 @@ fn audio_room_ffi_round_trips_and_validates() {
         exit_deferred();
         scope.with_mut(flush_core_commands);
         scope.with_mut(|w| {
-            assert_eq!(w.get_component::<AudioRoom>(entity).unwrap().room_tone, None);
+            assert_eq!(w.get_component::<AudioRoom>(entity).unwrap().room_tone(), None);
         });
         assert_eq!(
             acacia_audio_room_set_room_tone_volume(ffi, -0.5),

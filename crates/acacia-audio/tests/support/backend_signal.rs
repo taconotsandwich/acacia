@@ -1,8 +1,10 @@
 use acacia_app::App;
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_audio::{
     Audio, AudioBackend, AudioChannelMixMatrix, AudioClip, AudioClock, AudioInput, AudioInputOptions,
     AudioInputSession, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioVoiceMonitor, engine::AudioState,
 };
+use acacia_audio_core::engine::AudioClipInternal;
 use serde_json::json;
 
 use super::backend_control::control;
@@ -42,7 +44,7 @@ pub(crate) fn duplex(
     let monitor = AudioState::of(&app.world.resource::<Audio>())
         .voice_monitor(voice)
         .unwrap();
-    let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let clock = AudioClock::from_dsp(app.world.resource::<AudioClock>().dsp().clone());
     let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let capture = app
         .world

@@ -43,12 +43,12 @@ public sealed class AudioListenerTests
         var plain = value with { SurfaceMaterials = false };
         Assert.Equal(plain, AudioGeometryOcclusion.FromNative(plain.ToNative()));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            default(AudioVoice).SetGeometryOcclusion(default(AudioGeometryOcclusion))
+            default(AudioVoice).SetGeometryOcclusion(value with { Dimension = (AudioGeometryDimension)2 })
         );
         foreach (float interval in new[] { -1, 61, float.NaN, float.PositiveInfinity })
         {
             var options = value with { QueryIntervalSeconds = interval };
-            AudioException refused = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioException refused = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 default(AudioVoice).SetGeometryOcclusion(options)
             );
             Assert.Equal(
@@ -57,7 +57,7 @@ public sealed class AudioListenerTests
             );
         }
         var blocked = value with { Blocked = new AudioOcclusion { Obstruction = 2 } };
-        AudioException occlusion = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioException occlusion = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             default(AudioVoice).SetGeometryOcclusion(blocked)
         );
         Assert.Equal(
@@ -75,15 +75,15 @@ public sealed class AudioListenerTests
         var voice = default(AudioVoice);
         foreach (int index in new[] { -1, 8, int.MaxValue })
         {
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.GetListenerOcclusion(index));
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.SetListenerOcclusion(index, null));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => voice.GetListenerOcclusion(index));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => voice.SetListenerOcclusion(index, null));
         }
         foreach (float value in new[] { -1, 2, float.NaN, float.PositiveInfinity })
         {
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 voice.SetListenerOcclusion(0, new AudioOcclusion { Occlusion = value })
             );
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 voice.SetListenerOcclusion(7, new AudioOcclusion { Obstruction = value })
             );
         }
@@ -164,7 +164,6 @@ public sealed class AudioListenerTests
         foreach (
             var value in new[]
             {
-                default(AudioListener),
                 new AudioListener { Forward = Vector3.Zero },
                 new AudioListener { Forward = Vector3.UnitY },
                 new AudioListener { Position = new(float.NaN, 0, 0) },
@@ -174,7 +173,7 @@ public sealed class AudioListenerTests
             }
         )
         {
-            AudioException refused = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioException refused = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.SetListener(0, value)
             );
             Assert.Equal(
@@ -185,8 +184,8 @@ public sealed class AudioListenerTests
         }
         foreach (int index in new[] { -1, 8, int.MaxValue })
         {
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SetListener(index, null));
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.GetListener(index));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.SetListener(index, null));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.GetListener(index));
         }
     }
 
@@ -254,8 +253,8 @@ public sealed class AudioListenerTests
         var filter = new ListenerZoneFilter(AudioGeometryDimension.TwoD, 0b101);
         foreach (int index in new[] { -1, 8, int.MaxValue })
         {
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.GetListenerZoneFilter(index));
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.GetListenerZoneFilter(index));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.SetListenerZoneFilter(index, filter)
             );
         }

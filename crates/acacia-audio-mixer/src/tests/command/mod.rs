@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_spatial::AudioAttenuationMode;
 use acacia_audio_spatial::SpatialParams;
 use acacia_core::Vector3;
@@ -37,25 +38,25 @@ fn spatial_params_default_attenuation_model() {
 #[test]
 fn audio_command_stop_voice_fields() {
     let cmd = AudioCommand::StopVoice {
-        voice_id: AudioVoiceId(1),
+        voice_id: AudioVoiceId::from_raw(1),
         fade: AudioFade::linear(0.2),
     };
     let AudioCommand::StopVoice { voice_id, fade } = cmd else {
         panic!("unexpected variant");
     };
-    assert_eq!(voice_id, AudioVoiceId(1));
+    assert_eq!(voice_id, AudioVoiceId::from_raw(1));
     assert_eq!(fade, AudioFade::linear(0.2));
 }
 
 #[test]
 fn audio_command_set_bus_volume_fields() {
     let cmd = AudioCommand::SetBusVolume {
-        bus: AudioBusId(0),
+        bus: AudioBusId::MASTER,
         volume: 0.8,
         fade: AudioFade::ease_out(0.05),
     };
     if let AudioCommand::SetBusVolume { bus, volume, fade } = cmd {
-        assert_eq!(bus, AudioBusId(0));
+        assert_eq!(bus, AudioBusId::MASTER);
         assert!((volume - 0.8).abs() < f32::EPSILON);
         assert_eq!(fade, AudioFade::ease_out(0.05));
     } else {
@@ -113,29 +114,25 @@ fn audio_command_set_listener_state_fields() {
 #[test]
 fn audio_command_pause_resume_voice_fields() {
     let pause = AudioCommand::PauseVoice {
-        voice_id: AudioVoiceId(5),
+        voice_id: AudioVoiceId::from_raw(5),
     };
     let resume = AudioCommand::ResumeVoice {
-        voice_id: AudioVoiceId(5),
+        voice_id: AudioVoiceId::from_raw(5),
     };
     assert!(matches!(
         pause,
-        AudioCommand::PauseVoice {
-            voice_id: AudioVoiceId(5)
-        }
+        AudioCommand::PauseVoice { voice_id } if voice_id == AudioVoiceId::from_raw(5)
     ));
     assert!(matches!(
         resume,
-        AudioCommand::ResumeVoice {
-            voice_id: AudioVoiceId(5)
-        }
+        AudioCommand::ResumeVoice { voice_id } if voice_id == AudioVoiceId::from_raw(5)
     ));
 }
 
 #[test]
 fn audio_command_set_voice_playback_rate_fields() {
     let cmd = AudioCommand::SetVoicePlaybackRate {
-        voice_id: AudioVoiceId(3),
+        voice_id: AudioVoiceId::from_raw(3),
         playback_rate: 1.5,
     };
     if let AudioCommand::SetVoicePlaybackRate {
@@ -143,7 +140,7 @@ fn audio_command_set_voice_playback_rate_fields() {
         playback_rate,
     } = cmd
     {
-        assert_eq!(voice_id, AudioVoiceId(3));
+        assert_eq!(voice_id, AudioVoiceId::from_raw(3));
         assert!((playback_rate - 1.5).abs() < f32::EPSILON);
     } else {
         panic!("unexpected variant");

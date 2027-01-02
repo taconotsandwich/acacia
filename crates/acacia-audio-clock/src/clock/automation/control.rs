@@ -2,6 +2,7 @@ use crate::{AudioEffect, AudioEffectTargetKind, AudioSendTap, clock::automation:
 
 use super::AutomationCurve;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
+use acacia_audio_effects::AudioEffectParameterId;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -31,7 +32,10 @@ pub enum AudioAutomationTarget {
     },
     /// Overrides the current base or snapshot value; modulators combine
     /// afterward. Only float parameters with fixed latency qualify.
-    EffectParameter { effect: AudioEffect, index: usize },
+    EffectParameter {
+        effect: AudioEffect,
+        parameter: AudioEffectParameterId,
+    },
 }
 
 impl AudioAutomationTarget {

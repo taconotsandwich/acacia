@@ -8,7 +8,7 @@ use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 const MASTER: u32 = 0;
-const EXPONENTIAL: u8 = 1;
+const EXPONENTIAL: u8 = 0;
 const BLOCK: usize = 64;
 /// The window has arrived, or let go, by the end of its first 32-frame hop.
 const SETTLED_SAMPLES: usize = 128;

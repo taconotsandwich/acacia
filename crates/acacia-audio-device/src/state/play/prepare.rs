@@ -4,11 +4,13 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_clock::ports::ScheduleHost;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::effects::chain::EffectChainInternal;
 use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
+use acacia_audio_spatial::AudioSpatializer;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
@@ -198,13 +200,13 @@ impl AudioState {
             }
         }
         let voice = VirtualVoice {
-            id: AudioVoiceId(0),
+            id: AudioVoiceId::from_raw(0),
             position: voice_position,
             velocity: Vec3::ZERO,
             volume: options.volume,
             playback_rate,
             pan: options.pan,
-            priority: options.priority,
+            priority: options.priority.value(),
             protected: options.concurrency.protected,
             min_distance,
             max_distance,
@@ -216,13 +218,16 @@ impl AudioState {
         let spatializer = if ambisonic.is_some() {
             None
         } else {
-            self.spatializers
-                .prepare(options.spatializer.as_deref(), output_sample_rate, &self.memory())?
+            self.spatializers.prepare(
+                options.spatializer.as_ref().map(AudioSpatializer::name),
+                output_sample_rate,
+                &self.memory(),
+            )?
         };
         let named_spatializer = options
             .spatializer
-            .as_deref()
-            .map(|name| NamedSpatializer::new(name, &self.memory()))
+            .as_ref()
+            .map(|spatializer| NamedSpatializer::new(spatializer.name(), &self.memory()))
             .transpose()?;
         let preset = self.prepare_voice_preset(
             preset_config.unwrap_or(&acacia_audio_voice::voice::preset::AudioPreset::default()),
@@ -353,7 +358,7 @@ impl AudioState {
             listeners: options.listeners,
             monitor: Some(monitor),
             bus: options.bus,
-            priority: options.priority,
+            priority: options.priority.value(),
             protected: options.concurrency.protected,
             virtualization,
             start_at,

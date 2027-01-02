@@ -1,7 +1,7 @@
 use acacia_app::SettingsError;
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio_clock::AudioFade;
-use acacia_audio_clock::FadeShape;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{config::AudioMixerSettings, config::ConcurrencyGroupConfig};
 use acacia_audio_mixer::{
@@ -34,7 +34,7 @@ fn settings_round_trip_every_value_of_a_group() {
             retrigger_seconds: 0.25,
             steal_fade: AudioFade {
                 seconds: 0.5,
-                shape: FadeShape::SCurve,
+                shape: CurveShape::SCurve,
             },
             ducking: AudioConcurrencyDucking {
                 volume_scale: 0.5,

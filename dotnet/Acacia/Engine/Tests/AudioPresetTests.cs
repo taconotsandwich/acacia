@@ -59,7 +59,7 @@ public sealed class AudioPresetTests
         Assert.Equal(
             "invalid audio parameter native audio processor: processor name must contain 1..256 bytes without NUL",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     new AudioPresetScope(new AudioPreset { Effects = [new AudioEffectPreset(name)] })
                 )
                 .Message
@@ -69,13 +69,13 @@ public sealed class AudioPresetTests
     [Fact]
     public void PresetsRejectOversizedPayloadsAndWrongBuiltinValueTypes()
     {
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPresetScope(new AudioPreset { Effects = [new AudioEffectPreset(new string('音', 86))] })
         );
         Assert.Equal(
             "invalid audio parameter effect preset: parameter data exceeds the supported byte limit",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     new AudioPresetScope(
                         new AudioPreset
                         {
@@ -94,7 +94,7 @@ public sealed class AudioPresetTests
         Assert.Equal(
             "invalid audio parameter effect parameter: parameter type mismatch, non-finite value, or oversized data",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     new AudioPresetScope(
                         new AudioPreset
                         {
@@ -112,7 +112,7 @@ public sealed class AudioPresetTests
         Assert.Equal(
             "invalid audio parameter bus preset: invalid send, routing cycle or capacity exhausted",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     AudioMixer.MasterBus.ApplyPreset(
                         new AudioPreset { Sends = new[] { new AudioVoiceSend(AudioBusId.Music, float.NaN) } }
                     )
@@ -130,7 +130,6 @@ public sealed class AudioPresetTests
             return;
         AudioBus bus = AudioMixer.MasterBus;
         Assert.Throws<InvalidOperationException>(() => bus.PresetLoadState);
-        Assert.Throws<InvalidOperationException>(() => bus.PresetLoadError);
         Assert.Throws<InvalidOperationException>(() => bus.ApplyPreset(new AudioPreset()));
     }
 
@@ -138,7 +137,6 @@ public sealed class AudioPresetTests
     public void PresetLoadingQueriesReportUnavailableNativeVoices()
     {
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).PresetLoadState);
-        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).PresetLoadError);
         if (
             !NativeFfiFixture.IsAvailable(
                 "audio-preset-loading",
@@ -149,13 +147,15 @@ public sealed class AudioPresetTests
             return;
         var voice = new AudioVoice(1);
         Assert.Throws<InvalidOperationException>(() => voice.PresetLoadState);
-        Assert.Throws<InvalidOperationException>(() => voice.PresetLoadError);
     }
 
     [Fact]
     public void EmptyModulatorSlotsPreserveTheIndicesOfLaterSlots()
     {
-        var modulator = new AudioRandomModulator(0.25f, 0.5f, 2, 123) { Target = AudioModulationTarget.PlaybackRate };
+        var modulator = new AudioModulator.Random(0.25f, 0.5f, 2, 123)
+        {
+            Target = new AudioModulationTarget.PlaybackRate(),
+        };
         using var scope = new AudioPresetScope(new AudioPreset { Modulators = [null, modulator] });
         var preset = Marshal.PtrToStructure<FfiAudioPreset>(scope.Pointer);
         Assert.Equal(2u, preset.ModulatorCount);
@@ -238,7 +238,7 @@ public sealed class AudioPresetTests
                 },
             },
             Sends = new[] { new AudioVoiceSend(AudioBusId.Master, 0.5f, AudioSendTap.PreFader) },
-            Modulators = [new AudioAhdsrModulator(0.1f, 0.2f, 0.3f, 0.5f, 0.4f)],
+            Modulators = [new AudioModulator.Ahdsr(0.1f, 0.2f, 0.3f, 0.5f, 0.4f)],
         };
         using var scope = new AudioPresetScope(preset);
         FfiAudioPreset value = Marshal.PtrToStructure<FfiAudioPreset>(scope.Pointer);
@@ -269,22 +269,22 @@ public sealed class AudioPresetTests
     [Fact]
     public void PresetsRejectInvalidEffectsCountsAndParameters()
     {
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPresetScope(new AudioPreset { Effects = new[] { new AudioEffectPreset(AudioEffectKind.Custom) } })
         );
         Assert.Equal(
             "invalid audio parameter audio preset: at most eight effects, eight sends and eight modulators are "
                 + "supported",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     new AudioPresetScope(new AudioPreset { Effects = new AudioEffectPreset[9] })
                 )
                 .Message
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPresetScope(new AudioPreset { Sends = new AudioVoiceSend[9] })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPresetScope(new AudioPreset { Modulators = new AudioModulator[9] })
         );
         foreach (
@@ -298,7 +298,7 @@ public sealed class AudioPresetTests
             Assert.Equal(
                 $"invalid audio parameter effect preset: {reason}",
                 AudioExceptionTests
-                    .Refused(AudioError.InvalidParameter, () =>
+                    .Refused<AudioError.InvalidParameter>(() =>
                         new AudioPresetScope(
                             new AudioPreset
                             {
@@ -328,7 +328,7 @@ public sealed class AudioPresetTests
         Assert.Equal(
             "invalid audio parameter send level: must be finite and non-negative",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     new AudioPresetScope(
                         new AudioPreset { Sends = new[] { new AudioVoiceSend(AudioBusId.Master, float.NaN) } }
                     )

@@ -1,14 +1,19 @@
 //! The script handle of an authored audio event, `AudioEventInstance`.
 
+use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
+use acacia_audio_effects::engine::effect_parameter;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_audio_clock::{AudioFade, AudioSendTap, Quantization};
-use acacia_audio_core::{AudioClip, AudioError, AudioEventId};
+use acacia_audio_core::{AudioClip, AudioError, AudioEventId, AudioOwnerId};
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::engine::access::{read_mixer, resolve_loaded_asset};
 use acacia_audio_device::engine::bus_handle;
 use acacia_audio_device::handles::AudioBus;
-use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue};
+use acacia_audio_effects::effects::{
+    AudioEffectKind, AudioEffectParameterId, AudioEffectParameterInfo, AudioEffectParameterValue,
+};
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::AudioTransitionStatus;
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -63,7 +68,7 @@ impl AudioEventInstance {
     /// The handle of event `id` of `events`.
     pub(super) fn of(events: &AudioEvents, id: AudioEventId) -> Self {
         Self {
-            id: id.0,
+            id: id.raw(),
             scope: events.script_scope,
         }
     }
@@ -74,7 +79,7 @@ impl AudioEventInstance {
         if self.scope == 0 || self.scope != events.script_scope {
             return Err(unknown_or_released());
         }
-        Ok(AudioEventId(self.id))
+        Ok(AudioEventId::from_raw(self.id))
     }
 
     /// The live event this handle names in `events`: [`id_in`](Self::id_in),
@@ -238,6 +243,12 @@ impl AudioEventInstance {
         self.read_instance(ctx, |_, _, instance| Ok(instance.effective_listeners()))
     }
 
+    /// The id notices, the inspector and the live edits know this instance by.
+    /// The default handle holds the one of no instance.
+    pub fn id(&self) -> AudioEventId {
+        AudioEventId::from_raw(self.id)
+    }
+
     /// Whether this handle names no live instance: it was released by a script
     /// or by the engine, is the default handle, or belongs to another world.
     pub fn is_released(&self, ctx: &ScriptCtx<'_>) -> bool {
@@ -333,14 +344,19 @@ impl AudioEventInstance {
         self.read_instance(ctx, |_, _, instance| Ok(instance.paused()))
     }
 
-    /// Owner identity used for owner-scoped concurrency.
-    pub fn concurrency_owner(&self, ctx: &ScriptCtx<'_>) -> Result<u64, AudioError> {
+    /// The game object this instance belongs to, which groups that limit per
+    /// owner count it for.
+    pub fn concurrency_owner(&self, ctx: &ScriptCtx<'_>) -> Result<Option<AudioOwnerId>, AudioError> {
         self.read_instance(ctx, |_, _, instance| Ok(instance.concurrency_owner()))
     }
 
-    /// Set the owner identity for owner-scoped concurrency before starting or
-    /// after stopping.
-    pub fn set_concurrency_owner(&self, ctx: &mut ScriptCtx<'_>, owner: u64) -> Result<(), AudioError> {
+    /// Set the game object this instance belongs to, before starting or after
+    /// stopping.
+    pub fn set_concurrency_owner(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        owner: Option<AudioOwnerId>,
+    ) -> Result<(), AudioError> {
         self.write_events(ctx, |events, id| events.set_concurrency_owner(id, owner))
     }
 
@@ -372,11 +388,6 @@ impl AudioEventInstance {
     /// Stop playback with the requested fade.
     pub fn stop(&self, ctx: &mut ScriptCtx<'_>, fade: AudioFade) -> Result<(), AudioError> {
         self.write_events(ctx, |events, id| events.stop(id, fade))
-    }
-
-    /// Stop playback with the default fade, linear over a tenth of a second.
-    pub fn stop_default(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), AudioError> {
-        self.stop(ctx, AudioFade::linear(0.1))
     }
 
     /// Trigger an authored transition by name. `None` uses the event's
@@ -483,40 +494,78 @@ impl AudioEventInstance {
         self.read_events(ctx, |events, id| events.effect_kind(id, slot))
     }
 
-    /// Number of parameters on the effect in `slot`.
-    pub fn get_effect_parameter_count(&self, ctx: &ScriptCtx<'_>, slot: usize) -> Result<usize, AudioError> {
-        self.read_events(ctx, |events, id| events.effect_param_count(id, slot))
+    /// Every parameter of the effect in `slot`, in the order of its parameter
+    /// enum. A custom effect lists the ones its processor declares.
+    pub fn get_effect_parameters(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        slot: usize,
+    ) -> Result<Vec<AudioEffectParameterId>, AudioError> {
+        self.read_events(ctx, |events, id| {
+            let kind = events.effect_kind(id, slot)?;
+            Ok((0..events.effect_param_count(id, slot)?)
+                .map(|index| effect_parameter(kind, index))
+                .collect())
+        })
     }
 
-    /// Metadata describing parameter `index` of the effect in `slot`.
+    /// The parameter called `name` of the effect in `slot`, or `None` when it
+    /// has no such one.
+    pub fn find_effect_parameter(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        slot: usize,
+        name: &str,
+    ) -> Result<Option<AudioEffectParameterId>, AudioError> {
+        self.read_events(ctx, |events, id| {
+            let kind = events.effect_kind(id, slot)?;
+            for index in 0..events.effect_param_count(id, slot)? {
+                if events.effect_param_info(id, slot, index)?.name == name {
+                    return Ok(Some(effect_parameter(kind, index)));
+                }
+            }
+            Ok(None)
+        })
+    }
+
+    /// Metadata describing `parameter` of the effect in `slot`.
     pub fn get_effect_parameter_info(
         &self,
         ctx: &ScriptCtx<'_>,
         slot: usize,
-        index: usize,
+        parameter: impl Into<AudioEffectParameterId>,
     ) -> Result<AudioEffectParameterInfo, AudioError> {
-        self.read_events(ctx, |events, id| events.effect_param_info(id, slot, index).cloned())
+        self.read_events(ctx, |events, id| {
+            let index = parameter.into().index_on(events.effect_kind(id, slot)?)?;
+            events.effect_param_info(id, slot, index).cloned()
+        })
     }
 
-    /// Current value of parameter `index` of the effect in `slot`.
+    /// Current value of `parameter` of the effect in `slot`.
     pub fn get_effect_parameter(
         &self,
         ctx: &ScriptCtx<'_>,
         slot: usize,
-        index: usize,
+        parameter: impl Into<AudioEffectParameterId>,
     ) -> Result<AudioEffectParameterValue<'static>, AudioError> {
-        self.read_events(ctx, |events, id| Ok(events.effect_param(id, slot, index)?.into_owned()))
+        self.read_events(ctx, |events, id| {
+            let index = parameter.into().index_on(events.effect_kind(id, slot)?)?;
+            Ok(events.effect_param(id, slot, index)?.into_owned())
+        })
     }
 
-    /// Set parameter `index` of the effect in `slot`.
+    /// Set `parameter` of the effect in `slot`.
     pub fn set_effect_parameter<'a>(
         &self,
         ctx: &mut ScriptCtx<'_>,
         slot: usize,
-        index: usize,
+        parameter: impl Into<AudioEffectParameterId>,
         value: impl Into<AudioEffectParameterValue<'a>>,
     ) -> Result<(), AudioError> {
-        self.write_events(ctx, |events, id| events.set_effect_param(id, slot, index, value))
+        self.write_events(ctx, |events, id| {
+            let index = parameter.into().index_on(events.effect_kind(id, slot)?)?;
+            events.set_effect_param(id, slot, index, value)
+        })
     }
 
     /// Whether the effect in `slot` is bypassed.

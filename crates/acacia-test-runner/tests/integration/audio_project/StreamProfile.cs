@@ -89,7 +89,7 @@ internal static class StreamProfile
         AudioMixer.ResetCosts();
         Expect.Equal(beforeBus.Exclusive.Window + 2, bus.Cost.Exclusive.Window);
         Expect.Equal(0ul, bus.Cost.Exclusive.Measurements);
-        Expect.Equal(0f, effect.GetParameter(0));
+        Expect.Equal(0f, effect.GetParameter(AudioGainParam.GainDb));
         Expect.Equal(0ul, effect.LatencyFrames);
         Expect.SequenceEqual(new float[] { 0.125f, -0.25f }, Audio.Render(1));
         Expect.Equal(1ul, effect.Cost.Measurements);

@@ -1,4 +1,6 @@
 use super::outcomes::reported_outcome;
+use acacia_audio::engine::AudioClipInternal;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::{
     Audio, AudioClip, AudioCommand, AudioFade, AudioMixerSettings, AudioPlayOptions, AudioVoice, AudioVoiceId,
     engine::{AudioState, voice_handle},
@@ -213,7 +215,7 @@ fn symbolic_audio_clips_replay_and_preview_restores_both_properties() {
 fn missing_audio_state_and_stopped_voices_are_rejected_without_reservations() {
     let mut world = World::new();
     assert!(matches!(
-        acacia_tween::engine::clip_play(&clip(voice_handle(AudioVoiceId(0)), 0.), &mut world),
+        acacia_tween::engine::clip_play(&clip(voice_handle(AudioVoiceId::from_raw(0)), 0.), &mut world),
         Err(TweenError::MissingBinding)
     ));
     let (voice, _rx) = install(&mut world);

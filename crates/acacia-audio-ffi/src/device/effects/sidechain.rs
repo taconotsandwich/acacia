@@ -10,7 +10,7 @@ pub extern "C" fn acacia_audio_effect_set_sidechain(effect: FfiAudioEffectHandle
         }
         with_effect!(effect, mutate, |owner| owner.set_effect_sidechain(
             AudioEffect::from_ffi(effect)?,
-            (enabled != 0).then_some(AudioBusId(bus)),
+            (enabled != 0).then_some(AudioBusId::from_raw(bus)),
         ))
     })
 }
@@ -23,7 +23,7 @@ pub extern "C" fn acacia_audio_effect_get_sidechain(effect: FfiAudioEffectHandle
     acacia_ffi_abi::guard(|| {
         let result = with_effect!(effect, read, |owner| owner
             .effect(AudioEffect::from_ffi(effect)?)
-            .map(|effect| effect.sidechain.map(|bus| bus.0))
+            .map(|effect| effect.sidechain.map(|bus| bus.raw()))
             .ok_or_else(missing_effect));
         value::write_optional(out, result)
     })

@@ -55,6 +55,31 @@ pub fn unit_range(field: &str, value: f32) -> Result<(), AudioError> {
     Ok(())
 }
 
+/// Refuse an argument named `name` unless `holds`.
+pub fn require(holds: bool, name: &'static str, reason: &'static str) -> Result<(), AudioError> {
+    holds.then_some(()).ok_or(AudioError::InvalidParameter { name, reason })
+}
+
+pub fn require_text(name: &'static str, value: &str) -> Result<(), AudioError> {
+    require(!value.is_empty(), name, "must not be empty")
+}
+
+pub fn require_unit_range(name: &'static str, value: f32) -> Result<(), AudioError> {
+    require((0.0..=1.0).contains(&value), name, "must be between 0 and 1")
+}
+
+pub fn require_non_negative(name: &'static str, value: f32) -> Result<(), AudioError> {
+    require(
+        value.is_finite() && value >= 0.0,
+        name,
+        "must be finite and not negative",
+    )
+}
+
+pub fn require_finite(name: &'static str, value: f32) -> Result<(), AudioError> {
+    require(value.is_finite(), name, "must be finite")
+}
+
 pub fn nested_field(prefix: &str, result: Result<(), AudioError>) -> Result<(), AudioError> {
     result.map_err(|error| match error {
         AudioError::InvalidEvent(message) => AudioError::InvalidEvent(format!("{prefix}.{message}")),

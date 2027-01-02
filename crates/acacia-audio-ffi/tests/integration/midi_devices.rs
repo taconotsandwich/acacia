@@ -57,7 +57,7 @@ const NO_INPUT_INFO: FfiMidiInputInfo = FfiMidiInputInfo {
 fn midi_access_snapshot_is_owned_and_world_independent() {
     let mut info = FfiMidiAccessStatus {
         state: 99,
-        sysex_enabled: 99,
+        sys_ex_enabled: 99,
     };
     let mut snapshot = 0;
     assert_eq!(

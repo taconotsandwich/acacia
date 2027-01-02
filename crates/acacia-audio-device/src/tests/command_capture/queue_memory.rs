@@ -2,6 +2,7 @@ use super::*;
 use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 

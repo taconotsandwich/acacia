@@ -2,12 +2,10 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiRegion
 {
-    public MidiRegion() { }
-
-    public MidiKeyRange Keys { get; init; } = new();
-    public MidiKeyRange Velocities { get; init; } = new();
+    public MidiKeyRange Keys { get; init; }
+    public MidiKeyRange Velocities { get; init; }
     public uint Sample { get; init; }
-    public MidiSampleOptions SampleOptions { get; init; } = new();
+    public MidiSampleOptions SampleOptions { get; init; }
     public ushort KeyGroup { get; init; }
     public bool SelfNonExclusive { get; init; }
     public MidiArticulation? Articulation { get; init; }

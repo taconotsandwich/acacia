@@ -59,6 +59,15 @@ impl VoiceTable {
             return TableInsert::Inserted;
         }
 
+        if let Some(slot) = self
+            .slots
+            .iter_mut()
+            .find(|slot| slot.as_ref().is_some_and(|voice| voice.cut))
+        {
+            let cut = slot.replace(voice).expect("matched slot contains a voice");
+            return TableInsert::Evicted(cut);
+        }
+
         let Some((index, lowest)) = self
             .slots
             .iter()
@@ -163,11 +172,11 @@ pub struct ScheduledVoice {
 }
 
 impl ScheduledVoice {
-    pub fn dsp_sample(&self) -> u64 {
+    pub fn deadline_sample(&self) -> u64 {
         self.voice
             .start_at
             .as_ref()
-            .map_or(0, acacia_audio_clock::AudioScheduledTime::dsp_sample)
+            .map_or(0, acacia_audio_clock::AudioScheduledTime::deadline_sample)
     }
 
     fn priority(&self) -> u8 {
@@ -264,7 +273,7 @@ impl ScheduledTable {
             .enumerate()
             .filter_map(|(index, slot)| {
                 let scheduled = slot.as_ref()?;
-                (scheduled.dsp_sample() <= current_sample).then_some((index, scheduled.dsp_sample()))
+                (scheduled.deadline_sample() <= current_sample).then_some((index, scheduled.deadline_sample()))
             })
             .min_by_key(|(index, dsp_sample)| (*dsp_sample, *index))?
             .0;
@@ -275,7 +284,7 @@ impl ScheduledTable {
     pub(crate) fn next_dsp_sample(&self, now: u64) -> Option<u64> {
         self.slots
             .iter()
-            .filter_map(|slot| slot.as_ref().map(|scheduled| scheduled.dsp_sample()))
+            .filter_map(|slot| slot.as_ref().map(|scheduled| scheduled.deadline_sample()))
             .filter(|sample| *sample > now)
             .min()
     }
@@ -284,7 +293,7 @@ impl ScheduledTable {
         let index = self.slots.iter().position(|slot| {
             slot.as_ref()
                 .and_then(|entry| entry.voice.pending_stop.as_ref())
-                .is_some_and(|stop| !stop.started && stop.at.dsp_sample() <= sample)
+                .is_some_and(|stop| !stop.started && stop.at.deadline_sample() <= sample)
         })?;
         self.len -= 1;
         self.slots[index].take()

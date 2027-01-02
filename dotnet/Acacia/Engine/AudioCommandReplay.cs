@@ -242,7 +242,7 @@ internal sealed unsafe partial class AudioCommandReplay : IDisposable
             ),
             "Replay recording export failed"
         );
-        return new(AudioClipAsset.FromNative(id, handle), AudioRecordingStatus.FromNative(status));
+        return new(RuntimeAudioClip.FromNative(id, handle), AudioRecordingStatus.FromNative(status));
     }
 
     public AudioCaptureStatus ExportCapture(ulong analyzer, string path)

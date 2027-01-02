@@ -5,6 +5,7 @@ use acacia_audio::{
     Audio, AudioAttenuationMode, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain, AudioSourceKey,
     AudioSourceSettings, AudioVoiceId, engine::AudioState,
 };
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::{
     acacia_audio_source2d_add, acacia_audio_source2d_play, acacia_audio_source2d_stop_all, acacia_audio_source3d_add,
     acacia_audio_source3d_pause_all, acacia_audio_source3d_play, acacia_audio_source3d_resume_all,
@@ -135,14 +136,14 @@ fn source3d_play_tracks_domain_and_world_position() {
 
         scope.with_mut(|world| {
             let source = world.get_component::<AudioSource3D>(e).unwrap();
-            assert_eq!(source.settings().instances, vec![AudioVoiceId(voice_id)]);
+            assert_eq!(source.settings().instances, vec![AudioVoiceId::from_raw(voice_id)]);
         });
         scope.with_mut(|world| {
             let state_audio = world.resource::<Audio>();
             let state = AudioState::of(&state_audio);
             assert_eq!(
                 state.tracked_audio_sources.get(&key(e, AudioSourceDomain::Source3D)),
-                Some(&[AudioVoiceId(voice_id)][..])
+                Some(&[AudioVoiceId::from_raw(voice_id)][..])
             );
             assert!(
                 !state
@@ -202,14 +203,14 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
 
         scope.with_mut(|world| {
             let source = world.get_component::<AudioSource2D>(e).unwrap();
-            assert_eq!(source.settings().instances, vec![AudioVoiceId(voice_id)]);
+            assert_eq!(source.settings().instances, vec![AudioVoiceId::from_raw(voice_id)]);
         });
         scope.with_mut(|world| {
             let state_audio = world.resource::<Audio>();
             let state = AudioState::of(&state_audio);
             assert_eq!(
                 state.tracked_audio_sources.get(&key(e, AudioSourceDomain::Source2D)),
-                Some(&[AudioVoiceId(voice_id)][..])
+                Some(&[AudioVoiceId::from_raw(voice_id)][..])
             );
             assert!(
                 !state
@@ -276,7 +277,7 @@ fn source_stop_all_only_clears_matching_domain() {
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_component::<AudioSource3D>(e).unwrap().settings().instances,
-                vec![AudioVoiceId(voice3d)]
+                vec![AudioVoiceId::from_raw(voice3d)]
             );
         });
         scope.with_mut(|world| {
@@ -296,7 +297,7 @@ fn source_stop_all_only_clears_matching_domain() {
             assert_eq!(state.voice_pool.virtual_count(), 1);
             assert_eq!(
                 state.tracked_audio_sources.get(&key(e, AudioSourceDomain::Source3D)),
-                Some(&[AudioVoiceId(voice3d)][..])
+                Some(&[AudioVoiceId::from_raw(voice3d)][..])
             );
             assert!(
                 !state
@@ -324,23 +325,23 @@ fn source_bulk_pause_and_resume_retries_skip_completed_voices() {
         assert_eq!(acacia_audio_source3d_pause_all(entity), StatusCode::PoolFull);
         assert!(matches!(
             rx.try_recv(),
-            Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == AudioVoiceId(first)
+            Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == AudioVoiceId::from_raw(first)
         ));
         assert_eq!(acacia_audio_source3d_pause_all(entity), StatusCode::Ok);
         assert!(matches!(
             rx.try_recv(),
-            Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == AudioVoiceId(second)
+            Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == AudioVoiceId::from_raw(second)
         ));
 
         assert_eq!(acacia_audio_source3d_resume_all(entity), StatusCode::PoolFull);
         assert!(matches!(
             rx.try_recv(),
-            Ok(AudioCommand::ResumeVoice { voice_id }) if voice_id == AudioVoiceId(first)
+            Ok(AudioCommand::ResumeVoice { voice_id }) if voice_id == AudioVoiceId::from_raw(first)
         ));
         assert_eq!(acacia_audio_source3d_resume_all(entity), StatusCode::Ok);
         assert!(matches!(
             rx.try_recv(),
-            Ok(AudioCommand::ResumeVoice { voice_id }) if voice_id == AudioVoiceId(second)
+            Ok(AudioCommand::ResumeVoice { voice_id }) if voice_id == AudioVoiceId::from_raw(second)
         ));
 
         scope.with_mut(|world| {
@@ -372,12 +373,12 @@ fn source_stop_all_commits_successful_prefix_before_queue_full_retry() {
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_component::<AudioSource3D>(e).unwrap().settings().instances,
-                vec![AudioVoiceId(second)]
+                vec![AudioVoiceId::from_raw(second)]
             );
         });
         assert!(matches!(
             rx.try_recv(),
-            Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId(first)
+            Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId::from_raw(first)
         ));
 
         assert_eq!(acacia_audio_source3d_stop_all(entity, 0), StatusCode::Ok);
@@ -393,7 +394,7 @@ fn source_stop_all_commits_successful_prefix_before_queue_full_retry() {
         });
         assert!(matches!(
             rx.try_recv(),
-            Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId(second)
+            Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId::from_raw(second)
         ));
         scope.with_mut(|world| {
             assert!(

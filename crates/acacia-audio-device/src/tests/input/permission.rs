@@ -1,6 +1,7 @@
 use super::*;
 use crate::notices::AudioInputPermissionChanged;
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_core::{AudioError, AudioInputPermission};
 use acacia_audio_io::AudioInput;
 use acacia_audio_io::input::permission::android::{Observation, RequestAction, Rules};
@@ -123,7 +124,7 @@ fn the_permission_the_host_holds_is_reported() {
 
 #[test]
 fn starting_needs_the_permission() {
-    let clock = AudioClock(clock(48_000));
+    let clock = AudioClock::from_dsp(clock(48_000));
     let mut input = AudioInput::default();
     for state in [
         AudioInputPermission::Undetermined,

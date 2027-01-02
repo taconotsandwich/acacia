@@ -8,6 +8,7 @@ use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
@@ -65,28 +66,31 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
     world.insert_resource(BeatClock::new(h.engine.clock_handle()));
     enter_world(&mut world, |_| {
         let mut id = 0;
-        assert_eq!(acacia_audio_event_get_child(root.0, Out::from(&mut id)), StatusCode::Ok);
-        assert_eq!(id, child.0);
         assert_eq!(
-            acacia_audio_event_get_parent(child.0, Out::from(&mut id)),
+            acacia_audio_event_get_child(root.raw(), Out::from(&mut id)),
             StatusCode::Ok
         );
-        assert_eq!(id, root.0);
+        assert_eq!(id, child.raw());
         assert_eq!(
-            acacia_audio_event_get_parent(root.0, Out::from(&mut id)),
+            acacia_audio_event_get_parent(child.raw(), Out::from(&mut id)),
+            StatusCode::Ok
+        );
+        assert_eq!(id, root.raw());
+        assert_eq!(
+            acacia_audio_event_get_parent(root.raw(), Out::from(&mut id)),
             StatusCode::Ok
         );
         assert_eq!(id, 0);
         assert_eq!(
-            acacia_audio_event_get_child(root.0, Out::null()),
+            acacia_audio_event_get_child(root.raw(), Out::null()),
             StatusCode::InvalidArgument
         );
         let mut reference = [0; 4];
         // SAFETY: `reference` holds 4 writable bytes.
-        let copied = unsafe { acacia_audio_event_get_asset_reference(child.0, reference.as_mut_ptr(), 4) };
+        let copied = unsafe { acacia_audio_event_get_asset_reference(child.raw(), reference.as_mut_ptr(), 4) };
         assert_eq!(copied, 4);
         assert_eq!(&reference, b"leaf");
-        assert_eq!(acacia_audio_event_release(child.0), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_event_release(child.raw()), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
     h.events = world.remove_resource::<AudioEvents>().unwrap();
@@ -101,13 +105,13 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
     let mut name = [0; 9];
     let ((notices, arena), copied) = enter_world(&mut world, |_| {
         // SAFETY: `name` holds 9 writable bytes.
-        let copied = unsafe { acacia_audio_event_get_marker_name(child.0, 0, name.as_mut_ptr(), 9) };
+        let copied = unsafe { acacia_audio_event_get_marker_name(child.raw(), 0, name.as_mut_ptr(), 9) };
         (drain_audio_engine_events(), copied)
     })
     .expect("no world is bound");
     assert!(!notices.is_empty());
     assert!(notices.iter().any(|notice| {
-        if notice.event_id != EventId::AUDIO_MARKER.0 || notice.u32_0 != child.0 || notice.u64_aux != 24 {
+        if notice.event_id != EventId::AUDIO_MARKER.0 || notice.u32_0 != child.raw() || notice.u64_aux != 24 {
             return false;
         }
         let s = notice.payload_offset as usize;
@@ -117,7 +121,7 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
     assert!(
         notices
             .iter()
-            .any(|n| n.event_id == EventId::AUDIO_EVENT_STOPPED.0 && n.u32_0 == child.0 && n.u32_1 == 1)
+            .any(|n| n.event_id == EventId::AUDIO_EVENT_STOPPED.0 && n.u32_0 == child.raw() && n.u32_1 == 1)
     );
     assert_eq!(copied, 9);
     assert_eq!(&name, b"final cue");

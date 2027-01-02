@@ -32,10 +32,7 @@ fn refresh(scene: &mut Scene) {
 }
 
 fn emit(scene: &mut Scene, voice: AudioVoiceId, positions: &[Vec3], mode: MultiPositionMode) {
-    let emitter = MultiPositionEmitter {
-        positions: positions.to_vec(),
-        mode,
-    };
+    let emitter = MultiPositionEmitter::new(positions.to_vec(), mode).unwrap();
     let placed = VoiceEmitter::placed(&emitter, Vec3::ZERO, Quat::IDENTITY).unwrap();
     scene.run.audio.set_voice_emitters(HashMap::from([(voice, placed)]));
     refresh(scene);

@@ -1,4 +1,5 @@
 use crate::{AudioMixer, AudioState};
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioBusId, AudioError, AudioMemoryCategory};
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -12,7 +13,7 @@ fn start(
 ) -> Result<AudioPcmSubscription, AudioError> {
     match voice {
         Some(voice) => audio.subscribe_pcm(voice, AudioPcmOptions { capacity_frames: 16 }),
-        None => mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions { capacity_frames: 16 }),
+        None => mixer.subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions { capacity_frames: 16 }),
     }
 }
 
@@ -52,7 +53,7 @@ fn live_pcm_admission_and_full_command_queue_leave_existing_subscription_intact(
             assert!(live > before);
             sender
                 .send(AudioCommand::SetBusAnalyzer {
-                    bus: AudioBusId(0),
+                    bus: AudioBusId::MASTER,
                     slot: 0,
                     analyzer: None,
                 })

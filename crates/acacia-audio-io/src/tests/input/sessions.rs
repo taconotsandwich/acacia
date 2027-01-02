@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::input::types::AudioInputOptions;
 
 use super::*;
@@ -26,7 +27,7 @@ fn failed_open_preserves_live_sessions_and_dropping_an_owner_closes_only_its_cap
                     channels: 65,
                     ..Default::default()
                 },
-                &AudioClock(clock(48_000)),
+                &AudioClock::from_dsp(clock(48_000)),
                 &acacia_audio_core::AudioMemory::default()
             )
             .is_err()
@@ -77,7 +78,7 @@ impl crate::input::MonitorHost for StubMonitorHost {
     > {
         self.consumers.push(stream);
         Ok((
-            acacia_audio_core::AudioVoiceId(self.consumers.len() as u32),
+            acacia_audio_core::AudioVoiceId::from_raw(self.consumers.len() as u32),
             Default::default(),
         ))
     }
@@ -179,7 +180,7 @@ fn synthetic_microphone_loss_closes_session_and_notifies_input_watch() {
     let session = input
         .open(
             &AudioInputOptions::default(),
-            &AudioClock(clock(48_000)),
+            &AudioClock::from_dsp(clock(48_000)),
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();

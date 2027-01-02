@@ -7,10 +7,10 @@ public sealed record AudioDiffractionSettings
     public byte MaxPortals { get; init; } = 4;
 
     /// <summary>
-    /// Ascending points, with degrees from 0 to 180 and obstruction from 0 to 1. Between two points
+    /// Ascending points, with the angle in radians from 0 to pi and obstruction from 0 to 1. Between two points
     /// <see cref="Shape"/> bends the way; beyond the ends the nearest point holds.
     /// </summary>
-    public IReadOnlyList<(float Degrees, float Obstruction)> Points { get; init; } = [(0f, 0f), (180f, 1f)];
+    public IReadOnlyList<(float Angle, float Obstruction)> Points { get; init; } = [(0f, 0f), (MathF.PI, 1f)];
 
     public CurveShape Shape { get; init; }
 }

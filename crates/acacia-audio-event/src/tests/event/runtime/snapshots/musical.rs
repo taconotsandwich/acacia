@@ -34,7 +34,13 @@ fn musical_snapshot_attack_moves_with_tempo_and_freezes_at_its_first_rendered_sa
     h.beat.set_bpm(240.0).unwrap();
     h.render(1);
     assert_eq!(
-        h.events.instance(id).unwrap().start_at.as_ref().unwrap().dsp_sample(),
+        h.events
+            .instance(id)
+            .unwrap()
+            .start_at
+            .as_ref()
+            .unwrap()
+            .deadline_sample(),
         at
     );
     h.tick();
@@ -108,7 +114,13 @@ fn covered_snapshot_ramps_also_freeze_when_their_boundary_is_rendered() {
     h.mixer.update_snapshots().unwrap();
     level(&h.render(1), -12.0);
     assert_eq!(
-        h.events.instance(id).unwrap().start_at.as_ref().unwrap().dsp_sample(),
+        h.events
+            .instance(id)
+            .unwrap()
+            .start_at
+            .as_ref()
+            .unwrap()
+            .deadline_sample(),
         50
     );
 }
@@ -147,7 +159,7 @@ fn musical_snapshot_render_and_retirement_do_not_allocate_or_free() {
 fn effect_only_snapshot_consumes_its_boundary_when_the_polled_override_is_applied() {
     let mut h = Harness::new(16);
     h.mixer
-        .set_effect(AudioBusId(0), 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
+        .set_effect(AudioBusId::MASTER, 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
         .unwrap();
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
@@ -174,7 +186,13 @@ fn effect_only_snapshot_consumes_its_boundary_when_the_polled_override_is_applie
     h.engine.apply_command(delayed).unwrap();
     h.render(1);
     assert_eq!(
-        h.events.instance(id).unwrap().start_at.as_ref().unwrap().dsp_sample(),
+        h.events
+            .instance(id)
+            .unwrap()
+            .start_at
+            .as_ref()
+            .unwrap()
+            .deadline_sample(),
         50
     );
     assert_eq!(

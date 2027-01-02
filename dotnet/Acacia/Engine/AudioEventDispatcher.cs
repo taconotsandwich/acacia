@@ -23,7 +23,7 @@ internal static class AudioEventDispatcher
     internal static ulong CurrentGeneration => _generation;
 
     internal static void Register(AudioEventInstance instance) =>
-        Instances.Add(instance.Id, new(new(instance), instance.OwnsInstance));
+        Instances.Add(instance.NativeId, new(new(instance), instance.OwnsInstance));
 
     internal static AudioEventInstance GetOrRegisterBorrowed(uint id)
     {
@@ -60,11 +60,11 @@ internal static class AudioEventDispatcher
     internal static void Unregister(AudioEventInstance instance)
     {
         if (
-            Instances.TryGetValue(instance.Id, out var reference)
+            Instances.TryGetValue(instance.NativeId, out var reference)
             && reference.Reference.TryGetTarget(out var current)
             && ReferenceEquals(current, instance)
         )
-            Instances.Remove(instance.Id);
+            Instances.Remove(instance.NativeId);
     }
 
     internal static IDisposable OnBeat(Action<AudioBeatEvent> callback) =>

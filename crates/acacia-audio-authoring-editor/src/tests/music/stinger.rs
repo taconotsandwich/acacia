@@ -2,6 +2,7 @@
 //! save, and that document in the engine that plays it.
 
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -73,7 +74,7 @@ fn bank_event(stage: &Stage, name: &str, text: &str) -> String {
             AudioBankAsset::Event(AssetId::new(), Arc::new(parse(text).into())),
         )
         .unwrap();
-    format!("bank:{}/{name}", stage.bank.0)
+    format!("bank:{}/{name}", stage.bank.raw())
 }
 
 /// The short stinger, whose every sample holds its own frame.

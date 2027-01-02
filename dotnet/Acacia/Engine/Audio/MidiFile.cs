@@ -63,7 +63,7 @@ public sealed unsafe class MidiFile : IDisposable
         }
     }
 
-    private MidiFileEventInfo Read(ushort track, uint index, Span<byte> destination)
+    private FfiMidiFileEventInfo Read(ushort track, uint index, Span<byte> destination)
     {
         FfiMidiFileEventInfo info;
         fixed (byte* data = destination)
@@ -78,29 +78,18 @@ public sealed unsafe class MidiFile : IDisposable
                 ),
                 "MIDI file event read failed"
             );
-        return MidiFileEventInfo.FromNative(info);
-    }
-
-    public MidiFileEventInfo ReadEvent(ushort track, uint index, Span<byte> destination)
-    {
-        lock (_handle.Gate)
-        {
-            var info = Read(track, index, destination);
-            if (info.ByteCount > destination.Length)
-                throw new ArgumentException("MIDI destination is too short.", nameof(destination));
-            return info;
-        }
+        return info;
     }
 
     public MidiFileEvent GetEvent(ushort track, uint index)
     {
         lock (_handle.Gate)
         {
-            var info = Read(track, index, Span<byte>.Empty);
+            FfiMidiFileEventInfo info = Read(track, index, Span<byte>.Empty);
             byte[] bytes = new byte[checked((int)info.ByteCount)];
             if (bytes.Length != 0)
                 Read(track, index, bytes);
-            return new(info, bytes);
+            return MidiFileEvent.FromNative(in info, bytes);
         }
     }
 

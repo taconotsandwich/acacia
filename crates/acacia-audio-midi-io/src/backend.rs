@@ -74,7 +74,7 @@ pub mod unavailable {
     pub(crate) fn access_status() -> MidiAccessStatus {
         MidiAccessStatus {
             state: MidiAccessState::Unsupported,
-            sysex_enabled: false,
+            sys_ex_enabled: false,
             last_error: None,
         }
     }
@@ -119,7 +119,7 @@ mod unavailable {
     pub(crate) fn access_status() -> MidiAccessStatus {
         MidiAccessStatus {
             state: MidiAccessState::Unsupported,
-            sysex_enabled: false,
+            sys_ex_enabled: false,
             last_error: None,
         }
     }

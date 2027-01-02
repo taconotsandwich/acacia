@@ -20,23 +20,23 @@ public class AudioOscillatorTests
             }
         )
         {
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.PlayOscillator(options));
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.Oscillator = options);
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.PlayOscillator(options));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => voice.Oscillator = options);
         }
         var waveform = new AudioOscillatorOptions { Waveform = (AudioWaveform)5 };
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.PlayOscillator(waveform));
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.Oscillator = waveform);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayOscillator(options: new AudioPlayOptions { Looping = true })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayOscillator(options: new AudioPlayOptions { StartTime = 1 })
         );
         Assert.Throws<ArgumentException>(() =>
             Audio.Audio.PlayOscillator(options: new AudioPlayOptions { Placement = default(AudioPlacement) })
         );
         foreach (double phase in new[] { -0.1, 1, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.ResetOscillatorPhase(phase));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => voice.ResetOscillatorPhase(phase));
     }
 
     [Fact]

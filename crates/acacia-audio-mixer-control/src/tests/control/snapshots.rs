@@ -4,8 +4,8 @@
 use super::*;
 use crate::control::internal::AudioMixerInternal;
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_source_graph::MixerHost;
 
 #[test]
@@ -25,7 +25,7 @@ fn releasing_a_snapshot_event_reports_when_its_fade_out_ends() {
         fade_in_seconds: 0.0,
         fade_out_seconds: 0.0,
     });
-    let (audible, scheduled) = (AudioEventId(1), AudioEventId(2));
+    let (audible, scheduled) = (AudioEventId::from_raw(1), AudioEventId::from_raw(2));
     mixer
         .acquire_snapshot_event(audible, duck.clone(), 0.into(), 1.0, AudioFade::IMMEDIATE)
         .unwrap();
@@ -34,7 +34,7 @@ fn releasing_a_snapshot_event_reports_when_its_fade_out_ends() {
         .unwrap();
     let fade = AudioFade {
         seconds: 0.01,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     };
     assert_eq!(
         AudioMixerInternal::release_snapshot_event(&mut mixer, audible, "duck", 100, fade).unwrap(),
@@ -45,6 +45,8 @@ fn releasing_a_snapshot_event_reports_when_its_fade_out_ends() {
         100
     );
     assert!(AudioMixerInternal::release_snapshot_event(&mut mixer, audible, "duck", 200, fade).is_err());
-    assert!(AudioMixerInternal::release_snapshot_event(&mut mixer, AudioEventId(3), "duck", 200, fade).is_err());
+    assert!(
+        AudioMixerInternal::release_snapshot_event(&mut mixer, AudioEventId::from_raw(3), "duck", 200, fade).is_err()
+    );
     assert!(AudioMixerInternal::release_snapshot_event(&mut mixer, audible, "other", 200, fade).is_err());
 }

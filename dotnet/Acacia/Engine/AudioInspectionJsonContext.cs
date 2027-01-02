@@ -12,7 +12,6 @@ namespace Acacia.Engine;
 [JsonSerializable(typeof(AudioGraphPin))]
 [JsonSerializable(typeof(AudioBusCpuCost))]
 [JsonSerializable(typeof(AudioEffectKind))]
-[JsonSerializable(typeof(AudioEffectLoadState))]
 [JsonSerializable(typeof(AudioCpuCost))]
 [JsonSerializable(typeof(EventState))]
 [JsonSerializable(typeof(AudioBuiltinParameterInspection))]

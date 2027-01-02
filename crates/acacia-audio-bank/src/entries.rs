@@ -1,4 +1,5 @@
 use acacia_audio_clock::ports::ControlHost;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
@@ -188,7 +189,7 @@ impl<H: ControlHost> Registry<H> {
                 let (id, name) = reference
                     .split_once('/')
                     .ok_or_else(|| invalid("invalid bank asset reference"))?;
-                let id = AudioBank(id.parse().map_err(|_| invalid("invalid bank asset identity"))?);
+                let id = AudioBank::from_raw(id.parse().map_err(|_| invalid("invalid bank asset identity"))?);
                 let asset = self
                     .bank(id)?
                     .entries

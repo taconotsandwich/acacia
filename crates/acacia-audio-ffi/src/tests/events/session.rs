@@ -3,6 +3,7 @@ use crate::device::output::acacia_audio_get_session_state;
 use crate::device::output::acacia_audio_resume_session;
 use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event::AudioPlugin;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -24,7 +25,7 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let mut app = app();
-    let clock = app.world.resource::<AudioClock>().0.clone();
+    let clock = app.world.resource::<AudioClock>().dsp().clone();
     let mut message = [0; 64];
     enter_world(&mut app.world, |scope| {
         assert_eq!(acacia_audio_get_session_state(), 0);

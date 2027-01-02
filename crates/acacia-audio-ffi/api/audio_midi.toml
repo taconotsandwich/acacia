@@ -98,7 +98,7 @@ kind = "struct"
 generate_ffi = true
 rust_module = "audio"
 csharp_name = "FfiMidiAccessStatus"
-fields = [{ name = "state", type = "u8" }, { name = "sysex_enabled", type = "u8" }]
+fields = [{ name = "state", type = "u8" }, { name = "sys_ex_enabled", type = "u8" }]
 
 [[types]]
 name = "MidiInputInfo"
@@ -137,7 +137,7 @@ params = [{ name = "snapshot", type = "u64" }, { name = "out", type = "*mut u8" 
 [[functions]]
 name = "acacia_audio_midi_request_access"
 returns = "StatusCode"
-params = [{ name = "sysex", type = "u8" }]
+params = [{ name = "sys_ex", type = "u8" }]
 
 [[functions]]
 name = "acacia_audio_midi_ports_snapshot"

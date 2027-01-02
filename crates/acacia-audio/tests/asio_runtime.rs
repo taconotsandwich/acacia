@@ -6,13 +6,14 @@
 mod workloads;
 
 use acacia_app::App;
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_audio::{
     Audio, AudioBackend, AudioClock, AudioDeviceKind, AudioMixerSettings, AudioPlugin, engine::AudioState,
     switch_audio_output_device,
 };
 
 fn plays_on(app: &App, driver: &str) {
-    let clock = app.world.resource::<AudioClock>().0.clone();
+    let clock = app.world.resource::<AudioClock>().dsp().clone();
     let before = clock.current_samples();
     crate::workloads::wait_until("the output clock did not advance", None, || {
         (clock.current_samples() > before).then_some(())

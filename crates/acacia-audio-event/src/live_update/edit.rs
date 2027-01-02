@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::AudioEvents;
 use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind, Quantization};
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, VcaId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVcaId, AudioVoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectParameterValue};
 use acacia_audio_source_graph::AudioGraphValue;
@@ -97,7 +97,7 @@ pub enum AudioLiveEdit {
         tap: AudioSendTap,
     },
     VcaVolume {
-        vca: VcaId,
+        vca: AudioVcaId,
         volume: f32,
         fade: AudioFade,
     },
@@ -402,7 +402,7 @@ impl AudioLiveEdit {
 
     fn apply_effect(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         match self {
-            Self::EffectParameter { effect, index, value } => match effect.target_kind {
+            Self::EffectParameter { effect, index, value } => match effect.target_kind() {
                 AudioEffectTargetKind::Voice(_) => context.audio.set_effect_param(
                     *effect,
                     *index,
@@ -414,15 +414,15 @@ impl AudioLiveEdit {
                     acacia_audio_effects::engine::borrowed_value(value),
                 )?,
             },
-            Self::EffectBypass { effect, bypass } => match effect.target_kind {
+            Self::EffectBypass { effect, bypass } => match effect.target_kind() {
                 AudioEffectTargetKind::Voice(_) => context.audio.set_effect_bypass(*effect, *bypass)?,
                 AudioEffectTargetKind::Bus(_) => context.mixer.set_effect_bypass(*effect, *bypass)?,
             },
-            Self::EffectMove { effect, position } => match effect.target_kind {
+            Self::EffectMove { effect, position } => match effect.target_kind() {
                 AudioEffectTargetKind::Voice(_) => context.audio.move_effect(*effect, *position)?,
                 AudioEffectTargetKind::Bus(_) => context.mixer.move_effect(*effect, *position)?,
             },
-            Self::EffectRemove { effect } => match effect.target_kind {
+            Self::EffectRemove { effect } => match effect.target_kind() {
                 AudioEffectTargetKind::Voice(_) => context.audio.remove_effect(*effect)?,
                 AudioEffectTargetKind::Bus(_) => context.mixer.remove_effect(*effect)?,
             },

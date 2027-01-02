@@ -4,6 +4,7 @@
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow};
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 #[cfg(test)]
@@ -24,7 +25,7 @@ const RATE: usize = 48_000;
 const BLOCK: usize = 480;
 /// A bin center of a 2048 sample window, and 32 samples to the cycle.
 const TONE_HZ: f32 = 1500.0;
-const MASTER: AudioBusId = AudioBusId(0);
+const MASTER: AudioBusId = AudioBusId::MASTER;
 
 struct Game {
     world: World,

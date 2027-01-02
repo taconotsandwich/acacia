@@ -1,7 +1,10 @@
+use crate::value::status_from_audio_error;
+use acacia_audio_core::AudioError;
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::AudioListener3D;
+use acacia_audio_spatial::ZoneLayerMask;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -16,34 +19,16 @@ enum Field {
     Weight,
 }
 
-impl Field {
-    /// Why `value` cannot be stored in this field, if it cannot.
-    fn rejection(self, value: f32) -> Option<&'static str> {
-        match self {
-            Field::Index if !(0.0..acacia_audio_spatial::spatial::listeners::MAX_LISTENERS as f32).contains(&value) => {
-                Some("listener index must be in 0..8")
-            }
-            Field::Volume if !value.is_finite() || value < 0.0 => {
-                Some("listener volume must be non-negative and finite")
-            }
-            Field::Weight if !value.is_finite() || value < 0.0 => {
-                Some("listener weight must be non-negative and finite")
-            }
-            _ => None,
-        }
-    }
-}
-
-trait AudioListenerFields: acacia_ecs::Component {
+trait AudioListenerFields: acacia_ecs::Component + Clone {
     const NAME: &'static str;
     /// Overlay keys, indexed by `Field`.
     const KEYS: [&'static str; 3];
     const ZONE_LAYERS_KEY: &'static str;
 
     fn field(&self, field: Field) -> f32;
-    fn set_field(&mut self, field: Field, value: f32);
-    fn zone_layers(&self) -> u32;
-    fn set_zone_layers(&mut self, layers: u32);
+    fn set_field(&mut self, field: Field, value: f32) -> Result<(), AudioError>;
+    fn layers(&self) -> u32;
+    fn set_layers(&mut self, layers: u32);
 }
 
 macro_rules! audio_listener_fields {
@@ -59,26 +44,26 @@ macro_rules! audio_listener_fields {
 
             fn field(&self, field: Field) -> f32 {
                 match field {
-                    Field::Volume => self.volume,
-                    Field::Index => f32::from(self.index),
-                    Field::Weight => self.weight,
+                    Field::Volume => self.volume(),
+                    Field::Index => f32::from(self.index()),
+                    Field::Weight => self.weight(),
                 }
             }
 
-            fn set_field(&mut self, field: Field, value: f32) {
+            fn set_field(&mut self, field: Field, value: f32) -> Result<(), AudioError> {
                 match field {
-                    Field::Volume => self.volume = value,
-                    Field::Index => self.index = value as u8,
-                    Field::Weight => self.weight = value,
+                    Field::Volume => self.set_volume(value),
+                    Field::Index => self.set_index(value as u8),
+                    Field::Weight => self.set_weight(value),
                 }
             }
 
-            fn zone_layers(&self) -> u32 {
-                self.zone_layers.value()
+            fn layers(&self) -> u32 {
+                self.zone_layers().value()
             }
 
-            fn set_zone_layers(&mut self, layers: u32) {
-                self.zone_layers = acacia_audio_spatial::ZoneLayerMask::new(layers);
+            fn set_layers(&mut self, layers: u32) {
+                self.set_zone_layers(ZoneLayerMask::new(layers));
             }
         }
     };
@@ -116,10 +101,6 @@ fn audio_listener_get_index<T: AudioListenerFields>(entity: FfiEntity) -> i32 {
 }
 
 fn audio_listener_set<T: AudioListenerFields>(entity: FfiEntity, field: Field, value: f32) -> StatusCode {
-    if let Some(message) = field.rejection(value) {
-        set_last_error(message);
-        return StatusCode::InvalidArgument;
-    }
     let e = acacia_core::Entity::from(entity);
     let status = if script_commands::is_deferred() {
         with_world(|world| {
@@ -127,14 +108,17 @@ fn audio_listener_set<T: AudioListenerFields>(entity: FfiEntity, field: Field, v
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            if world.get_component::<T>(e).is_none() {
+            let Some(mut checked) = world.get_component::<T>(e).map(|listener| listener.clone()) else {
                 set_last_error(&format!("entity does not have {} component", T::NAME));
                 return StatusCode::ComponentNotFound;
+            };
+            if let Err(error) = checked.set_field(field, value) {
+                return status_from_audio_error(error);
             }
             script_commands::overlay_record_value(e, T::KEYS[field as usize], value);
             script_commands::push_world_command(move |world| {
                 if let Some(mut listener) = world.get_component_mut::<T>(e) {
-                    listener.set_field(field, value);
+                    let _checked = listener.set_field(field, value);
                 }
             });
             StatusCode::Ok
@@ -142,8 +126,9 @@ fn audio_listener_set<T: AudioListenerFields>(entity: FfiEntity, field: Field, v
     } else {
         with_world_mut(|world| {
             if let Some(mut listener) = world.get_component_mut::<T>(e) {
-                listener.set_field(field, value);
-                StatusCode::Ok
+                listener
+                    .set_field(field, value)
+                    .map_or_else(status_from_audio_error, |()| StatusCode::Ok)
             } else {
                 set_last_error(&format!("entity does not have {} component", T::NAME));
                 StatusCode::ComponentNotFound
@@ -174,9 +159,9 @@ fn audio_listener_get_zone_layers<T: AudioListenerFields>(
             return StatusCode::ComponentNotFound;
         };
         let value = if script_commands::is_deferred() {
-            script_commands::overlay_get_value::<u32>(e, T::ZONE_LAYERS_KEY).unwrap_or_else(|| listener.zone_layers())
+            script_commands::overlay_get_value::<u32>(e, T::ZONE_LAYERS_KEY).unwrap_or_else(|| listener.layers())
         } else {
-            listener.zone_layers()
+            listener.layers()
         };
         out_layers.write(value);
         StatusCode::Ok
@@ -202,7 +187,7 @@ fn audio_listener_set_zone_layers<T: AudioListenerFields>(entity: FfiEntity, lay
             script_commands::overlay_record_value(e, T::ZONE_LAYERS_KEY, layers);
             script_commands::push_world_command(move |world| {
                 if let Some(mut listener) = world.get_component_mut::<T>(e) {
-                    listener.set_zone_layers(layers);
+                    listener.set_layers(layers);
                 }
             });
             StatusCode::Ok
@@ -214,7 +199,7 @@ fn audio_listener_set_zone_layers<T: AudioListenerFields>(entity: FfiEntity, lay
                 return StatusCode::EntityDead;
             }
             if let Some(mut listener) = world.get_component_mut::<T>(e) {
-                listener.set_zone_layers(layers);
+                listener.set_layers(layers);
                 StatusCode::Ok
             } else {
                 set_last_error(&format!("entity does not have {} component", T::NAME));

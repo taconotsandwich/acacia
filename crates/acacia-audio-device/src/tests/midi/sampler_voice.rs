@@ -4,6 +4,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::AudioVoiceId;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_midi::MidiQueueOptions;
 use acacia_audio_midi::bank::MidiArticulation;
 use acacia_audio_midi::bank::MidiBankOptions;
@@ -183,14 +184,14 @@ fn sampler_musical_deadlines_move_with_tempo_and_keep_deadline_order() {
         .unwrap();
     let mut beats = BeatClock::new(audio.clock_handle());
     let at = beats.schedule_beat(&audio, 0.00025).unwrap();
-    assert_eq!(at.dsp_sample(), 6);
+    assert_eq!(at.deadline_sample(), 6);
     audio
         .send_midi(voice, MidiMessage::new(&[0x90, 60, 127]).unwrap(), at.clone())
         .unwrap();
     send(&audio, voice, &[0x80, 60, 0], 10);
     beats.set_bpm(60.0).unwrap();
     apply(&mut mixer, &rx);
-    assert_eq!(at.dsp_sample(), 12);
+    assert_eq!(at.deadline_sample(), 12);
     let mut output = [0.0; 32];
     render(&mut mixer, &mut output);
     assert!(output[..12].iter().all(|v| *v == 0.0));
@@ -226,7 +227,7 @@ fn rendered_midi_freezes_shared_deadlines_before_a_delayed_tempo_edit_is_applied
     let mut output = [0.0; 32];
     render(&mut mixer, &mut output);
     mixer.apply_command(delayed_update).unwrap();
-    assert_eq!(at.dsp_sample(), 6);
+    assert_eq!(at.deadline_sample(), 6);
     render(&mut mixer, &mut output);
     render(&mut mixer, &mut output);
     assert!(output[..2].iter().all(|value| *value > 0.0));

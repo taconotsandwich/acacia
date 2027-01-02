@@ -19,18 +19,31 @@ public sealed class AudioSpatializerTests
     public void InvalidNamesAreRejectedBeforeNativeCalls()
     {
         foreach (string name in new[] { "", " ", new string('耳', 86) })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = new AudioSpatializer(name) })
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = default(AudioSpatializer) })
-        );
         foreach (string name in new[] { "", " " })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.SetDefaultSpatializer(new AudioSpatializer(name))
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            Audio.Audio.SetDefaultSpatializer(default(AudioSpatializer))
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            Audio.Audio.SetAudioObjects(
+                new()
+                {
+                    Bus = "Music",
+                    MaxObjects = 4,
+                    Fallback = new AudioSpatializer(" "),
+                }
+            )
         );
+    }
+
+    [Fact]
+    public void AnUnsetSpatializerIsPanning()
+    {
+        Assert.Equal("panning", default(AudioSpatializer).Name);
+        Assert.Equal(AudioSpatializer.Panning, new AudioSpatializer("panning"));
+        Assert.Equal(AudioSpatializer.Hrtf, new AudioSpatializer("hrtf"));
+        Assert.NotEqual(AudioSpatializer.Panning, AudioSpatializer.Hrtf);
     }
 }

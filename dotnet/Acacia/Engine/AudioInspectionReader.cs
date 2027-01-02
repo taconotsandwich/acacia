@@ -17,10 +17,10 @@ internal static class AudioInspectionReader
         Converters =
         {
             new AudioInspectionVoiceIdConverter(),
+            new AudioInspectionVcaIdConverter(),
             new JsonStringEnumConverter<AudioRenderState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioListenerBlend>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioEffectKind>(JsonNamingPolicy.SnakeCaseLower, false),
-            new JsonStringEnumConverter<AudioEffectLoadState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<EventState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioInputPermission>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioInputProcessingState>(JsonNamingPolicy.SnakeCaseLower, false),
@@ -94,7 +94,7 @@ internal static class AudioInspectionReader
         var status = value.GetProperty("status");
         var loop = value.GetProperty("loop_region");
         return new(
-            AudioVoiceId.FromNative(value.GetProperty("id").GetUInt32()),
+            new AudioVoiceId(value.GetProperty("id").GetUInt32()),
             value.GetProperty("bus").GetUInt32(),
             Float(value, "volume"),
             Float(value, "playback_rate"),
@@ -136,15 +136,9 @@ internal static class AudioInspectionReader
     private static AudioGraphInterfacePin GraphInput(JsonElement value)
     {
         var signal = value.GetProperty("signal");
-        AudioGraphSignal kind = Text(signal, "type") switch
-        {
-            "float" => AudioGraphSignal.Float,
-            "integer" => AudioGraphSignal.Integer,
-            "boolean" => AudioGraphSignal.Boolean,
-            "trigger" => AudioGraphSignal.Trigger,
-            "audio" => AudioGraphSignal.Audio(signal.GetProperty("channels").GetUInt16()),
-            _ => throw new JsonException("Unknown graph signal."),
-        };
+        AudioGraphSignal kind = AudioGraphSignal.Parse(Text(signal, "type"), () =>
+            signal.GetProperty("channels").GetUInt16()
+        ) ?? throw new JsonException("Unknown graph signal.");
         return new(Text(value, "name"), kind, Read<AudioGraphPin>(value.GetProperty("source")));
     }
 
@@ -155,7 +149,7 @@ internal static class AudioInspectionReader
             value.GetProperty("id").GetUInt32(),
             Text(value, "path"),
             OptionalId(value, "parent"),
-            OptionalId(value, "vca"),
+            OptionalId(value, "vca") is { } vca ? new AudioVcaId(vca) : null,
             Float(value, "volume"),
             Bool(value, "muted"),
             Bool(value, "soloed"),
@@ -189,13 +183,21 @@ internal static class AudioInspectionReader
         );
         var key = value.GetProperty("sidechain");
         var state = value.GetProperty("load_state");
-        string? error = state.ValueKind == JsonValueKind.Object ? Text(state, "Failed") : null;
+        AudioEffectLoadState load =
+            state.ValueKind == JsonValueKind.Object
+                ? new AudioEffectLoadState.Failed(Text(state, "Failed"))
+                : state.GetString() switch
+                {
+                    "Ready" => new AudioEffectLoadState.Ready(),
+                    "NeedsImpulse" => new AudioEffectLoadState.NeedsImpulse(),
+                    "Loading" => new AudioEffectLoadState.Loading(),
+                    _ => throw new JsonException("Unknown effect load state."),
+                };
         return new(
             effect,
             Read<AudioEffectKind>(value.GetProperty("kind")),
             Bool(value, "bypass"),
-            error is not null ? AudioEffectLoadState.Failed : Read<AudioEffectLoadState>(state),
-            error,
+            load,
             value.GetProperty("latency_frames").GetUInt64(),
             Read<AudioCpuCost>(value.GetProperty("cost")),
             List(value, "parameters", EffectParameter),
@@ -263,8 +265,8 @@ internal static class AudioInspectionReader
             Bool(value, "paused"),
             Bool(value, "released"),
             value.GetProperty("timeline_position").GetDouble(),
-            List(value, "voices", v => AudioVoiceId.FromNative(v.GetUInt32())),
-            List(value, "retiring_voices", v => AudioVoiceId.FromNative(v.GetUInt32())),
+            List(value, "voices", v => new AudioVoiceId(v.GetUInt32())),
+            List(value, "retiring_voices", v => new AudioVoiceId(v.GetUInt32())),
             List(value, "parameters", EventParameter),
             List(value, "builtins", Read<AudioBuiltinParameterInspection>),
             OptionalText(value, "error")

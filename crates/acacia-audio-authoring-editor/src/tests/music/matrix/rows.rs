@@ -1,6 +1,6 @@
 //! A rule's row, read and written back.
 
-use acacia_audio::{AudioFade, FadeShape};
+use acacia_audio::{AudioFade, CurveShape};
 use acacia_audio_event_model::{music_switch::MusicRuleMatch, music_switch::MusicTransitionRule, stinger::MusicSync};
 
 use super::super::super::matrix::rows::{parse_rules, rules_text};
@@ -9,10 +9,10 @@ use super::{named, rule};
 #[test]
 fn every_field_of_a_rule_comes_back_from_its_row() {
     let every_shape = [
-        FadeShape::Linear,
-        FadeShape::EaseIn,
-        FadeShape::EaseOut,
-        FadeShape::SCurve,
+        CurveShape::Linear,
+        CurveShape::EaseIn,
+        CurveShape::EaseOut,
+        CurveShape::SCurve,
     ];
     let mut rules: Vec<MusicTransitionRule> = every_shape
         .into_iter()
@@ -80,7 +80,7 @@ fn a_row_shows_only_what_differs_from_the_runtimes_defaults() {
             fade_out: AudioFade::linear(0.5),
             fade_in: AudioFade {
                 seconds: 0.0,
-                shape: FadeShape::EaseIn,
+                shape: CurveShape::EaseIn,
             },
             bridge: Some("b".to_owned()),
             destination_marker: Some("m".to_owned()),

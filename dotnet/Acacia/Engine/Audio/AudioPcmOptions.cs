@@ -2,9 +2,13 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioPcmOptions
 {
-    public AudioPcmOptions() { }
+    private readonly uint? _capacityFrames;
 
-    public uint CapacityFrames { get; init; } = 4096;
+    public uint CapacityFrames
+    {
+        get => _capacityFrames ?? 4096;
+        init => _capacityFrames = Unset.Store<uint>(value, 4096);
+    }
 
     internal void Validate()
     {

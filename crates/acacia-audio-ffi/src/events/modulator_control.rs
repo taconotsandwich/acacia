@@ -1,6 +1,7 @@
 use crate::conversions::modulator::encode;
 use crate::conversions::modulator::resolve;
 use crate::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::{In, Out};
 use acacia_scripting_core::StatusCode;
@@ -42,7 +43,7 @@ pub extern "C" fn acacia_audio_voice_get_modulator(
     acacia_ffi_abi::guard(|| {
         value::write(
             out,
-            read(|audio| audio.modulator_handle(AudioVoiceId(voice), slot as usize)).map(encode),
+            read(|audio| audio.modulator_handle(AudioVoiceId::from_raw(voice), slot as usize)).map(encode),
         )
     })
 }
@@ -69,8 +70,10 @@ pub extern "C" fn acacia_audio_bus_set_modulator(
         };
         value::write(
             out,
-            crate::device::mixer::change(|mixer| mixer.set_modulator(AudioBusId(bus), slot as usize, modulator))
-                .map(encode),
+            crate::device::mixer::change(|mixer| {
+                mixer.set_modulator(AudioBusId::from_raw(bus), slot as usize, modulator)
+            })
+            .map(encode),
         )
     })
 }
@@ -87,7 +90,8 @@ pub extern "C" fn acacia_audio_bus_get_modulator(
     acacia_ffi_abi::guard(|| {
         value::write(
             out,
-            crate::device::mixer::read(|mixer| mixer.modulator_handle(AudioBusId(bus), slot as usize)).map(encode),
+            crate::device::mixer::read(|mixer| mixer.modulator_handle(AudioBusId::from_raw(bus), slot as usize))
+                .map(encode),
         )
     })
 }

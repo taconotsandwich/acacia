@@ -3,6 +3,7 @@ use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix,
     FfiAudioOscillatorOptions,
 };
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -91,7 +92,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
                 .expect("playback prepared once")
                 .into_options(placement, &audio.memory())?;
             let voice = audio.play_oscillator(oscillator, &options)?;
-            out.write(voice.0);
+            out.write(voice.raw());
             Ok(())
         })
     })
@@ -104,7 +105,9 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
     options: In<'_, FfiAudioOscillatorOptions>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| match resolve(options) {
-        Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_oscillator(AudioVoiceId(voice), options)),
+        Ok(options) => {
+            super::voice::with_audio_state_mut(|audio| audio.set_oscillator(AudioVoiceId::from_raw(voice), options))
+        }
         Err(error) => error,
     })
 }
@@ -113,7 +116,7 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_reset_oscillator_phase(voice: u32, phase: f64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        super::voice::with_audio_state_mut(|audio| audio.reset_oscillator_phase(AudioVoiceId(voice), phase))
+        super::voice::with_audio_state_mut(|audio| audio.reset_oscillator_phase(AudioVoiceId::from_raw(voice), phase))
     })
 }
 
@@ -125,7 +128,7 @@ pub extern "C" fn acacia_audio_voice_get_oscillator(voice: u32, out: Out<'_, Ffi
             Ok(out) => out,
             Err(status) => return status,
         };
-        let result = crate::read_audio_optional(|audio| audio.oscillator(AudioVoiceId(voice)))
+        let result = crate::read_audio_optional(|audio| audio.oscillator(AudioVoiceId::from_raw(voice)))
             .flatten()
             .ok_or_else(|| {
                 set_last_error("AudioState resource or world not found");

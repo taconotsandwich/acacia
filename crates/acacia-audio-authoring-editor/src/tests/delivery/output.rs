@@ -32,7 +32,7 @@ fn objects(bus: &str) -> AudioObjectConfig {
     AudioObjectConfig {
         bus: bus.to_owned(),
         max_objects: 8,
-        fallback: AudioSpatializer::Panning,
+        fallback: AudioSpatializer::PANNING,
     }
 }
 
@@ -65,7 +65,7 @@ fn with_rows() -> AudioMixerSettings {
                 ..secondary("Stream", "Stems")
             },
         ],
-        ambisonic_order: AmbisonicOrder(3),
+        ambisonic_order: AmbisonicOrder::new(3).unwrap(),
         audio_objects: vec![objects("Stems")],
         haptic_buses: vec![haptic("Music", 1), haptic("Stems", 2)],
         ..mixer()
@@ -110,7 +110,7 @@ fn a_file_without_rows_reads_as_the_defaults_and_writes_none() {
 fn an_unfinished_row_loads_and_the_engine_refuses_it() {
     let root = "type = \"acacia.audio.audiomixersettings\"\n\
         secondary_outputs = [{ name = \"\", bus = \"\", device = \"\", backend = \"\", volume_db = 0.0 }]\n\
-        audio_objects = [{ bus = \"\", max_objects = 0, fallback = \"Panning\" }]\n\
+        audio_objects = [{ bus = \"\", max_objects = 0, fallback = \"panning\" }]\n\
         haptic_buses = [{ bus = \"\", device = 0, low_gain = 0.0, high_gain = 0.0, envelope = { attack_ms = 0.0, release_ms = 0.0, hop_size = 0, mode = \"Peak\" } }]\n";
     let config = load_mixer(root).unwrap();
     assert_eq!(config.secondary_outputs.len(), 1);
@@ -223,13 +223,6 @@ fn the_engine_refuses_rows_it_cannot_open() {
             },
             "device",
         ),
-        (
-            AudioMixerSettings {
-                ambisonic_order: AmbisonicOrder(6),
-                ..mixer()
-            },
-            "between 1 and 5",
-        ),
     ] {
         let refusal = check_rows(&config).unwrap_err();
         assert!(refusal.contains(why), "{refusal} does not name {why}");
@@ -283,13 +276,13 @@ fn a_new_row_adds_a_place_and_an_existing_one_only_sets_its_fields() {
         [
             ("audio_objects[0].bus", "Music"),
             ("audio_objects[0].max_objects", "8"),
-            ("audio_objects[0].fallback", "Panning"),
+            ("audio_objects[0].fallback", "panning"),
         ]
     );
     let existing = plan_objects(&config, objects("Music")).unwrap();
     assert_eq!(existing.edits.len(), 3, "the engine's one row is replaced");
 
-    let order = plan_order(AmbisonicOrder(3)).unwrap();
+    let order = plan_order(3).unwrap();
     assert_eq!(set(&order.edits[0]), ("ambisonic_order", "3"));
 }
 
@@ -315,8 +308,8 @@ fn a_refused_row_plans_no_edit() {
                 ..haptic("Music", 1)
             },
         ),
-        plan_order(AmbisonicOrder(6)),
-        plan_order(AmbisonicOrder(0)),
+        plan_order(6),
+        plan_order(0),
         plan_remove_secondary(&config, "Nobody"),
         plan_remove_haptic(&config, "Nobody"),
         plan_clear_objects(&mixer()),
@@ -370,7 +363,7 @@ fn the_rows_are_shown_one_to_a_line() {
             "Ambisonic order 3",
             "Secondary output Monitor on Music: device alsa:monitor, backend alsa, -3 dB",
             "Secondary output Stream on Stems: device default, backend default, -3 dB",
-            "Audio objects on Stems: up to 8, then Panning",
+            "Audio objects on Stems: up to 8, then panning",
             "Haptic bus Music: device 1, low 0.5, high 1.5, attack 5 ms, release 50 ms, hop 128, Rms",
             "Haptic bus Stems: device 2, low 0.5, high 1.5, attack 5 ms, release 50 ms, hop 128, Rms",
         ]
@@ -388,7 +381,7 @@ fn clearing_the_objects_edits_them_out_of_the_mixer_settings() {
 
     use crate::editor::{Editor, with_host};
 
-    let objects = "audio_objects = [{ bus = \"Stems\", max_objects = 8, fallback = \"Panning\" }]\n";
+    let objects = "audio_objects = [{ bus = \"Stems\", max_objects = 8, fallback = \"panning\" }]\n";
     let (header, tables) = MIXER.split_once('\n').unwrap();
     let editor = Editor::new(|route, _| match route {
         api::EDITOR_SESSION_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),

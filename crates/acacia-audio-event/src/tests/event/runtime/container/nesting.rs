@@ -3,6 +3,7 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::AudioEventDefinition;
@@ -103,7 +104,7 @@ fn random_over_sequence_over_blend_renders() {
     // The sequence remembers its position across starts of the tree.
     h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
     run_until_stopped(&mut h, root);
-    h.render(64);
+    h.render(240);
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
     let sequence = h.events.child(root).unwrap().unwrap();
@@ -141,7 +142,7 @@ fn clips_come_before_events_in_selection_order() {
         level(&h.render(256), amplitude);
         h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
         run_until_stopped(&mut h, root);
-        h.render(64);
+        h.render(240);
         h.events.start(root, Quantization::Immediate).unwrap();
     }
 }
@@ -166,6 +167,7 @@ fn random_selection_reaches_clips_and_events() {
         }
         h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
         run_until_stopped(&mut h, root);
+        h.render(240);
         h.events.start(root, Quantization::Immediate).unwrap();
     }
     assert_eq!(seen, [true; 3]);
@@ -186,6 +188,7 @@ fn stopping_while_a_chosen_event_loads_ends_the_event_and_selects_again() {
     assert_eq!(h.events.state(root), EventState::Playing);
     h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
     run_until_stopped(&mut h, root);
+    h.render(240);
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
@@ -324,7 +327,7 @@ fn clip_and_event_layers_start_on_the_same_sample() {
     h.tick();
     let child = layer_child(&h, root, 0);
     let start = h.events.instance(child).unwrap().start_at.clone().unwrap();
-    assert_eq!(start.dsp_sample(), 24_000);
+    assert_eq!(start.deadline_sample(), 24_000);
     let mut output = Vec::new();
     while output.len() < 2 * 25_000 {
         output.extend(h.render(256));
@@ -455,7 +458,7 @@ fn at_capacity_a_blend_stops_with_every_layer_it_started() {
     assert!(error.contains("capacity"), "{error}");
     run_until_stopped(&mut h, root);
     assert_eq!(h.events.instances.len(), 1);
-    h.render(64);
+    h.render(240);
     level(&h.render(64), 0.0);
 }
 
@@ -506,6 +509,7 @@ fn a_finished_blend_starts_again() {
     let first = layer_child(&h, root, 0);
     h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
     run_until_stopped(&mut h, root);
+    h.render(240);
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
     assert_ne!(layer_child(&h, root, 0), first);

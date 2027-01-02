@@ -34,7 +34,7 @@ fn create(h: &mut Harness, name: &str, groups: &[&str], priority: u8) -> AudioEv
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.name = name.into();
     definition.concurrency = groups.iter().map(|group| (*group).into()).collect();
-    definition.priority = priority;
+    definition.priority = acacia_audio_core::AudioPriority::new(priority);
     h.events.create(Arc::new(definition)).unwrap()
 }
 
@@ -256,7 +256,9 @@ fn dsp_clock_pause_freezes_ducking_and_owner_scopes_stay_independent() {
     let a = begin(&mut h, "a", &["shared"]);
     h.render(8);
     let other = create(&mut h, "other", &["shared"], 128);
-    h.events.set_concurrency_owner(other, 42).unwrap();
+    h.events
+        .set_concurrency_owner(other, acacia_audio_core::engine::owner_from_code(42))
+        .unwrap();
     h.events.start(other, Quantization::Immediate).unwrap();
     h.tick();
     h.render(480);

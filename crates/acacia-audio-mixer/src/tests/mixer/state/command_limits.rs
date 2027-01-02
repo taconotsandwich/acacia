@@ -4,6 +4,7 @@ use crate::command::{VoiceTransition, VoiceTransitionStorageInternal};
 use crate::mixer::state::ActiveVoice;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioMemory, AudioVoiceId};
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_audio_voice::voice::group::{GroupStart, MAX_GROUP_VOICES};
@@ -16,7 +17,7 @@ fn engine() -> MixerEngine {
 
 fn play(clip_data: Arc<[f32]>, clip_channels: u16, start: VoiceStart) -> AudioCommand {
     AudioCommand::PlayVoice {
-        voice_id: AudioVoiceId(1),
+        voice_id: AudioVoiceId::from_raw(1),
         source: VoiceSource::Buffer,
         clip_data,
         clip_sample_rate: 48_000,
@@ -33,7 +34,7 @@ fn transition(old: usize) -> AudioCommand {
     AudioCommand::TransitionGroup(Box::new(VoiceTransition {
         _storage: VoiceTransition::reserve(1, old, &memory).unwrap(),
         voices: Box::new([Some(voice)]),
-        old: (0..old as u32).map(|id| AudioVoiceId(id + 2)).collect(),
+        old: (0..old as u32).map(|id| AudioVoiceId::from_raw(id + 2)).collect(),
         progress: Arc::new(
             crate::event::transition_status::TransitionProgress::new(Arc::clone(&start), 0, &memory).unwrap(),
         ),
@@ -61,7 +62,7 @@ fn a_transition_may_retire_one_more_voice_than_a_group_holds() {
 fn a_granular_seek_goes_forward_from_the_start_only() {
     let engine = engine();
     let seek = |seconds| AudioCommand::SeekGranular {
-        voice_id: AudioVoiceId(1),
+        voice_id: AudioVoiceId::from_raw(1),
         seconds,
         interpolation_seconds: 0.0,
     };
@@ -110,7 +111,7 @@ fn a_graph_replacement_at_another_rate_is_refused_without_a_control() {
         let mut renderer = crate::graph_runtime::instantiate_source_graph(&graph, None, &memory).unwrap();
         drop(renderer.take_control());
         AudioCommand::ReplaceSourceGraph {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             replacement: GraphReplacement::new(renderer, 0, AudioFade::IMMEDIATE).unwrap(),
         }
     };

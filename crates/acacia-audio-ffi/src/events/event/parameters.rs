@@ -2,6 +2,7 @@ use super::{instance, mutate, read};
 use crate::value;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi as abi;
 use acacia_scripting_core::StatusCode;
 
@@ -22,7 +23,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter(
             Ok(name) => name,
             Err(status) => return status,
         };
-        mutate(|events| events.set_parameter(AudioEventId(id), name, value))
+        mutate(|events| events.set_parameter(AudioEventId::from_raw(id), name, value))
     })
 }
 
@@ -41,7 +42,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_parameter(id: u32, name: *const 
         read(|events| {
             instance(events, id)?;
             events
-                .parameter(AudioEventId(id), name)
+                .parameter(AudioEventId::from_raw(id), name)
                 .ok_or_else(|| AudioError::InvalidEvent("unknown parameter".into()))
         })
         .unwrap_or(f32::NAN)
@@ -73,7 +74,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter_label(
             Ok(label) => label,
             Err(status) => return status,
         };
-        mutate(|events| events.set_parameter_label(AudioEventId(id), name, label))
+        mutate(|events| events.set_parameter_label(AudioEventId::from_raw(id), name, label))
     })
 }
 

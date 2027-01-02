@@ -70,6 +70,7 @@ typedef struct acacia_audio_quantization acacia_audio_quantization;
 typedef struct acacia_audio_concurrency_diagnostics acacia_audio_concurrency_diagnostics;
 typedef struct acacia_audio_concurrency_settings acacia_audio_concurrency_settings;
 typedef struct acacia_audio_transition_status acacia_audio_transition_status;
+typedef struct acacia_audio_error_numbers acacia_audio_error_numbers;
 typedef struct acacia_audio_backend_info acacia_audio_backend_info;
 typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
 typedef struct acacia_audio_pcm_read acacia_audio_pcm_read_t;
@@ -682,7 +683,7 @@ struct acacia_audio_ambisonic_options {
 
 struct acacia_midi_access_status {
     uint8_t state;
-    uint8_t sysex_enabled;
+    uint8_t sys_ex_enabled;
 };
 
 struct acacia_midi_articulation {
@@ -1322,7 +1323,7 @@ struct acacia_audio_automation_target {
     uint32_t owner;
     uint32_t destination;
     uint32_t slot;
-    uint32_t index;
+    uint32_t parameter;
     uint8_t kind;
     uint8_t tap;
 };
@@ -1490,6 +1491,14 @@ struct acacia_audio_transition_status {
     uint8_t cancellation_requested;
 };
 
+struct acacia_audio_error_numbers {
+    uint64_t requested;
+    uint64_t available;
+    double ratio;
+    float max_ratio;
+    uint8_t choice;
+};
+
 struct acacia_audio_pcm_read {
     uint64_t source_frame;
     uint64_t host_time_nanos;
@@ -1591,8 +1600,7 @@ struct acacia_audio_modulator {
     float release;
     uint32_t target_bus;
     uint8_t target_slot;
-    uint8_t target_effect;
-    uint16_t target_parameter;
+    uint32_t target_parameter;
     float amount;
     uint32_t source_bus;
     float floor_db;
@@ -4054,8 +4062,8 @@ acacia_status_code acacia_audio_vca_set_volume(uint32_t vca, float volume, uint3
 acacia_status_code acacia_audio_bus_add_effect(uint32_t bus, uint8_t kind, acacia_audio_effect_handle* out);
 int32_t acacia_audio_effect_get_position(acacia_audio_effect_handle effect);
 acacia_status_code acacia_audio_effect_remove(acacia_audio_effect_handle effect);
-acacia_status_code acacia_audio_effect_set_param(acacia_audio_effect_handle effect, uint32_t index, float value);
-float acacia_audio_effect_get_param(acacia_audio_effect_handle effect, uint32_t index);
+acacia_status_code acacia_audio_effect_set_param(acacia_audio_effect_handle effect, uint32_t parameter, float value);
+float acacia_audio_effect_get_param(acacia_audio_effect_handle effect, uint32_t parameter);
 acacia_status_code acacia_audio_effect_set_bypass(acacia_audio_effect_handle effect, uint8_t bypass);
 uint8_t acacia_audio_effect_get_bypass(acacia_audio_effect_handle effect);
 int32_t acacia_audio_bus_get_effect_count(uint32_t bus);
@@ -4159,6 +4167,8 @@ uint8_t acacia_audio_devices_is_watching(void);
 int32_t acacia_audio_get_session_state(void);
 int32_t acacia_audio_get_session_error(uint8_t* out, int32_t capacity);
 uint8_t acacia_audio_last_error(void);
+void acacia_audio_last_error_numbers(acacia_audio_error_numbers* out);
+int32_t acacia_audio_last_error_text(uint8_t part, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_resume_session(void);
 uint8_t acacia_audio_output_device_selection_supported(void);
 int32_t acacia_audio_get_output_fallback_backend(void);
@@ -4276,8 +4286,8 @@ acacia_status_code acacia_audio_event_get_modulator(uint32_t event, uint32_t slo
 float acacia_audio_event_get_send(uint32_t event, uint32_t target, uint8_t pre_fader);
 int32_t acacia_audio_event_get_effect_count(uint32_t event);
 int32_t acacia_audio_event_get_effect_kind(uint32_t event, uint32_t slot);
-float acacia_audio_event_get_effect_param(uint32_t event, uint32_t slot, uint32_t index);
-acacia_status_code acacia_audio_event_set_effect_param(uint32_t event, uint32_t slot, uint32_t index, float value);
+float acacia_audio_event_get_effect_param(uint32_t event, uint32_t slot, uint32_t parameter);
+acacia_status_code acacia_audio_event_set_effect_param(uint32_t event, uint32_t slot, uint32_t parameter, float value);
 uint8_t acacia_audio_event_get_effect_bypass(uint32_t event, uint32_t slot);
 acacia_status_code acacia_audio_event_set_effect_bypass(uint32_t event, uint32_t slot, uint8_t bypass);
 int32_t acacia_audio_get_modulation_latency_frames(void);
@@ -4308,14 +4318,14 @@ acacia_status_code acacia_audio_graph_set_integer(uint32_t voice, const uint8_t*
 acacia_status_code acacia_audio_graph_set_boolean(uint32_t voice, const uint8_t* name, uint32_t length, uint8_t value, uint64_t at);
 acacia_status_code acacia_audio_graph_trigger(uint32_t voice, const uint8_t* name, uint32_t length, uint64_t at);
 int32_t acacia_audio_effect_get_param_count(acacia_audio_effect_handle effect);
-acacia_status_code acacia_audio_effect_get_param_info(acacia_audio_effect_handle effect, uint32_t index, acacia_audio_effect_parameter_info* out);
-int32_t acacia_audio_effect_get_param_name(acacia_audio_effect_handle effect, uint32_t index, uint8_t* out, int32_t capacity);
-acacia_status_code acacia_audio_effect_set_param_int(acacia_audio_effect_handle effect, uint32_t index, int32_t value);
-acacia_status_code acacia_audio_effect_get_param_int(acacia_audio_effect_handle effect, uint32_t index, int32_t* out);
-acacia_status_code acacia_audio_effect_set_param_bool(acacia_audio_effect_handle effect, uint32_t index, uint8_t value);
-acacia_status_code acacia_audio_effect_get_param_bool(acacia_audio_effect_handle effect, uint32_t index, uint8_t* out);
-acacia_status_code acacia_audio_effect_set_param_data(acacia_audio_effect_handle effect, uint32_t index, const uint8_t* data, int32_t len);
-int32_t acacia_audio_effect_get_param_data(acacia_audio_effect_handle effect, uint32_t index, uint8_t default_value, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_effect_get_param_info(acacia_audio_effect_handle effect, uint32_t parameter, acacia_audio_effect_parameter_info* out);
+int32_t acacia_audio_effect_get_param_name(acacia_audio_effect_handle effect, uint32_t parameter, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_effect_set_param_int(acacia_audio_effect_handle effect, uint32_t parameter, int32_t value);
+acacia_status_code acacia_audio_effect_get_param_int(acacia_audio_effect_handle effect, uint32_t parameter, int32_t* out);
+acacia_status_code acacia_audio_effect_set_param_bool(acacia_audio_effect_handle effect, uint32_t parameter, uint8_t value);
+acacia_status_code acacia_audio_effect_get_param_bool(acacia_audio_effect_handle effect, uint32_t parameter, uint8_t* out);
+acacia_status_code acacia_audio_effect_set_param_data(acacia_audio_effect_handle effect, uint32_t parameter, const uint8_t* data, int32_t len);
+int32_t acacia_audio_effect_get_param_data(acacia_audio_effect_handle effect, uint32_t parameter, uint8_t default_value, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_clock_schedule_beat(double beat, uint64_t* out);
 acacia_status_code acacia_audio_schedule_read(uint64_t handle, uint64_t* out);
 acacia_status_code acacia_audio_clock_schedule_quantized(uint8_t kind, uint8_t multiple, uint64_t* out);
@@ -4343,14 +4353,14 @@ acacia_status_code acacia_audio_source2d_set_attenuation(acacia_entity entity, f
 int32_t acacia_audio_source3d_get_attenuation_curve(acacia_entity entity, acacia_audio_attenuation_point* out, int32_t capacity);
 acacia_status_code acacia_audio_source3d_set_attenuation(acacia_entity entity, float min_distance, float max_distance, uint8_t mode, const acacia_audio_attenuation_point* curve_ptr, uint32_t curve_len);
 int32_t acacia_audio_event_get_effect_param_count(uint32_t event, uint32_t slot);
-acacia_status_code acacia_audio_event_get_effect_param_info(uint32_t event, uint32_t slot, uint32_t index, acacia_audio_effect_parameter_info* out);
-int32_t acacia_audio_event_get_effect_param_name(uint32_t event, uint32_t slot, uint32_t index, uint8_t* out, int32_t capacity);
-acacia_status_code acacia_audio_event_set_effect_param_int(uint32_t event, uint32_t slot, uint32_t index, int32_t value);
-acacia_status_code acacia_audio_event_get_effect_param_int(uint32_t event, uint32_t slot, uint32_t index, int32_t* out);
-acacia_status_code acacia_audio_event_set_effect_param_bool(uint32_t event, uint32_t slot, uint32_t index, uint8_t value);
-acacia_status_code acacia_audio_event_get_effect_param_bool(uint32_t event, uint32_t slot, uint32_t index, uint8_t* out);
-acacia_status_code acacia_audio_event_set_effect_param_data(uint32_t event, uint32_t slot, uint32_t index, const uint8_t* data, int32_t len);
-int32_t acacia_audio_event_get_effect_param_data(uint32_t event, uint32_t slot, uint32_t index, uint8_t default_value, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_event_get_effect_param_info(uint32_t event, uint32_t slot, uint32_t parameter, acacia_audio_effect_parameter_info* out);
+int32_t acacia_audio_event_get_effect_param_name(uint32_t event, uint32_t slot, uint32_t parameter, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_event_set_effect_param_int(uint32_t event, uint32_t slot, uint32_t parameter, int32_t value);
+acacia_status_code acacia_audio_event_get_effect_param_int(uint32_t event, uint32_t slot, uint32_t parameter, int32_t* out);
+acacia_status_code acacia_audio_event_set_effect_param_bool(uint32_t event, uint32_t slot, uint32_t parameter, uint8_t value);
+acacia_status_code acacia_audio_event_get_effect_param_bool(uint32_t event, uint32_t slot, uint32_t parameter, uint8_t* out);
+acacia_status_code acacia_audio_event_set_effect_param_data(uint32_t event, uint32_t slot, uint32_t parameter, const uint8_t* data, int32_t len);
+int32_t acacia_audio_event_get_effect_param_data(uint32_t event, uint32_t slot, uint32_t parameter, uint8_t default_value, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_effect_set_sidechain(acacia_audio_effect_handle effect, uint8_t enabled, uint32_t bus);
 int32_t acacia_audio_effect_get_sidechain(acacia_audio_effect_handle effect, uint32_t* out);
 acacia_status_code acacia_audio_play(uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_preset* preset, const float* markers_ptr, uint32_t markers_len, const acacia_audio_concurrency_options* concurrency, const acacia_audio_mix_matrix* mix_matrix, const acacia_audio_ambisonic_options* ambisonic, const acacia_audio_attenuation_point* curve_ptr, uint32_t curve_len, uint32_t* out_voice_id);
@@ -4423,7 +4433,7 @@ acacia_status_code acacia_audio_midi_scheduler_status(uint64_t id, acacia_midi_q
 int32_t acacia_audio_midi_scheduler_read(uint64_t id, uint8_t* out, int32_t capacity, acacia_midi_dispatch_info* info);
 acacia_status_code acacia_audio_midi_access_snapshot(acacia_midi_access_status* out, uint64_t* snapshot);
 int32_t acacia_audio_midi_access_error(uint64_t snapshot, uint8_t* out, int32_t capacity);
-acacia_status_code acacia_audio_midi_request_access(uint8_t sysex);
+acacia_status_code acacia_audio_midi_request_access(uint8_t sys_ex);
 acacia_status_code acacia_audio_midi_ports_snapshot(uint8_t direction, uint64_t* out, uint32_t* count);
 int32_t acacia_audio_midi_port_text(uint64_t snapshot, uint32_t index, uint8_t field, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_midi_device_text(uint64_t id, uint8_t field, uint8_t* out, int32_t capacity);
@@ -4477,15 +4487,15 @@ acacia_status_code acacia_audio_music_post_trigger(uint32_t event, const uint8_t
 acacia_status_code acacia_audio_music_get_trigger_status(uint32_t event, const uint8_t* trigger, int32_t len, acacia_audio_music_trigger_status* out);
 int32_t acacia_audio_music_get_trigger_error(uint32_t event, const uint8_t* trigger, int32_t len, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_output_open_secondary(const uint8_t* name, int32_t name_len, const uint8_t* bus, int32_t bus_len, const uint8_t* device, int32_t device_len, uint8_t backend, float volume_db);
-acacia_status_code acacia_audio_output_close_secondary(const uint8_t* name, int32_t name_len);
+acacia_status_code acacia_audio_output_close_secondary(const uint8_t* name, int32_t name_len, uint8_t* closed);
 acacia_status_code acacia_audio_output_set_secondary_volume(const uint8_t* name, int32_t name_len, float volume_db);
 acacia_status_code acacia_audio_output_soundfield_encoding_matrix(uint8_t order, float x, float y, float z, float* gains, uint32_t count);
 acacia_status_code acacia_audio_output_soundfield_decoding_matrix(uint8_t order, const acacia_audio_speaker_layout* layout, float x, float y, float z, float w, float* gains, uint32_t count);
-acacia_status_code acacia_audio_output_set_objects(const uint8_t* bus, int32_t bus_len, uint32_t max_objects, uint8_t fallback);
+acacia_status_code acacia_audio_output_set_objects(const uint8_t* bus, int32_t bus_len, uint32_t max_objects, const uint8_t* fallback, int32_t fallback_len);
 acacia_status_code acacia_audio_output_clear_objects(void);
 acacia_status_code acacia_audio_output_object_counts(uint32_t* objects, uint32_t* folded);
-acacia_status_code acacia_audio_output_start_haptic(const uint8_t* bus, int32_t bus_len, uint32_t device, float low_gain, float high_gain, float attack_ms, float release_ms);
-acacia_status_code acacia_audio_output_stop_haptic(const uint8_t* bus, int32_t bus_len);
+acacia_status_code acacia_audio_output_start_haptic(const uint8_t* bus, int32_t bus_len, uint32_t device, float low_gain, float high_gain, float attack_ms, float release_ms, uint32_t hop_size, uint8_t mode);
+acacia_status_code acacia_audio_output_stop_haptic(const uint8_t* bus, int32_t bus_len, uint8_t* stopped);
 acacia_status_code acacia_audio_processor_register_effect(const uint8_t* name, int32_t name_len, const acacia_audio_effect_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_unregister(uint64_t id);

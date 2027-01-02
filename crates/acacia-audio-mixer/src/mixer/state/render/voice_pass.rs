@@ -1,6 +1,7 @@
 use super::gains::apply_voice_gains;
 use super::*;
 use crate::mixer::compensation::LatencyCompensation;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
 use crate::mixer::graph::hdr::VoiceWindows;
@@ -126,7 +127,7 @@ impl MixerEngine {
                         compensation: voice.physical_slot.and_then(|slot| {
                             self.compensation.as_deref_mut()?.chain(
                                 slot,
-                                voice.id.0,
+                                voice.id.raw(),
                                 voice.routing_epoch,
                                 dispatch_sample,
                             )
@@ -161,6 +162,7 @@ impl MixerEngine {
             if bus.is_some() {
                 let rendered_samples = finished.map_or(sample_count, |frames| frames * channels);
                 let voice = slot.as_mut().expect("rendered voice");
+                voice.sounded = true;
                 mix_rendered_voice(
                     voice,
                     buses,
@@ -210,7 +212,7 @@ fn mix_rendered_voice(
     compensation: Option<&mut LatencyCompensation>,
     windows: VoiceWindows<'_>,
 ) {
-    for tap in voice.pcm.iter_mut().flatten() {
+    for tap in voice.pcm.iter_mut().flatten().filter(|_| !voice.cut) {
         tap.analyze(
             &scratch.processed[..shape.sample_count],
             shape.channels,

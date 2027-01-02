@@ -2,6 +2,7 @@ use super::event;
 use crate::value;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi as abi;
 
 #[cfg(test)]
@@ -16,7 +17,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_marker_name(id: u32, marker: u32
     acacia_ffi_abi::guard(|| {
         event::read(|events| {
             let marker = events
-                .marker(AudioEventId(id), marker)
+                .marker(AudioEventId::from_raw(id), marker)
                 .ok_or_else(|| AudioError::InvalidEvent("unknown marker".into()))?;
             // SAFETY: the caller passes `out` as null or writable for `capacity`
             // bytes, as this export's contract states.

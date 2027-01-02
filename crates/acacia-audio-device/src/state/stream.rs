@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
@@ -147,7 +148,7 @@ impl AudioState {
             layout
                 .index(options.bus)
                 .map(|_| ())
-                .ok_or_else(|| AudioError::InvalidBus(options.bus.0.to_string()))
+                .ok_or_else(|| AudioError::InvalidBus(options.bus.raw().to_string()))
         })?;
         let (producer, consumer) = acacia_audio_voice::voice::stream::streaming_voice_with_drift(
             options.sample_rate,
@@ -199,13 +200,13 @@ impl AudioState {
                 .expect("validated stream channels"),
         )?;
         let voice = VirtualVoice {
-            id: AudioVoiceId(0),
+            id: AudioVoiceId::from_raw(0),
             position: Vec3::ZERO,
             velocity: Vec3::ZERO,
             volume: play.volume,
             playback_rate: 1.0,
             pan: 0.0,
-            priority: play.priority,
+            priority: play.priority.value(),
             protected: play.concurrency.protected,
             min_distance: 1.0,
             max_distance: 100.0,
@@ -242,7 +243,7 @@ impl AudioState {
             listeners: Default::default(),
             monitor: Some(monitor.clone()),
             bus: play.bus,
-            priority: play.priority,
+            priority: play.priority.value(),
             protected: play.concurrency.protected,
             start_at: None,
             start_frame: 0,

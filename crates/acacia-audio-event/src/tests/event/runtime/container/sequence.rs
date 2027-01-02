@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEventDefinition;
@@ -120,7 +121,7 @@ fn step_mode_plays_the_next_entry_on_each_start_and_wraps_at_the_end() {
         level(&h.render(64), expected);
         h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
         h.tick();
-        h.render(64);
+        h.render(240);
         h.tick();
         assert_eq!(h.events.state(id), EventState::Stopped);
     }

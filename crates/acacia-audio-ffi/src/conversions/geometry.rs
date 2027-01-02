@@ -21,15 +21,7 @@ impl IntoFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
 
 impl FromFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
     fn from_ffi(value: FfiAudioGeometryOcclusionOptions) -> Result<Self, AudioError> {
-        let dimension = match value.dimension {
-            2 => AudioGeometryDimension::TwoD,
-            3 => AudioGeometryDimension::ThreeD,
-            _ => {
-                return Err(acacia_audio_spatial::geometry::invalid(
-                    "dimension must be two (2) or three (3)",
-                ));
-            }
-        };
+        let dimension = AudioGeometryDimension::try_from(value.dimension)?;
         if value.include_triggers > 1 {
             return Err(acacia_audio_spatial::geometry::invalid(
                 "include_triggers must be zero or one",

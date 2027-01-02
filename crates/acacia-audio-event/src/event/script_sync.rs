@@ -1,13 +1,13 @@
 //! The game syncs a script drives on `Audio`: game objects with parameters of
 //! their own, state groups, and the bindings of buses to parameters.
 
-use acacia_audio_core::AudioError;
+use acacia_audio_core::{AudioError, AudioOwnerId};
 use acacia_audio_device::Audio;
 use acacia_script_host::ctx::ScriptCtx;
 
+use super::AudioEvents;
 use super::script_audio::missing_events;
 use super::script_instance::AudioEventInstance;
-use super::{AudioEvents, AudioOwnerId};
 
 /// Game objects, state groups and bus bindings on [`Audio`], the twins of the
 /// C# `Audio` members of the same names.
@@ -16,29 +16,38 @@ use super::{AudioEvents, AudioOwnerId};
 /// calls that read, and `call_write(AudioEventInstance)` for the rest.
 pub trait AudioSyncScriptExt: crate::engine::Sealed {
     /// Register a game object. Refused once the owner budget is reached.
-    fn register_owner(ctx: &mut ScriptCtx<'_>) -> Result<u64, AudioError>;
+    fn register_owner(ctx: &mut ScriptCtx<'_>) -> Result<AudioOwnerId, AudioError>;
 
     /// Release a game object. Its playing instances fall back to the global
     /// value.
-    fn release_owner(ctx: &mut ScriptCtx<'_>, owner: u64) -> Result<(), AudioError>;
+    fn release_owner(ctx: &mut ScriptCtx<'_>, owner: AudioOwnerId) -> Result<(), AudioError>;
 
     /// Whether `owner` is registered.
-    fn is_owner_live(ctx: &ScriptCtx<'_>, owner: u64) -> Result<bool, AudioError>;
+    fn is_owner_live(ctx: &ScriptCtx<'_>, owner: AudioOwnerId) -> Result<bool, AudioError>;
 
     /// How many game objects may be registered at once.
     fn set_owner_budget(ctx: &mut ScriptCtx<'_>, budget: u32) -> Result<(), AudioError>;
 
     /// Make `owner` the game object whose parameters `instance` reads.
-    fn set_event_owner(ctx: &mut ScriptCtx<'_>, instance: AudioEventInstance, owner: u64) -> Result<(), AudioError>;
+    fn set_event_owner(
+        ctx: &mut ScriptCtx<'_>,
+        instance: AudioEventInstance,
+        owner: AudioOwnerId,
+    ) -> Result<(), AudioError>;
 
     /// Set a parameter for the events of one game object.
-    fn set_owner_parameter(ctx: &mut ScriptCtx<'_>, owner: u64, name: &str, value: f32) -> Result<(), AudioError>;
+    fn set_owner_parameter(
+        ctx: &mut ScriptCtx<'_>,
+        owner: AudioOwnerId,
+        name: &str,
+        value: f32,
+    ) -> Result<(), AudioError>;
 
     /// The value of a parameter for the events of one game object.
-    fn get_owner_parameter(ctx: &ScriptCtx<'_>, owner: u64, name: &str) -> Result<f32, AudioError>;
+    fn get_owner_parameter(ctx: &ScriptCtx<'_>, owner: AudioOwnerId, name: &str) -> Result<f32, AudioError>;
 
     /// Give up a game object's own value: its events read the global one again.
-    fn clear_owner_parameter(ctx: &mut ScriptCtx<'_>, owner: u64, name: &str) -> Result<(), AudioError>;
+    fn clear_owner_parameter(ctx: &mut ScriptCtx<'_>, owner: AudioOwnerId, name: &str) -> Result<(), AudioError>;
 
     /// Register a state group from its JSON form. A known name replaces its
     /// definition.
@@ -89,45 +98,52 @@ fn write<R>(
 }
 
 impl AudioSyncScriptExt for Audio {
-    fn register_owner(ctx: &mut ScriptCtx<'_>) -> Result<u64, AudioError> {
-        write(ctx, |events| events.register_audio_owner().map(|owner| owner.0))
+    fn register_owner(ctx: &mut ScriptCtx<'_>) -> Result<AudioOwnerId, AudioError> {
+        write(ctx, |events| events.register_audio_owner())
     }
 
-    fn release_owner(ctx: &mut ScriptCtx<'_>, owner: u64) -> Result<(), AudioError> {
-        write(ctx, |events| events.release_audio_owner(AudioOwnerId(owner)))
+    fn release_owner(ctx: &mut ScriptCtx<'_>, owner: AudioOwnerId) -> Result<(), AudioError> {
+        write(ctx, |events| events.release_audio_owner(owner))
     }
 
-    fn is_owner_live(ctx: &ScriptCtx<'_>, owner: u64) -> Result<bool, AudioError> {
-        read(ctx, |events| Ok(events.audio_owner_live(AudioOwnerId(owner))))
+    fn is_owner_live(ctx: &ScriptCtx<'_>, owner: AudioOwnerId) -> Result<bool, AudioError> {
+        read(ctx, |events| Ok(events.audio_owner_live(owner)))
     }
 
     fn set_owner_budget(ctx: &mut ScriptCtx<'_>, budget: u32) -> Result<(), AudioError> {
         write(ctx, |events| events.set_audio_owner_budget(budget as usize))
     }
 
-    fn set_event_owner(ctx: &mut ScriptCtx<'_>, instance: AudioEventInstance, owner: u64) -> Result<(), AudioError> {
+    fn set_event_owner(
+        ctx: &mut ScriptCtx<'_>,
+        instance: AudioEventInstance,
+        owner: AudioOwnerId,
+    ) -> Result<(), AudioError> {
         write(ctx, |events| {
             let id = instance.id_in(events)?;
-            events.set_audio_owner(id, AudioOwnerId(owner))
+            events.set_audio_owner(id, owner)
         })
     }
 
-    fn set_owner_parameter(ctx: &mut ScriptCtx<'_>, owner: u64, name: &str, value: f32) -> Result<(), AudioError> {
-        write(ctx, |events| {
-            events.set_owner_parameter(AudioOwnerId(owner), name, value)
-        })
+    fn set_owner_parameter(
+        ctx: &mut ScriptCtx<'_>,
+        owner: AudioOwnerId,
+        name: &str,
+        value: f32,
+    ) -> Result<(), AudioError> {
+        write(ctx, |events| events.set_owner_parameter(owner, name, value))
     }
 
-    fn get_owner_parameter(ctx: &ScriptCtx<'_>, owner: u64, name: &str) -> Result<f32, AudioError> {
+    fn get_owner_parameter(ctx: &ScriptCtx<'_>, owner: AudioOwnerId, name: &str) -> Result<f32, AudioError> {
         read(ctx, |events| {
             events
-                .owner_parameter(AudioOwnerId(owner), name)
+                .owner_parameter(owner, name)
                 .ok_or_else(|| unknown("unknown owner parameter"))
         })
     }
 
-    fn clear_owner_parameter(ctx: &mut ScriptCtx<'_>, owner: u64, name: &str) -> Result<(), AudioError> {
-        write(ctx, |events| events.clear_owner_parameter(AudioOwnerId(owner), name))
+    fn clear_owner_parameter(ctx: &mut ScriptCtx<'_>, owner: AudioOwnerId, name: &str) -> Result<(), AudioError> {
+        write(ctx, |events| events.clear_owner_parameter(owner, name))
     }
 
     fn register_state_group(ctx: &mut ScriptCtx<'_>, json: &str) -> Result<(), AudioError> {

@@ -2,6 +2,7 @@
 //! each kind of move the panel names, read off the samples it rendered.
 
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::RawId as _;
 use std::sync::Arc;
 
 use acacia_audio::{Audio, AudioBankAsset, engine::AudioState};
@@ -33,7 +34,7 @@ fn in_bank(stage: &Stage, name: &str, text: &str) -> String {
             AudioBankAsset::Event(AssetId::new(), Arc::new(parse(text).into())),
         )
         .unwrap();
-    format!("bank:{}/{name}", bank.0)
+    format!("bank:{}/{name}", bank.raw())
 }
 
 /// Play `saved`, with its project references in the stage's bank, and move the

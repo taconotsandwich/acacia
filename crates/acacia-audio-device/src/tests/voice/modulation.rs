@@ -1,5 +1,6 @@
 use crate::AudioState;
 use acacia_audio_core::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::modulation::ModulatorState;
@@ -35,11 +36,11 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
                 options: AudioPlayOptions::default(),
                 preset: Some(acacia_audio_voice::voice::preset::AudioPreset {
                     modulators: vec![Some(AudioModulator::Ahdsr {
-                        attack: 0.001,
-                        hold: 0.0,
-                        decay: 0.0,
+                        attack_seconds: 0.001,
+                        hold_seconds: 0.0,
+                        decay_seconds: 0.0,
                         sustain: 1.0,
-                        release: 0.001,
+                        release_seconds: 0.001,
                         target: AudioModulationTarget::Volume,
                         combination: AudioModulationCombination::Multiply,
                     })],
@@ -66,7 +67,7 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
     assert!((output[0] - 0.5).abs() < 1e-6);
     mixer
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: acacia_audio_core::AudioBusId(0),
+            bus_id: acacia_audio_core::AudioBusId::MASTER,
             paused: true,
         })
         .unwrap();
@@ -77,7 +78,7 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
     assert_eq!(output, [0.0; 24]);
     mixer
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: acacia_audio_core::AudioBusId(0),
+            bus_id: acacia_audio_core::AudioBusId::MASTER,
             paused: false,
         })
         .unwrap();
@@ -104,11 +105,11 @@ fn lfo_and_envelope_have_sample_rate_shapes_and_release_from_current_level() {
         assert!((lfo.next(4, 0.0) - value).abs() < 1e-6);
     }
     let envelope = AudioModulator::Ahdsr {
-        attack: 0.25,
-        hold: 0.25,
-        decay: 0.25,
+        attack_seconds: 0.25,
+        hold_seconds: 0.25,
+        decay_seconds: 0.25,
         sustain: 0.5,
-        release: 0.25,
+        release_seconds: 0.25,
         target: AudioModulationTarget::Volume,
         combination: AudioModulationCombination::Multiply,
     };

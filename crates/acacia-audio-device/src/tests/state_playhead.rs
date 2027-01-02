@@ -1,3 +1,5 @@
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use std::sync::Arc;
 
 use crate::AudioState;
@@ -54,11 +56,11 @@ fn seek_rejects_bad_positions_and_unknown_voices() {
         })
     ));
     assert!(matches!(
-        audio.seek(AudioVoiceId(999), 0.0),
+        audio.seek(AudioVoiceId::from_raw(999), 0.0),
         Err(AudioError::InvalidParameter { name: "voice", .. })
     ));
     assert!(matches!(
-        audio.set_loop_region(AudioVoiceId(999), None),
+        audio.set_loop_region(AudioVoiceId::from_raw(999), None),
         Err(AudioError::InvalidParameter { name: "voice", .. })
     ));
 }

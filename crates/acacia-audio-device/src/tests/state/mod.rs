@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::DspClock;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
@@ -253,7 +254,7 @@ fn queue_full_play_restores_the_voice_selected_for_eviction() {
     let mut state = AudioState::new(tx, &config);
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
     let low_priority = AudioPlayOptions {
-        priority: 10,
+        priority: acacia_audio_core::AudioPriority::new(10),
         ..AudioPlayOptions::default()
     };
     let original = state.play(&clip, &low_priority).expect("first voice");
@@ -262,7 +263,7 @@ fn queue_full_play_restores_the_voice_selected_for_eviction() {
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("fill the queue");
     let high_priority = AudioPlayOptions {
-        priority: 20,
+        priority: acacia_audio_core::AudioPriority::new(20),
         ..AudioPlayOptions::default()
     };
 

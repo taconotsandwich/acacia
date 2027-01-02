@@ -1,4 +1,6 @@
 use crate::ffi_types::{FfiAudioOnsetEvent, FfiAudioOnsetSnapshot};
+#[cfg(feature = "analysis")]
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
 
@@ -29,7 +31,7 @@ pub extern "C" fn acacia_audio_mixer_start_onset(
         {
             mixer::mutate(|mixer| {
                 mixer.start_onset(
-                    acacia_audio_core::AudioBusId(bus),
+                    acacia_audio_core::AudioBusId::from_raw(bus),
                     &acacia_audio_analysis::AudioOnsetOptions {
                         window_size: window_size as usize,
                         hop_size: hop_size as usize,
@@ -65,7 +67,7 @@ pub extern "C" fn acacia_audio_mixer_stop_onset(bus: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
-            mixer::mutate(|mixer| mixer.stop_onset(acacia_audio_core::AudioBusId(bus)))
+            mixer::mutate(|mixer| mixer.stop_onset(acacia_audio_core::AudioBusId::from_raw(bus)))
         }
         #[cfg(not(feature = "analysis"))]
         {
@@ -81,7 +83,7 @@ pub extern "C" fn acacia_audio_mixer_reset_onset(bus: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
-            mixer::read(|mixer| mixer.reset_onset(acacia_audio_core::AudioBusId(bus)))
+            mixer::read(|mixer| mixer.reset_onset(acacia_audio_core::AudioBusId::from_raw(bus)))
                 .err()
                 .unwrap_or(StatusCode::Ok)
         }
@@ -99,8 +101,12 @@ pub extern "C" fn acacia_audio_mixer_is_onset_running(bus: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
-            mixer::read(|mixer| Ok(u8::from(mixer.onset_running(acacia_audio_core::AudioBusId(bus)))))
-                .unwrap_or(FFI_ERROR_BOOL)
+            mixer::read(|mixer| {
+                Ok(u8::from(
+                    mixer.onset_running(acacia_audio_core::AudioBusId::from_raw(bus)),
+                ))
+            })
+            .unwrap_or(FFI_ERROR_BOOL)
         }
         #[cfg(not(feature = "analysis"))]
         {
@@ -123,7 +129,7 @@ pub extern "C" fn acacia_audio_mixer_get_onset(bus: u32, out: Out<'_, FfiAudioOn
         {
             let result = mixer::read(|mixer| {
                 Ok(mixer
-                    .onset(acacia_audio_core::AudioBusId(bus))
+                    .onset(acacia_audio_core::AudioBusId::from_raw(bus))
                     .map(|snapshot| FfiAudioOnsetSnapshot {
                         flux: snapshot.flux,
                         threshold: snapshot.threshold,
@@ -160,7 +166,7 @@ pub extern "C" fn acacia_audio_mixer_poll_onset(bus: u32, out: Out<'_, FfiAudioO
         {
             let result = mixer::read(|mixer| {
                 Ok(mixer
-                    .poll_onset(acacia_audio_core::AudioBusId(bus))
+                    .poll_onset(acacia_audio_core::AudioBusId::from_raw(bus))
                     .map(|event| FfiAudioOnsetEvent {
                         dsp_sample: event.dsp_sample,
                         strength: event.strength,

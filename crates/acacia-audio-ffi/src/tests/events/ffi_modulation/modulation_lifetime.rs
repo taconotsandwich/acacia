@@ -1,12 +1,14 @@
 use super::*;
 use crate::device::effects::acacia_audio_bus_add_effect;
 use crate::device::effects::acacia_audio_effect_remove;
+use crate::device::effects::parameters::param;
 use crate::device::effects::voice::{acacia_audio_voice_add_effect, acacia_audio_voice_get_effect};
 use crate::device::preset::acacia_audio_voice_apply_preset;
 use crate::events::modulator_control::acacia_audio_bus_get_modulator;
 use crate::events::modulator_control::acacia_audio_bus_set_modulator;
 use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioEffectPreset, FfiAudioPreset};
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -31,7 +33,7 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                     if bus {
                         acacia_audio_bus_add_effect(0, AudioEffectKind::Gain as u8, out)
                     } else {
-                        acacia_audio_voice_add_effect(voice.0, AudioEffectKind::Gain as u8, out)
+                        acacia_audio_voice_add_effect(voice.raw(), AudioEffectKind::Gain as u8, out)
                     }
                 })
             };
@@ -40,7 +42,7 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                     if bus {
                         acacia_audio_bus_get_modulator(0, 0, out)
                     } else {
-                        acacia_audio_voice_get_modulator(voice.0, 0, out)
+                        acacia_audio_voice_get_modulator(voice.raw(), 0, out)
                     }
                 })
             };
@@ -48,7 +50,7 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                 kind: 3,
                 target: 3,
                 target_slot: 0,
-                target_effect: AudioEffectKind::Gain as u8,
+                target_parameter: param(AudioEffectKind::Gain, 0),
                 amount: 6.0,
                 combination: 1,
                 min: 1.0,
@@ -85,9 +87,9 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                     modulator_count: 1,
                 };
                 // SAFETY: `effect_preset` and `definition` live for the call.
-                let status = unsafe { acacia_audio_voice_apply_preset(voice.0, Some(&preset)) };
+                let status = unsafe { acacia_audio_voice_apply_preset(voice.raw(), Some(&preset)) };
                 assert_eq!(status, StatusCode::Ok);
-                let (status, effect) = kept(blank, |out| acacia_audio_voice_get_effect(voice.0, 0, out));
+                let (status, effect) = kept(blank, |out| acacia_audio_voice_get_effect(voice.raw(), 0, out));
                 assert_eq!(status, StatusCode::Ok);
                 let (status, handle) = get();
                 assert_eq!(status, StatusCode::Ok);

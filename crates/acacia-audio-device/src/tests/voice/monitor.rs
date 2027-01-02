@@ -1,4 +1,6 @@
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use std::sync::Arc;
@@ -22,7 +24,7 @@ fn play(engine: &mut MixerEngine, id: u32, frames: usize, start: VoiceStart) -> 
     let monitor = AudioVoiceMonitor::default();
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(id),
+            voice_id: AudioVoiceId::from_raw(id),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![0.5; frames].into(),
             clip_sample_rate: 48_000,
@@ -101,13 +103,13 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
     );
     engine
         .apply_command(AudioCommand::PauseVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
         })
         .unwrap();
     assert_eq!(first.read().state, AudioRenderState::Paused);
     engine
         .apply_command(AudioCommand::ResumeVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
         })
         .unwrap();
     assert_eq!(first.read().state, AudioRenderState::Playing);
@@ -133,7 +135,7 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
     assert_eq!(rejected.read().state, AudioRenderState::Rejected);
     engine
         .apply_command(AudioCommand::StopVoice {
-            voice_id: AudioVoiceId(2),
+            voice_id: AudioVoiceId::from_raw(2),
             fade: AudioFade::linear(4.5 / 48_000.0),
         })
         .unwrap();
@@ -183,7 +185,7 @@ fn failed_enqueue_does_not_retain_a_monitor_or_consume_capacity() {
     assert!(state.play(&clip, &AudioPlayOptions::default()).is_err());
     assert_eq!(state.voice_pool.virtual_count(), 1);
     assert!(state.voice_monitor(first).is_some());
-    assert!(state.voice_monitor(AudioVoiceId(first.0 + 1)).is_none());
+    assert!(state.voice_monitor(AudioVoiceId::from_raw(first.raw() + 1)).is_none());
     drop(receiver);
 }
 
@@ -208,7 +210,7 @@ fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
     let (_producer, stream) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     let monitor = AudioVoiceMonitor::default();
     let command = AudioCommand::PlayStream {
-        voice_id: AudioVoiceId(1),
+        voice_id: AudioVoiceId::from_raw(1),
         stream,
         release: None,
         start: VoiceStart {
@@ -220,7 +222,7 @@ fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::StopVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 fade: AudioFade::linear(4.5 / 48_000.0),
             })
             .unwrap();

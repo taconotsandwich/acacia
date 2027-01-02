@@ -90,7 +90,7 @@ fn command_capture_replays_bus_and_voice_recordings_pauses_limits_layout_and_sto
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let voice = start(&mut run, 200);
     let bus = mixer
-        .start_recording(AudioBusId(0), AudioRecordingOptions { max_frames: 80 })
+        .start_recording(AudioBusId::MASTER, AudioRecordingOptions { max_frames: 80 })
         .unwrap();
     run.render(37);
     voice.set_paused(true).unwrap();
@@ -379,7 +379,7 @@ fn command_capture_checkpoint_restores_recording_discontinuities_and_pending_res
     tap.reset();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             slot: 3,
             analyzer: Some(Box::new(tap)),
         })

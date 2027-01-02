@@ -34,6 +34,9 @@ mod timeline;
 /// One way to break a valid value, and the field its error must name.
 type Edits<T, const N: usize> = [(fn(&mut T), &'static str); N];
 
+/// Writes a setter refuses, with what its error names.
+type Refusals<T, const N: usize> = [(fn(&mut T) -> Result<(), AudioError>, &'static str); N];
+
 /// Through the value tree events and settings use, and its binary form.
 fn round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) {
     let encoded = to_value(value).unwrap();
@@ -62,7 +65,7 @@ fn event(instrument: Instrument) -> AudioEventDefinition {
         spatializer: None,
         name: "schema".into(),
         bus: "master".into(),
-        priority: 128,
+        priority: acacia_audio_core::AudioPriority::new(128),
         max_instances: 4,
         stealing: StealingMode::Oldest,
         instrument,

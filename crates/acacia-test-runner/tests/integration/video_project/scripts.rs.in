@@ -91,7 +91,7 @@ mod tests {
                     self.recording = Some(
                         cx.resource_mut::<AudioMixer>()
                             .unwrap()
-                            .start_recording(AudioBusId(0), AudioRecordingOptions { max_frames: 16_000 })
+                            .start_recording(AudioBusId::MASTER, AudioRecordingOptions { max_frames: 16_000 })
                             .map_err(failure)?,
                     );
                     test.capture_frame("playing", None)?;
@@ -211,7 +211,7 @@ mod tests {
                     self.recording = Some(
                         cx.resource_mut::<AudioMixer>()
                             .unwrap()
-                            .start_recording(AudioBusId(0), AudioRecordingOptions { max_frames: 8192 })
+                            .start_recording(AudioBusId::MASTER, AudioRecordingOptions { max_frames: 8192 })
                             .map_err(failure)?,
                     );
                     self.stage = 10;

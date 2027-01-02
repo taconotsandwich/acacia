@@ -1,8 +1,15 @@
 namespace Acacia.Engine.Audio;
 
-/// <summary>Stable generated identifier for an audio mixer bus.</summary>
-public readonly record struct AudioBusId(uint Value)
+/// <summary>
+/// A bus of the project's mixer. <see cref="AudioMixer.GetBus(string)"/> finds one by its name, and the generated bus
+/// class holds those of the project.
+/// </summary>
+public readonly record struct AudioBusId
 {
+    internal AudioBusId(uint value) => Value = value;
+
+    public uint Value { get; }
+
     /// <summary>Root master output bus.</summary>
     public static AudioBusId Master => new(0);
 

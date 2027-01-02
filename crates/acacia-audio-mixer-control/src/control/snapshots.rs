@@ -17,11 +17,14 @@ impl<H: ControlHost> AudioMixer<H> {
         self.snapshots.is_active(name, self.clock.current_samples())
     }
 
-    pub fn activate_snapshot(&mut self, name: &str, fade: AudioFade) -> Result<(), AudioError> {
-        fade.validate()?;
+    /// Blend a registered snapshot in, over its authored fade-in unless `fade`
+    /// gives another one.
+    pub fn activate_snapshot(&mut self, name: &str, fade: impl Into<Option<AudioFade>>) -> Result<(), AudioError> {
         let snapshot = self
             .snapshot(name)
             .ok_or_else(|| AudioError::InvalidEvent(format!("unknown snapshot '{name}'")))?;
+        let fade = fade.into().unwrap_or(AudioFade::linear(snapshot.fade_in_seconds));
+        fade.validate()?;
         self.validate_snapshot(snapshot)?;
         self.snapshots
             .activate(name, self.clock.current_samples(), self.sample_rate(), fade)
@@ -39,7 +42,13 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn deactivate_snapshot(&mut self, name: &str, fade: AudioFade) -> Result<(), AudioError> {
+    /// Blend a snapshot out, over its authored fade-out unless `fade` gives
+    /// another one.
+    pub fn deactivate_snapshot(&mut self, name: &str, fade: impl Into<Option<AudioFade>>) -> Result<(), AudioError> {
+        let authored = self.snapshot(name).map_or(AudioFade::IMMEDIATE, |snapshot| {
+            AudioFade::linear(snapshot.fade_out_seconds)
+        });
+        let fade = fade.into().unwrap_or(authored);
         fade.validate()?;
         self.snapshots
             .deactivate(name, self.clock.current_samples(), self.sample_rate(), fade)
@@ -61,7 +70,7 @@ impl<H: ControlHost> AudioMixer<H> {
         for (index, slot) in order[..self.buses.len()].iter_mut().enumerate() {
             *slot = index;
         }
-        order[..self.buses.len()].sort_unstable_by_key(|index| self.buses[*index].id.0);
+        order[..self.buses.len()].sort_unstable_by_key(|index| self.buses[*index].id.raw());
         for index in &order[..self.buses.len()] {
             let bus = &mut self.buses[*index];
             for (slot, effect) in bus.effects.iter_mut().enumerate() {

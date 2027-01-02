@@ -80,3 +80,49 @@ fn the_last_error_is_the_variant_of_the_message_in_the_buffer_and_of_no_other() 
     assert_eq!(peek_last_error(), "");
     assert_eq!(acacia_audio_last_error(), 255, "an empty buffer names no error");
 }
+
+/// The text of the last audio error, as the managed side reads it.
+fn part(part: u8) -> String {
+    // SAFETY: a null buffer of no capacity asks for the length.
+    let length = unsafe { acacia_audio_last_error_text(part, std::ptr::null_mut(), 0) };
+    let mut bytes = vec![0; length as usize];
+    // SAFETY: `bytes` holds `length` writable bytes.
+    let read = unsafe { acacia_audio_last_error_text(part, bytes.as_mut_ptr(), length) };
+    assert_eq!(read, length);
+    String::from_utf8(bytes).unwrap()
+}
+
+fn read_numbers() -> FfiAudioErrorNumbers {
+    let mut numbers = NO_NUMBERS;
+    acacia_audio_last_error_numbers(Out::from(&mut numbers));
+    numbers
+}
+
+#[test]
+fn what_an_error_holds_crosses_beside_its_variant() {
+    status_from_audio_error(sample(11).unwrap());
+    assert_eq!((part(0).as_str(), part(1).as_str()), ("volume", "must be finite"));
+    assert_eq!(read_numbers().choice, u8::MAX);
+
+    status_from_audio_error(sample(4).unwrap());
+    assert_eq!((part(0).as_str(), part(1).as_str()), ("disk unplugged", ""));
+
+    status_from_audio_error(sample(0).unwrap());
+    let numbers = read_numbers();
+    assert_eq!((numbers.requested, numbers.available, numbers.choice), (64, 16, 1));
+    status_from_audio_error(sample(3).unwrap());
+    let numbers = read_numbers();
+    assert_eq!((numbers.requested, numbers.available), (96, 48));
+    status_from_audio_error(sample(8).unwrap());
+    let numbers = read_numbers();
+    assert_eq!((numbers.requested, numbers.available), (32, 18));
+    status_from_audio_error(sample(9).unwrap());
+    let numbers = read_numbers();
+    assert_eq!((numbers.ratio, numbers.max_ratio), (9.0, 8.0));
+    status_from_audio_error(sample(16).unwrap());
+    assert_eq!(read_numbers().choice, 3);
+
+    set_last_error("another failure");
+    assert_eq!(part(0), "", "the message is no audio error's");
+    assert_eq!(read_numbers().choice, u8::MAX);
+}

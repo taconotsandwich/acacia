@@ -1,6 +1,7 @@
 use super::*;
 use crate::{AudioBank, AudioBanksInternal as _};
 use acacia_audio_core::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 type AudioBanks = crate::AudioBanks<acacia_audio_source_graph::MixerHost>;

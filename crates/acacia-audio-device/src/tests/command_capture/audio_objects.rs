@@ -10,7 +10,7 @@ use acacia_core::Vector3;
 fn positioned(priority: u8) -> AudioPlayOptions {
     AudioPlayOptions {
         looping: true,
-        priority,
+        priority: acacia_audio_core::AudioPriority::new(priority),
         placement: Some(acacia_audio_mixer::state::options::AudioPlacement::At3D(Vector3::new(
             1.0, 0.0, 1.0,
         ))),
@@ -40,7 +40,7 @@ fn folding_and_promotion_replay_at_any_block_size() {
             &AudioObjectConfig {
                 bus: "Master".into(),
                 max_objects: 2,
-                fallback: acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Panning,
+                fallback: acacia_audio_spatial::spatial::spatializer::AudioSpatializer::PANNING,
             },
         )
         .unwrap();
@@ -86,7 +86,7 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let top = run.audio.play(&clip(), &positioned(200)).unwrap();
     let named = AudioPlayOptions {
-        spatializer: Some("hrtf".into()),
+        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("hrtf")),
         ..positioned(50)
     };
     let low = run.audio.play(&clip(), &named).unwrap();
@@ -96,7 +96,7 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
             &AudioObjectConfig {
                 bus: "Master".into(),
                 max_objects: 1,
-                fallback: acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Panning,
+                fallback: acacia_audio_spatial::spatial::spatializer::AudioSpatializer::PANNING,
             },
         )
         .unwrap();
@@ -115,7 +115,7 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
-    let swaps: Vec<acacia_audio_spatial::spatial::hrtf::AudioSpatializer> = log
+    let swaps: Vec<acacia_audio_spatial::spatial::spatializer::AudioSpatializer> = log
         .commands
         .iter()
         .filter_map(|record| match &record.command {
@@ -129,8 +129,8 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
     assert_eq!(
         swaps,
         [
-            acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Panning,
-            acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Hrtf
+            acacia_audio_spatial::spatial::spatializer::AudioSpatializer::PANNING,
+            acacia_audio_spatial::spatial::spatializer::AudioSpatializer::HRTF
         ]
     );
     assert_eq!(replay(log, &[41, 7]), run.samples);

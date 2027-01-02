@@ -6,6 +6,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::BeatNotice;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_device::notices::{
@@ -95,7 +96,7 @@ impl AudioEvents {
                 .saturating_sub(previous_dropped)
                 .saturating_mul(2),
         );
-        let mut cursor = AudioEventId(0);
+        let mut cursor = AudioEventId::from_raw(0);
         let mut tick = super::tick::EventTick {
             audio,
             mixer,
@@ -111,7 +112,7 @@ impl AudioEvents {
             let Some(id) = self.instances.range_from(&cursor).next().map(|(id, _)| *id) else {
                 break;
             };
-            cursor = AudioEventId(id.0 + 1);
+            cursor = AudioEventId::from_raw(id.raw() + 1);
             let Some(mut instance) = self.instances.remove(&id) else {
                 continue;
             };
@@ -139,7 +140,7 @@ impl AudioEvents {
             self.updating -= 1;
             self.store_updated(id, instance);
         }
-        let mut cursor = AudioEventId(self.next_id);
+        let mut cursor = AudioEventId::from_raw(self.next_id);
         // Descendants were created after their parents; project their final
         // states upward before refreshing the next earlier parent.
         loop {
@@ -177,7 +178,7 @@ impl AudioEvents {
                 .transition
                 .as_ref()
                 .and_then(|request| request.at.as_ref())
-                .map(acacia_audio_clock::AudioScheduledTime::dsp_sample);
+                .map(acacia_audio_clock::AudioScheduledTime::deadline_sample);
             if observation.status.phase == acacia_audio_mixer::event::transition_status::AudioTransitionPhase::Preparing
             {
                 observation.status.phase =
@@ -215,7 +216,7 @@ impl AudioEvents {
             || instance
                 .start_at
                 .as_ref()
-                .is_none_or(|start| start.dsp_sample() > sample)
+                .is_none_or(|start| start.deadline_sample() > sample)
         {
             return;
         }

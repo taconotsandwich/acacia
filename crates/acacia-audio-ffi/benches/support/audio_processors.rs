@@ -1,4 +1,6 @@
 use acacia_audio::{self, Audio, AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, engine::AudioState};
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ecs::World;
@@ -109,7 +111,7 @@ pub(crate) fn dsp(
         render(&mut engine, &mut baseline);
         assert!(baseline.iter().any(|sample| *sample != 0.0));
         for cycle in 0..8 {
-            assert_ne!(begin(voice.0, u8::from(on_voice)), 0);
+            assert_ne!(begin(voice.raw(), u8::from(on_voice)), 0);
             assert_eq!(step(0), 0, "typed parameter setup");
             assert_eq!(step(5), 1, "factory survives forced GC");
             let mut output = [0.0; 1024];
@@ -190,7 +192,7 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
     );
     let options = AudioPlayOptions {
         looping: true,
-        spatializer: Some("managed-live-gain".into()),
+        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("managed-live-gain")),
         placement: Some(acacia_audio::AudioPlacement::At3D([0.0, 0.0, 1.0].into())),
         ..Default::default()
     };

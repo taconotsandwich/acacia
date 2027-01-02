@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 #[test]
 fn layered_assets_use_the_existing_event_abi_for_playback_and_controls() {
@@ -50,7 +51,7 @@ volume = 0.25
         let mut events = world.remove_resource::<AudioEvents>().unwrap();
         let mut audio = AudioState::from_audio(world.remove_resource::<Audio>().unwrap());
         let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
-        let mut beat = BeatClock::new(world.resource::<AudioClock>().0.clone());
+        let mut beat = BeatClock::new(world.resource::<AudioClock>().dsp().clone());
         events.update(
             &mut audio,
             &mut mixer,

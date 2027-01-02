@@ -296,7 +296,7 @@ impl AudioEvents {
             return Ok(());
         };
         let lookahead = u64::from(tick.beat.sample_rate()) * LOOKAHEAD_SECONDS;
-        if at.dsp_sample().saturating_sub(tick.beat.clock_sample()) > lookahead {
+        if at.deadline_sample().saturating_sub(tick.beat.clock_sample()) > lookahead {
             return Ok(());
         }
         refuse_cycle(instance, &destination)?;

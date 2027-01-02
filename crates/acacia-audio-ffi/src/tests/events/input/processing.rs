@@ -1,5 +1,7 @@
 use super::*;
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioClockInternal as _;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_io::AudioInput;
 use acacia_audio_io::AudioInputSession;
 
@@ -31,10 +33,10 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
         (0, 0, 0)
     );
     let mut input = AudioInput::default();
-    let idle = acacia_audio_io::engine::retain_managed_input(&mut input, idle_session()).0;
+    let idle = acacia_audio_io::engine::retain_managed_input(&mut input, idle_session()).raw();
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(input);
-    world.insert_resource(AudioClock(clock(48_000)));
+    world.insert_resource(AudioClock::from_dsp(clock(48_000)));
     let mut status = FfiAudioInputProcessingStatus {
         echo_cancellation: 7,
         noise_suppression: 7,
@@ -77,7 +79,7 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
             acacia_audio_io::engine::retain_managed_input(&mut world.resource_mut::<AudioInput>(), session)
         });
         assert_eq!(
-            acacia_audio_input_get_processing_status(id.0, Out::from(&mut status)),
+            acacia_audio_input_get_processing_status(id.raw(), Out::from(&mut status)),
             1
         );
         assert_eq!(
@@ -88,7 +90,7 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
             ),
             (0, 0, 0)
         );
-        assert_eq!(acacia_audio_input_get_processing_status(id.0, Out::null()), -1);
+        assert_eq!(acacia_audio_input_get_processing_status(id.raw(), Out::null()), -1);
     })
     .expect("no world is bound");
 }

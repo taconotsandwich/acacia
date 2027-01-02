@@ -14,7 +14,7 @@ pub(super) mod state_groups;
 
 pub use bus_bindings::AudioBusBindingInspection;
 
-pub use owners::{AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET};
+pub use owners::{AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET};
 pub use state_groups::AudioStateGroupInspection;
 
 /// Game sync state of `AudioEvents`. It lives on the main thread, so the audio
@@ -54,7 +54,7 @@ impl AudioEvents {
                 return self.global_parameter(name);
             }
             if definition.flags.contains(AudioEventParameterFlags::OWNER) {
-                return self.owner_parameter(AudioOwnerId(instance.concurrency_owner), name);
+                return self.instance_owner_parameter(instance, name);
             }
             return Some(instance.local_parameter(index));
         }
@@ -62,6 +62,15 @@ impl AudioEvents {
             .iter()
             .position(|p| p.name() == name)
             .map(|index| instance.builtins[index])
+    }
+
+    /// The value of an owner parameter as `instance` reads it: that of its owner,
+    /// or the global one while no owner is set.
+    pub(super) fn instance_owner_parameter(&self, instance: &super::EventInstance, name: &str) -> Option<f32> {
+        match instance.concurrency_owner {
+            Some(owner) => self.owner_parameter(owner, name),
+            None => self.global_parameter(name),
+        }
     }
 
     pub fn set_parameter_label(&mut self, id: AudioEventId, name: &str, label: &str) -> Result<(), AudioError> {

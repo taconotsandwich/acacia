@@ -7,6 +7,32 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioPlayOptionsTests
 {
     [Fact]
+    public void UnsetOptionsPlayTheWholeClipOnceAtFullVolume()
+    {
+        var unset = default(AudioPlayOptions);
+        Assert.Equal(1f, unset.Volume);
+        Assert.Equal(1f, unset.PlaybackRate);
+        Assert.Equal(AudioBusId.Master, unset.Bus);
+        Assert.Equal((byte)128, unset.Priority.Value);
+        Assert.Equal(AudioFade.Immediate, unset.FadeIn);
+        Assert.True(unset.UseClipMarkers);
+        Assert.False(unset.Looping);
+        Assert.Empty(unset.MarkerPositions);
+        Assert.Equal(
+            unset,
+            new AudioPlayOptions
+            {
+                Volume = 1f,
+                PlaybackRate = 1f,
+                UseClipMarkers = true,
+            }
+        );
+        Assert.True(default(AudioSpawnOptions).AutoPlay);
+        Assert.False(default(AudioSpawnOptions).AutoDestroy);
+        Assert.Equal(unset, default(AudioSpawnOptions).Playback);
+    }
+
+    [Fact]
     public void PlaybackScopeOwnsTheMatrixDescriptorAndGainsUntilDisposal()
     {
         var matrix = new AudioChannelMixMatrix(1, 2, [0.5f, -0.25f]);
@@ -71,22 +97,22 @@ public sealed class AudioPlayOptionsTests
         Assert.Equal(0u, scope.MarkerCount);
         Assert.Equal(IntPtr.Zero, scope.MarkerPositions);
         foreach (float invalid in new[] { float.NaN, float.PositiveInfinity, -1f })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 new AudioPlayScope(new AudioPlayOptions { MarkerPositions = [invalid] })
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPlayScope(new AudioPlayOptions { MarkerPositions = new float[4097] })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 4) })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 3) })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayOscillator(options: new AudioPlayOptions { LoopRegion = new(4, 8) })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPlayScope(
                 new AudioPlayOptions
                 {
@@ -101,7 +127,7 @@ public sealed class AudioPlayOptionsTests
     public void CustomAttenuationOwnsItsPointsAndRejectsInvalidCurvesBeforeNativeCalls()
     {
         AudioAttenuationPoint[] points = [new(1f, 1f), new(11f, 0.25f)];
-        var attenuation = AudioAttenuation.Default with { Mode = AudioAttenuationMode.Custom, Curve = points };
+        var attenuation = new AudioAttenuation { Model = new AudioAttenuationMode.Custom(points) };
         using var scope = new AudioPlayScope(new AudioPlayOptions { Attenuation = attenuation });
         points[0] = new(float.NaN, float.NaN);
         GC.Collect();
@@ -128,14 +154,13 @@ public sealed class AudioPlayOptionsTests
         ];
         foreach (AudioAttenuationPoint[] curve in invalid)
             Assert.ThrowsAny<ArgumentException>(() =>
-                new AudioPlayScope(new AudioPlayOptions { Attenuation = attenuation with { Curve = curve } })
+                new AudioPlayScope(
+                    new AudioPlayOptions { Attenuation = new() { Model = new AudioAttenuationMode.Custom(curve) } }
+                )
             );
-        Assert.Throws<ArgumentException>(() =>
-            new AudioPlayScope(
-                new AudioPlayOptions { Attenuation = AudioAttenuation.Default with { Curve = [new(1f, 1f)] } }
-            )
+        using var empty = new AudioPlayScope(
+            new AudioPlayOptions { Attenuation = new() { Model = new AudioAttenuationMode.Custom([]) } }
         );
-        using var empty = new AudioPlayScope(new AudioPlayOptions { Attenuation = attenuation with { Curve = [] } });
         Assert.Equal((byte)4, empty.Value.AttenuationMode);
         Assert.Equal(IntPtr.Zero, empty.AttenuationCurve);
     }

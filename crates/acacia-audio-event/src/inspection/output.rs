@@ -6,7 +6,7 @@ use crate::AudioEvents;
 use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
+use acacia_audio_spatial::spatial::spatializer::AudioSpatializer;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutputInspection {
@@ -84,7 +84,7 @@ pub(super) fn capture(
     let objects = audio.audio_object_config().map(|config| AudioObjectInspection {
         bus: config.bus.clone(),
         max_objects: config.max_objects,
-        fallback: config.fallback,
+        fallback: config.fallback.clone(),
         objects: audio.audio_objects().to_vec(),
         folded: audio.folded_audio_objects().collect(),
         error: audio.audio_objects_error().map(str::to_owned),

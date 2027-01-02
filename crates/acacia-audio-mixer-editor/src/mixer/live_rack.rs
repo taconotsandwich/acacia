@@ -2,6 +2,7 @@
 //! it, so an edit reaches that effect or is refused: when the game has replaced
 //! it, the handle never quietly becomes the new one.
 
+use acacia_audio::engine::RawId as _;
 use acacia_audio::{
     AudioEffect, AudioEffectConfig, AudioEffectInspection, AudioEffectTargetKind, AudioInspection, AudioLiveEdit,
     AudioProcessorsInspection, AudioVoiceId,
@@ -31,7 +32,7 @@ impl LiveTarget {
             Some(voice) => voice
                 .trim()
                 .parse()
-                .map(|voice| Self::Voice(AudioVoiceId(voice)))
+                .map(|voice| Self::Voice(AudioVoiceId::from_raw(voice)))
                 .map_err(|source| LiveMixError::InvalidVoiceNumber {
                     value: voice.to_owned(),
                     source,

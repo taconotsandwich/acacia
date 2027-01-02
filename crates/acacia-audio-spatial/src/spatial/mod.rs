@@ -10,6 +10,7 @@ mod prepared_attenuation;
 pub use prepared_attenuation::PreparedAttenuation;
 pub mod renderers;
 pub mod rooms;
+pub mod spatializer;
 pub mod speaker_output;
 pub mod speakers;
 

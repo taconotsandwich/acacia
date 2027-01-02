@@ -6,6 +6,7 @@ use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
@@ -20,7 +21,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     let mut recorded = Vec::new();
     for bytes in [&[0x90, 60, 127][..], &[0xf0, 0x7f, 127, 4, 1, 0, 64, 0xf7]] {
         let command = AudioCommand::SendMidi {
-            voice_id: AudioVoiceId(3),
+            voice_id: AudioVoiceId::from_raw(3),
             packet: acacia_audio_midi::sampler::queue::Packet::new(
                 acacia_audio_midi::message::MidiMessage::new(bytes).unwrap(),
                 at.clone(),
@@ -36,9 +37,9 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
         else {
             panic!("MIDI command")
         };
-        assert_eq!(voice_id, AudioVoiceId(3));
+        assert_eq!(voice_id, AudioVoiceId::from_raw(3));
         assert_eq!(packet.message.bytes(), bytes);
-        assert_eq!(packet.at.dsp_sample(), 24000);
+        assert_eq!(packet.at.deadline_sample(), 24000);
         recorded.push(packet.at);
     }
     beats.set_bpm(60.0).unwrap();
@@ -53,7 +54,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     };
     let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| update.apply());
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
-    assert!(recorded.iter().all(|at| at.dsp_sample() == 48000));
+    assert!(recorded.iter().all(|at| at.deadline_sample() == 48000));
     for invalid in ["[]", "[144,60]", "[144,128,1]", "[240,1,2]"] {
         assert!(serde_json::from_str::<acacia_audio_midi::message::MidiMessage>(invalid).is_err());
     }
@@ -91,10 +92,10 @@ fn command_capture_replay_retimes_shared_musical_starts_and_stops() {
     run.render(120);
     clock.set_bpm(60.0).unwrap();
     run.render(420);
-    let frozen = start.dsp_sample();
+    let frozen = start.deadline_sample();
     clock.set_bpm(240.0).unwrap();
     run.render(600);
-    assert_eq!(start.dsp_sample(), frozen);
+    assert_eq!(start.deadline_sample(), frozen);
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
@@ -112,10 +113,10 @@ fn command_capture_replay_does_not_overwrite_a_queued_tempo_edit_with_old_start_
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let start = clock.schedule_beat(&run.audio, 0.01).unwrap();
     clock.set_bpm(60.0).unwrap();
-    assert_eq!(start.dsp_sample(), 240);
+    assert_eq!(start.deadline_sample(), 240);
     let voice = play_at(&mut run, start.clone(), 1.0);
     run.render(600);
-    assert_eq!(start.dsp_sample(), 480);
+    assert_eq!(start.deadline_sample(), 480);
     assert!(run.samples[..960].iter().all(|sample| *sample == 0.0));
     assert!(run.samples[960..].iter().any(|sample| sample.abs() > 0.01));
     run.audio
@@ -145,7 +146,7 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
                     to_weight: 1.0,
                     start_at: start.clone(),
                     duration_samples: 500,
-                    shape: FadeShape::Linear,
+                    shape: CurveShape::Linear,
                 })]
                 .into_iter(),
                 &run.audio.memory(),
@@ -156,7 +157,7 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
     .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             mix: mix.clone(),
         })
         .unwrap();
@@ -168,13 +169,13 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
         run.mixer.apply_command(delayed).unwrap()
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert_eq!(start.dsp_sample(), 240);
+    assert_eq!(start.deadline_sample(), 240);
     run.render(500);
     let mut disabled = mix;
     disabled.disable();
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             mix: disabled,
         })
         .unwrap();
@@ -197,7 +198,7 @@ fn command_capture_replay_rejects_invalid_musical_identity_and_snapshot_weights(
     play_at(&mut run, at.clone(), 1.0);
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             mix: SnapshotMix::new(
                 std::iter::once_with(|| {
                     SnapshotLayer::new(
@@ -207,7 +208,7 @@ fn command_capture_replay_rejects_invalid_musical_identity_and_snapshot_weights(
                             to_weight: 1.0,
                             start_at: at,
                             duration_samples: 100,
-                            shape: FadeShape::Linear,
+                            shape: CurveShape::Linear,
                         })]
                         .into_iter(),
                         &run.audio.memory(),

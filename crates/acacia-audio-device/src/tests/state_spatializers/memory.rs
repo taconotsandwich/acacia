@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 use acacia_audio_core::{AudioError, AudioMemoryCategory, clip::AudioClip};
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -34,14 +35,20 @@ fn rust_spatializer_registry_copies_names_and_boxes_only_after_admission() {
             ));
         });
         assert_eq!(operations, MemoryOperations::default());
-        assert!(audio.set_default_spatializer(Some("rust")).is_err());
+        assert!(
+            audio
+                .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("rust")))
+                .is_err()
+        );
         memory.set_limit(category, u64::MAX).unwrap();
     }
     let operations = measure_memory_operations(|| audio.register_spatializer("rust", factory).unwrap());
     let retained = memory.usage(None).reserved_bytes;
     assert_eq!(retained - baseline, operations.allocated_bytes);
     assert_eq!(calls.load(Ordering::Relaxed), 0);
-    audio.set_default_spatializer(Some("rust")).unwrap();
+    audio
+        .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("rust")))
+        .unwrap();
     assert_eq!(memory.usage(None).reserved_bytes - retained, 4);
     audio.set_default_spatializer(None).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, retained);
@@ -61,16 +68,19 @@ fn spatializer_replacement_and_default_selection_keep_previous_state_on_budget_f
             Err(AudioError::InvalidClipMetadata)
         })
         .unwrap();
-    audio.set_default_spatializer(Some("rust")).unwrap();
+    audio
+        .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("rust")))
+        .unwrap();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
+    let panning = acacia_audio_spatial::AudioSpatializer::PANNING;
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             audio.register_spatializer("rust", |_| unreachable!()),
             Err(AudioError::MemoryBudget { .. })
         ));
         assert!(matches!(
-            audio.set_default_spatializer(Some("panning")),
+            audio.set_default_spatializer(Some(&panning)),
             Err(AudioError::MemoryBudget { .. })
         ));
     });

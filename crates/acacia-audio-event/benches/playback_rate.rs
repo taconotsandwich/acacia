@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use std::{hint::black_box, sync::Arc};
 
 use acacia_audio_core::AudioVoiceId;
@@ -39,7 +40,7 @@ fn fixture(voices: u32) -> (MixerEngine, [f32; FRAMES]) {
         });
         mixer
             .apply_command(AudioCommand::PlayVoice {
-                voice_id: AudioVoiceId(id),
+                voice_id: AudioVoiceId::from_raw(id),
                 source: VoiceSource::Buffer,
                 clip_data: data.clone(),
                 clip_sample_rate: RATE,

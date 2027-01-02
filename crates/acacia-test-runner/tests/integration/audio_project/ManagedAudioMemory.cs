@@ -12,12 +12,12 @@ internal static class ManagedAudioMemory
         AudioBank bank = AudioBanks.Create("managed-memory-budget");
         ulong bankBytes = checked(memory.Usage().ReservedBytes - before.ReservedBytes);
         Expect.IsTrue(bankBytes > 0);
-        using var clip = AudioClipAsset.Buffered([0.25f, 0.25f, 0.25f, 0.25f], 48_000, 1);
+        using var clip = RuntimeAudioClip.Buffered([0.25f, 0.25f, 0.25f, 0.25f], 48_000, 1);
         try {
             memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Samples);
             ulong retainedBytes;
             ulong externalBytes;
-            using (var probe = AudioClipAsset.Buffered([0.25f, 0.25f, 0.25f, 0.25f], 48_000, 1)) {
+            using (var probe = RuntimeAudioClip.Buffered([0.25f, 0.25f, 0.25f, 0.25f], 48_000, 1)) {
                 bank.Insert("tone", probe.Asset);
                 retainedBytes = checked(memory.Usage().ReservedBytes - before.ReservedBytes);
                 Expect.IsTrue(retainedBytes > 16);
@@ -181,7 +181,7 @@ internal static class ManagedAudioMemory
         using var observer = AudioMemory.FromRuntime();
         var before = memory.Usage();
         var analysisBefore = memory.Usage(AudioMemoryCategory.Analysis);
-        using var clip = AudioClipAsset.Buffered([0.25f, -0.25f], 48_000, 1);
+        using var clip = RuntimeAudioClip.Buffered([0.25f, -0.25f], 48_000, 1);
         AudioClipAnalysis? job = null;
         try {
             memory.SetLimit(analysisBefore.ReservedBytes, AudioMemoryCategory.Analysis);

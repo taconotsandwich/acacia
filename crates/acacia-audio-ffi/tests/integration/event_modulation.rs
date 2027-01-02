@@ -14,7 +14,6 @@ fn event_modulator_ffi_copies_validates_and_initializes_voice_slots() {
         target: 0,
         target_pre_fader: 0,
         target_slot: 0,
-        target_effect: 0,
         target_parameter: 0,
         amount: 0.0,
         source_bus: 0,

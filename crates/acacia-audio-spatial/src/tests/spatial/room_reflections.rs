@@ -27,12 +27,13 @@ fn room(rotation: Quat, absorption: f32) -> (RoomGraph3D, Vec<ReflectiveRoom3D>)
         Vec3::ONE,
     )
     .unwrap();
-    let room = AudioRoom {
-        name: "Hall".into(),
-        room_tone: None,
-        room_tone_volume: 1.0,
-        wall_material: None,
-    };
+    let room = AudioRoom::default()
+        .with_name("Hall")
+        .unwrap()
+        .with_room_tone(None)
+        .unwrap()
+        .with_room_tone_volume(1.0)
+        .unwrap();
     (
         RoomGraph3D::new(&[(&room, 0, &geometry)], &[]),
         vec![ReflectiveRoom3D { geometry, absorption }],
@@ -216,10 +217,7 @@ fn only_a_box_reflects_in_3d_round_shapes_and_convex_hulls_emit_none() {
     ];
     for shape in non_box_shapes {
         let geometry = ZoneGeometry3D::prepare(&shape, CENTER, Quat::IDENTITY, Vec3::ONE).unwrap();
-        let room = AudioRoom {
-            name: "NonBox".into(),
-            ..Default::default()
-        };
+        let room = AudioRoom::default().with_name("NonBox").unwrap();
         let graph = RoomGraph3D::new(&[(&room, 0, &geometry)], &[]);
         let rooms = [ReflectiveRoom3D {
             geometry,
@@ -238,10 +236,7 @@ fn rect_and_polygon_emit_reflections_in_2d_while_round_shapes_emit_none() {
 
     let collect_2d = |shape: ZoneShape2D| -> Vec<VoiceTap> {
         let geometry = ZoneGeometry2D::prepare(&shape, Vec2::ZERO, 0.0, Vec2::ONE).unwrap();
-        let room = AudioRoom {
-            name: "Room2D".into(),
-            ..Default::default()
-        };
+        let room = AudioRoom::default().with_name("Room2D").unwrap();
         let graph = RoomGraph2D::new(&[(&room, 0, &geometry)], &[]);
         let rooms = [ReflectiveRoom2D {
             geometry,
@@ -292,10 +287,7 @@ fn rect_image_ids_are_unique_across_orders_and_listeners() {
 
     let geometry =
         ZoneGeometry2D::prepare(&ZoneShape2D::rect(Vector2::new(10.0, 6.0)), Vec2::ZERO, 0.0, Vec2::ONE).unwrap();
-    let room = AudioRoom {
-        name: "Room2D".into(),
-        ..Default::default()
-    };
+    let room = AudioRoom::default().with_name("Room2D").unwrap();
     let graph = RoomGraph2D::new(&[(&room, 0, &geometry)], &[]);
     let rooms = [ReflectiveRoom2D {
         geometry,

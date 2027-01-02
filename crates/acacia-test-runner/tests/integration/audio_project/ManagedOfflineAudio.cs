@@ -7,7 +7,7 @@ using Acacia.Engine.Audio;
 public sealed class ManagedOfflineAudio
 {
     private static readonly int[] Blocks = [1, 513, 17, 4096, 8191, 37];
-    private AssetHandle<AudioClipAsset>? clip;
+    private RuntimeAudioClip? clip;
     private AudioVoice? voice;
     private AudioVoiceMonitor? monitor;
     private string? directory;
@@ -57,7 +57,7 @@ public sealed class ManagedOfflineAudio
             samples[frame * 2] = 0.125f;
             samples[frame * 2 + 1] = -0.25f;
         }
-        clip = AudioClipAsset.Buffered(samples);
+        clip = RuntimeAudioClip.Buffered(samples);
         voice = Audio.Play(clip.Asset, new AudioPlayOptions {
             Looping = true, MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
         });
@@ -164,7 +164,7 @@ public sealed class ManagedOfflineAudio
     {
         voice!.Value.Pause();
         Audio.Render(256);
-        using var sample = AudioClipAsset.Buffered(Enumerable.Repeat(0.25f, 1024).ToArray(), channels: 1);
+        using var sample = RuntimeAudioClip.Buffered(Enumerable.Repeat(0.25f, 1024).ToArray(), channels: 1);
         try {
             foreach (bool spatial3D in new[] { false, true }) {
                 float[] Render(AudioAttenuation attenuation) {
@@ -176,7 +176,7 @@ public sealed class ManagedOfflineAudio
                     };
                     AudioVoice spatial = Audio.Play(sample.Asset, options);
                     try {
-                        if (attenuation.Curve is AudioAttenuationPoint[] caller)
+                        if (attenuation.Model is AudioAttenuationMode.Custom { Curve: AudioAttenuationPoint[] caller })
                             Array.Fill(caller, new AudioAttenuationPoint(float.NaN, float.NaN));
                         GC.Collect();
                         Audio.Render(256);
@@ -184,11 +184,10 @@ public sealed class ManagedOfflineAudio
                     }
                     finally { spatial.Stop(); Audio.Render(256); }
                 }
-                var falloff = AudioAttenuation.Default with { MaxDistance = 20f, Mode = AudioAttenuationMode.Linear };
+                var falloff = new AudioAttenuation { MaxDistance = 20f, Model = new AudioAttenuationMode.Linear() };
                 float[] reference = Render(falloff);
                 float[] custom = Render(falloff with {
-                    Mode = AudioAttenuationMode.Custom,
-                    Curve = new AudioAttenuationPoint[] { new(1f, 1f), new(11f, 0.25f) },
+                    Model = new AudioAttenuationMode.Custom(new AudioAttenuationPoint[] { new(1f, 1f), new(11f, 0.25f) }),
                 });
                 Expect.IsTrue(reference.Any(value => Math.Abs(value) > 0.01f));
                 for (int index = 0; index < reference.Length; index++)
@@ -196,14 +195,16 @@ public sealed class ManagedOfflineAudio
                 var spawn = new AudioSpawnOptions { AutoPlay = false };
                 if (spatial3D) {
                     AudioSource3D source = Audio.Spawn3D(sample.Asset, spawn);
+                    source.Looping = true;
                     try { CheckSource(() => source.Attenuation, value => source.Attenuation = value,
-                        options => source.Play(options), () => source.Volume = 1f); }
+                        () => source.Play(), () => source.Volume = 1f); }
                     finally { source.StopAll(); source.Node.Destroy(); Audio.Render(256); }
                 }
                 else {
                     AudioSource2D source = Audio.Spawn2D(sample.Asset, spawn);
+                    source.Looping = true;
                     try { CheckSource(() => source.Attenuation, value => source.Attenuation = value,
-                        options => source.Play(options), () => source.Volume = 1f); }
+                        () => source.Play(), () => source.Volume = 1f); }
                     finally { source.StopAll(); source.Node.Destroy(); Audio.Render(256); }
                 }
             }
@@ -216,36 +217,37 @@ public sealed class ManagedOfflineAudio
         finally { voice!.Value.Resume(); Audio.Render(256); }
 
         static void CheckSource(Func<AudioAttenuation> read, Action<AudioAttenuation> write,
-            Func<AudioPlayOptions, AudioVoice> play, Action editVolume)
+            Func<AudioVoice> play, Action editVolume)
         {
             float[] Render() {
-                AudioVoice instance = play(new AudioPlayOptions { Looping = true, Spatializer = AudioSpatializer.Panning });
+                AudioVoice instance = play();
                 try { Audio.Render(256); return Audio.Render(64); }
                 finally { instance.Stop(); Audio.Render(256); }
             }
-            write(AudioAttenuation.Default with { Mode = AudioAttenuationMode.Linear });
+            IReadOnlyList<AudioAttenuationPoint> Points() => ((AudioAttenuationMode.Custom)read().Model).Curve;
+            write(new AudioAttenuation { Model = new AudioAttenuationMode.Linear() });
             float[] reference = Render();
             AudioAttenuationPoint[] points = [new(1f, 0.5f), new(11f, 0.25f)];
-            write(AudioAttenuation.Default with { Mode = AudioAttenuationMode.Custom, Curve = points });
+            write(new AudioAttenuation { Model = new AudioAttenuationMode.Custom(points) });
             Array.Fill(points, new AudioAttenuationPoint(float.NaN, float.NaN));
             editVolume();
             GC.Collect();
-            Expect.SequenceEqual(new AudioAttenuationPoint[] { new(1f, 0.5f), new(11f, 0.25f) }, read().Curve!);
-            if (read().Curve is AudioAttenuationPoint[] copy) Array.Fill(copy, new(1f, 0f));
-            Expect.Equal(new AudioAttenuationPoint(1f, 0.5f), read().Curve![0]);
+            Expect.SequenceEqual(new AudioAttenuationPoint[] { new(1f, 0.5f), new(11f, 0.25f) }, Points());
+            if (Points() is AudioAttenuationPoint[] copy) Array.Fill(copy, new(1f, 0f));
+            Expect.Equal(new AudioAttenuationPoint(1f, 0.5f), Points()[0]);
             float[] custom = Render();
             Expect.IsTrue(reference.Any(value => Math.Abs(value) > 0.01f));
             for (int index = 0; index < reference.Length; index++)
                 Expect.Near(reference[index] * 0.5, custom[index], 0.00001);
-            write(AudioAttenuation.Default);
-            Expect.IsTrue(read().Curve is null);
+            write(new AudioAttenuation());
+            Expect.IsTrue(read().Model is not AudioAttenuationMode.Custom);
         }
     }
 
     private static void BankResidency(TestContext test)
     {
         AudioBank bank = AudioBanks.Create("managed-residency");
-        using var clip = AudioClipAsset.Buffered([0.125f, -0.25f], channels: 1);
+        using var clip = RuntimeAudioClip.Buffered([0.125f, -0.25f], channels: 1);
         bank.Insert("tone", clip.Asset);
         bank.Pinned = false;
         using AudioBankLease first = bank.Retain();

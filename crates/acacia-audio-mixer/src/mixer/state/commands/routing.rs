@@ -1,6 +1,8 @@
 use super::*;
 use crate::mixer::topology::GraphRoutingInternal;
 use acacia_audio_clock::AudioAutomationTarget;
+use acacia_audio_clock::AudioEffectInternal as _;
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 
 impl MixerEngine {
     pub(super) fn apply_routing_command(&mut self, command: AudioCommand) {
@@ -21,8 +23,8 @@ impl MixerEngine {
                 mut prepared,
             } => {
                 let slot = match target {
-                    AudioAutomationTarget::EffectParameter { effect, index } => {
-                        let chain = match effect.target_kind {
+                    AudioAutomationTarget::EffectParameter { effect, parameter } => {
+                        let chain = match effect.target_kind() {
                             acacia_audio_clock::AudioEffectTargetKind::Voice(voice) => {
                                 self.voice_mut(&voice).map(|voice| &mut voice.effects)
                             }
@@ -31,10 +33,10 @@ impl MixerEngine {
                             }
                         };
                         if let Some(effect) = chain
-                            .and_then(|chain| chain.slots.get_mut(effect.slot))
+                            .and_then(|chain| chain.slots.get_mut(effect.slot()))
                             .and_then(Option::as_mut)
                         {
-                            effect.replace_automation(index, &mut curve);
+                            effect.replace_automation(parameter.index(), &mut curve);
                         }
                         None
                     }

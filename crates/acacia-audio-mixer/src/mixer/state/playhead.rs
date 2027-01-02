@@ -1,8 +1,8 @@
 use super::*;
+use acacia_audio_effects::CurveShape;
 
 use crate::mixer::reclaim::{Reclaim, Reclaimer};
 
-use acacia_audio_clock::FadeShape;
 use acacia_audio_voice::voice::stream::{StreamingVoiceConsumer, StreamingVoiceSource};
 
 /// Gain ramp on either side of a seek. Two milliseconds keeps the jump
@@ -358,7 +358,7 @@ impl MixerEngine {
                 pending.at
             }
             None => {
-                voice.seek_ramp = FadeState::new_transition(voice.seek_ramp.current, 0.0, ramp, FadeShape::Linear);
+                voice.seek_ramp = FadeState::new_transition(voice.seek_ramp.current, 0.0, ramp, CurveShape::Linear);
                 now.saturating_add(u64::from(ramp))
             }
         };
@@ -389,7 +389,7 @@ impl MixerEngine {
                 continue;
             };
             voice.apply_seek_target(pending.target, reclaimer);
-            voice.seek_ramp = FadeState::new_fade_in(ramp, FadeShape::Linear);
+            voice.seek_ramp = FadeState::new_fade_in(ramp, CurveShape::Linear);
         }
     }
 }

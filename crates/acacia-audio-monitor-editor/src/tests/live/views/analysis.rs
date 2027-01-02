@@ -17,7 +17,7 @@ use acacia_audio_session_editor::live::{LiveClient, LiveStatus};
 #[path = "analysis/order.rs"]
 mod order;
 
-const MASTER: AudioBusId = AudioBusId(0);
+const MASTER: AudioBusId = AudioBusId::MASTER;
 
 fn live() -> Option<LiveStatus> {
     Some(LiveStatus::Connected { runtime: 1 })

@@ -436,7 +436,7 @@ fn bank_byte_loading_copies_its_input_and_a_refusal_keeps_nothing() {
     let banks = AudioBanks::default();
     let id = banks.create("bytes").unwrap();
     assert!(crate::engine::load_clip_bytes(&banks, id, "", &bytes, options).is_err());
-    assert!(crate::engine::load_clip_bytes(&banks, AudioBank(0), "tone", &bytes, options).is_err());
+    assert!(crate::engine::load_clip_bytes(&banks, AudioBank::from_raw(0), "tone", &bytes, options).is_err());
     assert!(crate::engine::load_clip_bytes(&banks, id, "tone", b"noise", options).is_err());
     assert!(banks.asset_names(id).unwrap().is_empty());
     assert_eq!(banks.memory().samples().resident_bytes(), 0);

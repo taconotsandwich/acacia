@@ -21,7 +21,7 @@ public static unsafe class MidiDevices
                 string error = MidiNative.ReadText(
                     (buffer, capacity) => NativeMethods.acacia_audio_midi_access_error(id, buffer, capacity)
                 );
-                return new(state, value.SysexEnabled != 0, error.Length == 0 ? null : error);
+                return new(state, value.SysExEnabled != 0, error.Length == 0 ? null : error);
             }
             finally
             {

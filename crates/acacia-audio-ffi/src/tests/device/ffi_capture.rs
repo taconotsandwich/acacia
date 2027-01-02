@@ -2,6 +2,8 @@
 //! hand, the way the render thread feeds it, so every test knows exactly
 //! what reached the file.
 
+#[cfg(feature = "wav")]
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 #[cfg(feature = "wav")]
 use std::path::PathBuf;
@@ -45,7 +47,7 @@ fn mixer_world() -> (World, Receiver<AudioCommand>) {
 fn take_tap(receiver: &Receiver<AudioCommand>) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
         AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => {
-            assert_eq!((bus.0, slot), (0, 2));
+            assert_eq!((bus.raw(), slot), (0, 2));
             analyzer
         }
         other => panic!("unexpected {other:?}"),

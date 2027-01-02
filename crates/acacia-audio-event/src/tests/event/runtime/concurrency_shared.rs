@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::notices::{AudioProgrammerRequest, PendingNotice};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::EventCommand;
@@ -107,14 +108,20 @@ fn owner_cooldown_survives_controller_replacement_and_other_owners() {
         )
         .unwrap();
     let first = create(&mut h, "first", &["shared"]);
-    h.events.set_concurrency_owner(first, 7).unwrap();
+    h.events
+        .set_concurrency_owner(first, acacia_audio_core::engine::owner_from_code(7))
+        .unwrap();
     start(&mut h, first);
     h.events = controller(&h);
     let same = create(&mut h, "same", &["shared"]);
-    h.events.set_concurrency_owner(same, 7).unwrap();
+    h.events
+        .set_concurrency_owner(same, acacia_audio_core::engine::owner_from_code(7))
+        .unwrap();
     assert!(h.events.start(same, Quantization::Immediate).is_err());
     let different = create(&mut h, "different", &["shared"]);
-    h.events.set_concurrency_owner(different, 8).unwrap();
+    h.events
+        .set_concurrency_owner(different, acacia_audio_core::engine::owner_from_code(8))
+        .unwrap();
     start(&mut h, different);
     h.engine.advance_clock(47_999);
     assert!(h.events.start(same, Quantization::Immediate).is_err());
@@ -142,7 +149,7 @@ fn interleaved_ids_do_not_skip_new_nested_events_during_update() {
     start(&mut h, root);
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
-    assert!(root.0 < foreign.0 && foreign.0 < child.0);
+    assert!(root.raw() < foreign.raw() && foreign.raw() < child.raw());
     assert!(h.events.drain_notices().any(|notice| matches!(notice,
         PendingNotice::ProgrammerRequest(AudioProgrammerRequest { event, .. }) if event == child)));
     assert_eq!(other.state(foreign), EventState::Created);

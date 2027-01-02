@@ -2,6 +2,7 @@
 //! fed by hand, the way the render thread feeds them, so every test knows
 //! exactly what was analyzed.
 
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::f32::consts::PI;
 use std::ptr::null_mut;
@@ -47,7 +48,7 @@ fn take_analyzer(receiver: &Receiver<AudioCommand>, slot: usize) -> Option<Box<d
             slot: sent,
             analyzer,
         } => {
-            assert_eq!((bus.0, sent), (0, slot));
+            assert_eq!((bus.raw(), sent), (0, slot));
             analyzer
         }
         other => panic!("unexpected {other:?}"),
@@ -138,7 +139,7 @@ fn a_spectrum_crosses_with_its_header_and_every_bin() {
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_audio_mixer_is_spectrum_running(0), 0);
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 256, 1, 64, 0.0, -1.0),
+            acacia_audio_mixer_start_spectrum(0, 256, 0, 64, 0.0, -1.0),
             StatusCode::Ok
         );
         assert_eq!(acacia_audio_mixer_is_spectrum_running(0), 1);
@@ -162,7 +163,7 @@ fn a_spectrum_crosses_with_its_header_and_every_bin() {
         let rust = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
-                .spectrum(acacia_audio_core::AudioBusId(0))
+                .spectrum(acacia_audio_core::AudioBusId::MASTER)
                 .unwrap()
         });
         assert_eq!(
@@ -197,7 +198,7 @@ fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
     let (mut world, receiver) = mixer_world();
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 256, 0, 256, 1125.0, 1875.0),
+            acacia_audio_mixer_start_spectrum(0, 256, 1, 256, 1125.0, 1875.0),
             StatusCode::Ok
         );
         let mut analyzer = take_analyzer(&receiver, 0).unwrap();
@@ -231,14 +232,14 @@ fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
         assert_eq!(magnitudes[5..], [-9.0; 2]);
         assert_eq!(phases[5..], [-9.0; 2]);
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 256, 0, 256, 1501.0, 1502.0),
+            acacia_audio_mixer_start_spectrum(0, 256, 1, 256, 1501.0, 1502.0),
             StatusCode::InvalidArgument
         );
         assert!(receiver.is_empty(), "bad replacement leaves the original tap installed");
         let first_bin = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
-                .spectrum(acacia_audio_core::AudioBusId(0))
+                .spectrum(acacia_audio_core::AudioBusId::MASTER)
                 .unwrap()
                 .first_bin
         });
@@ -252,8 +253,8 @@ fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
 fn each_window_code_names_the_window_the_start_documents() {
     use acacia_audio_analysis::AudioSpectrumWindow;
     let windows = [
-        AudioSpectrumWindow::Rectangular,
         AudioSpectrumWindow::Hann,
+        AudioSpectrumWindow::Rectangular,
         AudioSpectrumWindow::Hamming,
         AudioSpectrumWindow::Blackman,
         AudioSpectrumWindow::Triangle,
@@ -419,7 +420,7 @@ fn loudness_histogram_crosses_atomically_and_short_buffers_stay_untouched() {
         let rust = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
-                .loudness_histogram(acacia_audio_core::AudioBusId(0))
+                .loudness_histogram(acacia_audio_core::AudioBusId::MASTER)
                 .unwrap()
         });
         assert_eq!(from_ffi(header), rust.snapshot);
@@ -456,7 +457,7 @@ fn loudness_histogram_crosses_atomically_and_short_buffers_stay_untouched() {
 /// The reading the Rust side gets from the bound world's mixer.
 fn world_loudness() -> AudioLoudnessSnapshot {
     acacia_scripting_core::ffi::access::read_resource_optional::<AudioMixer, _>(|mixer| {
-        mixer.loudness(acacia_audio_core::AudioBusId(0))
+        mixer.loudness(acacia_audio_core::AudioBusId::MASTER)
     })
     .flatten()
     .flatten()

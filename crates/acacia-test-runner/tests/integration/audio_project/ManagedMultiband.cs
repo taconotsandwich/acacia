@@ -16,7 +16,7 @@ internal static class ManagedMultiband
             var samples = new float[2048];
             samples[0] = 1f;
             samples[1] = -0.5f;
-            using var clip = AudioClipAsset.Buffered(samples, channels: 2);
+            using var clip = RuntimeAudioClip.Buffered(samples, channels: 2);
             foreach (bool bus in new[] { false, true })
             {
                 float[] reference = Render(clip.Asset, bus, 0f);
@@ -44,7 +44,7 @@ internal static class ManagedMultiband
             signal[frame * 2] = value;
             signal[frame * 2 + 1] = -value;
         }
-        using var clip = AudioClipAsset.Buffered(signal, channels: 2);
+        using var clip = RuntimeAudioClip.Buffered(signal, channels: 2);
         AudioBus programBus = AudioMixer.MusicBus;
         AudioVoice Play(AudioBusId bus, float volume) => Audio.Play(clip.Asset, new AudioPlayOptions {
             Bus = bus, Volume = volume, Looping = true,
@@ -93,10 +93,6 @@ internal static class ManagedMultiband
             effect.SetSidechain(AudioBusId.Sfx);
             Audio.Render(256);
             Expect.Equal(latency, effect.LatencyFrames);
-            bool rejected = false;
-            try { effect.SetSidechain(new AudioBusId(uint.MaxValue)); }
-            catch (InvalidOperationException) { rejected = true; }
-            Expect.IsTrue(rejected);
             Expect.Equal<AudioBusId?>(AudioBusId.Sfx, effect.Sidechain);
             test.Observe("multiband_external_detector", new Dictionary<string, object?> {
                 ["bus_effect"] = onBus, ["compensated"] = compensated, ["compressed_energy"] = compressed,
@@ -153,7 +149,7 @@ internal static class ManagedMultiband
             effect = bus ? AudioMixer.MasterBus.AddEffect(AudioEffectKind.MultibandDynamics)
                 : voice.AddEffect(AudioEffectKind.MultibandDynamics);
             stage = "set lookahead";
-            int parameter = (int)AudioMultibandDynamicsParam.LookaheadMs;
+            AudioEffectParameterId parameter = AudioMultibandDynamicsParam.LookaheadMs;
             effect.Value.SetParameter(parameter, milliseconds);
             Expect.Near(milliseconds, effect.Value.GetParameter(parameter), 0.00001);
             stage = "render impulse";

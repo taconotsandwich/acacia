@@ -1,6 +1,7 @@
 //! Typed errors for the mixer editor: settings plans, standalone mixer
 //! documents, live console and rack operations, and output host trials.
 
+use acacia_audio::engine::RawId as _;
 use std::num::{ParseFloatError, ParseIntError};
 
 use acacia_app::{SettingsDecodeError, SettingsError};
@@ -159,7 +160,7 @@ pub enum MixerPlanError {
     InvalidBindingTargetKind { kind: String },
     #[error("'{text}' is not parameter=value.")]
     InvalidCurvePoint { text: String },
-    #[error("'{value}' is not a curve: linear, log, exponential, s_curve, or constant.")]
+    #[error("'{value}' is not a curve: linear, ease_in, ease_out, s_curve, log, exponential or constant.")]
     InvalidCurveShape { value: String },
     #[error("A curve wrote {value}.")]
     UnexpectedCurveValue { value: String },
@@ -290,7 +291,7 @@ pub enum LiveMixError {
     },
     #[error("The game has no bus '{bus}'.")]
     MissingBus { bus: String },
-    #[error("The game has no voice {}.", .voice.0)]
+    #[error("The game has no voice {}.", .voice.raw())]
     MissingVoice { voice: AudioVoiceId },
     #[error("That chain plays no effect {index}.")]
     MissingEffect { index: usize },

@@ -1,14 +1,34 @@
 use super::panning::constant_power_pan;
+use super::spatializer::AudioSpatializer;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_effects::AudioProcessorSnapshotError;
 use serde::{Deserialize, Serialize};
 mod snapshot;
 
+/// The spatializers the engine itself renders with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AudioSpatializer {
+pub enum BuiltInSpatializer {
     #[default]
     Panning,
     Hrtf,
+}
+
+impl BuiltInSpatializer {
+    /// The built-in `spatializer` names, or `None` for one a plugin registers.
+    pub fn of(spatializer: &AudioSpatializer) -> Option<Self> {
+        [Self::Panning, Self::Hrtf]
+            .into_iter()
+            .find(|kind| AudioSpatializer::from(*kind) == *spatializer)
+    }
+}
+
+impl From<BuiltInSpatializer> for AudioSpatializer {
+    fn from(kind: BuiltInSpatializer) -> Self {
+        match kind {
+            BuiltInSpatializer::Panning => Self::PANNING,
+            BuiltInSpatializer::Hrtf => Self::HRTF,
+        }
+    }
 }
 
 pub trait HrtfSpatializer: Send + 'static {
@@ -73,13 +93,13 @@ impl HrtfSpatializer for PanningSpatializer {
         0
     }
     fn snapshot_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
-        snapshot::size(AudioSpatializer::Panning, self.gains)
+        snapshot::size(BuiltInSpatializer::Panning, self.gains)
     }
     fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
-        snapshot::write(AudioSpatializer::Panning, self.gains, output)
+        snapshot::write(BuiltInSpatializer::Panning, self.gains, output)
     }
     fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
-        let gains: [f32; 2] = snapshot::read(AudioSpatializer::Panning, input)?;
+        let gains: [f32; 2] = snapshot::read(BuiltInSpatializer::Panning, input)?;
         if gains.iter().any(|gain| !(0.0..=1.0).contains(gain)) {
             return Err(AudioProcessorSnapshotError::InvalidState);
         }
@@ -98,12 +118,12 @@ pub use dataset::{HrtfDataset, HrtfMeasurement};
 pub use measured::MeasuredHrtf;
 
 pub fn build(
-    kind: AudioSpatializer,
+    kind: BuiltInSpatializer,
     sample_rate: u32,
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<Box<dyn HrtfSpatializer>, acacia_audio_core::AudioError> {
     match kind {
-        AudioSpatializer::Panning => {
+        BuiltInSpatializer::Panning => {
             let storage = memory.reserve(
                 acacia_audio_core::AudioMemoryCategory::Dsp,
                 size_of::<PanningSpatializer>() as u64,
@@ -113,7 +133,7 @@ pub fn build(
                 ..Default::default()
             }))
         }
-        AudioSpatializer::Hrtf => {
+        BuiltInSpatializer::Hrtf => {
             #[cfg(feature = "hrtf")]
             {
                 Ok(MeasuredHrtf::new(HrtfDataset::kemar(sample_rate, memory)?)?)

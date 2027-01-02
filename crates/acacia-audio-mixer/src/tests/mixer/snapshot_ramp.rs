@@ -7,7 +7,7 @@ fn a_ramp_moves_from_its_first_weight_to_its_last_along_its_shape() {
         to_weight: 0.75,
         start_at: 100.into(),
         duration_samples: 100,
-        shape: acacia_audio_clock::FadeShape::Linear,
+        shape: acacia_audio_effects::CurveShape::Linear,
     };
     assert_eq!(ramp.weight_at(50), 0.25);
     assert_eq!(ramp.weight_at(150), 0.5);

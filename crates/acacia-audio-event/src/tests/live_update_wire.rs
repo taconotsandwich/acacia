@@ -1,7 +1,9 @@
 use crate::*;
+use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_core::{AudioBusId, AudioVoiceId, VcaId};
+use acacia_audio_core::engine::RawId as _;
+use acacia_audio_core::{AudioBusId, AudioVcaId, AudioVoiceId};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 
@@ -17,11 +19,7 @@ use acacia_audio_source_graph::{AudioGraphPin, AudioSourceGraphOptions};
 #[test]
 fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
     use AudioLiveEdit::*;
-    let effect = AudioEffect {
-        target_kind: AudioEffectTargetKind::Voice(AudioVoiceId(7)),
-        slot: 1,
-        generation: u64::MAX,
-    };
+    let effect = AudioEffect::from_parts(AudioEffectTargetKind::Voice(AudioVoiceId::from_raw(7)), 1, u64::MAX);
     let fade = AudioFade::s_curve(0.5);
     let mut graph = AudioSourceGraphDefinition::default();
     graph
@@ -39,60 +37,62 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         MasterVolume { volume: 0.5 },
         ClockPause { paused: true },
         VoiceVolume {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             volume: 0.5,
             fade,
         },
         VoiceRate {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             playback_rate: 2.0,
         },
         VoicePan {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             pan: -0.5,
         },
         VoicePause {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             paused: true,
         },
         VoiceStop {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             fade,
         },
         VoiceSeek {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             seconds: 0.5,
         },
         VoiceLoop {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             looping: true,
         },
-        VoiceKeyOff { voice: AudioVoiceId(7) },
+        VoiceKeyOff {
+            voice: AudioVoiceId::from_raw(7),
+        },
         BusVolume {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             volume: 0.5,
             fade,
         },
         BusMute {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             muted: true,
         },
         BusSolo {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             soloed: true,
         },
         BusPause {
-            bus: AudioBusId(0),
+            bus: AudioBusId::MASTER,
             paused: true,
         },
         BusSend {
-            source: AudioBusId(0),
-            target: AudioBusId(1),
+            source: AudioBusId::MASTER,
+            target: AudioBusId::from_raw(1),
             level: 0.5,
             tap: AudioSendTap::PreFader,
         },
         VcaVolume {
-            vca: VcaId(2),
+            vca: AudioVcaId::from_raw(2),
             volume: 0.5,
             fade,
         },
@@ -120,41 +120,43 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         EffectMove { effect, position: 2 },
         EffectRemove { effect },
         EffectAdd {
-            target: AudioEffectTargetKind::Bus(AudioBusId(0)),
+            target: AudioEffectTargetKind::Bus(AudioBusId::MASTER),
             config: AudioEffectConfig::Gain { gain_db: -6.0 },
         },
         EventStart {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             quantization: Quantization::NextBeatMultiple(3),
         },
         EventStop {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             fade,
         },
         EventVolume {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             volume: 0.5,
         },
         EventRate {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             playback_rate: 2.0,
         },
         EventPause {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             paused: true,
         },
         EventSeek {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             seconds: 0.5,
         },
-        EventKeyOff { event: AudioEventId(5) },
+        EventKeyOff {
+            event: AudioEventId::from_raw(5),
+        },
         EventParameter {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             name: "mood".into(),
             value: 0.5,
         },
         EventLabel {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             name: "mood".into(),
             label: "café".into(),
         },
@@ -164,34 +166,34 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         },
         Tempo { bpm: 120.0 },
         GraphValue {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             graph_id: u64::MAX - 2,
             name: "value".into(),
             value: acacia_audio_source_graph::AudioGraphValue::Float(0.5),
             at: u64::MAX,
         },
         GraphValue {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             graph_id: u64::MAX - 2,
             name: "value".into(),
             value: acacia_audio_source_graph::AudioGraphValue::Integer(3),
             at: u64::MAX,
         },
         GraphValue {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             graph_id: u64::MAX - 2,
             name: "value".into(),
             value: acacia_audio_source_graph::AudioGraphValue::Boolean(true),
             at: u64::MAX,
         },
         GraphTrigger {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             graph_id: u64::MAX - 2,
             name: "trigger".into(),
             at: u64::MAX,
         },
         GraphDefinition {
-            voice: AudioVoiceId(7),
+            voice: AudioVoiceId::from_raw(7),
             graph_id: u64::MAX - 2,
             definition: Box::new(graph),
             options: AudioSourceGraphOptions::default(),

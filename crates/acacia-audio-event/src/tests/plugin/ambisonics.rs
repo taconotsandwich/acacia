@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioAmbisonicFormat, AudioClip};
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::state::AudioSourceVelocityCache;
@@ -26,7 +27,8 @@ fn scene() -> (App, Entity, AudioClip) {
     app.run_once();
     let clip = AudioClip::buffered([1.0, 0.0, 0.0, 1.0].repeat(4096).into(), 48_000, 4, 4096, 0.0)
         .with_ambisonic_format(Some(AudioAmbisonicFormat::Ambix))
-        .unwrap();
+        .unwrap()
+        .into();
     (app, entity, clip)
 }
 
@@ -151,6 +153,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
     assert_samples(&mut app, [0.0, 0.2]);
     app.world.despawn(entity);
     app.run_once();
+    AudioState::of(&app.world.resource::<Audio>()).render(240).unwrap();
     assert_samples(&mut app, [0.0, 0.0]);
     assert!(AudioState::of(&app.world.resource::<Audio>()).source_poses.is_empty());
 }

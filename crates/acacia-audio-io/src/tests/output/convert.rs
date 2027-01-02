@@ -3,6 +3,7 @@ use crate::output::prepared::RenderProducer;
 use crate::runtime_control::AudioRuntimeControl;
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioVoiceId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
@@ -74,7 +75,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 .try_send(RuntimeAudioCommand {
                     generation,
                     command: AudioCommand::PlayVoice {
-                        voice_id: AudioVoiceId(1),
+                        voice_id: AudioVoiceId::from_raw(1),
                         source: VoiceSource::Buffer,
                         clip_data: vec![1.0; 8192].into(),
                         clip_sample_rate: 48_000,
@@ -177,7 +178,7 @@ fn bridge(
         .try_send(RuntimeAudioCommand {
             generation,
             command: AudioCommand::PlayVoice {
-                voice_id: AudioVoiceId(1),
+                voice_id: AudioVoiceId::from_raw(1),
                 source: VoiceSource::Buffer,
                 clip_data: (0..32_768)
                     .map(|frame| (std::f64::consts::TAU * frequency * frame as f64 / rate as f64).sin() as f32)

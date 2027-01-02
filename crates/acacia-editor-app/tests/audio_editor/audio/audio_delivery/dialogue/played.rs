@@ -31,7 +31,8 @@ const LINES: [(&str, &str, i16); 4] = [
 const STARTS: usize = 400;
 const FRAMES: usize = 9_600;
 const HEARD: usize = 64;
-const STOP_ROUNDS: usize = 4;
+/// Rounds for a stop to take effect and its ramp of 240 frames to end.
+const STOP_ROUNDS: usize = 6;
 const CLIP: &str = "project://assets/step.wav";
 
 fn level(sample: i16) -> f32 {

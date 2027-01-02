@@ -46,10 +46,7 @@ fn source_at(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
 }
 
 fn emitter(positions: &[Vec3], mode: MultiPositionMode) -> MultiPositionEmitter {
-    MultiPositionEmitter {
-        positions: positions.to_vec(),
-        mode,
-    }
+    MultiPositionEmitter::new(positions.to_vec(), mode).unwrap()
 }
 
 fn voice_of(app: &App, entity: Entity, domain: AudioSourceDomain) -> AudioVoiceId {
@@ -183,8 +180,8 @@ fn a_voice_without_its_component_goes_back_to_its_own_place() {
 fn an_invalid_component_is_reported_and_the_voice_stays_where_it_is() {
     let mut app = offline_app();
     let entity = source_at(&mut app, Vec3::ZERO, Quat::IDENTITY);
-    app.world
-        .add_component(entity, emitter(&[], MultiPositionMode::SingleSource));
+    let added_in_a_scene: MultiPositionEmitter = serde_json::from_str(r#"{"positions":[]}"#).unwrap();
+    app.world.add_component(entity, added_in_a_scene);
     app.run_once();
     let voice = voice_of(&app, entity, AudioSourceDomain::Source3D);
     assert_eq!(offset(&app, voice), None);

@@ -2,6 +2,7 @@ use crate::config::AudioMixerSettings;
 use crate::mixer::MixerEngine;
 use crate::mixer::state::MixerEngineInternal;
 use crate::{AudioCommand, VoiceStart};
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioMemory, AudioVoiceId};
 use acacia_audio_voice::voice::monitor::delivery::{DeliveryQueue, PlaybackBatch};
 use acacia_audio_voice::voice::monitor::{AudioVoiceMonitor, AudioVoiceMonitorInternal};
@@ -31,7 +32,7 @@ fn a_steady_stretched_block_publishes_its_progress_as_one_span() {
     };
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: AudioVoiceId(1),
+            voice_id: AudioVoiceId::from_raw(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from(vec![0.25; 4_800]),
             clip_sample_rate: 48_000,

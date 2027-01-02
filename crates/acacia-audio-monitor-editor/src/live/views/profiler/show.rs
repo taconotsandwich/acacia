@@ -1,6 +1,7 @@
 //! A look at the game's audio as the document shows it. Each list has a fixed
 //! most rows, however much the game is doing, and says how many it left out.
 
+use acacia_audio::engine::RawId as _;
 use std::fmt::Write;
 
 use acacia_audio::{
@@ -116,7 +117,7 @@ pub fn voice_row(snapshot: &AudioInspection, voice: &AudioVoiceInspection, budge
     let cost = voice_cost(voice);
     format!(
         "Voice {} on {bus}: {:?}, {:.2} s, volume {:.2}, rate {:.2}, priority {}, {} effects, {cost} us ({})",
-        voice.id.0,
+        voice.id.raw(),
         voice.status.state,
         voice.position_seconds,
         voice.volume,
@@ -155,7 +156,7 @@ pub fn events_text(snapshot: &AudioInspection) -> String {
                 .map_or_else(String::new, |error| format!(", failed: {error}"));
             format!(
                 "Event {} {} on {}: {:?}, at {:.2} s, {} voices, {} leaving, {} parameters{error}",
-                event.id.0,
+                event.id.raw(),
                 event.name,
                 event.bus,
                 event.state,
@@ -226,7 +227,7 @@ pub fn effects_text(snapshot: &AudioInspection, budget: Option<f64>) -> String {
             voice
                 .effects
                 .iter()
-                .map(|effect| (format!("Voice {}", voice.id.0), effect))
+                .map(|effect| (format!("Voice {}", voice.id.raw()), effect))
         }))
         .collect();
     effects.sort_by_key(|(_, effect)| std::cmp::Reverse(effect.cost.avg_micros));

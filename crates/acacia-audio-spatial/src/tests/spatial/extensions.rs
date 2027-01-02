@@ -11,8 +11,8 @@ use glam::Vec3;
 fn cone_interpolates_between_inner_and_outer_angles() {
     let cone = AudioCone {
         forward: Vector3::UNIT_Z,
-        inner_angle: 60.0,
-        outer_angle: 120.0,
+        inner_angle: 60.0_f32.to_radians(),
+        outer_angle: 120.0_f32.to_radians(),
         outer_gain: 0.2,
     };
     assert_eq!(crate::engine::cone_gain(cone, Vec3::Z), 1.0);
@@ -25,8 +25,8 @@ fn cone_interpolates_between_inner_and_outer_angles() {
 fn cone_validation_accepts_ordered_angles_and_rejects_each_bad_field() {
     let valid = AudioCone {
         forward: Vector3::UNIT_Z,
-        inner_angle: 60.0,
-        outer_angle: 120.0,
+        inner_angle: 60.0_f32.to_radians(),
+        outer_angle: 120.0_f32.to_radians(),
         outer_gain: 0.2,
     };
     assert!(valid.validate().is_ok());
@@ -40,7 +40,7 @@ fn cone_validation_accepts_ordered_angles_and_rejects_each_bad_field() {
             ..valid
         },
         AudioCone {
-            inner_angle: -10.0,
+            inner_angle: (-10.0_f32).to_radians(),
             ..valid
         },
         AudioCone {
@@ -48,11 +48,11 @@ fn cone_validation_accepts_ordered_angles_and_rejects_each_bad_field() {
             ..valid
         },
         AudioCone {
-            outer_angle: 30.0,
+            outer_angle: 30.0_f32.to_radians(),
             ..valid
         },
         AudioCone {
-            outer_angle: 400.0,
+            outer_angle: 400.0_f32.to_radians(),
             ..valid
         },
         AudioCone {

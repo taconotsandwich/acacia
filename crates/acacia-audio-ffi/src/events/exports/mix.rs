@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_scripting_core::StatusCode;
 
 use crate::device::voice::with_audio_state_mut;
@@ -27,8 +28,8 @@ pub extern "C" fn acacia_audio_mix_set_bus_hdr(
                     attack_seconds,
                     release_seconds,
                     release_mode: match release_mode {
-                        0 => AudioHdrReleaseMode::Linear,
-                        1 => AudioHdrReleaseMode::Exponential,
+                        0 => AudioHdrReleaseMode::Exponential,
+                        1 => AudioHdrReleaseMode::Linear,
                         _ => {
                             return Err(AudioError::InvalidParameter {
                                 name: "HDR release mode",
@@ -38,7 +39,7 @@ pub extern "C" fn acacia_audio_mix_set_bus_hdr(
                     },
                 })
             };
-            state.set_bus_hdr(AudioBusId(bus_id), config)
+            state.set_bus_hdr(AudioBusId::from_raw(bus_id), config)
         })
     })
 }

@@ -71,7 +71,7 @@ impl MidiFileTimelineScriptExt for MidiFileTimeline {
         if self.info().sample_rate != runtime.clock.sample_rate() {
             return Err(invalid("timeline sample rate must match its DSP clock"));
         }
-        at.dsp_sample()
+        at.deadline_sample()
             .checked_add(self.info().duration_frames)
             .ok_or_else(|| invalid("scheduled file exceeds the DSP sample range"))?;
         Ok(MidiFilePlayback {
@@ -95,7 +95,7 @@ impl MidiFilePlayback {
 
     fn start(&self) -> Result<u64, AudioError> {
         self.fixed_start
-            .unwrap_or_else(|| self.at.dsp_sample())
+            .unwrap_or_else(|| self.at.deadline_sample())
             .checked_add(self.shift)
             .ok_or_else(|| invalid("paused file start exceeds the DSP sample range"))
     }
@@ -140,7 +140,7 @@ impl MidiFilePlayback {
                 .checked_add(now.saturating_sub(since))
                 .ok_or_else(|| invalid("pause duration overflow"))?;
             self.fixed_start
-                .unwrap_or_else(|| self.at.dsp_sample())
+                .unwrap_or_else(|| self.at.deadline_sample())
                 .checked_add(shift)
                 .and_then(|start| start.checked_add(self.get_timeline().info().duration_frames - self.cursor.offset))
                 .ok_or_else(|| invalid("resumed file exceeds the DSP sample range"))?;

@@ -112,25 +112,25 @@ fn spectral_admission_precedes_buffer_allocation_and_readers_retain_their_charge
 
 fn start(mixer: &mut AudioMixer, constant_q: bool) -> Result<(), AudioError> {
     if constant_q {
-        mixer.start_constant_q(AudioBusId(0), &constant_q_options())
+        mixer.start_constant_q(AudioBusId::MASTER, &constant_q_options())
     } else {
-        mixer.start_spectrum(AudioBusId(0), &spectrum_options())
+        mixer.start_spectrum(AudioBusId::MASTER, &spectrum_options())
     }
 }
 
 fn stop(mixer: &mut AudioMixer, constant_q: bool) -> Result<(), AudioError> {
     if constant_q {
-        mixer.stop_constant_q(AudioBusId(0))
+        mixer.stop_constant_q(AudioBusId::MASTER)
     } else {
-        mixer.stop_spectrum(AudioBusId(0))
+        mixer.stop_spectrum(AudioBusId::MASTER)
     }
 }
 
 fn running(mixer: &AudioMixer, constant_q: bool) -> bool {
     if constant_q {
-        mixer.constant_q_running(AudioBusId(0))
+        mixer.constant_q_running(AudioBusId::MASTER)
     } else {
-        mixer.spectrum_running(AudioBusId(0))
+        mixer.spectrum_running(AudioBusId::MASTER)
     }
 }
 
@@ -158,7 +158,7 @@ fn spectral_replacement_needs_overlap_headroom_and_queue_failure_preserves_the_l
         memory.set_limit(None, u64::MAX).unwrap();
         sender
             .send(AudioCommand::SetBusAnalyzer {
-                bus: AudioBusId(0),
+                bus: AudioBusId::MASTER,
                 slot: 0,
                 analyzer: None,
             })

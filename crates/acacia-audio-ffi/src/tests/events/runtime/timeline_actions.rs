@@ -1,6 +1,7 @@
 use super::{Harness, definition};
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventCommand;
@@ -64,10 +65,10 @@ fn managed_abi_pause_and_seek_control_action_delivery() {
         ));
         enter_world(&mut world, |_| {
             if paused {
-                assert_eq!(acacia_audio_event_pause(id.0), StatusCode::Ok);
-                assert_eq!(acacia_audio_event_set_timeline_position(id.0, 0.5), StatusCode::Ok);
+                assert_eq!(acacia_audio_event_pause(id.raw()), StatusCode::Ok);
+                assert_eq!(acacia_audio_event_set_timeline_position(id.raw(), 0.5), StatusCode::Ok);
             } else {
-                assert_eq!(acacia_audio_event_resume(id.0), StatusCode::Ok);
+                assert_eq!(acacia_audio_event_resume(id.raw()), StatusCode::Ok);
             }
         })
         .expect("no world is bound");
