@@ -1,5 +1,7 @@
+#[cfg(feature = "acacia-audio")]
 use acacia_audio::engine::AudioMixerInternal as _;
 #[test]
+
 fn import_preserves_preassigned_asset_ids() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
