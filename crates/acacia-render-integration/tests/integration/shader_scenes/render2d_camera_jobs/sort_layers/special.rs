@@ -14,7 +14,7 @@ use acacia_render::material::{
     MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialInstance, MaterialInstanceLoader,
     MaterialPass, MaterialPassTag, MaterialShader, MaterialShaderLoader, MaterialShaderRender,
 };
-use acacia_render2d::{SpriteAlphaEncoding, SpriteDrawMode, SpriteMesh, SpriteRenderer};
+use acacia_render2d::{SpriteAlphaEncoding, SpriteDrawMode, SpriteMesh};
 use acacia_rhi::{ShaderStages, TextureFormat};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
@@ -181,13 +181,11 @@ fn a_custom_sprite_material_is_lit_on_its_own_layer_as_a_flat_sprite() {
         ));
         let custom = app.world.spawn();
         let tf = Transform2D::identity();
-        app.world.add_component(
-            custom,
-            acacia_render2d::engine::sprite_renderer_from_handle(custom_sprite)
-                .with_sort_layer(SortLayer::new(7))
-                .with_sort_order(SortOrder::new(10))
-                .with_material(Some(mat_handle)),
-        );
+        let mut renderer = acacia_render2d::engine::sprite_renderer_from_handle(custom_sprite)
+            .with_sort_layer(SortLayer::new(7))
+            .with_sort_order(SortOrder::new(10));
+        acacia_render2d::engine::apply_set_material(&mut renderer, Some(mat_handle));
+        app.world.add_component(custom, renderer);
         app.world.add_component(custom, tf);
         app.world.add_component(custom, tf.to_world());
         spawn_light(&mut app);

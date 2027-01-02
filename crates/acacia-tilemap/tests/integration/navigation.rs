@@ -1,4 +1,4 @@
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::{FixedTimestep, WorldTransform2D};

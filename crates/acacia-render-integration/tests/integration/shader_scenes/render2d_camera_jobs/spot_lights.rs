@@ -15,7 +15,7 @@ use acacia_light2d::frame_prep::SHADOW_LIGHT_SOFT_CAP;
 use acacia_light2d::{AmbientLight, LightPlugin2D, PointLight2D, ShadowCaster, SpotLight2D};
 use acacia_node::NodePlugin;
 use acacia_render::{AcaciaRenderer, CameraClearMode};
-use acacia_render2d::{RenderPlugin2D, SpritePlugin, SpriteRenderer};
+use acacia_render2d::{RenderPlugin2D, SpritePlugin};
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
 use glam::Vec2;

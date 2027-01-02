@@ -1,4 +1,5 @@
 use acacia_core::{AssetId, Rect, Vector2, Vector2Int};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
@@ -98,8 +99,8 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
         ))],
     ));
     let mut tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()));
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()));
     // Writing the first tile grows the empty bounds to that one cell.
     tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");

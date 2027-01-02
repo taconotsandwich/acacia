@@ -8,6 +8,7 @@ use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{NavMeshSurface2D, NavigationPlugin2D, NavigationWorld2D};
 use acacia_physics2d::Rigidbody2D;
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapPlugin2D, Tileset2D,
     generate_tilemap_2d_colliders_system,
@@ -43,8 +44,8 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
         ),
     );
     let map = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)),

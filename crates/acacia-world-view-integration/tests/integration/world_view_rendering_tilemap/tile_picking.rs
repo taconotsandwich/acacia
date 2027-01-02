@@ -11,6 +11,7 @@ use acacia_rendering_editor::viewport::test_support::runtime_ui::spawn_sprite_no
 use acacia_rendering_editor::viewport::test_support::tile_picking::iso_cell_center;
 use acacia_rendering_editor::viewport::test_support::tile_picking::occupy_tile;
 use acacia_rendering_editor::viewport::test_support::tile_picking::spawn_tilemap_node;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use glam::Vec2;
 
 #[test]
@@ -373,8 +374,8 @@ fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
             .to_world(),
     );
     let tilemap = acacia_tilemap::Tilemap2D::default()
-        .with_tileset(loaded_tileset_2d(glam::UVec2::splat(16)))
-        .with_tile_data(Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(loaded_tileset_2d(glam::UVec2::splat(16)))
+        .with_tile_data_handle(Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()))
         .with_cell_bounds(acacia_core::RectInt::new(
             Vector2Int::ZERO,
             glam::IVec2::splat(4).to_script(),

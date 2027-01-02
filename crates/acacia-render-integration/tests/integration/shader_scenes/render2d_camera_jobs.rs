@@ -32,7 +32,7 @@ mod spot_lights;
 mod vfx;
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-const TEAL: acacia_core::Color = acacia_core::Color::new(0.0, 0.5, 1.0, 1.0);
+const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
 
 fn camera_app(gpu: &GpuDevice) -> (App, GpuTextureId) {
     camera_app_with_format(gpu, TextureFormat::Rgba8UnormSrgb)
@@ -368,7 +368,7 @@ fn each_camera2d_sees_its_own_parallax_offset() {
     use acacia_shader_test_support::loaded;
 
     use super::render2d_frame::{RENDER2D_REGISTRIES, render2d_app, white_atlas};
-    use acacia_render2d::{ParallaxLayer, SpriteRenderer};
+    use acacia_render2d::ParallaxLayer;
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };

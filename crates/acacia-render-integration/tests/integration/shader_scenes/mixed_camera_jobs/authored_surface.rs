@@ -173,7 +173,7 @@ fn renderers(app: &App) -> Vec<(Entity, MaterialId)> {
     let mut renderers = Vec::new();
     app.world
         .for_each_component::<MeshRenderer>(IncludeInactive, |entity, renderer| {
-            renderers.push((entity, renderer.material()));
+            renderers.push((entity, MaterialId(renderer.material().id())));
         });
     renderers
 }

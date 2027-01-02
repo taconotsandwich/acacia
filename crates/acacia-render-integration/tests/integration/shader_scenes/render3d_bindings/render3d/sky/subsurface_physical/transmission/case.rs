@@ -6,7 +6,7 @@ use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, Spo
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderer, RenderingPath};
-use acacia_render3d::{Camera3D, CameraLens, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use glam::{DVec3, Quat, Vec2, Vec3};
 
 use acacia_shader_test_support::loaded;

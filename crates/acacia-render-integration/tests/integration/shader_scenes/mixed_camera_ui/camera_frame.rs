@@ -11,7 +11,6 @@ use acacia_node::NodeAsset;
 use acacia_render::{CameraClearMode, FrameTargetDescriptor, ScreenSize};
 use acacia_render2d::{
     Camera2D, Camera2DJobsPlugin, PixelFramingMode, PixelScalingMode, PixelsPerUnit, RenderPlugin2D, SpritePlugin,
-    SpriteRenderer,
 };
 use acacia_rhi::TextureUsages;
 use acacia_shader::ShaderVariantCache;

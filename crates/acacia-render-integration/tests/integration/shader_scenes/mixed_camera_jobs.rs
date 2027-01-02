@@ -15,7 +15,7 @@ use acacia_render::{
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin, SpriteRenderer,
 };
-use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_rhi::TextureUsages;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_tilemap::TilemapRenderPlugin2D;

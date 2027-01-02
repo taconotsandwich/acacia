@@ -374,8 +374,10 @@ fn a_tint_on_the_material_draws_what_the_same_tint_on_the_light_draws() {
     assert_ne!(on_the_material, shown(Color::WHITE, Color::WHITE));
 }
 
+/// The reference is a material's color, which the engine decodes as it does
+/// these two: a texture unit decodes sRGB itself, to within a step.
 #[test]
-fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
+fn a_clear_color_and_a_line_draw_what_a_material_of_their_color_draws() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -389,7 +391,11 @@ fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
             .unwrap()
             .set_clear_color(tint);
         let cubes = scene.cubes(UnlitMaterial::default());
-        scene.set_texture(cubes[0], unlit_material_keys::ALBEDO_TEXTURE, texel);
+        scene.set_color(
+            cubes[0],
+            unlit_material_keys::BASE_COLOR,
+            [tint.r(), tint.g(), tint.b(), tint.a()],
+        );
         // The clear color shows where the second cube was, a line over the
         // white third one.
         scene.app.world.despawn(cubes[1]);
@@ -410,9 +416,9 @@ fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
                 .with_start_color(tint)
                 .with_end_color(tint),
         );
-        let [texture, cleared, line] = scene.shown();
-        assert_eq!(cleared, texture, "a clear color of {texel:?}");
-        assert_eq!(line, texture, "a line of {texel:?}");
+        let [material, cleared, line] = scene.shown();
+        assert_eq!(cleared, material, "a clear color of {texel:?}");
+        assert_eq!(line, material, "a line of {texel:?}");
     }
 }
 

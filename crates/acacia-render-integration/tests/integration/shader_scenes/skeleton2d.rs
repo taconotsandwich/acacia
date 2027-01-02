@@ -28,8 +28,7 @@ use acacia_render::{
 };
 use acacia_render2d::{
     Camera2D, Camera2DJobsPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpriteAlphaEncoding, SpriteAtlasTextures,
-    SpriteNormalMapBindings, SpritePlugin, SpriteRenderResources, SpriteRenderer, TextureAtlas,
-    engine::sprite_renderer_from_handle,
+    SpriteNormalMapBindings, SpritePlugin, SpriteRenderResources, TextureAtlas, engine::sprite_renderer_from_handle,
 };
 use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
@@ -444,7 +443,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
                 &acacia_rhi::GraphicsLimits::default(),
             )
             .unwrap();
-        assert!(registry.set_pixels(h, &recoloured_rgba));
+        registry.set_pixels(h, &recoloured_rgba).unwrap();
         h
     };
     let override_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(runtime_handle.value()));

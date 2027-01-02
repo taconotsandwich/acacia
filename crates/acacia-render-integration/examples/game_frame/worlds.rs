@@ -15,7 +15,7 @@ use acacia_loader::Handle;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_render::CameraClearMode;
 use acacia_render2d::engine::{TextureAtlasData, texture_atlas_from_data};
-use acacia_render2d::{Camera2D, DEFAULT_PIXELS_PER_UNIT, Sprite, SpriteRenderer};
+use acacia_render2d::{Camera2D, DEFAULT_PIXELS_PER_UNIT, Sprite};
 use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshRenderer};
 use acacia_rhi::{BufferDataLayout, Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 use glam::{Quat, Vec2, Vec3};

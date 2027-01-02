@@ -49,7 +49,7 @@ fn play_audio_package_advances_dsp_time_across_steps() {
     let project = audio_project();
     let mut backend = play(project.path());
     let clock = Arc::clone(
-        &backend
+        backend
             .session_world()
             .unwrap()
             .resource::<acacia_audio::AudioClock>()

@@ -25,6 +25,7 @@ use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, Fram
 use acacia_render2d::{AcaciaSpritesFeature, Camera2D, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use acacia_tilemap::{
     TileAnimationFrame, TileCell2D, TileData2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame,
     TilemapProjection, Tileset2D,
@@ -193,8 +194,8 @@ struct Scene {
 /// Spawn a patterned tilemap of `layout` over `bounds` at the world origin.
 fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, layout: Layout, bounds: RectInt) -> Entity {
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset.clone())
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset.clone())
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(bounds, patterned(bounds)).unwrap())
         .with_projection(layout.projection)
         .with_stagger_axis(layout.stagger_axis)

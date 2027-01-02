@@ -24,7 +24,7 @@ use acacia_render::{
     AcaciaRenderer, CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderTargetSettings, ScreenSize,
 };
 use acacia_render2d::{
-    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer, YSort,
+    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, YSort,
 };
 use acacia_render3d::{BillboardRenderer, Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_rhi::{

@@ -5,6 +5,7 @@ use acacia_loader::Handle;
 use acacia_render3d::Camera3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::capture::counter_atlas;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-tilemap"))]
 #[test]
@@ -38,8 +39,8 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
         second_layer,
     ] {
         let mut tilemap = Tilemap2D::default()
-            .with_tileset(tileset.clone())
-            .with_tile_data(Handle::<TileData2D>::new(AssetId::new()));
+            .with_tileset_handle(tileset.clone())
+            .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()));
         tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
         let entity = renderer.app.world.spawn();
         renderer.app.world.add_component(entity, WorldTransform2D::default());
