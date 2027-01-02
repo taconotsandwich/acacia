@@ -17,7 +17,9 @@ pub const WATER_SURFACES_SET: &str = "WaterSurfaces";
 ///
 /// The waves move on the fixed clock, so every machine that runs the same
 /// fixed steps samples the same water, and a surface edited this frame
-/// moves the water from the next fixed step on.
+/// moves the water from the next fixed step on. The first query over a
+/// surface in a step evaluates its waves there; a surface no query reaches
+/// evaluates none.
 #[derive(Debug, Default)]
 pub struct Water {
     placed: Vec<PlacedSurface>,

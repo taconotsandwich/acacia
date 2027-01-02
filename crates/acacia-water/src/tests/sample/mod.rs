@@ -29,7 +29,7 @@ fn single_wave(patch_size: f32, u: usize, amplitude: f32) -> SurfaceWaves {
     amplitudes[u] = Complex::new(amplitude / 2.0, 0.0);
     let field = WaveField::from_modes(vec![CascadeModes { patch_size, amplitudes }], 0.0, size);
     SurfaceWaves {
-        frame: field.evaluate(0.0),
+        frame: OnceLock::new(),
         field,
         time: 0.0,
         model_error: 0.0,
@@ -55,7 +55,7 @@ fn the_sample_finds_the_water_the_waves_carry_over_a_point() {
     let mut moved = 0.0f32;
     for step in 0..64 {
         let rest = Vec2::new(step as f32 * 3.7 - 110.0, step as f32 * -2.9 + 40.0);
-        let offset = waves.frame.displacement(rest);
+        let offset = waves.frame().displacement(rest);
         let carried_to = rest + Vec2::new(offset.x, offset.z);
         moved = moved.max(offset.x.abs().max(offset.z.abs()));
 
@@ -131,6 +131,26 @@ fn the_same_seed_and_time_give_the_same_sample_and_time_moves_it() {
     assert_ne!(second.sample(0.0, position.to_script()).height, a.height);
 }
 
+/// Skipping the steps nobody asks about changes no answer, and a moment is
+/// evaluated by its first sample alone.
+#[test]
+fn waves_are_evaluated_only_when_a_sample_asks_for_their_moment() {
+    let mut asked_every_step = SurfaceWaves::new(&open_sea(), 1.0, 5);
+    let mut asked_once = asked_every_step.clone();
+    let position = Vector2::new(17.0, -42.0);
+    for step in 1..=5 {
+        let time = f64::from(step) * 0.02;
+        asked_every_step.advance_to(time);
+        asked_every_step.sample(0.0, position);
+        asked_once.advance_to(time);
+        assert!(asked_once.frame.get().is_none(), "step {step}");
+    }
+    assert_eq!(asked_once.sample(0.0, position), asked_every_step.sample(0.0, position));
+
+    asked_once.advance_to(asked_every_step.time());
+    assert!(asked_once.frame.get().is_some(), "the same moment keeps its surface");
+}
+
 #[test]
 fn the_normal_leans_away_from_the_rising_surface() {
     let (patch_size, u, amplitude) = (32.0, 2, 0.5);
@@ -160,7 +180,7 @@ fn error_bound_adds_inversion_miss_times_surface_slope() {
     amplitudes[u] = Complex::new(amplitude / 2.0, 0.0);
     let field = WaveField::from_modes(vec![CascadeModes { patch_size, amplitudes }], choppiness, size);
     let waves = SurfaceWaves {
-        frame: field.evaluate(0.0),
+        frame: OnceLock::new(),
         field,
         time: 0.0,
         model_error: 0.0,
@@ -170,8 +190,8 @@ fn error_bound_adds_inversion_miss_times_surface_slope() {
     let position = Vec2::new(6.8, 4.0);
     let sample = waves.sample(0.0, position.to_script());
     assert!(sample.normal.y >= 0.5 && sample.normal.y < 0.99, "{}", sample.normal);
-    let rest = waves.rest_position(position);
-    let offset = waves.frame.displacement(rest);
+    let rest = rest_position(waves.frame(), position);
+    let offset = waves.frame().displacement(rest);
     let miss = (Vec2::new(rest.x + offset.x, rest.y + offset.z) - position).length();
     assert!(miss > 1.0e-2, "expected a nonzero inversion miss, got {miss}");
     let expected = miss * (1.0 - sample.normal.y.powi(2)).sqrt() / sample.normal.y;
