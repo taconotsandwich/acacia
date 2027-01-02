@@ -4206,6 +4206,8 @@ acacia-ecs	Acacia.Engine	method	TagRegistry	reconfigured	self|fallible	script
 acacia-ecs	Acacia.Engine	method	TagRegistry	resolve	self|fallible	script
 acacia-ecs	Acacia.Engine	method	TagRegistry	validate_name	assoc|fallible	script
 acacia-ecs	Acacia.Engine	method	Tags	from_names	assoc|fallible	script
+acacia-ecs	Acacia.Engine	method	TagQuery	new	assoc	script
+acacia-ecs	Acacia.Engine	method	TagQuery	with_matching	self	script
 acacia-ecs	Acacia.Engine	method	Tags	has_tag	self	script
 acacia-ecs	Acacia.Engine	method	Tags	has_tag_or_descendant	self	script
 acacia-ecs	Acacia.Engine	method	Tags	insert	self	script

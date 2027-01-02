@@ -47,7 +47,7 @@ public class EnumGuardsTests
     [Fact]
     public void AConvertedEntryPointAllocatesTheSameRightAfterAGarbageCollection()
     {
-        string[] names = [];
+        TagId[] names = [];
         for (int warm = 0; warm < 8; warm++)
             _ = new TagQuery(names, TagQueryMode.All, TagMatch.Descendants);
 

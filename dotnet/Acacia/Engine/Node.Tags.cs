@@ -2,7 +2,8 @@ namespace Acacia.Engine;
 
 public partial class Node
 {
-    public IReadOnlyList<string> Tags
+    /// <summary>The tags of the node.</summary>
+    public IReadOnlyList<TagId> Tags
     {
         get
         {
@@ -13,7 +14,7 @@ public partial class Node
                 if (required == int.MinValue)
                     throw new InvalidOperationException("Cannot read node tags.");
                 if (required == 0)
-                    return Array.Empty<string>();
+                    return Array.Empty<TagId>();
                 byte[] buffer = new byte[-required];
                 fixed (byte* ptr = buffer)
                 {
@@ -22,21 +23,23 @@ public partial class Node
                         throw new InvalidOperationException("Node tag buffer changed during read.");
                     return RuntimeReferenceGuards
                         .StrictUtf8.GetString(buffer, 0, written)
-                        .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                        .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(static name => new TagId(name))
+                        .ToArray();
                 }
             }
         }
     }
 
-    public void SetTags(params string[] tags) => ChangeTags(tags, 0);
+    public void SetTags(params TagId[] tags) => ChangeTags(tags, 0);
 
-    public void AddTag(string tag) => ChangeTags(new[] { tag }, 1);
+    public void AddTag(TagId tag) => ChangeTags(new[] { tag }, 1);
 
-    public void RemoveTag(string tag) => ChangeTags(new[] { tag }, 2);
+    public void RemoveTag(TagId tag) => ChangeTags(new[] { tag }, 2);
 
-    public bool HasTag(string tag) => MatchesTags(new TagQuery(new[] { tag }, TagQueryMode.Any));
+    public bool HasTag(TagId tag) => MatchesTags(new TagQuery(new[] { tag }, TagQueryMode.Any));
 
-    public bool HasTagOrDescendant(string tag) =>
+    public bool HasTagOrDescendant(TagId tag) =>
         MatchesTags(new TagQuery(new[] { tag }, TagQueryMode.Any, TagMatch.Descendants));
 
     public bool MatchesTags(TagQuery query)
@@ -52,7 +55,7 @@ public partial class Node
         });
     }
 
-    private void ChangeTags(string[] tags, byte operation)
+    private void ChangeTags(TagId[] tags, byte operation)
     {
         var query = new TagQuery(tags, TagQueryMode.All);
         EnsureAlive();

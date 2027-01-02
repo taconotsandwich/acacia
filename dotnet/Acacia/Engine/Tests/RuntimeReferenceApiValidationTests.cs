@@ -146,7 +146,7 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.This));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));
         Assert.Throws<ArgumentException>(() =>
-            World.FindTags(new TagQuery(new[] { "" }, TagQueryMode.Any), ActivityPolicy.Active)
+            World.FindTags(new TagQuery(new TagId[] { "" }, TagQueryMode.Any), ActivityPolicy.Active)
         );
         Assert.Throws<ArgumentNullException>(() => World.FindByName(null!));
         Assert.Throws<ArgumentException>(() => World.FindByName(" "));

@@ -442,6 +442,7 @@ files = [
   "StoredFields.cs",
   "ActivityPolicy.cs",
   "TagMatch.cs",
+  "TagId.cs",
   "TagQuery.cs",
   "TagQueryMode.cs",
   "TagSettingsAsset.cs",

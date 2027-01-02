@@ -425,6 +425,7 @@
     <Compile Include="StoredFields.cs" />
     <Compile Include="ActivityPolicy.cs" />
     <Compile Include="TagMatch.cs" />
+    <Compile Include="TagId.cs" />
     <Compile Include="TagQuery.cs" />
     <Compile Include="TagQueryMode.cs" />
     <Compile Include="TagSettingsAsset.cs" />

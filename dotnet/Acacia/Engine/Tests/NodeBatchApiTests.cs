@@ -104,19 +104,19 @@ public class NodeBatchApiTests
             Node.GetChildrenInternal(new Node[] { null! }, new int[1], new Node?[1], 1)
         );
         Assert.Throws<ArgumentException>(() =>
-            World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, Array.Empty<int>(), new Node?[1], 1)
+            World.FindTagsBatch(new TagId[] { "Enemies" }, ActivityPolicy.Active, Array.Empty<int>(), new Node?[1], 1)
         );
         Assert.Throws<ArgumentException>(() =>
-            World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 1)
+            World.FindTagsBatch(new TagId[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 1)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), -1)
+            World.FindTagsBatch(new TagId[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), -1)
         );
         Assert.Throws<ArgumentException>(() =>
-            World.FindTagsBatch(new[] { "" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0)
+            World.FindTagsBatch(new TagId[] { default }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0)
         );
         Assert.Throws<ArgumentNullException>(() =>
-            World.FindTagsBatch(new string[] { null! }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0)
+            World.FindTagsBatch(new TagId[] { null! }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0)
         );
     }
 
@@ -130,7 +130,7 @@ public class NodeBatchApiTests
         Node.GetChildCounts(Array.Empty<Node>(), Array.Empty<int>());
         Node.GetChildrenAt(Array.Empty<Node>(), Array.Empty<int>(), Array.Empty<Node?>());
         Node.GetChildrenInternal(Array.Empty<Node>(), Array.Empty<int>(), Array.Empty<Node?>(), 0);
-        World.FindTagsBatch(Array.Empty<string>(), ActivityPolicy.Active, Array.Empty<int>(), Array.Empty<Node?>(), 0);
+        World.FindTagsBatch(Array.Empty<TagId>(), ActivityPolicy.Active, Array.Empty<int>(), Array.Empty<Node?>(), 0);
     }
 
     private static void AssertNoPublicStaticMethod(
