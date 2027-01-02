@@ -15,6 +15,8 @@ help: the trait `acacia_ecs::event::Event` is not implemented for `WrongType`
              acacia_app::app::signals::ApplicationQuitEvent
              acacia_app::app::signals::ApplicationSuspendEvent
              acacia_events::queue::EngineEvent
+             acacia_loader::eviction::MemoryPressureEvent
+             acacia_loader::server::AssetEvent
 note: required by a bound in `Events::read`
   --> $WORKSPACE/crates/acacia-script-host/src/ctx/events.rs
    |

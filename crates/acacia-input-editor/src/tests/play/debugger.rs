@@ -39,7 +39,7 @@ fn input_debugger_shows_a_held_action_and_its_paired_device() {
     assert_eq!(jump.user, 0);
     assert_eq!(jump.map, "Gameplay");
     assert_eq!(jump.phase, "Performed");
-    assert_eq!(jump.value, "Bool(true)");
+    assert_eq!(jump.value, "Button(true)");
     backend.exit().unwrap();
 }
 
