@@ -50,7 +50,8 @@ Package: `acacia-terrain3d`. Zone: runtime.
    and tile size from `TerrainData`, spawns the tile children, loads tiles in
    range by `AssetId` (capped by `max_concurrent_loads`), unloads past the
    hysteresis band and enforces `memory_budget_mb`; then
-   `sync_terrain_colliders_system` (`physics-3d`).
+   `sync_terrain_colliders_system` (`physics-3d`). Streaming skips a terrain
+   while all a pass reads, listed in `src/streaming/settled.rs`, stands.
 2. `TerrainRenderPlugin3D`, `PreRender`: drain the release queue, allocate
    `TerrainGpuStorage`, upload active tiles (whole, on `Arc::ptr_eq` reload, or
    the `dirty_region` an edit left) and layer textures resolved through
@@ -60,8 +61,8 @@ Package: `acacia-terrain3d`. Zone: runtime.
 3. `sync_terrain_colliders_system` retains the built `Arc<TerrainTileData>` and
    `Arc<TerrainData>` inputs per collider so tile and `TerrainData` reloads
    rebuild colliders without `render-3d`. An authoring edit swaps an edited
-   `TerrainTileData` copy into its handle and marks `dirty_region`; the upload
-   clears it and latches `pending_collider_rebuild`.
+   `TerrainTileData` copy into its handle and marks `dirty_region`, which the
+   upload clears, latching `pending_collider_rebuild`.
 
 ## Invariants and decisions
 

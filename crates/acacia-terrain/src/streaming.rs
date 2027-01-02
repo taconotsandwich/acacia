@@ -73,8 +73,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_core::{AssetId, AssetState, Entity, HeightmapFormat};
+use acacia_ecs::engine::spawn_child;
+use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::world::World;
-use acacia_ecs::{Active, Resource, With};
+use acacia_ecs::{Active, IncludeInactive, Resource, With};
 use acacia_loader::{AssetServer, Handle};
 use glam::{UVec2, Vec3};
 
@@ -305,33 +307,41 @@ pub fn spawn_tiles_for_terrain(world: &mut World, terrain_entity: Entity) -> u32
     else {
         return 0;
     };
-    let existing_coords = existing_tile_coords(world, terrain_entity);
+    let covered = covered_cells(world, terrain_entity, terrain.grid_size);
     let mut spawned = 0u32;
     for y in 0..terrain.grid_size.y {
         for x in 0..terrain.grid_size.x {
             let coord = UVec2::new(x, y);
-            if existing_coords.contains(&coord) {
+            if covered[cell_index(coord, terrain.grid_size)] {
                 continue;
             }
-            let child = world.spawn();
-            world.add_component(child, TerrainTile::unloaded(coord));
-            world.set_parent(child, terrain_entity);
+            spawn_child(world, terrain_entity, (TerrainTile::unloaded(coord),));
             spawned += 1;
         }
     }
     spawned
 }
 
-fn existing_tile_coords(world: &World, terrain_entity: Entity) -> Vec<UVec2> {
+/// Which cells of the grid have a tile, row by row.
+fn covered_cells(world: &World, terrain_entity: Entity, grid_size: UVec2) -> Vec<bool> {
     use acacia_ecs::hierarchy::Children;
+    let mut covered = vec![false; grid_size.x as usize * grid_size.y as usize];
     let Some(children) = world.get_component::<Children>(terrain_entity) else {
-        return Vec::new();
+        return covered;
     };
-    children
-        .0
-        .iter()
-        .filter_map(|child| world.get_component::<TerrainTile>(*child).map(|t| t.coord))
-        .collect()
+    for &child in &children.0 {
+        // A tile past a shrunken grid covers no cell of it.
+        if let Some(tile) = world.get_component::<TerrainTile>(child)
+            && tile.coord.cmplt(grid_size).all()
+        {
+            covered[cell_index(tile.coord, grid_size)] = true;
+        }
+    }
+    covered
+}
+
+fn cell_index(coord: UVec2, grid_size: UVec2) -> usize {
+    coord.y as usize * grid_size.x as usize + coord.x as usize
 }
 
 /// Single-source streaming entry point retained for direct callers.
@@ -346,6 +356,9 @@ pub fn terrain_streaming_system(world: &mut World, source_world: Vec3) {
 /// pair, computes the transition from the nearest finite source and applies
 /// it. Empty or entirely invalid source slices load nothing and unload
 /// previously streamed tiles.
+///
+/// A terrain is passed over while nothing a pass reads has changed since the
+/// last one: the sources, the terrain, its tiles and their assets.
 ///
 /// When the world carries an [`AssetServer`] resource (the production
 /// configuration), the system uses it to issue real [`AssetServer::load`]
@@ -363,8 +376,13 @@ pub fn terrain_streaming_system(world: &mut World, source_world: Vec3) {
 /// mode: the system never panics or overshoots the limit, even
 /// when sources are parked next to a high-resolution grid.
 pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]) {
+    settled::forget_dead_terrains(world);
     let terrain_entities = collect_terrain_entities(world);
     for terrain_entity in terrain_entities {
+        if settled::is_settled(world, terrain_entity, sources) {
+            continue;
+        }
+        settled::remember_inputs(world, terrain_entity, sources);
         sync_terrain_from_data(world, terrain_entity);
         spawn_tiles_for_terrain(world, terrain_entity);
         let Some(terrain) = world
@@ -428,35 +446,25 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
     // not mutate the world while iterating its archetypes; then
     // release slots + despawn.
     let mut orphans: Vec<(Entity, UVec2, Option<Entity>)> = Vec::new();
-    let tile_tid = acacia_core::ComponentTypeId::of::<TerrainTile>();
-    for table in world.archetypes().tables() {
-        if !table.has_component(tile_tid) {
-            continue;
+    // Tiles of one terrain are stored side by side, so the answer for a parent
+    // serves the tiles that follow.
+    let mut last_terrain = None;
+    world.query_each::<(Entity, &TerrainTile, Option<&Parent>), IncludeInactive, ()>(|(_, (entity, tile, parent))| {
+        let parent = parent.map(|parent| parent.0);
+        if parent.is_some() && parent == last_terrain {
+            return;
         }
-        for (_, tile_entity) in table.rows() {
-            let Some(tile) = world.get_component::<TerrainTile>(tile_entity) else {
-                continue;
-            };
-            let parent_opt = world
-                .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
-                .map(|p| p.0);
-            let is_orphan = match parent_opt {
-                None => true, // No parent at all — tile has nothing to belong to.
-                Some(parent) => {
-                    // Dead parent or live-but-no-longer-a-Terrain3D parent.
-                    !world.is_alive(parent) || world.get_component::<Terrain3D>(parent).is_none()
-                }
-            };
-            if is_orphan {
-                // Only forward the parent entity when it is still
-                // alive (we will need it to release the slot). A
-                // dead parent's storage is gone, so we skip the
-                // release pass for it.
-                let live_parent = parent_opt.filter(|p| world.is_alive(*p));
-                orphans.push((tile_entity, tile.coord, live_parent));
-            }
+        // Without a parent the tile has nothing to belong to. A dead parent
+        // and a live one that is no longer a terrain have no `Terrain3D`.
+        if parent.is_some_and(|parent| world.get_component::<Terrain3D>(parent).is_some()) {
+            last_terrain = parent;
+            return;
         }
-    }
+        // Only forward the parent entity when it is still alive (we will need
+        // it to release the slot). A dead parent's storage is gone, so we
+        // skip the release pass for it.
+        orphans.push((entity, tile.coord, parent.filter(|parent| world.is_alive(*parent))));
+    });
 
     for (tile_entity, coord, live_parent) in orphans {
         // Queue the GPU slot release before the tile vanishes; the
@@ -607,6 +615,7 @@ fn collect_terrain_entities(world: &World) -> Vec<Entity> {
     out
 }
 
+mod settled;
 mod transitions;
 
 use transitions::apply_transitions_for_terrain;
