@@ -324,11 +324,7 @@ fn offscreen_player_has_no_monitors_and_refuses_what_is_asked_of_one() {
     use acacia_window::{Monitors, VideoMode, WindowError};
 
     let id = PRIMARY_WINDOW_ID;
-    let mode = VideoMode {
-        width: 1920,
-        height: 1080,
-        refresh_rate_millihertz: 60_000,
-    };
+    let mode = VideoMode::new(1920, 1080, 60_000);
     let to_monitor = || WindowCommand::SetMonitor {
         id,
         name: "DP-1".to_string(),

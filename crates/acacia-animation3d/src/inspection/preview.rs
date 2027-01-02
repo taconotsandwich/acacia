@@ -227,7 +227,7 @@ fn load<T: Asset>(server: &AssetServer, asset: AssetId) -> Result<Handle<T>, Ani
                     },
                 });
             }
-            AssetState::NotLoaded | AssetState::Loading => {
+            _ => {
                 if Instant::now() >= deadline {
                     return Err(AnimationPreviewError::AssetLoad {
                         asset,

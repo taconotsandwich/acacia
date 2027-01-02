@@ -4,10 +4,13 @@ use acacia_scripting_core::assets::{
     add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count, id_for_key,
     resident_count, type_name_for_id, unload_label,
 };
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::error_buffer::{set_last_error, set_refusal};
 use acacia_scripting_core::{StatusCode, report};
 
-use super::{FFI_ERROR_I32, asset_op, asset_op_mut, asset_sentinel, asset_status, non_blank, required_asset_id};
+use super::{
+    ASSET_REFUSAL, FFI_ERROR_I32, INVALID_CATALOG, asset_op, asset_op_mut, asset_sentinel, asset_status, non_blank,
+    required_asset_id,
+};
 
 /// The one request that is not a catalog id.
 ///
@@ -378,7 +381,11 @@ pub unsafe extern "C" fn acacia_asset_add_catalog(data_ptr: *const u8, data_len:
         let catalog = match BinaryCatalog::from_bytes(data) {
             Ok(c) => c,
             Err(e) => {
-                set_last_error(&format!("failed to deserialize catalog: {e}"));
+                set_refusal(
+                    ASSET_REFUSAL,
+                    INVALID_CATALOG,
+                    &format!("failed to deserialize catalog: {e}"),
+                );
                 return StatusCode::InvalidArgument;
             }
         };

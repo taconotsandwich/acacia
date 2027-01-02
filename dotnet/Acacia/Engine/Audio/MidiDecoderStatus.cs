@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Audio;
 
-public readonly record struct MidiDecoderStatus(ulong Messages, ulong Malformed, ulong Oversized, uint PartialBytes)
+public readonly record struct MidiDecoderStatus(long Messages, long Malformed, long Oversized, int PartialBytes)
 {
     internal static MidiDecoderStatus FromNative(FfiMidiDecoderStatus value) =>
-        new(value.Messages, value.Malformed, value.Oversized, value.PartialBytes);
+        new((long)value.Messages, (long)value.Malformed, (long)value.Oversized, (int)value.PartialBytes);
 }

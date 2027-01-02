@@ -83,6 +83,7 @@ impl PointerCapabilities {
                     CursorLockMode::None => self.locked || self.confined,
                     CursorLockMode::Locked => self.locked,
                     CursorLockMode::Confined => self.confined,
+                    _ => false,
                 },
                 mode == CursorLockMode::None,
             ),

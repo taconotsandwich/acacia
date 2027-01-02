@@ -149,6 +149,7 @@ public partial class TimelinePlayer
     /// </summary>
     public void Seek(float time)
     {
+        RuntimeReferenceGuards.RequireFinite(time, nameof(time));
         if (Timeline is not null)
         {
             if (time < 0f)
@@ -161,15 +162,7 @@ public partial class TimelinePlayer
         _reconcilePending = true;
     }
 
-    /// <summary>
-    /// Set the playback head like <see cref="Seek"/>: skipped markers and clips fire nothing,
-    /// and the next <see cref="Tick"/> exits the clips the head left and enters the clips it is
-    /// inside.
-    /// </summary>
-    public void SetTime(float time) => Seek(time);
-
-    /// <summary>Convenience for <see cref="Speed"/>.</summary>
-    public void SetSpeed(float speed) => Speed = speed;
+    void ITimelineTimeControl.SetTime(float time) => Seek(time);
 
     // -----------------------------------------------------------------
     // Marker subscription helper

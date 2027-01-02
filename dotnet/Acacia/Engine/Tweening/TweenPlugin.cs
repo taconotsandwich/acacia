@@ -156,7 +156,6 @@ internal static class TweenPlugin
     )
     {
         TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));
-        clock.Validate(nameof(clock));
         TweenErrors.RequireEnum(phase, nameof(phase));
         StatusCode status;
         if (clock.NativeKind < 3)

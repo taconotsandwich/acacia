@@ -30,11 +30,12 @@ public static class AudioBanks
 
     /// <summary>Unload unpinned banks in least-recently-used order. Returns the resident
     /// sample bytes remaining, which can exceed the target while external handles or voices retain data.</summary>
-    public static unsafe ulong Trim(ulong targetBytes)
+    public static unsafe long Trim(long targetBytes)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(targetBytes);
         FfiAudioSampleMemory value;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_bank_trim(targetBytes, (IntPtr)(&value)),
+            NativeMethods.acacia_audio_bank_trim((ulong)targetBytes, (IntPtr)(&value)),
             "Audio bank trim failed"
         );
         return AudioSampleMemory.FromNative(value).ResidentBytes;

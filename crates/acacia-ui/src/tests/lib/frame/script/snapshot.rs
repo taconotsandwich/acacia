@@ -37,7 +37,10 @@ fn a_document_addresses_its_mounted_canvas_and_instance_directly() {
     assert_eq!(document_window(&doc), Some(WINDOW));
 
     let menu = doc.get_element_by_id("menu").expect("document authors #menu");
-    assert_eq!(doc.get_element(menu.entity()).map(|el| el.entity()), Some(menu.entity()));
+    assert_eq!(
+        doc.get_element(menu.entity()).map(|el| el.entity()),
+        Some(menu.entity())
+    );
     assert!(doc.get_element_by_id("absent").is_none());
 }
 
@@ -95,7 +98,7 @@ fn an_element_reports_its_gates_selection_custom_states_and_mount_generation() {
     let doc = document_from_world(&mut world, canvas);
     let tags = doc.get_element_by_id("tags").unwrap();
     assert!(tags.disabled());
-    assert!(tags.check_visibility(SHOWN));
+    assert!(tags.check_visibility(shown()));
     assert_eq!(document_generation(&doc), Some(expected_generation));
     assert!(tags.get_state("busy"));
     assert!(!tags.get_state("idle"));
@@ -138,10 +141,7 @@ fn a_box_reflects_the_class_change_laid_out_on_the_same_frame() {
 
     frame_with(&mut world, |world| {
         let doc = document_from_world(world, canvas);
-        assert_eq!(
-            doc.get_element_by_id("near").unwrap().class_list().add("wide"),
-            Ok(())
-        );
+        assert_eq!(doc.get_element_by_id("near").unwrap().class_list().add("wide"), Ok(()));
     });
 
     let doc = document_from_world(&mut world, canvas);
@@ -330,14 +330,7 @@ fn a_host_scroll_is_visible_through_the_document() {
 
     // The way a wheel or the host moves a box: directly on the mount.
     let moved = UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
-        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
-            world,
-            state,
-            None,
-            canvas,
-            view,
-            [0.0, 30.0],
-        )
+        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(world, state, None, canvas, view, [0.0, 30.0])
     })
     .expect("the canvas is mounted");
     assert_eq!(moved, Ok(true));

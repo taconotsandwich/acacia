@@ -44,8 +44,8 @@ impl Validate for AudioConcurrencyDucking {
             || !self.recovery_seconds.is_finite()
             || self.recovery_seconds < 0.0
         {
-            return Err(AudioError::InvalidEvent(
-                "ducking needs gain in 0..1 and finite non-negative fade times".into(),
+            return Err(super::concurrency::refused(
+                "ducking needs gain in 0..1 and finite non-negative fade times",
             ));
         }
         Ok(())

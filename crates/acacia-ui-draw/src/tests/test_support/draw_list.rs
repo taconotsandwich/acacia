@@ -1,17 +1,16 @@
 use super::*;
 use acacia_ui_api::UIDrawKind;
+use acacia_ui_mount::presentation_draw_list;
 use acacia_ui_mount::test_support::systems::draw_list::{DOC, LIME, RED, WHITE, item, replace};
-use acacia_ui_mount::{UIDrawItem, presentation_draw_list};
 
 /// Shapes paint in the order the script handed them over, from the element's
 /// own top left, and text is set in the atlas and painted over them.
 pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
     let (mut world, entity) = input_canvas(DOC, 200, 200);
+    let mut stroked = item(UIDrawKind::Rect, [5.0, 5.0, 20.0, 20.0], LIME, "");
+    stroked.stroke_width = 2.0;
     let items = vec![
-        UIDrawItem {
-            stroke_width: 2.0,
-            ..item(UIDrawKind::Rect, [5.0, 5.0, 20.0, 20.0], LIME, "")
-        },
+        stroked,
         item(UIDrawKind::Path, [40.0, 0.0, 0.0, 0.0], RED, "M 0 0 H 10 V 10 Z"),
         item(UIDrawKind::Text, [0.0, 60.0, 0.0, 0.0], WHITE, "Hi"),
     ];

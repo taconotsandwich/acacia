@@ -15,6 +15,7 @@ use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase};
 /// One resolution and refresh rate a monitor can switch to, which exclusive
 /// fullscreen takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub struct VideoMode {
     /// Width in physical pixels.
     pub width: u32,
@@ -22,6 +23,16 @@ pub struct VideoMode {
     pub height: u32,
     /// Refreshes per thousand seconds: 59 940 for 59.94 Hz.
     pub refresh_rate_millihertz: u32,
+}
+
+impl VideoMode {
+    pub const fn new(width: u32, height: u32, refresh_rate_millihertz: u32) -> Self {
+        Self {
+            width,
+            height,
+            refresh_rate_millihertz,
+        }
+    }
 }
 
 /// One monitor as the platform reports it.
@@ -108,6 +119,7 @@ impl Monitors {
 /// The list of monitors changed: one was added, removed or reconfigured, or
 /// the window backend reported for the first time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MonitorsChangedEvent {
     /// The generation of the new list.
     pub generation: u64,

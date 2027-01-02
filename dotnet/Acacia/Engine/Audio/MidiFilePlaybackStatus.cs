@@ -3,8 +3,8 @@ namespace Acacia.Engine.Audio;
 public readonly record struct MidiFilePlaybackStatus(
     ulong PositionFrame,
     ulong Iteration,
-    ulong Dispatched,
-    ulong Late,
+    long Dispatched,
+    long Late,
     bool Active,
     bool Paused,
     bool Looping,
@@ -16,8 +16,8 @@ public readonly record struct MidiFilePlaybackStatus(
         new(
             value.PositionFrame,
             value.Iteration,
-            value.Dispatched,
-            value.Late,
+            (long)value.Dispatched,
+            (long)value.Late,
             (value.Flags & 1) != 0,
             (value.Flags & 2) != 0,
             (value.Flags & 4) != 0,

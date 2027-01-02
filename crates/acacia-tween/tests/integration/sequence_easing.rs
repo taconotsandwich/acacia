@@ -43,10 +43,7 @@ fn sequence_easing_moves_activation_and_preserves_captured_start_values() {
         .unwrap()
         .append(move_to(entity, 20.))
         .unwrap()
-        .with(TweenSettings {
-            ease: Ease::InQuad,
-            ..Default::default()
-        })
+        .with(TweenSettings::default().with_ease(Ease::InQuad))
         .unwrap();
     let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     for (time, expected, count) in [(0.5, 1.25, 0), (0.5, 5., 0), (0.5, 11.25, 1), (0.5, 20., 1)] {
@@ -68,10 +65,7 @@ fn nonlinear_marker_order_matches_large_and_small_updates_across_roots() {
                 .unwrap()
                 .append(TweenClip::delay(1.).unwrap())
                 .unwrap()
-                .with(TweenSettings {
-                    ease: Ease::InQuad,
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_ease(Ease::InQuad))
                 .unwrap(),
             &mut world,
         )
@@ -110,10 +104,7 @@ fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
             .unwrap()
             .insert(1., marker(&events, 1))
             .unwrap()
-            .with(TweenSettings {
-                curve: Some(curve.clone()),
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_curve(curve.clone()))
             .unwrap();
         let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         if partition {
@@ -134,10 +125,7 @@ fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
         &move_to(first, 10.)
             .append(move_to(second, 20.))
             .unwrap()
-            .with(TweenSettings {
-                curve: Some(curve),
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_curve(curve))
             .unwrap(),
         &mut world,
     )
@@ -159,11 +147,7 @@ fn sequence_yoyo_and_rewind_reverse_easing_differently() {
             &TweenClip::sequence()
                 .append(move_to(entity, 10.))
                 .unwrap()
-                .with(TweenSettings {
-                    ease: Ease::InQuad,
-                    repeat,
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_ease(Ease::InQuad).with_repeat(repeat))
                 .unwrap(),
             &mut world,
         )
@@ -181,21 +165,21 @@ fn nested_easing_and_incremental_groups_share_inverse_capture_times() {
     let inner = TweenClip::sequence()
         .append(move_to(entity, 10.))
         .unwrap()
-        .with(TweenSettings {
-            ease: Ease::InQuad,
-            repeat: TweenRepeat::incremental(2).unwrap(),
-            ..Default::default()
-        })
+        .with(
+            TweenSettings::default()
+                .with_ease(Ease::InQuad)
+                .with_repeat(TweenRepeat::incremental(2).unwrap()),
+        )
         .unwrap();
     let handle = acacia_tween::engine::clip_play(
         &TweenClip::sequence()
             .append(inner)
             .unwrap()
-            .with(TweenSettings {
-                ease: Ease::InQuad,
-                repeat: TweenRepeat::incremental(2).unwrap(),
-                ..Default::default()
-            })
+            .with(
+                TweenSettings::default()
+                    .with_ease(Ease::InQuad)
+                    .with_repeat(TweenRepeat::incremental(2).unwrap()),
+            )
             .unwrap(),
         &mut world,
     )
@@ -210,10 +194,10 @@ fn nested_easing_and_incremental_groups_share_inverse_capture_times() {
 fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
     let mut settings_list: Vec<TweenSettings> = Ease::BUILT_IN_ALL
         .iter()
-        .map(|&ease| TweenSettings {
-            ease,
-            repeat: TweenRepeat::yoyo(2).unwrap(),
-            ..Default::default()
+        .map(|&ease| {
+            TweenSettings::default()
+                .with_ease(ease)
+                .with_repeat(TweenRepeat::yoyo(2).unwrap())
         })
         .collect();
     for ease in [
@@ -226,11 +210,11 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
         Ease::CSS_EASE,
         Ease::steps(4, acacia_tween::StepPosition::JumpEnd).unwrap(),
     ] {
-        settings_list.push(TweenSettings {
-            ease,
-            repeat: TweenRepeat::yoyo(2).unwrap(),
-            ..Default::default()
-        });
+        settings_list.push(
+            TweenSettings::default()
+                .with_ease(ease)
+                .with_repeat(TweenRepeat::yoyo(2).unwrap()),
+        );
     }
     for curve in [
         Curve::normalized(
@@ -248,11 +232,11 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
         )
         .unwrap(),
     ] {
-        settings_list.push(TweenSettings {
-            curve: Some(curve),
-            repeat: TweenRepeat::yoyo(2).unwrap(),
-            ..Default::default()
-        });
+        settings_list.push(
+            TweenSettings::default()
+                .with_curve(curve)
+                .with_repeat(TweenRepeat::yoyo(2).unwrap()),
+        );
     }
     for settings in settings_list {
         let run = |partition| {

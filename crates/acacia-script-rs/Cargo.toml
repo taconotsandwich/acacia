@@ -13,7 +13,7 @@ publish = false
 # crate with it on; the engine host links `acacia-script-host` without it, so
 # a plugin linked into the host executable never doubles the slices.
 default = ["std", "plugin"]
-std = ["acacia-app/std", "acacia-script-host/std"]
+std = ["acacia-script-host/std"]
 plugin = ["acacia-script-host/plugin", "dep:acacia-script-rs-derive"]
 ui = ["std", "acacia-script-host/ui"]
 replication = ["std", "acacia-script-host/replication"]
@@ -25,7 +25,6 @@ dimension-3d = ["acacia-script-host/dimension-3d"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
-acacia-app = { path = "../acacia-app", default-features = false }
 acacia-script-host = { path = "../acacia-script-host", default-features = false }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 
@@ -33,6 +32,7 @@ acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true
 # The `plugin` test binary drives its scripts through `ScriptHarness`; this
 # edge turns it on for test builds alone.
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }
+acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-script-manifest = { path = "../acacia-script-manifest" }

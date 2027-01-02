@@ -144,15 +144,10 @@ pub fn process_raw_event(event: &RawInputEvent, raw_state: &mut RawDeviceState, 
                 return;
             }
             match &event.value {
-                InputValue::None => {}
                 InputValue::Button(true) => gamepad.press(control_id),
                 InputValue::Button(false) => gamepad.release(control_id),
                 InputValue::Axis(value) => gamepad.set_axis(control_id, *value),
-                InputValue::Vector2(_)
-                | InputValue::Vector3(_)
-                | InputValue::Quaternion(_)
-                | InputValue::Pose { .. }
-                | InputValue::Custom { .. } => {}
+                _ => {}
             }
         }
         "TouchScreen" => process_touch_event(control_name, &event.value, raw_state),

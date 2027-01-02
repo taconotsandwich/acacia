@@ -153,14 +153,7 @@ fn per_call_collection_projection_and_typed_selection_share_document_scoped_bind
             .iter()
             .cloned()
             .zip(["zero", "empty"])
-            .map(|(key, text)| UICollectionRecord {
-                key,
-                parent: None,
-                fields: vec![UICollectionField {
-                    field: UICollectionFieldId::from_name("label"),
-                    value: UIValue::Text(text.to_owned()),
-                }],
-            })
+            .map(|(key, text)| UICollectionRecord::new(key, vec![UICollectionField::new("label", text)]))
             .collect();
         let encoded_records = encode_collection_records(&records).unwrap();
         let mut changed = 0_u8;

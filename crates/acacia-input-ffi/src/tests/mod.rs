@@ -1,8 +1,8 @@
 use acacia_core::{Quaternion, Vector2, Vector3};
 use acacia_ecs::world::World;
 use acacia_input::{
-    ActionId, ActionPhase, ControlPathInterner, Input, InputDeviceId, InputValue, QueuedInputEvent, RawInputEvent,
-    engine::InputState,
+    ActionId, ActionPhase, ControlPathInterner, Input, InputDeviceId, InputIntent, InputValue, QueuedInputEvent,
+    RawInputEvent, engine::InputState,
 };
 
 use crate::ffi_types::FfiActionPhase;
@@ -13,6 +13,16 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode};
 
 use super::*;
+
+fn intent(action_id: ActionId, phase: ActionPhase, value: InputValue, timestamp: f64, frame: u64) -> InputIntent {
+    let mut intent = InputIntent::default();
+    intent.action_id = action_id;
+    intent.phase = phase;
+    intent.value = value;
+    intent.timestamp = timestamp;
+    intent.frame = frame;
+    intent
+}
 
 fn setup_world_with_input() -> World {
     let mut world = World::new();

@@ -100,7 +100,7 @@ fn align(area: &ScrollArea, axis: usize, snapport: [f32; 2], run: [f32; 2], alig
         // snapport, to the far edge when it is after it, and nowhere when it is
         // already inside. A run longer than the snapport comes to rest against
         // the start edge.
-        UIScrollAlignment::Nearest => {
+        _ => {
             if start < offset + port_start {
                 start - port_start
             } else if start + length > offset + port_start + port_len {

@@ -51,10 +51,10 @@ pub(crate) fn counterclockwise(spline: &Spline2D, detail: u32) -> Option<Spline2
     }
     let points = spline.points();
     let reversed = reversed_order(points.len())
-        .map(|index| SplinePoint2D {
-            in_tangent: points[index].out_tangent,
-            out_tangent: points[index].in_tangent,
-            ..points[index]
+        .map(|index| {
+            (points[index])
+                .with_in_tangent(points[index].out_tangent)
+                .with_out_tangent(points[index].in_tangent)
         })
         .collect();
     Spline2D::default()

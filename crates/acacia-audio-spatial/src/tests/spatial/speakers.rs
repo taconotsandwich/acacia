@@ -71,7 +71,7 @@ fn panning_keeps_unit_power_and_reconstructs_directions_inside_the_speaker_hull(
 #[test]
 fn reordering_speakers_preserves_panning_without_callback_allocations() {
     let layout = AudioSpeakerLayout::new(AudioSpeaker::ALL.to_vec()).unwrap();
-    let reversed = AudioSpeakerLayout::new(AudioSpeaker::ALL.into_iter().rev().collect()).unwrap();
+    let reversed = AudioSpeakerLayout::new(AudioSpeaker::ALL.iter().copied().rev().collect()).unwrap();
     let original = SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
     let reordered = SpeakerPanner::new(&reversed, &acacia_audio_core::AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {

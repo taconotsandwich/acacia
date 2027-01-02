@@ -9,7 +9,11 @@ fn device_namespace_controls_host_selection_and_rejects_mismatch() {
     let device = format!("{}:device:with:colons", crate::engine::backend_id(backend));
     assert_eq!(host_for(None, Some(&device)).unwrap().id(), default);
     assert_eq!(host_for(Some(backend), None).unwrap().id(), default);
-    let other = AudioBackend::ALL.into_iter().find(|value| *value != backend).unwrap();
+    let other = AudioBackend::ALL
+        .iter()
+        .copied()
+        .find(|value| *value != backend)
+        .unwrap();
     assert!(matches!(
         host_for(Some(other), Some(&device)),
         Err(AudioBackendError::InvalidDevice(_))
@@ -20,7 +24,8 @@ fn device_namespace_controls_host_selection_and_rejects_mismatch() {
     ));
     assert_eq!(crate::engine::backend_from_device_id("alsa:"), None);
     let unavailable = AudioBackend::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .find(|value| crate::engine::backend_host_id(*value).is_none())
         .unwrap();
     assert!(matches!(
@@ -43,7 +48,7 @@ fn browser_ids_are_stripped_only_at_the_platform_boundary() {
 
 #[test]
 fn backend_configuration_round_trips_and_fallback_keeps_the_selected_host() {
-    for backend in AudioBackend::ALL {
+    for &backend in AudioBackend::ALL {
         let config = crate::AudioMixerSettings {
             output_backend: Some(backend),
             output_device: Some(format!("{}:device", crate::engine::backend_id(backend))),

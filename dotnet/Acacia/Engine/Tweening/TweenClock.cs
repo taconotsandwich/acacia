@@ -1,70 +1,44 @@
 namespace Acacia.Engine.Tweening;
 
-public readonly record struct TweenClock : IEquatable<TweenClock>
+/// <summary>What drives a tween: a clock of <see cref="Time"/>, or explicit advance calls.</summary>
+public readonly record struct TweenClock
 {
-    private readonly byte _kind;
-    private readonly string? _name;
+    private readonly bool _manual;
+    private readonly ClockId _clock;
 
-    private TweenClock(byte kind, string? name)
+    private TweenClock(bool manual, ClockId clock)
     {
-        _kind = kind;
-        _name = name;
+        _manual = manual;
+        _clock = clock;
     }
 
-    public static TweenClock Game { get; } = new(0, Time.GameClock);
-    public static TweenClock Real { get; } = new(1, Time.RealClock);
-    public static TweenClock Manual { get; } = new(2, null);
+    /// <summary>The scaled gameplay clock, <see cref="Engine.ClockId.Game"/>.</summary>
+    public static TweenClock Game => default;
 
-    public static TweenClock Named(string name)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (name.Trim() != name)
-        {
-            throw TweenErrors.Create(
-                TweenError.InvalidValue,
-                nameof(name),
-                "Clock name must not have surrounding whitespace."
-            );
-        }
-        if (System.Text.Encoding.UTF8.GetByteCount(name) > 64)
-            throw TweenErrors.Create(TweenError.InvalidValue, nameof(name), "Clock name exceeds 64 UTF-8 bytes.");
-        return name switch
-        {
-            Time.GameClock => Game,
-            Time.RealClock => Real,
-            "manual" => Manual,
-            _ => new(3, name),
-        };
-    }
+    /// <summary>The unscaled real-time clock, <see cref="Engine.ClockId.Real"/>.</summary>
+    public static TweenClock Real => new(false, Engine.ClockId.Real);
 
-    public bool IsManual => _kind == 2;
+    /// <summary>Driven only by explicit advance calls.</summary>
+    public static TweenClock Manual => new(true, default);
+
+    /// <summary>
+    /// The clock <paramref name="clock"/> of <see cref="Time"/>, or <see cref="Manual"/> for the one called
+    /// <c>"manual"</c>.
+    /// </summary>
+    public static TweenClock Named(ClockId clock) => clock.ToString() == "manual" ? Manual : new(false, clock);
+
+    public bool IsManual => _manual;
 
     /// <summary>The <see cref="Time"/> clock that drives the tween, or <c>null</c> for <see cref="Manual"/>.</summary>
-    public ClockId? ClockId =>
-        _kind switch
+    public ClockId? ClockId => _manual ? null : _clock;
+
+    /// <summary>The number of the clock in the C ABI, where 3 is a clock passed by its name.</summary>
+    internal byte NativeKind =>
+        (_manual, _clock.IsGame, _clock.IsReal) switch
         {
-            0 => Engine.ClockId.Game,
-            1 => Engine.ClockId.Real,
-            _ => _name is null ? null : new ClockId(_name),
+            (true, _, _) => 2,
+            (_, true, _) => 0,
+            (_, _, true) => 1,
+            _ => 3,
         };
-
-    internal byte NativeKind => _kind;
-
-    public bool Equals(TweenClock other) =>
-        _kind == other._kind && (_kind != 3 || string.Equals(_name, other._name, StringComparison.Ordinal));
-
-    public override int GetHashCode() => _kind == 3 ? HashCode.Combine(_kind, _name) : _kind;
-
-    internal void Validate(string paramName)
-    {
-        if (_kind > 3)
-            throw TweenErrors.Create(TweenError.InvalidValue, paramName, "Invalid tween clock.");
-        if (_kind == 3)
-        {
-            if (string.IsNullOrWhiteSpace(_name) || _name.Trim() != _name)
-                throw TweenErrors.Create(TweenError.InvalidValue, paramName, "Custom tween clock name must be valid.");
-            if (System.Text.Encoding.UTF8.GetByteCount(_name) > 64)
-                throw TweenErrors.Create(TweenError.InvalidValue, paramName, "Clock name exceeds 64 UTF-8 bytes.");
-        }
-    }
 }

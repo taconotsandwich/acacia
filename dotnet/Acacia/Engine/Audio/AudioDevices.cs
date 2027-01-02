@@ -107,8 +107,8 @@ public static unsafe partial class AudioDevices
             name,
             kind,
             AudioGuards.ReadBoolByte(isDefaultValue, nameof(AudioDeviceInfo.IsDefault)),
-            channels == 0 ? null : channels,
-            sampleRate == 0 ? null : sampleRate
+            channels == 0 ? null : (int)channels,
+            sampleRate == 0 ? null : (int)sampleRate
         );
     }
 

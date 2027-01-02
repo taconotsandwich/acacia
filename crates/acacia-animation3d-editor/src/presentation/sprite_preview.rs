@@ -148,11 +148,10 @@ impl Player {
 
     /// A new playback of `clip` in place of whatever runs, which reads `Interrupted`.
     fn start(&mut self, clip: Handle<SpriteAnimationClip>) {
-        let options = SpritePlayOptions {
-            speed: self.speed,
-            owner: self.owner,
-            replacement: SpriteReplacement::Interrupt,
-        };
+        let options = SpritePlayOptions::default()
+            .with_speed(self.speed)
+            .with_owner(self.owner)
+            .with_replacement(SpriteReplacement::Interrupt);
         acacia_animation2d::engine::animator_play_owned(&mut self.run.animator_mut(), clip, options);
     }
 

@@ -107,12 +107,7 @@ fn screen_changes(host: &mut AcaciaApp) -> Vec<WindowId> {
 
 fn portrait_phone() -> ScreenReport {
     ScreenReport {
-        safe_area: WindowSafeArea {
-            top: 132.0,
-            right: 0.0,
-            bottom: 63.0,
-            left: 0.0,
-        },
+        safe_area: WindowSafeArea::new(132.0, 0.0, 63.0, 0.0),
         cutouts: vec![Rect::new(444.0, 0.0, 192.0, 132.0)],
         orientation: Some(ScreenOrientation::Portrait),
     }
@@ -120,12 +115,7 @@ fn portrait_phone() -> ScreenReport {
 
 fn landscape_phone() -> ScreenReport {
     ScreenReport {
-        safe_area: WindowSafeArea {
-            top: 0.0,
-            right: 63.0,
-            bottom: 0.0,
-            left: 132.0,
-        },
+        safe_area: WindowSafeArea::new(0.0, 63.0, 0.0, 132.0),
         cutouts: vec![Rect::new(0.0, 444.0, 132.0, 192.0)],
         orientation: Some(ScreenOrientation::LandscapeLeft),
     }
@@ -363,12 +353,7 @@ fn a_desktop_reports_no_screen_and_takes_a_set_of_orientations_as_a_no_op() {
 fn android_insets_become_a_safe_area_in_pixels() {
     assert_eq!(
         android_safe_area([12, 96, 0, 48]),
-        WindowSafeArea {
-            top: 96.0,
-            right: 0.0,
-            bottom: 48.0,
-            left: 12.0,
-        }
+        WindowSafeArea::new(96.0, 0.0, 48.0, 12.0)
     );
     assert_eq!(android_safe_area([-1, -2, -3, -4]), WindowSafeArea::NONE);
     assert_eq!(larger_edges([0, 80, 5, 48], [3, 96, 0, 0]), [3, 96, 5, 48]);
@@ -507,21 +492,11 @@ fn an_ios_lock_is_the_smallest_that_has_what_was_asked_for() {
 fn ios_safe_area_points_become_pixels_at_the_views_scale() {
     assert_eq!(
         ios_safe_area(59.0, 0.0, 34.0, 0.0, 3.0),
-        WindowSafeArea {
-            top: 177.0,
-            right: 0.0,
-            bottom: 102.0,
-            left: 0.0,
-        }
+        WindowSafeArea::new(177.0, 0.0, 102.0, 0.0)
     );
     assert_eq!(
         ios_safe_area(0.0, 59.0, 21.0, 44.5, 2.0),
-        WindowSafeArea {
-            top: 0.0,
-            right: 89.0,
-            bottom: 42.0,
-            left: 118.0,
-        }
+        WindowSafeArea::new(0.0, 89.0, 42.0, 118.0)
     );
     assert_eq!(ios_safe_area(-1.0, -2.0, -3.0, -4.0, 2.0), WindowSafeArea::NONE);
 }

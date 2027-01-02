@@ -4,6 +4,7 @@ pub mod checkpoints;
 pub mod conversions;
 pub mod parameter_access;
 mod parameter_names;
+pub mod refusal;
 mod registration;
 
 pub use checkpoints::{

@@ -62,6 +62,7 @@ pub(crate) enum BindingIdentity {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum BindingError {
     #[error(transparent)]
     InvalidUser(#[from] InputUserError),

@@ -32,10 +32,10 @@ pub struct AudioConcurrencySettings {
 impl Validate for AudioConcurrencySettings {
     fn validate(&self) -> Result<(), AudioError> {
         if self.max_count == 0 || self.max_count > 4096 {
-            return Err(invalid("concurrency count must be between 1 and 4096"));
+            return Err(refused("concurrency count must be between 1 and 4096"));
         }
         if !self.retrigger_seconds.is_finite() || self.retrigger_seconds < 0.0 {
-            return Err(invalid("concurrency retrigger time must be finite and non-negative"));
+            return Err(refused("concurrency retrigger time must be finite and non-negative"));
         }
         self.steal_fade.validate()?;
         self.ducking.validate()
@@ -62,9 +62,17 @@ pub fn validate_group(name: &str, settings: AudioConcurrencySettings) -> Result<
 
 pub fn validate_name(name: &str) -> Result<(), AudioError> {
     if name.trim().is_empty() || name.len() > 256 {
-        Err(invalid("concurrency names need 1 to 256 UTF-8 bytes"))
+        Err(refused("concurrency names need 1 to 256 UTF-8 bytes"))
     } else {
         Ok(())
+    }
+}
+
+/// A bad setting or name in a call on a concurrency group.
+pub fn refused(reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter {
+        name: "concurrency",
+        reason,
     }
 }
 

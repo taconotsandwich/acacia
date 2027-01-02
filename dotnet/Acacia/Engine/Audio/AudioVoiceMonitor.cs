@@ -26,7 +26,7 @@ public sealed class AudioVoiceMonitor : IDisposable
     public bool Sustaining => SustainingOf(ReadNative());
 
     /// <summary>Markers the voice crossed while its marker queue was full, which no read returns.</summary>
-    public ulong DroppedMarkers => ReadNative().DroppedMarkers;
+    public long DroppedMarkers => (long)ReadNative().DroppedMarkers;
 
     /// <summary>Read the voice's render state and the DSP sample of that state.</summary>
     public AudioVoiceStatus Read() => AudioVoiceStatus.FromNative(ReadNative());
@@ -39,7 +39,7 @@ public sealed class AudioVoiceMonitor : IDisposable
         int result = NativeMethods.acacia_audio_voice_monitor_poll_marker(_handle, (IntPtr)(&value));
         if (result is not (0 or 1))
             throw AudioException.Failure("Audio voice marker read failed");
-        marker = result == 1 ? new AudioVoiceMarker(value.Index, value.DspSample) : default;
+        marker = result == 1 ? new AudioVoiceMarker((int)value.Index, value.DspSample) : default;
         return result == 1;
     }
 

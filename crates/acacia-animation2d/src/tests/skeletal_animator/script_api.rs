@@ -265,14 +265,7 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
 
         let empty_chained = Animator2D::of(ctx, node)
             .expect("animator")
-            .then_empty_track(
-                first,
-                AnimationFade {
-                    seconds: 0.1,
-                    ..AnimationFade::default()
-                },
-                0.25,
-            )
+            .then_empty_track(first, AnimationFade::default().with_seconds(0.1), 0.25)
             .expect("then_empty_track");
 
         {
@@ -280,10 +273,7 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
             anim.set_mix(
                 AssetRef::new(clip_a_id),
                 AssetRef::new(clip_b_id),
-                AnimationFade {
-                    seconds: 0.2,
-                    ..AnimationFade::default()
-                },
+                AnimationFade::default().with_seconds(0.2),
             )
             .expect("set_mix");
             anim.set_track_alpha(0, 0.5).expect("set_track_alpha");

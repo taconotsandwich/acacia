@@ -19,7 +19,8 @@ use acacia_audio_session_editor::catalog::load_mixer;
 /// Every effect a rack can add. `Custom` names a processor, which has no key.
 pub fn effect_kinds() -> impl Iterator<Item = AudioEffectKind> {
     AudioEffectKind::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|kind| *kind != AudioEffectKind::Custom)
 }
 

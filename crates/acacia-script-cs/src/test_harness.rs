@@ -107,6 +107,7 @@ pub fn retain_core_ffi_exports() {
     std::hint::black_box(crate::acacia_ffi_main_program_marker as extern "C" fn() -> u32);
     std::hint::black_box(crate::acacia_error_get_last as unsafe extern "C" fn(*mut u8, i32) -> i32);
     std::hint::black_box(crate::acacia_error_clear as extern "C" fn());
+    std::hint::black_box(crate::acacia_error_take_refusal as extern "C" fn() -> u32);
     std::hint::black_box(crate::ffi::entity::acacia_entity_is_alive as extern "C" fn(FfiEntity) -> FfiBool);
     std::hint::black_box(
         crate::ffi::name::acacia_entity_get_name as unsafe extern "C" fn(FfiEntity, *mut u8, i32) -> i32,

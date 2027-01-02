@@ -23,7 +23,7 @@ pub enum ValueShape {
 
 impl ValueShape {
     /// All canonical value shapes in declaration order.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: &'static [Self] = &[
         Self::Bool,
         Self::Int,
         Self::Float,

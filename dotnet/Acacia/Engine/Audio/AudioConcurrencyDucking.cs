@@ -21,12 +21,13 @@ public readonly record struct AudioConcurrencyDucking
 
     internal void Validate()
     {
-        AudioGuards.RequireEvent(
+        AudioGuards.RequireParameter(
             VolumeScale is >= 0 and <= 1
                 && float.IsFinite(AttackSeconds)
                 && AttackSeconds >= 0
                 && float.IsFinite(RecoverySeconds)
                 && RecoverySeconds >= 0,
+            "concurrency",
             "ducking needs gain in 0..1 and finite non-negative fade times"
         );
         if (!EnumGuards.IsDefined(Mode))

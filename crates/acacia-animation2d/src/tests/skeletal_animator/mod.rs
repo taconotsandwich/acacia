@@ -222,7 +222,7 @@ fn node_descriptor_round_trips_authored_fields_and_rejects_invalid_speed() {
     authored.set_clip_handle(Handle::new(clip_id));
     authored.set_loop_mode(LoopMode::PingPong);
     authored.set_auto_play(false);
-    authored.set_speed(1.75);
+    authored.set_speed(1.75).unwrap();
     authored.set_update_mode(AnimationUpdateMode::Fixed);
     authored.set_clock(acacia_core::ClockId::new("cutscene").unwrap());
     authored.set_flip_x(true);
@@ -458,20 +458,14 @@ fn owned_playbacks_track_completion_crossfade_follow_ons_stop_and_missing_clips(
     );
     assert_eq!(
         animator.query_playback(h1),
-        PlaybackStatus {
-            result: PlaybackResult::Active,
-            contribution: PlaybackContribution::Active,
-        }
+        PlaybackStatus::new(PlaybackResult::Active, PlaybackContribution::Active)
     );
 
     // Invalid track index rejects an owned play immediately.
     let h_rejected = animator.play_track_owned(99, clip_a.clone(), TrackPlayOptions2D::default());
     assert_eq!(
         animator.query_playback(h_rejected),
-        PlaybackStatus {
-            result: PlaybackResult::Rejected,
-            contribution: PlaybackContribution::None,
-        }
+        PlaybackStatus::new(PlaybackResult::Rejected, PlaybackContribution::None)
     );
     app.world.add_component(entity, animator);
 
@@ -482,10 +476,7 @@ fn owned_playbacks_track_completion_crossfade_follow_ons_stop_and_missing_clips(
             .get_component::<Animator2D>(entity)
             .unwrap()
             .query_playback(h1),
-        PlaybackStatus {
-            result: PlaybackResult::Active,
-            contribution: PlaybackContribution::Active,
-        }
+        PlaybackStatus::new(PlaybackResult::Active, PlaybackContribution::Active)
     );
 
     // Interrupt h1 with h2 over a 0.2s crossfade, and chain h3 -> h4 as follow-ons.
@@ -496,10 +487,7 @@ fn owned_playbacks_track_completion_crossfade_follow_ons_stop_and_missing_clips(
             clip_b.clone(),
             TrackPlayOptions2D::default()
                 .with_loop_mode(LoopMode::Once)
-                .with_fade(AnimationFade {
-                    seconds: 0.2,
-                    curve: Ease::Linear,
-                }),
+                .with_fade(AnimationFade::new(0.2, Ease::Linear)),
         );
         let h3 = anim.queue_track_owned(0, clip_a.clone(), Some(0.5), TrackPlayOptions2D::default());
         let h4 = anim.queue_track_owned(0, clip_b.clone(), Some(0.5), TrackPlayOptions2D::default());
@@ -511,24 +499,15 @@ fn owned_playbacks_track_completion_crossfade_follow_ons_stop_and_missing_clips(
         let anim = app.world.get_component::<Animator2D>(entity).unwrap();
         assert_eq!(
             anim.query_playback(h1),
-            PlaybackStatus {
-                result: PlaybackResult::Interrupted,
-                contribution: PlaybackContribution::Outgoing,
-            }
+            PlaybackStatus::new(PlaybackResult::Interrupted, PlaybackContribution::Outgoing)
         );
         assert_eq!(
             anim.query_playback(h2),
-            PlaybackStatus {
-                result: PlaybackResult::Active,
-                contribution: PlaybackContribution::Active,
-            }
+            PlaybackStatus::new(PlaybackResult::Active, PlaybackContribution::Active)
         );
         assert_eq!(
             anim.query_playback(h3),
-            PlaybackStatus {
-                result: PlaybackResult::Active,
-                contribution: PlaybackContribution::None,
-            }
+            PlaybackStatus::new(PlaybackResult::Active, PlaybackContribution::None)
         );
     }
 
@@ -550,10 +529,7 @@ fn owned_playbacks_track_completion_crossfade_follow_ons_stop_and_missing_clips(
         let anim = app.world.get_component::<Animator2D>(entity).unwrap();
         assert_eq!(
             anim.query_playback(h1),
-            PlaybackStatus {
-                result: PlaybackResult::Interrupted,
-                contribution: PlaybackContribution::None,
-            }
+            PlaybackStatus::new(PlaybackResult::Interrupted, PlaybackContribution::None)
         );
         assert_eq!(anim.query_playback(h2).result, PlaybackResult::Active);
     }
@@ -565,10 +541,7 @@ fn owned_playbacks_track_completion_crossfade_follow_ons_stop_and_missing_clips(
             .get_component::<Animator2D>(entity)
             .unwrap()
             .query_playback(h2),
-        PlaybackStatus {
-            result: PlaybackResult::Completed,
-            contribution: PlaybackContribution::Active,
-        }
+        PlaybackStatus::new(PlaybackResult::Completed, PlaybackContribution::Active)
     );
 
     // Failed clip asset marks owned playback TargetLost on evaluation.
@@ -584,10 +557,7 @@ fn owned_playbacks_track_completion_crossfade_follow_ons_stop_and_missing_clips(
             .get_component::<Animator2D>(entity)
             .unwrap()
             .query_playback(h_lost),
-        PlaybackStatus {
-            result: PlaybackResult::TargetLost,
-            contribution: PlaybackContribution::None,
-        }
+        PlaybackStatus::new(PlaybackResult::TargetLost, PlaybackContribution::None)
     );
 }
 

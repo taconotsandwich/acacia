@@ -60,7 +60,7 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-app`, `acacia-script-host`, `acacia-script-rs-derive` (`plugin`),
+- `acacia-script-host`, `acacia-script-rs-derive` (`plugin`),
   `acacia-api-desc` (`EditorIcons` in `__private`).
 - Dependents: games and project script crates, `acacia-runtime` through
   `scripting-rs` (its tests use the macros), the editor crates whose

@@ -90,7 +90,7 @@ public static unsafe partial class Audio
             int status = NativeMethods.acacia_audio_get_mix_format((IntPtr)(&value));
             if (status < 0)
                 throw AudioException.Failure("Audio mixer format read failed");
-            return status == 0 ? null : new AudioPcmFormat(value.SampleRate, value.Channels);
+            return status == 0 ? null : new AudioPcmFormat((int)value.SampleRate, value.Channels);
         }
     }
 
@@ -124,7 +124,7 @@ public static unsafe partial class Audio
                 deviceId,
                 AudioBackends.Decode(value.Backend),
                 deviceName,
-                value.SampleRate,
+                (int)value.SampleRate,
                 value.Channels,
                 AudioStreamBuffering.FromNative(value.Buffering)
             );
@@ -332,7 +332,7 @@ public static unsafe partial class Audio
         AudioInterop.Check(NativeMethods.acacia_audio_output_clear_objects(), "Audio objects clear failed");
 
     /// <summary>The voices kept as objects and folded by the last update.</summary>
-    public static (uint Objects, uint Folded) AudioObjectCounts
+    public static (int Objects, int Folded) AudioObjectCounts
     {
         get
         {
@@ -342,7 +342,7 @@ public static unsafe partial class Audio
                 NativeMethods.acacia_audio_output_object_counts((IntPtr)(&objects), (IntPtr)(&folded)),
                 "Audio object counts read failed"
             );
-            return (objects, folded);
+            return ((int)objects, (int)folded);
         }
     }
 

@@ -174,11 +174,6 @@ pub fn apply_chain(processors: &[Processor], value: InputValue, frame_delta: f64
 
 fn apply_deadzone(min: f32, value: InputValue) -> InputValue {
     match value {
-        InputValue::None
-        | InputValue::Button(_)
-        | InputValue::Quaternion(_)
-        | InputValue::Pose { .. }
-        | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => {
             let abs = v.abs();
             if abs < min {
@@ -206,31 +201,23 @@ fn apply_deadzone(min: f32, value: InputValue) -> InputValue {
                 InputValue::Vector3(Vector3::new(x * scale, y * scale, z * scale))
             }
         }
+        _ => value,
     }
 }
 
 fn apply_scale(factor: f32, value: InputValue) -> InputValue {
     match value {
-        InputValue::None
-        | InputValue::Button(_)
-        | InputValue::Quaternion(_)
-        | InputValue::Pose { .. }
-        | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => InputValue::Axis(v * factor),
         InputValue::Vector2(Vector2 { x, y }) => InputValue::Vector2(Vector2::new(x * factor, y * factor)),
         InputValue::Vector3(Vector3 { x, y, z }) => {
             InputValue::Vector3(Vector3::new(x * factor, y * factor, z * factor))
         }
+        _ => value,
     }
 }
 
 fn apply_clamp(max: f32, value: InputValue) -> InputValue {
     match value {
-        InputValue::None
-        | InputValue::Button(_)
-        | InputValue::Quaternion(_)
-        | InputValue::Pose { .. }
-        | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => InputValue::Axis(v.clamp(-max, max)),
         InputValue::Vector2(Vector2 { x, y }) => {
             let mag = (x * x + y * y).sqrt();
@@ -250,16 +237,12 @@ fn apply_clamp(max: f32, value: InputValue) -> InputValue {
                 value
             }
         }
+        _ => value,
     }
 }
 
 fn apply_threshold(threshold: f32, value: InputValue) -> InputValue {
     match value {
-        InputValue::None
-        | InputValue::Button(_)
-        | InputValue::Quaternion(_)
-        | InputValue::Pose { .. }
-        | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => InputValue::Button(v.abs() >= threshold),
         InputValue::Vector2(Vector2 { x, y }) => {
             let mag = (x * x + y * y).sqrt();
@@ -269,6 +252,7 @@ fn apply_threshold(threshold: f32, value: InputValue) -> InputValue {
             let mag = (x * x + y * y + z * z).sqrt();
             InputValue::Button(mag >= threshold)
         }
+        _ => value,
     }
 }
 
@@ -281,11 +265,6 @@ fn apply_curve(curve: &Curve<f32>, value: InputValue) -> InputValue {
 
 fn apply_stick_deadzone(min: f32, max: f32, value: InputValue) -> InputValue {
     match value {
-        InputValue::None
-        | InputValue::Button(_)
-        | InputValue::Quaternion(_)
-        | InputValue::Pose { .. }
-        | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => {
             let abs = v.abs();
             if abs < min {
@@ -319,16 +298,12 @@ fn apply_stick_deadzone(min: f32, max: f32, value: InputValue) -> InputValue {
                 InputValue::Vector3(Vector3::new(x / mag * new_mag, y / mag * new_mag, z / mag * new_mag))
             }
         }
+        _ => value,
     }
 }
 
 fn apply_normalize(value: InputValue) -> InputValue {
     match value {
-        InputValue::None
-        | InputValue::Button(_)
-        | InputValue::Quaternion(_)
-        | InputValue::Pose { .. }
-        | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => InputValue::Axis(v.clamp(0.0, 1.0)),
         InputValue::Vector2(Vector2 { x, y }) => {
             let mag = (x * x + y * y).sqrt();
@@ -346,6 +321,7 @@ fn apply_normalize(value: InputValue) -> InputValue {
                 InputValue::Vector3(Vector3::new(x / mag, y / mag, z / mag))
             }
         }
+        _ => value,
     }
 }
 

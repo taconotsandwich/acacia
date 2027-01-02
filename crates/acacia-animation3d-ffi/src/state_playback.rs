@@ -3,6 +3,7 @@ use acacia_animation_core::engine::{
     check_play_state, check_seek_state,
 };
 use acacia_animation_core::{AnimationFade, FollowOnOptions, StateTarget};
+use acacia_animation_ffi::refusal::refuse;
 use acacia_animation3d::engine;
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::Entity;
@@ -53,11 +54,11 @@ pub extern "C" fn acacia_animator3d_play_state(
             return invalid_argument("unknown sync mode");
         };
         let target = StateTarget { channel, state };
-        let fade = AnimationFade { seconds: fade, curve };
+        let fade = AnimationFade::new(fade, curve);
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match check_play_state(fade, restart, sync, owner) {
             Ok(options) => options,
-            Err(error) => return invalid_argument(&error.to_string()),
+            Err(error) => return refuse(&error),
         };
 
         if is_deferred() {

@@ -30,6 +30,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 | `animator2d_access` | The reads and checked writes every `Animator2D` export goes through, and the overlay of the animator a script sees |
 | `skeleton_renderer` | `SkeletonRenderer` color, dark tint, fill, sort layer/order, visibility, premultiplied alpha, `TextureRef` override, per-slot tints, and separator slots |
 | `components2d` | `SkeletonShadowCaster`, `SocketAttachment2D`, `TransformAnimationTarget2D`, `SkeletonCollider`, and `RagdollMapping2D` reads and checked writes |
+| `refusal` | Records an `Animator2DError`, `SpritePlayError` or `RuntimeSkin2DError` as the typed refusal C# throws |
 | `ffi_helpers` | Shared UTF-8, bool-byte, and asset-UUID boundary codecs |
 | `commands` | `Animation2dCommand`, deferred owned playback, track, and ragdoll commands applied in `src/commands/apply.rs` |
 | `registration` | `register`: command handler, 2D animation asset type registrations, component probe (36, 90..=96), and export retention |

@@ -1,8 +1,8 @@
 //! Main-thread replay of typed [`EditorDomOp`] writes recorded on the editor
 //! session thread.
 
+use acacia_core::Entity;
 use acacia_core::engine::EntityBits;
-use acacia_core::{Entity, Vector4};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -44,16 +44,17 @@ pub(super) fn wire_to_entity(bits: u64) -> Entity {
 }
 
 pub(super) fn to_draw_item(item: &EditorDrawItem) -> UIDrawItem {
-    UIDrawItem {
+    acacia_ui_api::value_codec::UIDrawItemPayload {
         kind: item.kind,
         fill_rule: item.fill_rule,
-        bounds: Vector4::from_array(item.bounds),
-        fill: acacia_core::engine::color(item.fill[0], item.fill[1], item.fill[2], item.fill[3]),
-        stroke: acacia_core::engine::color(item.stroke[0], item.stroke[1], item.stroke[2], item.stroke[3]),
+        bounds: item.bounds,
+        fill: item.fill,
+        stroke: item.stroke,
         stroke_width: item.stroke_width,
         font_size: item.font_size,
         data: item.data.clone(),
     }
+    .into()
 }
 
 pub(super) fn to_text_range(range: &UITextRange) -> (Range<usize>, &str) {

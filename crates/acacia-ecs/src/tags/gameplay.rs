@@ -9,6 +9,7 @@ use crate::{ActivityPolicy, QueryPolicy, Resource, World};
 
 /// Error returned by gameplay tag registration, lookup, and assignment.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum TagError {
     #[error("invalid tag '{0}': use nonempty dot-separated letters, digits, '_' or '-'")]
     InvalidName(String),
@@ -206,12 +207,14 @@ impl Tags {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TagMatch {
     Exact,
     Descendants,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TagQueryMode {
     Any,
     All,

@@ -218,7 +218,8 @@ fn parse_parameter(kind: AudioEffectKind, text: &str) -> Result<AudioEffectParam
 
 fn effect_kind(text: &str) -> Result<AudioEffectKind, String> {
     AudioEffectKind::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .find(|kind| acacia_audio_effects::engine::effect_name(*kind) == text)
         .ok_or_else(|| {
             let names: Vec<&str> = AudioEffectKind::ALL

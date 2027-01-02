@@ -18,10 +18,9 @@ canvas { display: block; width: 100px; height: 40px; }
 /// 3000px capitals: at the atlas's largest size two fit side by side and no
 /// third beside or below them.
 fn large_text(text: &str) -> Vec<UIDrawItem> {
-    vec![UIDrawItem {
-        font_size: 3000.0,
-        ..item(UIDrawKind::Text, [0.0; 4], WHITE, text)
-    }]
+    let mut large = item(UIDrawKind::Text, [0.0; 4], WHITE, text);
+    large.font_size = 3000.0;
+    vec![large]
 }
 
 /// The atlas texels a glyph quad samples.

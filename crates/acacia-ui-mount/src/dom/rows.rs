@@ -2,9 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_ui_api::{
-    UICollectionField, UICollectionFieldId, UICollectionId, UICollectionKey, UICollectionRecord, UIValue,
-};
+use acacia_ui_api::{UICollectionField, UICollectionId, UICollectionKey, UICollectionRecord, UIValue};
 
 use super::Document;
 
@@ -51,18 +49,14 @@ impl UICollectionRow {
     }
 
     fn to_record(&self) -> UICollectionRecord {
-        UICollectionRecord {
-            key: UICollectionKey::Text(self.key.clone()),
-            parent: self.parent.as_ref().map(|p| UICollectionKey::Text(p.clone())),
-            fields: self
-                .fields
-                .iter()
-                .map(|(name, value)| UICollectionField {
-                    field: UICollectionFieldId::from_name(name),
-                    value: value.clone(),
-                })
-                .collect(),
-        }
+        let fields = self
+            .fields
+            .iter()
+            .map(|(name, value)| UICollectionField::new(name, value.clone()))
+            .collect();
+        let mut record = UICollectionRecord::new(UICollectionKey::Text(self.key.clone()), fields);
+        record.parent = self.parent.as_ref().map(|p| UICollectionKey::Text(p.clone()));
+        record
     }
 }
 

@@ -14,6 +14,7 @@ const PUBLISHED_PREFIX: &str = "acacia:published ";
 /// A key is text here: a script reads this error, and [`LaunchKey`] is the
 /// host's.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum LaunchValueError {
     #[error(
         "launch key {key:?} is not valid: a key is two or more segments joined by `.`, each one or more ASCII \

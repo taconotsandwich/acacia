@@ -21,6 +21,7 @@ use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum WindowMode {
     Windowed,
     Borderless,
@@ -76,11 +77,11 @@ pub enum WebRenderScaleMode {
 pub enum PresentMode {
     /// Each frame shows as soon as it is ready, without waiting for the
     /// display's refresh: frames can tear, and the frame rate is not capped.
-    Off = 0,
+    Off = 1,
     /// Each frame waits for the display's next refresh: frames never tear,
     /// and the frame rate follows the refresh rate.
     #[default]
-    On = 1,
+    On = 0,
     /// Frames wait for the refresh as with `On`, but one that misses its
     /// refresh shows at once, so a late frame tears rather than waits.
     Adaptive = 2,
@@ -96,8 +97,8 @@ impl PresentMode {
 
     pub(crate) const fn from_u8(value: u8) -> Option<Self> {
         match value {
-            0 => Some(Self::Off),
-            1 => Some(Self::On),
+            0 => Some(Self::On),
+            1 => Some(Self::Off),
             2 => Some(Self::Adaptive),
             3 => Some(Self::Mailbox),
             _ => None,
@@ -110,6 +111,7 @@ impl PresentMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum FrameUpdateMode {
     Continuous = 0,
     OnDemand = 1,
@@ -130,6 +132,7 @@ impl FrameUpdateMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum FrameRenderMode {
     Continuous = 0,
     OnDemand = 1,

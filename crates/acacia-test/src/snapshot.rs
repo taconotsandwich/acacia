@@ -9,9 +9,24 @@ pub enum SnapshotToleranceError {
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SnapshotTolerance {
     pub absolute: f64,
     pub relative: f64,
+}
+
+impl SnapshotTolerance {
+    /// Replaces [`Self::absolute`].
+    pub fn with_absolute(mut self, absolute: f64) -> Self {
+        self.absolute = absolute;
+        self
+    }
+
+    /// Replaces [`Self::relative`].
+    pub fn with_relative(mut self, relative: f64) -> Self {
+        self.relative = relative;
+        self
+    }
 }
 
 impl SnapshotTolerance {

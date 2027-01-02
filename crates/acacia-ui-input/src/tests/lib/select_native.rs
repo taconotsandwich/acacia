@@ -243,11 +243,10 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     with_canvas_mut(&mut world, entity, |world, state| {
         for event_type in ["input", "change"] {
-            let options = UIListenerOptions {
-                capture: false,
-                passive: true,
-                once: false,
-            };
+            let options = UIListenerOptions::default()
+                .with_capture(false)
+                .with_passive(true)
+                .with_once(false);
             let observe = Arc::new(Observe(seen.clone()));
             state
                 .add_event_listener(world, select, event_type, options, observe)

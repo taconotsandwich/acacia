@@ -116,6 +116,7 @@ field_conversion!(bool => Bool, i32 => Int, u32 => UInt, f32 => Float, Vector2 =
 
 /// How a setting moves from the running value toward an override's value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum SettingBlend {
     /// Interpolate by the override's blend factor.
     Lerp,

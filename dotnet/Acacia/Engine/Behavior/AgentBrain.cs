@@ -138,12 +138,12 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     public BehaviorClock Clock => _clock;
 
     /// <summary>Gets how many steps of an automatic clock make one evaluation.</summary>
-    public uint TickInterval => _tickInterval;
+    public int TickInterval => (int)_tickInterval;
 
     /// <summary>
     /// Gets this instance's stable offset within <see cref="TickInterval"/>, or zero before initialization.
     /// </summary>
-    public uint TickPhase => _runner?.TickPhase ?? 0;
+    public int TickPhase => (int)(_runner?.TickPhase ?? 0);
 
     /// <summary>Gets what happens to the time that passes while this brain is paused.</summary>
     public PausePolicy PausePolicy => _pausePolicy;
@@ -151,10 +151,10 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// <summary>
     /// Gets how many ticks were refused because another source owns the clock or the step already advanced.
     /// </summary>
-    public uint RejectedTicks => _runner?.RejectedTicks ?? 0;
+    public int RejectedTicks => (int)(_runner?.RejectedTicks ?? 0);
 
     /// <summary>Gets how many accepted outcomes were dropped because their activation ended before delivery.</summary>
-    public uint DroppedFeedback => _runner?.DroppedFeedback ?? 0;
+    public int DroppedFeedback => (int)(_runner?.DroppedFeedback ?? 0);
 
     /// <summary>
     /// Gets a value indicating whether the leaf currently being ticked became active this tick. Only
@@ -209,13 +209,14 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// How many steps make one evaluation. A manual clock always evaluates, so it must be 1.
     /// </param>
     /// <param name="pausePolicy">What happens to the time that passes while paused.</param>
-    public void ConfigureClock(BehaviorClock clock, uint tickInterval = 1, PausePolicy pausePolicy = PausePolicy.Freeze)
+    public void ConfigureClock(BehaviorClock clock, int tickInterval = 1, PausePolicy pausePolicy = PausePolicy.Freeze)
     {
-        BehaviorGuards.RequireClock(clock, tickInterval, pausePolicy);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tickInterval);
+        BehaviorGuards.RequireClock(clock, (uint)tickInterval, pausePolicy);
         _clock = clock;
-        _tickInterval = tickInterval;
+        _tickInterval = (uint)tickInterval;
         _pausePolicy = pausePolicy;
-        _runner?.ConfigureClock(clock, tickInterval, pausePolicy);
+        _runner?.ConfigureClock(clock, (uint)tickInterval, pausePolicy);
     }
 
     /// <summary>
@@ -387,7 +388,8 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
 
         if (asset.Descriptor is null)
         {
-            throw new InvalidOperationException(
+            throw new AgentBrainException(
+                AgentBrainError.GraphUnavailable,
                 $"AgentBrain.SetGraph rejected graph '{graph}': the asset has no descriptor."
             );
         }
@@ -422,13 +424,17 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
 
         if (_graph.IsEmpty)
         {
-            throw new InvalidOperationException($"AgentBrain '{GetType().Name}' has no behavior graph assigned.");
+            throw new AgentBrainException(
+                AgentBrainError.NoGraph,
+                $"AgentBrain '{GetType().Name}' has no behavior graph assigned."
+            );
         }
 
         var asset = LoadAsset(_graph);
         if (asset.Descriptor is null)
         {
-            throw new InvalidOperationException(
+            throw new AgentBrainException(
+                AgentBrainError.GraphUnavailable,
                 $"AgentBrain '{GetType().Name}' graph asset '{_graph}' has no descriptor."
             );
         }
@@ -455,7 +461,11 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     }
 
     private BehaviorRunner RequireRunner() =>
-        _runner ?? throw new InvalidOperationException($"AgentBrain '{GetType().Name}' has no active behavior graph.");
+        _runner
+        ?? throw new AgentBrainException(
+            AgentBrainError.NoGraph,
+            $"AgentBrain '{GetType().Name}' has no active behavior graph."
+        );
 
     private void ApplyPendingSwap()
     {
@@ -570,7 +580,8 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
             && !string.Equals(targetBrain, GetType().FullName, StringComparison.Ordinal)
         )
         {
-            throw new InvalidOperationException(
+            throw new AgentBrainException(
+                AgentBrainError.Contract,
                 $"Behavior graph authored for '{targetBrain}' cannot be assigned to brain '{GetType().FullName}'."
             );
         }
@@ -580,13 +591,16 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     {
         if (graph.IsEmpty)
         {
-            throw new InvalidOperationException("No behavior graph is assigned.");
+            throw new AgentBrainException(AgentBrainError.NoGraph, "No behavior graph is assigned.");
         }
 
         using var handle = Assets.Load(graph);
         if (!handle.IsLoaded)
         {
-            throw new InvalidOperationException(handle.Error ?? $"Behavior graph asset '{graph}' could not be loaded.");
+            throw new AgentBrainException(
+                AgentBrainError.GraphUnavailable,
+                handle.Error ?? $"Behavior graph asset '{graph}' could not be loaded."
+            );
         }
 
         return handle.Asset;

@@ -22,14 +22,14 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
     public readonly uint ComponentType;
 
     /// <summary>Byte offset of the target field inside the component struct.</summary>
-    public readonly uint ByteOffset;
+    public readonly int ByteOffset;
     internal string? FieldPath { get; }
     private readonly bool _valid;
 
     internal TweenBinding(uint componentType, uint byteOffset)
     {
         ComponentType = componentType;
-        ByteOffset = byteOffset;
+        ByteOffset = (int)byteOffset;
         FieldPath = null;
         _valid = true;
     }
@@ -136,14 +136,14 @@ public readonly struct TweenBinding<T> : IEquatable<TweenBinding<T>>
     where T : unmanaged
 {
     public uint ComponentType { get; }
-    public uint ByteOffset { get; }
+    public int ByteOffset { get; }
     public string FieldPath { get; }
 
     private TweenBinding(uint component, string path, uint offset)
     {
         ComponentType = component;
         FieldPath = path;
-        ByteOffset = offset;
+        ByteOffset = (int)offset;
     }
 
     public static unsafe TweenBinding<T> Resolve(uint componentType, string fieldPath)
@@ -186,9 +186,10 @@ public readonly struct TweenBinding<T> : IEquatable<TweenBinding<T>>
         return new(componentType, fieldPath, offset);
     }
 
-    public static unsafe TweenBinding<T> Register(uint componentType, string fieldPath, uint byteOffset)
+    public static unsafe TweenBinding<T> Register(uint componentType, string fieldPath, int byteOffset)
     {
         ValidateName(componentType, fieldPath);
+        ArgumentOutOfRangeException.ThrowIfNegative(byteOffset);
         byte[] name = Encoding.UTF8.GetBytes(fieldPath);
         fixed (byte* bytes = name)
             TweenLease.Check(
@@ -197,7 +198,7 @@ public readonly struct TweenBinding<T> : IEquatable<TweenBinding<T>>
                     (IntPtr)bytes,
                     (uint)name.Length,
                     (byte)TweenTypedValue<T>.Shape,
-                    byteOffset
+                    (uint)byteOffset
                 )
             );
         return Resolve(componentType, fieldPath);

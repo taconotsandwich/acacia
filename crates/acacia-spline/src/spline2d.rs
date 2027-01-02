@@ -22,6 +22,7 @@ pub struct Spline2D {
 
 /// The nearest place on a [`Spline2D`] to a position.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct SplineNearest2D {
     /// Where it is along the spline, as a fraction.
     pub fraction: f32,

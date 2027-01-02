@@ -1,5 +1,6 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum TweenError {
     #[error("tween time must be finite and nonnegative")]
     InvalidTime,

@@ -101,7 +101,7 @@ pub use domain_ffi::{
 
 pub use error_buffer::report;
 #[cfg(feature = "managed")]
-pub use error_buffer::{acacia_error_clear, acacia_error_get_last};
+pub use error_buffer::{acacia_error_clear, acacia_error_get_last, acacia_error_take_refusal};
 #[cfg(feature = "managed")]
 pub use ffi::events::acacia_events_drain;
 #[cfg(feature = "managed")]

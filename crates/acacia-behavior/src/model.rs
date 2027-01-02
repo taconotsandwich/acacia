@@ -1,5 +1,6 @@
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum LayerStatus {
     #[default]
     Running = 0,
@@ -9,6 +10,7 @@ pub enum LayerStatus {
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum ParallelPolicy {
     #[default]
     RequireOne = 0,
@@ -17,6 +19,7 @@ pub enum ParallelPolicy {
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AbortPolicy {
     #[default]
     None = 0,
@@ -27,6 +30,7 @@ pub enum AbortPolicy {
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum RootCompletion {
     #[default]
     Repeat = 0,
@@ -35,6 +39,7 @@ pub enum RootCompletion {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum ExitCause {
     Completed = 0,
     Preempted = 1,
@@ -47,6 +52,7 @@ pub enum ExitCause {
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum ExecutionPhase {
     #[default]
     Active = 0,
@@ -57,6 +63,7 @@ pub enum ExecutionPhase {
 /// Who advances an execution. Only the owner of the clock can tick it.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum BehaviorClock {
     #[default]
     Manual = 0,
@@ -67,6 +74,7 @@ pub enum BehaviorClock {
 /// What happens to the time that passes while an execution is paused.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum PausePolicy {
     #[default]
     Freeze = 0,
@@ -90,6 +98,7 @@ pub enum LeafKind {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum BtNodeKind {
     Sequence = 0,
     Selector = 1,

@@ -34,11 +34,16 @@ public static partial class Audio
         set
         {
             ArgumentNullException.ThrowIfNull(value);
+            AudioGuards.RequireParameter(
+                value.MaxReflections is >= 0 and <= ushort.MaxValue,
+                "max_reflections",
+                "must be in 0..=65535"
+            );
             AudioInterop.Check(
                 NativeMethods.acacia_audio_reflect_set_settings(
                     value.Enabled ? (byte)1 : (byte)0,
                     value.MaxOrder,
-                    value.MaxReflections,
+                    (ushort)value.MaxReflections,
                     value.MaxDistance,
                     value.LevelDb
                 ),

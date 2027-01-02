@@ -25,7 +25,7 @@ pub use acacia_scripting_core::types::{
     FfiZoneProjection2D, FfiZoneProjection3D, FfiZoneQuery2DInfo, FfiZoneQuery3DInfo, FfiZoneShape2D, FfiZoneShape3D,
     FfiZoneSnapshotInfo,
 };
-pub use acacia_scripting_core::{acacia_error_clear, acacia_error_get_last};
+pub use acacia_scripting_core::{acacia_error_clear, acacia_error_get_last, acacia_error_take_refusal};
 
 // --- Domain FFI re-exports ---
 pub use acacia_scripting_ffi::domain_commands;

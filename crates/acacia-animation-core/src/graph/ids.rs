@@ -15,9 +15,16 @@ pub struct AnimationSlotId(pub u32);
 /// A montage slot of a graph, as scripts name it: its authored id and the name
 /// montages play on.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct AnimationSlot {
     pub id: AnimationSlotId,
     pub name: String,
+}
+
+impl AnimationSlot {
+    pub fn new(id: AnimationSlotId, name: impl Into<String>) -> Self {
+        Self { id, name: name.into() }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +99,7 @@ pub struct AnimationSlotDescriptor {
 
 /// Why a script could not bind an animation graph to a node's animator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum GraphInstanceError {
     /// The node is dead or carries no animator.
     #[error("the node has no Animator3D")]

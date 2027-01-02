@@ -5,20 +5,16 @@ use acacia_tween::{TweenClip, TweenRepeat, TweenSettings};
 fn nested_lane_widths_match_native_durations_without_flattening_time() {
     let child = TweenClip::delay(0.5)
         .unwrap()
-        .with(TweenSettings {
-            repeat: TweenRepeat::yoyo(3).unwrap(),
-            time_scale: 2.,
-            ..Default::default()
-        })
+        .with(
+            TweenSettings::default()
+                .with_repeat(TweenRepeat::yoyo(3).unwrap())
+                .with_time_scale(2.),
+        )
         .unwrap();
     let nested = TweenClip::sequence()
         .insert(0.5, child)
         .unwrap()
-        .with(TweenSettings {
-            delay: 1.,
-            time_scale: 3.,
-            ..Default::default()
-        })
+        .with(TweenSettings::default().with_delay(1.).with_time_scale(3.))
         .unwrap();
     let clip = TweenClip::sequence()
         .append(nested)
@@ -43,10 +39,7 @@ fn infinite_clips_have_a_finite_authoring_window_and_revision_changes() {
         .append(
             TweenClip::delay(1.)
                 .unwrap()
-                .with(TweenSettings {
-                    time_scale: 0.,
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_time_scale(0.))
                 .unwrap(),
         )
         .unwrap();

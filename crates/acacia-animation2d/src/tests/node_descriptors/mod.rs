@@ -83,7 +83,7 @@ fn descriptor_round_trips() {
     let anim_id = AssetId::new();
     let e = world.spawn();
     let mut p = SpriteAnimator::new(Handle::<SpriteAnimationClip>::new(anim_id));
-    p.set_speed(2.0);
+    p.set_speed(2.0).unwrap();
     world.add_component(e, p);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();

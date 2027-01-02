@@ -5,7 +5,7 @@ use crate::AudioBackend;
 
 #[test]
 fn fallback_policy_round_trips_through_runtime_and_project_settings() {
-    for backend in AudioBackend::ALL {
+    for &backend in AudioBackend::ALL {
         let config = AudioMixerSettings {
             output_backend: Some(AudioBackend::Phase),
             output_fallback_backend: Some(backend),

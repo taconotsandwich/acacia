@@ -263,14 +263,7 @@ mod ragdoll {
         let entered = harness.script::<RagdollEnterer, _>(node, |enterer, _| enterer.entered);
         assert_eq!(
             entered,
-            Some((
-                Ok(()),
-                Some(RagdollState {
-                    phase: RagdollPhase::Entering,
-                    weight: 0.0,
-                    owns_root_motion: false,
-                })
-            ))
+            Some((Ok(()), Some(RagdollState::new(RagdollPhase::Entering, 0.0, false))))
         );
     }
 

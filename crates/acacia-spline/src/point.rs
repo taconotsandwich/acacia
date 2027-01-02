@@ -8,6 +8,7 @@ use crate::path::{Knot, Vector};
 /// How a spline point's tangents shape the segments on either side of it.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum SplineTangentMode {
     /// The point ignores its tangents. A segment between two linear points is a straight
     /// line, traced at an even pace; next to a curved point the handle sits on the point.
@@ -41,6 +42,7 @@ impl SplineTangentMode {
 /// the previous point, `out_tangent` toward the next. Only [`SplineTangentMode::Continuous`]
 /// and [`SplineTangentMode::Broken`] points read them.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SplinePoint2D {
     pub position: Vector2,
     pub in_tangent: Vector2,
@@ -48,17 +50,101 @@ pub struct SplinePoint2D {
     pub mode: SplineTangentMode,
 }
 
+impl SplinePoint2D {
+    pub const fn new(position: Vector2, in_tangent: Vector2, out_tangent: Vector2, mode: SplineTangentMode) -> Self {
+        Self {
+            position,
+            in_tangent,
+            out_tangent,
+            mode,
+        }
+    }
+
+    /// Replaces [`Self::position`].
+    pub fn with_position(mut self, position: Vector2) -> Self {
+        self.position = position;
+        self
+    }
+
+    /// Replaces [`Self::in_tangent`].
+    pub fn with_in_tangent(mut self, in_tangent: Vector2) -> Self {
+        self.in_tangent = in_tangent;
+        self
+    }
+
+    /// Replaces [`Self::out_tangent`].
+    pub fn with_out_tangent(mut self, out_tangent: Vector2) -> Self {
+        self.out_tangent = out_tangent;
+        self
+    }
+
+    /// Replaces [`Self::mode`].
+    pub fn with_mode(mut self, mode: SplineTangentMode) -> Self {
+        self.mode = mode;
+        self
+    }
+}
+
 /// One point of a [`Spline3D`](crate::Spline3D), in the spline's space.
 ///
 /// The tangents work as on [`SplinePoint2D`]. `roll` turns the spline's up direction about
 /// its tangent at this point, in radians; between two points it blends linearly.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SplinePoint3D {
     pub position: Vector3,
     pub in_tangent: Vector3,
     pub out_tangent: Vector3,
     pub mode: SplineTangentMode,
     pub roll: f32,
+}
+
+impl SplinePoint3D {
+    pub const fn new(
+        position: Vector3,
+        in_tangent: Vector3,
+        out_tangent: Vector3,
+        mode: SplineTangentMode,
+        roll: f32,
+    ) -> Self {
+        Self {
+            position,
+            in_tangent,
+            out_tangent,
+            mode,
+            roll,
+        }
+    }
+
+    /// Replaces [`Self::position`].
+    pub fn with_position(mut self, position: Vector3) -> Self {
+        self.position = position;
+        self
+    }
+
+    /// Replaces [`Self::in_tangent`].
+    pub fn with_in_tangent(mut self, in_tangent: Vector3) -> Self {
+        self.in_tangent = in_tangent;
+        self
+    }
+
+    /// Replaces [`Self::out_tangent`].
+    pub fn with_out_tangent(mut self, out_tangent: Vector3) -> Self {
+        self.out_tangent = out_tangent;
+        self
+    }
+
+    /// Replaces [`Self::mode`].
+    pub fn with_mode(mut self, mode: SplineTangentMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// Replaces [`Self::roll`].
+    pub fn with_roll(mut self, roll: f32) -> Self {
+        self.roll = roll;
+        self
+    }
 }
 
 impl Knot for SplinePoint2D {

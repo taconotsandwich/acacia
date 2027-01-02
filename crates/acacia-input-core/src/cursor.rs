@@ -7,6 +7,7 @@ use acacia_ecs::Resource;
 /// Cursor rendering mode.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CursorMode {
     /// Use hardware cursor (OS composites at monitor refresh rate).
     #[default]

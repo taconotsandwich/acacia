@@ -19,18 +19,15 @@ fn other_entity() -> Entity {
 }
 
 fn facts(x: f32, y: f32) -> UIPointerFacts {
-    UIPointerFacts {
-        pointer: UIPointerId::new(1),
-        pointer_type: UIPointerType::Mouse,
-        button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::NONE,
-        window_x: x,
-        window_y: y,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: 0.0,
-        click_count: 1,
-    }
+    UIPointerFacts::new(UIPointerId::new(1), UIPointerType::Mouse)
+        .with_button(UIPointerButton::Primary)
+        .with_buttons(UIPointerButtons::NONE)
+        .with_window_x(x)
+        .with_window_y(y)
+        .with_delta_x(0.0)
+        .with_delta_y(0.0)
+        .with_pressure(0.0)
+        .with_click_count(1)
 }
 
 fn push_click(stream: &mut EngineEventQueue, canvas: Entity, node: Entity) -> bool {
@@ -377,11 +374,10 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules_via_code_list
                 world,
                 node,
                 event_type,
-                UIListenerOptions {
-                    capture,
-                    passive: true,
-                    once: false,
-                },
+                UIListenerOptions::default()
+                    .with_capture(capture)
+                    .with_passive(true)
+                    .with_once(false),
                 recorder.build(),
             )
             .unwrap();
@@ -510,11 +506,10 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
                 &mut world,
                 form,
                 event_type,
-                UIListenerOptions {
-                    capture: false,
-                    passive: true,
-                    once: false,
-                },
+                UIListenerOptions::default()
+                    .with_capture(false)
+                    .with_passive(true)
+                    .with_once(false),
                 Arc::new(FormListener(heard)),
             )
             .unwrap();
@@ -587,11 +582,10 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
         ("child", "submit", false),
         ("aside", "reset", false),
     ] {
-        let options = UIListenerOptions {
-            capture,
-            passive: false,
-            once: false,
-        };
+        let options = UIListenerOptions::default()
+            .with_capture(capture)
+            .with_passive(false)
+            .with_once(false);
         let handle = state.element_handle(&world, element).unwrap();
         state
             .add_event_listener(

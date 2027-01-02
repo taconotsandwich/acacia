@@ -8,7 +8,7 @@ fn phase_to_ffi(phase: GesturePhase) -> FfiGesturePhase {
         GesturePhase::Started => FfiGesturePhase::STARTED,
         GesturePhase::Updated => FfiGesturePhase::UPDATED,
         GesturePhase::Ended => FfiGesturePhase::ENDED,
-        GesturePhase::Canceled => FfiGesturePhase::CANCELED,
+        _ => FfiGesturePhase::CANCELED,
     }
 }
 

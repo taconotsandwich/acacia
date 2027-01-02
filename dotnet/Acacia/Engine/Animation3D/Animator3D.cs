@@ -382,6 +382,6 @@ public sealed partial class Animator3D : Component3D
     private static void ThrowIfFailed(StatusCode status, string message)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+            throw AnimationRefusals.Failure(status, message);
     }
 }

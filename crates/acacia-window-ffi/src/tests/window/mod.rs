@@ -415,11 +415,9 @@ fn targeted_window_setters_update_target_state_and_queue_targeted_commands() {
     let mut world = setup_world();
     let primary = world.resource::<WindowState>().clone();
     world.insert_resource(Windows::from_primary(primary));
-    let descriptor = WindowDescriptor {
-        title: "Tool".to_string(),
-        size: acacia_window::WindowSize::new(640, 480),
-        ..WindowDescriptor::default()
-    };
+    let descriptor = WindowDescriptor::default()
+        .with_title("Tool")
+        .with_size(acacia_window::WindowSize::new(640, 480));
     let id = world.resource_mut::<Windows>().create(&descriptor);
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_window_set_size_by_id(id.value(), 320, 200), StatusCode::Ok);

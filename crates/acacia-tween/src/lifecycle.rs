@@ -6,6 +6,7 @@ use acacia_events::{EngineEventQueue, EventBlock, EventId, EventPhase};
 /// The reason a playback relinquished its target and callback ownership.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum TweenOutcome {
     Completed,
     Killed,

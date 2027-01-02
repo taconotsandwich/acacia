@@ -199,7 +199,7 @@ fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
             },
             send: Some(RecordedAudioSendPayload {
                 bus: AudioBusId::from_raw(29),
-                layers: ZoneLayerMask::ALL.value(),
+                layers: ZoneLayerMask::ALL,
                 listener_mask: 0xFF,
                 weight: 1.0,
                 blend_distance: 0.0,

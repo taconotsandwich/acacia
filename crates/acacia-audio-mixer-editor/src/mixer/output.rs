@@ -137,7 +137,8 @@ fn parse_backend(text: &str) -> Result<Option<AudioBackend>, OutputHostError> {
         return Ok(None);
     }
     AudioBackend::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .find(|backend| acacia_audio_mixer::engine::backend_id(*backend) == text)
         .map(Some)
         .ok_or_else(|| OutputHostError::UnknownBackend { value: text.to_owned() })

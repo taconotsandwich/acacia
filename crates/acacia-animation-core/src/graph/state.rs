@@ -19,10 +19,21 @@ pub struct StateTarget {
 /// authored id, the state's index in authoring order and its name. The name
 /// only reads back for people; the channel and index pick the state.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct AnimationState {
     pub channel: AnimationNodeId,
     pub index: u16,
     pub name: String,
+}
+
+impl AnimationState {
+    pub fn new(channel: AnimationNodeId, index: u16, name: impl Into<String>) -> Self {
+        Self {
+            channel,
+            index,
+            name: name.into(),
+        }
+    }
 }
 
 impl AnimationState {
@@ -36,10 +47,29 @@ impl AnimationState {
 
 /// A blend into a played state. The default cuts.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[non_exhaustive]
 pub struct AnimationFade {
     /// Seconds of blend from the pose shown. Zero cuts.
     pub seconds: f32,
     pub curve: Ease,
+}
+
+impl AnimationFade {
+    pub const fn new(seconds: f32, curve: Ease) -> Self {
+        Self { seconds, curve }
+    }
+
+    /// Replaces [`Self::seconds`].
+    pub fn with_seconds(mut self, seconds: f32) -> Self {
+        self.seconds = seconds;
+        self
+    }
+
+    /// Replaces [`Self::curve`].
+    pub fn with_curve(mut self, curve: Ease) -> Self {
+        self.curve = curve;
+        self
+    }
 }
 
 /// Why an animator did not play a state or a montage.
@@ -50,7 +80,7 @@ pub enum AnimationPlayError {
     #[error("fade must be finite and not negative")]
     InvalidFade,
     /// The speed is not finite.
-    #[error("montage speed must be finite")]
+    #[error("playback speed must be finite")]
     InvalidSpeed,
     /// The montage asset is not loaded.
     #[error("montage asset is not loaded")]
@@ -60,6 +90,7 @@ pub enum AnimationPlayError {
 /// What a play does when its state already shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AnimationRestart {
     /// Enter it again from its start, fading from the pose it shows.
     #[default]
@@ -81,6 +112,7 @@ impl AnimationRestart {
 /// Where a played state's clips start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AnimationSync {
     #[default]
     None = 0,
@@ -102,6 +134,7 @@ impl AnimationSync {
 /// Which tag events a seek lets through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AnimationSeekEvents {
     /// None on this animator for the update the seek lands in. Tags are still
     /// tracked: a range the seek lands in reads active with no `Enter`, and

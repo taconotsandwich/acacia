@@ -67,10 +67,11 @@ public readonly struct Color : IEquatable<Color>
 
     /// <summary>
     /// Encode linear-light RGB back to sRGB. Channels are clamped to [0, 1] first so
-    /// out-of-range linear inputs and float rounding stay inside the range <see cref="Color"/> accepts.
+    /// out-of-range linear inputs and float rounding stay inside the range <see cref="Color"/> accepts;
+    /// NaN becomes 0.
     /// </summary>
     public static Color FromLinear(Vector4 linear) =>
-        new(EncodeChannel(linear.X), EncodeChannel(linear.Y), EncodeChannel(linear.Z), Math.Clamp(linear.W, 0f, 1f));
+        Clamped(EncodeChannel(linear.X), EncodeChannel(linear.Y), EncodeChannel(linear.Z), linear.W);
 
     /// <summary>
     /// Interpolates each channel from <paramref name="a"/> to <paramref name="b"/> by <paramref name="t"/>
@@ -79,7 +80,7 @@ public readonly struct Color : IEquatable<Color>
     public static Color Lerp(Color a, Color b, float t)
     {
         t = Math.Clamp(t, 0f, 1f);
-        return new(
+        return Clamped(
             LerpChannel(a.R, b.R, t),
             LerpChannel(a.G, b.G, t),
             LerpChannel(a.B, b.B, t),
@@ -108,7 +109,7 @@ public readonly struct Color : IEquatable<Color>
             _ => (chroma, 0f, rising),
         };
         float floor = value - chroma;
-        return new(r + floor, g + floor, b + floor);
+        return Clamped(r + floor, g + floor, b + floor, 1f);
     }
 
     /// <summary>
@@ -140,7 +141,12 @@ public readonly struct Color : IEquatable<Color>
     /// <summary>The byte color: each channel scaled to [0, 255] and rounded half away from zero.</summary>
     public Color32 ToColor32() => new(ToByte(R), ToByte(G), ToByte(B), ToByte(A));
 
-    private static float LerpChannel(float from, float to, float t) => Math.Clamp(from + (to - from) * t, 0f, 1f);
+    private static float LerpChannel(float from, float to, float t) => from + (to - from) * t;
+
+    private static Color Clamped(float r, float g, float b, float a) =>
+        new(ClampChannel(r), ClampChannel(g), ClampChannel(b), ClampChannel(a));
+
+    private static float ClampChannel(float channel) => channel > 0f ? MathF.Min(channel, 1f) : 0f;
 
     private static byte ToByte(float channel) =>
         (byte)MathF.Round(Math.Clamp(channel, 0f, 1f) * 255f, MidpointRounding.AwayFromZero);

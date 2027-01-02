@@ -208,11 +208,10 @@ fn listen_for_clicks(world: &mut World, canvas: Entity, element: Entity, heard: 
                 world,
                 element,
                 "click",
-                UIListenerOptions {
-                    capture: false,
-                    passive: true,
-                    once: false,
-                },
+                UIListenerOptions::default()
+                    .with_capture(false)
+                    .with_passive(true)
+                    .with_once(false),
                 Arc::new(heard.clone()),
             )
             .expect("the element takes the listener")
@@ -225,18 +224,15 @@ fn click(world: &World, canvas: Entity, element: Entity) {
     let state = store.get(canvas).expect("the canvas is mounted");
     let node = state.resolve(world, element).expect("the element is live");
     let mut queue = world.resources().borrow_mut::<EngineEventQueue>().unwrap();
-    let pointer = UIPointerFacts {
-        pointer: UIPointerId::new(1),
-        pointer_type: UIPointerType::Mouse,
-        button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::NONE,
-        window_x: 0.0,
-        window_y: 0.0,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: 0.0,
-        click_count: 1,
-    };
+    let pointer = UIPointerFacts::new(UIPointerId::new(1), UIPointerType::Mouse)
+        .with_button(UIPointerButton::Primary)
+        .with_buttons(UIPointerButtons::NONE)
+        .with_window_x(0.0)
+        .with_window_y(0.0)
+        .with_delta_x(0.0)
+        .with_delta_y(0.0)
+        .with_pressure(0.0)
+        .with_click_count(1);
     assert!(UIActionSink::new(&mut queue).push_node(
         world,
         state,

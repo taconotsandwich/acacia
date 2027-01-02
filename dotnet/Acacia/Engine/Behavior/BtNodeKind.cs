@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Identifies the kind of a behavior-tree node in a descriptor.</summary>
-public enum BtNodeKind
+public enum BtNodeKind : byte
 {
     /// <summary>Runs children left-to-right, failing fast (composite).</summary>
     Sequence,

@@ -38,14 +38,11 @@ fn remaining_costs() {
                 let (mut world, _) = world();
                 for index in 0..count {
                     let entity = entity(&mut world);
-                    let settings = TweenSettings {
-                        clock: if index % 2 == 0 {
-                            TweenClock::Manual
-                        } else {
-                            TweenClock::GAME
-                        },
-                        ..Default::default()
-                    };
+                    let settings = TweenSettings::default().with_clock(if index % 2 == 0 {
+                        TweenClock::Manual
+                    } else {
+                        TweenClock::GAME
+                    });
                     acacia_tween::engine::handle_pause(
                         &acacia_tween::engine::clip_play(&movement(entity, settings), &mut world).unwrap(),
                         &mut world,

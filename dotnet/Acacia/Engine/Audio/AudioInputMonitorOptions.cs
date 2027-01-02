@@ -4,7 +4,7 @@ namespace Acacia.Engine.Audio;
 public readonly record struct AudioInputMonitorOptions
 {
     private readonly float? _volume;
-    private readonly uint? _latencyMs;
+    private readonly int? _latencyMs;
     private readonly bool _fixedRatio;
     private readonly AudioInputDriftOptions _drift;
 
@@ -23,10 +23,10 @@ public readonly record struct AudioInputMonitorOptions
     /// <summary>
     /// Microphone audio queued before the voice starts; the voice plays that far behind the microphone.
     /// </summary>
-    public uint LatencyMs
+    public int LatencyMs
     {
         get => _latencyMs ?? 20;
-        init => _latencyMs = Unset.Store<uint>(value, 20);
+        init => _latencyMs = Unset.Store<int>(value, 20);
     }
 
     /// <summary>

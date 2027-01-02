@@ -12,10 +12,31 @@ ui_enum! {
 
 /// Phase and lifetime of a DOM event listener.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct UIListenerOptions {
     pub capture: bool,
     pub passive: bool,
     pub once: bool,
+}
+
+impl UIListenerOptions {
+    /// Replaces [`Self::capture`].
+    pub fn with_capture(mut self, capture: bool) -> Self {
+        self.capture = capture;
+        self
+    }
+
+    /// Replaces [`Self::passive`].
+    pub fn with_passive(mut self, passive: bool) -> Self {
+        self.passive = passive;
+        self
+    }
+
+    /// Replaces [`Self::once`].
+    pub fn with_once(mut self, once: bool) -> Self {
+        self.once = once;
+        self
+    }
 }
 
 #[cfg(feature = "ecs")]

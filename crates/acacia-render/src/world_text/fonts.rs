@@ -69,7 +69,7 @@ pub fn font_asset_sync_system(world: &mut World) {
                 AssetState::Loading | AssetState::NotLoaded => {
                     pending = true;
                 }
-                AssetState::Failed | AssetState::Missing => {}
+                _ => {}
             }
         }
         (loaded_fonts, pending)

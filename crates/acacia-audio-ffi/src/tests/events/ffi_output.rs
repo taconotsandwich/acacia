@@ -88,7 +88,7 @@ fn fallback_policy_crosses_the_c_abi_without_replacing_the_renderer() {
     let mix = AudioState::of(&app.world.resource::<Audio>()).mix_format();
     let fallback = || acacia_audio_get_output_fallback_backend();
     assert_eq!(bound(&mut app.world, fallback), 255);
-    for backend in acacia_audio_mixer::backend::AudioBackend::ALL {
+    for &backend in acacia_audio_mixer::backend::AudioBackend::ALL {
         bound(&mut app.world, || {
             assert_eq!(acacia_audio_set_output_fallback_backend(backend as u8), StatusCode::Ok);
             assert_eq!(acacia_audio_get_output_fallback_backend(), backend as i32);

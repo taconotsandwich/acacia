@@ -94,16 +94,30 @@ impl Event for ApplicationQuitEvent {}
 
 /// ECS event emitted when the application transitions between focused and unfocused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ApplicationFocusEvent {
     pub focused: bool,
+}
+
+impl ApplicationFocusEvent {
+    pub const fn new(focused: bool) -> Self {
+        Self { focused }
+    }
 }
 
 impl Event for ApplicationFocusEvent {}
 
 /// ECS event emitted when the platform suspends or resumes the application.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ApplicationSuspendEvent {
     pub suspended: bool,
+}
+
+impl ApplicationSuspendEvent {
+    pub const fn new(suspended: bool) -> Self {
+        Self { suspended }
+    }
 }
 
 impl Event for ApplicationSuspendEvent {}

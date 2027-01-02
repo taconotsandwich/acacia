@@ -10,7 +10,7 @@ public readonly record struct AudioFileRecordingStatus(
     ulong MaxFrames,
     ulong DroppedFrames,
     ulong QueueDroppedFrames,
-    ulong Discontinuities,
+    long Discontinuities,
     bool Finished,
     bool LimitReached,
     string? Error
@@ -22,7 +22,7 @@ public readonly record struct AudioFileRecordingStatus(
             value.MaxFrames,
             value.DroppedFrames,
             value.QueueDroppedFrames,
-            value.Discontinuities,
+            (long)value.Discontinuities,
             value.Finished != 0,
             value.LimitReached != 0,
             error

@@ -410,7 +410,7 @@ public static partial class SaveSystem
                 dataVersion,
                 nativeMetadata.Keys,
                 nativeMetadata.Values,
-                nativeMetadata.Count,
+                (uint)nativeMetadata.Count,
                 (uint)(thumbnail?.Width ?? 0),
                 (uint)(thumbnail?.Height ?? 0),
                 (IntPtr)pixelsPtr,
@@ -545,7 +545,7 @@ public static partial class SaveSystem
                 dataVersion,
                 nativeMetadata.Keys,
                 nativeMetadata.Values,
-                nativeMetadata.Count,
+                (uint)nativeMetadata.Count,
                 (uint)(thumbnail?.Width ?? 0),
                 (uint)(thumbnail?.Height ?? 0),
                 (IntPtr)pixelsPtr,
@@ -650,7 +650,7 @@ public static partial class SaveSystem
                 return;
             }
 
-            Count = (uint)metadata.Count;
+            Count = (int)((uint)metadata.Count);
             Keys = Marshal.AllocCoTaskMem(IntPtr.Size * metadata.Count);
             Values = Marshal.AllocCoTaskMem(IntPtr.Size * metadata.Count);
 
@@ -670,7 +670,7 @@ public static partial class SaveSystem
 
         public IntPtr Keys { get; }
         public IntPtr Values { get; }
-        public uint Count { get; }
+        public int Count { get; }
 
         public void Dispose()
         {

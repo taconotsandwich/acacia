@@ -4,7 +4,6 @@
 //! it depends on alone. The macros come from `acacia-script-rs-derive`; the
 //! traits and types are defined by `acacia-script-host`.
 
-pub use acacia_app::script::Time;
 pub use acacia_script_host::behavior::{Behavior, BehaviorInput, BehaviorStep, InstantiateError, Wait};
 pub use acacia_script_host::callbacks::{
     Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
@@ -13,7 +12,7 @@ pub use acacia_script_host::callbacks::{
 pub use acacia_script_host::ctx::{
     Application, ApplicationError, AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, Assets, DataError, Debug,
     EventStream, Events, OpenUrlError, Options, OptionsType, ProjectSettings, ProjectSettingsType, ReparentMode,
-    ResourceSet, SaveMetadata, SaveSystem, ScriptCtx, SpawnError, SpawnOptions, SpawnPlacement, TeleportError, World,
+    ResourceSet, SaveSystem, ScriptCtx, SpawnError, SpawnOptions, SpawnPlacement, TeleportError, World,
 };
 pub use acacia_script_host::profiler::{Profiler, ProfilerScope};
 pub use acacia_script_host::reference::{NodeId, NodeIdParseError, NodePath, NodePathError};

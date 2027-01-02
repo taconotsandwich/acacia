@@ -314,9 +314,8 @@ fn test_animator_montage_play_stop() {
     let mut animator = Animator3D::new(AssetId::NIL, 0, &layout);
     let montage = make_montage();
 
-    let slot = |id, name: &str| acacia_animation_core::AnimationSlot {
-        id: acacia_animation_core::AnimationSlotId(id),
-        name: name.to_string(),
+    let slot = |id, name: &str| {
+        acacia_animation_core::AnimationSlot::new(acacia_animation_core::AnimationSlotId(id), name.to_string())
     };
     assert!(!animator.is_montage_active(&slot(1, "UpperBody")));
     assert!(!crate::engine::animator_is_montage_active(&animator, "UpperBody"));

@@ -3,6 +3,7 @@ use crate::{ActionId, ActionPhase, InputDeviceId, InputUser, InputValue};
 use acacia_ecs::system::param::EventWriter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum InputActionEvent {
     Started,
     Performed,
@@ -11,6 +12,7 @@ pub enum InputActionEvent {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ActionEvent {
     pub user: InputUser,
     pub action: ActionId,
@@ -41,7 +43,7 @@ pub(super) fn publish_action_events(input: &InputState, events: &mut EventWriter
                 ActionPhase::Started => InputActionEvent::Started,
                 ActionPhase::Performed => InputActionEvent::Performed,
                 ActionPhase::Canceled => InputActionEvent::Canceled,
-                ActionPhase::Waiting => continue,
+                _ => continue,
             };
             let source = sources
                 .next()

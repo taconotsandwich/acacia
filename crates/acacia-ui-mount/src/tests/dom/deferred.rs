@@ -116,13 +116,7 @@ fn a_queued_write_answers_what_is_certain_at_the_call() {
         Err(UICommandError::DuplicateKey)
     );
     assert_eq!(
-        doc.replace_collection(
-            rows,
-            &[UICollectionRecord {
-                parent: Some(UICollectionKey::Integer(9)),
-                ..record(1, "label")
-            }]
-        ),
+        doc.replace_collection(rows, &[record(1, "label").with_parent(UICollectionKey::Integer(9))]),
         Err(UICommandError::MissingKey)
     );
     assert_eq!(

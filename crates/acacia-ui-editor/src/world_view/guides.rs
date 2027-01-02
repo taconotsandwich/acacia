@@ -35,6 +35,7 @@ pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut d
                         painter.screen_rectangle([x, y, w, h], color);
                     }
                 }
+                _ => {}
             }
         });
 }
@@ -52,6 +53,6 @@ pub(super) fn screen_canvas_authoring_rect(
         acacia_ui_mount::RenderMode::ScreenSpaceCamera => canvas
             .target_camera()
             .and_then(|camera| context.projection.screen_camera_rect(camera.entity())),
-        acacia_ui_mount::RenderMode::WorldSpace => None,
+        _ => None,
     }
 }

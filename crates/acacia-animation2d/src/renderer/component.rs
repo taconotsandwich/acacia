@@ -29,9 +29,24 @@ pub enum SkeletonRendererError {
 /// Per-slot runtime light and optional dark tint multiplier applied on top of a
 /// [`crate::skeleton::SkeletonPose2D`] slot's animated colors.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct SlotTintOverride2D {
     pub color: Color,
     pub dark_color: Option<Color>,
+}
+
+impl SlotTintOverride2D {
+    /// Replaces [`Self::color`].
+    pub fn with_color(mut self, color: Color) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// Replaces [`Self::dark_color`].
+    pub fn with_dark_color(mut self, dark_color: Color) -> Self {
+        self.dark_color = Some(dark_color);
+        self
+    }
 }
 
 impl Default for SlotTintOverride2D {

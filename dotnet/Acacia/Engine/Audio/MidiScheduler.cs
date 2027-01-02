@@ -13,7 +13,11 @@ public sealed unsafe class MidiScheduler : IDisposable
         resolved.Validate();
         ulong handle;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_midi_scheduler_create(resolved.Capacity, resolved.MaxBytes, (IntPtr)(&handle)),
+            NativeMethods.acacia_audio_midi_scheduler_create(
+                (uint)resolved.Capacity,
+                (uint)resolved.MaxBytes,
+                (IntPtr)(&handle)
+            ),
             "MIDI scheduler creation failed"
         );
         _handle = handle;

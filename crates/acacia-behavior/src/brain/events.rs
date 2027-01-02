@@ -25,6 +25,7 @@ impl FeedbackKind {
 
 /// Whether an execution accepted a posted outcome.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[non_exhaustive]
 pub enum FeedbackResult {
     /// The outcome will be delivered at the start of a later evaluation.
     Queued,

@@ -70,11 +70,10 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
                         world,
                         node,
                         event_type,
-                        acacia_ui_api::UIListenerOptions {
-                            capture: false,
-                            passive: true,
-                            once: false,
-                        },
+                        acacia_ui_api::UIListenerOptions::default()
+                            .with_capture(false)
+                            .with_passive(true)
+                            .with_once(false),
                         Arc::new(MotionListener {
                             node,
                             stop,
@@ -431,11 +430,10 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
     let single_node = h.node("#single");
     let neg_node = h.node("#neg");
     UIDocumentStore::with_instance_mut(&mut h.app.world, h.canvas, |world, state| {
-        let options = acacia_ui_api::UIListenerOptions {
-            capture: false,
-            passive: true,
-            once: false,
-        };
+        let options = acacia_ui_api::UIListenerOptions::default()
+            .with_capture(false)
+            .with_passive(true)
+            .with_once(false);
         for event_type in ["transitionstart", "transitionend", "transitioncancel"] {
             state
                 .add_event_listener(world, tr_node, event_type, options, Arc::new(NoopListener))

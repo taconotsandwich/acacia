@@ -14,6 +14,7 @@ use acacia_ecs::{Resource, World};
 
 /// Why a checkpoint could not be captured, polled or restored.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum AnimationCheckpointError {
     /// The node is dead or carries no animator.
     #[error("the node has no Animator3D")]

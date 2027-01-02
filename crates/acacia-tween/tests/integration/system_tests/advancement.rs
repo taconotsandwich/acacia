@@ -9,17 +9,15 @@ fn run(mode: TweenCycleMode, cycles: u64, duration: f64, steps: &[f64]) -> (Vect
             TweenTarget::local_position_3d(entity).unwrap(),
             Vector3::UNIT_X,
             duration,
-            TweenSettings {
-                ease: acacia_tween::Ease::InQuad,
-                repeat: if cycles == 0 {
+            TweenSettings::default()
+                .with_ease(acacia_tween::Ease::InQuad)
+                .with_repeat(if cycles == 0 {
                     acacia_tween::TweenRepeat::forever(mode)
                 } else if mode == TweenCycleMode::Yoyo {
                     acacia_tween::TweenRepeat::yoyo((cycles / 2) as u32).unwrap()
                 } else {
                     acacia_tween::TweenRepeat::restart(cycles as u32).unwrap()
-                },
-                ..Default::default()
-            },
+                }),
         )
         .unwrap(),
         &mut world,

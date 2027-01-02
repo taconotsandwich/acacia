@@ -23,6 +23,7 @@ public class SpritePlaybackTests
                 "acacia_sprite_animator_is_playing",
                 "acacia_sprite_animator_time",
                 "acacia_sprite_animator_progress",
+                "acacia_sprite_animator_speed",
                 .. AnimationNativeWorld.Exports,
             ]
         );

@@ -18,7 +18,7 @@ public sealed partial class AudioClipAsset
         }
     }
 
-    public unsafe ulong SampleBytes
+    public unsafe long SampleBytes
     {
         get
         {
@@ -27,7 +27,7 @@ public sealed partial class AudioClipAsset
                 NativeMethods.acacia_audio_clip_sample_bytes(Handle, (IntPtr)(&bytes)),
                 "Audio clip sample size read failed"
             );
-            return bytes;
+            return (long)bytes;
         }
     }
 

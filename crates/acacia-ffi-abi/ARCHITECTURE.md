@@ -35,7 +35,7 @@ Package: none. Zone: runtime.
 | `read` | The pointer-and-length readers |
 | `write` | `Copied`, `copy_truncating`, `copy_exact`, `write_iter` |
 | `handle` | `HandleTable`, `SyncHandleTable` and `HandleError` |
-| `last_error` | Thread-local last-error buffer (`std`) |
+| `last_error` | Thread-local last-error buffer and the kind and code of a typed refusal (`std`) |
 
 ## Key types
 

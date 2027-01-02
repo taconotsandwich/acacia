@@ -17,13 +17,17 @@ pub unsafe fn resolve_options(
     let Some(options) = options else {
         return Ok(Default::default());
     };
-    let invalid_options = || AudioError::InvalidEvent("invalid concurrency options".into());
+    let refused = |reason| AudioError::InvalidParameter {
+        name: "concurrency",
+        reason,
+    };
+    let invalid_options = || refused("invalid concurrency options");
     if options.group_count > 8 || options.protect_from_stealing > 1 {
         return Err(invalid_options());
     }
     // SAFETY: the caller's contract covers the group array.
     let groups = unsafe { abi::slice(options.groups, options.group_count) }.map_err(|_| invalid_options())?;
-    let invalid_name = || AudioError::InvalidEvent("concurrency names need 1 to 256 UTF-8 bytes".into());
+    let invalid_name = || refused("concurrency names need 1 to 256 UTF-8 bytes");
     let mut names = Vec::with_capacity(groups.len());
     for group in groups {
         if group.length == 0 || group.length > 256 {
@@ -31,8 +35,7 @@ pub unsafe fn resolve_options(
         }
         // SAFETY: the caller's contract covers each group's name bytes.
         let bytes = unsafe { abi::slice(group.name, group.length) }.map_err(|_| invalid_name())?;
-        let name =
-            std::str::from_utf8(bytes).map_err(|_| AudioError::InvalidEvent("concurrency name is not UTF-8".into()))?;
+        let name = std::str::from_utf8(bytes).map_err(|_| refused("concurrency name is not UTF-8"))?;
         names.push(name.to_owned());
     }
     let resolved = acacia_audio_core::AudioConcurrencyOptions {

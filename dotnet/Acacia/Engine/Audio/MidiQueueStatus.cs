@@ -1,25 +1,25 @@
 namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiQueueStatus(
-    uint Pending,
-    ulong PendingBytes,
-    ulong Accepted,
-    ulong Dispatched,
-    ulong Cancelled,
-    ulong Rejected,
-    ulong Late,
+    int Pending,
+    long PendingBytes,
+    long Accepted,
+    long Dispatched,
+    long Cancelled,
+    long Rejected,
+    long Late,
     bool Active
 )
 {
     internal static MidiQueueStatus FromNative(FfiMidiQueueStatus value) =>
         new(
-            value.Pending,
-            value.PendingBytes,
-            value.Accepted,
-            value.Dispatched,
-            value.Cancelled,
-            value.Rejected,
-            value.Late,
+            (int)value.Pending,
+            (long)value.PendingBytes,
+            (long)value.Accepted,
+            (long)value.Dispatched,
+            (long)value.Cancelled,
+            (long)value.Rejected,
+            (long)value.Late,
             value.Active != 0
         );
 }

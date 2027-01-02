@@ -67,7 +67,8 @@ fn processed(config: &AudioEffectConfig) -> PreparedEffect {
 #[test]
 fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_controls() {
     for kind in AudioEffectKind::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .take(14)
         .chain([
             AudioEffectKind::Eq,

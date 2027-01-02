@@ -6,6 +6,7 @@ use crate::archetype::{ActivityBits, ArchetypeTable};
 /// Which entities a lookup sees, for APIs that choose rows without a
 /// type parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ActivityPolicy {
     /// Only rows active in the hierarchy, and only their enabled components.
     Active,

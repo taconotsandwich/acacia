@@ -37,9 +37,7 @@ pub extern "C" fn acacia_ui_element_check_visibility(
             return status;
         }
         let el = Entity::from(element);
-        let options = CheckVisibilityOptions {
-            visibility_property: visibility_property != 0,
-        };
+        let options = CheckVisibilityOptions::default().with_visibility_property(visibility_property != 0);
         let answer = with_world(|world| {
             let Ok(canvas) = resolve_canvas(world, resolve_canvas_arg(canvas), el) else {
                 return false;
@@ -349,11 +347,10 @@ pub unsafe extern "C" fn acacia_ui_element_add_event_listener(
             set_last_error("callback handle must be non-zero");
             return StatusCode::InvalidArgument;
         };
-        let options = UIListenerOptions {
-            capture: capture != 0,
-            passive: passive != 0,
-            once: once != 0,
-        };
+        let options = UIListenerOptions::default()
+            .with_capture(capture != 0)
+            .with_passive(passive != 0)
+            .with_once(once != 0);
         let el = Entity::from(element);
         let callback: Arc<dyn UIListenerCallback> = Arc::clone(&managed) as Arc<dyn UIListenerCallback>;
         let Some(res) = with_instance_write(canvas, Some(el), |w, s| {

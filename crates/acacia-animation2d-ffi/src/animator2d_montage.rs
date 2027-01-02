@@ -3,8 +3,9 @@
 
 use std::sync::Arc;
 
-use acacia_animation_core::MontageSectionError;
 use acacia_animation_core::engine::slot_replacement_from_raw;
+use acacia_animation_core::{AnimationPlayError, MontageSectionError};
+use acacia_animation_ffi::refusal::refuse;
 use acacia_animation2d::montage::{Montage2D, MontagePlayOptions2D};
 use acacia_animation2d::{Animator2D, engine};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
@@ -53,10 +54,10 @@ pub extern "C" fn acacia_animator2d_play_montage(
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match engine::check_play_montage_2d(speed, owner, replacement, on_owner_exit) {
             Ok(options) => options,
-            Err(error) => return invalid_argument(&error.to_string()),
+            Err(error) => return refuse(&error),
         };
         let Some((montage, montage_id)) = resolve_montage_2d_asset(montage_handle) else {
-            return invalid_argument("montage asset not loaded or invalid handle");
+            return refuse(&AnimationPlayError::MontageNotLoaded);
         };
         play_montage_2d(entity, montage, montage_id, options, out)
     })
@@ -76,12 +77,12 @@ pub extern "C" fn acacia_animator2d_play_montage_authored(
             return report("out", ArgError::Null { len: None });
         }
         let Some((montage, montage_id)) = resolve_montage_2d_asset(montage_handle) else {
-            return invalid_argument("montage asset not loaded or invalid handle");
+            return refuse(&AnimationPlayError::MontageNotLoaded);
         };
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match engine::check_play_montage_2d_authored(&montage, speed, owner) {
             Ok(options) => options,
-            Err(error) => return invalid_argument(&error.to_string()),
+            Err(error) => return refuse(&error),
         };
         play_montage_2d(entity, montage, montage_id, options, out)
     })
@@ -207,10 +208,7 @@ pub unsafe extern "C" fn acacia_animator2d_montage_jump(
             }
             match jump_to_section_2d(world, e, handle_from_raw(handle.id), section) {
                 Some(Ok(())) => StatusCode::Ok,
-                Some(Err(MontageSectionError::NotActive)) => {
-                    invalid_argument("playback is not the active montage of any slot")
-                }
-                Some(Err(MontageSectionError::UnknownSection)) => invalid_argument("montage has no such section"),
+                Some(Err(error)) => refuse(&error),
                 None => {
                     set_last_error(MISSING_ANIMATOR2D);
                     StatusCode::ComponentNotFound

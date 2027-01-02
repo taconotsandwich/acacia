@@ -467,10 +467,7 @@ fn a_sessions_purpose_picks_the_layout_and_hides_a_password() {
     let begin_for = |world: &mut World, purpose: TextInputPurpose| {
         world
             .resource_mut::<Input>()
-            .begin_text_input(TextInputOptions {
-                purpose,
-                ..TextInputOptions::default()
-            })
+            .begin_text_input(TextInputOptions::default().with_purpose(purpose))
             .unwrap()
     };
     let password = begin_for(&mut world, TextInputPurpose::Password);

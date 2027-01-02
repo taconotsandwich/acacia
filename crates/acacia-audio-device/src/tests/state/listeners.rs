@@ -131,7 +131,7 @@ fn listener_zone_filter_validates_index_preserves_state_on_queue_failure_and_com
 
     let custom = ListenerZoneFilter {
         dimension: acacia_audio_spatial::AudioGeometryDimension::TwoD,
-        layers: 0x05,
+        layers: acacia_zone::ZoneLayerMask::new(0x05),
     };
     state.set_listener_zone_filter(2, custom).unwrap();
     assert_eq!(state.get_listener_zone_filter(2).unwrap(), custom);

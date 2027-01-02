@@ -7,19 +7,11 @@ use crate::{ShapePointStyle, Terrain2D, Terrain2DError};
 const EPSILON: f32 = 1e-4;
 
 fn linear_point(position: [f32; 2]) -> SplinePoint2D {
-    SplinePoint2D {
-        position: Vector2::from(position),
-        ..SplinePoint2D::default()
-    }
+    SplinePoint2D::default().with_position(Vector2::from(position))
 }
 
 fn curved(position: Vector2, in_tangent: Vector2, out_tangent: Vector2, mode: SplineTangentMode) -> SplinePoint2D {
-    SplinePoint2D {
-        position,
-        in_tangent,
-        out_tangent,
-        mode,
-    }
+    SplinePoint2D::new(position, in_tangent, out_tangent, mode)
 }
 
 fn spline(points: Vec<SplinePoint2D>, closed: bool) -> Spline2D {
@@ -131,10 +123,7 @@ fn auto_points_flatten_as_curves_and_close_without_repeating_the_start() {
     let path = spline(
         [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
             .into_iter()
-            .map(|position| SplinePoint2D {
-                mode: SplineTangentMode::Auto,
-                ..linear_point(position)
-            })
+            .map(|position| linear_point(position).with_mode(SplineTangentMode::Auto))
             .collect(),
         true,
     );

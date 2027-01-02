@@ -144,11 +144,9 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
     let mut app = App::new();
     app.add_plugins(acacia_app::DefaultPlugins);
     app.add_plugin(acacia_input::InputPlugin);
-    let descriptor = WindowDescriptor {
-        title: "Panel".into(),
-        size: acacia_window::WindowSize::new(800, 600),
-        ..Default::default()
-    };
+    let descriptor = WindowDescriptor::default()
+        .with_title("Panel")
+        .with_size(acacia_window::WindowSize::new(800, 600));
     let mut commands = WindowCommands::default();
     commands.create_for(window_id_from_raw(4), descriptor);
     app.add_resource(commands);
@@ -311,11 +309,7 @@ fn a_window_reads_the_monitor_and_video_mode_the_host_was_asked_for() {
     app.add_resource(WindowCommands::default());
     let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
     let id = PRIMARY_WINDOW_ID;
-    let mode = VideoMode {
-        width: 1280,
-        height: 720,
-        refresh_rate_millihertz: 60_000,
-    };
+    let mode = VideoMode::new(1280, 720, 60_000);
     let send = |host: &mut ApplicationHost, command: WindowCommand| {
         let world = &mut host.app.as_mut().unwrap().world;
         world.resource_mut::<WindowCommands>().queue.push(command);

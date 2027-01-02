@@ -168,18 +168,15 @@ const RELEASE: (UIEventId, UIEventPhase) = (UIEventId::Press, UIEventPhase::End)
 /// The primary pointer at `at`, in window units, reporting `what`.
 fn pointer((event, phase): (UIEventId, UIEventPhase), at: [f32; 2]) -> UIEvent {
     let entity = UIEvent::new("", false, false).target();
-    let facts = UIPointerFacts {
-        pointer: UIPointerId::new(1),
-        pointer_type: UIPointerType::Mouse,
-        button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::PRIMARY,
-        window_x: at[0],
-        window_y: at[1],
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: 1.0,
-        click_count: 1,
-    };
+    let facts = UIPointerFacts::new(UIPointerId::new(1), UIPointerType::Mouse)
+        .with_button(UIPointerButton::Primary)
+        .with_buttons(UIPointerButtons::PRIMARY)
+        .with_window_x(at[0])
+        .with_window_y(at[1])
+        .with_delta_x(0.0)
+        .with_delta_y(0.0)
+        .with_pressure(1.0)
+        .with_click_count(1);
     acacia_ui_api::engine::event_from_action(acacia_ui_api::engine::UIActionEventInit {
         canvas: entity,
         frame: 1,

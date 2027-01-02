@@ -2,30 +2,30 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioPcmStreamOptions
 {
-    private readonly uint? _sampleRate;
-    private readonly ushort? _channels;
-    private readonly uint? _latencyMs;
+    private readonly int? _sampleRate;
+    private readonly int? _channels;
+    private readonly int? _latencyMs;
     private readonly float? _volume;
 
     public AudioConcurrencyOptions? Concurrency { get; init; }
     public AudioAmbisonicOptions? Ambisonic { get; init; }
 
-    public uint SampleRate
+    public int SampleRate
     {
         get => _sampleRate ?? 48_000;
-        init => _sampleRate = Unset.Store<uint>(value, 48_000);
+        init => _sampleRate = Unset.Store<int>(value, 48_000);
     }
-    public ushort Channels
+    public int Channels
     {
         get => _channels ?? 2;
-        init => _channels = Unset.Store<ushort>(value, 2);
+        init => _channels = Unset.Store<int>(value, 2);
     }
 
     /// <summary>Ring capacity in milliseconds; playback starts at quarter-full or Finish.</summary>
-    public uint LatencyMs
+    public int LatencyMs
     {
         get => _latencyMs ?? 120;
-        init => _latencyMs = Unset.Store<uint>(value, 120);
+        init => _latencyMs = Unset.Store<int>(value, 120);
     }
     public AudioBusId Bus { get; init; }
     public float Volume
@@ -43,11 +43,11 @@ public readonly record struct AudioPcmStreamOptions
             _ = soundfield.ToNative();
             AudioGuards.RequireParameter(Channels == 4, "ambisonic stream", "requires four source channels");
         }
-        ulong frames = ((ulong)SampleRate * LatencyMs + 999) / 1000;
+        Int128 frames = ((Int128)SampleRate * LatencyMs + 999) / 1000;
         AudioGuards.RequireParameter(
-            SampleRate != 0 && Channels is >= 1 and <= 64 && LatencyMs != 0 && frames * Channels <= 1_048_576,
+            SampleRate > 0 && Channels is >= 1 and <= 64 && LatencyMs > 0 && frames * Channels <= 1_048_576,
             "format",
-            "nonzero rate/latency, 1..=64 channels, and at most 1048576 buffered samples required"
+            "positive rate/latency, 1..=64 channels, and at most 1048576 buffered samples required"
         );
         AudioGuards.RequireParameter(
             float.IsFinite(Volume) && Volume >= 0f,
@@ -57,9 +57,9 @@ public readonly record struct AudioPcmStreamOptions
         _ = AudioGuards.FadeMilliseconds(FadeIn, nameof(FadeIn));
         return new FfiAudioPcmStreamOptions
         {
-            SampleRate = SampleRate,
-            Channels = Channels,
-            LatencyMs = LatencyMs,
+            SampleRate = (uint)SampleRate,
+            Channels = (ushort)Channels,
+            LatencyMs = (uint)LatencyMs,
             Bus = Bus.Value,
             Volume = Volume,
             Priority = Priority.Value,

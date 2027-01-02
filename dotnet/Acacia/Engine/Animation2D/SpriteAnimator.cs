@@ -105,8 +105,14 @@ public sealed partial class SpriteAnimator : Component2D
     /// Playback speed multiplier. <c>1.0</c> = forward normal, values below
     /// zero play in reverse, and <c>0.0</c> freezes on the current frame.
     /// </summary>
-    public float Speed
+    public unsafe float Speed
     {
+        get
+        {
+            float speed = 0f;
+            ThrowIfFailed(NativeMethods.acacia_sprite_animator_speed(Entity, (IntPtr)(&speed)));
+            return speed;
+        }
         set
         {
             if (!float.IsFinite(value))
@@ -172,11 +178,8 @@ public sealed partial class SpriteAnimator : Component2D
         return value != 0;
     }
 
-    private static void ThrowIfFailed(StatusCode status)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native SpriteAnimator call failed", status));
-    }
+    private static void ThrowIfFailed(StatusCode status) =>
+        SpritePlayException.ThrowIfFailed(status, "Native SpriteAnimator call failed");
 
     /// <summary>
     /// Play <paramref name="clip"/> from its first frame and return a handle that

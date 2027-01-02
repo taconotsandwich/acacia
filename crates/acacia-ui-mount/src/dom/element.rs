@@ -33,9 +33,18 @@ use crate::{MountedUIInstance, UIDocumentStore};
 
 /// What [`Element::check_visibility`] looks at besides `display`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct CheckVisibilityOptions {
     /// Also answer `false` for an element whose `visibility` is not `visible`.
     pub visibility_property: bool,
+}
+
+impl CheckVisibilityOptions {
+    /// Replaces [`Self::visibility_property`].
+    pub const fn with_visibility_property(mut self, visibility_property: bool) -> Self {
+        self.visibility_property = visibility_property;
+        self
+    }
 }
 
 /// Thin DOM element handle scoped to a [`Document`].

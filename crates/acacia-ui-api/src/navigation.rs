@@ -24,6 +24,7 @@ ui_enum! {
 ui_enum! {
     /// Where a scrolled element comes to rest inside its viewport.
     #[derive(serde::Serialize, serde::Deserialize)]
+    #[non_exhaustive]
     pub enum UIScrollAlignment {
         /// Against the start edge.
         Start = 0,
@@ -130,6 +131,7 @@ pub struct UIPopupPlacement {
 ui_enum! {
     /// Why a popup opened or closed.
     #[derive(serde::Serialize, serde::Deserialize)]
+    #[non_exhaustive]
     pub enum UIPopupReason {
         /// A presentation command opened or closed it.
         Programmatic = 0,

@@ -59,12 +59,7 @@ fn element_rect(state: &MountedUIInstance, [x, y, width, height]: [f32; 4]) -> O
 
 /// `rect` as the DOM names it.
 pub(crate) fn dom_rect(rect: UIElementRect) -> DomRect {
-    DomRect {
-        x: rect.x,
-        y: rect.y,
-        width: rect.width.get(),
-        height: rect.height.get(),
-    }
+    DomRect::new(rect.x, rect.y, rect.width.get(), rect.height.get())
 }
 
 /// How far `node` has scrolled what it holds, in logical pixels.

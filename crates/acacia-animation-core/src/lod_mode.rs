@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// Selects who owns an animator's bone LOD level.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum AnimationLodMode {
     /// Each frame, the lowest render LOD among the animator's visible meshes
     /// sets the level. A fixed-step animator still runs motion matching at

@@ -13,6 +13,7 @@ use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, StatusCode, report};
 
 use crate::commands::Animation2dCommand;
+use crate::refusal::refuse_sprite;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
 fn invalid_argument(message: &str) -> StatusCode {
@@ -67,8 +68,8 @@ pub extern "C" fn acacia_sprite_animator_play_owned(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        if !speed.is_finite() {
-            return invalid_argument("sprite animation speed must be finite");
+        if let Err(error) = engine::check_speed(speed) {
+            return refuse_sprite(&error);
         }
         let Some(replacement) = engine::sprite_replacement_from_raw(replacement) else {
             return invalid_argument("unknown sprite replacement policy");
@@ -77,11 +78,10 @@ pub extern "C" fn acacia_sprite_animator_play_owned(
             Ok(bytes) => AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)),
             Err(err) => return report("asset_id_ptr", err),
         };
-        let options = SpritePlayOptions {
-            speed,
-            owner: acacia_core::engine::playback_owner_from_raw(owner),
-            replacement,
-        };
+        let options = SpritePlayOptions::default()
+            .with_speed(speed)
+            .with_owner(acacia_core::engine::playback_owner_from_raw(owner))
+            .with_replacement(replacement);
         let entity = Entity::from(entity);
 
         if is_deferred() {

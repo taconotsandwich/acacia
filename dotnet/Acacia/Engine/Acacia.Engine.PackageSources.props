@@ -210,6 +210,11 @@
     <Compile Include="NativeComponentCache.cs" />
     <Compile Include="NativeEntry.cs" />
     <Compile Include="NativeErrors.cs" />
+    <Compile Include="RefusalKind.cs" />
+    <Compile Include="AssetError.cs" />
+    <Compile Include="AssetException.cs" />
+    <Compile Include="OpenUrlError.cs" />
+    <Compile Include="OpenUrlException.cs" />
     <Compile Include="NativeLibraryResolver.cs" />
     <Compile Include="NativeMethods.cs" />
     <Compile Include="NativeMethods.g.cs" />
@@ -505,6 +510,8 @@
     <Compile Include="Animation2D/Animator2D.Ragdoll.cs" />
     <Compile Include="Animation2D/Animator2D.Tracks.cs" />
     <Compile Include="Animation2D/Animator2D.cs" />
+    <Compile Include="Animation2D/Animator2DError.cs" />
+    <Compile Include="Animation2D/Animator2DException.cs" />
     <Compile Include="Animation2D/BonePose2D.cs" />
     <Compile Include="Animation2D/IKConstraintIndex.cs" />
     <Compile Include="Animation2D/Montage2DAsset.cs" />
@@ -514,6 +521,8 @@
     <Compile Include="Animation2D/RagdollMapping2D.cs" />
     <Compile Include="Animation2D/RagdollMode2D.cs" />
     <Compile Include="Animation2D/RuntimeSkin2D.cs" />
+    <Compile Include="Animation2D/RuntimeSkin2DError.cs" />
+    <Compile Include="Animation2D/RuntimeSkin2DException.cs" />
     <Compile Include="Animation2D/Skeleton2DAsset.cs" />
     <Compile Include="Animation2D/SkeletonCollider.cs" />
     <Compile Include="Animation2D/SkeletonRenderer.cs" />
@@ -525,6 +534,8 @@
     <Compile Include="Animation2D/SpriteAnimationClipAsset.cs" />
     <Compile Include="Animation2D/SpriteAnimator.cs" />
     <Compile Include="Animation2D/SpriteAnimatorFinishedEvent.cs" />
+    <Compile Include="Animation2D/SpritePlayError.cs" />
+    <Compile Include="Animation2D/SpritePlayException.cs" />
     <Compile Include="Animation2D/SpritePlayOptions.cs" />
     <Compile Include="Animation2D/SpritePlayback.cs" />
     <Compile Include="Animation2D/SpriteReplacement.cs" />
@@ -548,6 +559,17 @@
     <Compile Include="Animation/AnimationParameterKind.cs" />
     <Compile Include="Animation/AnimationFloat.cs" />
     <Compile Include="Animation/AnimationGuards.cs" />
+    <Compile Include="Animation/AnimationCheckpointError.cs" />
+    <Compile Include="Animation/AnimationCheckpointException.cs" />
+    <Compile Include="Animation/AnimationPlayError.cs" />
+    <Compile Include="Animation/AnimationPlayException.cs" />
+    <Compile Include="Animation/AnimationRefusals.cs" />
+    <Compile Include="Animation/GraphInstanceError.cs" />
+    <Compile Include="Animation/GraphInstanceException.cs" />
+    <Compile Include="Animation/MontageSectionError.cs" />
+    <Compile Include="Animation/MontageSectionException.cs" />
+    <Compile Include="Animation/RagdollTransitionError.cs" />
+    <Compile Include="Animation/RagdollTransitionException.cs" />
     <Compile Include="Animation/AnimationInt.cs" />
     <Compile Include="Animation/AnimationNodeId.cs" />
     <Compile Include="Animation/AnimationParameterId.cs" />
@@ -1086,6 +1108,8 @@
     <Compile Include="Behavior/BehaviorBindingProblem.cs" />
     <Compile Include="Behavior/BehaviorBindingProblemKind.cs" />
     <Compile Include="Behavior/BehaviorContractException.cs" />
+    <Compile Include="Behavior/AgentBrainError.cs" />
+    <Compile Include="Behavior/AgentBrainException.cs" />
     <Compile Include="Behavior/ActiveDelayTimer.cs" />
     <Compile Include="Behavior/BehaviorGraphHistoryRecorder.cs" />
     <Compile Include="Behavior/BehaviorSnapshot.cs" />

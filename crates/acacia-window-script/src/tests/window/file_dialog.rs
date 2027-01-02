@@ -35,15 +35,13 @@ fn open_and_save_file_dialogs_round_trip_and_share_busy_rule() {
 
     let open_task = harness.ctx(node, |ctx| {
         let main = Window::main();
-        let options = FileDialogOptions {
-            title: Some("Load level".to_owned()),
-            filters: vec![FileDialogFilter {
-                name: "Levels".to_owned(),
-                extensions: vec!["lvl".to_owned(), "*".to_owned()],
-            }],
-            allow_multiple: true,
-            ..FileDialogOptions::default()
-        };
+        let options = FileDialogOptions::default()
+            .with_title("Load level")
+            .with_filters(vec![FileDialogFilter::new(
+                "Levels".to_owned(),
+                vec!["lvl".to_owned(), "*".to_owned()],
+            )])
+            .with_allow_multiple(true);
         let task = main.open_file_dialog_async(ctx, &options);
         assert_eq!(
             main.save_file_dialog_async(ctx, &FileDialogOptions::default())
@@ -70,13 +68,7 @@ fn open_and_save_file_dialogs_round_trip_and_share_busy_rule() {
 
     let save_task = harness.ctx(node, |ctx| {
         let main = Window::main();
-        let task = main.save_file_dialog_async(
-            ctx,
-            &FileDialogOptions {
-                default_name: Some("out.lvl".to_owned()),
-                ..FileDialogOptions::default()
-            },
-        );
+        let task = main.save_file_dialog_async(ctx, &FileDialogOptions::default().with_default_name("out.lvl"));
         let asked = ctx.resource_mut::<WindowFileDialogs>().unwrap().take_requests();
         assert_eq!(asked[0].mode, WindowFileDialogMode::Save);
         assert!(
@@ -95,13 +87,8 @@ fn file_dialog_refuses_bad_filter_unavailable_host_and_closed_window() {
 
     harness.ctx(node, |ctx| {
         let main = Window::main();
-        let bad_filter = FileDialogOptions {
-            filters: vec![FileDialogFilter {
-                name: "Bad".to_owned(),
-                extensions: vec![".png".to_owned()],
-            }],
-            ..FileDialogOptions::default()
-        };
+        let bad_filter = FileDialogOptions::default()
+            .with_filters(vec![FileDialogFilter::new("Bad".to_owned(), vec![".png".to_owned()])]);
         assert!(matches!(
             main.open_file_dialog_async(ctx, &bad_filter).try_take(),
             Ok(Err(WindowError::InvalidFileDialogFilter(_)))

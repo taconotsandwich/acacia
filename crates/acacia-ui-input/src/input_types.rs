@@ -80,18 +80,15 @@ impl UIInputPointerFrame {
     }
 
     pub(crate) fn facts(self, button: UIPointerButton, delta: [f32; 2]) -> UIPointerFacts {
-        UIPointerFacts {
-            pointer: self.pointer,
-            pointer_type: self.pointer_type,
-            button,
-            buttons: self.buttons,
-            window_x: self.position[0],
-            window_y: self.position[1],
-            delta_x: delta[0],
-            delta_y: delta[1],
-            pressure: self.pressure,
-            click_count: self.click_count.max(1),
-        }
+        UIPointerFacts::new(self.pointer, self.pointer_type)
+            .with_button(button)
+            .with_buttons(self.buttons)
+            .with_window_x(self.position[0])
+            .with_window_y(self.position[1])
+            .with_delta_x(delta[0])
+            .with_delta_y(delta[1])
+            .with_pressure(self.pressure)
+            .with_click_count(self.click_count.max(1))
     }
 
     pub(crate) fn hit_sample(&self) -> UIPointerSample {

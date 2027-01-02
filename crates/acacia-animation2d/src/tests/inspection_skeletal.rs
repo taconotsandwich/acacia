@@ -275,11 +275,7 @@ fn skeletal_inspection_records_tracks_deforms_graph_channels_montages_and_histor
     );
     let param = graph.float("speed_param").unwrap();
     assert!(anim.set_float(&param, 2.25));
-    let run_state = AnimationState {
-        channel: AnimationNodeId(7),
-        index: 1,
-        name: "Run".into(),
-    };
+    let run_state = AnimationState::new(AnimationNodeId(7), 1, "Run");
     let channel_handle = anim
         .play_state(
             &run_state,

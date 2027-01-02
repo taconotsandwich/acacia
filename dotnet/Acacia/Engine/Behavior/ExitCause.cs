@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Why a task or FSM state activation ended.</summary>
-public enum ExitCause
+public enum ExitCause : byte
 {
     /// <summary>The activation reported its own terminal status.</summary>
     Completed,

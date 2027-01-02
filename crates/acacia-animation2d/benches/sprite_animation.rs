@@ -223,7 +223,7 @@ fn change_cases(c: &mut Criterion<Instructions>) {
     criterion_case!(group, "animation2d.sprites.finish.1000", |b| {
         let mut game = Game::new(COUNT, 1);
         let end = CLIP_FRAMES as f32 * FRAME_SECS;
-        game.for_each_animator(|animator| animator.seek(end - DT * 0.5));
+        game.for_each_animator(|animator| animator.seek(end - DT * 0.5).expect("a time in the clip"));
         // The game hears in the next frame of the ends of this one.
         b.iter(|| game.frames(2));
         assert_eq!(game.finished(), COUNT, "the game hears of every end");

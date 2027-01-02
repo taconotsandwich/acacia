@@ -4,6 +4,7 @@ use core::fmt;
 
 /// What kind of setting failure an error reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SettingErrorCode {
     /// A schema, field or former name breaks a schema rule.
     InvalidSchema,
@@ -15,6 +16,7 @@ pub enum SettingErrorCode {
 
 /// A schema or value failure, with the type and field it concerns when known.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub struct SettingError {
     pub code: SettingErrorCode,
     pub message: String,

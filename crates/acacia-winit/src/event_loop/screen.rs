@@ -201,12 +201,7 @@ pub(super) use ios::PlatformScreen;
 #[cfg(any(target_os = "android", test))]
 pub(super) fn android_safe_area(edges: [i32; 4]) -> WindowSafeArea {
     let [left, top, right, bottom] = edges.map(|edge| edge.max(0) as f32);
-    WindowSafeArea {
-        top,
-        right,
-        bottom,
-        left,
-    }
+    WindowSafeArea::new(top, right, bottom, left)
 }
 
 /// The larger of two insets on each edge: before Android 11 the system bars
@@ -333,12 +328,7 @@ pub(super) fn ios_orientation(interface_orientation: isize) -> Option<ScreenOrie
 #[cfg(any(target_os = "ios", test))]
 pub(super) fn ios_safe_area(top: f64, left: f64, bottom: f64, right: f64, scale: f64) -> WindowSafeArea {
     let pixels = |points: f64| (points * scale).max(0.0) as f32;
-    WindowSafeArea {
-        top: pixels(top),
-        right: pixels(right),
-        bottom: pixels(bottom),
-        left: pixels(left),
-    }
+    WindowSafeArea::new(pixels(top), pixels(right), pixels(bottom), pixels(left))
 }
 
 #[cfg(test)]

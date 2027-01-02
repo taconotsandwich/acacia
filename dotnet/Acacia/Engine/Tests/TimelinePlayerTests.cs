@@ -362,7 +362,7 @@ public class TimelinePlayerTests
     public void SetSpeed_UpdatesSpeedProperty()
     {
         var p = MakePlayer(MakeAsset());
-        p.SetSpeed(0.5f);
+        p.Speed = 0.5f;
         Assert.Equal(0.5f, p.Speed, Tol);
     }
 

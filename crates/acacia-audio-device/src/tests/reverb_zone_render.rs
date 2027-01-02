@@ -495,7 +495,7 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
                 0,
                 ListenerZoneFilter {
                     dimension: AudioGeometryDimension::TwoD,
-                    layers: 0b10,
+                    layers: acacia_zone::ZoneLayerMask::new(0b10),
                 },
             )
             .unwrap();
@@ -507,7 +507,7 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
                 0,
                 ListenerZoneFilter {
                     dimension: AudioGeometryDimension::TwoD,
-                    layers: 0b01,
+                    layers: acacia_zone::ZoneLayerMask::new(0b01),
                 },
             )
             .unwrap();
@@ -520,7 +520,7 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
                 0,
                 ListenerZoneFilter {
                     dimension: AudioGeometryDimension::ThreeD,
-                    layers: 0b10,
+                    layers: acacia_zone::ZoneLayerMask::new(0b10),
                 },
             )
             .unwrap();

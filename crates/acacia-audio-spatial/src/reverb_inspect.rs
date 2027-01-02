@@ -95,7 +95,7 @@ impl PreparedAudioReverbZones {
                             &self.dim_2d,
                             &mut scratch,
                             listener.position.to_glam().truncate(),
-                            filter.layers,
+                            filter.layers.value(),
                             listener_bit,
                             |geom, point| {
                                 let proj = geom.project(point);
@@ -115,7 +115,7 @@ impl PreparedAudioReverbZones {
                             &self.dim_3d,
                             &mut scratch,
                             listener.position,
-                            filter.layers,
+                            filter.layers.value(),
                             listener_bit,
                             |geom, point| {
                                 let proj = geom.project(point.to_glam());

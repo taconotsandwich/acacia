@@ -436,7 +436,7 @@ pub fn check_track_play_options(options: TrackPlayOptions) -> Result<TrackPlayOp
     if let Some(fade) = options.fade {
         check_animator_2d_fade(fade)?;
     }
-    check_animator_2d_speed_err(options.speed)?;
+    check_animator_2d_speed(options.speed)?;
     check_animator_2d_unit_weight(options.alpha)?;
     check_animator_2d_unit_weight(options.event_threshold)?;
     check_animator_2d_unit_weight(options.attachment_threshold)?;
@@ -629,7 +629,7 @@ pub fn check_animator_2d_track(track: usize) -> Result<usize, Animator2DError> {
 }
 
 #[cfg(feature = "render")]
-pub fn check_animator_2d_speed_err(speed: f32) -> Result<f32, Animator2DError> {
+pub fn check_animator_2d_speed(speed: f32) -> Result<f32, Animator2DError> {
     if speed.is_finite() && speed >= 0.0 {
         Ok(speed)
     } else {
@@ -638,17 +638,9 @@ pub fn check_animator_2d_speed_err(speed: f32) -> Result<f32, Animator2DError> {
 }
 
 #[cfg(feature = "render")]
-pub fn check_animator_2d_speed(speed: f32) -> Result<f32, &'static str> {
-    if speed.is_finite() && speed >= 0.0 {
-        Ok(speed)
-    } else {
-        Err("2D animation speed must be finite and not negative")
-    }
-}
-
 #[cfg(feature = "render")]
 pub fn apply_animator_2d_speed(animator: &mut Animator2D, speed: f32) {
-    animator.set_speed(speed);
+    let _ = animator.set_speed(speed);
 }
 
 #[cfg(feature = "render")]

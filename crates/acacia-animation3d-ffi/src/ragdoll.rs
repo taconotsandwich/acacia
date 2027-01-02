@@ -1,6 +1,6 @@
 use super::{FfiEntity, StatusCode, set_last_error, with_world, with_world_mut};
 use crate::commands::AnimationCommand;
-use acacia_animation_core::{RagdollPhase, RagdollTransitionError};
+use acacia_animation_ffi::refusal::refuse_ragdoll;
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
 use acacia_animation3d::ragdoll::{RagdollControl, RagdollMapping3D};
@@ -14,16 +14,6 @@ fn error(status: StatusCode, message: impl AsRef<str>) -> StatusCode {
     status
 }
 
-fn transition_error(refused: RagdollTransitionError) -> StatusCode {
-    let status = match refused {
-        RagdollTransitionError::MissingAnimator | RagdollTransitionError::MissingMapping => {
-            StatusCode::ComponentNotFound
-        }
-        RagdollTransitionError::UpdateMode | RagdollTransitionError::Duration => StatusCode::InvalidArgument,
-    };
-    error(status, refused.to_string())
-}
-
 fn alive(world: &World, entity: Entity) -> Result<(), StatusCode> {
     if world.is_alive(entity) {
         Ok(())
@@ -35,7 +25,7 @@ fn alive(world: &World, entity: Entity) -> Result<(), StatusCode> {
 fn controller(world: &World, entity: Entity, require_fixed: bool) -> Result<(), StatusCode> {
     alive(world, entity)?;
     let animator = world.get_component::<Animator3D>(entity);
-    engine::ragdoll::check_animator(animator.as_deref(), require_fixed).map_err(transition_error)
+    engine::ragdoll::check_animator(animator.as_deref(), require_fixed).map_err(refuse_ragdoll)
 }
 
 pub(crate) fn transition(world: &mut World, entity: Entity, simulate: bool, seconds: f32) -> StatusCode {
@@ -54,7 +44,7 @@ pub(crate) fn transition(world: &mut World, entity: Entity, simulate: bool, seco
             }
             StatusCode::Ok
         }
-        Err(refused) => transition_error(refused),
+        Err(refused) => refuse_ragdoll(refused),
     }
 }
 
@@ -130,12 +120,7 @@ pub extern "C" fn acacia_animator3d_ragdoll_state(
             Some(Err(status)) => return status,
             None => return error(StatusCode::InternalError, "no world pointer set"),
         };
-        phase.write(match state.phase {
-            RagdollPhase::Animated => 0,
-            RagdollPhase::Entering => 1,
-            RagdollPhase::Simulated => 2,
-            RagdollPhase::Recovering => 3,
-        });
+        phase.write(state.phase as u8);
         weight.write(state.weight);
         owns_root_motion.write(u8::from(state.owns_root_motion));
         StatusCode::Ok

@@ -6,7 +6,7 @@ public abstract record MidiFileDivision
     private MidiFileDivision() { }
 
     /// <summary>Ticks count parts of a quarter note, so tempo changes move them.</summary>
-    public sealed record TicksPerQuarter(ushort Ticks) : MidiFileDivision;
+    public sealed record TicksPerQuarter(int Ticks) : MidiFileDivision;
 
     /// <summary>Ticks count parts of a video frame, whatever the tempo.</summary>
     public sealed record TimeCode(MidiFrameRate FrameRate, byte TicksPerFrame) : MidiFileDivision;

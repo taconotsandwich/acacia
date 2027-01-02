@@ -1,9 +1,9 @@
 use super::*;
+use acacia_app::Time;
 use acacia_ecs::{FixedTimestep, Name, World};
 use acacia_script_host::{
     access::ResourceAccessRegistry, runners::run_native_fixed_update, runners::run_native_update,
 };
-use acacia_script_rs::script::Time;
 use acacia_script_time::time::TimeSnapshot;
 
 struct WaitingCase {

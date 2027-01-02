@@ -373,12 +373,7 @@ pub unsafe extern "C" fn acacia_test_window_backend_report_screen(
         let reported = write_world(|world| {
             ensure_window_resources(world);
             update_window_state(world, acacia_core::engine::window_id_from_raw(window_id), |state| {
-                state.safe_area = WindowSafeArea {
-                    top: safe_area.top,
-                    right: safe_area.right,
-                    bottom: safe_area.bottom,
-                    left: safe_area.left,
-                };
+                state.safe_area = WindowSafeArea::new(safe_area.top, safe_area.right, safe_area.bottom, safe_area.left);
                 state.display_cutouts.clone_from(&display_cutouts);
                 state.reported_orientation = reported_orientation;
             });

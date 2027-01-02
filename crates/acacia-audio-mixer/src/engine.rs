@@ -44,7 +44,8 @@ pub fn backend_from_device_id(id: &str) -> Option<AudioBackend> {
         return None;
     }
     AudioBackend::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .find(|value| backend_id(*value) == backend)
 }
 

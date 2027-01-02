@@ -19,11 +19,8 @@ fn capacity() -> TweenCapacity {
     }
 }
 fn manual(clip: TweenClip) -> TweenClip {
-    clip.with(TweenSettings {
-        clock: TweenClock::Manual,
-        ..Default::default()
-    })
-    .unwrap()
+    clip.with(TweenSettings::default().with_clock(TweenClock::Manual))
+        .unwrap()
 }
 
 #[test]
@@ -165,11 +162,11 @@ fn notification_overflow_is_atomic_and_cleanup_remains_available() {
             out.fetch_add(1, Ordering::Relaxed);
         }))
         .unwrap()
-        .with(TweenSettings {
-            clock: TweenClock::Manual,
-            repeat: TweenRepeat::restart(10).unwrap(),
-            ..Default::default()
-        })
+        .with(
+            TweenSettings::default()
+                .with_clock(TweenClock::Manual)
+                .with_repeat(TweenRepeat::restart(10).unwrap()),
+        )
         .unwrap();
     let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     let before = acacia_tween::engine::handle_get_snapshot(&handle, &world).unwrap();
@@ -206,11 +203,11 @@ fn zero_duration_billion_callback_cycles_fail_without_iterating_them_all() {
     let mut world = World::new();
     TweenPlugin::initialize(&mut world, capacity()).unwrap();
     let clip = acacia_tween::engine::clip_callback(|_| panic!("overflow must not invoke"))
-        .with(TweenSettings {
-            clock: TweenClock::Manual,
-            repeat: TweenRepeat::restart(1_000_000_000).unwrap(),
-            ..Default::default()
-        })
+        .with(
+            TweenSettings::default()
+                .with_clock(TweenClock::Manual)
+                .with_repeat(TweenRepeat::restart(1_000_000_000).unwrap()),
+        )
         .unwrap();
     let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     let before = acacia_tween::engine::handle_get_snapshot(&handle, &world).unwrap();
@@ -245,23 +242,23 @@ fn manual_preflight_covers_all_phases_before_advancing_any() {
     .unwrap();
     let early = acacia_tween::engine::clip_play(
         &manual(TweenClip::delay(10.).unwrap())
-            .with(TweenSettings {
-                clock: TweenClock::Manual,
-                update_phase: TweenUpdatePhase::EarlyUpdate,
-                ..Default::default()
-            })
+            .with(
+                TweenSettings::default()
+                    .with_clock(TweenClock::Manual)
+                    .with_update_phase(TweenUpdatePhase::EarlyUpdate),
+            )
             .unwrap(),
         &mut world,
     )
     .unwrap();
     let late = acacia_tween::engine::clip_play(
         &acacia_tween::engine::clip_callback(|_| {})
-            .with(TweenSettings {
-                clock: TweenClock::Manual,
-                update_phase: TweenUpdatePhase::LateUpdate,
-                repeat: TweenRepeat::restart(4).unwrap(),
-                ..Default::default()
-            })
+            .with(
+                TweenSettings::default()
+                    .with_clock(TweenClock::Manual)
+                    .with_update_phase(TweenUpdatePhase::LateUpdate)
+                    .with_repeat(TweenRepeat::restart(4).unwrap()),
+            )
             .unwrap(),
         &mut world,
     )
@@ -296,11 +293,11 @@ fn failed_forced_completion_restores_infinite_settings_and_marker_cursor() {
     }
     let handle = acacia_tween::engine::clip_play(
         &clip
-            .with(TweenSettings {
-                clock: TweenClock::Manual,
-                repeat: TweenRepeat::forever(acacia_tween::TweenCycleMode::Restart),
-                ..Default::default()
-            })
+            .with(
+                TweenSettings::default()
+                    .with_clock(TweenClock::Manual)
+                    .with_repeat(TweenRepeat::forever(acacia_tween::TweenCycleMode::Restart)),
+            )
             .unwrap(),
         &mut world,
     )
@@ -352,10 +349,7 @@ fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
             TweenTarget::local_position_3d(entity).unwrap(),
             acacia_core::Vector3::UNIT_X * 10.,
             1.,
-            TweenSettings {
-                clock: TweenClock::Manual,
-                ..Default::default()
-            },
+            TweenSettings::default().with_clock(TweenClock::Manual),
         )
         .unwrap(),
         &mut world,
@@ -363,11 +357,11 @@ fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
     .unwrap();
     let burst = acacia_tween::engine::clip_play(
         &acacia_tween::engine::clip_callback(|_| {})
-            .with(TweenSettings {
-                clock: TweenClock::Manual,
-                repeat: TweenRepeat::restart(3).unwrap(),
-                ..Default::default()
-            })
+            .with(
+                TweenSettings::default()
+                    .with_clock(TweenClock::Manual)
+                    .with_repeat(TweenRepeat::restart(3).unwrap()),
+            )
             .unwrap(),
         &mut world,
     )

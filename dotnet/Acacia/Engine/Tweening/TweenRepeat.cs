@@ -20,13 +20,13 @@ public readonly record struct TweenRepeat
 
     public static TweenRepeat Once => default;
 
-    public static TweenRepeat Restart(uint iterations) => Count(iterations, TweenCycleMode.Restart);
+    public static TweenRepeat Restart(int iterations) => Count(iterations, TweenCycleMode.Restart);
 
-    public static TweenRepeat Yoyo(uint roundTrips) => Count(roundTrips, TweenCycleMode.Yoyo);
+    public static TweenRepeat Yoyo(int roundTrips) => Count(roundTrips, TweenCycleMode.Yoyo);
 
-    public static TweenRepeat Rewind(uint roundTrips) => Count(roundTrips, TweenCycleMode.Rewind);
+    public static TweenRepeat Rewind(int roundTrips) => Count(roundTrips, TweenCycleMode.Rewind);
 
-    public static TweenRepeat Incremental(uint iterations) => Count(iterations, TweenCycleMode.Incremental);
+    public static TweenRepeat Incremental(int iterations) => Count(iterations, TweenCycleMode.Incremental);
 
     public static TweenRepeat Forever(TweenCycleMode mode)
     {
@@ -34,9 +34,9 @@ public readonly record struct TweenRepeat
         return new(0, mode, true);
     }
 
-    private static TweenRepeat Count(uint count, TweenCycleMode mode)
+    private static TweenRepeat Count(int count, TweenCycleMode mode)
     {
-        if (count == 0)
+        if (count <= 0)
             throw TweenErrors.Create(TweenError.InvalidValue, nameof(count), "A finite repeat count must be positive.");
         return new((ulong)count * (mode is TweenCycleMode.Yoyo or TweenCycleMode.Rewind ? 2UL : 1UL), mode);
     }

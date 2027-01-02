@@ -30,17 +30,14 @@ fn a_script_draw_list_reaches_its_element_through_the_document() {
 
     let store = world.resource::<UIDocumentStore>();
     let items = acacia_ui_mount::presentation_draw_list(&world, store.get(canvas).unwrap(), draw_entity).unwrap();
-    assert_eq!(
-        items,
-        [acacia_ui_mount::UIDrawItem {
-            kind: UIDrawKind::Path,
-            fill_rule: UIFillRule::EvenOdd,
-            bounds: Vector4::new(1.0, 2.0, 0.0, 0.0),
-            fill: acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
-            stroke: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
-            stroke_width: 2.0,
-            font_size: 0.0,
-            data: "M 0 0 L 10 10".into(),
-        }]
-    );
+    let [item] = items.as_slice() else {
+        panic!("one item was drawn, not {items:?}");
+    };
+    assert_eq!(item, &path);
+    assert_eq!((item.kind, item.fill_rule), (UIDrawKind::Path, UIFillRule::EvenOdd));
+    assert_eq!(item.bounds, Vector4::new(1.0, 2.0, 0.0, 0.0));
+    assert_eq!(item.fill, acacia_core::Color::new(0.0, 1.0, 0.0, 1.0));
+    assert_eq!(item.stroke, acacia_core::Color::new(1.0, 0.0, 0.0, 1.0));
+    assert_eq!((item.stroke_width, item.font_size), (2.0, 0.0));
+    assert_eq!(item.data, "M 0 0 L 10 10");
 }

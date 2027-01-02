@@ -51,6 +51,7 @@ macro_rules! ui_enum_field {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RenderMode {
     ScreenSpaceOverlay,
     ScreenSpaceCamera,
@@ -67,6 +68,7 @@ ui_enum_field!(
 /// itself into.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum CanvasFrameMode {
     /// Cover the whole target window, including any letterbox or pillarbox bars.
     #[default]
@@ -81,6 +83,7 @@ pub enum CanvasFrameMode {
 ui_enum_field!(CanvasFrameMode, Self::Window, [Window, CameraFrame]);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CanvasScaleMode {
     ConstantPixelSize,
     ScaleWithScreenSize,
@@ -97,6 +100,7 @@ ui_enum_field!(
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CanvasScreenMatchMode {
     MatchWidthOrHeight,
     Expand,

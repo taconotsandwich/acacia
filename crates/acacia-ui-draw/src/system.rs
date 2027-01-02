@@ -290,7 +290,7 @@ fn canvas_entry(
             (state.world_size[0] * state.pixels_per_unit).max(1.0),
             (state.world_size[1] * state.pixels_per_unit).max(1.0),
         ],
-        RenderMode::ScreenSpaceOverlay | RenderMode::ScreenSpaceCamera => state.reference_resolution,
+        _ => state.reference_resolution,
     });
     UICanvasDrawEntry {
         entity,
@@ -300,7 +300,7 @@ fn canvas_entry(
         // A world canvas is placed by its own transform, not by a camera.
         target_camera: match state.render_mode {
             RenderMode::WorldSpace => None,
-            RenderMode::ScreenSpaceOverlay | RenderMode::ScreenSpaceCamera => state.target_camera,
+            _ => state.target_camera,
         },
         world_placement: state.world_placement,
         view_index: span.view_index,
@@ -337,9 +337,9 @@ impl EntryLists<'_> {
 
     fn push(&mut self, mode: RenderMode, entry: UICanvasDrawEntry) {
         let list = match mode {
-            RenderMode::ScreenSpaceOverlay => &mut self.overlay,
             RenderMode::ScreenSpaceCamera => &mut self.camera,
             RenderMode::WorldSpace => &mut self.world,
+            _ => &mut self.overlay,
         };
         if let Some(list) = list {
             list.push(entry);

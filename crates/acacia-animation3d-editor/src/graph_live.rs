@@ -220,7 +220,7 @@ fn playback_status(result: PlaybackResult) -> (GraphLiveStatus, Option<String>) 
         PlaybackResult::Interrupted | PlaybackResult::Cancelled => (GraphLiveStatus::Failed, None),
         PlaybackResult::TargetLost => (GraphLiveStatus::Failed, Some("Playback target lost".to_owned())),
         PlaybackResult::Rejected => (GraphLiveStatus::Failed, Some("Playback rejected".to_owned())),
-        PlaybackResult::Unknown => (GraphLiveStatus::Inactive, None),
+        _ => (GraphLiveStatus::Inactive, None),
     }
 }
 

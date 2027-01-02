@@ -3,7 +3,7 @@ namespace Acacia.Engine.Audio;
 public readonly record struct MidiFileInfo(
     MidiFileFormat Format,
     MidiFileDivision Division,
-    ushort TrackCount,
+    int TrackCount,
     ushort SequenceCount
 )
 {

@@ -6,15 +6,17 @@
 //! values into it, and later parameter sets go to the copy, so the newest write
 //! is the one a read finds.
 
-use core::fmt::Display;
-
 use acacia_animation_core::AnimationParameterName;
 use acacia_animation_ffi::parameter_access::{ParameterAccess, ParameterValue};
-use acacia_animation2d::{Animator2D, engine};
+use acacia_animation2d::{Animator2D, Animator2DError, engine};
 use acacia_core::Entity;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::checked_write::{read_component_with, write_component, write_component_overlay};
+use acacia_scripting_core::checked_write::{
+    read_component_with, write_component, write_component_overlay, write_component_with_status,
+};
 use acacia_scripting_core::script_commands::{is_deferred, overlay_read_value};
+
+use crate::refusal::refuse_animator;
 
 pub(crate) const ANIMATOR2D_OVERLAY: &str = "acacia.animation2d.animator2d";
 pub(crate) const MISSING_ANIMATOR2D: &str = "entity has no Animator2D";
@@ -33,21 +35,27 @@ pub(crate) fn read_animator(entity: Entity, read: impl FnOnce(&Animator2D) -> St
 
 /// Validate and apply a write to `entity`'s animator, queued in a deferred
 /// dispatch.
-pub(crate) fn write_animator<V, E>(
+pub(crate) fn write_animator<V>(
     entity: Entity,
-    check: impl FnOnce(&Animator2D) -> Result<V, E>,
+    check: impl FnOnce(&Animator2D) -> Result<V, Animator2DError>,
     apply: impl Fn(&mut Animator2D, V) + Send + Sync + 'static,
 ) -> StatusCode
 where
     V: Clone + Send + Sync + 'static,
-    E: Display,
 {
     if is_deferred()
         && let Err(status) = show_noted_parameters(entity)
     {
         return status;
     }
-    write_component(entity, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D, check, apply)
+    write_component_with_status(
+        entity,
+        ANIMATOR2D_OVERLAY,
+        MISSING_ANIMATOR2D,
+        check,
+        apply,
+        refuse_animator,
+    )
 }
 
 /// Show the rest of a deferred dispatch a change to `entity`'s animator that

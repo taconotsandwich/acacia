@@ -8,6 +8,8 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 
+use crate::refusal::refuse_as;
+
 // A C# checkpoint holds an id here, not a native address, so its finalizer can
 // release the checkpoint without a world.
 static OWNERS: SyncHandleTable<AnimationCheckpoint> = SyncHandleTable::new();
@@ -45,7 +47,10 @@ pub fn issue_domain(world: &World, entity: acacia_core::Entity, domain: u64) -> 
         world.get_resource::<AnimationCheckpoints>(),
         world.get_resource::<IssuedIds>(),
     ) else {
-        return Err(StatusCode::NotReady);
+        return Err(refuse_as(
+            StatusCode::NotReady,
+            &AnimationCheckpointError::NoCheckpointStore,
+        ));
     };
     let Some(id) = OWNERS.insert(engine::checkpoints::request_domain(&checkpoints, entity, domain)) else {
         set_last_error("animation checkpoint handle table is full");
@@ -63,12 +68,12 @@ pub fn is_live_handle(id: u64) -> bool {
 }
 
 fn rejected(error: AnimationCheckpointError) -> StatusCode {
-    set_last_error(&error.to_string());
-    match error {
+    let status = match error {
         AnimationCheckpointError::Pending => StatusCode::NotReady,
         AnimationCheckpointError::CaptureRejected(_) => StatusCode::InvalidArgument,
         _ => StatusCode::InternalError,
-    }
+    };
+    refuse_as(status, &error)
 }
 
 /// Run `action` on the checkpoint `id` names, when it belongs to the bound world.
@@ -96,10 +101,7 @@ pub extern "C" fn acacia_animation_checkpoint_status(id: u64) -> StatusCode {
         access(id, |checkpoint| match checkpoint.is_ready() {
             Ok(true) => StatusCode::Ok,
             Ok(false) => StatusCode::NotReady,
-            Err(error) => {
-                set_last_error(&error.to_string());
-                StatusCode::InternalError
-            }
+            Err(error) => refuse_as(StatusCode::InternalError, &error),
         })
     })
 }

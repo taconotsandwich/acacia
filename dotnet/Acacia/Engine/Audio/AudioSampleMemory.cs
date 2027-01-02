@@ -4,15 +4,21 @@ namespace Acacia.Engine.Audio;
 /// metadata and separately bounded stream/recording buffers are excluded.
 /// PeakBytes includes admitted decode reservations and their headroom.</summary>
 public readonly record struct AudioSampleMemory(
-    ulong LimitBytes,
-    ulong PcmBytes,
-    ulong EncodedBytes,
-    ulong PeakBytes,
+    long LimitBytes,
+    long PcmBytes,
+    long EncodedBytes,
+    long PeakBytes,
     ulong RejectedAllocations
 )
 {
-    public ulong ResidentBytes => checked(PcmBytes + EncodedBytes);
+    public long ResidentBytes => checked(PcmBytes + EncodedBytes);
 
     internal static AudioSampleMemory FromNative(FfiAudioSampleMemory value) =>
-        new(value.LimitBytes, value.PcmBytes, value.EncodedBytes, value.PeakBytes, value.RejectedAllocations);
+        new(
+            (long)value.LimitBytes,
+            (long)value.PcmBytes,
+            (long)value.EncodedBytes,
+            (long)value.PeakBytes,
+            value.RejectedAllocations
+        );
 }

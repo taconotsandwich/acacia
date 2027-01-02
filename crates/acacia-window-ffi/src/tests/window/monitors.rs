@@ -5,11 +5,7 @@ use acacia_window::engine::report_monitors;
 use acacia_window::{MonitorInfo, VideoMode};
 
 fn mode(width: u32, height: u32, refresh_rate_millihertz: u32) -> VideoMode {
-    VideoMode {
-        width,
-        height,
-        refresh_rate_millihertz,
-    }
+    VideoMode::new(width, height, refresh_rate_millihertz)
 }
 
 fn monitor(name: &str, [width, height]: [u32; 2], scale_factor: f64) -> MonitorInfo {

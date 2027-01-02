@@ -43,15 +43,9 @@ impl Track {
 
     /// Build a single track keyframe from a CSS offset, value, and optional ease.
     pub fn key(offset: f32, value: Value, ease: Option<Ease>) -> CurveKey<Value> {
-        CurveKey {
-            time: offset,
-            value,
-            in_tangent: None,
-            out_tangent: None,
-            in_weight: None,
-            out_weight: None,
-            ease,
-        }
+        let mut key = CurveKey::new(offset, value);
+        key.ease = ease;
+        key
     }
 
     /// What this track moves.

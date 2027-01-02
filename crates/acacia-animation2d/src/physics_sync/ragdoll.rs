@@ -32,6 +32,7 @@ const AXIS_EPSILON_SQ: f32 = 1e-8;
 /// Authored driving mode of a [`RagdollMapping2D`].
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum RagdollMode2D {
     /// Kinematic physics bodies follow animated bone world poses.
     #[default]
@@ -88,11 +89,26 @@ impl DescriptorField for RagdollMode2D {
 /// One authored row of a [`RagdollMapping2D`]: a named 2D skeleton bone paired
 /// with its linked 2D physics body entity and physics blend weight.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct RagdollBoneEntry2D {
     pub bone_name: String,
     pub body_entity: Option<Entity>,
     /// `0.0` leaves this bone animated; `1.0` takes the simulated body pose.
     pub physics_weight: f32,
+}
+
+impl RagdollBoneEntry2D {
+    /// Replaces [`Self::bone_name`].
+    pub fn with_bone_name(mut self, bone_name: impl Into<String>) -> Self {
+        self.bone_name = bone_name.into();
+        self
+    }
+
+    /// Replaces [`Self::body_entity`].
+    pub fn with_body_entity(mut self, body_entity: Entity) -> Self {
+        self.body_entity = Some(body_entity);
+        self
+    }
 }
 
 impl Default for RagdollBoneEntry2D {
@@ -168,11 +184,7 @@ impl RagdollControl2D {
     }
 
     pub fn state(&self) -> RagdollState {
-        RagdollState {
-            phase: self.phase(),
-            weight: self.weight,
-            owns_root_motion: self.simulating,
-        }
+        RagdollState::new(self.phase(), self.weight, self.simulating)
     }
 
     pub fn begin_transition(&mut self, simulate: bool, seconds: f32) {

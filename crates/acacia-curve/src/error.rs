@@ -1,5 +1,6 @@
 /// Errors returned when constructing or strictly evaluating an easing curve or keyed [`crate::Curve`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum CurveError {
     #[error("curve time must be finite")]
     NonFiniteTime,

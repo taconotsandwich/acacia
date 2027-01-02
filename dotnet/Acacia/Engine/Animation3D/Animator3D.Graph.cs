@@ -1,4 +1,5 @@
 #nullable enable
+using Acacia.Engine.Animation;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Animation3D;
@@ -38,7 +39,7 @@ public sealed partial class Animator3D
                 byte* idBytes = stackalloc byte[16];
                 UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(idBytes, 16));
                 StatusCode status = NativeMethods.acacia_animator3d_set_graph(Entity, (IntPtr)idBytes);
-                ThrowIfFailed(status, "Animation graph write failed");
+                GraphInstanceException.ThrowIfFailed(status, "Animation graph write failed");
             }
         }
     }

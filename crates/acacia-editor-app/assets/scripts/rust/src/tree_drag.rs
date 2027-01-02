@@ -14,7 +14,7 @@ use acacia_ui_mount::dom::Document;
 use acacia_ui_mount::engine::element_layout_rect;
 use acacia_window::WindowInputFrames;
 
-use crate::{actions, asset_structure, presentation::SHOWN, ui_event};
+use crate::{actions, asset_structure, presentation::shown, ui_event};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tree {
@@ -94,7 +94,7 @@ impl TreeDrag {
         };
         let model = session.read().snapshot;
         let hidden = doc.get_element_by_id(capture.tree.element()).is_none_or(|el| {
-            !el.check_visibility(SHOWN) || element_layout_rect(&el).is_none_or(|rect| rect.height <= 0.0)
+            !el.check_visibility(shown()) || element_layout_rect(&el).is_none_or(|rect| rect.height <= 0.0)
         });
         // Slint's hierarchy row gesture ignores keys, so only the structure
         // tree drops its drag on Escape. Neither drops it when its window loses

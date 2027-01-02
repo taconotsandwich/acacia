@@ -100,7 +100,7 @@ fn sync(
                 },
                 zone_filter: ListenerZoneFilter {
                     dimension: AudioGeometryDimension::ThreeD,
-                    layers: listener.zone_layers().value(),
+                    layers: listener.zone_layers(),
                 },
             },
         );
@@ -123,7 +123,7 @@ fn sync(
                 },
                 zone_filter: ListenerZoneFilter {
                     dimension: AudioGeometryDimension::TwoD,
-                    layers: listener.zone_layers().value(),
+                    layers: listener.zone_layers(),
                 },
             },
         );

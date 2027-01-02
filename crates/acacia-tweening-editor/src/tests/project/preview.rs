@@ -66,10 +66,7 @@ fn motion_keys_are_the_end_values_of_vector_clips_without_an_effect() {
                 position,
                 Vector3::ONE,
                 0.5,
-                acacia_tween::TweenPunchSettings {
-                    frequency: 2.,
-                    damping: 3.,
-                },
+                acacia_tween::TweenPunchSettings::new(2., 3.),
             )
             .unwrap(),
         )

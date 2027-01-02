@@ -199,10 +199,7 @@ fn snapshot_failures_keep_authored_locations_and_actual_diff_artifacts() {
         name: "player".into(),
         value,
         tolerance: Default::default(),
-        source: Some(acacia_test::SourceLocation {
-            file: "Cases.cs".into(),
-            line: 17,
-        }),
+        source: Some(acacia_test::SourceLocation::new("Cases.cs", 17)),
     };
     let mut baseline = Evidence::new(directory.path().join("update"), directory.path(), "case", true).unwrap();
     baseline.accept(command(42.into()), 5, 3).unwrap();

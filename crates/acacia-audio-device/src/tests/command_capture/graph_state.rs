@@ -148,7 +148,7 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
             .unwrap(),
         );
     }
-    for kind in AudioEffectKind::ALL {
+    for &kind in AudioEffectKind::ALL {
         let Ok(effect) = AudioEffectConfig::for_kind(kind) else {
             continue;
         };

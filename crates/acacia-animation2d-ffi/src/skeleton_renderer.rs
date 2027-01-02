@@ -385,7 +385,8 @@ pub extern "C" fn acacia_skeleton_renderer_set_slot_tint_override(
         } else {
             None
         };
-        let override_tint = SlotTintOverride2D { color, dark_color };
+        let mut override_tint = SlotTintOverride2D::default().with_color(color);
+        override_tint.dark_color = dark_color;
         write_component::<SkeletonRenderer, (u16, SlotTintOverride2D), SkeletonRendererError>(
             Entity::from(entity),
             OVERLAY,

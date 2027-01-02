@@ -38,7 +38,8 @@ pub(crate) fn offline_app() -> App {
 #[test]
 fn an_uncompiled_startup_backend_reports_the_failure_without_opening_a_default() {
     let backend = acacia_audio_mixer::backend::AudioBackend::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .find(|backend| acacia_audio_mixer::engine::backend_host_id(*backend).is_none())
         .unwrap();
     let mut app = App::new();

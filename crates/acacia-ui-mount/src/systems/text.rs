@@ -57,8 +57,8 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
                     pending = true;
                     continue;
                 }
-                AssetState::Failed | AssetState::Missing => continue,
                 AssetState::Loaded => {}
+                _ => continue,
             }
             let Some(asset) = handle.get() else {
                 pending = true;
@@ -77,8 +77,8 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
                     pending = true;
                     continue;
                 }
-                AssetState::Failed | AssetState::Missing => continue,
                 AssetState::Loaded => {}
+                _ => continue,
             }
             let Some(asset) = entry.handle.get() else {
                 pending = true;

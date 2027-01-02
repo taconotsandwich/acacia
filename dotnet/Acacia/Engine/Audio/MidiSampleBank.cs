@@ -155,44 +155,47 @@ public sealed unsafe class MidiSampleBank : IDisposable
                     NativeMethods.acacia_audio_midi_bank_info(_handle.Id, (IntPtr)(&value)),
                     "MIDI bank info failed"
                 );
-                return new(value.DecodedBytes, value.Samples, value.Instruments);
+                return new((long)value.DecodedBytes, (int)value.Samples, (int)value.Instruments);
             }
         }
     }
 
-    public AssetHandle<AudioClipAsset> GetSample(uint index)
+    public AssetHandle<AudioClipAsset> GetSample(int index)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
         lock (_handle.Gate)
         {
             byte* uuid = stackalloc byte[16];
             ulong id;
             AudioInterop.Check(
-                NativeMethods.acacia_audio_midi_bank_sample(_handle.Id, index, (IntPtr)uuid, (IntPtr)(&id)),
+                NativeMethods.acacia_audio_midi_bank_sample(_handle.Id, (uint)index, (IntPtr)uuid, (IntPtr)(&id)),
                 "MIDI bank sample read failed"
             );
             return AudioClipAsset.FromNative(uuid, id);
         }
     }
 
-    public MidiInstrument GetInstrument(uint index)
+    public MidiInstrument GetInstrument(int index)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
         lock (_handle.Gate)
         {
             ulong id = _handle.Id;
             FfiMidiInstrument value;
             AudioInterop.Check(
-                NativeMethods.acacia_audio_midi_bank_instrument(id, index, (IntPtr)(&value)),
+                NativeMethods.acacia_audio_midi_bank_instrument(id, (uint)index, (IntPtr)(&value)),
                 "MIDI instrument read failed"
             );
             string name = MidiNative.ReadText(
-                (data, capacity) => NativeMethods.acacia_audio_midi_bank_instrument_name(id, index, data, capacity)
+                (data, capacity) =>
+                    NativeMethods.acacia_audio_midi_bank_instrument_name(id, (uint)index, data, capacity)
             );
             var regions = new MidiRegion[checked((int)value.RegionCount)];
             for (uint region = 0; region < regions.Length; region++)
             {
                 FfiMidiRegion native;
                 AudioInterop.Check(
-                    NativeMethods.acacia_audio_midi_bank_region(id, index, region, (IntPtr)(&native)),
+                    NativeMethods.acacia_audio_midi_bank_region(id, (uint)index, region, (IntPtr)(&native)),
                     "MIDI region read failed"
                 );
                 regions[region] = MidiRegion.FromNative(native);
@@ -224,7 +227,7 @@ public sealed unsafe class MidiSampleBank : IDisposable
                 ),
                 "MIDI instrument lookup failed"
             );
-            return index < 0 ? null : GetInstrument((uint)index);
+            return index < 0 ? null : GetInstrument((int)((uint)index));
         }
     }
 

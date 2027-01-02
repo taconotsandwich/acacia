@@ -216,7 +216,6 @@ impl AcaciaApp {
         mode: WindowMode,
     ) -> Option<Fullscreen> {
         match mode {
-            WindowMode::Windowed => None,
             WindowMode::Borderless => Some(Fullscreen::Borderless(None)),
             WindowMode::Exclusive => {
                 let monitor = event_loop
@@ -224,6 +223,7 @@ impl AcaciaApp {
                     .or_else(|| event_loop.available_monitors().next());
                 Some(self.exclusive_or_nearest(monitor, None))
             }
+            _ => None,
         }
     }
 
@@ -255,7 +255,12 @@ impl AcaciaApp {
             return;
         };
         match mode {
-            WindowMode::Windowed => {
+            WindowMode::Borderless => self.cover_monitor(id, window, asked, Fullscreen::Borderless),
+            WindowMode::Exclusive => {
+                let wanted = self.window_state(id, |state| state.video_mode).flatten();
+                self.cover_monitor(id, window, asked, |monitor| self.exclusive_or_nearest(monitor, wanted));
+            }
+            _ => {
                 window.set_fullscreen(None);
                 // When the same batch also centres this window on a listed
                 // monitor, keep the requested monitor name until the platform
@@ -277,11 +282,6 @@ impl AcaciaApp {
                     }
                     return;
                 }
-            }
-            WindowMode::Borderless => self.cover_monitor(id, window, asked, Fullscreen::Borderless),
-            WindowMode::Exclusive => {
-                let wanted = self.window_state(id, |state| state.video_mode).flatten();
-                self.cover_monitor(id, window, asked, |monitor| self.exclusive_or_nearest(monitor, wanted));
             }
         }
         self.read_window_display(id);

@@ -409,6 +409,7 @@ impl AssetServer {
                 acacia_core::AssetState::Loaded => loaded += 1,
                 acacia_core::AssetState::Failed => failed += 1,
                 acacia_core::AssetState::Missing => missing += 1,
+                _ => {}
             }
         }
         let (cached_unreferenced, eviction_pool_bytes) = {

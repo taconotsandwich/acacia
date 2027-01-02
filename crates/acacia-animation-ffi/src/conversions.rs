@@ -3,10 +3,10 @@ use acacia_animation_core::RootMotionMode;
 
 pub fn root_motion_mode_to_ffi(mode: RootMotionMode) -> FfiRootMotionMode {
     match mode {
-        RootMotionMode::None => FfiRootMotionMode::NONE,
         RootMotionMode::Transform => FfiRootMotionMode::TRANSFORM,
         RootMotionMode::Physics => FfiRootMotionMode::PHYSICS,
         RootMotionMode::Script => FfiRootMotionMode::SCRIPT,
+        _ => FfiRootMotionMode::NONE,
     }
 }
 

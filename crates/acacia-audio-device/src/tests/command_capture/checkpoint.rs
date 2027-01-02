@@ -205,7 +205,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                     },
                     send: Some(RecordedAudioSendPayload {
                         bus: AudioBusId::from_raw(9),
-                        layers: ZoneLayerMask::ALL.value(),
+                        layers: ZoneLayerMask::ALL,
                         listener_mask: 0xFF,
                         weight: 1.0,
                         blend_distance: 0.0,

@@ -6,7 +6,7 @@ use acacia_ui_mount::dom::{Document, Element, UICollectionRow, UICollectionRows}
 use acacia_ui_mount::engine::{document_generation, element_focus_within};
 
 use super::{DockAction, DockFrame, DockRequest, EditorDock};
-use crate::{presentation::SHOWN, ui_event};
+use crate::{presentation::shown, ui_event};
 
 #[derive(Clone, Default)]
 pub struct DockView {
@@ -403,7 +403,7 @@ fn collection_item_focused<'w>(doc: &Document<'w>, view: Option<&Element<'_, 'w>
         return false;
     };
     doc.find_collection_item(view, &UICollectionKey::Text(key.into()), local_id)
-        .is_some_and(|el| el.check_visibility(SHOWN) && element_focus_within(&el))
+        .is_some_and(|el| el.check_visibility(shown()) && element_focus_within(&el))
 }
 
 /// The width of a floating window's tab, which Slint's floating window fixes.

@@ -497,7 +497,7 @@ public sealed partial class TweenNativeTimelineTests
         {
             var cutsceneEntity = Entity();
             var gameEntity = Entity();
-            var cutsceneClock = TweenClock.Named("cutscene");
+            var cutsceneClock = TweenClock.Named(new ClockId("cutscene"));
             var cutscene = Move(cutsceneEntity, 10).With(new() { Clock = cutsceneClock }).Play();
             var game = Move(gameEntity, 10).With(new() { Clock = TweenClock.Game }).Play();
 

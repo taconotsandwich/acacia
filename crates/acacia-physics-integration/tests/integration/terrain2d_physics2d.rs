@@ -60,26 +60,23 @@ fn check_curved_ground(child: bool) {
     let mut terrain = Terrain2D::default();
     terrain.set_collider_detail(32).unwrap();
     let curved_points = vec![
-        SplinePoint2D {
-            position: Vector2::new(-4.0, 3.0),
-            in_tangent: Vector2::ZERO,
-            out_tangent: Vector2::new(2.0, -4.0),
-            mode: SplineTangentMode::Broken,
-        },
-        SplinePoint2D {
-            position: Vector2::new(4.0, 3.0),
-            in_tangent: Vector2::new(-2.0, -4.0),
-            out_tangent: Vector2::ZERO,
-            mode: SplineTangentMode::Broken,
-        },
+        SplinePoint2D::new(
+            Vector2::new(-4.0, 3.0),
+            Vector2::ZERO,
+            Vector2::new(2.0, -4.0),
+            SplineTangentMode::Broken,
+        ),
+        SplinePoint2D::new(
+            Vector2::new(4.0, 3.0),
+            Vector2::new(-2.0, -4.0),
+            Vector2::ZERO,
+            SplineTangentMode::Broken,
+        ),
     ];
     set_open_line(
         &mut terrain,
         [Vec2::new(-4.0, -3.0), Vec2::new(4.0, -3.0)]
-            .map(|position| SplinePoint2D {
-                position: position.to_script(),
-                ..SplinePoint2D::default()
-            })
+            .map(|position| SplinePoint2D::default().with_position(position.to_script()))
             .to_vec(),
     );
 

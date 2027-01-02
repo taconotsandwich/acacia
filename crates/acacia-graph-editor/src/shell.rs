@@ -30,9 +30,9 @@ mod side;
 mod sliders;
 
 /// Asks for an element that is displayed and whose `visibility` shows it.
-const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
-    visibility_property: true,
-};
+fn shown() -> CheckVisibilityOptions {
+    CheckVisibilityOptions::default().with_visibility_property(true)
+}
 
 #[derive(Clone, Default)]
 pub struct Graph {
@@ -112,7 +112,7 @@ impl Graph {
     ) -> bool {
         let bounds = doc
             .get_element_by_id("graph-canvas")
-            .filter(|el| el.check_visibility(SHOWN))
+            .filter(|el| el.check_visibility(shown()))
             .and_then(|el| element_layout_rect(&el))
             .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();
@@ -120,7 +120,7 @@ impl Graph {
         self.bounds = bounds;
         if let Some(rect) = doc
             .get_element_by_id("graph-minimap")
-            .filter(|el| el.check_visibility(SHOWN))
+            .filter(|el| el.check_visibility(shown()))
             .and_then(|el| element_layout_rect(&el))
             .filter(|rect| rect.width > 0.0 && rect.height > 0.0)
         {

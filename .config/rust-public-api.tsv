@@ -10326,7 +10326,7 @@ acacia-tween	Acacia.Engine	method	TweenClip	settings	self	script
 acacia-tween	Acacia.Engine	method	TweenClip	to	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	with	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClock	clock_id	self|fallible	script
-acacia-tween	Acacia.Engine	method	TweenClock	named	assoc|fallible	script
+acacia-tween	Acacia.Engine	method	TweenClock	named	assoc	script
 acacia-tween	Acacia.Engine	method	TweenEffects	punch	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenEffects	shake	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenHandle	cancel	self|fallible	script

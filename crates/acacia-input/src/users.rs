@@ -13,6 +13,7 @@ use std::collections::VecDeque;
 pub(crate) const SNAPSHOT_HISTORY_CAPACITY: usize = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum InputUserError {
     #[error("input user is invalid or has been removed")]
     InvalidUser,

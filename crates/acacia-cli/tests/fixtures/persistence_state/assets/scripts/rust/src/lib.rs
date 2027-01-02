@@ -5,7 +5,8 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use acacia::script::{script, serializable, SaveMetadata, ScriptCtx, Start, Update};
+use acacia::persistence::SaveMetadata;
+use acacia::script::{script, serializable, ScriptCtx, Start, Update};
 use serde_json::{json, Value};
 
 #[serializable]

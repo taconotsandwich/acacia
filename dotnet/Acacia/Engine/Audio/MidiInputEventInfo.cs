@@ -5,10 +5,10 @@ namespace Acacia.Engine.Audio;
 public readonly record struct MidiInputEventInfo(
     ulong TimestampMicros,
     ulong DspSample,
-    uint ByteCount,
+    int ByteCount,
     bool ClockPaused
 )
 {
     internal static MidiInputEventInfo FromNative(FfiMidiInputInfo value) =>
-        new(value.TimestampMicros, value.DspSample, value.ByteCount, value.ClockPaused != 0);
+        new(value.TimestampMicros, value.DspSample, (int)value.ByteCount, value.ClockPaused != 0);
 }

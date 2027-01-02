@@ -2,7 +2,7 @@ use acacia_ui_controls::follow_scroll::{Event, FollowScroll};
 use acacia_ui_mount::dom::Document;
 use acacia_ui_mount::engine::{element_layout_rect, element_scroll_extent};
 
-use crate::presentation::SHOWN;
+use crate::presentation::shown;
 
 #[derive(Clone, Default)]
 pub(super) struct LogFollow {
@@ -19,7 +19,8 @@ impl LogFollow {
         let Some(el) = doc.get_element_by_id("logs") else {
             return false;
         };
-        let Some(rect) = element_layout_rect(&el).filter(|rect| el.check_visibility(SHOWN) && rect.height > 0.0) else {
+        let Some(rect) = element_layout_rect(&el).filter(|rect| el.check_visibility(shown()) && rect.height > 0.0)
+        else {
             // A list that is not shown has no rows to judge a move among, and
             // no reader moves it, so a move reported as it hid is forgotten.
             self.geometry = None;

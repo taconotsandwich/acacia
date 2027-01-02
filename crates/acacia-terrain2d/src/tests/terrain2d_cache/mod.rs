@@ -36,10 +36,7 @@ fn terrain() -> Terrain2D {
 }
 
 fn linear(position: Vec2) -> SplinePoint2D {
-    SplinePoint2D {
-        position: position.to_script(),
-        ..SplinePoint2D::default()
-    }
+    SplinePoint2D::default().with_position(position.to_script())
 }
 
 fn style() -> ShapePointStyle {
@@ -172,12 +169,12 @@ fn replacing_equivalent_component_restores_cached_local_bounds() {
 #[test]
 fn continuous_point_edits_preserve_the_other_tangents_length() {
     let mut terrain = terrain();
-    let point = SplinePoint2D {
-        position: Vector2::ZERO,
-        in_tangent: Vector2::new(-3.0, 0.0),
-        out_tangent: Vector2::new(5.0, 0.0),
-        mode: SplineTangentMode::Continuous,
-    };
+    let point = SplinePoint2D::new(
+        Vector2::ZERO,
+        Vector2::new(-3.0, 0.0),
+        Vector2::new(5.0, 0.0),
+        SplineTangentMode::Continuous,
+    );
     terrain.set_point(0, point, style()).unwrap();
 
     let mut point = terrain.get_point(0).unwrap();
@@ -200,11 +197,9 @@ fn continuous_point_edits_preserve_the_other_tangents_length() {
     assert_eq!(terrain.revision(), revision);
 
     // A broken point keeps each tangent as given.
-    let broken = SplinePoint2D {
-        out_tangent: Vector2::new(0.0, 2.0),
-        mode: SplineTangentMode::Broken,
-        ..point
-    };
+    let broken = point
+        .with_out_tangent(Vector2::new(0.0, 2.0))
+        .with_mode(SplineTangentMode::Broken);
     terrain.set_point(0, broken, style()).unwrap();
     assert_eq!(terrain.get_point(0), Some(broken));
 }
@@ -271,14 +266,8 @@ fn invalid_point_replacements_leave_points_and_revision_unchanged() {
     let non_finite = Err(Terrain2DError::Spline(SplineError::NonFinitePoint));
     for invalid in [
         linear(Vec2::new(f32::NAN, 0.0)),
-        SplinePoint2D {
-            in_tangent: Vector2::new(f32::INFINITY, 0.0),
-            ..SplinePoint2D::default()
-        },
-        SplinePoint2D {
-            out_tangent: Vector2::new(0.0, f32::NEG_INFINITY),
-            ..SplinePoint2D::default()
-        },
+        SplinePoint2D::default().with_in_tangent(Vector2::new(f32::INFINITY, 0.0)),
+        SplinePoint2D::default().with_out_tangent(Vector2::new(0.0, f32::NEG_INFINITY)),
     ] {
         assert_eq!(terrain.set_point(0, invalid, style()), non_finite);
         unchanged(&terrain);

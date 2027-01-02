@@ -74,19 +74,13 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
             )
             .unwrap();
             world.register_component::<Transform3D>("Transform");
-            let settings = TweenSettings {
-                clock: TweenClock::Manual,
-                ..Default::default()
-            };
+            let settings = TweenSettings::default().with_clock(TweenClock::Manual);
             let healthy = acacia_tween::engine::clip_play(
                 &TweenClip::delay(0.125)
                     .unwrap()
                     .append(acacia_tween::engine::clip_callback(|_| panic!("unexpected marker")))
                     .unwrap()
-                    .with(TweenSettings {
-                        repeat: TweenRepeat::restart(16).unwrap(),
-                        ..settings.clone()
-                    })
+                    .with(settings.clone().with_repeat(TweenRepeat::restart(16).unwrap()))
                     .unwrap(),
                 &mut world,
             )
@@ -105,10 +99,7 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                         TweenTarget::local_position_3d(entity).unwrap(),
                         acacia_core::Vector3::UNIT_X,
                         1.,
-                        TweenSettings {
-                            delay: 10.,
-                            ..settings.clone()
-                        },
+                        settings.clone().with_delay(10.),
                     )
                     .unwrap(),
                     &mut world,

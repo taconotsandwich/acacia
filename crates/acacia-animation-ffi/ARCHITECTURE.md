@@ -18,6 +18,8 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
   crates read and write parameters without a copy of the animator.
 - Exposes `checkpoints::issue_domain` so 2D and 3D animator FFI crates issue
   checkpoint tokens bound to the calling world's `IssuedIds` resource.
+- Turns the typed animation errors of both dimensions into the refusal a C#
+  exception carries (`refusal::AnimationRefusal`).
 - Registers `BoneMask` and `ParameterLayout` requestable catalog keys and the
   `before_dispatch` checkpoint schedule hook once for both animation packages.
 
@@ -27,6 +29,7 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
 |---|---|
 | `src/lib.rs`, `checkpoints` | `domain_ffi_exports!` table; `OWNERS` handle table, `IssuedIds`, `install`, `issue_domain` and the three checkpoint exports |
 | `parameter_access` | `ParameterAccess` (`read`, `write`, `take_noted`) and `ParameterValue` |
+| `refusal` | `AnimationRefusal`: the kind and code of a play, graph, montage section, ragdoll or checkpoint error, recorded with its text |
 | `parameter_names`, `conversions`, `registration` | `acacia_animation_intern_parameter_name`; `RootMotionMode` <-> `FfiRootMotionMode`; `register` |
 | `ffi_types` | Includes `src/ffi_types_animation.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/animation_core.toml` |
 
@@ -67,4 +70,4 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
 - `acacia_animation_checkpoint_status`, `acacia_animation_checkpoint_restore`,
   `acacia_animation_checkpoint_release`,
   `acacia_animation_intern_parameter_name`; `register`; `checkpoints::issue_domain`;
-  `parameter_access`.
+  `parameter_access`; `refusal::AnimationRefusal`.

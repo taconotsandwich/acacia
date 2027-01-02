@@ -91,7 +91,7 @@ impl Validate for AudioListener {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListenerZoneFilter {
     pub dimension: crate::AudioGeometryDimension,
-    pub layers: u32,
+    pub layers: acacia_zone::ZoneLayerMask,
 }
 
 impl Default for ListenerZoneFilter {
@@ -101,7 +101,7 @@ impl Default for ListenerZoneFilter {
             dimension: crate::AudioGeometryDimension::TwoD,
             #[cfg(not(all(feature = "dimension-2d", not(feature = "dimension-3d"))))]
             dimension: crate::AudioGeometryDimension::ThreeD,
-            layers: acacia_zone::ZoneLayerMask::ALL.value(),
+            layers: acacia_zone::ZoneLayerMask::ALL,
         }
     }
 }

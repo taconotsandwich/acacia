@@ -245,7 +245,7 @@ fn set_listener_2d(app: &App, position: Vec2) {
             0,
             acacia_audio_spatial::spatial::listeners::ListenerZoneFilter {
                 dimension: AudioGeometryDimension::TwoD,
-                layers: ZoneLayerMask::ALL.value(),
+                layers: ZoneLayerMask::ALL,
             },
         )
         .unwrap();

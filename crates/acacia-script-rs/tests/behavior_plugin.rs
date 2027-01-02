@@ -1,7 +1,8 @@
+use acacia_app::Time;
 use acacia_ecs::{Component, Schedule, World, WorldAccess};
 use acacia_script_host::{access::ResourceAccessRegistry, registry::NativeScriptRegistry};
 use acacia_script_host::{behavior::BehaviorStatus, behavior::Behaviors, behavior::install_behavior_systems};
-use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Time, Wait, script};
+use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Wait, script};
 use acacia_scripting_core::ScriptTypeId;
 use std::sync::Arc;
 

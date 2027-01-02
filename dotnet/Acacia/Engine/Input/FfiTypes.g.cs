@@ -14,8 +14,8 @@ public enum ActionPhase : byte
 
 public enum InputBlocking : byte
 {
-    None = 0,
-    BoundControls = 1,
+    BoundControls = 0,
+    None = 1,
     All = 2,
 }
 

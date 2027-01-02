@@ -17,16 +17,11 @@ fn value(response: EditorHostResponse) -> Value {
 }
 
 fn line() -> Vec<SplinePoint2D> {
-    let start = SplinePoint2D {
-        position: Vector2::ZERO,
-        out_tangent: Vector2::UNIT_Y,
-        mode: SplineTangentMode::Broken,
-        ..SplinePoint2D::default()
-    };
-    let end = SplinePoint2D {
-        position: Vector2::UNIT_X,
-        ..SplinePoint2D::default()
-    };
+    let start = SplinePoint2D::default()
+        .with_position(Vector2::ZERO)
+        .with_out_tangent(Vector2::UNIT_Y)
+        .with_mode(SplineTangentMode::Broken);
+    let end = SplinePoint2D::default().with_position(Vector2::UNIT_X);
     vec![start, end]
 }
 

@@ -165,10 +165,7 @@ fn a_montage_that_will_not_load_fails_as_missing() {
 /// Plays `state` on `entity`'s animator as a script's direct play does.
 fn play_directly(scene: &mut Scene, entity: Entity, state: u32) {
     let options = acacia_animation_core::engine::check_play_state(
-        AnimationFade {
-            seconds: 0.0,
-            curve: Ease::Linear,
-        },
+        AnimationFade::new(0.0, Ease::Linear),
         AnimationRestart::Restart,
         AnimationSync::None,
         PlaybackOwner::NONE,

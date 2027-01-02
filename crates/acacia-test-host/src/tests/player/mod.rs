@@ -107,10 +107,7 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
         id: "shutdown".into(),
         name: "shutdown".into(),
         language: TestLanguage::Rust,
-        source: SourceLocation {
-            file: "game.rs".into(),
-            line: 10,
-        },
+        source: SourceLocation::new("game.rs", 10),
         options: TestOptions::default(),
         covers: Vec::new(),
         parameters: Vec::new(),

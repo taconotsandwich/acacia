@@ -32,9 +32,19 @@ pub enum WindowFileDialogMode {
 /// Each entry in [`Self::extensions`] is given without its leading dot (for
 /// example `"png"`, `"txt"`). `"*"` alone matches every file.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FileDialogFilter {
     pub name: String,
     pub extensions: Vec<String>,
+}
+
+impl FileDialogFilter {
+    pub fn new(name: impl Into<String>, extensions: Vec<String>) -> Self {
+        Self {
+            name: name.into(),
+            extensions,
+        }
+    }
 }
 
 /// Options for opening or saving a file through a native file dialog.
@@ -42,12 +52,45 @@ pub struct FileDialogFilter {
 /// Each filter extension in [`Self::filters`] is given without its leading
 /// dot; `"*"` alone matches every file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FileDialogOptions {
     pub title: Option<String>,
     pub directory: Option<String>,
     pub default_name: Option<String>,
     pub filters: Vec<FileDialogFilter>,
     pub allow_multiple: bool,
+}
+
+impl FileDialogOptions {
+    /// Replaces [`Self::title`].
+    pub fn with_title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Replaces [`Self::directory`].
+    pub fn with_directory(mut self, directory: impl Into<String>) -> Self {
+        self.directory = Some(directory.into());
+        self
+    }
+
+    /// Replaces [`Self::default_name`].
+    pub fn with_default_name(mut self, default_name: impl Into<String>) -> Self {
+        self.default_name = Some(default_name.into());
+        self
+    }
+
+    /// Replaces [`Self::filters`].
+    pub fn with_filters(mut self, filters: Vec<FileDialogFilter>) -> Self {
+        self.filters = filters;
+        self
+    }
+
+    /// Replaces [`Self::allow_multiple`].
+    pub fn with_allow_multiple(mut self, allow_multiple: bool) -> Self {
+        self.allow_multiple = allow_multiple;
+        self
+    }
 }
 
 /// One file dialog for the host to show.

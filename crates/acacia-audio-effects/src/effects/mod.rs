@@ -101,7 +101,7 @@ pub enum AudioEffectKind {
 }
 
 impl AudioEffectKind {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: &'static [Self] = &[
         Self::LowPass,
         Self::HighPass,
         Self::BandPass,

@@ -16,8 +16,8 @@ impl FfiActionPhase {
 pub struct FfiInputBlocking(pub u8);
 
 impl FfiInputBlocking {
-    pub const NONE: Self = Self(0);
-    pub const BOUND_CONTROLS: Self = Self(1);
+    pub const BOUND_CONTROLS: Self = Self(0);
+    pub const NONE: Self = Self(1);
     pub const ALL: Self = Self(2);
 }
 

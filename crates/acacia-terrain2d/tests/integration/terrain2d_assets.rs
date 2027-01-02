@@ -216,9 +216,8 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
     let mut terrain = Terrain2D::default().with_profile_handle(Handle::new(profile_id));
     let points = [Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
         .into_iter()
-        .map(|position| acacia_spline::SplinePoint2D {
-            position: acacia_core::engine::ToScript::to_script(position),
-            ..acacia_spline::SplinePoint2D::default()
+        .map(|position| {
+            acacia_spline::SplinePoint2D::default().with_position(acacia_core::engine::ToScript::to_script(position))
         })
         .collect();
     terrain

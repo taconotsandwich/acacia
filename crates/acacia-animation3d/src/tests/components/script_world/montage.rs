@@ -119,10 +119,7 @@ fn a_played_montage_holds_its_slot_and_answers_through_its_handle() {
 
     assert_eq!(
         playback,
-        PlaybackStatus {
-            result: PlaybackResult::Active,
-            contribution: PlaybackContribution::Active,
-        }
+        PlaybackStatus::new(PlaybackResult::Active, PlaybackContribution::Active)
     );
     assert!(held);
 }
@@ -186,10 +183,7 @@ fn an_authored_play_takes_the_replacement_authored_on_its_montage() {
     assert_eq!(refused.result, PlaybackResult::Rejected);
     assert_eq!(
         first,
-        PlaybackStatus {
-            result: PlaybackResult::Interrupted,
-            contribution: PlaybackContribution::Outgoing,
-        }
+        PlaybackStatus::new(PlaybackResult::Interrupted, PlaybackContribution::Outgoing)
     );
     assert_eq!(replacing.result, PlaybackResult::Active);
 }

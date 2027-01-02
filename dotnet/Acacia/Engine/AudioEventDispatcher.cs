@@ -128,12 +128,12 @@ internal static class AudioEventDispatcher
                 }
                 break;
             case EngineEventId.AudioBeat:
-                var beat = new AudioBeatEvent(evt.F640, evt.U321, checked((byte)evt.U320), evt.U64Aux);
+                var beat = new AudioBeatEvent(evt.F640, (int)evt.U321, checked((byte)evt.U320), evt.U64Aux);
                 foreach (var callback in Beats.ToArray())
                     callback.Invoke(beat);
                 break;
             case EngineEventId.AudioBar:
-                var bar = new AudioBarEvent(evt.U321, evt.U64Aux);
+                var bar = new AudioBarEvent((int)evt.U321, evt.U64Aux);
                 foreach (var callback in Bars.ToArray())
                     callback.Invoke(bar);
                 break;
@@ -165,8 +165,8 @@ internal static class AudioEventDispatcher
                 byte qMultiple = (byte)((evt.U320 >> 8) & 0xFF);
                 var subdivision = new AudioSubdivisionEvent(
                     Quantization.FromWire(qKind, qMultiple),
-                    evt.U323,
-                    evt.U321,
+                    (int)evt.U323,
+                    (int)evt.U321,
                     evt.F640,
                     evt.U64Aux
                 );

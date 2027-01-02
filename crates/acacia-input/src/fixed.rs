@@ -14,6 +14,7 @@ pub(crate) use history::{FixedActionRecord, FixedFrameRecord, FrameCursor};
 pub use history::{FixedActionSample, FixedFrameSample, InputButtonState};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum FixedFrameError {
     #[error("input user is invalid or has been removed")]
     InvalidUser,
@@ -256,7 +257,6 @@ pub(crate) fn capture_frame(
 fn typed_neutral(maps: &crate::mapping::ActionMapSet, kind: &crate::InputValueKind) -> crate::InputValue {
     use crate::{InputValue as Value, InputValueKind as Kind};
     match kind {
-        Kind::None => Value::None,
         Kind::Button => Value::Button(false),
         Kind::Axis => Value::Axis(0.0),
         Kind::Vector2 => Value::Vector2(Vector2::ZERO),
@@ -276,6 +276,7 @@ fn typed_neutral(maps: &crate::mapping::ActionMapSet, kind: &crate::InputValueKi
                     bytes: vec![0; schema.payload_size as usize],
                 })
         }
+        _ => Value::None,
     }
 }
 

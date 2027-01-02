@@ -17,7 +17,7 @@ fn user_error(error: InputUserError) -> StatusCode {
     match error {
         InputUserError::InvalidUser | InputUserError::DisconnectedDevice => StatusCode::InvalidHandle,
         InputUserError::IndicesExhausted => StatusCode::PoolFull,
-        InputUserError::PrimaryRemoval | InputUserError::UndeclaredScheme => StatusCode::InvalidArgument,
+        _ => StatusCode::InvalidArgument,
     }
 }
 

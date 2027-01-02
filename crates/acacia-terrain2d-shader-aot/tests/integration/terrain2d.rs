@@ -133,10 +133,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
         Vec2::new(16.0, 16.0),
         Vec2::new(-16.0, 16.0),
     ]
-    .map(|position| acacia_spline::SplinePoint2D {
-        position: position.to_script(),
-        ..acacia_spline::SplinePoint2D::default()
-    });
+    .map(|position| acacia_spline::SplinePoint2D::default().with_position(position.to_script()));
     terrain
         .set_spline(
             acacia_spline::Spline2D::default()

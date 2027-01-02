@@ -22,6 +22,7 @@ use crate::script_session::RUST_SCRIPT_SESSION;
 
 /// How a text session claims text input.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct TextInputOptions {
     /// Where the input method composes, in the primary window's physical
     /// pixels; `None` lets the platform place its candidates.
@@ -33,6 +34,26 @@ pub struct TextInputOptions {
     /// platform's soft keyboard and of the engine UI's on-screen keyboard,
     /// which shows a password's draft hidden.
     pub purpose: TextInputPurpose,
+}
+
+impl TextInputOptions {
+    /// Replaces [`Self::candidate_area`].
+    pub fn with_candidate_area(mut self, candidate_area: Rect) -> Self {
+        self.candidate_area = Some(candidate_area);
+        self
+    }
+
+    /// Replaces [`Self::block_gameplay_keys`].
+    pub fn with_block_gameplay_keys(mut self, block_gameplay_keys: bool) -> Self {
+        self.block_gameplay_keys = block_gameplay_keys;
+        self
+    }
+
+    /// Replaces [`Self::purpose`].
+    pub fn with_purpose(mut self, purpose: TextInputPurpose) -> Self {
+        self.purpose = purpose;
+        self
+    }
 }
 
 impl Default for TextInputOptions {
@@ -47,6 +68,7 @@ impl Default for TextInputOptions {
 
 /// Why a text session refused a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum TextInputError {
     #[error("text input candidate area must be finite")]
     NonFiniteArea,

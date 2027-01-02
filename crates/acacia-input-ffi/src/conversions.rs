@@ -8,10 +8,10 @@ use crate::ffi_types::FfiIntentEntry;
 #[cfg(feature = "input-maps")]
 pub fn action_phase_to_ffi(p: acacia_input::ActionPhase) -> FfiActionPhase {
     match p {
-        acacia_input::ActionPhase::Waiting => FfiActionPhase::WAITING,
         acacia_input::ActionPhase::Started => FfiActionPhase::STARTED,
         acacia_input::ActionPhase::Performed => FfiActionPhase::PERFORMED,
         acacia_input::ActionPhase::Canceled => FfiActionPhase::CANCELED,
+        _ => FfiActionPhase::WAITING,
     }
 }
 

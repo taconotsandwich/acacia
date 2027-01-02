@@ -28,7 +28,7 @@ impl TryFrom<u8> for AudioGeometryDimension {
 #[serde(default)]
 pub struct AudioGeometryOcclusion {
     pub dimension: AudioGeometryDimension,
-    pub layer_mask: u32,
+    pub layer_mask: acacia_ecs::PhysicsLayerMask,
     pub include_triggers: bool,
     pub blocked: AudioOcclusion,
     /// Minimum game-time interval between ray queries. Zero queries every update.
@@ -43,7 +43,7 @@ impl Default for AudioGeometryOcclusion {
     fn default() -> Self {
         Self {
             dimension: AudioGeometryDimension::ThreeD,
-            layer_mask: u32::MAX,
+            layer_mask: acacia_ecs::PhysicsLayerMask::ALL,
             include_triggers: false,
             blocked: AudioOcclusion {
                 occlusion: 1.0,

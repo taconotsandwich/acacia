@@ -244,15 +244,8 @@ fn axes_colors_and_effects_refuse_shapes_they_cannot_animate() {
         Some(TweenError::TypeMismatch)
     );
 
-    let shake = TweenShakeSettings {
-        frequency: 10.,
-        damping: 1.,
-        seed: 1,
-    };
-    let punch = TweenPunchSettings {
-        frequency: 10.,
-        damping: 1.,
-    };
+    let shake = TweenShakeSettings::new(10., 1., 1);
+    let punch = TweenPunchSettings::new(10., 1.);
     let turn = || TweenTarget::<Quaternion>::named("turn").unwrap();
     assert_eq!(
         TweenEffects::shake(turn(), Quaternion::IDENTITY, 1., shake).err(),

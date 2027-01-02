@@ -154,10 +154,7 @@ fn local_and_world_targets_share_ownership_independent_of_slot_reuse() {
     .unwrap();
     let rejected = acacia_tween::engine::clip_play(
         &second
-            .with(TweenSettings {
-                conflict: TweenConflictPolicy::Reject,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_conflict(TweenConflictPolicy::Reject))
             .unwrap(),
         &mut world,
     )
@@ -212,10 +209,7 @@ fn delayed_world_capture_is_partition_invariant_even_when_the_parent_was_created
                 TweenTarget::world_position_3d(child).unwrap(),
                 Vector3::UNIT_X * 10.0,
                 1.0,
-                TweenSettings {
-                    delay: 0.5,
-                    ..Default::default()
-                },
+                TweenSettings::default().with_delay(0.5),
             )
             .unwrap(),
             &mut world,

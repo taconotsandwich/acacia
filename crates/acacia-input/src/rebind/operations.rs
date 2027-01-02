@@ -21,11 +21,32 @@ impl InputRebind {
 }
 
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct InputRebindOptions {
     pub cancel_with: Option<String>,
     /// How many seconds the rebind waits for a control; zero waits forever.
     pub timeout: f64,
     pub conflicts: super::InputConflictPolicy,
+}
+
+impl InputRebindOptions {
+    /// Replaces [`Self::cancel_with`].
+    pub fn with_cancel_with(mut self, cancel_with: impl Into<String>) -> Self {
+        self.cancel_with = Some(cancel_with.into());
+        self
+    }
+
+    /// Replaces [`Self::timeout`].
+    pub fn with_timeout(mut self, timeout: f64) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Replaces [`Self::conflicts`].
+    pub fn with_conflicts(mut self, conflicts: super::InputConflictPolicy) -> Self {
+        self.conflicts = conflicts;
+        self
+    }
 }
 
 #[derive(Debug, Clone)]

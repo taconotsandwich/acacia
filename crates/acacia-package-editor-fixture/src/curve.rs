@@ -82,7 +82,7 @@ fn format(points: &[Point]) -> String {
         CurveInterpolation::Linear => "Linear",
         CurveInterpolation::Step => "Step",
         CurveInterpolation::CubicSpline => "CubicSpline",
-        CurveInterpolation::CubicHermite => "CubicHermite",
+        _ => "CubicHermite",
     };
     let mut text = format!("{mode}\n");
     for point in points {

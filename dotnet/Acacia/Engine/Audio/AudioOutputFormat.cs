@@ -8,7 +8,7 @@ public readonly record struct AudioOutputFormat(
     string DeviceId,
     AudioBackend Backend,
     string DeviceName,
-    uint SampleRate,
-    ushort Channels,
+    int SampleRate,
+    int Channels,
     AudioStreamBuffering Buffering
 );

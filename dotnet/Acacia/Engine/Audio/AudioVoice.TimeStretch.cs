@@ -74,7 +74,7 @@ public readonly partial struct AudioVoice
     }
 
     /// <summary>Maximum native source frames read ahead. Already buffered clips have no added output delay.</summary>
-    public unsafe uint TimeStretchLookaheadFrames
+    public unsafe int TimeStretchLookaheadFrames
     {
         get
         {
@@ -84,7 +84,7 @@ public readonly partial struct AudioVoice
                 NativeMethods.acacia_audio_voice_get_time_stretch_lookahead(Id.NativeValue, (IntPtr)(&frames)),
                 "Time stretch lookahead read failed"
             );
-            return frames;
+            return (int)frames;
         }
     }
 }

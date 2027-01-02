@@ -24,8 +24,8 @@ use acacia_animation_core::engine::{
 };
 use acacia_animation_core::{
     ActiveTagTracker, AnimationBool, AnimationFloat, AnimationInt, AnimationLodMode, AnimationParameterName,
-    AnimationParameters, AnimationTrigger, AnimationUpdateMode, AnimatorParameterLayout, OverriddenParameter,
-    ParameterLayout, RootMotionMode,
+    AnimationParameters, AnimationPlayError, AnimationTrigger, AnimationUpdateMode, AnimatorParameterLayout,
+    OverriddenParameter, ParameterLayout, RootMotionMode,
 };
 
 mod parameter_overrides;
@@ -316,11 +316,10 @@ impl Animator3D {
         self.speed
     }
 
-    /// Set playback speed multiplier. Non-finite values are ignored.
-    pub fn set_speed(&mut self, speed: f32) {
-        if speed.is_finite() {
-            self.speed = speed;
-        }
+    /// Set playback speed multiplier. A speed that is not finite is refused.
+    pub fn set_speed(&mut self, speed: f32) -> Result<(), AnimationPlayError> {
+        self.speed = crate::engine::check_speed(speed)?;
+        Ok(())
     }
 
     /// Simulation clock driving this animator.

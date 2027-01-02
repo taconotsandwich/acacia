@@ -712,18 +712,15 @@ fn recognize_canvas_gestures(
                 contacts_held.take_over(world, state, stream.as_deref_mut(), frame, &[UIPointerId::new(pointer)]);
             }
             ResolvedGestureEvent::Tap { tap, node } => {
-                let facts = UIPointerFacts {
-                    pointer: UIPointerId::new(tap.pointer),
-                    pointer_type: pointer_type_from_feed(tap.kind),
-                    button: UIPointerButton::Primary,
-                    buttons: UIPointerButtons::NONE,
-                    window_x: tap.position[0],
-                    window_y: tap.position[1],
-                    delta_x: 0.0,
-                    delta_y: 0.0,
-                    pressure: 0.0,
-                    click_count: tap.click_count.max(1),
-                };
+                let facts = UIPointerFacts::new(UIPointerId::new(tap.pointer), pointer_type_from_feed(tap.kind))
+                    .with_button(UIPointerButton::Primary)
+                    .with_buttons(UIPointerButtons::NONE)
+                    .with_window_x(tap.position[0])
+                    .with_window_y(tap.position[1])
+                    .with_delta_x(0.0)
+                    .with_delta_y(0.0)
+                    .with_pressure(0.0)
+                    .with_click_count(tap.click_count.max(1));
                 let key = UIEventId::Click.at(UIEventPhase::End);
                 push_ui_event(
                     world,

@@ -34,7 +34,7 @@ impl Update for ClipPlayer {
         let node = cx.entity();
         let direct = SpriteAnimator::play(cx, node, self.clip).map(|()| {
             if let Some(animator) = SpriteAnimator::of(cx, node) {
-                animator.seek(0.5);
+                animator.seek(0.5).unwrap();
             }
             (
                 SpriteAnimator::current_frame(cx, node),
@@ -126,7 +126,8 @@ fn a_script_declaring_the_animator_for_reading_reads_the_frame() {
         SpriteAnimator::play(ctx, node, AssetRef::new(id)).expect("the clip is served");
         SpriteAnimator::of(ctx, node)
             .expect("the node has an animator")
-            .seek(0.5);
+            .seek(0.5)
+            .unwrap();
     });
     harness.attach(node, FrameReader::default());
 

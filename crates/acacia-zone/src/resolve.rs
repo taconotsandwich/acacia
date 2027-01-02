@@ -306,6 +306,7 @@ fn apply_ordered_block(
                     out_values[field_idx].value.clone_from(&src.value);
                 }
             }
+            _ => {}
         }
     }
 }
@@ -431,6 +432,7 @@ pub(crate) fn resolve_contributions<T>(
                             field_idx,
                         );
                     }
+                    _ => {}
                 }
             }
             if let Some((conflicts, before)) = &before {

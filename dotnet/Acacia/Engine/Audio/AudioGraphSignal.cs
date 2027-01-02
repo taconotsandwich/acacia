@@ -10,7 +10,7 @@ public abstract record AudioGraphSignal
 {
     private AudioGraphSignal() { }
 
-    public sealed record Audio(ushort Channels) : AudioGraphSignal;
+    public sealed record Audio(int Channels) : AudioGraphSignal;
 
     public sealed record Float : AudioGraphSignal;
 

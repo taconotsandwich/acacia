@@ -114,10 +114,7 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
         world.register_component::<Transform3D>("Transform");
         let entity = world.spawn();
         world.add_component(entity, Transform3D::identity());
-        let settings = TweenSettings {
-            clock: TweenClock::Manual,
-            ..Default::default()
-        };
+        let settings = TweenSettings::default().with_clock(TweenClock::Manual);
         let clip = TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
             acacia_core::Vector3::UNIT_X,
@@ -131,14 +128,11 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
         }
         let handle = acacia_tween::engine::clip_play(
             &clip
-                .with(TweenSettings {
-                    conflict: if outcome == TweenOutcome::ConflictRejected {
-                        TweenConflictPolicy::Reject
-                    } else {
-                        TweenConflictPolicy::Replace
-                    },
-                    ..settings
-                })
+                .with(settings.with_conflict(if outcome == TweenOutcome::ConflictRejected {
+                    TweenConflictPolicy::Reject
+                } else {
+                    TweenConflictPolicy::Replace
+                }))
                 .unwrap(),
             &mut world,
         )
@@ -184,6 +178,7 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
             }
             TweenOutcome::SessionReset => drop(world.take()),
             TweenOutcome::ConflictRejected => TweenPlugin::advance_manual(active, 0.).unwrap(),
+            _ => unreachable!("the loop names every outcome"),
         }
         assert_eq!(wakes.calls.load(Ordering::Relaxed), 1);
         assert_eq!(calls.load(Ordering::Relaxed), 0);

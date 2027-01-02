@@ -416,7 +416,7 @@ impl Animator2D {
             self.playbacks.finish(previous.handle, PlaybackResult::Interrupted);
             match options.replacement {
                 SlotReplacement::BlendOut => self.push_outgoing_montage(slot.to_owned(), previous),
-                SlotReplacement::Reject | SlotReplacement::Cut => self
+                _ => self
                     .playbacks
                     .set_contribution(previous.handle, PlaybackContribution::None),
             }
@@ -493,7 +493,7 @@ impl Animator2D {
                 self.playbacks.finish(handle, PlaybackResult::Cancelled);
                 match stop {
                     PlaybackStop::BlendOut => self.push_outgoing_montage(slot, instance),
-                    PlaybackStop::Immediate => self.playbacks.set_contribution(handle, PlaybackContribution::None),
+                    _ => self.playbacks.set_contribution(handle, PlaybackContribution::None),
                 }
                 self.touch_playback();
             }

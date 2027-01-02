@@ -100,7 +100,7 @@ public sealed class InputCommandTests
     public void InvalidControlsAndNonFiniteValuesCannotReachTheHost()
     {
         TestContext context = TestExecutionTests.Context();
-        Assert.Throws<ArgumentOutOfRangeException>(() => context.Input.Press((Key)int.MaxValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => context.Input.Press((Key)byte.MaxValue));
         Assert.Throws<ArgumentOutOfRangeException>(() => context.Input.PressMouse((MouseButton)int.MaxValue));
         Assert.Throws<ArgumentOutOfRangeException>(() => context.Input.SetGamepadAxis(0, 0, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => context.Input.SetGamepadAxis(0, 0, 1.01f));

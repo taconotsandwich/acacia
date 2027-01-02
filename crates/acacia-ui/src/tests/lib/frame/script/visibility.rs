@@ -12,7 +12,7 @@ fn visibility_binding(world: &mut World, canvas: Entity, visible: bool) {
 fn presented_visibility(world: &mut World, canvas: Entity, visible: bool) {
     let doc = document_from_world(world, canvas);
     let screen = doc.get_element_by_id("screen").expect("document authors #screen");
-    assert_eq!(screen.check_visibility(SHOWN), visible);
+    assert_eq!(screen.check_visibility(shown()), visible);
     let rect = element_layout_rect(&screen);
     assert_eq!(rect.is_some_and(|rect| rect.width > 0.0), visible);
     assert_eq!(rect.is_some_and(|rect| rect.height > 0.0), visible);
@@ -27,7 +27,7 @@ fn unwritten_visibility_binding_is_hidden_on_the_first_frame() {
         document_from_world(&mut world, canvas)
             .get_element_by_id("plain")
             .unwrap()
-            .check_visibility(SHOWN)
+            .check_visibility(shown())
     );
 }
 
@@ -67,14 +67,9 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
     visibility_binding(&mut world, canvas, true);
     frame(&mut world);
     presented_visibility(&mut world, canvas, true);
-    for (source, plain) in [
-        ("shown", "reloaded"),
-        ("replacement", "rebound"),
-        ("shown", "plain"),
-    ] {
-        let replacement = acacia_ui_mount::test_support::document(
-            &BOUND_VISIBILITY.replace("shown", source).replace("plain", plain),
-        );
+    for (source, plain) in [("shown", "reloaded"), ("replacement", "rebound"), ("shown", "plain")] {
+        let replacement =
+            acacia_ui_mount::test_support::document(&BOUND_VISIBILITY.replace("shown", source).replace("plain", plain));
         assert!(
             UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
                 acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(world, state, &replacement)

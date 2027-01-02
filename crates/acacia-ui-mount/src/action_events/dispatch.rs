@@ -37,12 +37,11 @@ const fn to_event_options(options: UIListenerOptions) -> ListenerOptions {
     }
 }
 
-const fn to_ui_options(options: ListenerOptions) -> UIListenerOptions {
-    UIListenerOptions {
-        capture: options.capture,
-        passive: options.passive,
-        once: options.once,
-    }
+fn to_ui_options(options: ListenerOptions) -> UIListenerOptions {
+    UIListenerOptions::default()
+        .with_capture(options.capture)
+        .with_passive(options.passive)
+        .with_once(options.once)
 }
 
 const fn to_ui_dispatch_phase(phase: DispatchPhase) -> UIDispatchPhase {

@@ -8,6 +8,7 @@ use crate::{ControlId, Input};
 
 /// A mouse button. `Back` and `Forward` are the side buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MouseButton {
     Left,
     Right,

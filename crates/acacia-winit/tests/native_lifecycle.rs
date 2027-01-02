@@ -128,12 +128,10 @@ mod native {
                     write_window(world, command).unwrap();
                 }
                 Action::CreateSecondary => {
-                    let descriptor = WindowDescriptor {
-                        title: "Acacia lifecycle secondary".into(),
-                        size: acacia_window::WindowSize::new(320, 240),
-                        click_through: true,
-                        ..WindowDescriptor::default()
-                    };
+                    let descriptor = WindowDescriptor::default()
+                        .with_title("Acacia lifecycle secondary")
+                        .with_size(acacia_window::WindowSize::new(320, 240))
+                        .with_click_through(true);
                     let id = world.resource_mut::<Windows>().create(&descriptor);
                     world.resource_mut::<WindowCommands>().create_for(id, descriptor);
                     world.resource_mut::<WindowPreparation>().defer(id, |world, _| {

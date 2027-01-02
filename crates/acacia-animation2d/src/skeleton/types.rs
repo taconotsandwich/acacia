@@ -81,9 +81,24 @@ pub struct PhysicsConstraintIndex {
 /// Local 2D bone pose extending [`NodePose2D`] with X/Y shear angles in radians.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct BonePose2D {
     pub trs: NodePose2D,
     pub shear: Vector2,
+}
+
+impl BonePose2D {
+    /// Replaces [`Self::trs`].
+    pub fn with_trs(mut self, trs: NodePose2D) -> Self {
+        self.trs = trs;
+        self
+    }
+
+    /// Replaces [`Self::shear`].
+    pub fn with_shear(mut self, shear: Vector2) -> Self {
+        self.shear = shear;
+        self
+    }
 }
 
 impl Default for BonePose2D {

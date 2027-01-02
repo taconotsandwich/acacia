@@ -28,10 +28,7 @@ fn play(steps: &[f64]) -> Vec<&'static str> {
     // A newer root finishes first, at frame time 0.125 with its own scale.
     let short_clip = TweenClip::delay(0.25)
         .unwrap()
-        .with(TweenSettings {
-            time_scale: 2.,
-            ..Default::default()
-        })
+        .with(TweenSettings::default().with_time_scale(2.))
         .unwrap();
     let short_handle = acacia_tween::engine::clip_play(&short_clip, &mut world).unwrap();
     acacia_tween::engine::handle_on_complete(&short_handle, &mut world, move |_| {

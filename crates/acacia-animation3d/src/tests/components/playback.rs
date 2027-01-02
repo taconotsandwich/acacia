@@ -66,7 +66,7 @@ fn advance(animator: &mut Animator3D, montage: &Montage3D, dt: f32) -> HashMap<S
 }
 
 fn state(result: PlaybackResult, contribution: PlaybackContribution) -> PlaybackStatus {
-    PlaybackStatus { result, contribution }
+    PlaybackStatus::new(result, contribution)
 }
 
 #[test]

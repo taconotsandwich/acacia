@@ -232,10 +232,7 @@ fn removal_replacement_and_hot_reload_reap_paused_delayed_and_forced_playback() 
                     let entity = if authored { project } else { builtin };
                     let handle = acacia_tween::engine::clip_play(
                         &scalar(entity, "roughness", 1.)
-                            .with(TweenSettings {
-                                delay: if mode == 2 { 100. } else { 0. },
-                                ..Default::default()
-                            })
+                            .with(TweenSettings::default().with_delay(if mode == 2 { 100. } else { 0. }))
                             .unwrap(),
                         &mut world,
                     )
@@ -352,10 +349,7 @@ fn backward_seek_restores_override_state_captured_at_activation() {
     let (_, entity) = renderers(&mut world);
     let handle = acacia_tween::engine::clip_play(
         &scalar(entity, "roughness", 1.)
-            .with(TweenSettings {
-                delay: 1.,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_delay(1.))
             .unwrap(),
         &mut world,
     )

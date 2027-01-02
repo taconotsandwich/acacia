@@ -68,7 +68,7 @@ public sealed class ColorTests
     }
 
     [Fact]
-    public void FromLinear_ClampsOutOfRangeChannelsAndRejectsNaN()
+    public void FromLinear_ClampsOutOfRangeChannelsAndTakesNaNAsZero()
     {
         Color clamped = Color.FromLinear(new Vector4(-0.25f, 1.5f, float.NegativeInfinity, 2f));
         Assert.Equal(new Color(0f, 1f, 0f, 1f), clamped);
@@ -76,8 +76,8 @@ public sealed class ColorTests
         Color negAlpha = Color.FromLinear(new Vector4(float.PositiveInfinity, -10f, 0f, -0.5f));
         Assert.Equal(new Color(1f, 0f, 0f, 0f), negAlpha);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => Color.FromLinear(new Vector4(float.NaN, 0f, 0f, 1f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Color.FromLinear(new Vector4(0f, 0f, 0f, float.NaN)));
+        Assert.Equal(new Color(0f, 1f, 0f, 1f), Color.FromLinear(new Vector4(float.NaN, 1f, 0f, 1f)));
+        Assert.Equal(new Color(1f, 0f, 0f, 0f), Color.FromLinear(new Vector4(1f, 0f, 0f, float.NaN)));
     }
 
     [Fact]

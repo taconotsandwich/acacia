@@ -208,10 +208,7 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
 fn linear_spline(positions: &[Vec2], closed: bool) -> acacia_spline::Spline2D {
     let points = positions
         .iter()
-        .map(|&position| acacia_spline::SplinePoint2D {
-            position: position.to_script(),
-            ..acacia_spline::SplinePoint2D::default()
-        })
+        .map(|&position| acacia_spline::SplinePoint2D::default().with_position(position.to_script()))
         .collect();
     acacia_spline::Spline2D::default()
         .with_points(points)

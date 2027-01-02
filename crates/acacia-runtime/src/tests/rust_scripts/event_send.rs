@@ -18,7 +18,7 @@ struct FocusHerald {
 impl Update for FocusHerald {
     fn update(&mut self, ctx: &mut ScriptCtx) {
         if !self.sent {
-            Events::send(ctx, ApplicationFocusEvent { focused: false });
+            Events::send(ctx, ApplicationFocusEvent::new(false));
             self.sent = true;
         }
     }
@@ -72,7 +72,7 @@ fn a_sent_event_reaches_scripts_and_the_world_after_the_next_swap() {
         .read_events::<ApplicationFocusEvent>()
         .expect("the app registers the focus event")
         .to_vec();
-    assert_eq!(world_sees, vec![ApplicationFocusEvent { focused: false }]);
+    assert_eq!(world_sees, vec![ApplicationFocusEvent::new(false)]);
 
     app.update();
     assert_eq!(

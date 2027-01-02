@@ -26,7 +26,7 @@ fn a_parameter_is_refused_on_another_kind_of_effect() {
 
 #[test]
 fn the_abi_code_round_trips_and_zero_names_nothing() {
-    for kind in AudioEffectKind::ALL {
+    for &kind in AudioEffectKind::ALL {
         for index in [0, 1, 63, usize::from(u16::MAX)] {
             let id = effect_parameter(kind, index);
             assert_eq!(AudioEffectParameterId::from_code(id.code()).unwrap(), id);

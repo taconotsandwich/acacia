@@ -9,6 +9,7 @@ use crate::{Input, InputValue};
 
 /// A gamepad button by its position: `South` is the bottom face button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GamepadButton {
     South,
     East,
@@ -51,6 +52,7 @@ impl GamepadButton {
 
 /// A gamepad axis: one direction of a stick, a trigger or the d-pad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GamepadAxis {
     LeftStickX,
     LeftStickY,

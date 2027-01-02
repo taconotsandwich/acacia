@@ -348,13 +348,11 @@ fn open_floating_window(
     let mut windows = world.resource_mut::<Windows>();
     let scale = windows.primary().map_or(1.0, |main| main.scale_factor);
     let [width, height] = physical_size(opening, scale);
-    let descriptor = WindowDescriptor {
-        title: title.to_string(),
-        size: acacia_window::WindowSize::new(width, height),
-        decorations: true,
-        theme: acacia_window::WindowTheme::Dark,
-        ..Default::default()
-    };
+    let descriptor = WindowDescriptor::default()
+        .with_title(title.to_string())
+        .with_size(acacia_window::WindowSize::new(width, height))
+        .with_decorations(true)
+        .with_theme(acacia_window::WindowTheme::Dark);
     let origin = windows.primary().and_then(|main| {
         let offset = (FLOATING_OFFSET * scale).round() as i32;
         main.desktop_origin.map(|[x, y]| [x + offset, y + offset])

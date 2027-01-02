@@ -13,19 +13,21 @@ pub struct AudioConcurrencyOptions {
 
 impl Validate for AudioConcurrencyOptions {
     fn validate(&self) -> Result<(), AudioError> {
+        let refuse = |reason| {
+            Err(AudioError::InvalidParameter {
+                name: "concurrency",
+                reason,
+            })
+        };
         if self.groups.len() > 8 {
-            return Err(AudioError::InvalidEvent(
-                "at most eight concurrency groups are supported".into(),
-            ));
+            return refuse("at most eight concurrency groups are supported");
         }
         for (index, name) in self.groups.iter().enumerate() {
             if name.trim().is_empty() || name.len() > 256 {
-                return Err(AudioError::InvalidEvent(
-                    "concurrency names need 1 to 256 UTF-8 bytes".into(),
-                ));
+                return refuse("concurrency names need 1 to 256 UTF-8 bytes");
             }
             if self.groups[..index].contains(name) {
-                return Err(AudioError::InvalidEvent("duplicate concurrency group".into()));
+                return refuse("duplicate concurrency group");
             }
         }
         Ok(())

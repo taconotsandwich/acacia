@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::TestCommand;
 
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum InputRecordingError {
     #[error("input recording requires positive resolved frame/fixed clock deltas in a live engine frame")]
     InvalidClock { frame_delta: f32, fixed_delta: f32 },
@@ -42,6 +43,7 @@ pub struct RecordedInput {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct InputRecording {
     pub frame_delta: f32,
     pub fixed_delta: f32,

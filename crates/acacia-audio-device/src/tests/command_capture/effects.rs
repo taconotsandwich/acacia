@@ -155,7 +155,7 @@ fn points(first: f32, last: f32) -> [AudioAutomationPoint; 2] {
 
 #[test]
 fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edits() {
-    for kind in AudioEffectKind::ALL {
+    for &kind in AudioEffectKind::ALL {
         let Ok(config) = AudioEffectConfig::for_kind(kind) else {
             continue;
         };

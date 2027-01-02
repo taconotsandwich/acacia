@@ -8,14 +8,14 @@ public sealed class AudioSourceGraph : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;
-    public uint SampleRate { get; }
+    public int SampleRate { get; }
     public AudioSourceGraphOptions Options { get; }
     public AudioGraphLayout Layout { get; }
 
     internal AudioSourceGraph(ulong handle, uint rate, AudioSourceGraphOptions options, AudioGraphLayout layout)
     {
         _handle = handle;
-        SampleRate = rate;
+        SampleRate = (int)rate;
         Options = options;
         Layout = layout;
     }

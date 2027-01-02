@@ -9,6 +9,7 @@ use crate::ids::{UIBindingId, UICollectionFieldId};
 ui_enum! {
     /// Why a DOM or presentation operation was refused.
     #[derive(thiserror::Error, serde::Serialize, serde::Deserialize)]
+    #[non_exhaustive]
     pub enum UICommandError {
         /// No mounted element has that identity.
         #[error("UI element or canvas not found")]
@@ -59,6 +60,7 @@ ui_enum! {
 ui_enum! {
     /// What one `<canvas>` draw list item paints.
     #[derive(serde::Serialize, serde::Deserialize)]
+    #[non_exhaustive]
     pub enum UIDrawKind {
         /// An SVG path, filled and then stroked.
         Path = 0,
@@ -126,6 +128,7 @@ impl UICollectionKey {
 ui_enum! {
     /// Which payload a [`UIValue`] carries.
     #[derive(serde::Serialize, serde::Deserialize)]
+    #[non_exhaustive]
     pub enum UIValueKind {
         /// No value.
         None = 0,
@@ -175,6 +178,7 @@ impl UIValueKind {
 
 /// A value for a binding slot, control input event, or collection record field.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum UIValue {
     None,
     Boolean(bool),
@@ -262,6 +266,7 @@ impl UIValue {
 
 /// One binding slot write in a batch.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct UIBindingWrite {
     pub binding: UIBindingId,
     pub value: UIValue,
@@ -279,6 +284,7 @@ impl UIBindingWrite {
 
 /// One field of a collection record.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct UICollectionField {
     pub field: UICollectionFieldId,
     pub value: UIValue,
@@ -297,10 +303,19 @@ impl UICollectionField {
 /// One record of a collection. `parent` names its parent in a tree-shaped
 /// collection.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct UICollectionRecord {
     pub key: UICollectionKey,
     pub parent: Option<UICollectionKey>,
     pub fields: Vec<UICollectionField>,
+}
+
+impl UICollectionRecord {
+    /// Replaces [`Self::parent`].
+    pub fn with_parent(mut self, parent: UICollectionKey) -> Self {
+        self.parent = Some(parent);
+        self
+    }
 }
 
 impl UICollectionRecord {
@@ -317,6 +332,7 @@ impl UICollectionRecord {
 /// One change of an ordered collection diff. An absent `after` targets the
 /// start of the collection.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum UICollectionChange {
     Insert {
         record: UICollectionRecord,

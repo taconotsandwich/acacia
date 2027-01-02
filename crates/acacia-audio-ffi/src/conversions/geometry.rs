@@ -11,7 +11,7 @@ impl IntoFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
             occlusion: value.blocked.occlusion,
             obstruction: value.blocked.obstruction,
             query_interval_seconds: value.query_interval_seconds,
-            layer_mask: value.layer_mask,
+            layer_mask: value.layer_mask.into(),
             dimension: value.dimension as u8,
             include_triggers: u8::from(value.include_triggers),
             surface_materials: u8::from(value.surface_materials),
@@ -34,7 +34,7 @@ impl FromFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
         }
         let result = Self {
             dimension,
-            layer_mask: value.layer_mask,
+            layer_mask: value.layer_mask.into(),
             include_triggers: value.include_triggers != 0,
             blocked: acacia_audio_spatial::AudioOcclusion {
                 occlusion: value.occlusion,

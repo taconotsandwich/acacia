@@ -23,6 +23,7 @@ pub const PINCH_ROTATION_SLOP: f32 = 0.087;
 /// Phase of a direct-pointer gesture transition.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GesturePhase {
     Started = 0,
     Updated = 1,
@@ -192,6 +193,7 @@ enum SurfaceEvent {
 
 /// Pan gesture sample emitted when a direct pointer pans across a window.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PanGesture {
     pub phase: GesturePhase,
     pub pointer: PointerId,
@@ -201,6 +203,7 @@ pub struct PanGesture {
 
 /// Pinch gesture sample emitted when two direct pointers pinch or rotate.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PinchGesture {
     pub phase: GesturePhase,
     pub first_pointer: PointerId,

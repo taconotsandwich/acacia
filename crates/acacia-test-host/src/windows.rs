@@ -30,6 +30,7 @@ pub(crate) fn find(world: &World, selector: &TestWindow) -> Result<Option<Window
             && match selector {
                 TestWindow::Id(id) => state.id == *id,
                 TestWindow::Title(title) => state.title == *title,
+                _ => false,
             }
     };
     let ids = match world.get_resource::<Windows>() {

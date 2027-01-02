@@ -103,15 +103,14 @@ impl PlaySpriteClip {
         };
         let speed = match engine::check_speed(config.speed) {
             Ok(speed) => speed,
-            Err(message) => return fail(PLAY_SPRITE_CLIP, TaskFailure::InvalidConfiguration, message),
+            Err(err) => return fail(PLAY_SPRITE_CLIP, TaskFailure::InvalidConfiguration, &err.to_string()),
         };
         let world = context.world();
         let clip = engine::clip_handle(world.resource::<AssetServer>().as_deref(), config.clip);
-        let options = SpritePlayOptions {
-            speed,
-            owner,
-            replacement: config.replacement,
-        };
+        let options = SpritePlayOptions::default()
+            .with_speed(speed)
+            .with_owner(owner)
+            .with_replacement(config.replacement);
         world.write::<SpriteAnimator>(entity, move |animator| {
             engine::animator_play_owned_as(animator, handle, clip, options);
         });

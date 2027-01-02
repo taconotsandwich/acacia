@@ -13,13 +13,17 @@ public readonly record struct AudioConcurrencyOptions
     internal byte[][] CopyNames()
     {
         string[] groups = Groups?.ToArray() ?? [];
-        AudioGuards.RequireEvent(groups.Length <= 8, "at most eight concurrency groups are supported");
+        AudioGuards.RequireParameter(
+            groups.Length <= 8,
+            "concurrency",
+            "at most eight concurrency groups are supported"
+        );
         var unique = new HashSet<string>(StringComparer.Ordinal);
         var names = new byte[groups.Length][];
         for (int i = 0; i < groups.Length; i++)
         {
             names[i] = Audio.ConcurrencyName(groups[i]);
-            AudioGuards.RequireEvent(unique.Add(groups[i]), "duplicate concurrency group");
+            AudioGuards.RequireParameter(unique.Add(groups[i]), "concurrency", "duplicate concurrency group");
         }
         return names;
     }

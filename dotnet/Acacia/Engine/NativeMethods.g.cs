@@ -28199,6 +28199,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Take the typed refusal the last error was recorded with, or the largest u32 when it is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_error_take_refusal")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_error_take_refusal_native();
+
+    internal static uint acacia_error_take_refusal()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_error_take_refusal_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_error_take_refusal_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_error_take_refusal", __ffiStart);
+        }
+    }
+
     /// <summary>Record why the managed bootstrap failed, for the host to report.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_managed_report_bootstrap_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -48033,6 +48055,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_progress", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Write the playback speed multiplier of an entity's SpriteAnimator to out.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_speed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_speed_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_sprite_animator_speed(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_speed_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_speed_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_speed", __ffiStart);
         }
     }
 

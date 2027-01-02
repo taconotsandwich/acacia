@@ -7,6 +7,7 @@ use super::Expect;
 use crate::TestFailure;
 
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct ObservedEvent<E> {
     pub value: E,
     pub frame: u64,

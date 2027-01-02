@@ -13,7 +13,7 @@ use crate::{
     EditorShell,
     authoring::EditorAuthoring,
     dock::{DockFrame, EditorDock},
-    presentation::SHOWN,
+    presentation::shown,
 };
 
 /// The panel with focus in one window. Keyboard focus moving into a panel
@@ -123,7 +123,7 @@ impl EditorShell {
             let panel = self.dock.focused_panel(&doc, frame).or_else(|| {
                 crate::dock::PANEL_ELEMENTS.iter().find_map(|(panel, name)| {
                     doc.get_element_by_id(name)
-                        .filter(|el| el.check_visibility(SHOWN) && element_focus_within(el))
+                        .filter(|el| el.check_visibility(shown()) && element_focus_within(el))
                         .map(|_| *panel)
                 })
             });

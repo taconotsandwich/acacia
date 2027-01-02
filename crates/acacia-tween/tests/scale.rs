@@ -40,10 +40,7 @@ fn world(count: usize, shared: bool) -> (World, Vec<Entity>) {
 }
 
 fn coexisting() -> TweenSettings {
-    TweenSettings {
-        conflict: TweenConflictPolicy::Coexist,
-        ..Default::default()
-    }
+    TweenSettings::default().with_conflict(TweenConflictPolicy::Coexist)
 }
 
 fn position(target: Entity, duration: f64) -> TweenClip {
@@ -71,10 +68,7 @@ fn with_curve(target: Entity, curve: &Curve<f32>) -> TweenClip {
         TweenTarget::local_position_3d(target).unwrap(),
         END,
         LONG,
-        TweenSettings {
-            curve: Some(curve.clone()),
-            ..coexisting()
-        },
+        coexisting().with_curve(curve.clone()),
     )
     .unwrap()
 }
@@ -86,13 +80,11 @@ fn all_params(world: &mut World, target: Entity) -> TweenHandle {
         Vector3::ZERO,
         Vector3::ONE,
         SHORT,
-        TweenSettings {
-            ease: Ease::InOutBounce,
-            repeat: TweenRepeat::yoyo(1).unwrap(),
-            delay: SHORT,
-            clock: TweenClock::REAL,
-            ..coexisting()
-        },
+        coexisting()
+            .with_ease(Ease::InOutBounce)
+            .with_repeat(TweenRepeat::yoyo(1).unwrap())
+            .with_delay(SHORT)
+            .with_clock(TweenClock::REAL),
     )
     .unwrap()
 }

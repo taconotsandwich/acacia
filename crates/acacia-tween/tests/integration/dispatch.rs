@@ -21,10 +21,7 @@ fn report_counts_all_handlers_and_retains_failure_identity_after_full_batch_clea
                 }
             }))
             .unwrap()
-            .with(TweenSettings {
-                clock: TweenClock::Manual,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_clock(TweenClock::Manual))
             .unwrap();
         let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         ids.push(handle.id());
@@ -63,10 +60,7 @@ fn repeats_count_invocations_separately_from_releases_and_kill_releases_suppress
                 .unwrap()
                 .append(acacia_tween::engine::clip_callback(|_| {}))
                 .unwrap()
-                .with(TweenSettings {
-                    repeat: TweenRepeat::restart(3).unwrap(),
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_repeat(TweenRepeat::restart(3).unwrap()))
                 .unwrap(),
             &mut world,
         )
@@ -176,19 +170,13 @@ fn scaled_child_sequence_callbacks_fire_once_across_advances() {
         .unwrap()
         .append(TweenClip::delay(1.).unwrap())
         .unwrap()
-        .with(TweenSettings {
-            time_scale: 2.,
-            ..Default::default()
-        })
+        .with(TweenSettings::default().with_time_scale(2.))
         .unwrap();
     acacia_tween::engine::clip_play(
         &TweenClip::sequence()
             .append(child)
             .unwrap()
-            .with(TweenSettings {
-                clock: TweenClock::Manual,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_clock(TweenClock::Manual))
             .unwrap(),
         &mut world,
     )

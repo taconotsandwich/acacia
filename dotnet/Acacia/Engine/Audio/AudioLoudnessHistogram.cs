@@ -10,7 +10,7 @@ public sealed class AudioLoudnessHistogram
     public static float BinWidthLu => 0.1f;
     public static int BinCount => 1000;
     public AudioLoudnessSnapshot Snapshot { get; internal set; }
-    public ulong[] Counts { get; internal set; } = [];
+    public long[] Counts { get; internal set; } = [];
 
     public float BinLufs(int bin) => MinLufs + (bin + 0.5f) * BinWidthLu;
 }

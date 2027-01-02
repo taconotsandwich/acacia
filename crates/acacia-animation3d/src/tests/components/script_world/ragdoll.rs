@@ -34,14 +34,7 @@ fn entering_starts_the_blend_to_the_bodies() {
     });
 
     assert_eq!(entered, Ok(()));
-    assert_eq!(
-        state,
-        Some(RagdollState {
-            phase: RagdollPhase::Entering,
-            weight: 0.0,
-            owns_root_motion: false,
-        })
-    );
+    assert_eq!(state, Some(RagdollState::new(RagdollPhase::Entering, 0.0, false)));
 }
 
 #[test]
@@ -59,14 +52,7 @@ fn recovering_blends_a_simulated_ragdoll_back_to_the_graph() {
     });
 
     assert_eq!(recovered, Ok(()));
-    assert_eq!(
-        state,
-        Some(RagdollState {
-            phase: RagdollPhase::Recovering,
-            weight: 1.0,
-            owns_root_motion: true,
-        })
-    );
+    assert_eq!(state, Some(RagdollState::new(RagdollPhase::Recovering, 1.0, true)));
 }
 
 #[test]

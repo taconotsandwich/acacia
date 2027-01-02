@@ -76,7 +76,7 @@ impl Animator3D {
             self.playbacks.finish(previous.handle, PlaybackResult::Interrupted);
             match options.replacement {
                 SlotReplacement::BlendOut => self.push_outgoing(montage.slot.clone(), previous),
-                SlotReplacement::Reject | SlotReplacement::Cut => self
+                _ => self
                     .playbacks
                     .set_contribution(previous.handle, PlaybackContribution::None),
             }
@@ -110,7 +110,7 @@ impl Animator3D {
             self.playbacks.finish(handle, PlaybackResult::Cancelled);
             match stop {
                 PlaybackStop::BlendOut => self.push_outgoing(slot, instance),
-                PlaybackStop::Immediate => self.playbacks.set_contribution(handle, PlaybackContribution::None),
+                _ => self.playbacks.set_contribution(handle, PlaybackContribution::None),
             }
             self.touch_playback();
         } else if !self.stop_channel_playback(handle) && stop == PlaybackStop::Immediate {

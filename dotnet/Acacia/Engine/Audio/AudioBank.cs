@@ -37,8 +37,8 @@ public readonly record struct AudioBank
         }
     }
 
-    public uint AssetCount => Info.AssetCount;
-    public uint ResidencyLeases => Info.ResidencyLeases;
+    public int AssetCount => (int)Info.AssetCount;
+    public int ResidencyLeases => (int)Info.ResidencyLeases;
     public bool Unloading => AudioInterop.ReadBool(Info.Unloading, "Invalid bank unload state");
 
     /// <summary>Retain every bank entry until disposal, including across a

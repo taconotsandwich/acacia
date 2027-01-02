@@ -1,9 +1,10 @@
-use acacia_core::{ClockId, ClockIdError};
+use acacia_core::ClockId;
 use acacia_curve::{Curve, Ease};
 
 use crate::error::{TweenError, validate_time};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TweenCycleMode {
     #[default]
     Restart,
@@ -13,6 +14,7 @@ pub enum TweenCycleMode {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TweenClock {
     /// Driven by a named clock in `acacia_app::Time` (`ClockId::GAME` by default).
     Clock(ClockId),
@@ -27,12 +29,12 @@ impl TweenClock {
     /// Unscaled real-time clock (`"real"`).
     pub const REAL: Self = Self::Clock(ClockId::REAL);
 
-    /// The clock called `name`: a clock of `acacia_app::Time`, or [`Self::Manual`] for
+    /// The clock `clock` of `acacia_app::Time`, or [`Self::Manual`] for the one called
     /// `"manual"`.
-    pub fn named(name: impl AsRef<str>) -> Result<Self, ClockIdError> {
-        match name.as_ref() {
-            "manual" => Ok(Self::Manual),
-            name => ClockId::new(name).map(Self::Clock),
+    pub fn named(clock: ClockId) -> Self {
+        match clock.as_str() {
+            "manual" => Self::Manual,
+            _ => Self::Clock(clock),
         }
     }
 
@@ -62,6 +64,7 @@ impl Default for TweenClock {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TweenUpdatePhase {
     #[default]
     Update,
@@ -71,6 +74,7 @@ pub enum TweenUpdatePhase {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TweenConflictPolicy {
     #[default]
     Replace,
@@ -79,6 +83,7 @@ pub enum TweenConflictPolicy {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct TweenSettings {
     pub ease: Ease,
     /// Optional normalized `[0, 1]` scalar curve that overrides [`Self::ease`] when set.
@@ -89,6 +94,56 @@ pub struct TweenSettings {
     pub clock: TweenClock,
     pub update_phase: TweenUpdatePhase,
     pub conflict: TweenConflictPolicy,
+}
+
+impl TweenSettings {
+    /// Replaces [`Self::ease`].
+    pub fn with_ease(mut self, ease: Ease) -> Self {
+        self.ease = ease;
+        self
+    }
+
+    /// Replaces [`Self::curve`].
+    pub fn with_curve(mut self, curve: Curve<f32>) -> Self {
+        self.curve = Some(curve);
+        self
+    }
+
+    /// Replaces [`Self::repeat`].
+    pub fn with_repeat(mut self, repeat: crate::TweenRepeat) -> Self {
+        self.repeat = repeat;
+        self
+    }
+
+    /// Replaces [`Self::delay`].
+    pub fn with_delay(mut self, delay: f64) -> Self {
+        self.delay = delay;
+        self
+    }
+
+    /// Replaces [`Self::time_scale`].
+    pub fn with_time_scale(mut self, time_scale: f64) -> Self {
+        self.time_scale = time_scale;
+        self
+    }
+
+    /// Replaces [`Self::clock`].
+    pub fn with_clock(mut self, clock: TweenClock) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// Replaces [`Self::update_phase`].
+    pub fn with_update_phase(mut self, update_phase: TweenUpdatePhase) -> Self {
+        self.update_phase = update_phase;
+        self
+    }
+
+    /// Replaces [`Self::conflict`].
+    pub fn with_conflict(mut self, conflict: TweenConflictPolicy) -> Self {
+        self.conflict = conflict;
+        self
+    }
 }
 
 impl Default for TweenSettings {

@@ -74,10 +74,7 @@ fn set_from_rust(app: &mut App, renderer: Entity, key: MaterialPropertyKey) {
 }
 
 fn set_by_tween(app: &mut App, renderer: Entity, key: MaterialPropertyKey) {
-    let settings = TweenSettings {
-        clock: TweenClock::Manual,
-        ..Default::default()
-    };
+    let settings = TweenSettings::default().with_clock(TweenClock::Manual);
     let target = TweenTarget::material_color(renderer, key).unwrap();
     let clip = TweenClip::to(target, TINT, 1.0, settings).unwrap();
     acacia_tween::engine::clip_play(&clip, &mut app.world).unwrap();

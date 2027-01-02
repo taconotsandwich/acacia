@@ -160,7 +160,10 @@ public sealed partial class Animator3D
         AnimationGuards.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
-            throw new InvalidOperationException($"Montage asset '{montage.AssetRef}' is not loaded.");
+            throw new AnimationPlayException(
+                AnimationPlayError.MontageNotLoaded,
+                $"Montage asset '{montage.AssetRef}' is not loaded."
+            );
 
         unsafe
         {
@@ -200,7 +203,10 @@ public sealed partial class Animator3D
         AnimationGuards.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
-            throw new InvalidOperationException($"Montage asset '{montage.AssetRef}' is not loaded.");
+            throw new AnimationPlayException(
+                AnimationPlayError.MontageNotLoaded,
+                $"Montage asset '{montage.AssetRef}' is not loaded."
+            );
 
         unsafe
         {
@@ -264,7 +270,7 @@ public sealed partial class Animator3D
         {
             fixed (byte* ptr = bytes)
             {
-                ThrowIfFailed(
+                MontageSectionException.ThrowIfFailed(
                     NativeMethods.acacia_animator3d_montage_jump(Entity, Ffi(handle), (nint)ptr, bytes.Length),
                     "Montage section jump failed"
                 );

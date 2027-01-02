@@ -25,9 +25,9 @@ mod tween;
 const GUTTER: f32 = 186.0;
 
 /// Asks for an element that is displayed and whose `visibility` shows it.
-const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
-    visibility_property: true,
-};
+fn shown() -> CheckVisibilityOptions {
+    CheckVisibilityOptions::default().with_visibility_property(true)
+}
 
 /// Half the width of a key or marker mark, a 7 px square turned 45 degrees
 /// about its middle, so that the middle lands on the time it marks.
@@ -91,7 +91,7 @@ impl Timeline {
     ) -> Option<Result<(), ShellActionError>> {
         let bounds = doc
             .get_element_by_id("timeline-ruler")
-            .filter(|element| visible && element.check_visibility(SHOWN))
+            .filter(|element| visible && element.check_visibility(shown()))
             .and_then(|element| element_layout_rect(&element))
             .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();

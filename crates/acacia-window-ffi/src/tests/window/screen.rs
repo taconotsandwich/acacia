@@ -87,12 +87,7 @@ fn a_window_reads_the_screen_its_backend_reported() {
     let mut world = setup_world();
     {
         let mut state = world.resource_mut::<WindowState>();
-        state.safe_area = WindowSafeArea {
-            top: 96.0,
-            right: 4.0,
-            bottom: 48.0,
-            left: 12.0,
-        };
+        state.safe_area = WindowSafeArea::new(96.0, 4.0, 48.0, 12.0);
         state.display_cutouts = vec![Rect::new(480.0, 0.0, 120.0, 96.0), Rect::new(0.0, 900.0, 40.0, 200.0)];
         state.allowed_orientations = ScreenOrientations::PORTRAIT | ScreenOrientations::LANDSCAPE_RIGHT;
     }

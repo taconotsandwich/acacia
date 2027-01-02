@@ -237,6 +237,10 @@ keys = [
     let non_finite = r#"{"keys":[{"time":0.0,"value":0.0},{"time":1e40,"value":1.0}]}"#;
     assert!(serde_json::from_str::<Curve<f32>>(non_finite).is_err());
 
+    let shared_time = r#"{"keys":[{"time":1.0,"value":0.0},{"time":0.0,"value":2.0},{"time":1.0,"value":1.0}]}"#;
+    let refused = serde_json::from_str::<Curve<f32>>(shared_time).unwrap_err();
+    assert!(refused.to_string().contains("share the time 1"), "{refused}");
+
     let wired = Curve::from_keys(vec![
         CurveKey::with_ease(0.0, Vector4::ZERO, Ease::EASE_IN_OUT),
         CurveKey::new(1.0, Vector4::ONE),

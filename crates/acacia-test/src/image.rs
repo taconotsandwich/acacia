@@ -8,9 +8,24 @@ pub enum ImageToleranceError {
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ImageTolerance {
     pub channel_delta: u8,
     pub changed_pixel_ratio: f64,
+}
+
+impl ImageTolerance {
+    /// Replaces [`Self::channel_delta`].
+    pub fn with_channel_delta(mut self, channel_delta: u8) -> Self {
+        self.channel_delta = channel_delta;
+        self
+    }
+
+    /// Replaces [`Self::changed_pixel_ratio`].
+    pub fn with_changed_pixel_ratio(mut self, changed_pixel_ratio: f64) -> Self {
+        self.changed_pixel_ratio = changed_pixel_ratio;
+        self
+    }
 }
 
 impl ImageTolerance {

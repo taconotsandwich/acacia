@@ -5,27 +5,27 @@ namespace Acacia.Engine.Audio;
 /// value.
 /// </summary>
 public readonly record struct AudioStreamBuffering(
-    uint? RequestedFrames,
-    ulong? RequestedLatencyNanos,
-    uint? CallbackFrames,
-    uint? MaximumFrames,
-    uint? TargetFrames,
-    uint? PrebufferFrames,
-    uint? MinimumRequestFrames,
-    uint? FragmentFrames,
+    int? RequestedFrames,
+    long? RequestedLatencyNanos,
+    int? CallbackFrames,
+    int? MaximumFrames,
+    int? TargetFrames,
+    int? PrebufferFrames,
+    int? MinimumRequestFrames,
+    int? FragmentFrames,
     ulong? DeviceLatencyNanos
 )
 {
     internal static AudioStreamBuffering FromNative(FfiAudioStreamBuffering value) =>
         new(
-            Read(value.Present, 1, value.RequestedFrames),
-            Read(value.Present, 2, value.RequestedLatencyNanos),
-            Read(value.Present, 4, value.CallbackFrames),
-            Read(value.Present, 8, value.MaximumFrames),
-            Read(value.Present, 16, value.TargetFrames),
-            Read(value.Present, 32, value.PrebufferFrames),
-            Read(value.Present, 64, value.MinimumRequestFrames),
-            Read(value.Present, 128, value.FragmentFrames),
+            (int?)Read(value.Present, 1, value.RequestedFrames),
+            (long?)Read(value.Present, 2, value.RequestedLatencyNanos),
+            (int?)Read(value.Present, 4, value.CallbackFrames),
+            (int?)Read(value.Present, 8, value.MaximumFrames),
+            (int?)Read(value.Present, 16, value.TargetFrames),
+            (int?)Read(value.Present, 32, value.PrebufferFrames),
+            (int?)Read(value.Present, 64, value.MinimumRequestFrames),
+            (int?)Read(value.Present, 128, value.FragmentFrames),
             Read(value.Present, 256, value.DeviceLatencyNanos)
         );
 

@@ -108,16 +108,17 @@ impl TweenStartFfi {
             d: self.ease_d,
         })
         .map_err(|_| TweenError::InvalidValue)?;
-        let settings = TweenSettings {
-            ease,
-            curve: None,
-            repeat: acacia_tween::engine::repeat_from_legs(self.cycles, wire::cycle_mode(self.cycle_mode)?)?,
-            delay: self.delay,
-            time_scale: self.time_scale,
-            clock: self.decode_clock()?,
-            update_phase: wire::phase(self.update_phase)?,
-            conflict: wire::conflict_policy(self.conflict)?,
-        };
+        let settings = TweenSettings::default()
+            .with_ease(ease)
+            .with_repeat(acacia_tween::engine::repeat_from_legs(
+                self.cycles,
+                wire::cycle_mode(self.cycle_mode)?,
+            )?)
+            .with_delay(self.delay)
+            .with_time_scale(self.time_scale)
+            .with_clock(self.decode_clock()?)
+            .with_update_phase(wire::phase(self.update_phase)?)
+            .with_conflict(wire::conflict_policy(self.conflict)?);
         acacia_tween::error::validate_time(self.duration)?;
         acacia_tween::engine::settings_validate(&settings, self.duration)?;
         let start = match (self.target, destination) {

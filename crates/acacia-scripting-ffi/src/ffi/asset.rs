@@ -3,12 +3,16 @@ use acacia_ecs::World;
 
 use acacia_ffi_abi::{IdIn, required};
 use acacia_scripting_core::assets::AssetOpError;
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::error_buffer::{set_last_error, set_refusal};
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{StatusCode, report};
 
 /// A catalog read that found no such asset id.
 const FFI_CATALOG_NOT_FOUND: i32 = -1;
+/// The number of `AssetError` among the typed errors: `RefusalKind` in C#.
+pub(super) const ASSET_REFUSAL: u8 = 9;
+/// The value of `AssetError.InvalidCatalog` in C#.
+pub(super) const INVALID_CATALOG: u8 = 8;
 /// A call that could not be carried out at all.
 pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
 
@@ -30,11 +34,28 @@ impl From<AssetOpError> for AssetCallError {
     }
 }
 
+/// The value of the C# `AssetError` member `error` is reported as.
+fn refusal_code(error: &AssetOpError) -> u8 {
+    match error {
+        AssetOpError::NoAssetServer => 1,
+        AssetOpError::InvalidHandle
+        | AssetOpError::InvalidAssetOrGroupHandle
+        | AssetOpError::InvalidGroupHandle
+        | AssetOpError::InvalidDependencyIndex
+        | AssetOpError::InvalidDependentIndex
+        | AssetOpError::InvalidGroupErrorIndex => 2,
+        AssetOpError::HandleReleased => 3,
+        AssetOpError::AssetIdNotFound(_) | AssetOpError::AssetKeyNotFound(_) => 4,
+        AssetOpError::NotLoaded(_) => 5,
+        AssetOpError::Asset(_) => 6,
+    }
+}
+
 /// Record a failure in the buffer managed code reads it back from.
 fn record_asset_error(error: &AssetCallError) {
     match error {
         AssetCallError::NoWorld => set_last_error("no world pointer set"),
-        AssetCallError::Op(error) => set_last_error(&error.to_string()),
+        AssetCallError::Op(error) => set_refusal(ASSET_REFUSAL, refusal_code(error), &error.to_string()),
     }
 }
 

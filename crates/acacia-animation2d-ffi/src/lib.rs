@@ -22,7 +22,8 @@ pub use playback::{
 mod queries;
 pub use queries::{
     acacia_sprite_animator_current_frame, acacia_sprite_animator_get_clock, acacia_sprite_animator_is_playing,
-    acacia_sprite_animator_just_finished, acacia_sprite_animator_progress, acacia_sprite_animator_time,
+    acacia_sprite_animator_just_finished, acacia_sprite_animator_progress, acacia_sprite_animator_speed,
+    acacia_sprite_animator_time,
 };
 
 mod owned;
@@ -41,6 +42,7 @@ pub use assets2d::{
     acacia_skeleton2d_asset_get_transform_constraint_index, acacia_skeleton2d_asset_slot_count,
 };
 
+mod refusal;
 mod runtime_skin2d;
 pub use runtime_skin2d::{
     acacia_runtime_skin2d_add_skin, acacia_runtime_skin2d_clear, acacia_runtime_skin2d_copy_slot_entry,
@@ -166,6 +168,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_sprite_animator_is_playing,
         acacia_sprite_animator_time,
         acacia_sprite_animator_progress,
+        acacia_sprite_animator_speed,
         acacia_animation_clip2d_duration,
         acacia_skeleton2d_asset_bone_count,
         acacia_skeleton2d_asset_slot_count,

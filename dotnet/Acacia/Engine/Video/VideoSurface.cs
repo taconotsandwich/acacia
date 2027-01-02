@@ -92,15 +92,24 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// Ask to move to <paramref name="seconds"/>. The move lands on the next
     /// update, and successive asks before then collapse to the last one.
     /// </summary>
-    public void Seek(double seconds) => Command(NativeMethods.acacia_video_seek(Value, seconds), "Video seek failed");
+    /// <exception cref="ArgumentOutOfRangeException">The position is not finite.</exception>
+    public void Seek(double seconds)
+    {
+        RuntimeReferenceGuards.RequireFinite(seconds, nameof(seconds));
+        Command(NativeMethods.acacia_video_seek(Value, seconds), "Video seek failed");
+    }
 
     /// <summary>Set whether the clip restarts when it reaches the end.</summary>
     public void SetLooping(bool looping) =>
         Command(NativeMethods.acacia_video_set_looping(Value, looping ? (byte)1 : (byte)0), "Video set looping failed");
 
-    /// <summary>Set the rate the clip plays at.</summary>
-    public void SetSpeed(float speed) =>
+    /// <summary>Set the rate the clip plays at. Zero holds the picture.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The rate is negative or not finite.</exception>
+    public void SetSpeed(float speed)
+    {
+        RuntimeReferenceGuards.RequireNonNegative(speed, nameof(speed));
         Command(NativeMethods.acacia_video_set_speed(Value, speed), "Video set speed failed");
+    }
 
     /// <summary>
     /// Set the linear gain, where one is the clip as authored. Not capped
@@ -111,8 +120,12 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// it, so unlike the transport they apply to a surface with no clip and
     /// survive a source change. They reach the mixer on the next update.
     /// </remarks>
-    public void SetVolume(float volume) =>
+    /// <exception cref="ArgumentOutOfRangeException">The gain is negative or not finite.</exception>
+    public void SetVolume(float volume)
+    {
+        RuntimeReferenceGuards.RequireNonNegative(volume, nameof(volume));
         Command(NativeMethods.acacia_video_set_volume(Value, volume), "Video set volume failed");
+    }
 
     /// <summary>
     /// Silence the surface without giving up its mixer voice, so the clock it

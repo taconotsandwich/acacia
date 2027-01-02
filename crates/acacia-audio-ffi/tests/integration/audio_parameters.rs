@@ -62,7 +62,7 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
         })
         .collect();
     assert_eq!(managed["AudioEffectKind"], expected);
-    for kind in AudioEffectKind::ALL {
+    for &kind in AudioEffectKind::ALL {
         assert_eq!(AudioEffectKind::try_from(kind as u8).unwrap(), kind);
         if kind == AudioEffectKind::Custom {
             assert!(acacia_audio_effects::engine::effect_params(kind).is_empty());

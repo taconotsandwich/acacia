@@ -99,7 +99,7 @@ pub fn effects() -> SettingsFieldDef {
         "mix",
         "gain_db",
     ]);
-    for kind in AudioEffectKind::ALL {
+    for &kind in AudioEffectKind::ALL {
         if kind != AudioEffectKind::MultibandDynamics {
             keys.extend(
                 acacia_audio_effects::engine::effect_params(kind)

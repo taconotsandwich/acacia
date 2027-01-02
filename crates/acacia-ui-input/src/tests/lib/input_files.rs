@@ -183,11 +183,10 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     with_canvas_mut(&mut world, canvas, |world, state| {
         for event_type in ["input", "change", "cancel"] {
-            let options = UIListenerOptions {
-                capture: false,
-                passive: true,
-                once: false,
-            };
+            let options = UIListenerOptions::default()
+                .with_capture(false)
+                .with_passive(true)
+                .with_once(false);
             let observe = Arc::new(Observe(seen.clone()));
             state
                 .add_event_listener(world, one, event_type, options, observe)

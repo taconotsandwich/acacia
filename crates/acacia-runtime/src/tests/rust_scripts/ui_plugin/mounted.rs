@@ -292,11 +292,10 @@ impl acacia_script_rs::script::Update for ListenerDriver {
             title
                 .add_event_listener(
                     "click",
-                    acacia_ui_api::UIListenerOptions {
-                        capture: false,
-                        passive: false,
-                        once: true,
-                    },
+                    acacia_ui_api::UIListenerOptions::default()
+                        .with_capture(false)
+                        .with_passive(false)
+                        .with_once(true),
                     listener,
                 )
                 .expect("the player installed the Rust listener host");
@@ -372,27 +371,28 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
         let mut queue = app.world.resources().borrow_mut::<EngineEventQueue>().unwrap();
         let store = app.world.resource::<UIDocumentStore>();
         let mounted = store.get(canvas).unwrap();
-        assert!(UIActionSink::new(&mut queue).push_node(
-            &app.world,
-            mounted,
-            canvas,
-            mounted.resolve(&app.world, title).unwrap(),
-            PRIMARY_WINDOW_ID,
-            UIEventId::Click.at(UIEventPhase::End),
-            UIActionModifiers::NONE,
-            UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
-                pointer: UIPointerId::NONE,
-                pointer_type: UIPointerType::Mouse,
-                button: UIPointerButton::Primary,
-                buttons: UIPointerButtons::NONE,
-                window_x: 0.0,
-                window_y: 0.0,
-                delta_x: 0.0,
-                delta_y: 0.0,
-                pressure: 0.0,
-                click_count: 1,
-            })),
-        ));
+        assert!(
+            UIActionSink::new(&mut queue).push_node(
+                &app.world,
+                mounted,
+                canvas,
+                mounted.resolve(&app.world, title).unwrap(),
+                PRIMARY_WINDOW_ID,
+                UIEventId::Click.at(UIEventPhase::End),
+                UIActionModifiers::NONE,
+                UIActionPayload::new(UIActionPayloadData::Pointer(
+                    UIPointerFacts::new(UIPointerId::NONE, UIPointerType::Mouse)
+                        .with_button(UIPointerButton::Primary)
+                        .with_buttons(UIPointerButtons::NONE)
+                        .with_window_x(0.0)
+                        .with_window_y(0.0)
+                        .with_delta_x(0.0)
+                        .with_delta_y(0.0)
+                        .with_pressure(0.0)
+                        .with_click_count(1)
+                )),
+            )
+        );
     }
     assert!(dispatch_next(&mut app.world).unwrap().2.default_prevented);
     assert_eq!(
@@ -436,11 +436,10 @@ impl acacia_script_rs::script::Update for PresentationDriver {
         };
         self.canvas_a = Some(canvas_a);
         self.canvas_b = Some(canvas_b);
-        let opts = acacia_ui_api::UIListenerOptions {
-            capture: false,
-            passive: false,
-            once: false,
-        };
+        let opts = acacia_ui_api::UIListenerOptions::default()
+            .with_capture(false)
+            .with_passive(false)
+            .with_once(false);
         match self.stage {
             0 => {
                 // Element belonging to another canvas must not resolve on the wrong document.
@@ -504,27 +503,28 @@ fn push_click(app: &mut App, canvas_entity: Entity, element: Entity) {
     let mut queue = app.world.resources().borrow_mut::<EngineEventQueue>().unwrap();
     let store = app.world.resource::<UIDocumentStore>();
     let mounted = store.get(canvas_entity).unwrap();
-    assert!(acacia_ui_mount::action_events::UIActionSink::new(&mut queue).push_node(
-        &app.world,
-        mounted,
-        canvas_entity,
-        mounted.resolve(&app.world, element).unwrap(),
-        PRIMARY_WINDOW_ID,
-        UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::NONE,
-        UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
-            pointer: UIPointerId::NONE,
-            pointer_type: UIPointerType::Mouse,
-            button: UIPointerButton::Primary,
-            buttons: UIPointerButtons::NONE,
-            window_x: 0.0,
-            window_y: 0.0,
-            delta_x: 0.0,
-            delta_y: 0.0,
-            pressure: 0.0,
-            click_count: 1,
-        })),
-    ));
+    assert!(
+        acacia_ui_mount::action_events::UIActionSink::new(&mut queue).push_node(
+            &app.world,
+            mounted,
+            canvas_entity,
+            mounted.resolve(&app.world, element).unwrap(),
+            PRIMARY_WINDOW_ID,
+            UIEventId::Click.at(UIEventPhase::End),
+            UIActionModifiers::NONE,
+            UIActionPayload::new(UIActionPayloadData::Pointer(
+                UIPointerFacts::new(UIPointerId::NONE, UIPointerType::Mouse)
+                    .with_button(UIPointerButton::Primary)
+                    .with_buttons(UIPointerButtons::NONE)
+                    .with_window_x(0.0)
+                    .with_window_y(0.0)
+                    .with_delta_x(0.0)
+                    .with_delta_y(0.0)
+                    .with_pressure(0.0)
+                    .with_click_count(1)
+            )),
+        )
+    );
 }
 
 #[test]

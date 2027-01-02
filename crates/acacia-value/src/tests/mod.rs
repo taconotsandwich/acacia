@@ -10,7 +10,7 @@ use crate::{Length, LengthUnit, Value, ValueShape, blend_color, interpolate, sle
 
 #[test]
 fn shape_catalog_and_defaults_cover_all_canonical_shapes() {
-    for shape in ValueShape::ALL {
+    for &shape in ValueShape::ALL {
         let value = Value::default_for(shape);
         assert_eq!(value.shape(), shape);
         assert!(value.is_finite());
@@ -172,7 +172,7 @@ fn serde_round_trips_all_shapes_through_json() {
 
 #[test]
 fn shape_and_unit_names_match_their_serde_names_and_display() {
-    for shape in ValueShape::ALL {
+    for &shape in ValueShape::ALL {
         let serde_name = serde_json::to_value(shape).expect("serialize shape");
         assert_eq!(serde_name, serde_json::Value::from(shape.as_str()), "{shape:?}");
         assert_eq!(shape.to_string(), shape.as_str());

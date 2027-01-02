@@ -13,10 +13,7 @@ thread_local! {
 }
 
 fn point() -> SplinePoint2D {
-    SplinePoint2D {
-        position: Vector2::new(2.0, 3.0),
-        ..SplinePoint2D::default()
-    }
+    SplinePoint2D::default().with_position(Vector2::new(2.0, 3.0))
 }
 
 fn style() -> ShapePointStyle {
@@ -33,14 +30,7 @@ fn edit_selected_point() {
         Err(Terrain2DShapeToolError::InvalidPoint(Terrain2DError::PointHeight))
     ));
     assert!(matches!(
-        tool.set_selected_point(
-            3,
-            SplinePoint2D {
-                position: Vector2::splat(f32::NAN),
-                ..point()
-            },
-            style()
-        ),
+        tool.set_selected_point(3, point().with_position(Vector2::splat(f32::NAN)), style()),
         Err(Terrain2DShapeToolError::InvalidPoint(Terrain2DError::Spline(_)))
     ));
     TOOL.set(Some(tool));

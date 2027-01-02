@@ -82,6 +82,23 @@ pub extern "C" fn acacia_sprite_animator_time(entity: FfiEntity, out: Out<'_, f3
     })
 }
 
+/// Write the playback speed multiplier to `out`. Returns
+/// [`StatusCode::ComponentNotFound`] when the entity has no player.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_animator_speed(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let e = acacia_core::Entity::from(entity);
+        read_player(e, |player| {
+            out.write(player.speed());
+            StatusCode::Ok
+        })
+    })
+}
+
 /// Write playback progress in `[0, 1]` to `out`, or `-1` while the bound
 /// clip has not loaded or when it has no duration. Returns
 /// [`StatusCode::ComponentNotFound`] when the entity has no player.

@@ -4,7 +4,7 @@ use acacia_editor_host::viewport_input::{GameKey, ViewportKeyAction, frame_selec
 use acacia_editor_protocol::viewport::ToolModifiers;
 use acacia_window::{WindowInputFrames, WindowKeyPress, WindowTextEvent, Windows};
 
-use crate::presentation::SHOWN;
+use crate::presentation::shown;
 
 impl Viewport {
     /// Runs the keys of the focused view, and the wheel over a view.
@@ -239,7 +239,7 @@ impl Viewport {
 
 pub(super) fn is_live(doc: &Document<'_>, element: Entity) -> bool {
     doc.get_element(element).is_some_and(|el| {
-        el.check_visibility(SHOWN)
+        el.check_visibility(shown())
             && !el.disabled()
             && acacia_ui_mount::engine::element_layout_rect(&el)
                 .is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0)

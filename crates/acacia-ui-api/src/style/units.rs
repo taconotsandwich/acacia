@@ -4,6 +4,7 @@
 ui_enum! {
     /// Unit a [`UILengthPercentage`] is expressed in.
     #[derive(serde::Serialize, serde::Deserialize)]
+    #[non_exhaustive]
     pub enum UILengthPercentageUnit {
         /// Logical pixels.
         Px = 0,
@@ -107,6 +108,7 @@ impl UIDuration {
 
 /// A two-axis position expressed in lengths or percentages.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct UIPosition2 {
     /// Horizontal component.
     pub x: UILengthPercentage,

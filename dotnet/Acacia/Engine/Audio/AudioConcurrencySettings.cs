@@ -2,12 +2,12 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioConcurrencySettings
 {
-    private readonly uint? _maxCount;
+    private readonly int? _maxCount;
 
-    public uint MaxCount
+    public int MaxCount
     {
         get => _maxCount ?? 1;
-        init => _maxCount = Unset.Store<uint>(value, 1);
+        init => _maxCount = Unset.Store<int>(value, 1);
     }
     public AudioConcurrencyRule Rule { get; init; }
     public bool LimitToOwner { get; init; }
@@ -17,18 +17,23 @@ public readonly record struct AudioConcurrencySettings
 
     internal FfiAudioConcurrencySettings ToNative()
     {
-        AudioGuards.RequireEvent(MaxCount is >= 1 and <= 4096, "concurrency count must be between 1 and 4096");
+        AudioGuards.RequireParameter(
+            MaxCount is >= 1 and <= 4096,
+            "concurrency",
+            "concurrency count must be between 1 and 4096"
+        );
         if (!EnumGuards.IsDefined(Rule))
             throw new ArgumentOutOfRangeException(nameof(Rule));
-        AudioGuards.RequireEvent(
+        AudioGuards.RequireParameter(
             float.IsFinite(RetriggerSeconds) && RetriggerSeconds >= 0,
+            "concurrency",
             "concurrency retrigger time must be finite and non-negative"
         );
         _ = AudioGuards.FadeMilliseconds(StealFade, nameof(StealFade));
         Ducking.Validate();
         return new FfiAudioConcurrencySettings
         {
-            MaxCount = MaxCount,
+            MaxCount = (uint)MaxCount,
             Rule = (byte)Rule,
             LimitToOwner = LimitToOwner ? (byte)1 : (byte)0,
             RetriggerSeconds = RetriggerSeconds,
@@ -45,7 +50,7 @@ public readonly record struct AudioConcurrencySettings
     internal static AudioConcurrencySettings FromNative(FfiAudioConcurrencySettings value) =>
         new()
         {
-            MaxCount = value.MaxCount,
+            MaxCount = (int)value.MaxCount,
             Rule = (AudioConcurrencyRule)value.Rule,
             LimitToOwner = value.LimitToOwner != 0,
             RetriggerSeconds = value.RetriggerSeconds,

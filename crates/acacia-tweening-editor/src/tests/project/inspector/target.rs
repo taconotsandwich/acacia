@@ -7,10 +7,7 @@ fn scalar_axis_authoring_changes_only_the_selected_native_channel() {
         TweenTarget::<f32>::named("scale").unwrap(),
         10.,
         1.,
-        TweenSettings {
-            clock: TweenClock::Manual,
-            ..Default::default()
-        },
+        TweenSettings::default().with_clock(TweenClock::Manual),
     )
     .unwrap();
     let mut doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();

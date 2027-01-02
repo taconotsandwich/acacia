@@ -19,7 +19,7 @@ pub enum ScreenOrientation {
 }
 
 /// A set of [`ScreenOrientation`]s: the ways a window lets its screen turn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct ScreenOrientations(u8);
 
 impl ScreenOrientations {
@@ -49,12 +49,6 @@ impl ScreenOrientations {
     /// Whether every orientation of `orientations` is in this set.
     pub const fn contains(self, orientations: Self) -> bool {
         self.0 & orientations.0 == orientations.0
-    }
-}
-
-impl Default for ScreenOrientations {
-    fn default() -> Self {
-        Self::ALL
     }
 }
 

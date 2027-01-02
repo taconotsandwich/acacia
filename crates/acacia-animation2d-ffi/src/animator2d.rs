@@ -1,10 +1,11 @@
 //! C ABI exports for `Animator2D` properties, asset/skin bindings, tag and
 //! skeleton entity queries, 2D checkpoints, and 2D ragdoll transitions.
 
-use acacia_animation_core::{AnimationUpdateMode, RagdollPhase, RagdollTransitionError};
+use acacia_animation_core::AnimationUpdateMode;
 use acacia_animation_ffi::checkpoints::issue_domain;
+use acacia_animation_ffi::refusal::refuse_ragdoll;
 use acacia_animation2d::skeleton::RuntimeSkinTable2D;
-use acacia_animation2d::{Animator2D, CHECKPOINT_DOMAIN_2D, RagdollMapping2D, engine};
+use acacia_animation2d::{Animator2D, Animator2DError, CHECKPOINT_DOMAIN_2D, RagdollMapping2D, engine};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, IdIn, Out};
@@ -29,17 +30,6 @@ fn parse_update_mode(raw: u8) -> Result<AnimationUpdateMode, StatusCode> {
     }
 }
 
-fn ragdoll_error(refused: RagdollTransitionError) -> StatusCode {
-    let status = match refused {
-        RagdollTransitionError::MissingAnimator | RagdollTransitionError::MissingMapping => {
-            StatusCode::ComponentNotFound
-        }
-        RagdollTransitionError::UpdateMode | RagdollTransitionError::Duration => StatusCode::InvalidArgument,
-    };
-    set_last_error(&refused.to_string());
-    status
-}
-
 pub(crate) fn write_ragdoll_transition_2d(
     world: &mut World,
     entity: Entity,
@@ -62,7 +52,7 @@ pub(crate) fn write_ragdoll_transition_2d(
             }
             StatusCode::Ok
         }
-        Err(refused) => ragdoll_error(refused),
+        Err(refused) => refuse_ragdoll(refused),
     }
 }
 
@@ -254,7 +244,7 @@ pub extern "C" fn acacia_animator2d_clear_skin(entity: FfiEntity) -> StatusCode 
     acacia_ffi_abi::guard(|| {
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(()),
+            |_| Ok::<_, Animator2DError>(()),
             |animator, ()| animator.clear_skin(),
         )
     })
@@ -336,7 +326,7 @@ pub extern "C" fn acacia_animator2d_set_auto_play(entity: FfiEntity, auto_play: 
         };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(value),
+            |_| Ok::<_, Animator2DError>(value),
             engine::apply_animator_2d_auto_play,
         )
     })
@@ -392,7 +382,7 @@ pub extern "C" fn acacia_animator2d_set_update_mode(entity: FfiEntity, mode: u8)
         };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(mode),
+            |_| Ok::<_, Animator2DError>(mode),
             engine::apply_animator_2d_update_mode,
         )
     })
@@ -433,7 +423,7 @@ pub unsafe extern "C" fn acacia_animator2d_set_clock(
         };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(clock),
+            |_| Ok::<_, Animator2DError>(clock),
             engine::apply_animator_2d_clock,
         )
     })
@@ -463,7 +453,7 @@ pub extern "C" fn acacia_animator2d_set_flip_x(entity: FfiEntity, flip_x: u8) ->
         };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(value),
+            |_| Ok::<_, Animator2DError>(value),
             engine::apply_animator_2d_flip_x,
         )
     })
@@ -493,7 +483,7 @@ pub extern "C" fn acacia_animator2d_set_flip_y(entity: FfiEntity, flip_y: u8) ->
         };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(value),
+            |_| Ok::<_, Animator2DError>(value),
             engine::apply_animator_2d_flip_y,
         )
     })
@@ -735,7 +725,7 @@ pub extern "C" fn acacia_animator2d_ragdoll_transition(entity: FfiEntity, simula
                         });
                         StatusCode::Ok
                     }
-                    Err(refused) => ragdoll_error(refused),
+                    Err(refused) => refuse_ragdoll(refused),
                 }
             })
             .unwrap_or_else(no_world_status);
@@ -776,12 +766,7 @@ pub extern "C" fn acacia_animator2d_ragdoll_state(
                 set_last_error("entity has no RagdollMapping2D");
                 return StatusCode::ComponentNotFound;
             };
-            phase.write(match state.phase {
-                RagdollPhase::Animated => 0,
-                RagdollPhase::Entering => 1,
-                RagdollPhase::Simulated => 2,
-                RagdollPhase::Recovering => 3,
-            });
+            phase.write(state.phase as u8);
             weight.write(state.weight);
             owns_root_motion.write(u8::from(state.owns_root_motion));
             StatusCode::Ok

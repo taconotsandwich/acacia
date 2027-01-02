@@ -321,10 +321,7 @@ fn a_custom_state_is_set_and_read_back_by_name() {
         let go = doc.get_element_by_id("go").unwrap();
         assert_eq!(go.set_state("busy", true), Ok(()));
         assert!(go.get_state("busy"));
-        assert!(
-            !go.get_state("idle"),
-            "a state nobody set is off rather than absent"
-        );
+        assert!(!go.get_state("idle"), "a state nobody set is off rather than absent");
     }
     frame(&mut world);
 
@@ -394,10 +391,7 @@ fn a_rejected_batch_refuses_and_applies_nothing() {
             UIBindingWrite::new("score", "42"),
             UIBindingWrite::new("muted", 1.0_f64),
         ];
-        assert_eq!(
-            doc.apply_bindings(&mismatched),
-            Err(UICommandError::WrongValueKind)
-        );
+        assert_eq!(doc.apply_bindings(&mismatched), Err(UICommandError::WrongValueKind));
         assert_eq!(
             doc.get_element_by_id("score").unwrap().text_content(),
             "0",
@@ -407,15 +401,9 @@ fn a_rejected_batch_refuses_and_applies_nothing() {
         // An unwritable value variant is refused before committing anything.
         let invalid_kind = [
             UIBindingWrite::new("score", "42"),
-            UIBindingWrite {
-                binding: UIBindingId::from_name("muted"),
-                value: UIValue::Color(acacia_core::Color::RED),
-            },
+            UIBindingWrite::new("muted", acacia_core::Color::RED),
         ];
-        assert_eq!(
-            doc.apply_bindings(&invalid_kind),
-            Err(UICommandError::WrongValueKind)
-        );
+        assert_eq!(doc.apply_bindings(&invalid_kind), Err(UICommandError::WrongValueKind));
         assert_eq!(doc.get_element_by_id("score").unwrap().text_content(), "0");
     }
     frame(&mut world);
@@ -435,10 +423,7 @@ fn an_accepted_batch_applies_every_update_together() {
 
     {
         let doc = document_from_world(&mut world, canvas);
-        let updates = [
-            UIBindingWrite::new("score", "42"),
-            UIBindingWrite::new("muted", true),
-        ];
+        let updates = [UIBindingWrite::new("score", "42"), UIBindingWrite::new("muted", true)];
         assert_eq!(doc.apply_bindings(&updates), Ok(()));
         assert_eq!(doc.get_element_by_id("score").unwrap().text_content(), "42");
         assert!(doc.get_element_by_id("mute").unwrap().checked());

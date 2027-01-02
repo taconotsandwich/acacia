@@ -94,3 +94,34 @@ pub fn input_rebind_from_raw(user: InputUser, id: u64) -> InputRebind {
 pub fn apply_binding_overrides(overrides: &InputBindingOverrides, maps: &mut ActionMapSet) {
     overrides.apply(maps);
 }
+
+/// The number of `error` in the C# enum `BindingError`.
+#[cfg(feature = "action-maps")]
+pub fn binding_error_number(error: &crate::BindingError) -> u32 {
+    use crate::BindingError;
+    match error {
+        BindingError::InvalidUser(_) => 0,
+        BindingError::InvalidSlot => 1,
+        BindingError::InvalidPart => 2,
+        BindingError::EmptyPath => 3,
+        BindingError::Conflict => 4,
+        BindingError::ReservedForTextEditing { .. } => 5,
+        BindingError::UnknownAction => 6,
+        BindingError::InvalidProcessorOverrides => 7,
+        BindingError::InvalidTimeout => 8,
+    }
+}
+
+/// The number of `error` in the C# enum `InputRumbleError`.
+#[cfg(feature = "action-maps")]
+pub fn rumble_error_number(error: &crate::InputRumbleError) -> u32 {
+    use crate::InputRumbleError;
+    match error {
+        InputRumbleError::InvalidUser(_) => 0,
+        InputRumbleError::InvalidIntensity => 1,
+        InputRumbleError::InvalidDuration => 2,
+        InputRumbleError::InvalidCurve => 3,
+        InputRumbleError::InvalidTriggerEffect => 4,
+        InputRumbleError::InvalidColor => 5,
+    }
+}

@@ -8,7 +8,7 @@ public sealed class AudioConstantQSnapshot
     public float[] Phases { get; internal set; } = [];
     public float MinHz { get; internal set; }
     public int BandsPerOctave { get; internal set; }
-    public uint SampleRate { get; internal set; }
+    public int SampleRate { get; internal set; }
 
     /// <summary>Longest window; lower bands respond more slowly.</summary>
     public int WindowSize { get; internal set; }

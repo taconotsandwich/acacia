@@ -145,7 +145,7 @@ fn event_effect_edits_do_not_restart_modulator_phase() {
 
 #[test]
 fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() {
-    for kind in AudioEffectKind::ALL {
+    for &kind in AudioEffectKind::ALL {
         let Ok(config) = AudioEffectConfig::for_kind(kind) else {
             continue;
         };

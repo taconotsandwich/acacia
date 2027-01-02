@@ -26,13 +26,9 @@
 
 extern crate alloc;
 
-pub use acacia_app::script as app;
 pub use acacia_dylib::script as plugin;
-pub use acacia_ecs::script as ecs;
 pub use acacia_loader::script as loader;
 pub use acacia_node::script as node;
-#[cfg(feature = "script")]
-pub use acacia_script_rs::script;
 /// `Acacia.Testing`: the project test SDK `#[acacia_test]` cases are written
 /// against, which `acacia test` runs in a host, and `ScriptHarness`, the world
 /// a plain `cargo test` attaches scripts to and drives. A game turns
@@ -41,18 +37,49 @@ pub use acacia_script_rs::script;
 #[cfg(feature = "test-harness")]
 pub use acacia_test::script as testing;
 
+/// `Acacia.Engine`: the clock, launch values, tag settings and the events of the
+/// application's life.
+pub mod app {
+    pub use acacia_app::script::{
+        AppExit, ApplicationFocusEvent, ApplicationLowMemoryEvent, ApplicationQuitEvent, ApplicationSuspendEvent,
+        ClockError, ClockState, FrameRenderMode, FrameUpdateMode, LaunchValueError, LaunchValues, TagSettings, Time,
+    };
+}
+
+/// `Acacia.Engine`: tags, transforms and what a component type declares.
+pub mod ecs {
+    pub use acacia_ecs::script::{
+        ActivityPolicy, Component, ComponentClone, EnableableComponent, MapEntities, TagError, TagId, TagMatch,
+        TagQuery, TagQueryMode, TagRegistry, Tags,
+    };
+    #[cfg(feature = "dimension-2d")]
+    pub use acacia_ecs::script::{Transform2D, WorldTransform2D};
+    #[cfg(feature = "dimension-3d")]
+    pub use acacia_ecs::script::{Transform3D, WorldTransform3D};
+}
+
+/// The API every script is written against: its macros, callbacks, context and
+/// the handles the context gives.
+#[cfg(feature = "script")]
+pub mod script {
+    pub use acacia_script_rs::script::{
+        Application, ApplicationError, AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, Assets, Awake,
+        Behavior, BehaviorInput, BehaviorStep, DataError, Debug, EventStream, Events, FixedUpdate, InspectorAttribute,
+        InstantiateError, LateUpdate, NodeId, NodeIdParseError, NodePath, NodePathError, OnApplicationFocusGained,
+        OnApplicationFocusLost, OnApplicationQuit, OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable,
+        OnEnable, OnLowMemory, OpenUrlError, Profiler, ProfilerScope, ProjectSettings, ProjectSettingsType,
+        ReparentMode, ResourceSet, ScriptCtx, SpawnError, SpawnOptions, SpawnPlacement, Start, TeleportError, Update,
+        Wait, World, data, inspector_attribute, options, project_settings, script, script_methods, serializable,
+    };
+}
+
 /// `Acacia.Engine`: the values, handles and serialization hooks C# keeps in its root
 /// namespace.
 pub mod core {
     pub use acacia_core::script::{
-        Asset, AssetId, AssetIdParseError, AssetRef, AssetState, AutoSaveConfig, BodyType, ClockId, ClockIdError,
-        CombineMode, CursorLockMode, Entity, FilterMode, NodePose2D, NodePose3D, OptionsChangedHandle,
-        PersistenceError, PhysicsEventPhase, PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult,
-        PlaybackStatus, PlaybackStop, Resource, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability,
-        SaveStorageStatus, SaveTask, SaveThumbnail, SettingBlend, SettingBlock, SettingEnumValue, SettingError,
-        SettingErrorCode, SettingField, SettingOverride, SettingRange, SettingSchema, SettingValue, SettingValueKind,
-        ShadowCastingMode, SkinInfluence, SkinInfluences, SkinInfluencesError, Task, TextureKind, TextureRef,
-        TextureWrapMode, Uuid,
+        Asset, AssetId, AssetIdParseError, AssetRef, AssetState, ClockId, ClockIdError, Entity, NodePose2D, NodePose3D,
+        Resource, SettingBlend, SettingBlock, SettingEnumValue, SettingError, SettingErrorCode, SettingField,
+        SettingOverride, SettingRange, SettingSchema, SettingValue, SettingValueKind, Task, Uuid,
     };
     pub use acacia_tree::script::{SerializationCallbacks, StoredFields, TreeError, Upgradable};
 }

@@ -231,7 +231,7 @@ fn single_reverb_snapshot(bus: AudioBusId, fade_seconds: f32, level: f32) -> Pre
             },
             send: RecordedAudioSendPayload {
                 bus,
-                layers: ZoneLayerMask::ALL.value(),
+                layers: ZoneLayerMask::ALL,
                 listener_mask: 0xFF,
                 weight: 1.0,
                 blend_distance: 0.0,
@@ -299,7 +299,7 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
                     },
                     send: RecordedAudioSendPayload {
                         bus,
-                        layers: ZoneLayerMask::ALL.value(),
+                        layers: ZoneLayerMask::ALL,
                         listener_mask: 0xFF,
                         weight: 1.0,
                         blend_distance: 0.0,

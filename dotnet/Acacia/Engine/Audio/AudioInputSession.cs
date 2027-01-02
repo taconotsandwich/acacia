@@ -22,7 +22,11 @@ public sealed unsafe class AudioInputSession : IDisposable
         resolved.Validate();
         ulong handle;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_input_start_recording(RequireSession(), resolved.MaxFrames, (IntPtr)(&handle)),
+            NativeMethods.acacia_audio_input_start_recording(
+                RequireSession(),
+                (uint)resolved.MaxFrames,
+                (IntPtr)(&handle)
+            ),
             "Input recording failed"
         );
         return new AudioRecording(handle);
@@ -45,7 +49,7 @@ public sealed unsafe class AudioInputSession : IDisposable
                     (IntPtr)data,
                     bytes.Length,
                     (byte)resolved.Format,
-                    resolved.BufferMs,
+                    (uint)resolved.BufferMs,
                     resolved.MaxFrames,
                     (IntPtr)(&handle)
                 ),
@@ -66,7 +70,7 @@ public sealed unsafe class AudioInputSession : IDisposable
         AudioInterop.Check(
             NativeMethods.acacia_audio_input_subscribe_pcm(
                 RequireSession(),
-                resolved.CapacityFrames,
+                (uint)resolved.CapacityFrames,
                 (IntPtr)(&handle)
             ),
             "Input PCM subscription failed"
@@ -131,11 +135,11 @@ public sealed unsafe class AudioInputSession : IDisposable
             return new AudioInputFormat(
                 ReadInputText(NativeMethods.acacia_audio_input_get_device_id),
                 ReadInputText(NativeMethods.acacia_audio_input_get_device_name),
-                value.DeviceSampleRate,
+                (int)value.DeviceSampleRate,
                 value.DeviceChannels,
-                value.CaptureSampleRate,
+                (int)value.CaptureSampleRate,
                 value.CaptureChannels,
-                value.SampleRate,
+                (int)value.SampleRate,
                 value.Channels,
                 AudioStreamBuffering.FromNative(value.Buffering)
             );
@@ -205,7 +209,7 @@ public sealed unsafe class AudioInputSession : IDisposable
             );
             return new AudioInputDiagnostics(
                 value.OverflowFrames,
-                value.Overflows,
+                (long)value.Overflows,
                 value.MonitorOverflowFrames,
                 value.MonitorUnderrunFrames
             );
@@ -232,7 +236,7 @@ public sealed unsafe class AudioInputSession : IDisposable
     /// </summary>
     public AudioVoice Monitor(AudioInputMonitorOptions options)
     {
-        AudioGuards.RequireParameter(options.LatencyMs != 0, "latency_ms", "must be longer than zero");
+        AudioGuards.RequireParameter(options.LatencyMs > 0, "latency_ms", "must be longer than zero");
         if (options.Drift is { } drift)
         {
             AudioGuards.RequireParameter(
@@ -262,7 +266,7 @@ public sealed unsafe class AudioInputSession : IDisposable
                 options.Priority.Value,
                 fadeMs,
                 (byte)options.FadeIn.Shape,
-                options.LatencyMs,
+                (uint)options.LatencyMs,
                 options.Drift?.MaxCorrectionPpm ?? 0f,
                 options.Drift?.ResponseSeconds ?? 0f,
                 concurrency.Pointer,
@@ -327,8 +331,8 @@ public sealed unsafe class AudioInputSession : IDisposable
                 ? null
                 : new AudioInputDriftStatus(
                     value.CorrectionPpm,
-                    value.BufferedFrames,
-                    value.TargetFrames,
+                    (int)value.BufferedFrames,
+                    (int)value.TargetFrames,
                     value.Limited != 0
                 );
         }

@@ -178,7 +178,7 @@ pub(super) fn capture(
             enabled: listener.enabled,
             position: listener.position.to_array(),
             dimension: filter.dimension,
-            zone_layers: filter.layers,
+            zone_layers: filter.layers.value(),
             winning_room: room_entry.and_then(|entry| entry.room.clone()),
             room_priority: room_entry.and_then(|entry| entry.priority),
             contributions,

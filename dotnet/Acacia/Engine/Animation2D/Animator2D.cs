@@ -29,7 +29,7 @@ public sealed partial class Animator2D : Component2D
             throw new ArgumentException("Skeleton reference must not be empty.", nameof(skeleton));
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(skeleton.Id.Value, new Span<byte>(idBytes, 16));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_skeleton(Entity, (IntPtr)idBytes),
             "Animator2D skeleton write failed"
         );
@@ -45,7 +45,7 @@ public sealed partial class Animator2D : Component2D
             hasSkin = 1;
             UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(idBytes, 16));
         }
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_skin(Entity, hasSkin, (IntPtr)idBytes),
             "Animator2D skin write failed"
         );
@@ -62,12 +62,12 @@ public sealed partial class Animator2D : Component2D
         ulong handle = skin is null ? 0UL : skin.Handle;
         StatusCode status = NativeMethods.acacia_animator2d_set_runtime_skin(Entity, handle);
         GC.KeepAlive(skin);
-        Animation2DInterop.ThrowIfFailed(status, "Animator2D runtime skin write failed");
+        Animator2DException.ThrowIfFailed(status, "Animator2D runtime skin write failed");
     }
 
     /// <summary>Clear both the authored <see cref="Skin2DAsset"/> and any <see cref="RuntimeSkin2D"/>.</summary>
     public void ClearSkin() =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_skin(Entity),
             "Animator2D clear skin failed"
         );
@@ -84,7 +84,7 @@ public sealed partial class Animator2D : Component2D
             hasClip = 1;
             UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(idBytes, 16));
         }
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_clip(Entity, hasClip, (IntPtr)idBytes),
             "Animator2D clip write failed"
         );
@@ -96,14 +96,14 @@ public sealed partial class Animator2D : Component2D
         get
         {
             byte raw = 0;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_get_auto_play(Entity, (IntPtr)(&raw)),
                 "Animator2D auto play read failed"
             );
             return Animation2DInterop.ReadBoolByte(raw, nameof(AutoPlay));
         }
         set =>
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_set_auto_play(Entity, value ? (byte)1 : (byte)0),
                 "Animator2D auto play write failed"
             );
@@ -115,7 +115,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             float value = 0f;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_get_speed(Entity, (IntPtr)(&value)),
                 "Animator2D speed read failed"
             );
@@ -126,7 +126,7 @@ public sealed partial class Animator2D : Component2D
         {
             AnimationGuards.RequireFinite(value, nameof(value));
             AnimationGuards.RequireNonNegative(value, nameof(value));
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_set_speed(Entity, value),
                 "Animator2D speed write failed"
             );
@@ -139,7 +139,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             byte raw = 0;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_get_update_mode(Entity, (IntPtr)(&raw)),
                 "Animator2D update mode read failed"
             );
@@ -150,7 +150,7 @@ public sealed partial class Animator2D : Component2D
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_set_update_mode(Entity, (byte)value),
                 "Animator2D update mode write failed"
             );
@@ -164,7 +164,7 @@ public sealed partial class Animator2D : Component2D
             new(
                 ClockNameCodec.ReadClockName(
                     (ptr, cap, len) => NativeMethods.acacia_animator2d_get_clock(Entity, ptr, cap, len),
-                    status => Animation2DInterop.ThrowIfFailed(status, "Animator2D clock read failed")
+                    status => Animator2DException.ThrowIfFailed(status, "Animator2D clock read failed")
                 )
             );
         set =>
@@ -172,7 +172,7 @@ public sealed partial class Animator2D : Component2D
                 value.ToString(),
                 allowEmpty: false,
                 (ptr, len) => NativeMethods.acacia_animator2d_set_clock(Entity, ptr, len),
-                status => Animation2DInterop.ThrowIfFailed(status, "Animator2D clock write failed")
+                status => Animator2DException.ThrowIfFailed(status, "Animator2D clock write failed")
             );
     }
 
@@ -182,14 +182,14 @@ public sealed partial class Animator2D : Component2D
         get
         {
             byte raw = 0;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_get_flip_x(Entity, (IntPtr)(&raw)),
                 "Animator2D flip X read failed"
             );
             return Animation2DInterop.ReadBoolByte(raw, nameof(FlipX));
         }
         set =>
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_set_flip_x(Entity, value ? (byte)1 : (byte)0),
                 "Animator2D flip X write failed"
             );
@@ -201,14 +201,14 @@ public sealed partial class Animator2D : Component2D
         get
         {
             byte raw = 0;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_get_flip_y(Entity, (IntPtr)(&raw)),
                 "Animator2D flip Y read failed"
             );
             return Animation2DInterop.ReadBoolByte(raw, nameof(FlipY));
         }
         set =>
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_set_flip_y(Entity, value ? (byte)1 : (byte)0),
                 "Animator2D flip Y write failed"
             );
@@ -230,7 +230,7 @@ public sealed partial class Animator2D : Component2D
         byte result = 0;
         fixed (byte* ptr = bytes)
         {
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_is_tag_active(Entity, (IntPtr)ptr, bytes.Length, (IntPtr)(&result)),
                 "Animator2D tag query failed"
             );
@@ -242,7 +242,10 @@ public sealed partial class Animator2D : Component2D
     public unsafe AnimationCheckpoint CaptureCheckpoint()
     {
         ulong handle = 0;
-        AnimationGuards.CheckStatus(NativeMethods.acacia_animator2d_capture_checkpoint(Entity, (nint)(&handle)));
+        AnimationCheckpointException.ThrowIfFailed(
+            NativeMethods.acacia_animator2d_capture_checkpoint(Entity, (nint)(&handle)),
+            "Animation checkpoint capture failed"
+        );
         return new AnimationCheckpoint(handle);
     }
 
@@ -252,7 +255,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             uint result = 0;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_skeleton2d_bone_count(Entity, (IntPtr)(&result)),
                 "Skeleton2D bone count read failed"
             );
@@ -271,7 +274,7 @@ public sealed partial class Animator2D : Component2D
         int result = -1;
         fixed (byte* ptr = bytes)
         {
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_skeleton2d_get_bone_index(Entity, (IntPtr)ptr, bytes.Length, (IntPtr)(&result)),
                 "Skeleton2D bone index read failed"
             );
@@ -285,7 +288,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             uint result = 0;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_skeleton2d_slot_count(Entity, (IntPtr)(&result)),
                 "Skeleton2D slot count read failed"
             );
@@ -304,7 +307,7 @@ public sealed partial class Animator2D : Component2D
         int result = -1;
         fixed (byte* ptr = bytes)
         {
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_skeleton2d_get_slot_index(Entity, (IntPtr)ptr, bytes.Length, (IntPtr)(&result)),
                 "Skeleton2D slot index read failed"
             );

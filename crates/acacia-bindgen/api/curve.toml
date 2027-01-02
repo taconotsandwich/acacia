@@ -25,7 +25,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 public = true
-variants = ["Step", "Linear", "CubicSpline", "CubicHermite"]
+variants = ["Linear", "Step", "CubicSpline", "CubicHermite"]
 doc = "Interpolation strategy applied between consecutive keyframes in a Curve<T>."
 
 [[types]]

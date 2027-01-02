@@ -356,9 +356,7 @@ public static partial class Assets
                 (IntPtr)(&rawHandle)
             );
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"Asset loaded lookup failed for '{id}'", status)
-                );
+                throw AssetException.Failure($"Asset loaded lookup failed for '{id}'", status);
         }
         handle = rawHandle;
         return rawHandle != 0;
@@ -432,7 +430,7 @@ public static partial class Assets
         }
 
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe($"Asset reload failed for '{asset}'", status));
+            throw AssetException.Failure($"Asset reload failed for '{asset}'", status);
     }
 
     /// <summary>
@@ -463,9 +461,7 @@ public static partial class Assets
         {
             int count = NativeMethods.acacia_asset_resident_count((IntPtr)typePtr, typeBytes.Length);
             if (count < 0)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"Resident-count query failed for asset type '{typeName}'.")
-                );
+                throw AssetException.Failure($"Resident-count query failed for asset type '{typeName}'.");
             return count;
         }
     }
@@ -578,9 +574,7 @@ public static partial class Assets
 
         int count = countReader((IntPtr)idBytes);
         if (count < 0)
-            throw new InvalidOperationException(
-                NativeErrors.Describe($"Asset catalog ID count lookup failed for '{id}'.")
-            );
+            throw AssetException.Failure($"Asset catalog ID count lookup failed for '{id}'.");
         if (count == 0)
             return Array.Empty<AssetId>();
 
@@ -590,9 +584,7 @@ public static partial class Assets
         {
             var status = itemReader((IntPtr)idBytes, i, (IntPtr)outBytes);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"Asset catalog ID lookup failed for '{id}'", status)
-                );
+                throw AssetException.Failure($"Asset catalog ID lookup failed for '{id}'", status);
             ids[i] = RequireAssetId(
                 AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(outBytes, 16))),
                 $"asset[{i}]"
@@ -624,9 +616,7 @@ public static partial class Assets
 
         int compatibility = GetCatalogCompatibility(asset.Id, catalogTypeName);
         if (compatibility < 0)
-            throw new InvalidOperationException(
-                NativeErrors.Describe($"Asset catalog compatibility lookup failed for '{asset}'.")
-            );
+            throw AssetException.Failure($"Asset catalog compatibility lookup failed for '{asset}'.");
         return compatibility == 1;
     }
 
@@ -700,9 +690,7 @@ public static partial class Assets
         {
             StatusCode status = NativeMethods.acacia_asset_load_label((IntPtr)ptr, bytes.Length, (IntPtr)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"Asset load label failed for '{label}'", status)
-                );
+                throw AssetException.Failure($"Asset load label failed for '{label}'", status);
         }
         return new AssetGroupHandle(handle);
     }
@@ -719,9 +707,7 @@ public static partial class Assets
         {
             StatusCode status = NativeMethods.acacia_asset_preload((IntPtr)ptr, bytes.Length, (IntPtr)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"Asset preload failed for '{label}'", status)
-                );
+                throw AssetException.Failure($"Asset preload failed for '{label}'", status);
         }
         return new AssetGroupHandle(handle);
     }
@@ -734,9 +720,7 @@ public static partial class Assets
         ulong handle;
         StatusCode status = NativeMethods.acacia_asset_load_group(groupId, (IntPtr)(&handle));
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe($"Asset load group failed for group {groupId}", status)
-            );
+            throw AssetException.Failure($"Asset load group failed for group {groupId}", status);
         return new AssetGroupHandle(handle);
     }
 
@@ -753,7 +737,7 @@ public static partial class Assets
         {
             StatusCode status = NativeMethods.acacia_asset_add_catalog((IntPtr)ptr, data.Length);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Add catalog failed", status));
+                throw AssetException.Failure("Add catalog failed", status);
         }
     }
 
@@ -769,7 +753,7 @@ public static partial class Assets
         {
             int count = NativeMethods.acacia_asset_unload_label((IntPtr)ptr, bytes.Length);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe($"Unload label failed for '{label}'"));
+                throw AssetException.Failure($"Unload label failed for '{label}'");
             return count;
         }
     }
@@ -814,21 +798,23 @@ public static partial class Assets
                 (IntPtr)idBytes
             );
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"Asset key lookup failed for '{key}'", status)
-                );
+                throw AssetException.Failure($"Asset key lookup failed for '{key}'", status);
         }
         AssetId id = RequireAssetId(
             AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))),
             nameof(key)
         );
         string actualType = GetCatalogType(id)
-            ?? throw new InvalidOperationException($"Asset key '{key}' resolved to an unknown asset '{id}'.");
+            ?? throw new AssetException(
+                AssetError.AssetIdNotFound,
+                $"Asset key '{key}' resolved to an unknown asset '{id}'."
+            );
         bool compatible = AssetSlot<T>.AssetServer is not null
             ? GetCatalogCompatibility(id, typeName) == 1
             : string.Equals(typeName, actualType, StringComparison.Ordinal);
         if (!compatible)
-            throw new InvalidOperationException(
+            throw new AssetException(
+                AssetError.WrongType,
                 $"Asset key '{key}' is catalog type '{actualType}', not '{typeName}' ({typeof(T).Name})."
             );
         return AssetRef<T>.From(id);

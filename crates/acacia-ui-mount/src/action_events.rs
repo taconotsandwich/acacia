@@ -374,18 +374,17 @@ pub fn decode_ui_engine_record(record: &FfiEngineEvent, payload: &[u8]) -> Optio
 
 fn action_payload_from_ui_event(event: &UIEvent, drag_delta: [f32; 2]) -> UIActionPayloadData {
     if let Some(p) = event.as_pointer() {
-        return UIActionPayloadData::Pointer(UIPointerFacts {
-            pointer: p.pointer_id,
-            pointer_type: p.pointer_type,
-            button: p.button,
-            buttons: p.buttons,
-            window_x: p.client_x,
-            window_y: p.client_y,
-            delta_x: p.movement_x,
-            delta_y: p.movement_y,
-            pressure: p.pressure,
-            click_count: p.click_count,
-        });
+        return UIActionPayloadData::Pointer(
+            UIPointerFacts::new(p.pointer_id, p.pointer_type)
+                .with_button(p.button)
+                .with_buttons(p.buttons)
+                .with_window_x(p.client_x)
+                .with_window_y(p.client_y)
+                .with_delta_x(p.movement_x)
+                .with_delta_y(p.movement_y)
+                .with_pressure(p.pressure)
+                .with_click_count(p.click_count),
+        );
     }
     if let Some(kb) = event.as_keyboard() {
         return UIActionPayloadData::Key(UIActionKey {
@@ -401,18 +400,15 @@ fn action_payload_from_ui_event(event: &UIEvent, drag_delta: [f32; 2]) -> UIActi
     }
     if let Some(wheel) = event.as_wheel() {
         return UIActionPayloadData::Wheel(UIActionWheel {
-            facts: UIPointerFacts {
-                pointer: UIPointerId::NONE,
-                pointer_type: UIPointerType::Mouse,
-                button: UIPointerButton::None,
-                buttons: UIPointerButtons::NONE,
-                window_x: wheel.client_x,
-                window_y: wheel.client_y,
-                delta_x: 0.0,
-                delta_y: 0.0,
-                pressure: 0.0,
-                click_count: 0,
-            },
+            facts: UIPointerFacts::new(UIPointerId::NONE, UIPointerType::Mouse)
+                .with_button(UIPointerButton::None)
+                .with_buttons(UIPointerButtons::NONE)
+                .with_window_x(wheel.client_x)
+                .with_window_y(wheel.client_y)
+                .with_delta_x(0.0)
+                .with_delta_y(0.0)
+                .with_pressure(0.0)
+                .with_click_count(0),
             delta_x: wheel.delta_x,
             delta_y: wheel.delta_y,
             delta_mode: wheel.delta_mode,
@@ -422,18 +418,15 @@ fn action_payload_from_ui_event(event: &UIEvent, drag_delta: [f32; 2]) -> UIActi
         return UIActionPayloadData::Drag(UIActionDrag {
             source: entity_to_u64(drag.source),
             target: drag.drop_target.map_or(0, entity_to_u64),
-            facts: UIPointerFacts {
-                pointer: UIPointerId::NONE,
-                pointer_type: UIPointerType::Mouse,
-                button: UIPointerButton::None,
-                buttons: UIPointerButtons::NONE,
-                window_x: drag.client_x,
-                window_y: drag.client_y,
-                delta_x: drag_delta[0],
-                delta_y: drag_delta[1],
-                pressure: 0.0,
-                click_count: 0,
-            },
+            facts: UIPointerFacts::new(UIPointerId::NONE, UIPointerType::Mouse)
+                .with_button(UIPointerButton::None)
+                .with_buttons(UIPointerButtons::NONE)
+                .with_window_x(drag.client_x)
+                .with_window_y(drag.client_y)
+                .with_delta_x(drag_delta[0])
+                .with_delta_y(drag_delta[1])
+                .with_pressure(0.0)
+                .with_click_count(0),
             value: drag.value.clone(),
         });
     }

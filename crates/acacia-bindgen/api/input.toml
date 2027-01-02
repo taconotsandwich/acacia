@@ -18,7 +18,7 @@ repr = "u8"
 generate_ffi = true
 rust_module = "input"
 public = true
-variants = ["None", "BoundControls", "All"]
+variants = ["BoundControls", "None", "All"]
 
 [[types]]
 name = "GamepadStick"

@@ -9,18 +9,10 @@ use super::OptionalCurveField;
 use crate::node_component::DescriptorFieldGroup;
 
 fn falloff() -> Curve<f32> {
+    let mut last = CurveKey::new(1.0, 0.0);
+    last.in_weight = Some(0.25);
     Curve::new(
-        vec![
-            CurveKey {
-                in_tangent: Some(0.0),
-                out_tangent: Some(-0.5),
-                ..CurveKey::new(0.0, 1.0)
-            },
-            CurveKey {
-                in_weight: Some(0.25),
-                ..CurveKey::new(1.0, 0.0)
-            },
-        ],
+        vec![CurveKey::hermite(0.0, 1.0, 0.0, -0.5), last],
         CurveInterpolation::CubicHermite,
     )
     .unwrap()

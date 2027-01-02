@@ -8,7 +8,7 @@ public abstract record AudioError
     private AudioError() { }
 
     /// <summary>The audio memory budget has no room for what the call needs.</summary>
-    public sealed record MemoryBudget(AudioMemoryCategory? Category, ulong Requested, ulong Available) : AudioError;
+    public sealed record MemoryBudget(AudioMemoryCategory? Category, long Requested, long Available) : AudioError;
 
     /// <summary>The audio data is in a format the engine does not read.</summary>
     public sealed record UnsupportedFormat(string Message) : AudioError;
@@ -70,8 +70,8 @@ public abstract record AudioError
         {
             0 => new MemoryBudget(
                 numbers.Choice == byte.MaxValue ? null : (AudioMemoryCategory)numbers.Choice,
-                numbers.Requested,
-                numbers.Available
+                (long)numbers.Requested,
+                (long)numbers.Available
             ),
             1 => new UnsupportedFormat(Text(0)),
             2 => new Decode(Text(0)),

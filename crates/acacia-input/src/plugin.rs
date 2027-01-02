@@ -40,6 +40,7 @@ use crate::types::{InputValue, InputValueKind};
 /// A user's control scheme changed.
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ControlSchemeChanged {
     pub user: crate::InputUser,
     /// The scheme the user left; `ControlScheme::NONE` when it had none.
@@ -54,6 +55,7 @@ impl Event for ControlSchemeChanged {}
 
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct InputUnpairedDeviceUse {
     /// The device no user holds.
     pub device: crate::device::InputDevice,

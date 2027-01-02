@@ -148,7 +148,7 @@ pub(crate) fn document_for_purpose(purpose: TextInputPurpose) -> NodeAsset {
                 row_specs(&bottom, false),
             ],
         ),
-        TextInputPurpose::Text | TextInputPurpose::Password | TextInputPurpose::Search => (
+        _ => (
             "osk_text",
             vec![
                 row_specs(&qwerty_r0, true),

@@ -112,12 +112,12 @@ impl FfiSplinePoint2D {
     /// The point this wire value carries; an unknown tangent mode is refused with the
     /// last error set.
     pub fn decode(self) -> Result<SplinePoint2D, StatusCode> {
-        Ok(SplinePoint2D {
-            position: self.position,
-            in_tangent: self.in_tangent,
-            out_tangent: self.out_tangent,
-            mode: decode_mode(self.mode)?,
-        })
+        Ok(SplinePoint2D::new(
+            self.position,
+            self.in_tangent,
+            self.out_tangent,
+            decode_mode(self.mode)?,
+        ))
     }
 
     /// The wire value of `point`.
@@ -134,13 +134,13 @@ impl FfiSplinePoint2D {
 
 impl FfiSplinePoint3D {
     fn decode(self) -> Result<SplinePoint3D, StatusCode> {
-        Ok(SplinePoint3D {
-            position: self.position,
-            in_tangent: self.in_tangent,
-            out_tangent: self.out_tangent,
-            mode: decode_mode(self.mode)?,
-            roll: self.roll,
-        })
+        Ok(SplinePoint3D::new(
+            self.position,
+            self.in_tangent,
+            self.out_tangent,
+            decode_mode(self.mode)?,
+            self.roll,
+        ))
     }
 
     fn encode(point: &SplinePoint3D) -> Self {

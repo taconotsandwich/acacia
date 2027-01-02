@@ -1,5 +1,6 @@
 #nullable enable
 using System.Text;
+using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Animation2D;
 
@@ -17,8 +18,20 @@ internal static unsafe class Animation2DInterop
     internal static void ThrowIfFailed(StatusCode status, string message)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+            throw Failure(status, message);
     }
+
+    /// <summary>The failure of a native 2D animation call, as the exception that names its reason.</summary>
+    internal static InvalidOperationException Failure(StatusCode status, string message) =>
+        AnimationRefusals.Failure(status, message, static (kind, code, text) =>
+            kind switch
+            {
+                RefusalKind.Animator2D => new Animator2DException((Animator2DError)code, text),
+                RefusalKind.SpritePlay => new SpritePlayException((SpritePlayError)code, text),
+                RefusalKind.RuntimeSkin2D => new RuntimeSkin2DException((RuntimeSkin2DError)code, text),
+                _ => null,
+            }
+        );
 
     internal static string ReadUtf8(Func<IntPtr, int, IntPtr, StatusCode> reader, string message)
     {

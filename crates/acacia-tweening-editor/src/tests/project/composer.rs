@@ -28,11 +28,11 @@ fn composer_uses_native_offsets_and_preserves_existing_siblings() {
 fn composing_an_individual_root_keeps_its_settings() {
     let clip = TweenClip::delay(2.)
         .unwrap()
-        .with(acacia_tween::TweenSettings {
-            delay: 0.5,
-            time_scale: 2.,
-            ..Default::default()
-        })
+        .with(
+            acacia_tween::TweenSettings::default()
+                .with_delay(0.5)
+                .with_time_scale(2.),
+        )
         .unwrap();
     let mut doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     compose(&mut doc, 0, "Float", "Append", 0.).unwrap();

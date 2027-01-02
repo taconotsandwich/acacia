@@ -96,18 +96,15 @@ fn wire_event(sequence: u64, id: &str, key: UIEventKey, payload: UIActionPayload
 }
 
 pub(super) fn click_wire(sequence: u64, id: &str) -> PresentationUIEvent {
-    let facts = UIPointerFacts {
-        pointer: UIPointerId::new(1),
-        pointer_type: UIPointerType::Mouse,
-        button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::PRIMARY,
-        window_x: 0.0,
-        window_y: 0.0,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: 1.0,
-        click_count: 1,
-    };
+    let facts = UIPointerFacts::new(UIPointerId::new(1), UIPointerType::Mouse)
+        .with_button(UIPointerButton::Primary)
+        .with_buttons(UIPointerButtons::PRIMARY)
+        .with_window_x(0.0)
+        .with_window_y(0.0)
+        .with_delta_x(0.0)
+        .with_delta_y(0.0)
+        .with_pressure(1.0)
+        .with_click_count(1);
     wire_event(
         sequence,
         id,

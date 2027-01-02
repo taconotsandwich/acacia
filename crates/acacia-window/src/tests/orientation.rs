@@ -14,7 +14,7 @@ fn each_orientation_has_its_own_bit_and_all_holds_the_four() {
     assert_eq!(bits, [1, 2, 4, 8]);
     assert_eq!(ScreenOrientations::NONE.bits(), 0);
     assert_eq!(ScreenOrientations::ALL.bits(), 15);
-    assert_eq!(ScreenOrientations::default(), ScreenOrientations::ALL);
+    assert_eq!(ScreenOrientations::default(), ScreenOrientations::NONE);
     assert_eq!(
         ScreenOrientations::PORTRAIT
             | ScreenOrientations::PORTRAIT_UPSIDE_DOWN

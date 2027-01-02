@@ -1,7 +1,10 @@
 #[test]
 fn script_tree_parent_records_and_expansion_work_through_the_document() {
     let markup = COLLECTION_MARKUP
-        .replace("acacia-item-key=\"$key\"", "acacia-item-key=\"$key\" style=\"height: 20px\"")
+        .replace(
+            "acacia-item-key=\"$key\"",
+            "acacia-item-key=\"$key\" style=\"height: 20px\"",
+        )
         .replace("<div id=\"list\"", "<acacia-tree-view id=\"list\"")
         .replace("</div></body>", "</acacia-tree-view></body>");
     let (mut world, canvas) = world(&markup);
@@ -9,11 +12,8 @@ fn script_tree_parent_records_and_expansion_work_through_the_document() {
     let parent_key = UICollectionKey::Text("parent".into());
     let child_key = UICollectionKey::Text("child".into());
     let parent = UICollectionRecord::new(parent_key.clone(), vec![UICollectionField::new("label", "Parent")]);
-    let child = UICollectionRecord {
-        key: child_key.clone(),
-        parent: Some(parent_key.clone()),
-        fields: vec![UICollectionField::new("label", "Child")],
-    };
+    let child = UICollectionRecord::new(child_key.clone(), vec![UICollectionField::new("label", "Child")])
+        .with_parent(parent_key.clone());
 
     {
         let doc = document_from_world(&mut world, canvas);

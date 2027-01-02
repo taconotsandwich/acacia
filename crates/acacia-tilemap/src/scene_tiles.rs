@@ -285,7 +285,7 @@ fn loaded_scene(world: &World, scene: AssetId) -> Option<Result<Arc<NodeAsset>, 
     match handle.state() {
         AssetState::Loaded => handle.get().map(Ok),
         AssetState::NotLoaded | AssetState::Loading => None,
-        AssetState::Failed | AssetState::Missing => Some(Err(SceneTileError::Unavailable)),
+        _ => Some(Err(SceneTileError::Unavailable)),
     }
 }
 

@@ -79,10 +79,7 @@ fn camera2d_overshoot_saturates_without_invalidating_valid_playback() {
         let (mut world, two) = setup_2d();
         let handle = acacia_tween::engine::clip_play(
             &clip(TweenTarget::camera_orthographic_size(two).unwrap(), 0.1)
-                .with(TweenSettings {
-                    ease: acacia_curve::Ease::out_back(2.).unwrap(),
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_ease(acacia_curve::Ease::out_back(2.).unwrap()))
                 .unwrap(),
             &mut world,
         )
@@ -124,10 +121,7 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
             let end = if kind == 0 { 3. } else { 0.1 };
             let handle = acacia_tween::engine::clip_play(
                 &clip(target, end)
-                    .with(TweenSettings {
-                        ease: acacia_curve::Ease::out_back(2.).unwrap(),
-                        ..Default::default()
-                    })
+                    .with(TweenSettings::default().with_ease(acacia_curve::Ease::out_back(2.).unwrap()))
                     .unwrap(),
                 &mut world,
             )
@@ -235,16 +229,9 @@ fn camera2d_preview_and_backward_seek_restore_physical_zoom_after_resize() {
         *preview.world_mut().get_resource_mut::<ScreenSize>().unwrap() = ScreenSize::new(800, 1200);
     }
     assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom(), 1.);
-    let handle = acacia_tween::engine::clip_play(
-        &clip
-            .with(TweenSettings {
-                delay: 1.,
-                ..Default::default()
-            })
-            .unwrap(),
-        &mut world,
-    )
-    .unwrap();
+    let handle =
+        acacia_tween::engine::clip_play(&clip.with(TweenSettings::default().with_delay(1.)).unwrap(), &mut world)
+            .unwrap();
     acacia_tween::engine::handle_seek(&handle, &mut world, 1.5).unwrap();
     *world.get_resource_mut::<ScreenSize>().unwrap() = ScreenSize::new(800, 600);
     acacia_tween::engine::handle_seek(&handle, &mut world, 0.).unwrap();
@@ -260,10 +247,7 @@ fn camera_invalidation_applies_to_paused_delayed_and_forced_playback() {
                 let (mut world, entity) = setup_3d();
                 let handle = acacia_tween::engine::clip_play(
                     &clip(TweenTarget::camera_field_of_view(entity).unwrap(), 2.)
-                        .with(TweenSettings {
-                            delay: if state == 2 { 100. } else { 0. },
-                            ..Default::default()
-                        })
+                        .with(TweenSettings::default().with_delay(if state == 2 { 100. } else { 0. }))
                         .unwrap(),
                     &mut world,
                 )

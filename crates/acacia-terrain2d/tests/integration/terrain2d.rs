@@ -32,27 +32,22 @@ fn terrain(open: bool) -> Terrain2D {
     terrain.set_collider_detail(11).unwrap();
     terrain.set_collider_offset(-0.25).unwrap();
     let points = vec![
-        SplinePoint2D {
-            position: Vector2::new(-2.0, -1.0),
-            in_tangent: Vector2::new(-0.25, -0.5),
-            out_tangent: Vector2::new(0.75, 1.0),
-            mode: SplineTangentMode::Broken,
-        },
-        SplinePoint2D {
-            position: Vector2::new(2.0, 0.0),
-            in_tangent: Vector2::new(-0.5, 1.0),
-            out_tangent: Vector2::new(0.5, -1.0),
-            mode: SplineTangentMode::Continuous,
-        },
-        SplinePoint2D {
-            position: Vector2::new(0.0, 3.0),
-            ..SplinePoint2D::default()
-        },
-        SplinePoint2D {
-            position: Vector2::new(-1.0, 2.0),
-            mode: SplineTangentMode::Auto,
-            ..SplinePoint2D::default()
-        },
+        SplinePoint2D::new(
+            Vector2::new(-2.0, -1.0),
+            Vector2::new(-0.25, -0.5),
+            Vector2::new(0.75, 1.0),
+            SplineTangentMode::Broken,
+        ),
+        SplinePoint2D::new(
+            Vector2::new(2.0, 0.0),
+            Vector2::new(-0.5, 1.0),
+            Vector2::new(0.5, -1.0),
+            SplineTangentMode::Continuous,
+        ),
+        SplinePoint2D::default().with_position(Vector2::new(0.0, 3.0)),
+        SplinePoint2D::default()
+            .with_position(Vector2::new(-1.0, 2.0))
+            .with_mode(SplineTangentMode::Auto),
     ];
     let styles = vec![
         ShapePointStyle::default()

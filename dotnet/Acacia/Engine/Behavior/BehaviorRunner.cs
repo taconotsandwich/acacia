@@ -342,7 +342,8 @@ internal sealed partial class BehaviorRunner : IDisposable
 
         if (_driving)
         {
-            throw new InvalidOperationException(
+            throw new AgentBrainException(
+                AgentBrainError.Dispatching,
                 "A behavior runner cannot be disposed from one of its suspended callbacks."
             );
         }
@@ -391,7 +392,8 @@ internal sealed partial class BehaviorRunner : IDisposable
         RequireNotDisposed();
         if (_driving)
         {
-            throw new InvalidOperationException(
+            throw new AgentBrainException(
+                AgentBrainError.Dispatching,
                 "A behavior runner cannot begin another operation from a suspended callback."
             );
         }
@@ -408,6 +410,12 @@ internal sealed partial class BehaviorRunner : IDisposable
         return new BehaviorGraphAsset(descriptor);
     }
 
-    private static InvalidOperationException NativeFailure(string message, StatusCode status) =>
-        new(NativeErrors.Describe(message, status));
+    private static InvalidOperationException NativeFailure(string message, StatusCode status)
+    {
+        (RefusalKind Kind, byte Error)? refusal = NativeErrors.TakeRefusal();
+        string text = NativeErrors.Describe(message, status);
+        return refusal is { Kind: RefusalKind.AgentBrain } refused
+            ? new AgentBrainException((AgentBrainError)refused.Error, text)
+            : new InvalidOperationException(text);
+    }
 }

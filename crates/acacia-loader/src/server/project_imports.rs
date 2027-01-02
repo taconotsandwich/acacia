@@ -208,7 +208,7 @@ impl AssetServer {
                     }
                 }
                 acacia_core::AssetState::Loaded => reload.push(id),
-                acacia_core::AssetState::Loading | acacia_core::AssetState::NotLoaded => {
+                _ => {
                     self.pending_import_refresh
                         .lock()
                         .expect("import refresh poisoned")

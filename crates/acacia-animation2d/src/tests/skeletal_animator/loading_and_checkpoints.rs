@@ -90,10 +90,7 @@ fn loading_clip_waits_at_zero_holds_queue_and_crossfade_and_completes_once() {
             pending_clip_0.clone(),
             TrackPlayOptions2D::default()
                 .with_loop_mode(LoopMode::Once)
-                .with_fade(AnimationFade {
-                    seconds: 0.20,
-                    curve: Ease::Linear,
-                }),
+                .with_fade(AnimationFade::new(0.20, Ease::Linear)),
         );
         let hf = a.queue_track_owned(
             0,
@@ -101,10 +98,7 @@ fn loading_clip_waits_at_zero_holds_queue_and_crossfade_and_completes_once() {
             None,
             TrackPlayOptions2D::default()
                 .with_loop_mode(LoopMode::Once)
-                .with_fade(AnimationFade {
-                    seconds: 0.0,
-                    curve: Ease::Linear,
-                }),
+                .with_fade(AnimationFade::new(0.0, Ease::Linear)),
         );
         let h1 = a.play_track_owned(
             1,
@@ -128,24 +122,15 @@ fn loading_clip_waits_at_zero_holds_queue_and_crossfade_and_completes_once() {
         assert_eq!(a.mixer().queued_count(0), 1, "follow-on queue must wait while loading");
         assert_eq!(
             a.query_playback(h_pending_0),
-            PlaybackStatus {
-                result: PlaybackResult::Active,
-                contribution: PlaybackContribution::Active,
-            }
+            PlaybackStatus::new(PlaybackResult::Active, PlaybackContribution::Active)
         );
         assert_eq!(
             a.query_playback(h_base),
-            PlaybackStatus {
-                result: PlaybackResult::Interrupted,
-                contribution: PlaybackContribution::Outgoing,
-            }
+            PlaybackStatus::new(PlaybackResult::Interrupted, PlaybackContribution::Outgoing)
         );
         assert_eq!(
             a.query_playback(h_follow),
-            PlaybackStatus {
-                result: PlaybackResult::Active,
-                contribution: PlaybackContribution::None,
-            }
+            PlaybackStatus::new(PlaybackResult::Active, PlaybackContribution::None)
         );
         // Outgoing base_clip kept advancing at full weight: 0.2s + 0.3s = 0.5s -> x = 5.0.
         let x = a.pose().bone_world_affine(0).unwrap().translation.x;
@@ -335,7 +320,7 @@ fn checkpoint_restores_skin_clip_loop_auto_play_update_mode_clock_and_enable_bit
     anim.set_clip_handle(clip_a.clone());
     anim.set_loop_mode(LoopMode::Once);
     anim.set_auto_play(false);
-    anim.set_speed(1.25);
+    anim.set_speed(1.25).unwrap();
     anim.set_update_mode(AnimationUpdateMode::Frame);
     anim.set_clock(acacia_core::ClockId::GAME);
     anim.set_flip_x(false);
@@ -368,7 +353,7 @@ fn checkpoint_restores_skin_clip_loop_auto_play_update_mode_clock_and_enable_bit
         a.set_clip_handle(clip_b);
         a.set_loop_mode(LoopMode::PingPong);
         a.set_auto_play(true);
-        a.set_speed(0.5);
+        a.set_speed(0.5).unwrap();
         a.set_update_mode(AnimationUpdateMode::Fixed);
         a.set_clock(acacia_core::ClockId::new("cutscene").unwrap());
         a.set_flip_x(true);

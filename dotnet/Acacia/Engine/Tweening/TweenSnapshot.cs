@@ -21,7 +21,7 @@ internal readonly record struct TweenSnapshot(
         TweenResult? result =
             snapshot.Outcome == byte.MaxValue
                 ? null
-                : new(id, (TweenOutcome)snapshot.Outcome, snapshot.Elapsed, snapshot.CompletedCycles);
+                : new(id, (TweenOutcome)snapshot.Outcome, snapshot.Elapsed, (long)snapshot.CompletedCycles);
         return new(
             id,
             (TweenPlaybackState)snapshot.State,

@@ -31,6 +31,7 @@ fn make_handle(state: AssetState) -> (AssetId, UntypedHandle) {
         AssetState::Missing => {
             handle.set_missing();
         }
+        _ => panic!("no handle stands in state {state:?}"),
     }
     let untyped = UntypedHandle::from_typed(&handle);
     (id, untyped)

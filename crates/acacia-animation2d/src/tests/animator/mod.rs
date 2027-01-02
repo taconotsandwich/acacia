@@ -51,11 +51,11 @@ fn new_player_is_paused_and_at_time_zero() {
 fn seek_moves_the_playhead_and_ignores_non_finite_times() {
     let h = loaded_handle(forward_animation(4, 0.25, 0));
     let mut p = SpriteAnimator::new(h);
-    p.seek(0.5);
+    p.seek(0.5).unwrap();
     assert_eq!(p.time(), 0.5);
     assert_eq!(p.resolved_progress(), Some(0.5));
-    p.seek(f32::NAN);
-    p.seek(f32::INFINITY);
+    assert_eq!(p.seek(f32::NAN), Err(SpritePlayError::InvalidTime));
+    assert_eq!(p.seek(f32::INFINITY), Err(SpritePlayError::InvalidTime));
     assert_eq!(p.time(), 0.5);
     assert_eq!(crate::engine::check_seek(0.75), Ok(0.75));
     assert!(crate::engine::check_seek(f32::NEG_INFINITY).is_err());
@@ -65,7 +65,7 @@ fn seek_moves_the_playhead_and_ignores_non_finite_times() {
 fn play_resets_time_and_starts() {
     let h = loaded_handle(forward_animation(2, 0.1, 0));
     let mut p = SpriteAnimator::new(h.clone());
-    p.seek(0.5);
+    p.seek(0.5).unwrap();
     p.pause();
     assert!(!p.is_playing());
     p.play_handle(h);
@@ -77,13 +77,13 @@ fn play_resets_time_and_starts() {
 fn current_frame_advances_with_time() {
     let h = loaded_handle(forward_animation(4, 0.25, 0));
     let mut p = SpriteAnimator::new(h);
-    p.seek(0.0);
+    p.seek(0.0).unwrap();
     assert_eq!(p.resolved_frame(), Some(0));
-    p.seek(0.30);
+    p.seek(0.30).unwrap();
     assert_eq!(p.resolved_frame(), Some(1));
-    p.seek(0.55);
+    p.seek(0.55).unwrap();
     assert_eq!(p.resolved_frame(), Some(2));
-    p.seek(0.80);
+    p.seek(0.80).unwrap();
     assert_eq!(p.resolved_frame(), Some(3));
 }
 
@@ -91,7 +91,7 @@ fn current_frame_advances_with_time() {
 fn indefinite_forward_wraps_after_one_traversal() {
     let h = loaded_handle(forward_animation(4, 0.25, 0));
     let mut p = SpriteAnimator::new(h);
-    p.seek(1.05);
+    p.seek(1.05).unwrap();
     assert_eq!(p.resolved_frame(), Some(0));
 }
 
@@ -100,7 +100,7 @@ fn reverse_direction_starts_at_the_last_frame() {
     let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::Reverse));
     let mut p = SpriteAnimator::new(h);
     assert_eq!(p.resolved_frame(), Some(3));
-    p.seek(0.30);
+    p.seek(0.30).unwrap();
     assert_eq!(p.resolved_frame(), Some(2));
 }
 
@@ -108,15 +108,15 @@ fn reverse_direction_starts_at_the_last_frame() {
 fn ping_pong_skips_the_turning_endpoint() {
     let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::PingPong));
     let mut p = SpriteAnimator::new(h);
-    p.seek(1.0);
+    p.seek(1.0).unwrap();
     assert_eq!(p.resolved_frame(), Some(2));
-    p.seek(1.30);
+    p.seek(1.30).unwrap();
     assert_eq!(p.resolved_frame(), Some(1));
-    p.seek(1.50);
+    p.seek(1.50).unwrap();
     assert_eq!(p.resolved_frame(), Some(0));
-    p.seek(1.80);
+    p.seek(1.80).unwrap();
     assert_eq!(p.resolved_frame(), Some(1));
-    p.seek(2.0);
+    p.seek(2.0).unwrap();
     assert_eq!(p.resolved_frame(), Some(2));
 }
 
@@ -125,24 +125,24 @@ fn ping_pong_reverse_starts_reverse_then_alternates_forward() {
     let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::PingPongReverse));
     let mut p = SpriteAnimator::new(h);
     assert_eq!(p.resolved_frame(), Some(3));
-    p.seek(0.80);
+    p.seek(0.80).unwrap();
     assert_eq!(p.resolved_frame(), Some(0));
-    p.seek(1.0);
+    p.seek(1.0).unwrap();
     assert_eq!(p.resolved_frame(), Some(1));
-    p.seek(1.50);
+    p.seek(1.50).unwrap();
     assert_eq!(p.resolved_frame(), Some(3));
-    p.seek(1.80);
+    p.seek(1.80).unwrap();
     assert_eq!(p.resolved_frame(), Some(2));
 }
 
 #[test]
 fn finite_repeat_count_clamps_to_authored_terminal_endpoint() {
     let mut one = SpriteAnimator::new(loaded_handle(make_animation(4, 0.25, 1, PlaybackDirection::PingPong)));
-    one.seek(8.0);
+    one.seek(8.0).unwrap();
     assert_eq!(one.resolved_frame(), Some(3));
 
     let mut two = SpriteAnimator::new(loaded_handle(make_animation(4, 0.25, 2, PlaybackDirection::PingPong)));
-    two.seek(8.0);
+    two.seek(8.0).unwrap();
     assert_eq!(two.resolved_frame(), Some(0));
 }
 
@@ -171,8 +171,8 @@ fn finite_player_stops_after_exact_repeat_count() {
 fn finite_player_with_negative_speed_finishes_at_start() {
     let clip = forward_animation(4, 0.25, 2);
     let mut p = SpriteAnimator::new(loaded_handle(clip.clone()));
-    p.seek(1.0);
-    p.set_speed(-1.0);
+    p.seek(1.0).unwrap();
+    p.set_speed(-1.0).unwrap();
     p.resume();
 
     p.advance(&clip, 1.0);
@@ -193,7 +193,7 @@ fn current_sprite_none_when_clip_empty() {
 fn finite_progress_covers_all_traversals() {
     let h = loaded_handle(forward_animation(4, 0.25, 2));
     let mut p = SpriteAnimator::new(h);
-    p.seek(1.0);
+    p.seek(1.0).unwrap();
     assert_eq!(p.resolved_progress(), Some(0.5));
 }
 

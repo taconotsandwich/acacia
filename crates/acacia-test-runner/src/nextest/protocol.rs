@@ -119,10 +119,7 @@ pub fn parse_nextest_list_json(
                 id,
                 name: case_name.clone(),
                 language: TestLanguage::Rust,
-                source: SourceLocation {
-                    file: manifest_rel.clone(),
-                    line: 0,
-                },
+                source: SourceLocation::new(manifest_rel.clone(), 0),
                 options: TestOptions::default(),
                 covers: Vec::new(),
                 parameters: Vec::new(),

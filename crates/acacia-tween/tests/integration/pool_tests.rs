@@ -42,10 +42,9 @@ fn invalid_definitions_do_not_claim_runtime_capacity() {
     assert!(
         TweenClip::delay(0.0)
             .unwrap()
-            .with(TweenSettings {
-                repeat: acacia_tween::TweenRepeat::forever(acacia_tween::TweenCycleMode::Restart),
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_repeat(acacia_tween::TweenRepeat::forever(
+                acacia_tween::TweenCycleMode::Restart
+            )))
             .is_err()
     );
     assert_eq!(WorldTween::active_count(&world), 0);

@@ -227,18 +227,15 @@ struct DomDrainState {
 }
 
 fn push_click(world: &mut World, canvas: Entity, button: Entity, frame: u64) {
-    let pointer = UIPointerFacts {
-        pointer: UIPointerId::new(1),
-        pointer_type: UIPointerType::Mouse,
-        button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::PRIMARY,
-        window_x: 12.0,
-        window_y: 24.0,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: 1.0,
-        click_count: 1,
-    };
+    let pointer = UIPointerFacts::new(UIPointerId::new(1), UIPointerType::Mouse)
+        .with_button(UIPointerButton::Primary)
+        .with_buttons(UIPointerButtons::PRIMARY)
+        .with_window_x(12.0)
+        .with_window_y(24.0)
+        .with_delta_x(0.0)
+        .with_delta_y(0.0)
+        .with_pressure(1.0)
+        .with_click_count(1);
     assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         UIActionSource {

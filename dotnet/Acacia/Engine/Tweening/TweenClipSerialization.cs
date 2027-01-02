@@ -144,10 +144,10 @@ internal static class TweenClipSerialization
                 ? TweenRepeat.Forever(mode)
                 : mode switch
                 {
-                    TweenCycleMode.Yoyo => TweenRepeat.Yoyo(checked((uint)(legs / 2))),
-                    TweenCycleMode.Rewind => TweenRepeat.Rewind(checked((uint)(legs / 2))),
-                    TweenCycleMode.Incremental => TweenRepeat.Incremental(checked((uint)legs)),
-                    _ => TweenRepeat.Restart(checked((uint)legs)),
+                    TweenCycleMode.Yoyo => TweenRepeat.Yoyo(checked((int)((uint)(legs / 2)))),
+                    TweenCycleMode.Rewind => TweenRepeat.Rewind(checked((int)((uint)(legs / 2)))),
+                    TweenCycleMode.Incremental => TweenRepeat.Incremental(checked((int)((uint)legs))),
+                    _ => TweenRepeat.Restart(checked((int)((uint)legs))),
                 };
         var clockJson = value.GetProperty("clock");
         TweenClock clock =
@@ -158,7 +158,7 @@ internal static class TweenClipSerialization
                     1 => TweenClock.Real,
                     _ => TweenClock.Manual,
                 }
-                : TweenClock.Named(clockJson.GetString()!);
+                : TweenClock.Named(new ClockId(clockJson.GetString()!));
         Curve<float>? curve =
             value.TryGetProperty("curve", out var curveEl) && curveEl.ValueKind != JsonValueKind.Null
                 ? Curve<float>.ReadScalarJson(curveEl)

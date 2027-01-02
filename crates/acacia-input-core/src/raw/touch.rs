@@ -5,6 +5,7 @@ pub const MAX_FINGERS: usize = 10;
 
 /// Where a contact is in its life. A slot with no contact has no phase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TouchPhase {
     Began,
     Moved,

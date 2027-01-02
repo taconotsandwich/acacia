@@ -32,10 +32,7 @@ fn infinite_completion_finishes_the_current_directional_leg() {
                 TweenTarget::local_position_3d(entity).unwrap(),
                 Vector3::UNIT_X * 10.0,
                 1.0,
-                TweenSettings {
-                    repeat: acacia_tween::TweenRepeat::forever(cycle_mode),
-                    ..Default::default()
-                },
+                TweenSettings::default().with_repeat(acacia_tween::TweenRepeat::forever(cycle_mode)),
             )
             .unwrap(),
             &mut world,
@@ -69,10 +66,7 @@ fn forced_completion_activates_frozen_children_and_delivers_crossed_markers_once
                 target,
                 Vector3::UNIT_X * 20.0,
                 1.0,
-                TweenSettings {
-                    time_scale: 0.0,
-                    ..Default::default()
-                },
+                TweenSettings::default().with_time_scale(0.0),
             )
             .unwrap(),
         )
@@ -103,19 +97,13 @@ fn finite_duration_overflow_is_rejected_in_settings_and_composition() {
     assert!(
         TweenClip::delay(f64::MAX)
             .unwrap()
-            .with(TweenSettings {
-                repeat: acacia_tween::TweenRepeat::restart(2).unwrap(),
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_repeat(acacia_tween::TweenRepeat::restart(2).unwrap()))
             .is_err()
     );
     assert!(
         TweenClip::delay(f64::MAX)
             .unwrap()
-            .with(TweenSettings {
-                time_scale: 0.5,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_time_scale(0.5))
             .is_err()
     );
     assert!(
@@ -143,14 +131,11 @@ fn turning_around_does_not_deliver_an_endpoint_marker_twice() {
                         last.lock().unwrap().push(1)
                     }))
                     .unwrap()
-                    .with(TweenSettings {
-                        repeat: match mode {
-                            TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
-                            TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
-                            _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
-                        },
-                        ..Default::default()
-                    })
+                    .with(TweenSettings::default().with_repeat(match mode {
+                        TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
+                        TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
+                        _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
+                    }))
                     .unwrap(),
                 &mut world,
             )
