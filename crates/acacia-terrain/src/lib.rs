@@ -16,7 +16,9 @@
 //!   from the shared typed payload envelope
 //! - [`StoredTerrainData`], [`StoredTerrainLayer`], [`StoredTerrainTile`]:
 //!   baked descriptor types validated by importer and loader alike
-//!
+
+#![forbid(unsafe_code)]
+
 /// Hard upper bound on per-tile vertex resolution.
 ///
 /// Practical authoring caps at 1025 vertices per edge.

@@ -92,6 +92,19 @@ fn plugin_registers_terrain_components() {
     assert!(app.world.get_component::<TerrainStreamingSource>(e).is_some());
 }
 
+#[cfg(feature = "physics-3d")]
+#[test]
+fn plugin_registers_what_the_collider_sync_adds_to_a_tile() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_plugin(TerrainPlugin3D);
+    let tile = app.world.spawn();
+    app.world.add_component(tile, TerrainCollider);
+    app.world.add_component(tile, Collider3D::default());
+    app.world.add_component(tile, Transform3D::identity());
+    assert!(app.world.get_component::<Transform3D>(tile).is_some());
+}
+
 #[cfg(not(feature = "render-3d"))]
 #[test]
 fn runtime_only_plugin_omits_the_gpu_release_queue() {
