@@ -67,7 +67,7 @@ public static class EditorGizmos
                 Of(color),
                 Center: GizmoShape.Of(pose.Position),
                 Size: GizmoShape.Of(size * pose.Scale),
-                Rotation: Rotation(pose)
+                Rotation: GizmoShape.Of(pose.Rotation)
             )
         );
 
@@ -83,7 +83,7 @@ public static class EditorGizmos
                 Of(color),
                 Center: GizmoShape.Of(pose.Position),
                 Size: GizmoShape.Of(size * pose.Scale),
-                Rotation: Rotation(pose)
+                Rotation: GizmoShape.Of(pose.Rotation)
             )
         );
 
@@ -116,7 +116,7 @@ public static class EditorGizmos
                 Of(color),
                 Center: GizmoShape.Of(pose.Position),
                 Radius: radius,
-                Rotation: Rotation(pose),
+                Rotation: GizmoShape.Of(pose.Rotation),
                 Height: 2f * (halfHeight + radius)
             )
         );
@@ -129,7 +129,7 @@ public static class EditorGizmos
                 Of(color),
                 Center: GizmoShape.Of(pose.Position),
                 Radius: radius,
-                Rotation: Rotation(pose),
+                Rotation: GizmoShape.Of(pose.Rotation),
                 Height: 2f * halfHeight
             )
         );
@@ -186,7 +186,7 @@ public static class EditorGizmos
             new GizmoShape(
                 "axes",
                 Color: null,
-                Rotation: Rotation(pose),
+                Rotation: GizmoShape.Of(pose.Rotation),
                 Origin: GizmoShape.Of(pose.Position),
                 Length: size
             )
@@ -217,9 +217,4 @@ public static class EditorGizmos
 
     private static Vector3 NonZero(Vector3 vector, string name) =>
         vector == Vector3.Zero ? throw new ArgumentException("A gizmo vector must not be zero.", name) : vector;
-
-    private static float[] Rotation(NodePose3D pose) =>
-        pose.Rotation == default
-            ? throw new ArgumentException("A gizmo rotation must not be zero.", nameof(pose))
-            : GizmoShape.Of(pose.Rotation);
 }

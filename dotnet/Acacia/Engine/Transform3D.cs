@@ -140,6 +140,7 @@ public sealed partial class Transform3D : Component3D
         {
             var transform = ToFfiTransform(position, rotation, scale);
             var status = NativeMethods.acacia_transform3d_teleport(Entity, (IntPtr)(&transform));
+            TeleportException.ThrowIfRefused(status, "Failed to teleport local transform");
             ThrowIfFailed(status, "Failed to teleport local transform");
             TransformFrameCache.RecordTeleport3D(Entity, transform);
         }

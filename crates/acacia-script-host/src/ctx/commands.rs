@@ -39,7 +39,10 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::spawn::SpawnOptions;
 
-use super::{INSTANTIATE_GUIDANCE, ScriptCtx};
+#[cfg(feature = "node-components")]
+use super::SpawnError;
+use super::{INSTANTIATE_GUIDANCE, ScriptCtx, TeleportError};
+use crate::behavior::InstantiateError;
 
 #[cfg(test)]
 #[path = "../tests/ctx/commands/mod.rs"]
@@ -217,26 +220,26 @@ impl super::World {
     ///
     /// Placement must be of the node's own dimension, so a general node, which
     /// has no transform, takes none; any other answers
-    /// [`StatusCode::DimensionMismatch`]. A placed node, or one asked to keep
+    /// [`SpawnError::DimensionMismatch`]. A placed node, or one asked to keep
     /// its world pose, lands under its parent at that world pose.
     pub fn create_node(
         ctx: &mut ScriptCtx<'_>,
         dimension: acacia_node::NodeDimension,
         options: SpawnOptions,
-    ) -> Result<Entity, StatusCode> {
+    ) -> Result<Entity, SpawnError> {
         enqueue_created_node(ctx, "World::create_node", None, dimension, options)
     }
 
     /// [`create_node`](Self::create_node), naming the node `name`. An empty or
-    /// blank name is refused with [`StatusCode::InvalidArgument`].
+    /// blank name is refused with [`SpawnError::InvalidName`].
     pub fn create_node_named(
         ctx: &mut ScriptCtx<'_>,
         name: &str,
         dimension: acacia_node::NodeDimension,
         options: SpawnOptions,
-    ) -> Result<Entity, StatusCode> {
+    ) -> Result<Entity, SpawnError> {
         if name.trim().is_empty() {
-            return Err(StatusCode::InvalidArgument);
+            return Err(SpawnError::InvalidName);
         }
         enqueue_created_node(ctx, "World::create_node_named", Some(name), dimension, options)
     }
@@ -252,13 +255,13 @@ fn enqueue_created_node(
     name: Option<&str>,
     dimension: acacia_node::NodeDimension,
     options: SpawnOptions,
-) -> Result<Entity, StatusCode> {
+) -> Result<Entity, SpawnError> {
     if let Some(view) = ctx.declared_view() {
         view.structural_violation(operation, INSTANTIATE_GUIDANCE);
     }
     let seam = *ctx.seams().commands();
     if !seam.is_deferred() {
-        return Err(StatusCode::InvalidArgument);
+        return Err(SpawnError::OutsideCallback);
     }
     (seam.create_node)(
         ctx.world_ref(),
@@ -266,6 +269,7 @@ fn enqueue_created_node(
         acacia_node::engine::node_dimension_as_u8(dimension),
         options,
     )
+    .map_err(SpawnError::of_status)
 }
 
 impl ScriptCtx<'_> {
@@ -298,7 +302,7 @@ impl ScriptCtx<'_> {
     /// raises the designed structural violation ([`INSTANTIATE_GUIDANCE`]),
     /// pointing the author at a world-exclusive callback or at making the script
     /// exclusive.
-    pub fn instantiate(&mut self, prototype: Entity) -> Result<Entity, StatusCode> {
+    pub fn instantiate(&mut self, prototype: Entity) -> Result<Entity, InstantiateError> {
         // Declared arm: a designed violation with actionable guidance. Raised
         // before any allocator touch, so nothing is half-done.
         if let Some(view) = self.declared_view() {
@@ -312,7 +316,7 @@ impl ScriptCtx<'_> {
             .commands()
             .preflight_recursive_clone(self.world_ref(), prototype);
         if status != StatusCode::Ok {
-            return Err(status);
+            return Err(InstantiateError::of_status(status));
         }
         // The exclusive context owns entity-allocator access.
         let root = self.world_access().reserve_entity();
@@ -345,22 +349,19 @@ impl ScriptCtx<'_> {
     /// Deferred like every command here: the pose lands at the flush barrier,
     /// which refuses a node of another dimension and a teleport after the
     /// render motion snapshot is sealed. A host with no 2D package answers
-    /// [`StatusCode::DimensionMismatch`] at once.
+    /// [`TeleportError::DimensionMismatch`] at once.
     pub fn teleport_2d(
         &mut self,
         node: Entity,
         position: Vector2,
         rotation: f32,
         scale: Vector2,
-    ) -> Result<(), StatusCode> {
+    ) -> Result<(), TeleportError> {
         let seam = *self.seams().commands();
         if !seam.is_deferred() {
             panic!("structural commands require a deferred callback scope");
         }
-        match (seam.teleport_2d)(node, NodePose2D::new(position, rotation, scale)) {
-            StatusCode::Ok => Ok(()),
-            status => Err(status),
-        }
+        TeleportError::check((seam.teleport_2d)(node, NodePose2D::new(position, rotation, scale)))
     }
 
     /// Set `node`'s local 3D pose without its jump contributing object motion.
@@ -368,22 +369,19 @@ impl ScriptCtx<'_> {
     /// Deferred like every command here: the pose lands at the flush barrier,
     /// which refuses a node of another dimension and a teleport after the
     /// render motion snapshot is sealed. A host with no 3D package answers
-    /// [`StatusCode::DimensionMismatch`] at once.
+    /// [`TeleportError::DimensionMismatch`] at once.
     pub fn teleport_3d(
         &mut self,
         node: Entity,
         position: Vector3,
         rotation: Quaternion,
         scale: Vector3,
-    ) -> Result<(), StatusCode> {
+    ) -> Result<(), TeleportError> {
         let seam = *self.seams().commands();
         if !seam.is_deferred() {
             panic!("structural commands require a deferred callback scope");
         }
-        match (seam.teleport_3d)(node, NodePose3D::new(position, rotation, scale)) {
-            StatusCode::Ok => Ok(()),
-            status => Err(status),
-        }
+        TeleportError::check((seam.teleport_3d)(node, NodePose3D::new(position, rotation, scale)))
     }
 
     /// Destroy `node` and its descendants.

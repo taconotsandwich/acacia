@@ -568,13 +568,15 @@ impl super::World {
         ctx: &mut super::ScriptCtx<'_>,
         asset: &AssetHandle<acacia_node::NodeAsset>,
         options: SpawnOptions,
-    ) -> Result<Entity, StatusCode> {
+    ) -> Result<Entity, super::SpawnError> {
         if let Some(view) = ctx.declared_view() {
             view.structural_violation("World::spawn", super::INSTANTIATE_GUIDANCE);
         }
         if !ctx.seams().commands().is_deferred() {
-            return Err(StatusCode::InvalidArgument);
+            return Err(super::SpawnError::OutsideCallback);
         }
-        asset.spawn_node(ctx.world_ref(), options)
+        asset
+            .spawn_node(ctx.world_ref(), options)
+            .map_err(super::SpawnError::of_status)
     }
 }

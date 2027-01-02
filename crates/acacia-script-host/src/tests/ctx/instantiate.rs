@@ -1,4 +1,4 @@
-use acacia_scripting_core::StatusCode;
+use crate::behavior::InstantiateError;
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
@@ -59,7 +59,7 @@ fn instantiate_rejects_unclonable_prototype_before_reserving_entity() {
         ctx.instantiate(proto)
     };
 
-    assert_eq!(result, Err(StatusCode::InvalidArgument));
+    assert_eq!(result, Err(InstantiateError::PrototypeNotCloneable));
     assert!(script_commands::take_commands().is_empty());
     assert_eq!(world.entities().collect::<Vec<_>>(), before_entities);
     let error = acacia_scripting_core::error_buffer::peek_last_error();
@@ -82,7 +82,7 @@ fn instantiate_rejects_dead_prototype_before_reserving_entity() {
         ctx.instantiate(proto)
     };
 
-    assert_eq!(result, Err(StatusCode::EntityDead));
+    assert_eq!(result, Err(InstantiateError::PrototypeDead));
     assert!(script_commands::take_commands().is_empty());
     assert_eq!(world.entities().collect::<Vec<_>>(), before_entities);
     let error = acacia_scripting_core::error_buffer::peek_last_error();

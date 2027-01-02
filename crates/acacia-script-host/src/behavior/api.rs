@@ -27,12 +27,9 @@ impl BehaviorInput {
     }
 
     /// The input that carries how the clone of a prototype ended.
-    pub(super) fn of_instantiation(cloned: Result<Entity, StatusCode>) -> Self {
+    pub(super) fn of_instantiation(cloned: Result<Entity, InstantiateError>) -> Self {
         Self {
-            instantiated: Some(cloned.map_err(|status| match status {
-                StatusCode::EntityDead => InstantiateError::PrototypeDead,
-                _ => InstantiateError::PrototypeNotCloneable,
-            })),
+            instantiated: Some(cloned),
         }
     }
 }
@@ -45,6 +42,16 @@ pub enum InstantiateError {
     PrototypeDead,
     /// The prototype, or a node under it, holds a component that cannot be copied.
     PrototypeNotCloneable,
+}
+
+impl InstantiateError {
+    /// Why the clone check answered `status`, which is not `Ok`.
+    pub(crate) fn of_status(status: StatusCode) -> Self {
+        match status {
+            StatusCode::EntityDead => Self::PrototypeDead,
+            _ => Self::PrototypeNotCloneable,
+        }
+    }
 }
 
 impl fmt::Display for InstantiateError {

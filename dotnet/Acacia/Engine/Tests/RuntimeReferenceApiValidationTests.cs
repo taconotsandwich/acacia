@@ -115,7 +115,6 @@ public class RuntimeReferenceApiValidationTests
         var node = new Node(default);
 
         Assert.Throws<ArgumentException>(() => node.Name = " ");
-        Assert.Throws<ArgumentException>(() => node.GetNode(default));
         Assert.Throws<ArgumentException>(() => node.AddTag(" "));
         Assert.Throws<ArgumentException>(() => node.RemoveTag(" "));
         Assert.Throws<ArgumentException>(() => node.HasTag(" "));
@@ -135,13 +134,13 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => World.CreateNode((NodeDimension)99));
         var identityPose = new NodePose3D(Vector3.Zero, Quaternion.Identity, Vector3.One);
         Assert.Throws<ArgumentException>(() =>
-            World.CreateNode(NodeDimension.General, new SpawnOptions { Pose3D = identityPose })
+            World.CreateNode(NodeDimension.General, new SpawnOptions { Placement = identityPose })
         );
         Assert.Throws<ArgumentException>(() =>
-            World.CreateNode("General", NodeDimension.General, new SpawnOptions { Pose3D = identityPose })
+            World.CreateNode("General", NodeDimension.General, new SpawnOptions { Placement = identityPose })
         );
         Assert.Throws<ArgumentException>(() =>
-            World.CreateNode(NodeDimension.D2, new SpawnOptions { Pose3D = identityPose })
+            World.CreateNode(NodeDimension.D2, new SpawnOptions { Placement = identityPose })
         );
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.This));

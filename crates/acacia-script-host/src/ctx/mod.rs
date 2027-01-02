@@ -87,11 +87,12 @@ use violation::INSTANTIATE_GUIDANCE;
 
 pub use application::{Application, ApplicationSeam, OpenUrlError};
 pub use assets::{
-    AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, AssetSeam, Assets, DataError, NodeAsset, SpawnOptions,
+    AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, AssetSeam, Assets, DataError, SpawnOptions,
     SpawnPlacement,
 };
 pub use commands::{CommandSeam, ReparentMode};
 pub use debug::{Debug, DebugSeam};
+pub use error::{ApplicationError, SpawnError, TeleportError};
 pub use events::{EventStream, Events};
 pub use persistence::{
     AutoSaveConfig, Options, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,

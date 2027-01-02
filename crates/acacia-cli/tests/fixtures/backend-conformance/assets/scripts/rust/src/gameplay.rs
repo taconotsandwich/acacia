@@ -5,7 +5,8 @@ use acacia::networking::{
     network_methods, ConnectionId, NetSession, NetworkInterest, NetworkScriptExt,
     NetworkVisibility, RpcContext, RpcPhase,
 };
-use acacia::script::{script, AssetHandle, Assets, NodeAsset, ScriptCtx, SpawnOptions, World};
+use acacia::node::NodeAsset;
+use acacia::script::{script, AssetHandle, Assets, ScriptCtx, SpawnOptions, World};
 
 #[script(network_contract = "Acacia.Conformance.Actor")]
 #[derive(Clone, Default)]

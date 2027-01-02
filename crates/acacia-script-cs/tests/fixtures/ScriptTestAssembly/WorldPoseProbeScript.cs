@@ -31,7 +31,7 @@ public partial class WorldPoseProbeScript : AcaciaScript3D, IUpdate, ILateUpdate
         var in3D = new SpawnOptions
         {
             Parent = Node,
-            Pose3D = new NodePose3D(new Vector3(7f, 8f, 9f), Quaternion.Identity, new Vector3(2f, 3f, 4f)),
+            Placement = new NodePose3D(new Vector3(7f, 8f, 9f), Quaternion.Identity, new Vector3(2f, 3f, 4f)),
         };
         template3D.Clone(in3D);
         World.CreateNode(NodeDimension.D3, in3D);
@@ -39,7 +39,7 @@ public partial class WorldPoseProbeScript : AcaciaScript3D, IUpdate, ILateUpdate
         var in2D = new SpawnOptions
         {
             Parent = World.FindByName("Parent 2D"),
-            Pose2D = new NodePose2D(new Vector2(7f, 8f), 0.5f, new Vector2(2f, 3f)),
+            Placement = new NodePose2D(new Vector2(7f, 8f), 0.5f, new Vector2(2f, 3f)),
         };
         World.FindByName("Template 2D")!.Clone(in2D);
         World.CreateNode(NodeDimension.D2, in2D);

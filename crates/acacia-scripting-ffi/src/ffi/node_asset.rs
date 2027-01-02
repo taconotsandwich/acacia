@@ -130,11 +130,11 @@ pub extern "C" fn acacia_node_asset_instantiate(handle: u64, options: FfiNodeSpa
                 return FfiEntity(0);
             }
         };
-        let options = SpawnOptions {
-            parent: (options.parent.0 != 0).then(|| options.parent.into()),
-            placement,
-            keep_world_pose: options.keep_world_pose != 0,
-        };
+        let parent = (options.parent.0 != 0).then(|| options.parent.into());
+        let keep_world_pose = options.keep_world_pose != 0;
+        let mut options = SpawnOptions::default().with_keep_world_pose(keep_world_pose);
+        options.parent = parent;
+        options.placement = placement;
         let result = if is_deferred() {
             acacia_scripting_core::ffi::access::read_world(|world| enqueue_node_asset(world, handle, options))
         } else {

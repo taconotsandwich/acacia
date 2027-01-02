@@ -141,7 +141,7 @@ public sealed class NodeAsset : Asset, IDisposable
             nativeOptions.Pose2d = new FfiTransform2D
             {
                 Position = new Vec2 { X = pose2D.Position.X, Y = pose2D.Position.Y },
-                Rotation = pose2D.Rotation * (MathF.PI / 180f),
+                Rotation = pose2D.Rotation,
                 Scale = new Vec2 { X = pose2D.Scale.X, Y = pose2D.Scale.Y },
             };
         }
@@ -152,7 +152,7 @@ public sealed class NodeAsset : Asset, IDisposable
         }
         Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, nativeOptions);
         if (entity.Bits == 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Node asset spawn failed."));
+            throw SpawnException.ForAsset(State, "Node asset spawn failed.");
         return Node.FromEntity(entity);
     }
 

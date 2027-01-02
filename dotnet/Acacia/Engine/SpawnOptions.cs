@@ -1,44 +1,26 @@
 namespace Acacia.Engine;
 
-/// <summary>Options used when inserting a node subtree into the live world.</summary>
+/// <summary>How a spawned, cloned or created node enters the world.</summary>
 public readonly record struct SpawnOptions
 {
-    /// <summary>Parent for the spawned root. Null means world root.</summary>
+    /// <summary>The parent of the new root. Null makes it a root of the world.</summary>
     public Node? Parent { get; init; }
 
-    /// <summary>Optional world-space pose for a 2D spawned root.</summary>
-    public NodePose2D? Pose2D { get; init; }
+    /// <summary>The world-space pose of the new root, in the root's own dimension.</summary>
+    public SpawnPlacement? Placement { get; init; }
 
-    /// <summary>Optional world-space pose for a 3D spawned root.</summary>
-    public NodePose3D? Pose3D { get; init; }
-
-    /// <summary>Preserve world-space placement when attaching to a parent.</summary>
+    /// <summary>Keep the world-space pose when the root is attached to its parent.</summary>
     public bool KeepWorldPose { get; init; }
 
-    internal bool HasPlacement => Pose2D.HasValue || Pose3D.HasValue;
+    internal NodePose2D? Pose2D => Placement?.Pose2D;
+
+    internal NodePose3D? Pose3D => Placement?.Pose3D;
 
     internal void ValidatePlacementForRoot(NodeDimension dimension, string name)
     {
-        int placements = 0;
-        if (Pose2D.HasValue)
-            placements++;
-        if (Pose3D.HasValue)
-            placements++;
-        if (placements > 1)
-            throw new ArgumentException("SpawnOptions must specify at most one root placement.", name);
-
-        if (Pose2D is { } pose2D)
-        {
-            RuntimeReferenceGuards.RequireNodePose(pose2D, $"{name}.{nameof(Pose2D)}");
-            if (dimension != NodeDimension.D2)
-                throw new ArgumentException($"A {dimension} node has no 2D world pose.", name);
-        }
-
-        if (Pose3D is { } pose3D)
-        {
-            RuntimeReferenceGuards.RequireNodePose(pose3D, $"{name}.{nameof(Pose3D)}");
-            if (dimension != NodeDimension.D3)
-                throw new ArgumentException($"A {dimension} node has no 3D world pose.", name);
-        }
+        if (Pose2D is not null && dimension != NodeDimension.D2)
+            throw new ArgumentException($"A {dimension} node has no 2D world pose.", name);
+        if (Pose3D is not null && dimension != NodeDimension.D3)
+            throw new ArgumentException($"A {dimension} node has no 3D world pose.", name);
     }
 }

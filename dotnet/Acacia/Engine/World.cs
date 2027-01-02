@@ -114,7 +114,7 @@ public static class World
 
         Entity entity = NativeMethods.acacia_node_create_with_dimension((byte)dimension);
         if (entity.Bits == 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Node creation failed."));
+            throw new SpawnException(SpawnError.InvalidPlacement, NativeErrors.Describe("Node creation failed."));
 
         var node = Node.FromEntity(entity);
         ApplySpawnOptions(node, options);

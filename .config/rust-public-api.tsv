@@ -9044,6 +9044,8 @@ acacia-script-rs	Acacia.Engine	method	Application	render_mode	ctx|fallible	scrip
 acacia-script-rs	Acacia.Engine	method	Application	request_frame	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	request_render	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	request_update	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	enum	SpawnError			script
+acacia-script-rs	Acacia.Engine	enum	TeleportError			script
 acacia-script-rs	Acacia.Engine	method	Application	set_render_mode	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	set_target_frame_rate	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	set_update_mode	ctx|fallible	script
@@ -9291,6 +9293,15 @@ acacia-spline	Acacia.Engine	field	SplinePoint2D	in_tangent		script
 acacia-spline	Acacia.Engine	field	SplinePoint2D	mode		script
 acacia-spline	Acacia.Engine	field	SplinePoint2D	out_tangent		script
 acacia-spline	Acacia.Engine	field	SplinePoint2D	position		script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	DimensionMismatch	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	InvalidAsset	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	InvalidName	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	InvalidPlacement	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	NotLoaded	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	OutsideCallback	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	ParentDead	unit	script
+acacia-script-rs	Acacia.Engine	variant	SpawnError	Unavailable	unit	script
+acacia-script-rs	Acacia.Engine	variant	TeleportError	DimensionMismatch	unit	script
 acacia-spline	Acacia.Engine	field	SplinePoint3D	in_tangent		script
 acacia-spline	Acacia.Engine	field	SplinePoint3D	mode		script
 acacia-spline	Acacia.Engine	field	SplinePoint3D	out_tangent		script
