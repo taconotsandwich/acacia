@@ -86,9 +86,8 @@ pub(super) use macos::NativeMenu;
 mod macos {
     use std::collections::HashMap;
 
-    use acacia_window::{
-        WindowId as AcaciaWindowId, WindowMenu, WindowMenuEntry, WindowShortcut, WindowSystemMenuItem,
-    };
+    use acacia_core::WindowId as AcaciaWindowId;
+    use acacia_window::{WindowMenu, WindowMenuEntry, WindowShortcut, WindowSystemMenuItem};
     use muda::{
         CheckMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
         accelerator::{Accelerator, Code, Modifiers},
