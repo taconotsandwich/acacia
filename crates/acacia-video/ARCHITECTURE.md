@@ -125,8 +125,7 @@ A device or clip the hardware backend declines falls through to rav1d.
 - `authoring`: the data-only `authoring` module, for `acacia-video-editor`,
   `acacia-video-import`, `acacia-dev-docs` and `acacia-editor-integration`.
 - `benchmarks`, `counter-benchmarks`: `workloads` and the examples
-  `benchmarks.toml` runs; the second adds the measuring allocator that the
-  examples with its counts install.
+  `benchmarks.toml` runs; the second adds the allocator its examples install.
 
 ## Testing
 
