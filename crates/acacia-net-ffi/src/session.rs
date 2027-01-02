@@ -1,9 +1,7 @@
 use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_net::core::join_ticket::MAX_JOIN_TICKET_CLAIMS_BYTES;
-use acacia_net::engine::{connection_id, connection_id_raw, session_status};
+use acacia_net::engine::{connection_id, connection_id_raw, join_ticket_unix_seconds, session_status};
 use acacia_scripting_core::error_buffer::set_last_error;
-
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::support::{bad_arg, map_net_error, status_invalid, status_ok, with_net};
 use super::{
@@ -116,10 +114,11 @@ pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out
             if identity.claims.len() > MAX_JOIN_TICKET_CLAIMS_BYTES {
                 return status_invalid("authenticated join-ticket claims exceed the ABI capacity");
             }
+            let (issued_at, expires_at) = join_ticket_unix_seconds(&identity);
             let mut snapshot = FfiAuthenticatedIdentity {
                 subject: identity.subject.into_bytes(),
-                issued_at: unix_seconds(identity.issued_at),
-                expires_at: unix_seconds(identity.expires_at),
+                issued_at,
+                expires_at,
                 claims_len: identity.claims.len() as u16,
                 ..FfiAuthenticatedIdentity::default()
             };
@@ -128,11 +127,6 @@ pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out
             status_ok()
         },
     )
-}
-
-/// The Unix time of a ticket's date, which the ticket holds in whole seconds.
-fn unix_seconds(time: SystemTime) -> u64 {
-    time.duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs())
 }
 
 /// Close a connection. `NetEvent::Disconnected` follows.
