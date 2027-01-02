@@ -6,6 +6,7 @@
 
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Vector2};
 use acacia_loader::Handle;
 use acacia_node::NodeAsset;

@@ -2,6 +2,7 @@
 //! shared [`CookieAtlas`], and the binding the 2D light shaders sample them
 //! through.
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 

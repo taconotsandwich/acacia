@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, PhysicsEventPhase, Vector2};
 use acacia_events::{EngineEventQueue, EventBlock, EventId};
 use smallvec::SmallVec;

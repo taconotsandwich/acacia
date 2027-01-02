@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};

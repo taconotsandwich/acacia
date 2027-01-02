@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Vector3;
+use acacia_core::engine::EntityBits;
 
 pub(super) const SIZE: u32 = 96;
 

@@ -3,6 +3,7 @@ use super::store::{BehaviorTask, Behaviors};
 use crate::registry::NativeScriptRegistry;
 use acacia_app::Time;
 use acacia_core::__private::sync::Mutex;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World, WorldAccess};
 use alloc::{collections::BTreeMap, vec::Vec};
 type Tasks = Vec<(Entity, BehaviorTask)>;

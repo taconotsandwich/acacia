@@ -2,6 +2,7 @@ use crate::{
     Tween, TweenClip, TweenClock, TweenError, TweenHandle, TweenPlaybackState, TweenPlugin, TweenSequence,
     TweenSettings, TweenUpdatePhase, runtime,
 };
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 
 fn world(capacity: u32) -> World {

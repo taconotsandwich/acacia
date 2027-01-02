@@ -1,4 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, WindowId};
 use acacia_ecs::World;
 use acacia_render::engine::RhiRenderGraph;

@@ -9,6 +9,7 @@ use crate::render_gpu::registry::{
 };
 use crate::render_gpu::state::{CpuRenderState, GpuDrawShape};
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 
 use crate::effect::{ParticleEffect, RenderMode, SortMode, SubEmitterDesc};

@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_ffi_abi::{slice, utf8};
 use acacia_render::engine::{

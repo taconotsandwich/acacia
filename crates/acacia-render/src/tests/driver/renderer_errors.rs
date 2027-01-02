@@ -1,6 +1,7 @@
 //! Resolution and logging when a camera names a bad renderer asset.
 
 use acacia_binary::Table;
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, AssetReferenceResolution, Entity};
 use acacia_loader::{BakedQualityLevel, BakedRenderer, RendererManifest};
 use tracing::Level;

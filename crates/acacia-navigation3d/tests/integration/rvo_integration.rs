@@ -2,6 +2,7 @@
 //! handling, static-obstacle interactions, and neighbor cut-off behavior.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_navigation::rvo::{RvoAgentParams, RvoSimulation};
 use glam::Vec2;
 

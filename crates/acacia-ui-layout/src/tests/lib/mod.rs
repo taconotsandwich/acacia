@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Rect};
 use acacia_ui_style::{
     AlignContent, BorderStyle, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow, GridLine,

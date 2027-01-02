@@ -3,7 +3,8 @@ use crate::error::TreeError;
 use crate::reader::{LoadMode, TreeReader};
 use crate::writer::{TreeWriter, null};
 use acacia_binary::Value;
-use acacia_core::{AssetRef, Entity, Resource};
+use acacia_core::engine::EntityBits;
+use acacia_core::{Asset, AssetRef, Entity, Resource};
 use alloc::string::{String, ToString};
 use uuid::Uuid;
 

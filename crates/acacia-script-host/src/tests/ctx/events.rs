@@ -9,6 +9,7 @@
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
+use acacia_core::engine::EntityBits;
 use alloc::sync::Arc;
 use alloc::vec;
 use core::any::TypeId;

@@ -1,5 +1,6 @@
 use super::*;
 use crate::PhysicsLayerMask;
+use acacia_core::engine::EntityBits;
 
 /// A filter whose fields besides the trigger mode are all set, so a test sees
 /// that resolution passes them through.

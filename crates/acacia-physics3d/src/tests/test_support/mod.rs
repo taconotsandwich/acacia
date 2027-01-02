@@ -4,6 +4,7 @@
 //! returns the world's answer. It also records the collider each body sync
 //! hands it.
 
+use acacia_core::engine::EntityBits;
 use std::any::Any;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};

@@ -40,10 +40,7 @@ public static class Events
     {
         ArgumentNullException.ThrowIfNull(target);
         if (!target.IsAlive)
-            throw new InvalidEntityException(
-                (uint)(target.Inner.Bits & 0xFFFF_FFFF),
-                "Cannot send an event to a destroyed node."
-            );
+            throw new InvalidEntityException(target.Inner, "Cannot send an event to a destroyed node.");
 
         RegisterType<T>();
         EventBus<T>.SendTo(target, value);

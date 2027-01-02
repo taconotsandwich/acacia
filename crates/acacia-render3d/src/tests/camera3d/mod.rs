@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Vector3;
+use acacia_core::engine::EntityBits;
 use acacia_render::camera::{CameraViewportPixels, CurrentRenderCameraOutput};
 use glam::Vec4;
 

@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::collections::{HashMap, HashSet};
 
 use acacia_binary::binary_value::encode_table;

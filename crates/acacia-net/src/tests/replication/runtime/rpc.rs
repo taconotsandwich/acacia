@@ -3,6 +3,7 @@ use super::*;
 use crate::authority::NetworkOwner;
 use crate::replication::NetworkEntityId;
 use crate::rpc::{ScriptRpcCall, ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod, queue_script_rpc};
+use acacia_core::engine::EntityBits;
 
 fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
     use acacia_script_fields::field_map::{

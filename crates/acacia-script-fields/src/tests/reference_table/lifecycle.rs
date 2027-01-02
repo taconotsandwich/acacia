@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 #[test]
 fn generalized_mutation_is_strictly_atomic_and_uses_utf16_patch_order() {
     assert_eq!(

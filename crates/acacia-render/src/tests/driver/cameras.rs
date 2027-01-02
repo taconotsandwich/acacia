@@ -2,6 +2,7 @@
 //! [`CameraRenderers::register_kind_cameras`], through
 //! [`AcaciaRenderPipelineFrame::render_cameras`].
 
+use acacia_core::engine::EntityBits;
 use std::sync::Mutex;
 
 use super::*;

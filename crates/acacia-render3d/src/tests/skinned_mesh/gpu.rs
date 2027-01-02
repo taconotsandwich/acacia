@@ -1,5 +1,6 @@
 use super::super::tests::{morph_set, rigid_influences, triangle_mesh, weight};
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_core::{Matrix4x4, SkinInfluence, SkinInfluences};
 use acacia_mesh::MeshVertexAttributes;

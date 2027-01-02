@@ -1,6 +1,7 @@
 //! The device, the pipeline, and the one call that renders a frame and reads
 //! it back. Everything here is the apparatus rather than a claim.
 
+use acacia_core::engine::EntityBits;
 use std::sync::{Arc, OnceLock};
 
 use acacia_core::ShaderBackend;

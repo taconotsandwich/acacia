@@ -1,6 +1,7 @@
 //! Unit tests for the editor session-thread DOM forwarder, proxy, and main-thread
 //! replay (`EditorDomForwarder`, `EditorDomProxy`, `apply_editor_dom_ops`).
 
+use acacia_core::engine::EntityBits;
 use std::sync::Arc;
 
 use acacia_console::LogLevel;

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;

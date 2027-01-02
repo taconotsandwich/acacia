@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Aabb3D, AlphaMode, Vector3};
 use std::path::Path;
 

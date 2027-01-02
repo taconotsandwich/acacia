@@ -8,6 +8,7 @@
 //! range to populate the 1D shadow map.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, glam_slice};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::WorldTransform2D;

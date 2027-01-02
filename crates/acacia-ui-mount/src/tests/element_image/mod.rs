@@ -6,6 +6,7 @@
 
 mod image;
 
+use acacia_core::engine::EntityBits;
 use std::sync::{Arc, Weak};
 
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};

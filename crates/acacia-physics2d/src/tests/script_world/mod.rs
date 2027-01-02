@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::test_harness::ScriptHarness;

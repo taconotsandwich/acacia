@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_rhi::TextureFormat;
 use acacia_ui_paint::{UIColorMatrix, UIEffect, UIOverlayDrawList};
 

@@ -1,5 +1,6 @@
 //! The exact bytes that a server sends two clients over a mix of changes.
 
+use acacia_core::engine::EntityBits;
 use std::fmt::Write as _;
 
 use acacia_core::Entity;

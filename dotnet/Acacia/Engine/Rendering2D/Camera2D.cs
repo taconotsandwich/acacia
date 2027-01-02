@@ -218,7 +218,7 @@ public sealed partial class Camera2D : Component2D
         set
         {
             if (value is { } anchor && anchor.Bits == 0)
-                throw new InvalidEntityException(0);
+                throw new InvalidEntityException(default);
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();

@@ -1,6 +1,7 @@
 use crate::support::fixture;
 use crate::tree_object;
 use crate::types::{TreeAction, TreeDamage};
+use acacia_core::engine::EntityBits;
 use acacia_core::{
     AssetRef, Color, Color32, Entity, Matrix4x4, Quaternion, RangeInt, Rect, RectInt, Resource, Vector2, Vector2Int,
     Vector3, Vector3Int, Vector4,

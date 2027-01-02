@@ -1,6 +1,7 @@
 //! What a color input holds (HTML §4.10.5.1.14), the swatch its face shows,
 //! and the popup it picks a colour in.
 
+use acacia_core::engine::EntityBits;
 use acacia_ui_api::{UIActionModifiers, UIPopupReason};
 
 use crate::ecs_dom::UIWorldViews;

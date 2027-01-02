@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn aggregate_budget_projection_has_exact_boundary_and_replacement_semantics() {

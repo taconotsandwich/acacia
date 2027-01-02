@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use acacia_mesh::Mesh;
 use acacia_render::sort_key::bias_order;

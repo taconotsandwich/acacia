@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::engine::WorldTween;

@@ -3,6 +3,7 @@
 //! (`dotnet/Acacia/Engine/Tests/NetworkingWireFormTests.NetSerializable.cs`)
 //! through every `NetWriter` primitive; [`Packed`] mirrors that codec.
 
+use acacia_core::engine::EntityBits;
 use std::cell::Cell;
 
 use acacia_core::{AssetId, Color, Entity};

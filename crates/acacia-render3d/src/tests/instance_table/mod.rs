@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Entity, Vector2};
 use acacia_ecs::{Borrow, RenderLayers, World, WorldTransform3D};

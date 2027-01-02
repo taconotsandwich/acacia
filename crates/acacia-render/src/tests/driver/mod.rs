@@ -1,4 +1,5 @@
 use acacia_app::RenderLayerMask;
+use acacia_core::engine::EntityBits;
 
 use super::*;
 

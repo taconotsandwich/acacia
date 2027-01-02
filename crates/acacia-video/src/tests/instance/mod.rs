@@ -1,5 +1,6 @@
 use super::*;
 use crate::events::VideoEventKind;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn an_authored_identity_ignores_where_the_element_sits() {

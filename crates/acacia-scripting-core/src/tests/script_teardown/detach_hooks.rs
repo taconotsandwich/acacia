@@ -1,6 +1,7 @@
 //! The detach hooks of two packages, run for one attachment and for all of an
 //! entity.
 
+use acacia_core::engine::EntityBits;
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

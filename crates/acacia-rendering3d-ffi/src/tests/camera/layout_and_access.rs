@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
     #[test]
     fn ffi_camera_layout_matches_generated_contract() {
         crate::register();

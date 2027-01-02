@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Entity, Matrix4x4};
 use acacia_ecs::{Active, Resource, World, WorldTransform3D};

@@ -1,4 +1,5 @@
 use super::{CanvasMode, assert_pixel, render, render_in, scene};
+use acacia_core::engine::EntityBits;
 use acacia_ui_paint::{ClipId, ClipShape, UIColorMatrix, UIDrawList, UIEffect, UILayerId, UIRectInstance};
 
 fn backdrop(list: &mut UIDrawList, parent: UILayerId, ops: Vec<UIEffect>) -> UILayerId {

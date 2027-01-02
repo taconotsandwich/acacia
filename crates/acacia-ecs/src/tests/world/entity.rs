@@ -1,5 +1,6 @@
 use super::*;
 use crate::world_access::WorldAccess;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn spawn_returns_valid_entity() {

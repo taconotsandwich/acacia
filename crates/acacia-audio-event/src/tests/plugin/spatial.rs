@@ -3,6 +3,7 @@ use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::state::AudioSourceVelocityCache;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Vector2, Vector3};
 

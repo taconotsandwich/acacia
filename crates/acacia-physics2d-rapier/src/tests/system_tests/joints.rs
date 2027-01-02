@@ -3,6 +3,7 @@
 //! backend crate. The pure routing logic of `joint_sync_2d` /
 //! `joint_break_check_2d` stays in the API crate's systems module.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2};
 use rapier2d::prelude::*;
 

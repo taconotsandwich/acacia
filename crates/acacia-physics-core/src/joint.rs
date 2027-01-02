@@ -1,6 +1,7 @@
 //! Shared joint motor configuration, generic [`Joint`] component, and break evaluation.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::component::{Component, ComponentClone, EnableableComponent, MapEntities};
 use serde::{Deserialize, Serialize};
 

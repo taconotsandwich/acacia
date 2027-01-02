@@ -90,6 +90,26 @@ public class RuntimeReferenceApiValidationTests
     }
 
     [Fact]
+    public void UnsetPosesAndPathsAreTheIdentityAndTheNodeItself()
+    {
+        Assert.Equal(new NodePose2D(Vector2.Zero, 0f, Vector2.One), default);
+        Assert.Equal(new NodePose3D(Vector3.Zero, Quaternion.Identity, Vector3.One), default);
+        Assert.Equal(Vector2.One, default(NodePose2D).Scale);
+        Assert.Equal(Quaternion.Identity, default(NodePose3D).Rotation);
+        Assert.Equal(Vector3.One, default(NodePose3D).Scale);
+        Assert.Equal(NodePath.This, default);
+        Assert.True(default(NodePath).IsSelf);
+    }
+
+    [Fact]
+    public void AnInvalidEntityExceptionNamesItsEntity()
+    {
+        var node = new Node(default);
+
+        Assert.Equal(default(Entity), Assert.Throws<InvalidEntityException>(() => node.Name).Entity);
+    }
+
+    [Fact]
     public void NodeAndWorldApis_RejectInvalidValuesBeforeNativeLookup()
     {
         var node = new Node(default);

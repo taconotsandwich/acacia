@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 use acacia_core::{AssetId, Entity};
 use acacia_loader::Handle;

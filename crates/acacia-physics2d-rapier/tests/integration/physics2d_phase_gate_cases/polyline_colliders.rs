@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 /// Drop a radius-0.3 ball from `start` onto a static body carrying `shape`
 /// at the origin, step `ticks` frames, and return the ball's final position

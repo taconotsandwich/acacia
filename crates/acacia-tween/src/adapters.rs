@@ -1,4 +1,5 @@
 use crate::{TweenError, TweenOutcome};
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
 

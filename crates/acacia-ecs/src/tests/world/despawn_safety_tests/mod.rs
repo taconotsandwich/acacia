@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::panic::AssertUnwindSafe;

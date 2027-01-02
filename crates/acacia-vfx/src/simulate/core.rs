@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector4};
 
 use crate::budget::{VfxBudget, should_simulate_while_culled};

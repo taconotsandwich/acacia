@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::{cell::RefCell, collections::BTreeSet, path::Path, rc::Rc};
 
 use acacia_animation3d::{BoneTransform, Skeleton3D};

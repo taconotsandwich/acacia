@@ -1,6 +1,7 @@
 //! CPU slot/attachment batching, two-color tint combination, deformed 2D
 //! tangent-frame computation, and [`SkeletonClipper2D`] polygon clipping.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, glam_slice};
 use std::sync::Arc;
 

@@ -1,4 +1,5 @@
 use super::ManagedScriptDetachError;
+use acacia_core::engine::EntityBits;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct ManagedDetachIntent {

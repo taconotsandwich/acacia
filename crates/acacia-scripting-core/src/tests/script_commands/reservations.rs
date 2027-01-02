@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 

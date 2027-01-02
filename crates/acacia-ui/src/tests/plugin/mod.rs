@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{FrameExecution, SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Entity, Vector2};
 use acacia_ecs::{Resource, World};
 use acacia_input::InputPlugin;

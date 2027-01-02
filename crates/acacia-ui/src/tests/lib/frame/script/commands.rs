@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 // -----------------------------------------------------------------------
 // Direct DOM operations: immediate reads, writes, selection, states, bindings
 // -----------------------------------------------------------------------

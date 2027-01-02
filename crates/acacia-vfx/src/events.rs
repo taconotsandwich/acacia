@@ -28,6 +28,7 @@ impl CollisionHit {
 }
 
 use acacia_core::Vector3;
+use acacia_core::engine::EntityBits;
 use serde::{Deserialize, Serialize};
 
 /// Which dimension of particle system an event came from.

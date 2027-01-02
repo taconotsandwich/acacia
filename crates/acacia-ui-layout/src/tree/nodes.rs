@@ -2,6 +2,7 @@
 //! index of their [`Entity`] key, without hashing it.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 
 use super::LayoutNode;

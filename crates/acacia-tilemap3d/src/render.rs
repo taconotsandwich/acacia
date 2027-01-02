@@ -8,6 +8,8 @@
 //! them all. A chunk whose tileset or meshes are still loading keeps what it
 //! drew and retries next frame.
 
+use crate::engine::Tilemap3DHandles;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;

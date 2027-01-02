@@ -9,6 +9,7 @@
 
 use super::error::NetError;
 use super::wire::{MAX_RECURSION_DEPTH, WireStruct};
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Color, Entity};
 use std::fmt;
 use std::num::NonZeroU64;

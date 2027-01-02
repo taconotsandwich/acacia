@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::{CombineMode, Entity, Vector2, Vector3};
 use acacia_ecs::FixedTimestep;
 use acacia_ecs::component::Component;

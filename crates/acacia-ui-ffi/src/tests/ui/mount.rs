@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 /// [`setup`] with mounts, registered as the UI plugin registers them.
 fn mount_world() -> World {
     let mut world = setup();

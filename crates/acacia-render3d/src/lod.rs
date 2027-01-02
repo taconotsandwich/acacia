@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Commands, Component, WorldTransform3D};

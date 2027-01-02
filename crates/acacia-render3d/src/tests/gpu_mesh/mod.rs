@@ -1,4 +1,5 @@
 use acacia_core::Vector3;
+use acacia_core::engine::EntityBits;
 use std::sync::Arc;
 
 use acacia_loader::AssetError;

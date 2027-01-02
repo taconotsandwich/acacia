@@ -6,6 +6,7 @@
 //! 3. Replication ships what the `InterestTracker` resource admits, and everything without one.
 //! 4. A rejected credential's reason reaches the client over QUIC.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector3};
 use acacia_net::SessionRole;
 use acacia_net::engine::NetSessionEngine as _;

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 #[test]
 fn frame_replacement_releases_missing_sources_and_tracks_new_dimensions() {
     let id = UIDynamicSourceId::new(

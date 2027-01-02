@@ -2,6 +2,7 @@
 //! planned render order across 2D and 3D cameras.
 
 use acacia_app::FrameExecution;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_ecs::{Entity, Resource, World, WorldTransform2D, WorldTransform3D};
 use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};

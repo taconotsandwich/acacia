@@ -3,6 +3,7 @@ use super::*;
 use crate::ragdoll::RagdollMapping3D;
 use crate::skinning::compute_skinning_matrices;
 use acacia_animation_core::TagEventType;
+use acacia_core::engine::EntityBits;
 
 mod changes;
 mod streams;

@@ -3,6 +3,7 @@ use crate::{
     native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent},
 };
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ui_api::{UICommandError, UIDocumentInstanceId, UIEvent};
 use std::{
     cell::{Cell, RefCell},

@@ -1,6 +1,7 @@
 //! Main-thread replay of typed [`EditorDomOp`] writes recorded on the editor
 //! session thread.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector4};
 use std::ops::Range;
 use std::sync::Arc;

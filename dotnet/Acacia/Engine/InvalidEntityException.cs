@@ -1,20 +1,14 @@
 namespace Acacia.Engine;
 
 /// <summary>Thrown when an operation references an entity that has been destroyed or never existed.</summary>
-public class InvalidEntityException : Exception
+public sealed class InvalidEntityException : InvalidOperationException
 {
-    /// <summary>The index of the entity that was accessed.</summary>
-    public uint EntityId { get; }
+    /// <summary>The entity that was accessed.</summary>
+    public Entity Entity { get; }
 
-    public InvalidEntityException(uint entityId)
-        : base($"Entity {entityId} is not alive or does not exist.")
-    {
-        EntityId = entityId;
-    }
+    internal InvalidEntityException(Entity entity)
+        : this(entity, $"{entity} is not alive or does not exist.") { }
 
-    public InvalidEntityException(uint entityId, string message)
-        : base(message)
-    {
-        EntityId = entityId;
-    }
+    internal InvalidEntityException(Entity entity, string message)
+        : base(message) => Entity = entity;
 }

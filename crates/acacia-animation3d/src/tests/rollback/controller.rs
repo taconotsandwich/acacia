@@ -12,6 +12,7 @@ use acacia_animation_core::{
     AnimationSlotId, AnimationTag, FollowOnOptions, PlayStateOptions, StateTarget, TagPayload,
 };
 use acacia_core::__private::playback::handle_from_raw;
+use acacia_core::engine::EntityBits;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable};
 use acacia_core::{Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};

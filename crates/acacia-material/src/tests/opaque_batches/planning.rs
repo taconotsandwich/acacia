@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn push_buckets_and_batch_keys_filter_invalid_and_order_distinct_meshes() {

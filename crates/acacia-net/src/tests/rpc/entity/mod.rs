@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 fn inbox() -> ScriptRpcInbox {
     let mut inbox = ScriptRpcInbox::default();

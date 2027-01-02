@@ -3,6 +3,7 @@
 
 use acacia_api_desc as desc;
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_node::node_component::with_optional_entity_ref;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry};
 use acacia_physics_core::joint_serde::DEFAULT_DISTANCE;

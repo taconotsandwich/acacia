@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, MinimalPlugins, SortLayer, SortOrder};

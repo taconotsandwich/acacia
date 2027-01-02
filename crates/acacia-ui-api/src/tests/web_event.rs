@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2};
 use acacia_events::{PropagationOutcome, entity_to_u64};
 

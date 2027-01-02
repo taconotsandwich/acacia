@@ -5,6 +5,7 @@ use acacia_animation_core::engine::{
 };
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::node::AnimationGraph3D;
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::{Handle, UntypedHandle};

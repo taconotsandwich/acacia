@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::{

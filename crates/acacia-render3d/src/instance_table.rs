@@ -15,6 +15,7 @@
 //!
 //! A free slot is all zeros: its layer mask is empty, so no view draws it.
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashSet;
 
 use acacia_core::Entity;

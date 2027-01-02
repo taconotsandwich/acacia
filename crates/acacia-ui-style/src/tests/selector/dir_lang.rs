@@ -8,6 +8,7 @@ use crate::cascade::{StyleContext, StyleResolver};
 use crate::media::MediaEnvironment;
 use crate::pseudo::PseudoState;
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_text::Direction;
 
 /// Elements with attributes, each stating outright the direction its text

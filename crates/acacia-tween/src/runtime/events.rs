@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::{Arc, atomic::Ordering};
 
 use acacia_core::Entity;

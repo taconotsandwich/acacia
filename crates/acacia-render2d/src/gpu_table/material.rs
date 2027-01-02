@@ -5,6 +5,7 @@
 //! [`crate::SpriteMaskInteraction`], and 3D motion vectors).
 
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity, FilterMode};
 use acacia_ecs::transform2d::WorldTransform2D;

@@ -1,5 +1,6 @@
 mod clock;
 
+use acacia_core::engine::EntityBits;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 pub(super) struct GeometryCandidate {
     pub(super) vertex_buffer: GpuBufferId,

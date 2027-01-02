@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
 use acacia_ui_paint::batch::{UICanvasDrawEntry, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};

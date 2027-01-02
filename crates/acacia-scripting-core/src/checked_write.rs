@@ -12,6 +12,7 @@
 //! the write applies directly in [`write_world`] after `check` succeeds so a
 //! rejected write never borrows component or resource storage mutably.
 
+use acacia_core::engine::EntityBits;
 use core::fmt::Display;
 
 use acacia_core::Entity;

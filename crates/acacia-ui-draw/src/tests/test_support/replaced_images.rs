@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 /// An `<img>` is authored, accepted by the compiler and registered by the
 /// authoring surface; before this it painted nothing at all, which is the
 /// accept-and-ignore the plan forbids.

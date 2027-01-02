@@ -1,5 +1,6 @@
 #![cfg(not(target_arch = "wasm32"))]
 
+use acacia_core::engine::EntityBits;
 use acacia_net::engine::connection_id;
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, OnceLock};

@@ -1,6 +1,7 @@
 use super::*;
 use crate::overlays::overlay_get_camera_2d;
 use acacia_app::RenderLayerMask;
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Vector2Int};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;

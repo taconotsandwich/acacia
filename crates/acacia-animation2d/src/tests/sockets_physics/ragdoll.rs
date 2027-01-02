@@ -1,5 +1,6 @@
 //! Unit and fixed-step coupling tests for [`RagdollMapping2D`].
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::any::Any;
 use std::collections::HashMap;

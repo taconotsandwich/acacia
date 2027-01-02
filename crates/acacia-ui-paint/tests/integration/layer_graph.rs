@@ -8,6 +8,7 @@
 //! fails to allocate, and passes that wait on each other fail to order.
 
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};

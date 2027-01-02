@@ -3,6 +3,7 @@ use super::rpc::{pair, target};
 use super::*;
 use crate::rpc::{ScriptRpcError, ScriptRpcInbox, queue_script_rpc};
 use crate::test_dispatch::capture::{acknowledge_and_capture, capture, take_acknowledgments, take_calls};
+use acacia_core::engine::EntityBits;
 use {
     acacia_script_fields::GCHandle,
     acacia_scripting_core::{

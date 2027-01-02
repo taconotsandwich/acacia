@@ -1,5 +1,6 @@
 use crate::ParticleDimension;
 use crate::events::kit::ParticleEvents;
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::Event;
 

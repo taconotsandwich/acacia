@@ -4,6 +4,7 @@
 //! C ABI exports (plus whichever package `-ffi` exports its own tests call),
 //! and serializes tests that share the process-global CoreCLR runtime.
 
+use acacia_core::engine::EntityBits;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 

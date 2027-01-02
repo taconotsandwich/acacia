@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 fn skeleton() -> Skeleton3D {
     Skeleton3D::new(

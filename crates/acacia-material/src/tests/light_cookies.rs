@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn cookie_uniform_layout_matches_wgsl_limits() {

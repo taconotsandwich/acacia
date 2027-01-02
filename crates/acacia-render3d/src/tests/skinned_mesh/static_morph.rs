@@ -1,5 +1,6 @@
 use super::super::tests::{morph_set, triangle_mesh};
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn position_only_meshes_regenerate_normals_and_every_tangent() {

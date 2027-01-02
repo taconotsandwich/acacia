@@ -2,6 +2,7 @@ use super::render::full_render_target_scissor;
 use super::scissor::{clamp_scissor_to_render_target, scale_scissor_to_target_rect};
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "dimension-2d")]

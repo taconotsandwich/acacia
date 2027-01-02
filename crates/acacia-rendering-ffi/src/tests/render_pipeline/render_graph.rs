@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_ffi_abi::{Out, out_value};

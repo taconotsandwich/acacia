@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_ui_mount::{UIExtensionElement, UIExtensionElements};
 

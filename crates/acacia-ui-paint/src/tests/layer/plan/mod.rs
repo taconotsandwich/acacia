@@ -6,6 +6,7 @@
 
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_ui_api::{UIBlendMode, UIImageSampler};
 
 use crate::UIPixelGrid;

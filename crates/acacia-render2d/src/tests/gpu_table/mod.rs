@@ -1,4 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::{Asset, Color, Rect, Vector2, Vector4};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, RenderLayers};

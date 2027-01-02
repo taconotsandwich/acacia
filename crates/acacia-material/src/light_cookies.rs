@@ -4,6 +4,7 @@
 //! one shelf-packed atlas implementation, change-stamp caching, aspect-preserving
 //! downscale, and full-atlas handling.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::collections::{HashMap, HashSet};
 

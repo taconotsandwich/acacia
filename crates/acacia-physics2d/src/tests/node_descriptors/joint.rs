@@ -1,5 +1,6 @@
 //! `Joint2D` in a node file.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2};
 use acacia_ecs::World;
 use acacia_node::{NodeComponentRegistry, NodeError};

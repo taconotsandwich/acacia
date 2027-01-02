@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use crate::action_events::UIActionQueueExt;
 use acacia_ui_api::UIActionScroll;
 

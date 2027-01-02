@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_ffi_abi::{ArgError, In, Out, SyncHandleTable, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;

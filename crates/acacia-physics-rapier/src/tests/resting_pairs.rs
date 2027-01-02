@@ -5,6 +5,7 @@
 macro_rules! resting_pair_tests {
     ($dim:ident, $rapier:ident, $at:expr, $cuboid:expr) => {
         mod $dim {
+            use acacia_core::engine::EntityBits;
             use acacia_core::{Entity, PhysicsEventPhase};
             use $rapier::prelude::{ColliderBuilder, RigidBodyBuilder, Vector};
 

@@ -1,5 +1,6 @@
 use super::AdapterTarget;
 use crate::{TweenError, TweenOutcome, TweenTarget};
+use acacia_core::engine::EntityBits;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};

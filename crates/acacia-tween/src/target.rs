@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use core::marker::PhantomData;
 use std::sync::Arc;
 

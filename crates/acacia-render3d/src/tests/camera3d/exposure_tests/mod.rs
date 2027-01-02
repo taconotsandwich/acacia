@@ -1,5 +1,6 @@
 use super::*;
 use crate::exposure::camera_3d_exposure;
+use acacia_core::engine::EntityBits;
 use acacia_render::camera::ExposureMode;
 
 #[test]

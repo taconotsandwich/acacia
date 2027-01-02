@@ -3,6 +3,7 @@
 //! on the same target, and a view that skips a frame or changes size starts
 //! over.
 
+use acacia_core::engine::EntityBits;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 

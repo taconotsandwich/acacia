@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::cell::RefCell;
 use std::sync::Arc;
 

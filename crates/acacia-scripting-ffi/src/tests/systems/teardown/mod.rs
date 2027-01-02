@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

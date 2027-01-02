@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use core::alloc::Layout;
 
 use acacia_core::{ComponentTypeId, Entity};

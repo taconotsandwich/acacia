@@ -6,6 +6,7 @@ use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskSet, Nati
 use acacia_behavior::{
     AbortPolicy, BehaviorOutcome, BehaviorOwner, BehaviorRuntimeSet, BtNodeKind, ExitCause, LayerStatus, ParallelPolicy,
 };
+use acacia_core::engine::EntityBits;
 use acacia_ecs::{Entity, World};
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;

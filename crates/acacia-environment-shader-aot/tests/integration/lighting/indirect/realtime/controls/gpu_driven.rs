@@ -1,5 +1,6 @@
 use super::*;
 use crate::lighting::direct::probe::{InstanceProbe, InstanceProbeFeature};
+use acacia_core::engine::EntityBits;
 use acacia_material::{DrawLists, OpaqueBatches, OpaqueBucket, UnlitMaterial};
 use acacia_render3d::InstanceData;
 use glam::Mat4;

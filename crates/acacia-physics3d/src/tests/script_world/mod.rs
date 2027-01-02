@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{CombineMode, Entity, Quaternion, Vector3};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::test_harness::ScriptHarness;

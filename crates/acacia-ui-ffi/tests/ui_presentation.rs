@@ -1,5 +1,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 
+use acacia_core::engine::EntityBits;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 

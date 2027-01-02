@@ -1,6 +1,7 @@
 use super::ManagedScriptAttachReport;
 use super::ordering::{PendingScriptOrderingFailure, order_pending_script_entries};
 use super::requirements::PendingRequirementFailure;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::IncludeInactive;
 
 #[derive(Debug)]

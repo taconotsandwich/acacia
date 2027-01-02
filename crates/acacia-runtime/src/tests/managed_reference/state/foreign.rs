@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 /// `ForeignReferenceScript.StoredPower`: the power the first Awake stores.
 #[cfg(not(target_arch = "wasm32"))]

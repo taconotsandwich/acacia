@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 
 use crate::common::{entity_from_u64, entity_to_u64, max_toward, ordered_pair, pair_key};
 
@@ -24,6 +25,7 @@ fn max_toward_selects_larger_magnitude() {
 
 #[cfg(feature = "2d")]
 mod dim2_tests {
+    use acacia_core::engine::EntityBits;
     use acacia_core::{Entity, PhysicsEventPhase, Vector2};
     use acacia_physics_core::PhysicsLiveEntities;
     use rapier2d::prelude::{ColliderBuilder, Pose, QueryFilter, RigidBodyBuilder, SharedShape, Vector};
@@ -335,6 +337,7 @@ mod dim2_tests {
 
 #[cfg(feature = "3d")]
 mod dim3_tests {
+    use acacia_core::engine::EntityBits;
     use acacia_core::{Entity, PhysicsEventPhase, Vector3};
     use acacia_physics_core::PhysicsLiveEntities;
     use rapier3d::prelude::{ColliderBuilder, FixedJoint, Pose, QueryFilter, RigidBodyBuilder, SharedShape, Vector};

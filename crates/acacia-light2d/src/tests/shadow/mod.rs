@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Vector2;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use glam::Vec2;
 

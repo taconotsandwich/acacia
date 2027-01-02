@@ -1,5 +1,6 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
+use acacia_core::engine::EntityBits;
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::PRIMARY_WINDOW_ID;
 

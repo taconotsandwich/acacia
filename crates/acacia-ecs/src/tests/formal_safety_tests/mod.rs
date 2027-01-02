@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use alloc::sync::Arc;
 use core::alloc::Layout;
 use core::sync::atomic::{AtomicUsize, Ordering};

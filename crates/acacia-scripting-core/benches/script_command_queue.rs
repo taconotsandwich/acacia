@@ -3,6 +3,7 @@ use acacia_benchmark_support::{
     measure_memory_operations, record_measurement,
 };
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::command::{CommandQueue, Commands};
 use acacia_ecs::component::Component;
 use acacia_ecs::{World, WorldAccess};

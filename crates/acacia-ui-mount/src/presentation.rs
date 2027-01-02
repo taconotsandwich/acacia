@@ -4,6 +4,7 @@ pub mod binding;
 pub mod check;
 pub mod collection;
 mod collection_focus;
+use acacia_core::engine::EntityBits;
 pub use collection_focus::try_presentation_collection_focus;
 mod draw;
 pub use draw::{DRAW_ELEMENT, UIDrawItem, presentation_draw_list, replace_presentation_draw_list};

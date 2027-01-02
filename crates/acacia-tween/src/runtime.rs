@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use core::sync::atomic::{AtomicU64, Ordering};
 use std::{collections::VecDeque, sync::Arc};
 

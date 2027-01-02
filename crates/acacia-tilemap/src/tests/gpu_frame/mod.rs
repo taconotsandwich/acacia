@@ -1,4 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, RectInt, Vector2, Vector2Int};
 use acacia_loader::Handle;

@@ -1,4 +1,5 @@
 use crate::ffi_types::FfiBehaviorYield;
+use acacia_core::engine::EntityBits;
 use std::num::NonZeroU32;
 
 use acacia_behavior::{BehaviorInstance, ExitCause, LayerStatus, LeafResult, VmError, VmYield};

@@ -2,6 +2,7 @@
 // draw a canvas inside itself, the way a document is never a frame of its own.
 
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_ui_mount::canvas::{UICanvasMountRefusal, set_canvas_mount};
 
 /// The mount of whatever `entity` carries.

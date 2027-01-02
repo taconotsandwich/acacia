@@ -1,4 +1,5 @@
 use acacia_core::TextureColorSpace;
+use acacia_core::engine::EntityBits;
 use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_ui_paint::{ResolvedUIImage, UIDrawList, UIImageResolveContext, UIImageResolvers, UIOverlayDrawList};
 

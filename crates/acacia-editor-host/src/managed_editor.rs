@@ -1,5 +1,6 @@
 #![allow(dead_code, unused_imports)]
 
+use acacia_core::engine::EntityBits;
 use std::path::{Path, PathBuf};
 
 #[path = "managed_editor/bootstrap.rs"]

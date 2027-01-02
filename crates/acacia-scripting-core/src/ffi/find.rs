@@ -1,6 +1,7 @@
 use crate::error_buffer::report;
 use crate::ffi::world_ptr::with_world;
 use crate::types::FfiEntity;
+use acacia_core::engine::EntityBits;
 use acacia_ffi_abi::{ArgError, utf8};
 
 fn entity_to_ffi(e: acacia_core::Entity) -> FfiEntity {

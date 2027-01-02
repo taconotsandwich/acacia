@@ -3,6 +3,7 @@
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
+use acacia_core::engine::EntityBits;
 
 use crate::callbacks::{OnDestroy, Start, Update};
 use crate::ctx::ScriptCtx;

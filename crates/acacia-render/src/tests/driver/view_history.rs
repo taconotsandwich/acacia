@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 /// The view histories the outputs were prepared with, in order.
 #[derive(Default)]

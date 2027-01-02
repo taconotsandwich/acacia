@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_ecs::Disabled;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{ManagedScriptEntry, ScriptTypeMap};

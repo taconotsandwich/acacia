@@ -6,6 +6,7 @@
 //! the host elements it is mounted at as it reaches the parents of a hovered
 //! item, as does a wheel none of the canvas's own boxes takes.
 
+use acacia_core::engine::EntityBits;
 use std::cell::OnceCell;
 use std::collections::HashMap;
 

@@ -6,6 +6,7 @@
 
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
+use acacia_core::engine::EntityBits;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation3d::settings::NavigationSettings3D;
 use acacia_navigation3d::{Avoidance3D, NavigationWorld3D, OffMeshLink, OffMeshLinkTraversal};

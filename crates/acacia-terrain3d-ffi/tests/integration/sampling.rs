@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 #[test]
 fn sample_height_returns_error_for_dead_entity() {
     let mut world = World::new();

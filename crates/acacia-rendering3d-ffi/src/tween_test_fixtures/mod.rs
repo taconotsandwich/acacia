@@ -3,6 +3,7 @@
 //! end a material target, and the raw state of an entity's override set.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ffi_abi::guard;
 use acacia_render3d::engine::{MaterialBindingLayouts, MaterialOverridesState};
 use acacia_render3d::{MaterialOverrides, MaterialPropertyKey, MeshRenderer};

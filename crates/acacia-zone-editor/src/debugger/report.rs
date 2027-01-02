@@ -1,5 +1,6 @@
 //! Shared zone snapshot/query evaluation report for both live Play inspection and session fallback.
 
+use acacia_core::engine::EntityBits;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 

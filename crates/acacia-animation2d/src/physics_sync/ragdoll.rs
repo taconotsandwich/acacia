@@ -1,6 +1,7 @@
 //! Authored [`RagdollMapping2D`] component, blend state ([`RagdollControl2D`]),
 //! validation, and pure 2D bone/body pose mapping helpers.
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashSet;
 use std::fmt;
 

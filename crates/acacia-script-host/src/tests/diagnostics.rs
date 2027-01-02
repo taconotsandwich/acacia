@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 fn emit(world: &World) {

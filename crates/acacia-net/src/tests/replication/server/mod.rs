@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::num::NonZeroU64;
 

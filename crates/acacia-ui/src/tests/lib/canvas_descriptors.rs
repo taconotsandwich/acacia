@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::Vector2;
 #[cfg(feature = "dimension-2d")]
 use acacia_loader::AssetServer;

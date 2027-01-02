@@ -70,7 +70,7 @@ internal static class Ecs
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException(entity);
 
         var typeId = ResolveTypeId<T>();
         return NativeMethods.acacia_entity_has_component(entity, typeId) != 0;
@@ -81,7 +81,7 @@ internal static class Ecs
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException(entity);
 
         var typeId = ResolveTypeId<T>();
         T read;
@@ -107,7 +107,7 @@ internal static class Ecs
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException(entity);
 
         var typeId = ResolveTypeId<T>();
         T value;
@@ -124,7 +124,7 @@ internal static class Ecs
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException(entity);
 
         var typeId = ResolveTypeId<T>();
         var status = NativeMethods.acacia_entity_add_component(entity, typeId, (IntPtr)(&value), (UIntPtr)sizeof(T));
@@ -138,7 +138,7 @@ internal static class Ecs
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException(entity);
 
         var typeId = ResolveTypeId<T>();
         var status = NativeMethods.acacia_entity_remove_component(entity, typeId);
@@ -152,7 +152,7 @@ internal static class Ecs
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException(entity);
 
         var typeId = ResolveTypeId<T>();
         int index;
@@ -183,7 +183,7 @@ internal static class Ecs
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException(entity);
 
         var typeId = ResolveTypeId<T>();
         T value;
@@ -206,7 +206,7 @@ internal static class Ecs
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException(entity);
 
         var typeId = ResolveTypeId<T>();
         var status = NativeMethods.acacia_entity_remove_instance(entity, typeId, extraIndex);

@@ -1,5 +1,6 @@
 #[path = "fixtures/water.rs"]
 mod script_fixture;
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2};
 use std::sync::atomic::Ordering;
 

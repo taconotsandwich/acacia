@@ -2,6 +2,10 @@
 use acacia_core::Vector2;
 #[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::EntityBits;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_zone::engine::ZoneProfileHandle;
 #[cfg(feature = "dimension-3d")]
 use std::mem::size_of;
 

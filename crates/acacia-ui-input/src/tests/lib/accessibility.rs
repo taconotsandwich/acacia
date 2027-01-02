@@ -5,6 +5,7 @@
 // past that boundary: what a screen reader would be handed is what is asserted,
 // and a request is made the way a backend makes one.
 
+use acacia_core::engine::EntityBits;
 use acacia_window::{
     WindowAccessibility, WindowAccessibilityNodeId,
     WindowAccessibilityRequest, WindowAccessibilityValue,

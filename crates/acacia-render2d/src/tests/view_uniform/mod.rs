@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 fn make_camera() -> Camera2D {
     Camera2D::default()

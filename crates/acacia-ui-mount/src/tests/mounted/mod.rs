@@ -7,6 +7,7 @@
 
 mod compiled;
 
+use acacia_core::engine::EntityBits;
 use acacia_ui_api::UIStateId;
 use acacia_ui_core::DomTree;
 

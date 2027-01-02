@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::mem::size_of;
 use std::sync::Arc;

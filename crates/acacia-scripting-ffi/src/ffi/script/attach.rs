@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::with_active_world;
 use acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial;

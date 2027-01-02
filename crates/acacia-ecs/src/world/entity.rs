@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use acacia_core::engine::EntityBits;
 
 impl World {
     // ------------------------------------------------------------------

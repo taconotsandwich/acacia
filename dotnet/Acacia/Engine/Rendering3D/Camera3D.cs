@@ -581,7 +581,7 @@ public sealed partial class Camera3D : Component3D
         set
         {
             if (value is { } anchor && anchor.Bits == 0)
-                throw new InvalidEntityException(0);
+                throw new InvalidEntityException(default);
             unsafe
             {
                 var data = ReadNativeCamera();

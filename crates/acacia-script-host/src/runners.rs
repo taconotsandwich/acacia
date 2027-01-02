@@ -67,6 +67,7 @@
 //! stays current. Instances that stopped being effective are skipped
 //! immediately - the gate is evaluated per dispatch, never cached.
 
+use acacia_core::engine::EntityBits;
 use alloc::vec::Vec;
 
 use acacia_ecs::{Active, ActivityPolicy, ComponentTypeId, Entity, IncludeInactive, World};

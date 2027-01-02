@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 
 use crate::components::Animator3D;
 use crate::graph::node::AnimationGraph3D;

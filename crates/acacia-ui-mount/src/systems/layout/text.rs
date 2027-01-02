@@ -261,7 +261,9 @@ fn shape_node_text(
     device_ratio: f32,
 ) -> ShapedText {
     #[cfg(any(test, feature = "test-support"))]
-    crate::test_support::record(crate::test_support::Work::Shape(Entity::PLACEHOLDER));
+    crate::test_support::record(crate::test_support::Work::Shape(
+        <Entity as acacia_core::engine::EntityBits>::PLACEHOLDER,
+    ));
     let max_width = shaping_width(style, box_width);
     shape_at(
         font_system,

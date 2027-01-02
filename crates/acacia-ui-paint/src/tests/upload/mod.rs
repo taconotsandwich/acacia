@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_ui_api::UIImageSampler;
 
 use crate::batch::UIBatch;

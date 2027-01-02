@@ -3,6 +3,7 @@
 //! sun/spot/point lights, ShadowsOnly visibility/depth/motion/off-screen
 //! casting, runtime mode changes, and forward/deferred receiver tests.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 use std::sync::{Arc, Mutex};

@@ -1,5 +1,6 @@
 //! Direct ECS DOM operations on mounted canvases and elements.
 
+use acacia_core::engine::EntityBits;
 use std::sync::Arc;
 
 use acacia_core::Entity;

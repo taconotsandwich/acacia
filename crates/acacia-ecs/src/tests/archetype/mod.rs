@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use alloc::vec::Vec;
 use core::alloc::Layout;
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::EntityBits;
 
 #[test]
 fn entity_round_trip() {

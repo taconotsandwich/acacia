@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn replacing_or_removing_type_map_rebuilds_the_index() {

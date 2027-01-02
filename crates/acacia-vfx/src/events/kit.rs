@@ -105,7 +105,7 @@ macro_rules! define_particle_events {
 
             fn death(position: acacia_core::Vector3, velocity: acacia_core::Vector3, lifetime: f32) -> Self::Death {
                 $death::new(
-                    Entity::PLACEHOLDER,
+                    <Entity as acacia_core::engine::EntityBits>::PLACEHOLDER,
                     <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
                     <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(velocity),
                     lifetime,
@@ -118,7 +118,7 @@ macro_rules! define_particle_events {
                 collided: Option<Entity>,
             ) -> Self::Collision {
                 $collision::new(
-                    Entity::PLACEHOLDER,
+                    <Entity as acacia_core::engine::EntityBits>::PLACEHOLDER,
                     <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
                     <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(normal),
                     collided,

@@ -1,5 +1,6 @@
 //! Live UI runtime inspection provider (`"acacia.ui"` domain).
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 
 use acacia_app::{App, SortLayer, SortOrder};

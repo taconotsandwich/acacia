@@ -2,6 +2,7 @@
 //! the sender sends the network id its mappings give the entity, and the
 //! handler receives the entity the receiver's mappings give that id.
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_net::NetError;
 use acacia_net::core::codec::encode_bounded_value_into;
 use acacia_net::core::wire::NetWire;

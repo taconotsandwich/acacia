@@ -1,5 +1,6 @@
 use acacia_core::__private::collections::{HashMap, HashSet};
 use acacia_core::__private::sync::Mutex;
+use acacia_core::engine::EntityBits;
 use alloc::{collections::VecDeque, sync::Arc, vec::Vec};
 use core::alloc::Layout;
 use core::ops::Deref;

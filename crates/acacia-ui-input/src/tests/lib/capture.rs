@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;

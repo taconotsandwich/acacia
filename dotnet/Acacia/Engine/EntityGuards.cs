@@ -17,6 +17,6 @@ internal static class EntityGuards
     internal static void EnsureAlive(Entity entity)
     {
         if (!IsAlive(entity))
-            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException(entity);
     }
 }

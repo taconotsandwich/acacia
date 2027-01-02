@@ -2,6 +2,7 @@ use super::*;
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 use crate::skeleton::{BoneTransform, Skeleton3D};
+use acacia_core::engine::EntityBits;
 use glam::Mat4;
 use std::sync::mpsc;
 use std::time::Duration;

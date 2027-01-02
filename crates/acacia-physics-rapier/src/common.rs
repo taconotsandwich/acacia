@@ -1,6 +1,7 @@
 //! Dimension-neutral helpers shared by both 2D and 3D Rapier backends.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 
 /// Pack an [`Entity`] into a compact `u64` key preserving generation + index.
 #[inline]

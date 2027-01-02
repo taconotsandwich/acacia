@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::Arc;
 
 use acacia_animation_core::ParameterLayout;

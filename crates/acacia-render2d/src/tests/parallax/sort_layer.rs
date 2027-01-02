@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn every_copy_of_a_repeating_layer_sorts_by_its_sort_layer_around_a_sprite() {

@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::collections::{BTreeMap, HashSet};
 
 use acacia_ecs::World;

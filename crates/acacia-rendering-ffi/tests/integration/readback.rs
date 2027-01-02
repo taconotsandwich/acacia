@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 

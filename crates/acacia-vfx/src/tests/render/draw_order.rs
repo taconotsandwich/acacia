@@ -4,6 +4,7 @@ use crate::render::draw_order::{DrawRank, compare_draws};
 use crate::render::resources::EmitterKey;
 use crate::render::view::{emitter_on_camera_layers, emitter_sort_depth};
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 
 fn rank(depth: Option<f32>) -> DrawRank {
     DrawRank {

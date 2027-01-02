@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 #[test]
 fn managed_runtime_init_succeeds() {
     let (_serial, _world) = setup_world_with_managed_dispatcher();

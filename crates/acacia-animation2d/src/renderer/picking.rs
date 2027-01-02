@@ -3,6 +3,7 @@
 //! rules.
 
 use acacia_app::SortOrder;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, glam_slice};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, IncludeInactive, World, WorldTransform2D};

@@ -2,6 +2,7 @@ mod support;
 
 use acacia_app::{FrameExecution, RenderLayerMask};
 use acacia_core::Color;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, TextureFormat};
 use acacia_material::DrawLists;

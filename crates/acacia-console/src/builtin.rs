@@ -1,4 +1,5 @@
 use crate::command::{CommandRegistry, CommandResult, ConsoleVarType};
+use acacia_core::engine::EntityBits;
 
 /// Register all built-in console commands.
 pub fn register_builtin_commands(registry: &mut CommandRegistry) {

@@ -2,6 +2,7 @@
 //! records of the entities whose components changed, removed or added, whose
 //! mesh loaded, reloaded or went, or whose vertex override appeared or went.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 use std::sync::Arc;

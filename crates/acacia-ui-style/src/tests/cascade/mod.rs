@@ -2,6 +2,7 @@ use super::*;
 use crate::custom::CustomProperties;
 use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
 use crate::units;
+use acacia_core::engine::EntityBits;
 use acacia_text::{FontUnitMetrics, UnicodeBidi};
 use acacia_ui_api::UIBackgroundRepeatStyle;
 

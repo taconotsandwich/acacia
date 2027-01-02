@@ -3,6 +3,7 @@
 //! Each scenario defines inputs and expected outputs. The same scenarios
 //! are run against CoreCLR, NativeAOT, and (eventually) WASM AOT.
 
+use acacia_core::engine::EntityBits;
 use proptest::prelude::*;
 
 /// A parity test scenario.

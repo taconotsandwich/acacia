@@ -1,5 +1,6 @@
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
+use acacia_core::engine::EntityBits;
 
 use super::*;
 use crate::ctx::ScriptSeams;

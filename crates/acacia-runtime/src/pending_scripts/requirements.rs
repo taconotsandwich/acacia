@@ -5,6 +5,7 @@
 //! place. A requirement that cannot be met fails its dependent, and whatever
 //! requires that dependent, instead of the whole batch.
 
+use acacia_core::engine::EntityBits;
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::IncludeInactive;

@@ -13,6 +13,7 @@ mod scenarios;
 #[allow(dead_code)]
 mod support;
 
+use acacia_core::engine::EntityBits;
 use std::path::PathBuf;
 use std::process::ExitCode;
 

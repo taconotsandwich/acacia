@@ -1,6 +1,7 @@
 //! The frame passes of every pipeline run once each frame, before any of
 //! the frame's outputs, at one sample whatever the outputs draw at.
 
+use acacia_core::engine::EntityBits;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 

@@ -3276,7 +3276,6 @@ acacia-core	Acacia.Engine	const	Color	MAGENTA		script
 acacia-core	Acacia.Engine	const	Color	RED		script
 acacia-core	Acacia.Engine	const	Color	WHITE		script
 acacia-core	Acacia.Engine	const	Color	YELLOW		script
-acacia-core	Acacia.Engine	const	Entity	PLACEHOLDER		script
 acacia-core	Acacia.Engine	const	Matrix3x2	IDENTITY		script
 acacia-core	Acacia.Engine	const	Matrix4x4	IDENTITY		script
 acacia-core	Acacia.Engine	const	NodePose2D	IDENTITY		script

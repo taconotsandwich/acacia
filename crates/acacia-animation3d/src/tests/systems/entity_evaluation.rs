@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 #[test]
 fn test_evaluate_single_entity_produces_valid_pose() {
     let skeleton = make_test_skeleton(3);
