@@ -1,5 +1,6 @@
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_core::Entity;
+#[cfg(not(target_arch = "wasm32"))]
 use acacia_core::engine::ToScript;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_ecs::world::World;
