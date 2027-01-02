@@ -81,12 +81,10 @@ dependencies = [
  "acacia-window",
  "acacia-window-script",
  "acacia-zone",
- "glam 0.34.2",
  "serde",
  "serde_json",
  "tempfile",
  "toml",
- "uuid",
 ]
 
 [[package]]
@@ -1734,7 +1732,6 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "glam 0.34.2",
 ]
 
 [[package]]
@@ -1759,7 +1756,6 @@ dependencies = [
  "acacia-core",
  "acacia-ffi-abi",
  "acacia-scripting-core",
- "glam 0.34.2",
 ]
 
 [[package]]
@@ -1774,7 +1770,6 @@ dependencies = [
  "acacia-script-host",
  "acacia-script-rs",
  "acacia-shader",
- "glam 0.34.2",
  "thiserror 2.0.21",
 ]
 
@@ -2800,7 +2795,6 @@ dependencies = [
  "acacia-tilemap",
  "acacia-ui-compiler",
  "acacia-ui-mount",
- "acacia-window",
  "glam 0.34.2",
  "toml",
  "uuid",
@@ -2979,7 +2973,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-value",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "uuid",
@@ -3033,7 +3026,6 @@ dependencies = [
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-curve",
@@ -3455,7 +3447,6 @@ dependencies = [
  "acacia-tracing-test-support",
  "criterion",
  "gilrs",
- "glam 0.34.2",
  "hidapi",
  "insta",
  "send_wrapper",
@@ -3690,7 +3681,6 @@ dependencies = [
  "acacia-light2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "glam 0.34.2",
 ]
 
 [[package]]
@@ -4020,7 +4010,6 @@ dependencies = [
  "acacia-navigation2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "glam 0.34.2",
 ]
 
 [[package]]
@@ -4063,7 +4052,6 @@ dependencies = [
  "acacia-editor-runtime",
  "acacia-navigation",
  "acacia-navigation3d",
- "glam 0.34.2",
 ]
 
 [[package]]
@@ -4078,7 +4066,6 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "glam 0.34.2",
  "tempfile",
  "tokio",
 ]
@@ -4413,7 +4400,6 @@ dependencies = [
  "acacia-script-host",
  "acacia-script-rs",
  "bitflags 2.13.2",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "serde_json",
@@ -4461,7 +4447,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-physics-core",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "rapier2d",
  "rapier3d",
@@ -4484,7 +4469,6 @@ dependencies = [
  "acacia-physics2d",
  "acacia-script-host",
  "acacia-script-rs",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "serde_json",
@@ -4516,7 +4500,6 @@ dependencies = [
  "acacia-physics2d-rapier",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "glam 0.34.2",
 ]
 
 [[package]]
@@ -4535,7 +4518,6 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-tracing-test-support",
  "criterion",
- "glam 0.34.2",
  "insta",
  "rapier2d",
  "serde_json",
@@ -4585,7 +4567,6 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "glam 0.34.2",
 ]
 
 [[package]]
@@ -4602,7 +4583,6 @@ dependencies = [
  "acacia-physics-rapier",
  "acacia-physics3d",
  "criterion",
- "glam 0.34.2",
  "insta",
  "rapier3d",
  "serde_json",
@@ -5125,7 +5105,6 @@ dependencies = [
  "acacia-rhi",
  "acacia-script-host",
  "acacia-script-rs",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5682,7 +5661,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "glam 0.34.2",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -5713,7 +5691,6 @@ dependencies = [
  "acacia-tree",
  "acacia-ui-api",
  "acacia-ui-mount",
- "glam 0.34.2",
  "linkme",
  "rayon",
  "serde_json",
@@ -5980,7 +5957,6 @@ dependencies = [
  "acacia-node",
  "acacia-scripting-core",
  "acacia-spline",
- "glam 0.34.2",
 ]
 
 [[package]]
@@ -6200,7 +6176,6 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-terrain",
  "glam 0.34.2",
- "tracing",
 ]
 
 [[package]]
@@ -6614,7 +6589,6 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-tilemap-core",
  "acacia-tilemap3d",
- "glam 0.34.2",
 ]
 
 [[package]]
@@ -6684,7 +6658,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-binary",
  "acacia-core",
- "glam 0.34.2",
  "libm",
  "serde",
  "thiserror 2.0.21",
@@ -6754,7 +6727,6 @@ dependencies = [
  "acacia-tween",
  "acacia-value",
  "crossbeam-channel",
- "glam 0.34.2",
  "serde_json",
 ]
 
@@ -6972,7 +6944,6 @@ dependencies = [
  "acacia-ui-style",
  "acacia-window",
  "base64 0.23.1",
- "glam 0.34.2",
  "linkme",
  "quick-xml 0.42.0",
  "serde_json",
@@ -7209,7 +7180,6 @@ name = "acacia-value"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "glam 0.34.2",
  "serde",
  "serde_json",
 ]
@@ -7586,7 +7556,6 @@ dependencies = [
  "acacia-input",
  "acacia-script-host",
  "acacia-window",
- "glam 0.34.2",
 ]
 
 [[package]]

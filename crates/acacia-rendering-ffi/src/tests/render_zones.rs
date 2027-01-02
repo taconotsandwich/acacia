@@ -1,4 +1,7 @@
-use acacia_core::{Vector2, Vector3};
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

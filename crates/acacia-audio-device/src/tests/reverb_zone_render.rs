@@ -3,6 +3,7 @@ use crate::*;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToScript;
 
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, channels::AudioSpeakerLayout, clip::AudioClip};

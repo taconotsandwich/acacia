@@ -18,7 +18,6 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 acacia-tilemap-core = { path = "../acacia-tilemap-core" }
 acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false }
-glam.workspace = true
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }

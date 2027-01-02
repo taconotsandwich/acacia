@@ -12,7 +12,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::AcaciaRenderer;
 use acacia_render::jitter::{jitter_phase_count, jitter_pixels};
-use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader_test_support::ResolveFeature;
 use glam::{Quat, Vec2};
 

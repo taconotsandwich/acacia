@@ -63,7 +63,7 @@ fn presenting_play_advances_dsp_time_across_frames() {
         Err(error) => panic!("enter play: {error}"),
     }
     let clock = Arc::clone(
-        &backend
+        backend
             .session_world()
             .unwrap()
             .resource::<acacia_audio::AudioClock>()

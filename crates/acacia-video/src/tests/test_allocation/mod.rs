@@ -2,7 +2,9 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-struct MeasuringAllocator;
+/// Counts what each thread allocates and the bytes the process holds, once a
+/// program installs it as its global allocator.
+pub struct MeasuringAllocator;
 
 thread_local! {
     static MEASURING: Cell<bool> = const { Cell::new(false) };
@@ -76,6 +78,7 @@ unsafe impl GlobalAlloc for MeasuringAllocator {
     }
 }
 
+#[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: MeasuringAllocator = MeasuringAllocator;
 

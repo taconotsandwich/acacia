@@ -6,7 +6,7 @@ namespace Acacia.Engine;
 /// The input state owned by the running scripts: the handler table of every
 /// input event, the native contexts pushed through
 /// <see cref="InputUser.PushContext"/> and the text sessions begun through
-/// <see cref="Input.BeginTextInput"/>. Those native objects are tagged with
+/// <see cref="Input.Input.BeginTextInput"/>. Those native objects are tagged with
 /// the session generation, so ending the session ends every one of them,
 /// whatever happened to the managed handles.
 /// </summary>

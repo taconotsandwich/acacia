@@ -1,5 +1,10 @@
 use super::*;
-use acacia_core::{Quaternion, Vector2, Vector3};
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Quaternion;
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::Transform2D;
 #[cfg(feature = "dimension-3d")]

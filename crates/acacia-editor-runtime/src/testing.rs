@@ -330,8 +330,7 @@ fn preflight(root: &Path, options: &TestOptions, linked_packages: &[&str]) -> Re
     }
     let packages = resolve_packages(root)?;
     let rendering = packages.contains("acacia-rendering");
-    if (options.presentation == TestPresentation::Offscreen
-        || acacia_test::engine::test_gpu_adapter(&options).is_some())
+    if (options.presentation == TestPresentation::Offscreen || acacia_test::engine::test_gpu_adapter(options).is_some())
         && !rendering
     {
         return Err(TestFailure::new(

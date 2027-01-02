@@ -90,7 +90,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `GraphicsError`, `RenderGraph`, `GraphTextureHandle`, `RenderGraphError`,
   `RenderTexture`, `GraphicsBlitQueue` and `engine::render_graph_import_texture`;
   `acacia-rhi` for `Handle`; `acacia-script-host` (`std`) for `ScriptCtx` and `CallAccess`.
-  External: `thiserror`. Dev: `acacia-script-host` (`test-harness`) and
+  Dev: `acacia-script-host` (`test-harness`) and
   `acacia-script-rs`.
 - Dependents: `acacia` under `acacia-rendering`, and `acacia-compute`.
 

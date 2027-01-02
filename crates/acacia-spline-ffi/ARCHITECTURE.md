@@ -58,7 +58,7 @@ closure, and copies the points when the caller's buffer holds them all.
 ## Dependencies
 
 - `acacia-core`, `acacia-spline`, `acacia-scripting-core` (`managed`),
-  `acacia-ecs`, `acacia-ffi-abi`, `glam`.
+  `acacia-ecs`, `acacia-ffi-abi`.
 - Dependents: `acacia-runtime` (with its `acacia-core` feature) and
   `acacia-terrain2d-ffi`.
 

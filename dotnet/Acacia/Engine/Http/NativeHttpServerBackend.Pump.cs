@@ -478,7 +478,7 @@ internal sealed partial class NativeHttpServerBackend
                 ?? throw new InvalidDataException("Native HTTP server returned an empty bound address.");
             return new HttpBackendBinding(endpoint.Address.ToString(), checked((ushort)endpoint.Port), info.Generation);
         }
-        catch (Exception exception)
+        catch
         {
             if (started)
             {

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_core::engine::ToScript;
 use acacia_core::{Vector2, Vector2Int};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 
 /// Spawn a position-only tilemap node and return its entity. The tilemap
 /// starts all-empty (`Tilemap::empty`) with `size` cell bounds whose min
@@ -25,8 +26,8 @@ pub fn spawn_tilemap_node(
             .to_world(),
     );
     let tilemap = acacia_tilemap::Tilemap2D::default()
-        .with_tileset(loaded_tileset_2d(glam::UVec2::splat(16)))
-        .with_tile_data(Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(loaded_tileset_2d(glam::UVec2::splat(16)))
+        .with_tile_data_handle(Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()))
         .with_cell_bounds(acacia_core::RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()))
         .unwrap()
         .with_sort_layer(acacia_app::SortLayer::new(sort_layer))
@@ -62,7 +63,7 @@ pub fn iso_cell_center(r: &ViewportRenderer, origin: Vec2, tile_px: u32, gx: i32
         .get_resource::<acacia_render2d::PixelsPerUnit>()
         .map(|ppu| *ppu)
         .unwrap_or_default()
-        .0;
+        .value();
     let t = tile_px as f32 / ppu;
     origin + acacia_tilemap_core::iso_grid_to_local(Vec2::new(gx as f32, gy as f32), Vec2::splat(t))
 }

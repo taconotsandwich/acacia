@@ -225,6 +225,11 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
     fs::remove_dir_all(&project_root).ok();
 }
 
+#[cfg(all(
+    feature = "acacia-import-gltf",
+    feature = "acacia-import-fbx",
+    feature = "acacia-import-obj"
+))]
 fn catalog_entry(service: &ProjectImportService, importer_id: &str) -> Option<acacia_asset::ImporterCatalogEntry> {
     service
         .catalog_snapshot()

@@ -9,7 +9,6 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D};
 use acacia_render::{AcaciaRenderer, CameraClearMode, Graphics};
-use acacia_render2d::SpriteRenderer;
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
 use glam::Vec2;

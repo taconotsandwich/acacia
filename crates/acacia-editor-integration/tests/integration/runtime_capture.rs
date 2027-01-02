@@ -2,8 +2,7 @@ use acacia_editor_play::{PlayModeBackend, PlayViewport};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_test::{
-    ProjectTestWorker, TestFailure, TestOptions, TestPresentation, TestSessionRequest, TestSessionResponse,
-    acacia_test,
+    ProjectTestWorker, TestFailure, TestPresentation, TestSessionRequest, TestSessionResponse, acacia_test,
     native::{self, ScriptTest, TestContext, TestStep},
 };
 

@@ -44,7 +44,6 @@ world-view = [
     "dep:acacia-render",
     "dep:acacia-ui", "dep:acacia-ui-mount", "dep:acacia-ui-core",
     "dep:acacia-ui-paint",
-    "dep:glam",
 ]
 # The Camera2D and World2D preview canvases and the 2D canvas guides, which
 # need the Rendering2D package.
@@ -70,7 +69,6 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
-glam = { workspace = true, optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }

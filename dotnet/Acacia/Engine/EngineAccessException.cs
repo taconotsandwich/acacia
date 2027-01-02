@@ -8,7 +8,7 @@ namespace Acacia.Engine;
 /// <remarks>
 /// This is a fatal contract violation, not a recoverable gameplay error. Ordinary
 /// exceptions thrown from a script callback are logged and swallowed by
-/// <see cref="ScriptBridge.Guard"/> so one buggy callback never tears down the
+/// <see cref="CompilerServices.ScriptBridge.Guard"/> so one buggy callback never tears down the
 /// frame; this exception is treated differently. The guard routes it to a native
 /// fatal channel that halts the world -- editor play mode stops and surfaces the
 /// error, a standalone runtime aborts loudly -- rather than letting the game keep

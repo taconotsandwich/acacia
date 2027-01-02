@@ -5,7 +5,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
 use acacia_render::{AcaciaRenderer, CameraClearMode, EnvironmentEffects, RenderingPath};
-use acacia_render3d::{Camera3D, CameraLens, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
 use super::surface::{SurfaceRenderer, SurfaceScene};

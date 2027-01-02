@@ -239,6 +239,10 @@ fn a_refused_terrain_setting_names_its_reason_and_keeps_the_value() {
             terrain.set_clipmap_base_resolution(0),
             Terrain3DError::ClipmapBaseResolution,
         ),
+        (
+            terrain.set_clipmap_base_resolution(crate::MAX_BASE_RESOLUTION + 1),
+            Terrain3DError::ClipmapBaseResolution,
+        ),
         (terrain.set_collision_resolution(3), Terrain3DError::CollisionResolution),
         (
             terrain.set_world_origin_xz(Vector2::new(f32::NAN, 0.0)),

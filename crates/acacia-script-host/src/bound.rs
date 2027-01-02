@@ -96,7 +96,9 @@ impl<A: 'static> BoundCallback<A> {
             #[cfg(feature = "plugin")]
             let completed = acacia_dylib::guard_entry_point(operation, invoke).is_ok();
             #[cfg(not(feature = "plugin"))]
-            let completed = acacia_core::__private::panic::catch_unwind(core::panic::AssertUnwindSafe(invoke)).is_ok();
+            let completed =
+                acacia_core::__private::panic::catch_unwind(acacia_core::__private::panic::AssertUnwindSafe(invoke))
+                    .is_ok();
             if completed {
                 CallbackStatus::OK
             } else {

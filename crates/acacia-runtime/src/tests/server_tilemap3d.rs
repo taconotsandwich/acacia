@@ -5,13 +5,15 @@
 use std::time::{Duration, Instant};
 
 use acacia_binary::Value;
-use acacia_core::{Asset, AssetId, AssetState};
+#[cfg(feature = "acacia-physics3d")]
+use acacia_core::engine::ToGlam;
+use acacia_core::{Asset, AssetId, AssetState, Vector3Int};
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
 use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
 use acacia_mesh::{Mesh, cube_mesh, encode_mesh};
 use acacia_node::{NODE_FILE_FORMAT, NodeAsset, NodeComponentRegistry};
 use acacia_tilemap3d::{CellOrientation, TileCell3D, TileData3D, Tileset3D};
-use glam::{IVec3, Vec3};
+use glam::Vec3;
 
 use super::*;
 
@@ -79,7 +81,7 @@ fn floor_cells() -> Vec<u8> {
     for x in 0..FLOOR {
         for z in 0..FLOOR {
             cells
-                .set_tile(IVec3::new(x, 0, z), TileCell3D::new(0, CellOrientation::IDENTITY))
+                .set_tile(Vector3Int::new(x, 0, z), TileCell3D::new(0, CellOrientation::IDENTITY))
                 .unwrap();
         }
     }
@@ -131,7 +133,7 @@ fn server_with_a_floor(package: &str, components: &str) -> App {
             .get()
             .unwrap_or_else(|| panic!("the level did not load: {error:?}"))
     };
-    acacia_node::load_node_file_into_world(&mut app.world, &file.0).unwrap();
+    acacia_node::load_node_file_into_world(&mut app.world, acacia_node::engine::node_asset_file(&file)).unwrap();
     app.run_once();
     app
 }
@@ -156,8 +158,16 @@ mod physics3d {
         let [ColliderShape3D::Mesh { vertices, .. }] = colliders.as_slice() else {
             panic!("the floor is one chunk of tile triangles: {colliders:?}");
         };
-        let min = vertices.iter().copied().fold(Vec3::INFINITY, Vec3::min);
-        let max = vertices.iter().copied().fold(Vec3::NEG_INFINITY, Vec3::max);
+        let min = vertices
+            .iter()
+            .copied()
+            .map(ToGlam::to_glam)
+            .fold(Vec3::INFINITY, Vec3::min);
+        let max = vertices
+            .iter()
+            .copied()
+            .map(ToGlam::to_glam)
+            .fold(Vec3::NEG_INFINITY, Vec3::max);
         let side = FLOOR as f32;
         assert_eq!((min, max), (Vec3::ZERO, Vec3::new(side, 1.0, side)));
         app.shutdown().unwrap();
@@ -192,7 +202,7 @@ mod navigation3d {
         let query = acacia_navigation3d::engine::query(&nav_world, default_agent).expect("navmesh is loaded");
         let ground = |x: f32| query.find_nearest_poly(Vec3::new(x, 1.0, side / 2.0), Vec3::new(0.1, 0.5, 0.1));
         let (_, at) = ground(side / 2.0).expect("the floor is walkable");
-        assert!((at.y - 1.0).abs() <= settings.cell_height, "{at}");
+        assert!((at.y - 1.0).abs() <= settings.cell_height(), "{at}");
         assert!(ground(side + 1.0).is_none(), "the navmesh ends with the floor");
         drop(nav_world);
         app.shutdown().unwrap();

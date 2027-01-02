@@ -32,7 +32,7 @@ fn pixel_at(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
 fn create_runtime_rgba8(app: &mut App, width: u32, height: u32, format: TextureFormat, pixels: &[u8]) -> TextureRef {
     let mut reg = app.world.resource_mut::<RuntimeTextureRegistry>();
     let handle = reg.create(width, height, format, &GraphicsLimits::default()).unwrap();
-    assert!(reg.set_pixels(handle, pixels));
+    reg.set_pixels(handle, pixels).unwrap();
     texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()))
 }
 
@@ -600,11 +600,10 @@ fn dynamic_runtime_and_render_texture_cookies_update_on_change_only() {
         .resource_mut::<RuntimeTextureRegistry>()
         .create(4, 4, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
         .unwrap();
-    assert!(
-        app.world
-            .resource_mut::<RuntimeTextureRegistry>()
-            .set_pixels(runtime_handle, &solid_rgba8(4, 4, [255, 0, 0, 255]))
-    );
+    app.world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .set_pixels(runtime_handle, &solid_rgba8(4, 4, [255, 0, 0, 255]))
+        .unwrap();
     let runtime_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(runtime_handle.value()));
 
     let sun = app.world.spawn();
@@ -634,11 +633,10 @@ fn dynamic_runtime_and_render_texture_cookies_update_on_change_only() {
     assert_eq!(app.world.resource::<LightCookies3D>().atlas_stats().copy_count, 1);
 
     // Mutate runtime texture -> re-copies once and turns green.
-    assert!(
-        app.world
-            .resource_mut::<RuntimeTextureRegistry>()
-            .set_pixels(runtime_handle, &solid_rgba8(4, 4, [0, 255, 0, 255]))
-    );
+    app.world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .set_pixels(runtime_handle, &solid_rgba8(4, 4, [0, 255, 0, 255]))
+        .unwrap();
     let p3 = pixel_at(&render(&mut app, &target, &gpu), SIZE / 2, SIZE / 2);
     assert!(p3[1] >= p3[0].saturating_add(40), "frame 3 green: {p3:?}");
     assert_eq!(app.world.resource::<LightCookies3D>().atlas_stats().copy_count, 2);

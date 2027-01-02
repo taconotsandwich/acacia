@@ -1,4 +1,5 @@
 use crate::engine::tilemap2d::Tilemap2DHandles;
+#[cfg(feature = "shader-authoring")]
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;

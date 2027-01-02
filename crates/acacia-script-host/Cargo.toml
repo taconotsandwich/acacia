@@ -34,7 +34,6 @@ std = [
     "acacia-loader?/std",
     "acacia-node/std",
     "acacia-tree/std",
-    "glam/std",
     # The JSON manifest renderers. `serde_json` has no bare-target build, so the
     # document constructors over it live behind this gate.
     "acacia-script-manifest/json",
@@ -111,7 +110,6 @@ acacia-script-manifest = { path = "../acacia-script-manifest", default-features 
 acacia-tree = { path = "../acacia-tree", default-features = false }
 acacia-ui-api = { path = "../acacia-ui-api", features = ["ecs"], optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
-glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 thiserror = { version = "=2.0.21", default-features = false }

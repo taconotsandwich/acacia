@@ -28,8 +28,6 @@ dependencies = [
  "acacia-terrain",
  "acacia-tree",
  "acacia-zone",
- "glam 0.34.2",
- "uuid",
 ]
 
 [[package]]
@@ -699,7 +697,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-value",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "uuid",
@@ -913,7 +910,6 @@ dependencies = [
  "acacia-inspection",
  "acacia-script-host",
  "bitflags",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "thiserror 2.0.21",
@@ -934,7 +930,6 @@ dependencies = [
  "acacia-node",
  "acacia-physics-core",
  "acacia-script-host",
- "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "smallvec",
@@ -1126,7 +1121,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "glam 0.34.2",
  "thiserror 2.0.21",
  "xxhash-rust",
 ]
@@ -1148,7 +1142,6 @@ dependencies = [
  "acacia-script-time",
  "acacia-scripting-core",
  "acacia-tree",
- "glam 0.34.2",
  "linkme",
  "serde_json",
  "thiserror 2.0.21",
@@ -1293,7 +1286,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-binary",
  "acacia-core",
- "glam 0.34.2",
  "libm",
  "serde",
  "thiserror 2.0.21",
@@ -1306,7 +1298,6 @@ name = "acacia-value"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "glam 0.34.2",
  "serde",
 ]
 

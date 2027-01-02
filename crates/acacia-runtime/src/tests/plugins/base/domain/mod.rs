@@ -46,6 +46,18 @@ fn a_world_has_the_animation_tasks_of_the_packages_its_project_enables() {
         "acacia.animation2d.observe-finished",
         "acacia.animation2d.observe-frame",
         "acacia.animation2d.play-sprite-clip",
+        "acacia.animation2d.play-track-clip",
+    ];
+    let graph = [
+        "acacia.animation2d.observe-montage-slot",
+        "acacia.animation2d.observe-tag",
+        "acacia.animation2d.play-montage",
+        "acacia.animation2d.play-state",
+        "acacia.animation2d.queue-state",
+        "acacia.animation2d.set-bool",
+        "acacia.animation2d.set-int",
+        "acacia.animation2d.set-float",
+        "acacia.animation2d.fire-trigger",
     ];
     let pose = [
         "acacia.animation3d.observe-montage-slot",
@@ -63,7 +75,7 @@ fn a_world_has_the_animation_tasks_of_the_packages_its_project_enables() {
     assert_eq!(registered_animation_tasks(&["acacia-behavior"]), Vec::<String>::new());
     assert_eq!(
         registered_animation_tasks(&["acacia-behavior", "acacia-animation2d"]),
-        [&shared[..], &sprite].concat()
+        [&shared[..], &sprite, &graph].concat()
     );
     assert_eq!(
         registered_animation_tasks(&["acacia-behavior", "acacia-animation3d"]),
@@ -71,7 +83,7 @@ fn a_world_has_the_animation_tasks_of_the_packages_its_project_enables() {
     );
     assert_eq!(
         registered_animation_tasks(&["acacia-behavior", "acacia-animation2d", "acacia-animation3d"]),
-        [&shared[..], &sprite, &pose].concat()
+        [&shared[..], &sprite, &graph, &pose].concat()
     );
 }
 

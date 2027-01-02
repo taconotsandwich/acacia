@@ -6,9 +6,7 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::write_test_manifest;
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_test::native::{self, ScriptTest, TestContext, TestStep};
-use acacia_test::{
-    ProjectTestWorker, TestFailure, TestOptions, TestResult, TestSessionRequest, TestSessionResponse, acacia_test,
-};
+use acacia_test::{ProjectTestWorker, TestFailure, TestResult, TestSessionRequest, TestSessionResponse, acacia_test};
 use acacia_ui_mount::{UIDocumentStore, presentation_checked};
 
 #[acacia_test]
@@ -24,7 +22,7 @@ impl ScriptTest for WaitingCase {
     }
 }
 
-fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile::TempDir, RuntimePlayBackend) {
+fn start(name: &str, max_frames: u32, packages: &[&str]) -> (tempfile::TempDir, RuntimePlayBackend) {
     crate::initialize_editor_registry();
     let directory = tempfile::tempdir().unwrap();
     write_test_manifest(directory.path(), packages, "");

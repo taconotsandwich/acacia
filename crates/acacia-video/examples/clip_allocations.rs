@@ -1,5 +1,9 @@
 use acacia_benchmark_support::{record_measurement, set_case};
+use acacia_video::workloads::MeasuringAllocator;
 use acacia_video::workloads::clip_allocations::{long_header, residency};
+
+#[global_allocator]
+static ALLOCATOR: MeasuringAllocator = MeasuringAllocator;
 
 fn record(case: &str, bytes: u64) {
     set_case(case);

@@ -9,6 +9,7 @@ use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
 use acacia_audio_mixer::state::options::AudioPlacement;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::listeners::AudioListener;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToScript;
 
 #[path = "concurrency_lifecycle.rs"]

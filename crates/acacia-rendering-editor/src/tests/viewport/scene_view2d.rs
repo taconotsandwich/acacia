@@ -1,6 +1,7 @@
 //! The scene view shows 2D content in its 3D mode, and 3D content in its 2D
 //! mode.
 
+#[cfg(feature = "rendering3d-test-support")]
 use acacia_core::{Quaternion, Vector3};
 use acacia_editor::viewport::ViewportSurfaceKind;
 

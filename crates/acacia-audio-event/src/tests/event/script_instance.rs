@@ -30,7 +30,9 @@ use acacia_audio_voice::voice::modulation::{
 use acacia_audio_voice::voice::preset::AudioEffectPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_audio_voice::voice::time_stretch::{AudioTimeStretchOptions, AudioTimeStretchQuality};
-use acacia_core::{Asset, AssetId, AssetRef, AssetState, PackCompression, Vector3};
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
+use acacia_core::{Asset, AssetId, AssetRef, AssetState, PackCompression};
 use acacia_loader::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId};
 use acacia_loader::server::AssetServer;
 use acacia_loader::{AssetError as LoaderAssetError, AssetLoader, Handle, LoadContext};

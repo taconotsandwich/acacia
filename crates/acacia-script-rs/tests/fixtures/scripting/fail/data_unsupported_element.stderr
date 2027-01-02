@@ -14,14 +14,14 @@ help: the trait `acacia_script_rs::__private::acacia_tree::TreeCodec` is not imp
    | ^^^^^^^^^^^^^
    = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
    = help: the following other types implement trait `acacia_script_rs::__private::acacia_tree::TreeCodec`:
+             AssetRef<T>
              BTreeMap<K, V>
              BTreeSet<T>
              Box<T>
+             Color32
+             Entity
              HashMap<K, V, S>
              HashSet<T, S>
-             IVec2
-             IVec3
-             Invalid
            and $N others
    = note: required for `Vec<Widget>` to implement `acacia_script_rs::__private::acacia_tree::TreeCodec`
 note: required by a bound in `acacia_script_rs::__private::acacia_tree::TreeWriter::field`
@@ -46,14 +46,14 @@ help: the trait `acacia_script_rs::__private::acacia_tree::TreeCodec` is not imp
    | ^^^^^^^^^^^^^
    = note: mark the type `#[serializable]`, or mark the field `#[via_serde]` to store a type that implements serde's `Serialize` and `DeserializeOwned`
    = help: the following other types implement trait `acacia_script_rs::__private::acacia_tree::TreeCodec`:
+             AssetRef<T>
              BTreeMap<K, V>
              BTreeSet<T>
              Box<T>
+             Color32
+             Entity
              HashMap<K, V, S>
              HashSet<T, S>
-             IVec2
-             IVec3
-             Invalid
            and $N others
    = note: required for `Vec<Widget>` to implement `acacia_script_rs::__private::acacia_tree::TreeCodec`
 note: required by a bound in `acacia_script_rs::__private::acacia_tree::__private::UpgradeFallback::field`
@@ -76,13 +76,13 @@ help: the trait `acacia_script_rs::__private::FieldElement` is not implemented f
    = note: a collection `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
    = note: nested collections (a `Vec` of `Vec`) are not supported
    = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
+             AssetRef<T>
              NodeId
-             Quat
+             Quaternion
              String
-             Vec2
-             Vec3
-             Vec4
-             acacia_core::asset_id::AssetRef<T>
+             acacia_core::Vector2
+             acacia_core::Vector3
+             acacia_core::Vector4
              bool
            and $N others
    = note: required for `Vec<Widget>` to implement `acacia_script_rs::__private::FieldValue`
@@ -101,13 +101,13 @@ help: the trait `acacia_script_rs::__private::FieldElement` is not implemented f
    = note: a collection `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
    = note: nested collections (a `Vec` of `Vec`) are not supported
    = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
+             AssetRef<T>
              NodeId
-             Quat
+             Quaternion
              String
-             Vec2
-             Vec3
-             Vec4
-             acacia_core::asset_id::AssetRef<T>
+             acacia_core::Vector2
+             acacia_core::Vector3
+             acacia_core::Vector4
              bool
            and $N others
    = note: required for `Vec<Widget>` to implement `acacia_script_rs::__private::FieldValue`

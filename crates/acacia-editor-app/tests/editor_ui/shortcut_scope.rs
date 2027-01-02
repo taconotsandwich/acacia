@@ -1,5 +1,4 @@
 use super::*;
-use acacia_core::WindowId;
 
 fn key(app: &mut App, name: &str) {
     viewport::keys(app, &[(name, true), (name, false)]);

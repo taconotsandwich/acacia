@@ -2,12 +2,13 @@ use super::{
     App, AssetId, AssetRef, AssetServer, BufferDataLayout, Camera2D, CpuParticleSystem3D, EmitterShapeDesc, Entity,
     Extent3d, FrameExecution, FrameTargetDescriptor, GpuDevice, HEIGHT, Handle, IVec2, LineRenderer, Origin3d,
     ParticleEffect, ParticlePlugin3D, ParticleRenderPlugin3D, ParticleValue, Rect, RectInt, RenderMode,
-    SimulationSpace, SortLayer, SortMode, SortOrder, Sprite, SpriteRenderer, TextureAspect, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureStore, TextureUsages, TileCell2D, TileData2D, TileDef2D, Tilemap2D,
-    TilemapProjection, Time, UVec2, Vec2, WIDTH, WorldTransform2D, YSort, base_app, base_app_with, loaded,
+    SimulationSpace, SortLayer, SortMode, SortOrder, Sprite, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureStore, TextureUsages, TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapProjection, Time,
+    UVec2, Vec2, WIDTH, WorldTransform2D, YSort, base_app, base_app_with, loaded,
 };
 use acacia_core::engine::ToScript;
 use acacia_core::{Vector2, Vector2Int, Vector3};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 
 /// Side of the tile atlas, in pixels.
 const TILE_ATLAS: u32 = 256;
@@ -84,8 +85,8 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
 
     let middle = IVec2::splat(side as i32 / 2);
     let centre = Tilemap2D::default()
-        .with_tileset(tileset.clone())
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset.clone())
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_projection(projection)
         .tile_to_local(middle.to_script(), &tileset.get().expect("the tileset is loaded"), 1.0);
     let camera = app.world.spawn();
@@ -103,8 +104,8 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
             .map(|cell| TileCell2D::new((cell * 7 + layer * 13) % tiles))
             .collect();
         let tilemap = Tilemap2D::default()
-            .with_tileset(tileset.clone())
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(tileset.clone())
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::ZERO, IVec2::splat(side as i32).to_script()),

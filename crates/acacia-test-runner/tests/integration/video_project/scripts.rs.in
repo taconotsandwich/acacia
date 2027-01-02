@@ -16,7 +16,7 @@ mod tests {
     };
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
-    use acacia_video::engine::{video_budget, video_sessions, video_snapshot, video_surface};
+    use acacia_video::engine::{video_budget, video_sessions};
     use acacia_video::{VideoClip, VideoReadiness, VideoPlaybackState, VideoState, VideoSurfaceId};
     use std::time::{Duration, Instant};
 
@@ -26,7 +26,7 @@ mod tests {
 
     // A fresh Windows image can spend over a minute in CreateProcess before
     // its suspended primary thread can run.
-    const PLAYER_TIMEOUT_MS: u64 = if cfg!(windows) { 120_000 } else { 30_000 };
+    const PLAYER_TIMEOUT_MS: u32 = if cfg!(windows) { 120_000 } else { 30_000 };
 
     #[acacia_test(host = TestHost::Player, presentation = TestPresentation::Offscreen, fixture = "assets/worlds/video.acacia", max_frames = 3000, timeout_milliseconds = PLAYER_TIMEOUT_MS)]
     #[derive(Default)]
@@ -59,12 +59,11 @@ mod tests {
             let entity = cx
                 .resolve_node(test.fixture.node("Video")?)
                 .ok_or_else(|| failure("canvas absent"))?;
-            let token = VideoSurfaceId::authored(entity, "picture").token();
-            let snapshot = video_snapshot(
-                &cx.resource::<VideoState>()
-                    .ok_or_else(|| failure("VideoState is not accessible to scripts"))?,
-                token,
-            );
+            let surface = VideoSurfaceId::authored(entity, "picture").surface();
+            let snapshot = cx
+                .resource::<VideoState>()
+                .ok_or_else(|| failure("VideoState is not accessible to scripts"))?
+                .snapshot(surface);
             if Instant::now() >= self.deadline.unwrap() {
                 return Err(failure(format!(
                     "video stage {} timed out: snapshot={snapshot:?}, recording={:?}, output={:?}",
@@ -77,7 +76,7 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(5));
                 return Ok(TestStep::WaitFrames(1));
             };
-            if let Some(error) = snapshot.last_error {
+            if let Some(error) = snapshot.error {
                 return Err(failure(format!("{error:?}")));
             }
             match self.stage {
@@ -111,9 +110,10 @@ mod tests {
                     )?;
                     test.observe("mixer_pcm_with_native_output", take.status.frames)?;
                     drop(audio);
-                    video_surface(&mut cx.resource_mut::<VideoState>().unwrap(), token)
+                    cx.resource_mut::<VideoState>()
                         .unwrap()
-                        .pause();
+                        .pause(surface)
+                        .map_err(failure)?;
                     self.stage = 2;
                     return Ok(TestStep::WaitFrames(3));
                 }
@@ -127,9 +127,10 @@ mod tests {
                     Expect::near(snapshot.position, self.position, 1e-9)?;
                     test.observe("pause", snapshot.position)?;
                     self.position = 0.75;
-                    video_surface(&mut cx.resource_mut::<VideoState>().unwrap(), token)
+                    cx.resource_mut::<VideoState>()
                         .unwrap()
-                        .seek(self.position);
+                        .seek(surface, self.position)
+                        .map_err(failure)?;
                     self.stage = 4;
                 }
                 4 if snapshot.readiness == VideoReadiness::Ready
@@ -155,10 +156,9 @@ mod tests {
                 }
                 9 => {
                     let mut video = cx.resource_mut::<VideoState>().unwrap();
-                    let mut surface = video_surface(&mut video, token).unwrap();
-                    surface.set_looping(false);
-                    surface.set_speed(1.25);
-                    surface.play();
+                    video.set_looping(surface, false).map_err(failure)?;
+                    video.set_speed(surface, 1.25).map_err(failure)?;
+                    video.play(surface).map_err(failure)?;
                     self.stage = 5;
                 }
                 5 if snapshot.state == VideoPlaybackState::Stopped => {
@@ -168,10 +168,9 @@ mod tests {
                         .map_err(failure)?;
                     let _loaded = Assets::load(cx, mono).map_err(failure)?;
                     let mut video = cx.resource_mut::<VideoState>().unwrap();
-                    let mut surface = video_surface(&mut video, token).unwrap();
-                    surface.set_source(mono);
-                    surface.set_looping(true);
-                    surface.play();
+                    video.set_source(surface, mono).map_err(failure)?;
+                    video.set_looping(surface, true).map_err(failure)?;
+                    video.play(surface).map_err(failure)?;
                     self.stage = 6;
                 }
                 6 if snapshot.generation > self.generation
@@ -180,17 +179,19 @@ mod tests {
                 {
                     test.observe("replacement", snapshot.generation)?;
                     test.capture_frame("replacement", None)?;
-                    video_surface(&mut cx.resource_mut::<VideoState>().unwrap(), token)
+                    cx.resource_mut::<VideoState>()
                         .unwrap()
-                        .stop();
+                        .stop(surface)
+                        .map_err(failure)?;
                     self.stage = 7;
                     return Ok(TestStep::WaitFrames(3));
                 }
                 7 => {
                     Expect::equal(snapshot.state, VideoPlaybackState::Stopped)?;
-                    video_surface(&mut cx.resource_mut::<VideoState>().unwrap(), token)
+                    cx.resource_mut::<VideoState>()
                         .unwrap()
-                        .clear_source();
+                        .clear_source(surface)
+                        .map_err(failure)?;
                     self.stage = 8;
                 }
                 8 => {

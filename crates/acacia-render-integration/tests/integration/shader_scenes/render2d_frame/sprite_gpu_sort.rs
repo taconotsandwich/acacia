@@ -7,6 +7,7 @@ use acacia_render2d::{
     IsometricProjection, IsometricSort, Sprite, SpriteAlphaEncoding, SpriteInstance, SpriteInstanceBuffer,
     SpriteRenderer, YSort, collect_sprites,
 };
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 
 fn render_and_readback(
     app: &mut App,
@@ -254,8 +255,8 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         ))],
     ));
     let mut tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_sort_layer(SortLayer::new(1));
     tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");

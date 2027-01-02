@@ -7,6 +7,7 @@ use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
+#[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
 
 use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};

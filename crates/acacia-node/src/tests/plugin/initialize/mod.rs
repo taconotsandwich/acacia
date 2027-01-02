@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(feature = "dimension-2d")]
 use acacia_core::Vector2;
 
 #[test]

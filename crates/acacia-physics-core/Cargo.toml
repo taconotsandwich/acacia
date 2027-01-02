@@ -26,7 +26,6 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 bitflags.workspace = true
-glam.workspace = true
 hashbrown.workspace = true
 serde = { workspace = true, features = ["derive"] }
 thiserror.workspace = true

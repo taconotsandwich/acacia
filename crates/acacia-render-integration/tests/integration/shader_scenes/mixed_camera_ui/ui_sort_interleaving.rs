@@ -1,3 +1,4 @@
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::Arc;
 
@@ -11,7 +12,7 @@ use acacia_render::{
     AcaciaRenderer, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderTargetSettings,
     ScreenSize, SortLayers, TextRenderer, engine::RhiRenderGraph,
 };
-use acacia_render2d::{AcaciaSpritesFeature, Camera2D, PixelsPerUnit, SpriteRenderer};
+use acacia_render2d::{AcaciaSpritesFeature, Camera2D, PixelsPerUnit};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
@@ -74,8 +75,8 @@ fn spawn_sorted_tilemap(
         ))],
     ));
     let mut tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_sort_layer(sort_layer)
         .with_sort_order(SortOrder::new(sort_order));
     tilemap.set_tile(Vector2Int::ZERO, TileCell2D::new(0)).unwrap();

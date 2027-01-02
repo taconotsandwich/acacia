@@ -2,8 +2,10 @@ use super::*;
 use crate::AudioRoom;
 use crate::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_benchmark_support::reflection_fixture::mirrored;
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
+use acacia_core::Vector3;
 use acacia_core::engine::ToScript;
-use acacia_core::{Vector2, Vector3};
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 
 const CENTER: Vec3 = Vec3::new(1.0, 2.0, 3.0);

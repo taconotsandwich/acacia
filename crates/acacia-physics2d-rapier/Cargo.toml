@@ -13,7 +13,6 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-physics-core = { path = "../acacia-physics-core" }
 acacia-physics-rapier = { path = "../acacia-physics-rapier", features = ["2d"] }
 acacia-physics2d = { path = "../acacia-physics2d" }
-glam.workspace = true
 smallvec.workspace = true
 tracing.workspace = true
 rapier2d.workspace = true

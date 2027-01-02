@@ -1,6 +1,8 @@
 use crate::World;
 use crate::engine::WorldPlacedComponents;
+#[cfg(feature = "dimension-2d")]
 use acacia_core::Vector2;
+#[cfg(feature = "dimension-2d")]
 use acacia_core::engine::ToGlam;
 
 #[derive(Clone, Copy)]

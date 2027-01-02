@@ -1,6 +1,7 @@
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
+#[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
 use acacia_ecs::world::World;
 use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};

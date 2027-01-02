@@ -5,6 +5,8 @@
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, Time};
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_line::{LinePlugin, LineRenderer, TrailRenderer};
@@ -49,7 +51,7 @@ impl LineScene {
                 .unwrap()
                 .with_end_width(0.05)
                 .unwrap();
-            let points: Vec<Vec3> = (0..POINTS).map(|point| wave(index, point)).collect();
+            let points: Vec<Vector3> = (0..POINTS).map(|point| wave(index, point).to_script()).collect();
             line.set_positions(&points).unwrap();
             let entity = app.world.spawn();
             app.world.add_component(entity, line);
@@ -74,7 +76,7 @@ impl LineScene {
                 app.world.add_component(
                     entity,
                     acacia_ecs::Transform3D::identity()
-                        .with_local_position(start + TRAIL_STEP * (POINTS - 1) as f32)
+                        .with_local_position((start + TRAIL_STEP * (POINTS - 1) as f32).to_script())
                         .to_world(),
                 );
                 entity
@@ -103,7 +105,11 @@ impl LineScene {
             .advance_seconds_before_schedule(FRAME_SECONDS);
         for &trail in &self.trails {
             let mut wt = self.app.world.get_component_mut::<WorldTransform3D>(trail).unwrap();
-            *wt = acacia_ecs::engine::world_transform_3d(wt.position() + TRAIL_STEP, wt.rotation(), wt.scale());
+            *wt = acacia_ecs::engine::world_transform_3d(
+                wt.position().to_glam() + TRAIL_STEP,
+                wt.rotation().to_glam(),
+                wt.scale().to_glam(),
+            );
         }
         if camera_moves {
             let mut wt = self
@@ -111,7 +117,11 @@ impl LineScene {
                 .world
                 .get_component_mut::<WorldTransform3D>(self.camera)
                 .unwrap();
-            *wt = acacia_ecs::engine::world_transform_3d(wt.position() + CAMERA_STEP, wt.rotation(), wt.scale());
+            *wt = acacia_ecs::engine::world_transform_3d(
+                wt.position().to_glam() + CAMERA_STEP,
+                wt.rotation().to_glam(),
+                wt.scale().to_glam(),
+            );
         }
     }
 

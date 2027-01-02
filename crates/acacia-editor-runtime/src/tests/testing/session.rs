@@ -48,12 +48,12 @@ impl ScriptTest for LaunchValuesCase {
     }
 }
 
-pub(super) fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile::TempDir, RuntimePlayBackend) {
+pub(super) fn start(name: &str, max_frames: u32, packages: &[&str]) -> (tempfile::TempDir, RuntimePlayBackend) {
     start_with(name, max_frames, packages, "")
 }
 
 /// As [`start`], in a project whose manifest also holds `extra`.
-fn start_with(name: &str, max_frames: u64, packages: &[&str], extra: &str) -> (tempfile::TempDir, RuntimePlayBackend) {
+fn start_with(name: &str, max_frames: u32, packages: &[&str], extra: &str) -> (tempfile::TempDir, RuntimePlayBackend) {
     let directory = tempfile::tempdir().unwrap();
     crate::test_support::write_test_manifest(directory.path(), packages, extra);
     let descriptor = native::discover()

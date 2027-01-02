@@ -9,7 +9,7 @@ pub fn pixels_per_unit(r: &ViewportRenderer) -> f32 {
         .get_resource::<acacia_render2d::PixelsPerUnit>()
         .map(|ppu| *ppu)
         .unwrap_or_default()
-        .0
+        .value()
         .abs()
         .max(f32::EPSILON)
 }

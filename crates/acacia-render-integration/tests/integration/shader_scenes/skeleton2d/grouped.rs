@@ -6,7 +6,7 @@ use acacia_app::{App, SortOrder};
 use acacia_core::{AssetId, Color, Entity, Rect, Vector2};
 use acacia_ecs::{Parent, Transform2D};
 use acacia_gpu::GpuDevice;
-use acacia_render2d::{SortingGroup, Sprite, SpriteAlphaEncoding, SpriteRenderer};
+use acacia_render2d::{SortingGroup, Sprite, SpriteAlphaEncoding};
 use acacia_rhi::TextureFormat;
 use acacia_shader_test_support::{SIZE, loaded};
 use glam::Vec2;

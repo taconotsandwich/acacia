@@ -5,6 +5,7 @@
 //! parity when target layers are empty.
 
 use acacia_core::engine::ToScript;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use std::f32::consts::FRAC_PI_2;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, SortLayer};
@@ -15,9 +16,7 @@ use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight
 use acacia_loader::Handle;
 use acacia_node::NodePlugin;
 use acacia_render::{AcaciaRenderer, CameraClearMode};
-use acacia_render2d::{
-    RenderPlugin2D, SortingGroup, SpriteMask, SpriteMaskInteraction, SpritePlugin, SpriteRenderer, TextureAtlas,
-};
+use acacia_render2d::{RenderPlugin2D, SortingGroup, SpriteMaskInteraction, SpritePlugin, TextureAtlas};
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
 use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapRenderPlugin2D};
@@ -164,8 +163,8 @@ fn spawn_half_tilemap(app: &mut App, gpu: &GpuDevice, origin: Vec2, sort_layer: 
         ))],
     ));
     let mut tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_sort_layer(sort_layer);
     tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");

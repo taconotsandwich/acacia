@@ -85,7 +85,7 @@ Package: none. Zone: runtime.
 ## Dependencies
 
 - Core tier: `acacia-app`, `acacia-core`, `acacia-curve`, `acacia-dylib`, `acacia-ecs`,
-  `acacia-loader`, `acacia-node`, `acacia-spline`, `acacia-tree` (all with default features off), `glam`, `uuid`.
+  `acacia-loader`, `acacia-node`, `acacia-spline`, `acacia-tree` (all with default features off).
 - Optional tier: one crate per `dep:` a package's facade entries turn on; `acacia-script-rs` (`plugin`) under
   `script`; `acacia-zone` under `std`.
 - `edge-feature-purity` checks `acacia` as one of the two `GAME_LINKABLE_ROOTS`, with `acacia-runtime`.

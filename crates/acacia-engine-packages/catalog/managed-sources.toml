@@ -4381,12 +4381,17 @@ files = [
 ]
 
 [[projects.groups]]
-requirements = [["acacia-terrain2d"], ["acacia-ui"]]
+requirements = [["acacia-rendering2d"], ["acacia-ui"]]
 files = [
-  "AuthoredValueDecodingTests.cs",
   "AuthoredValuesTestScript.cs",
   "AuthoredValuesMode.cs",
   "AuthoredValuesLayers.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain2d"], ["acacia-ui"]]
+files = [
+  "AuthoredValueDecodingTests.cs",
   "EditorApiSurfaceTests.Terrain2D.cs",
   "EditorApiSurfaceTests.Spline2D.cs",
   "EditorApiSurfaceTests.Terrain2DSurfaces.cs",

@@ -12,9 +12,10 @@ use acacia_light2d::frame_prep::SHADOW_LIGHT_SOFT_CAP;
 use acacia_light2d::{LightPlugin2D, PointLight2D, ShadowCaster};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_render::{AcaciaRenderer, CameraClearMode};
-use acacia_render2d::{RenderPlugin2D, SpritePlugin, SpriteRenderer};
+use acacia_render2d::{RenderPlugin2D, SpritePlugin};
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use glam::Vec2;
 
 use acacia_shader_test_support::{SIZE, loaded};
@@ -473,8 +474,8 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
     app.world.add_component(
         wall_map,
         Tilemap2D::default()
-            .with_tileset(wall_tileset)
-            .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+            .with_tileset_handle(wall_tileset)
+            .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::ZERO, Vector2Int::new(1, 8)),
@@ -533,8 +534,8 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
     app.world.add_component(
         custom_map,
         Tilemap2D::default()
-            .with_tileset(custom_tileset)
-            .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+            .with_tileset_handle(custom_tileset)
+            .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),

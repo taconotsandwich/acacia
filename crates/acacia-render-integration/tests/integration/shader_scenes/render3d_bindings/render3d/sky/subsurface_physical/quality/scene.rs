@@ -6,7 +6,7 @@ use acacia_light3d::PointLight3D;
 use acacia_material::{DiffusionProfileTable, PbrMaterial};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
-use acacia_render3d::{Camera3D, CameraLens, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
 use super::super::Frame;

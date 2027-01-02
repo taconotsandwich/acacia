@@ -30,8 +30,6 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 # `test-harness` feature: `acacia::testing`, and the support module
 # `#[acacia_test]` expands through (`acacia::__private::testing`).
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
-glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
-uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 # `acacia::zones`. Zones are in every game, but the crate needs the standard
 # library, so `std` turns it on rather than the core tier.
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
@@ -129,10 +127,6 @@ std = [
     "acacia-tree/std",
     "acacia-script-rs?/std",
     "dep:acacia-zone",
-    "glam/std",
-    "uuid/std",
-    "uuid/v4",
-    "uuid/js",
 ]
 dimension-2d = [
     "acacia-app/dimension-2d",

@@ -14,7 +14,7 @@ use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{AcaciaDepthOfFieldFeature, DepthOfFieldConfig};
 use acacia_render::{AcaciaRenderer, CameraRenderOverrides, CameraViewport, FrameTarget, RenderTargetSettings};
-use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use glam::{Quat, Vec3};
 
 use super::{Pixel, SIZE, composed_mixed_app, loaded, pixel, render, unlit_blue};

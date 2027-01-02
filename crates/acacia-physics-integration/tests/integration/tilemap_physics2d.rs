@@ -19,6 +19,7 @@ use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::TextureAtlas;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
     TilemapPlugin2D, Tileset2D, generate_tilemap_2d_colliders_system,
@@ -124,8 +125,8 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(grid(size), tiles.clone());
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(tile_data)
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(tile_data)
         .with_cell_bounds(grid(size))
         .unwrap();
 
@@ -187,8 +188,8 @@ fn runtime_tile_edit_triggers_regeneration() {
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(grid(size), vec![TileCell2D::new(0); 4]);
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(tile_data)
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(tile_data)
         .with_cell_bounds(grid(size))
         .unwrap();
 
@@ -267,8 +268,8 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(grid(size), tiles);
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(tile_data)
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(tile_data)
         .with_cell_bounds(grid(size))
         .unwrap();
 

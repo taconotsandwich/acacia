@@ -114,7 +114,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `acacia-core` (colors, bounds, poses, `GizmoTool`, `TransformSpace`,
   `TextureRef`), `acacia-curve` (`CubicSegment`), `acacia-node`,
-  `acacia-api-desc`, `acacia-ecs`, `acacia-app`; `bytemuck`, `glam`,
+  `acacia-ecs`, `acacia-app`; `bytemuck`, `glam`,
   `serde`, `thiserror`.
 - Dependents: `acacia-render` (`immediate`), `acacia-gizmos-ffi`,
   `acacia-runtime`, `acacia` (re-exports it as `gizmos`),

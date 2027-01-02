@@ -1,3 +1,5 @@
+use alloc::string::ToString;
+
 use crate::{Vector2, Vector2Int, Vector3, Vector3Int};
 
 #[test]

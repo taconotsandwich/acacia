@@ -9,7 +9,9 @@ use acacia_api_desc::FieldType;
 use acacia_app::App;
 #[cfg(feature = "console")]
 use acacia_console::{CommandRegistry, CommandResult};
-use acacia_core::{AssetId, ComponentTypeId, Vector3};
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
+use acacia_core::{AssetId, ComponentTypeId};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::World;
 #[cfg(feature = "dimension-3d")]

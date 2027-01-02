@@ -447,7 +447,7 @@ impl TerrainGpuStorage {
         self.slot_map_grid_size
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "shader-authoring"))]
     pub(crate) fn slot_map_entries(&self) -> &[u32] {
         &self.slot_map_cpu
     }

@@ -11,7 +11,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"] }
 acacia-window = { path = "../acacia-window" }
-glam.workspace = true
 
 [features]
 # `Cursor` asks the input system for the pointer's shape, which weighs it

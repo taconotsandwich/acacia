@@ -132,7 +132,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-value",
- "glam",
  "hashbrown",
  "serde",
  "uuid",
@@ -235,7 +234,6 @@ dependencies = [
  "acacia-ecs",
  "acacia-inspection",
  "bitflags",
- "glam",
  "hashbrown",
  "serde",
  "thiserror",
@@ -278,7 +276,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "glam",
  "thiserror",
  "xxhash-rust",
 ]
@@ -300,7 +297,6 @@ dependencies = [
  "acacia-script-time",
  "acacia-scripting-core",
  "acacia-tree",
- "glam",
  "linkme",
  "serde_json",
  "thiserror",
@@ -381,7 +377,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-binary",
  "acacia-core",
- "glam",
  "libm",
  "serde",
  "thiserror",
@@ -394,7 +389,6 @@ name = "acacia-value"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "glam",
  "serde",
 ]
 

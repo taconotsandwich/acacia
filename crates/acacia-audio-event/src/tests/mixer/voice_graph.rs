@@ -21,7 +21,9 @@ use acacia_audio_mixer::{
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{schema::AudioPortal, schema::AudioRoom, spatial::listeners::AudioListener};
+#[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToScript;
 use std::sync::Arc;
 

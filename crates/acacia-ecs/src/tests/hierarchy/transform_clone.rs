@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToScript;
 
 #[test]

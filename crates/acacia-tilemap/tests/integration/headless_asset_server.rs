@@ -1,6 +1,7 @@
 //! End-to-end dependency loading for the dedicated-server tilemap slice.
 
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 
 use acacia_core::Rect;
 use acacia_core::RectInt;
@@ -179,8 +180,8 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     app.world.add_component(
         entity,
         Tilemap2D::default()
-            .with_tileset(tileset)
-            .with_tile_data(tile_data)
+            .with_tileset_handle(tileset)
+            .with_tile_data_handle(tile_data)
             .with_cell_bounds(one_cell)
             .unwrap(),
     );

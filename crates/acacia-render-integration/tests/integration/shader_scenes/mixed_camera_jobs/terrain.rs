@@ -47,11 +47,10 @@ pub(crate) const TERRAIN: Extra = Extra {
     setup: |app| add_terrain(app, 64, &[(Vec2::ZERO, HEIGHT_RANGE)]),
 };
 
-/// The [`TERRAIN`] with a clipmap base resolution past the largest one it
-/// renders with.
-const OVERSIZED_TERRAIN: Extra = Extra {
+/// The [`TERRAIN`] with the largest clipmap base resolution it takes.
+const FINEST_TERRAIN: Extra = Extra {
     registries: TERRAIN_REGISTRIES,
-    setup: |app| add_terrain(app, 2 * MAX_BASE_RESOLUTION, &[(Vec2::ZERO, HEIGHT_RANGE)]),
+    setup: |app| add_terrain(app, MAX_BASE_RESOLUTION, &[(Vec2::ZERO, HEIGHT_RANGE)]),
 };
 
 pub(super) const TERRAIN_REGISTRIES: &[(&str, &[ShaderVariantSet])] =
@@ -178,8 +177,8 @@ fn a_terrain_draws_its_lod_overlay() {
 }
 
 #[test]
-fn a_terrain_past_the_largest_base_resolution_draws_at_the_largest() {
-    check_lod_overlay(OVERSIZED_TERRAIN);
+fn a_terrain_of_the_largest_base_resolution_draws_its_lod_overlay() {
+    check_lod_overlay(FINEST_TERRAIN);
 }
 
 #[test]
@@ -286,7 +285,7 @@ fn add_grey_floor(app: &mut App) {
 /// `extra` draws, lit by a directional light turned by `rotation` from
 /// shining along +z.
 fn lit_below_middle(gpu: &GpuDevice, extra: Extra, rotation: Quat) -> [u8; 4] {
-    lit_below_middle_on_path(gpu, extra, rotation, 2, 1)
+    lit_below_middle_on_path(gpu, extra, rotation, acacia_render::RenderingPath::ForwardPlus, 1)
 }
 
 fn lit_below_middle_on_path(

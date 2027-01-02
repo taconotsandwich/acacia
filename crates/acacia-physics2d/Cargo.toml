@@ -29,7 +29,6 @@ acacia-app = { path = "../acacia-app", features = ["dimension-2d"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-physics-core = { path = "../acacia-physics-core" }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
-glam.workspace = true
 serde = { workspace = true, features = ["derive"] }
 hashbrown = { workspace = true }
 smallvec = { workspace = true }

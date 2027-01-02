@@ -2,7 +2,6 @@ use super::*;
 use crate::scene_fixture::atlas;
 use acacia_core::{Rect, Vector2};
 use acacia_ecs::WorldTransform2D;
-use acacia_render2d::SpriteRenderer;
 
 fn sprite(app: &mut App, gpu: &GpuDevice, minimum: Vec2, alpha: u8) -> Entity {
     let atlas = atlas(app, gpu, [alpha; 4]);

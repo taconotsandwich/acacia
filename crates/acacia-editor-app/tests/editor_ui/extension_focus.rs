@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{Entity, Vector2, WindowId};
+use acacia_core::{Entity, Vector2};
 use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_editor_ui::dock::EditorDock;
 use acacia_ui_mount::engine::UICanvasDocumentHandle;

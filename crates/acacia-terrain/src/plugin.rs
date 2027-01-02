@@ -38,6 +38,8 @@
 
 use acacia_app::{App, Plugin};
 use acacia_core::engine::ToGlam;
+#[cfg(feature = "physics-3d")]
+use acacia_ecs::Transform3D;
 use acacia_ecs::{Active, Phase, World, WorldTransform3D};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
@@ -94,6 +96,9 @@ impl Plugin for TerrainPlugin3D {
         {
             app.world.register_component::<TerrainCollider>("TerrainCollider");
             app.world.register_component::<Collider3D>("Collider3D");
+            // The collider sync places each tile by its local transform.
+            // NodePlugin normally owns it, as it does WorldTransform3D.
+            app.world.register_component::<Transform3D>("Transform3D");
         }
 
         // Node-file descriptor registration. Silently no-op when the
