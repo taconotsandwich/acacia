@@ -149,12 +149,12 @@ fn named_skin_weighted_path_evaluates_unscheduled_and_constraint_driven_control_
                         influences: SkinInfluences::new(
                             vec![1; 6],
                             vec![
-                                SkinInfluence { joint: 3, weight: 1.0 },
-                                SkinInfluence { joint: 3, weight: 1.0 },
-                                SkinInfluence { joint: 3, weight: 1.0 },
-                                SkinInfluence { joint: 4, weight: 1.0 },
-                                SkinInfluence { joint: 4, weight: 1.0 },
-                                SkinInfluence { joint: 4, weight: 1.0 },
+                                SkinInfluence::new(3, 1.0),
+                                SkinInfluence::new(3, 1.0),
+                                SkinInfluence::new(3, 1.0),
+                                SkinInfluence::new(4, 1.0),
+                                SkinInfluence::new(4, 1.0),
+                                SkinInfluence::new(4, 1.0),
                             ],
                         )
                         .unwrap(),

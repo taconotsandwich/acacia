@@ -122,7 +122,7 @@ fn changed_2d_renderer_defaults_reach_a_running_editor_viewport() {
         .apply_authored_renderer(&make_manifest(16.0, 2, 1))
         .expect("initial 2D renderer applies to the editor viewport");
 
-    assert_eq!(renderer.app.world.resource::<PixelsPerUnit>().0, 16.0);
+    assert_eq!(renderer.app.world.resource::<PixelsPerUnit>().value(), 16.0);
     assert_eq!(
         *renderer.app.world.resource::<PixelPerfectDefaults>(),
         PixelPerfectDefaults {
@@ -136,7 +136,7 @@ fn changed_2d_renderer_defaults_reach_a_running_editor_viewport() {
         .apply_authored_renderer(&make_manifest(32.0, 1, 2))
         .expect("updated 2D renderer applies to the running editor viewport");
 
-    assert_eq!(renderer.app.world.resource::<PixelsPerUnit>().0, 32.0);
+    assert_eq!(renderer.app.world.resource::<PixelsPerUnit>().value(), 32.0);
     assert_eq!(
         *renderer.app.world.resource::<PixelPerfectDefaults>(),
         PixelPerfectDefaults {

@@ -44,7 +44,7 @@ fn decal_channels_bitor_all_equals_all() {
 
 #[test]
 fn decal_channels_default_is_all() {
-    assert_eq!(DecalChannels::default(), DecalChannels::ALL);
+    assert_eq!(DecalChannels::default(), DecalChannels::NONE);
 }
 
 #[test]

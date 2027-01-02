@@ -85,7 +85,7 @@ pub(crate) fn composed_mixed_app(
     app.add_resource(ScreenSize::new(SIZE, SIZE));
     #[cfg(feature = "acacia-lighting2d")]
     {
-        app.add_resource(PixelsPerUnit(1.0));
+        app.add_resource(PixelsPerUnit::new(1.0));
         app.add_plugin(SpritePlugin);
         if lit {
             app.add_plugin(acacia_light2d::LightPlugin2D);

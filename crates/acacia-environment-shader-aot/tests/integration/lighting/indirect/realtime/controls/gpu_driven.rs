@@ -85,7 +85,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         foreground_color(&mut scene, material, Vec3::Y);
         let visible = scene.spawn(
             MeshRenderer::default()
-                .with_material(material)
+                .with_material(material.into())
                 .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
             acacia_ecs::engine::world_transform_3d(
                 Vec3::new(-0.75, 0.0, 0.25),
@@ -101,7 +101,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         generic_color(&mut scene, generic_material, Vec3::Z);
         let generic = scene.spawn(
             MeshRenderer::default()
-                .with_material(generic_material)
+                .with_material(generic_material.into())
                 .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
             acacia_ecs::engine::world_transform_3d(
                 Vec3::new(0.75, 0.0, 0.5),

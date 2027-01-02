@@ -44,7 +44,7 @@ fn viewport_rect_matches_spec_formula() {
         &cam,
         Vec2::new(10.0, 20.0),
         &ScreenSize::new(800, 600),
-        &Render2DSettings::from_ppu(PixelsPerUnit(100.0)),
+        &Render2DSettings::from_ppu(PixelsPerUnit::new(100.0)),
     );
     assert!(vec2_approx_eq(r.min().to_glam(), Vec2::new(8.0, 18.5)));
     assert!(vec2_approx_eq(r.max().to_glam(), Vec2::new(12.0, 21.5)));
@@ -62,23 +62,18 @@ fn viewport_rect_zoom_zero_is_finite() {
         &cam,
         Vec2::ZERO,
         &ScreenSize::new(800, 600),
-        &Render2DSettings::from_ppu(PixelsPerUnit(100.0)),
+        &Render2DSettings::from_ppu(PixelsPerUnit::new(100.0)),
     );
     assert!(r.min().x.is_finite() && r.min().y.is_finite());
     assert!(r.max().x.is_finite() && r.max().y.is_finite());
 }
 
 #[test]
-fn viewport_rect_ppu_zero_is_finite() {
-    let cam = Camera2D::default();
-    let r = viewport_rect(
-        &cam,
-        Vec2::ZERO,
-        &ScreenSize::new(800, 600),
-        &Render2DSettings::from_ppu(PixelsPerUnit(0.0)),
-    );
-    assert!(r.min().x.is_finite() && r.min().y.is_finite());
-    assert!(r.max().x.is_finite() && r.max().y.is_finite());
+fn pixels_per_unit_takes_only_a_finite_value_above_zero() {
+    for refused in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        assert_eq!(PixelsPerUnit::try_new(refused), None, "{refused}");
+    }
+    assert_eq!(PixelsPerUnit::try_new(16.0).map(|ppu| ppu.value()), Some(16.0));
 }
 
 #[test]
@@ -86,7 +81,7 @@ fn screen_world_round_trip_center() {
     // The screen center maps to the camera position.
     let cam = Camera2D::default();
     let screen = ScreenSize::new(800, 600);
-    let settings = Render2DSettings::from_ppu(PixelsPerUnit(100.0));
+    let settings = Render2DSettings::from_ppu(PixelsPerUnit::new(100.0));
     let world = screen_to_world(&cam, Vec2::new(5.0, 7.0), Vec2::new(400.0, 300.0), &screen, &settings);
     assert!(vec2_approx_eq(world, Vec2::new(5.0, 7.0)));
 
@@ -98,7 +93,7 @@ fn screen_world_round_trip_center() {
 fn screen_world_round_trip_offset_point() {
     let cam = Camera2D::default();
     let screen = ScreenSize::new(800, 600);
-    let settings = Render2DSettings::from_ppu(PixelsPerUnit(100.0));
+    let settings = Render2DSettings::from_ppu(PixelsPerUnit::new(100.0));
     let cam_pos = Vec2::new(5.0, 7.0);
     let world_pt = Vec2::new(6.0, 8.0);
     let screen_pt = world_to_screen(&cam, cam_pos, world_pt, &screen, &settings);
@@ -108,7 +103,7 @@ fn screen_world_round_trip_offset_point() {
 
 #[test]
 fn pixel_perfect_viewport_framing_modes_resolve_virtual_extent_and_letterbox_bars() {
-    let settings = Render2DSettings::from_ppu(PixelsPerUnit(16.0));
+    let settings = Render2DSettings::from_ppu(PixelsPerUnit::new(16.0));
     let base = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
         .with_reference_resolution(Vector2Int::new(320, 180));
@@ -177,7 +172,7 @@ fn pixel_perfect_viewport_framing_modes_resolve_virtual_extent_and_letterbox_bar
 
 #[test]
 fn pixel_perfect_direct_uses_integer_pixel_zoom_without_virtual_render_target() {
-    let settings = Render2DSettings::from_ppu(PixelsPerUnit(16.0));
+    let settings = Render2DSettings::from_ppu(PixelsPerUnit::new(16.0));
     let screen = ScreenSize::new(1920, 1200);
     let direct_expand = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
@@ -195,7 +190,7 @@ fn pixel_perfect_direct_uses_integer_pixel_zoom_without_virtual_render_target() 
 
 #[test]
 fn pixel_snap_modes_quantize_camera_origin_across_even_and_odd_resolutions() {
-    let settings = Render2DSettings::from_ppu(PixelsPerUnit(100.0));
+    let settings = Render2DSettings::from_ppu(PixelsPerUnit::new(100.0));
     let screen = ScreenSize::new(321, 180);
     let cam = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
@@ -220,7 +215,7 @@ fn pixel_snap_modes_quantize_camera_origin_across_even_and_odd_resolutions() {
     // (cam_x = 159..=162 texels) must advance min_x by 1 texel every step without a 2-texel jump.
     for ppu_step in [16.0_f32, 100.0_f32] {
         let step = 1.0 / ppu_step;
-        let step_settings = Render2DSettings::from_ppu(PixelsPerUnit(ppu_step));
+        let step_settings = Render2DSettings::from_ppu(PixelsPerUnit::new(ppu_step));
         let mins: Vec<i32> = [159, 160, 161, 162]
             .into_iter()
             .map(|k| {
@@ -243,7 +238,7 @@ fn pixel_perfect_defaults_inherit_when_unset_and_yield_to_explicit_camera_overri
     assert_eq!(default_cam.upscale_filter(), None);
 
     let settings = Render2DSettings {
-        ppu: PixelsPerUnit(100.0),
+        ppu: PixelsPerUnit::new(100.0),
         pixel_snap_mode: PixelSnapMode::Vertex,
         upscale_filter: PixelUpscaleFilter::SharpBilinear,
     };
@@ -301,7 +296,7 @@ fn zero_reference_resolution_clamps_to_at_least_one_and_round_trips_node_serde()
 
 #[test]
 fn smooth_camera_overscans_virtual_target_and_keeps_visible_projection_continuous() {
-    let settings = Render2DSettings::from_ppu(PixelsPerUnit(16.0));
+    let settings = Render2DSettings::from_ppu(PixelsPerUnit::new(16.0));
     let screen = ScreenSize::new(1280, 720);
     let cam = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
@@ -311,7 +306,7 @@ fn smooth_camera_overscans_virtual_target_and_keeps_visible_projection_continuou
     assert_eq!(cam.upscale_filter(), Some(PixelUpscaleFilter::SharpBilinear));
     assert!(cam.smooth_camera());
 
-    let step = 1.0 / settings.ppu.0;
+    let step = 1.0 / settings.ppu.value();
     for sample in -16..=16 {
         let cam_pos = Vec2::new(sample as f32 * 0.125 * step, sample as f32 * -0.075 * step);
         let proj = resolve_camera_2d_projection(&cam, cam_pos, &screen, &settings);

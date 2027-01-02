@@ -52,7 +52,7 @@ fn sliced_and_tiled_sprites_pick_and_frame_drawn_outer_bounds() {
     let sliced = world.spawn();
     world.insert(
         sliced,
-        SpriteRenderer::new(sprite.clone())
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite.clone())
             .with_draw_mode(SpriteDrawMode::Sliced)
             .with_size(Vector2::new(6.0, 4.0))
             .expect("valid sliced size"),
@@ -64,7 +64,7 @@ fn sliced_and_tiled_sprites_pick_and_frame_drawn_outer_bounds() {
     let tiled = world.spawn();
     world.insert(
         tiled,
-        SpriteRenderer::new(sprite)
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite)
             .with_draw_mode(SpriteDrawMode::Tiled)
             .with_size(Vector2::new(20.0, 3.0))
             .expect("valid tiled size")
@@ -153,7 +153,7 @@ fn sorting_group_controls_2d_picking_order() {
     let fg = world.spawn();
     world.insert(
         fg,
-        SpriteRenderer::new(sprite.clone()).with_sort_order(SortOrder::new(2)),
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite.clone()).with_sort_order(SortOrder::new(2)),
     );
     world.insert(fg, Transform2D::identity().to_world());
 
@@ -166,7 +166,7 @@ fn sorting_group_controls_2d_picking_order() {
     world.insert(child_low, Parent(group));
     world.insert(
         child_low,
-        SpriteRenderer::new(sprite.clone()).with_sort_order(SortOrder::new(10)),
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite.clone()).with_sort_order(SortOrder::new(10)),
     );
     world.insert(child_low, Transform2D::identity().to_world());
 
@@ -174,7 +174,7 @@ fn sorting_group_controls_2d_picking_order() {
     world.insert(child_high, Parent(group));
     world.insert(
         child_high,
-        SpriteRenderer::new(sprite).with_sort_order(SortOrder::new(100)),
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite).with_sort_order(SortOrder::new(100)),
     );
     world.insert(child_high, Transform2D::identity().to_world());
 

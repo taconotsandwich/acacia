@@ -148,8 +148,8 @@ pub use render_plugin::{
 pub use render_resources::{SpritePipelines, SpriteRenderResources};
 #[cfg(feature = "render")]
 pub use renderer::{
-    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, PivotMode, SpriteDrawMode, SpriteFilterMode,
-    SpriteRenderer, SpriteRendererError, SpriteRendererFlags,
+    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, PivotMode, SpriteDrawMode, SpriteRenderer,
+    SpriteRendererError, SpriteRendererFlags,
 };
 #[cfg(feature = "render")]
 pub use sort::{

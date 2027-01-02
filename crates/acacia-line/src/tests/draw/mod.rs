@@ -6,7 +6,7 @@ use super::*;
 
 fn rebuild_line(points: &[Vec3], transform: Option<&WorldTransform3D>) -> LineRenderer {
     let mut line = LineRenderer::default();
-    line.set_positions(script_slice(points));
+    line.set_positions(script_slice(points)).unwrap();
     line.rebuild_ribbon(transform);
     line
 }

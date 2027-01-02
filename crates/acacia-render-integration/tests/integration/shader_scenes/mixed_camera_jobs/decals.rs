@@ -83,7 +83,7 @@ fn box_pixel_authored(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool, a
         app.world.add_component(
             entity,
             Decal::default()
-                .with_material(material.0)
+                .with_material(material.0.into())
                 .with_priority(0)
                 .with_layer_mask(acacia_app::RenderLayerMask::ALL)
                 .with_channels(DecalChannels::ALL),

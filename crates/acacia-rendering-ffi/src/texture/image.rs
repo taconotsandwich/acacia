@@ -6,14 +6,16 @@
 use super::lifecycle::{apply, destroy};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, slice};
-use acacia_gpu::TextureFormat;
 use acacia_gpu::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
+use acacia_gpu::{RuntimeTextureError, TextureFormat};
 use acacia_image::{ImageDecodeError, Texture, decode_image};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
+
+use crate::rendering_error::{rendering_call, status_of};
 
 /// Decode `len` bytes of an encoded image (PNG, JPEG, BMP, GIF, an RGBA8
 /// ATEX texture, ...) into a new runtime Texture2D of its size, Rgba8UnormSrgb
@@ -34,7 +36,7 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
     srgb: u8,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
@@ -60,17 +62,10 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
             TextureFormat::Rgba8Unorm
         };
 
-        match with_world_mut(|world| create(world, &image, format)) {
-            Some(Ok(handle)) => {
-                out_handle.write(handle.value());
-                StatusCode::Ok
-            }
-            Some(Err(status)) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        status_of(with_world_mut(|world| {
+            out_handle.write(create(world, &image, format)?.value());
+            Ok::<_, RuntimeTextureError>(())
+        }))
     })
 }
 
@@ -80,29 +75,23 @@ fn create(
     world: &mut World,
     image: &Texture,
     format: TextureFormat,
-) -> Result<Handle<RuntimeTextureEntry>, StatusCode> {
+) -> Result<Handle<RuntimeTextureEntry>, RuntimeTextureError> {
     let limits = super::texture_limits(world);
-    let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
-    let handle = reg
-        .create(image.width(), image.height(), format, &limits)
-        .map_err(|error| {
-            set_last_error(&format!("data: {error}"));
-            StatusCode::InvalidArgument
-        })?;
-    // Both formats hold four bytes a pixel, as a decoded image does.
-    let filled = reg.set_pixels(handle, acacia_image::engine::texture_data(image));
-    let status = if filled {
-        apply(world, handle)
-    } else {
-        set_last_error("data: the decoded pixels do not fill the texture");
-        StatusCode::InternalError
+    let handle = {
+        let mut reg = world
+            .get_resource_mut::<RuntimeTextureRegistry>()
+            .ok_or(super::MISSING_TEXTURES)?;
+        let handle = reg.create(image.width(), image.height(), format, &limits)?;
+        reg.set_pixels(handle, acacia_image::engine::texture_data(image))
+            .map(|()| handle)
+            .map_err(|error| (handle, error))
     };
-    if status == StatusCode::Ok {
-        Ok(handle)
-    } else {
-        destroy(world, handle);
-        Err(status)
-    }
+    handle
+        .and_then(|handle| apply(world, handle).map(|()| handle).map_err(|error| (handle, error)))
+        .map_err(|(handle, error)| {
+            destroy(world, handle);
+            error
+        })
 }
 
 #[cfg(test)]

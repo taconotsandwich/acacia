@@ -21,14 +21,8 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
     ];
     renderer.set_skinning(
         matrices.clone().to_script(),
-        SkinInfluences::new(
-            vec![2],
-            vec![
-                SkinInfluence { joint: 0, weight: 0.3 },
-                SkinInfluence { joint: 1, weight: 0.7 },
-            ],
-        )
-        .expect("two influences"),
+        SkinInfluences::new(vec![2], vec![SkinInfluence::new(0, 0.3), SkinInfluence::new(1, 0.7)])
+            .expect("two influences"),
     );
     let deltas: Vec<_> = (0..64)
         .map(|index| [0.5 * (index as f32).sin(), 0.8 * (index as f32).cos(), -0.3])

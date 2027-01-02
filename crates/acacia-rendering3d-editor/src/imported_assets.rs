@@ -43,7 +43,7 @@ fn inject_placeholder_geometry(world: &mut World) {
 
     let mut renderers: Vec<(Entity, MaterialId)> = Vec::new();
     world.for_each_instance::<MeshRenderer>(IncludeInactive, |entity, renderer| {
-        renderers.push((entity, renderer.material()));
+        renderers.push((entity, renderer.material().into()));
     });
 
     for (entity, material) in renderers {

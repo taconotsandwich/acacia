@@ -1,7 +1,8 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{Asset, AssetId, Color};
+use acacia_core::{Asset, AssetId, AssetRef, Color};
 use acacia_ecs::Component;
 use acacia_node::DescriptorField;
+use acacia_text::Font;
 use serde::{Deserialize, Serialize};
 
 /// Binds `TextRenderer.Font` to `FieldType::AssetRef` typed as `acacia.text.font`.
@@ -12,7 +13,7 @@ impl acacia_node::DescriptorFieldGroup for FontAssetField {
 
     fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         let font_type = acacia_api_desc::DescriptorRef::new(
-            acacia_api_desc::DescriptorKey::new(acacia_text::Font::TYPE_NAME)
+            acacia_api_desc::DescriptorKey::new(Font::TYPE_NAME)
                 .expect("font asset type name is a valid descriptor key"),
         );
         vec![acacia_api_desc::field_descriptor!(
@@ -125,17 +126,17 @@ impl TextRenderer {
         self
     }
 
-    pub const fn font(&self) -> AssetId {
-        self.font
+    pub fn font(&self) -> AssetRef<Font> {
+        AssetRef::new(self.font)
     }
 
-    pub fn set_font(&mut self, font: AssetId) {
-        self.font = font;
+    pub fn set_font(&mut self, font: AssetRef<Font>) {
+        self.font = font.id();
     }
 
     #[must_use]
-    pub const fn with_font(mut self, font: AssetId) -> Self {
-        self.font = font;
+    pub fn with_font(mut self, font: AssetRef<Font>) -> Self {
+        self.font = font.id();
         self
     }
 
@@ -143,14 +144,15 @@ impl TextRenderer {
         self.font_size
     }
 
-    pub fn set_font_size(&mut self, font_size: f32) {
-        self.font_size = font_size;
+    /// Refuses a size that is not finite and greater than zero.
+    pub fn set_font_size(&mut self, font_size: f32) -> Result<(), TextRendererError> {
+        self.font_size = check_font_size(font_size)?;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_font_size(mut self, font_size: f32) -> Self {
-        self.font_size = font_size;
-        self
+    pub fn with_font_size(mut self, font_size: f32) -> Result<Self, TextRendererError> {
+        self.set_font_size(font_size)?;
+        Ok(self)
     }
 
     pub const fn color(&self) -> Color {
@@ -213,28 +215,30 @@ impl TextRenderer {
         self.pixels_per_unit
     }
 
-    pub fn set_pixels_per_unit(&mut self, pixels_per_unit: f32) {
-        self.pixels_per_unit = pixels_per_unit;
+    /// Refuses a value that is not finite and greater than zero.
+    pub fn set_pixels_per_unit(&mut self, pixels_per_unit: f32) -> Result<(), TextRendererError> {
+        self.pixels_per_unit = check_pixels_per_unit(pixels_per_unit)?;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_pixels_per_unit(mut self, pixels_per_unit: f32) -> Self {
-        self.pixels_per_unit = pixels_per_unit;
-        self
+    pub fn with_pixels_per_unit(mut self, pixels_per_unit: f32) -> Result<Self, TextRendererError> {
+        self.set_pixels_per_unit(pixels_per_unit)?;
+        Ok(self)
     }
 
     pub const fn max_width(&self) -> f32 {
         self.max_width
     }
 
-    pub fn set_max_width(&mut self, max_width: f32) {
-        self.max_width = max_width;
+    /// Refuses a width that is not finite or below zero.
+    pub fn set_max_width(&mut self, max_width: f32) -> Result<(), TextRendererError> {
+        self.max_width = check_max_width(max_width)?;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_max_width(mut self, max_width: f32) -> Self {
-        self.max_width = max_width;
-        self
+    pub fn with_max_width(mut self, max_width: f32) -> Result<Self, TextRendererError> {
+        self.set_max_width(max_width)?;
+        Ok(self)
     }
 
     pub const fn raster_mode(&self) -> acacia_text::GlyphRasterMode {
@@ -251,23 +255,56 @@ impl TextRenderer {
         self
     }
 
-    pub(crate) fn validate_internal(&self) -> Result<(), &'static str> {
-        if !self.font_size.is_finite() || self.font_size <= 0.0 {
-            return Err("FontSize must be finite and greater than zero");
-        }
-        if !self.pixels_per_unit.is_finite() || self.pixels_per_unit <= 0.0 {
-            return Err("PixelsPerUnit must be finite and greater than zero");
-        }
-        if !self.max_width.is_finite() || self.max_width < 0.0 {
-            return Err("MaxWidth must be finite and non-negative");
-        }
+    pub(crate) fn validate_internal(&self) -> Result<(), TextRendererError> {
+        check_font_size(self.font_size)?;
+        check_pixels_per_unit(self.pixels_per_unit)?;
+        check_max_width(self.max_width)?;
         if [self.color.r(), self.color.g(), self.color.b(), self.color.a()]
             .into_iter()
-            .any(|value| !value.is_finite() || !(0.0..=1.0).contains(&value))
+            .any(|value| !(0.0..=1.0).contains(&value))
         {
-            return Err("Color must contain finite RGBA values between zero and one");
+            return Err(TextRendererError::InvalidColor);
         }
         Ok(())
+    }
+}
+
+/// Why a [`TextRenderer`] field was refused. The variants cross the C ABI by
+/// their position, in the order of C# `TextRendererError`.
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum TextRendererError {
+    #[error("FontSize must be finite and greater than zero, found {font_size}")]
+    InvalidFontSize { font_size: f32 },
+    #[error("PixelsPerUnit must be finite and greater than zero, found {pixels_per_unit}")]
+    InvalidPixelsPerUnit { pixels_per_unit: f32 },
+    #[error("MaxWidth must be finite and non-negative, found {max_width}")]
+    InvalidMaxWidth { max_width: f32 },
+    #[error("Color must contain finite RGBA values between zero and one")]
+    InvalidColor,
+}
+
+fn check_font_size(font_size: f32) -> Result<f32, TextRendererError> {
+    if font_size.is_finite() && font_size > 0.0 {
+        Ok(font_size)
+    } else {
+        Err(TextRendererError::InvalidFontSize { font_size })
+    }
+}
+
+fn check_pixels_per_unit(pixels_per_unit: f32) -> Result<f32, TextRendererError> {
+    if pixels_per_unit.is_finite() && pixels_per_unit > 0.0 {
+        Ok(pixels_per_unit)
+    } else {
+        Err(TextRendererError::InvalidPixelsPerUnit { pixels_per_unit })
+    }
+}
+
+fn check_max_width(max_width: f32) -> Result<f32, TextRendererError> {
+    if max_width.is_finite() && max_width >= 0.0 {
+        Ok(max_width)
+    } else {
+        Err(TextRendererError::InvalidMaxWidth { max_width })
     }
 }
 

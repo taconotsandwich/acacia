@@ -4,7 +4,7 @@ use acacia_mesh::cube_mesh;
 
 use super::{
     EDITOR_GRID_BAR_PIECES, EDITOR_GRID_CANVAS_COLOR, EDITOR_GRID_MINOR_COLOR, EDITOR_GRID_X_AXIS_COLOR,
-    EDITOR_GRID_Z_AXIS_COLOR, build_grid_mesh,
+    EDITOR_GRID_Z_AXIS_COLOR, build_grid_mesh, channels,
 };
 
 /// The color's channels on the byte scale, and its alpha.
@@ -41,7 +41,8 @@ fn grid_lines_fade_into_the_canvas_over_the_outer_part() {
         EDITOR_GRID_MINOR_COLOR,
         EDITOR_GRID_X_AXIS_COLOR,
         EDITOR_GRID_Z_AXIS_COLOR,
-    ];
+    ]
+    .map(channels);
     let (mut kept, mut faded) = (0, 0);
     for (position, color) in acacia_mesh::engine::positions(&grid)
         .iter()
@@ -52,7 +53,8 @@ fn grid_lines_fade_into_the_canvas_over_the_outer_part() {
             assert!(line_colors.contains(color), "{position:?} {color:?}");
             kept += 1;
         } else if reach >= half - 1e-4 {
-            assert_scaled(*color, scaled(EDITOR_GRID_CANVAS_COLOR));
+            let &[r, g, b, a] = color;
+            assert_scaled(Color::new(r, g, b, a), scaled(EDITOR_GRID_CANVAS_COLOR));
             faded += 1;
         } else {
             assert!(!line_colors.contains(color), "{position:?} {color:?}");

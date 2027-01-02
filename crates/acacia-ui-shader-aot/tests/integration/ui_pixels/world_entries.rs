@@ -45,7 +45,9 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
                 TextRenderer::default()
                     .with_text("HI")
                     .with_font_size(24.0)
+                    .unwrap()
                     .with_pixels_per_unit(32.0)
+                    .unwrap()
                     .with_sort_layer(SortLayer::new(1))
                     .with_sort_order(SortOrder::new(if text_first { -1 } else { 1 }))
                     .with_color(acacia_core::Color::new(0.0, 1.0, 0.0, 0.5)),

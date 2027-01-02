@@ -3,7 +3,7 @@ use acacia_core::{RectInt, Vector2Int};
 use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
-use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
+use acacia_render2d::PixelsPerUnit;
 use acacia_tilemap::{TileCell2D, TileData2D};
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
@@ -183,12 +183,7 @@ fn world_pixels_per_unit(services: Option<&dyn LiveRouteServices>) -> f32 {
             ppu = world.get_resource::<PixelsPerUnit>().map(|ppu| *ppu);
         });
     }
-    let ppu = ppu.unwrap_or_default().0;
-    if ppu.is_finite() && ppu > 0.0 {
-        ppu
-    } else {
-        DEFAULT_PIXELS_PER_UNIT
-    }
+    ppu.unwrap_or_default().value()
 }
 
 fn execute_tile_data(project_path: &str, bytes: Option<String>, operation: Operation) -> Result<Value, String> {

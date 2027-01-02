@@ -171,7 +171,7 @@ fn unresolved_renderers_get_preview_placeholder_geometry() {
     let mut world = preview_world();
     let entity = world.spawn();
     let material = MaterialId(AssetId::new());
-    world.add_component(entity, MeshRenderer::default().with_material(material));
+    world.add_component(entity, MeshRenderer::default().with_material(material.into()));
 
     inject_placeholder_geometry(&mut world);
 
@@ -198,7 +198,7 @@ fn unresolved_skinned_renderers_lose_the_skinned_marker() {
     let mut world = preview_world();
     let entity = world.spawn();
     let material = MaterialId(AssetId::new());
-    world.add_component(entity, MeshRenderer::default().with_material(material));
+    world.add_component(entity, MeshRenderer::default().with_material(material.into()));
     world.add_component(entity, SkinnedMeshRenderer::default());
 
     inject_placeholder_geometry(&mut world);
@@ -222,7 +222,7 @@ fn catalogued_authored_material_instances_do_not_get_unlit_placeholders() {
     let material_id = AssetId::new();
     let material = MaterialId(material_id);
     world.insert_resource(asset_server_with_entry(material_id, MaterialInstance::TYPE_NAME));
-    world.add_component(entity, MeshRenderer::default().with_material(material));
+    world.add_component(entity, MeshRenderer::default().with_material(material.into()));
 
     inject_placeholder_geometry(&mut world);
 
@@ -243,7 +243,7 @@ fn loaded_authored_material_instances_do_not_get_unlit_placeholders() {
     let mut authored = AuthoredMaterialStore::new();
     authored.insert(material, authored_material_asset());
     world.insert_resource(authored);
-    world.add_component(entity, MeshRenderer::default().with_material(material));
+    world.add_component(entity, MeshRenderer::default().with_material(material.into()));
 
     inject_placeholder_geometry(&mut world);
 
@@ -263,7 +263,7 @@ fn catalogued_non_authored_materials_still_get_unlit_placeholders() {
     let material_id = AssetId::new();
     let material = MaterialId(material_id);
     world.insert_resource(asset_server_with_entry(material_id, PbrMaterial::TYPE_NAME));
-    world.add_component(entity, MeshRenderer::default().with_material(material));
+    world.add_component(entity, MeshRenderer::default().with_material(material.into()));
 
     inject_placeholder_geometry(&mut world);
 

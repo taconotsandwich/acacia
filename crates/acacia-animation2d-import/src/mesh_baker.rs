@@ -312,7 +312,7 @@ pub fn compute_auto_bone_weights(
 
         counts.push(scored.len() as u8);
         for &(joint, weight) in &scored {
-            influences.push(SkinInfluence { joint, weight });
+            influences.push(SkinInfluence::new(joint, weight));
         }
     }
 

@@ -281,7 +281,7 @@ fn the_authored_quality_names_each_level_once() {
         TemporalAntiAliasingQuality::Medium,
         TemporalAntiAliasingQuality::High,
     ] {
-        assert_eq!(TemporalAntiAliasingQuality::from_index(quality.index()), Some(quality));
+        assert_eq!(TemporalAntiAliasingQuality::from_index(quality as u32), Some(quality));
     }
     assert_eq!(TemporalAntiAliasingQuality::from_index(3), None);
 }

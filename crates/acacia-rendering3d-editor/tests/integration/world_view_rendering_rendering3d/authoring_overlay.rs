@@ -186,7 +186,7 @@ fn gizmo_drawer_lines_are_depth_tested_against_3d_geometry() {
         .add_component(cube, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     r.app.world.add_component(
         cube,
-        acacia_render3d::components::MeshRenderer::default().with_material(material),
+        acacia_render3d::components::MeshRenderer::default().with_material(material.into()),
     );
     r.app.world.add_component(
         cube,
@@ -292,7 +292,7 @@ fn gizmo_drawer_labels_draw_on_top_of_3d_geometry() {
         .add_component(cube, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     r.app.world.add_component(
         cube,
-        acacia_render3d::components::MeshRenderer::default().with_material(material),
+        acacia_render3d::components::MeshRenderer::default().with_material(material.into()),
     );
     r.app.world.add_component(
         cube,

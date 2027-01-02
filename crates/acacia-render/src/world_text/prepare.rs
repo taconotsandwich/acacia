@@ -380,7 +380,7 @@ pub fn world_text_prepare_system(world: &mut World) {
                         .unwrap_or(1.0)
                         .clamp(0.01, max_scale)
                 }
-                acacia_text::GlyphRasterMode::Sdf | acacia_text::GlyphRasterMode::Pixel => 1.0,
+                _ => 1.0,
             };
             acacia_text::populate_glyph_atlas(shaped, &mut fonts, &mut atlas, scale);
             prepared.push(PreparedWorldText {

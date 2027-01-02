@@ -31,15 +31,7 @@ fn creation_refuses_zero_size_bad_format_and_side_over_limit() {
             Some(RuntimeRenderTextureError::ZeroSize { width: 4, height: 0 })
         );
         assert_eq!(
-            RuntimeRenderTexture::new(
-                ctx,
-                RenderTextureDescriptor {
-                    width: 4,
-                    height: 4,
-                    format: TextureFormat::Rgba8Unorm,
-                }
-            )
-            .err(),
+            RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::new(4, 4, TextureFormat::Rgba8Unorm)).err(),
             Some(RuntimeRenderTextureError::UnsupportedFormat {
                 format: TextureFormat::Rgba8Unorm,
             })

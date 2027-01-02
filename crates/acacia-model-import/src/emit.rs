@@ -549,7 +549,7 @@ fn truncate_influences(influences: &[ModelInfluence]) -> Result<SkinInfluences, 
             .iter()
             .zip(&influence.weights)
             .filter(|(_, weight)| weight.is_finite() && **weight > 0.0)
-            .map(|(&joint, &weight)| SkinInfluence { joint, weight })
+            .map(|(&joint, &weight)| SkinInfluence::new(joint, weight))
             .collect();
         pairs.sort_by(|a, b| b.weight.total_cmp(&a.weight));
         pairs.truncate(IMPORTED_INFLUENCES_PER_VERTEX);

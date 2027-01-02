@@ -141,7 +141,7 @@ fn length(color: [f32; 3]) -> f32 {
 
 #[test]
 fn the_filter_draws_nothing_when_off_or_at_no_strength() {
-    for deficiency in ColorVisionDeficiency::ALL {
+    for &deficiency in ColorVisionDeficiency::ALL {
         for strength in [0.0, 0.5, 1.0] {
             assert_eq!(vision(deficiency, ColorVisionMode::Off, strength).matrix(), None);
         }
@@ -228,7 +228,7 @@ fn a_strength_between_severities_blends_the_two_beside_it() {
 
 #[test]
 fn both_modes_keep_grays_gray_at_every_strength() {
-    for deficiency in ColorVisionDeficiency::ALL {
+    for &deficiency in ColorVisionDeficiency::ALL {
         for mode in [ColorVisionMode::Simulate, ColorVisionMode::Correct] {
             for step in 1..=20 {
                 let strength = step as f32 / 20.0;
@@ -276,7 +276,7 @@ fn correction_adds_the_lost_error_back_through_the_fidaner_shift() {
 
 #[test]
 fn correction_shows_the_difference_the_deficiency_hides() {
-    for deficiency in ColorVisionDeficiency::ALL {
+    for &deficiency in ColorVisionDeficiency::ALL {
         let simulation = matrix_of(deficiency, ColorVisionMode::Simulate, 1.0);
         let correction = matrix_of(deficiency, ColorVisionMode::Correct, 1.0);
         let [a, b] = [simulation[0], simulation[1]];
@@ -293,4 +293,10 @@ fn correction_shows_the_difference_the_deficiency_hides() {
             "{deficiency:?}: the hidden difference shows {seen_before} before and {seen_after} after"
         );
     }
+}
+
+#[test]
+fn the_error_code_is_the_place_of_the_csharp_enum() {
+    let error = ColorVisionError::InvalidStrength { strength: 2.0 };
+    assert_eq!(crate::engine::color_vision_error_code(error), 0);
 }

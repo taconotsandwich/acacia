@@ -31,14 +31,14 @@ fn a_node_with_the_sprite_components_can_be_cloned() {
     let sprite = Handle::<Sprite>::new(sprite_id);
     world.add_component(
         source,
-        SpriteMask::new(sprite.clone())
+        crate::engine::sprite_mask_from_handle(sprite.clone())
             .with_alpha_cutoff(0.25)
             .expect("valid alpha cutoff")
             .with_is_custom_range_active(true),
     );
     world.add_component(
         source,
-        SpriteRenderer::new(sprite)
+        crate::engine::sprite_renderer_from_handle(sprite)
             .with_sort_layer(SortLayer::new(3))
             .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
     );

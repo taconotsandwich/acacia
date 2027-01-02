@@ -8,6 +8,8 @@ namespace Acacia.Engine.Rendering2D;
 /// <summary>Renders a 2D sprite in the world.</summary>
 public sealed class SpriteRenderer : Renderer2D
 {
+    private const byte FilterOfAtlas = byte.MaxValue;
+
     private const byte NoError = byte.MaxValue;
 
     internal SpriteRenderer(Entity entity)
@@ -182,21 +184,31 @@ public sealed class SpriteRenderer : Renderer2D
         }
     }
 
-    /// <summary>Per-renderer sampler filter override.</summary>
-    public unsafe SpriteFilterMode FilterMode
+    /// <summary>
+    /// The sampler filter the sprite is forced to, or null for the one of its texture atlas.
+    /// </summary>
+    public unsafe FilterMode? FilterMode
     {
         get
         {
             byte raw;
             ThrowIfFailed(NativeMethods.acacia_sprite_renderer_get_filter_mode(Entity, (nint)(&raw)));
-            var mode = (SpriteFilterMode)raw;
+            if (raw == FilterOfAtlas)
+                return null;
+            var mode = (FilterMode)raw;
             EnumGuards.ThrowIfUndefined(mode, nameof(FilterMode));
             return mode;
         }
         set
         {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_filter_mode(Entity, (byte)value));
+            if (value is { } mode)
+                EnumGuards.ThrowIfUndefined(mode, nameof(value));
+            ThrowIfFailed(
+                NativeMethods.acacia_sprite_renderer_set_filter_mode(
+                    Entity,
+                    value is { } set ? (byte)set : FilterOfAtlas
+                )
+            );
         }
     }
 

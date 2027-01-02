@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::sprite_renderer_from_handle;
 use acacia_core::Vector2Int;
 use acacia_core::engine::ToScript;
 
@@ -97,7 +98,7 @@ fn odd_width_sprite_preserves_seventeen_pixel_width_across_neighbouring_position
                 world.register_component::<Camera2D>("Camera2D");
                 world.insert_resource(gpu.clone());
                 world.insert_resource(ScreenSize::new(64, 16));
-                world.insert_resource(PixelsPerUnit(ppu));
+                world.insert_resource(PixelsPerUnit::new(ppu));
                 world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
                 world.insert_resource(RenderTargetSettings::default());
                 let resources =
@@ -239,7 +240,7 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
         app.world.insert_resource(RenderTargetSettings::default());
         app.world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
         app.world.insert_resource(ScreenSize::new(64, 48));
-        app.world.insert_resource(PixelsPerUnit(1.0));
+        app.world.insert_resource(PixelsPerUnit::new(1.0));
 
         app.add_plugin(crate::SpritePlugin)
             .add_plugin(crate::RenderPlugin2D)
@@ -271,7 +272,7 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
         let bg_entity = app.world.spawn();
         app.world.add_component(
             bg_entity,
-            SpriteRenderer::new(backdrop_sprite)
+            sprite_renderer_from_handle(backdrop_sprite)
                 .with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0))
                 .with_sort_order(SortOrder::new(-1)),
         );
@@ -282,7 +283,7 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
         // missing adjacent virtual pixel centers (-0.5 and 1.5).
         let dot_entity = app.world.spawn();
         app.world
-            .add_component(dot_entity, SpriteRenderer::new(single_texel_sprite));
+            .add_component(dot_entity, sprite_renderer_from_handle(single_texel_sprite));
         app.world.add_component(
             dot_entity,
             acacia_ecs::Transform2D::identity()
@@ -396,7 +397,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         });
         app.world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
         app.world.insert_resource(ScreenSize::new(64, 48));
-        app.world.insert_resource(PixelsPerUnit(1.0));
+        app.world.insert_resource(PixelsPerUnit::new(1.0));
 
         app.add_plugin(crate::SpritePlugin)
             .add_plugin(crate::RenderPlugin2D)
@@ -438,7 +439,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         let base_entity = app.world.spawn();
         app.world.add_component(
             base_entity,
-            SpriteRenderer::new(base_sprite).with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)),
+            sprite_renderer_from_handle(base_sprite).with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)),
         );
         app.world.add_component(base_entity, RenderLayers(1 << 0));
         app.world.add_component(
@@ -451,7 +452,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         let half_overlay_entity = app.world.spawn();
         app.world.add_component(
             half_overlay_entity,
-            SpriteRenderer::new(overlay_sprite.clone()).with_color(acacia_core::Color::new(
+            sprite_renderer_from_handle(overlay_sprite.clone()).with_color(acacia_core::Color::new(
                 1.0,
                 0.0,
                 0.0,
@@ -469,7 +470,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         let overlay_entity = app.world.spawn();
         app.world.add_component(
             overlay_entity,
-            SpriteRenderer::new(overlay_sprite).with_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
+            sprite_renderer_from_handle(overlay_sprite).with_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
         );
         app.world.add_component(overlay_entity, RenderLayers(1 << 1));
         app.world.add_component(
@@ -567,7 +568,7 @@ fn sub_half_texel_thin_sprite_stays_one_pixel_wide_under_vertex_snapping() {
     world.register_component::<Camera2D>("Camera2D");
     world.insert_resource(gpu.clone());
     world.insert_resource(ScreenSize::new(64, 16));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
     world.insert_resource(RenderTargetSettings::default());
     let resources = SpriteRenderResources::new(&gpu, &shaders, TextureFormat::Rgba8UnormSrgb, &mut textures)
@@ -603,7 +604,7 @@ fn sub_half_texel_thin_sprite_stays_one_pixel_wide_under_vertex_snapping() {
 
     let sprite = upload_solid_white_sprite(&gpu, &mut textures, 1, 8, Vec2::splat(0.5), 1.0);
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(sprite));
+    world.add_component(entity, sprite_renderer_from_handle(sprite));
     world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
@@ -682,7 +683,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
         world.register_component::<ParallaxLayer>("ParallaxLayer");
         world.insert_resource(gpu.clone());
         world.insert_resource(ScreenSize::new(128, 32));
-        world.insert_resource(PixelsPerUnit(ppu));
+        world.insert_resource(PixelsPerUnit::new(ppu));
         world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
         world.insert_resource(RenderTargetSettings::default());
         let resources = SpriteRenderResources::new(&gpu, &shaders, TextureFormat::Rgba8UnormSrgb, &mut textures)
@@ -723,7 +724,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
 
         let sprite = upload_solid_white_sprite(&gpu, &mut textures, 8, 8, Vec2::splat(0.5), ppu);
         let entity = world.spawn();
-        world.add_component(entity, SpriteRenderer::new(sprite));
+        world.add_component(entity, sprite_renderer_from_handle(sprite));
         world.add_component(entity, WorldTransform2D::default());
         world.add_component(
             entity,
@@ -808,7 +809,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
         world.register_component::<ParallaxLayer>("ParallaxLayer");
         world.insert_resource(gpu.clone());
         world.insert_resource(ScreenSize::new(out_w, out_h));
-        world.insert_resource(PixelsPerUnit(ppu));
+        world.insert_resource(PixelsPerUnit::new(ppu));
         world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
         world.insert_resource(RenderTargetSettings::default());
         let resources = SpriteRenderResources::new(&gpu, &shaders, TextureFormat::Rgba8UnormSrgb, &mut textures)
@@ -849,7 +850,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
 
         let sprite = upload_solid_white_sprite(&gpu, &mut textures, 16, 8, Vec2::splat(0.5), ppu);
         let entity = world.spawn();
-        world.add_component(entity, SpriteRenderer::new(sprite));
+        world.add_component(entity, sprite_renderer_from_handle(sprite));
         world.add_component(entity, WorldTransform2D::default());
         world.add_component(
             entity,
@@ -957,7 +958,7 @@ fn upscale_filters_and_smooth_camera_pan_subpixel_without_texel_shimmer() {
         app.world.insert_resource(RenderTargetSettings::default());
         app.world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
         app.world.insert_resource(ScreenSize::new(64, 48));
-        app.world.insert_resource(PixelsPerUnit(1.0));
+        app.world.insert_resource(PixelsPerUnit::new(1.0));
         app.add_plugin(crate::SpritePlugin)
             .add_plugin(crate::RenderPlugin2D)
             .add_plugin(crate::Camera2DJobsPlugin);
@@ -988,7 +989,7 @@ fn upscale_filters_and_smooth_camera_pan_subpixel_without_texel_shimmer() {
                 .to_world(),
         );
         let entity = app.world.spawn();
-        app.world.add_component(entity, SpriteRenderer::new(dot));
+        app.world.add_component(entity, sprite_renderer_from_handle(dot));
         app.world.add_component(entity, WorldTransform2D::default());
         app.run_frame(acacia_app::FrameExecution::UpdateOnly);
         app.run_frame(acacia_app::FrameExecution::RenderOnly);

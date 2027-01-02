@@ -27,7 +27,7 @@ fn spawn_sprite(app: &mut App, sprite: Sprite, order: i16) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        SpriteRenderer::new(loaded(sprite)).with_sort_order(SortOrder::new(order)),
+        acacia_render2d::engine::sprite_renderer_from_handle(loaded(sprite)).with_sort_order(SortOrder::new(order)),
     );
     app.world.add_component(entity, Transform2D::identity().to_world());
     entity

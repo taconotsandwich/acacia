@@ -16,7 +16,7 @@ fn world() -> World {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     register_components(&mut world);
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     world
 }
 
@@ -223,7 +223,7 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
     tilemap_navigation_sources_system(&mut world);
     assert_eq!(source(&world, entity).outlines[0].area, 5);
     assert_eq!(source(&world, entity).outlines[0].points[2], Vec2::splat(2.0));
-    world.resource_mut::<PixelsPerUnit>().0 = 32.0;
+    *world.resource_mut::<PixelsPerUnit>() = PixelsPerUnit::new(32.0);
     tilemap_navigation_sources_system(&mut world);
     assert_eq!(source(&world, entity).outlines[0].points[2], Vec2::ONE);
     world

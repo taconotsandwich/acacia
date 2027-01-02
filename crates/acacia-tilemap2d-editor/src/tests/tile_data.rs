@@ -585,7 +585,7 @@ fn grid_queries_match_engine_grid_layout_for_all_four_projections_and_bound_larg
 #[test]
 fn grid_queries_read_world_pixels_per_unit_from_live_viewport() {
     let mut world = World::new();
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     let services = WorldServices { world: Some(world) };
 
     let cell = call_with(

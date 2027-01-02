@@ -305,7 +305,7 @@ fn spawn_box(world: &mut World) {
         entity,
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
-    world.add_component(entity, MeshRenderer::default().with_material(material));
+    world.add_component(entity, MeshRenderer::default().with_material(material.into()));
     world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()

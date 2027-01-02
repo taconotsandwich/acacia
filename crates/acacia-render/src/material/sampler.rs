@@ -3,9 +3,9 @@ use serde::{Deserialize, Serialize};
 
 fn address_mode(wrap: TextureWrapMode) -> acacia_rhi::AddressMode {
     match wrap {
-        TextureWrapMode::Repeat => acacia_rhi::AddressMode::Repeat,
         TextureWrapMode::Clamp => acacia_rhi::AddressMode::ClampToEdge,
         TextureWrapMode::Mirror => acacia_rhi::AddressMode::MirrorRepeat,
+        _ => acacia_rhi::AddressMode::Repeat,
     }
 }
 

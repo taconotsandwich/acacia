@@ -247,7 +247,7 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     assert_all_replaced(&before, &after);
 
     before = after;
-    world.insert_resource(PixelsPerUnit(64.0));
+    world.insert_resource(PixelsPerUnit::new(64.0));
     generate_tilemap_2d_colliders_system(&mut world);
     after = all_children(&world, entity);
     assert_all_replaced(&before, &after);

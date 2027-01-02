@@ -1,6 +1,7 @@
 /// Pixel format for render textures and runtime textures.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TextureFormat {
     /// 8-bit sRGB RGBA.
     Rgba8UnormSrgb = 0,

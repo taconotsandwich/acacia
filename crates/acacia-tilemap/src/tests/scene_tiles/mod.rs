@@ -25,7 +25,7 @@ const PPU: f32 = 16.0;
 
 fn app() -> App {
     let mut app = App::new();
-    app.add_resource(PixelsPerUnit(PPU));
+    app.add_resource(PixelsPerUnit::new(PPU));
     app.add_plugin(NodePlugin);
     app.add_plugin(TilemapPlugin2D);
     app
@@ -480,7 +480,7 @@ fn a_changed_layout_spawns_every_instance_again_at_its_new_place() {
     let before = instance_at(&app.world, tilemap, cell).unwrap();
     assert_eq!(local(&app.world, before).local_position(), Vector2::new(1.5, 0.5));
 
-    app.world.resource_mut::<PixelsPerUnit>().0 = 8.0;
+    *app.world.resource_mut::<PixelsPerUnit>() = PixelsPerUnit::new(8.0);
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
 
     let after = instance_at(&app.world, tilemap, cell).expect("instance at the new scale");

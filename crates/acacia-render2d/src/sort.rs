@@ -336,16 +336,17 @@ pub fn apply_sort_settings(world: &mut World, config: &AcaciaRendererConfig) {
     }
     if settings.get("pixels_per_unit").is_ok_and(|value| value.overrides) {
         match setting_f32(&settings, "pixels_per_unit") {
-            Ok(ppu) if ppu.is_finite() && ppu > 0.0 => {
-                let next = crate::units::PixelsPerUnit(ppu);
-                if world
-                    .get_resource::<crate::units::PixelsPerUnit>()
-                    .is_none_or(|current| *current != next)
-                {
-                    world.insert_resource(next);
+            Ok(ppu) => match crate::units::PixelsPerUnit::try_new(ppu) {
+                Some(next) => {
+                    if world
+                        .get_resource::<crate::units::PixelsPerUnit>()
+                        .is_none_or(|current| *current != next)
+                    {
+                        world.insert_resource(next);
+                    }
                 }
-            }
-            Ok(ppu) => tracing::error!("2D renderer sort settings: invalid pixels_per_unit {ppu}"),
+                None => tracing::error!("2D renderer sort settings: invalid pixels_per_unit {ppu}"),
+            },
             Err(error) => tracing::error!("2D renderer sort settings: {error}"),
         }
     }

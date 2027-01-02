@@ -37,7 +37,7 @@ const FORWARD_SSAO: Extra = Extra {
     registries: &[],
     setup: |app| {
         (SSAO.setup)(app);
-        author(app, 0, &[]);
+        author(app, acacia_render::RenderingPath::Forward, &[]);
     },
 };
 
@@ -75,7 +75,7 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(cube, MeshRenderer::default().with_material(material));
+        .add_component(cube, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         cube,
         acacia_ecs::Transform3D::identity()
@@ -377,11 +377,8 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
             let mut skin = acacia_render3d::SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![Matrix4x4::IDENTITY],
-                acacia_core::SkinInfluences::new(
-                    vec![1; count],
-                    vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; count],
-                )
-                .unwrap(),
+                acacia_core::SkinInfluences::new(vec![1; count], vec![acacia_core::SkinInfluence::new(0, 1.0); count])
+                    .unwrap(),
             );
             app.world.add_component(occluder, skin);
             let shadowed = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);

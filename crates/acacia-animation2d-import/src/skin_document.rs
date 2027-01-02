@@ -642,13 +642,7 @@ fn build_vertices(
                         return Err(field_error(format!("{i_field}.weight"), "must be finite and >= 0"));
                     }
                     weight_sum += inf.weight;
-                    pairs.push((
-                        SkinInfluence {
-                            joint: inf.bone,
-                            weight: inf.weight,
-                        },
-                        pos,
-                    ));
+                    pairs.push((SkinInfluence::new(inf.bone, inf.weight), pos));
                 }
                 if !weight_sum.is_finite() || weight_sum <= 0.0 {
                     return Err(field_error(&v_field, "influence weights must sum to a positive value"));

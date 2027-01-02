@@ -7,9 +7,9 @@ use super::TextRenderer;
 fn with_text_renderer_codecs(mut registration: NodeComponentDescriptor) -> NodeComponentDescriptor {
     registration.deserialize_fn = Arc::new(|world, entity, value| {
         let renderer = TextRenderer::decode_component(value)?;
-        crate::engine::validate_text_renderer(&renderer).map_err(|message| NodeError::ComponentDeserialize {
+        crate::engine::validate_text_renderer(&renderer).map_err(|error| NodeError::ComponentDeserialize {
             component: "TextRenderer".to_string(),
-            message: message.to_string(),
+            message: error.to_string(),
         })?;
         world.add_component(entity, renderer);
         Ok(())

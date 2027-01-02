@@ -63,7 +63,7 @@ fn time_with_delta(delta_secs: f32) -> Time {
     time
 }
 
-/// `PixelsPerUnit(1.0)` with an 800x600 screen puts the camera viewport at
+/// `PixelsPerUnit::new(1.0)` with an 800x600 screen puts the camera viewport at
 /// `[-400, 400] x [-300, 300]` world units, so the LOD band distances below
 /// (up to 60) all sit comfortably on screen and cannot be confused with a
 /// visibility result.
@@ -78,7 +78,7 @@ fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSi
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
     world.insert_resource(CompiledEffectCache::default());
     world.insert_resource(time_with_delta(DT));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     if let Some(screen) = screen {
         world.insert_resource(screen);
     }

@@ -8,6 +8,8 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
+use crate::rendering_error::{refuse, rendering_call};
+
 const OVERLAY: &str = "acacia.render.TextRenderer";
 
 fn read_renderer<T>(entity: Entity, read: impl FnOnce(&acacia_render::TextRenderer) -> T) -> Result<T, StatusCode> {
@@ -85,10 +87,7 @@ impl FfiTextRenderer {
             self.max_width,
             raster_mode,
         )
-        .map_err(|error| {
-            set_last_error(&error.to_string());
-            StatusCode::InvalidArgument
-        })
+        .map_err(refuse)
     }
 }
 
@@ -101,7 +100,7 @@ pub extern "C" fn acacia_text_renderer_get(entity: FfiEntity, out_data: Out<'_, 
         }
         read_renderer(Entity::from(entity), |renderer| {
             out_data.write(FfiTextRenderer {
-                font_id: *renderer.font().value().as_bytes(),
+                font_id: *renderer.font().id().value().as_bytes(),
                 font_size: renderer.font_size(),
                 color: renderer.color(),
                 sort_layer: renderer.sort_layer().index(),
@@ -120,7 +119,7 @@ pub extern "C" fn acacia_text_renderer_get(entity: FfiEntity, out_data: Out<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_text_renderer_set(entity: FfiEntity, data: In<'_, FfiTextRenderer>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let data = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),

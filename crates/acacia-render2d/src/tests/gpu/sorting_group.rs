@@ -1,10 +1,9 @@
 use super::sprite_mask::{mask_world, pixel_at, solid_sprite};
 use super::*;
-use crate::renderer::SpriteRenderer;
 use crate::sorting_group::SortingGroup;
-use crate::sprite_mask::{SpriteMask, SpriteMaskInteraction};
+use crate::sprite_mask::SpriteMaskInteraction;
 use acacia_app::SortOrder;
-use acacia_core::{Vector2, Vector4};
+use acacia_core::{AssetRef, Vector2, Vector4};
 use acacia_ecs::Parent;
 
 #[test]
@@ -27,12 +26,18 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
 
             // Background (order 4, red) covers full 16x16.
             let bg = world.spawn();
-            world.add_component(bg, SpriteRenderer::new(red).with_sort_order(SortOrder::new(4)));
+            world.add_component(
+                bg,
+                crate::engine::sprite_renderer_from_handle(red).with_sort_order(SortOrder::new(4)),
+            );
             world.add_component(bg, acacia_ecs::Transform2D::identity().to_world());
 
             // Foreground (order 6, yellow) covers right half x in [8..16).
             let fg = world.spawn();
-            world.add_component(fg, SpriteRenderer::new(yellow).with_sort_order(SortOrder::new(6)));
+            world.add_component(
+                fg,
+                crate::engine::sprite_renderer_from_handle(yellow).with_sort_order(SortOrder::new(6)),
+            );
             world.add_component(
                 fg,
                 acacia_ecs::Transform2D::identity()
@@ -52,7 +57,7 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(child_low, Parent(group));
             world.add_component(
                 child_low,
-                SpriteRenderer::new(blue).with_sort_order(SortOrder::new(-50)),
+                crate::engine::sprite_renderer_from_handle(blue).with_sort_order(SortOrder::new(-50)),
             );
             world.add_component(child_low, acacia_ecs::Transform2D::identity().to_world());
 
@@ -60,7 +65,7 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(child_high, Parent(group));
             world.add_component(
                 child_high,
-                SpriteRenderer::new(green).with_sort_order(SortOrder::new(100)),
+                crate::engine::sprite_renderer_from_handle(green).with_sort_order(SortOrder::new(100)),
             );
             world.add_component(
                 child_high,
@@ -135,7 +140,10 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
 
             let sub_child = world.spawn();
             world.add_component(sub_child, Parent(sub));
-            world.add_component(sub_child, SpriteRenderer::new(red).with_sort_order(SortOrder::new(50)));
+            world.add_component(
+                sub_child,
+                crate::engine::sprite_renderer_from_handle(red).with_sort_order(SortOrder::new(50)),
+            );
             world.add_component(
                 sub_child,
                 acacia_ecs::Transform2D::identity()
@@ -147,14 +155,14 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             // Direct child of g0 at order 10 (green, VisibleInsideMask) + SpriteMask inside g0.
             let g0_mask = world.spawn();
             world.add_component(g0_mask, Parent(g0));
-            world.add_component(g0_mask, SpriteMask::new(white));
+            world.add_component(g0_mask, crate::engine::sprite_mask_from_handle(white));
             world.add_component(g0_mask, acacia_ecs::Transform2D::identity().to_world());
 
             let g0_direct = world.spawn();
             world.add_component(g0_direct, Parent(g0));
             world.add_component(
                 g0_direct,
-                SpriteRenderer::new(green)
+                crate::engine::sprite_renderer_from_handle(green)
                     .with_sort_order(SortOrder::new(10))
                     .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
             );
@@ -171,7 +179,7 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(g0_high, Parent(g0));
             world.add_component(
                 g0_high,
-                SpriteRenderer::new(cyan.clone()).with_sort_order(SortOrder::new(500)),
+                crate::engine::sprite_renderer_from_handle(cyan.clone()).with_sort_order(SortOrder::new(500)),
             );
             world.add_component(
                 g0_high,
@@ -183,7 +191,10 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
 
             let g1_low = world.spawn();
             world.add_component(g1_low, Parent(g1));
-            world.add_component(g1_low, SpriteRenderer::new(blue).with_sort_order(SortOrder::new(-500)));
+            world.add_component(
+                g1_low,
+                crate::engine::sprite_renderer_from_handle(blue).with_sort_order(SortOrder::new(-500)),
+            );
             world.add_component(
                 g1_low,
                 acacia_ecs::Transform2D::identity()
@@ -197,7 +208,7 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
             world.add_component(g1_masked, Parent(g1));
             world.add_component(
                 g1_masked,
-                SpriteRenderer::new(cyan)
+                crate::engine::sprite_renderer_from_handle(cyan)
                     .with_sort_order(SortOrder::new(0))
                     .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
             );
@@ -590,7 +601,8 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             let e = world.spawn();
             world.add_component(
                 e,
-                SpriteRenderer::new(outlined_sprite).with_material(Some(handles[0].clone())),
+                crate::engine::sprite_renderer_from_handle(outlined_sprite)
+                    .with_material(Some(AssetRef::new(handles[0].id()))),
             );
             world.add_component(
                 e,
@@ -657,7 +669,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
 
             let mask_sprite = solid_sprite(&gpu, &mut textures, [255, 255, 255, 255], 8);
             let mask = world.spawn();
-            world.add_component(mask, SpriteMask::new(mask_sprite));
+            world.add_component(mask, crate::engine::sprite_mask_from_handle(mask_sprite));
             world.add_component(
                 mask,
                 acacia_ecs::Transform2D::identity()
@@ -668,13 +680,19 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             // Background built-in red (order 4) covers entire 16x16.
             let bg_red = solid_sprite(&gpu, &mut textures, [255, 0, 0, 255], 16);
             let bg = world.spawn();
-            world.add_component(bg, SpriteRenderer::new(bg_red).with_sort_order(SortOrder::new(4)));
+            world.add_component(
+                bg,
+                crate::engine::sprite_renderer_from_handle(bg_red).with_sort_order(SortOrder::new(4)),
+            );
             world.add_component(bg, acacia_ecs::Transform2D::identity().to_world());
 
             // Foreground built-in blue (order 6) covers bottom-right [8..16, 8..16).
             let fg_blue = solid_sprite(&gpu, &mut textures, [0, 0, 255, 255], 8);
             let fg = world.spawn();
-            world.add_component(fg, SpriteRenderer::new(fg_blue).with_sort_order(SortOrder::new(6)));
+            world.add_component(
+                fg,
+                crate::engine::sprite_renderer_from_handle(fg_blue).with_sort_order(SortOrder::new(6)),
+            );
             world.add_component(
                 fg,
                 acacia_ecs::Transform2D::identity()
@@ -692,12 +710,12 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             world.add_component(sliced, Parent(group));
             world.add_component(
                 sliced,
-                SpriteRenderer::new(bordered_sprite.clone())
+                crate::engine::sprite_renderer_from_handle(bordered_sprite.clone())
                     .with_draw_mode(SpriteDrawMode::Sliced)
                     .with_size(Vector2::splat(16.0))
                     .expect("size")
                     .with_sort_order(SortOrder::new(0))
-                    .with_material(Some(handles[1].clone())),
+                    .with_material(Some(AssetRef::new(handles[1].id()))),
             );
             world.add_component(sliced, acacia_ecs::Transform2D::identity().to_world());
 
@@ -706,12 +724,12 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             world.add_component(tiled, Parent(group));
             world.add_component(
                 tiled,
-                SpriteRenderer::new(bordered_sprite)
+                crate::engine::sprite_renderer_from_handle(bordered_sprite)
                     .with_draw_mode(SpriteDrawMode::Tiled)
                     .with_size(Vector2::splat(8.0))
                     .expect("size")
                     .with_sort_order(SortOrder::new(100))
-                    .with_material(Some(handles[0].clone())),
+                    .with_material(Some(AssetRef::new(handles[0].id()))),
             );
             world.add_component(
                 tiled,
@@ -727,11 +745,11 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             world.add_component(poly_entity, Parent(group));
             world.add_component(
                 poly_entity,
-                SpriteRenderer::new(poly_sprite)
+                crate::engine::sprite_renderer_from_handle(poly_sprite)
                     .with_flip(true, false)
                     .with_sort_order(SortOrder::new(200))
                     .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask)
-                    .with_material(Some(handles[0].clone())),
+                    .with_material(Some(AssetRef::new(handles[0].id()))),
             );
             world.add_component(
                 poly_entity,
@@ -805,7 +823,7 @@ fn custom_sprite_material_writes_a_flat_normal_and_its_sort_layer_in_the_lit_pas
     world.insert_resource(acacia_light2d::LightActive2D);
     world.insert_resource(gpu.clone());
     world.insert_resource(ScreenSize::new(16, 16));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ShaderVariantCache::new(Arc::clone(&fixture.library)));
     world.insert_resource(RenderTargetSettings::default());
 
@@ -858,9 +876,9 @@ fn custom_sprite_material_writes_a_flat_normal_and_its_sort_layer_in_the_lit_pas
     let e = world.spawn();
     world.add_component(
         e,
-        SpriteRenderer::new(red)
+        crate::engine::sprite_renderer_from_handle(red)
             .with_sort_layer(acacia_app::SortLayer::new(5))
-            .with_material(Some(handles[0].clone())),
+            .with_material(Some(AssetRef::new(handles[0].id()))),
     );
     world.add_component(e, acacia_ecs::Transform2D::identity().to_world());
 

@@ -20,6 +20,6 @@ pub(super) fn load_project_material(app: &mut App, mut descriptor: Value, instan
 pub(super) fn retarget(app: &mut App, material: MaterialId) {
     app.world
         .for_each_component_mut::<MeshRenderer>(IncludeInactive, |_, mut renderer| {
-            renderer.set_material(material);
+            renderer.set_material(material.into());
         });
 }

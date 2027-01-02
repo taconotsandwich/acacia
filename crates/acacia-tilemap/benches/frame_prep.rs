@@ -92,7 +92,7 @@ fn fixture(side: u32, layers: u32, projection: TilemapProjection) -> Fixture {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(SCREEN);
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
 
     let columns = 8;
     let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(

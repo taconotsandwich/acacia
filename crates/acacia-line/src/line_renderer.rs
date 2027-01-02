@@ -6,10 +6,10 @@ use acacia_ecs::{Active, Component, WorldTransform3D};
 use acacia_node::NodeComponent;
 use glam::{Affine3A, Vec3};
 
-use crate::engine::LineRendererState;
+use crate::engine::{self, LineRendererState};
 use crate::node_descriptors::LinePointList;
 use crate::ribbon::RibbonShape;
-use crate::types::{LineAlignment, TextureMode};
+use crate::types::{LineAlignment, LineRendererError, TextureMode};
 
 /// Line renderer component. Renders a camera-facing ribbon from a list of
 /// user-supplied points. Supports width/color gradients and UV texture mapping.
@@ -83,11 +83,12 @@ impl LineRenderer {
         script_slice(&self.points)
     }
 
-    #[must_use]
-    pub fn with_positions(mut self, positions: Vec<Vector3>) -> Self {
-        self.points = positions.to_glam();
-        self.state.dirty = true;
-        self
+    /// Errors unless every component of every position is finite.
+    pub fn with_positions(mut self, positions: Vec<Vector3>) -> Result<Self, LineRendererError> {
+        let positions = positions.to_glam();
+        engine::check_line_positions(&positions)?;
+        self.store_positions(positions);
+        Ok(self)
     }
 
     pub fn point_count(&self) -> usize {
@@ -98,30 +99,42 @@ impl LineRenderer {
         self.start_width
     }
 
-    pub fn set_start_width(&mut self, width: f32) {
+    /// Errors, and changes nothing, unless the width is finite and not negative.
+    pub fn set_start_width(&mut self, width: f32) -> Result<(), LineRendererError> {
+        let width = engine::check_line_set_start_width(self, width)?;
+        self.store_start_width(width);
+        Ok(())
+    }
+
+    pub(crate) fn store_start_width(&mut self, width: f32) {
         self.start_width = width;
         self.state.dirty = true;
     }
 
-    #[must_use]
-    pub fn with_start_width(mut self, width: f32) -> Self {
-        self.set_start_width(width);
-        self
+    pub fn with_start_width(mut self, width: f32) -> Result<Self, LineRendererError> {
+        self.set_start_width(width)?;
+        Ok(self)
     }
 
     pub fn end_width(&self) -> f32 {
         self.end_width
     }
 
-    pub fn set_end_width(&mut self, width: f32) {
+    /// Errors, and changes nothing, unless the width is finite and not negative.
+    pub fn set_end_width(&mut self, width: f32) -> Result<(), LineRendererError> {
+        let width = engine::check_line_set_end_width(self, width)?;
+        self.store_end_width(width);
+        Ok(())
+    }
+
+    pub(crate) fn store_end_width(&mut self, width: f32) {
         self.end_width = width;
         self.state.dirty = true;
     }
 
-    #[must_use]
-    pub fn with_end_width(mut self, width: f32) -> Self {
-        self.set_end_width(width);
-        self
+    pub fn with_end_width(mut self, width: f32) -> Result<Self, LineRendererError> {
+        self.set_end_width(width)?;
+        Ok(self)
     }
 
     pub fn start_color(&self) -> Color {
@@ -250,25 +263,45 @@ impl LineRenderer {
         self.state.dirty = true;
     }
 
-    /// Set a single point by index. Returns false if out of bounds.
-    pub fn set_position(&mut self, index: usize, position: Vector3) -> bool {
-        if index >= self.points.len() {
-            return false;
-        }
-        self.points[index] = position.to_glam();
+    /// Move the point `index`. Errors, and changes nothing, when the line has
+    /// no such point or the position is not finite.
+    pub fn set_position(&mut self, index: usize, position: Vector3) -> Result<(), LineRendererError> {
+        let (index, position) = engine::check_line_set_position(self, index, position.to_glam())?;
+        self.store_position(index, position);
+        Ok(())
+    }
+
+    pub(crate) fn store_position(&mut self, index: usize, position: Vec3) {
+        self.points[index] = position;
         self.state.dirty = true;
-        true
     }
 
-    /// Get a single point by index. Returns None if out of bounds.
-    pub fn get_position(&self, index: usize) -> Option<Vector3> {
-        self.points.get(index).copied().to_script()
+    /// The position of the point `index`. Errors when the line has no such
+    /// point.
+    pub fn get_position(&self, index: usize) -> Result<Vector3, LineRendererError> {
+        self.points
+            .get(index)
+            .copied()
+            .to_script()
+            .ok_or(LineRendererError::PointOutOfBounds {
+                index,
+                point_count: self.points.len(),
+            })
     }
 
-    /// Replace all points at once.
-    pub fn set_positions(&mut self, positions: &[Vector3]) {
+    /// Replace all points at once. Errors, and changes nothing, unless every
+    /// component of every position is finite.
+    pub fn set_positions(&mut self, positions: &[Vector3]) -> Result<(), LineRendererError> {
+        let positions = glam_slice(positions);
+        engine::check_line_positions(positions)?;
         self.points.clear();
-        self.points.extend_from_slice(glam_slice(positions));
+        self.points.extend_from_slice(positions);
+        self.state.dirty = true;
+        Ok(())
+    }
+
+    pub(crate) fn store_positions(&mut self, positions: Vec<Vec3>) {
+        self.points = positions;
         self.state.dirty = true;
     }
 

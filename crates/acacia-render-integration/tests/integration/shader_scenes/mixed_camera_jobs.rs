@@ -140,7 +140,7 @@ pub(super) fn composed_mixed_app(
     app.add_plugin(acacia_material::PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
     app.add_resource(ScreenSize::new(SIZE, SIZE));
-    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(PixelsPerUnit::new(1.0));
     app.add_plugin(SpritePlugin);
     #[cfg(feature = "acacia-lighting2d")]
     if lit {
@@ -186,7 +186,8 @@ fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
         1.0,
     ));
     let entity = app.world.spawn();
-    app.world.add_component(entity, SpriteRenderer::new(sprite));
+    app.world
+        .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
     app.world.add_component(entity, WorldTransform2D::default());
     entity
 }
@@ -365,7 +366,7 @@ pub(super) fn world_space_app(
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(blue_box, MeshRenderer::default().with_material(material));
+        .add_component(blue_box, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         blue_box,
         acacia_ecs::Transform3D::identity()

@@ -41,11 +41,7 @@ pub(crate) fn qualify(gpu: &GpuDevice) {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![glam::Mat4::from_translation(glam::Vec3::new(2.0, 0.0, 0.0)).to_script()],
-        acacia_core::SkinInfluences::new(
-            vec![1; count],
-            vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; count],
-        )
-        .unwrap(),
+        acacia_core::SkinInfluences::new(vec![1; count], vec![acacia_core::SkinInfluence::new(0, 1.0); count]).unwrap(),
     );
     let mut store = SkinnedMeshGpuStore::new();
     store.install_deformer(SkinnedMeshDeformerGpu::from_library(gpu, &library).unwrap());

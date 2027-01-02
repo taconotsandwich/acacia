@@ -1,7 +1,9 @@
 use acacia_core::Vector3;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use acacia_line::LineRenderer;
+use acacia_line::engine::line_renderer_error_code;
+use acacia_line::{LineRenderer, LineRendererError};
+use acacia_rendering_ffi::acacia_rendering_last_error;
 use acacia_rendering3d_ffi::line_renderer::{
     acacia_line_renderer_get_alignment, acacia_line_renderer_get_corner_vertices,
     acacia_line_renderer_get_end_cap_vertices, acacia_line_renderer_get_end_color, acacia_line_renderer_get_end_width,
@@ -80,6 +82,15 @@ fn set_position_out_of_bounds() {
         acacia_line_renderer_set_point_count(entity, 2);
         let status = acacia_line_renderer_set_position(entity, 5, 1.0, 2.0, 3.0);
         assert_eq!(status, StatusCode::InvalidArgument);
+        let refused = LineRendererError::PointOutOfBounds {
+            index: 5,
+            point_count: 2,
+        };
+        assert_eq!(acacia_rendering_last_error(), line_renderer_error_code(refused));
+
+        let status = acacia_line_renderer_set_position(entity, 1, 1.0, 2.0, 3.0);
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_rendering_last_error(), u8::MAX);
     });
 }
 
@@ -250,7 +261,7 @@ fn deferred_set_position_rejects_negative_index_before_world_lookup() {
     let status = acacia_line_renderer_set_position(FfiEntity(1), -2, 1.0, 2.0, 3.0);
     exit_deferred();
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(peek_last_error(), "index out of bounds");
+    assert_eq!(peek_last_error(), "the point index is negative");
 }
 
 #[test]

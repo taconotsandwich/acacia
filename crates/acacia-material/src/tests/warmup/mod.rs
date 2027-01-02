@@ -30,7 +30,7 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     }
 
     let plain_entity = world.spawn();
-    let plain_renderer = MeshRenderer::default().with_material(mat_static_mesh);
+    let plain_renderer = MeshRenderer::default().with_material(mat_static_mesh.into());
     world.add_component(plain_entity, plain_renderer);
     let plain_handle = acacia_loader::Handle::new(AssetId::new());
     world.add_component(
@@ -39,7 +39,7 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     );
 
     let lod_entity = world.spawn();
-    let lod_renderer = MeshRenderer::default().with_material(mat_lod_handle);
+    let lod_renderer = MeshRenderer::default().with_material(mat_lod_handle.into());
     world.add_component(lod_entity, lod_renderer);
     world.add_component(
         lod_entity,
@@ -50,7 +50,7 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     );
 
     let asset_entity = world.spawn();
-    let asset_renderer = MeshRenderer::default().with_material(mat_mesh_asset);
+    let asset_renderer = MeshRenderer::default().with_material(mat_mesh_asset.into());
     world.add_component(asset_entity, asset_renderer);
     let mut lod_mesh = acacia_mesh::cube_mesh();
     acacia_mesh::engine::lods_mut(&mut lod_mesh).push(acacia_mesh::LodLevel {
@@ -67,7 +67,7 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     );
 
     let bb_entity = world.spawn();
-    let bb_renderer = BillboardRenderer::default().with_material(mat_billboard);
+    let bb_renderer = BillboardRenderer::default().with_material(mat_billboard.into());
     world.add_component(bb_entity, bb_renderer);
 
     let mut batches = StaticInstanceBatches::new();

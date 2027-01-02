@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Vector2;
+use acacia_core::{AssetRef, Vector2};
 use acacia_ecs::World;
 
 #[test]
@@ -13,7 +13,7 @@ fn descriptor_round_trips() {
     let sprite_id = AssetId::new();
     let material_id = AssetId::new();
     let e = world.spawn();
-    let r = SpriteRenderer::new(Handle::<Sprite>::new(sprite_id))
+    let r = crate::engine::sprite_renderer_from_handle(Handle::<Sprite>::new(sprite_id))
         .with_color(acacia_core::Color::new(0.25, 0.5, 0.75, 0.8))
         .with_flip(true, false)
         .with_sort_layer(SortLayer::new(2))
@@ -22,9 +22,9 @@ fn descriptor_round_trips() {
         .with_draw_mode(SpriteDrawMode::Tiled)
         .with_size(Vector2::new(3.5, 2.25))
         .expect("valid size")
-        .with_filter_mode(SpriteFilterMode::Linear)
+        .with_filter_mode(Some(FilterMode::Linear))
         .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask)
-        .with_material(Some(Handle::<MaterialInstance>::new(material_id)));
+        .with_material(Some(AssetRef::new(material_id)));
     world.add_component(e, r);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -45,9 +45,9 @@ fn descriptor_round_trips() {
     assert!((r2.pivot.y - 0.9).abs() < 1e-5);
     assert_eq!(r2.draw_mode(), SpriteDrawMode::Tiled);
     assert_eq!(r2.size(), Vector2::new(3.5, 2.25));
-    assert_eq!(r2.filter_mode(), SpriteFilterMode::Linear);
+    assert_eq!(r2.filter_mode(), Some(FilterMode::Linear));
     assert_eq!(r2.mask_interaction(), SpriteMaskInteraction::VisibleInsideMask);
-    assert_eq!(r2.material().map(Handle::id), Some(material_id));
+    assert_eq!(r2.material().map(|material| material.id()), Some(material_id));
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn missing_new_keys_default_and_invalid_values_error() {
     let r = world.get_component::<SpriteRenderer>(e).unwrap();
     assert_eq!(r.draw_mode(), SpriteDrawMode::Simple);
     assert_eq!(r.size(), Vector2::ONE);
-    assert_eq!(r.filter_mode(), SpriteFilterMode::Atlas);
+    assert_eq!(r.filter_mode(), None);
     assert_eq!(r.mask_interaction(), SpriteMaskInteraction::None);
     assert!(r.material().is_none());
     drop(r);

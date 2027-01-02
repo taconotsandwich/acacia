@@ -96,7 +96,7 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
             label,
             acacia_render::TextRenderer::default()
                 .with_text(text)
-                .with_font_size(font_size),
+                .with_font_size(font_size).unwrap(),
         );
     }
     acacia_render::world_text_prepare_system(&mut world);

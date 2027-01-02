@@ -659,7 +659,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
         vec![Mat4::from_translation(Vec3::new(20.0, 0.0, 0.0)).to_script()],
-        acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }])
+        acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence::new(0, 1.0)])
             .expect("one influence"),
     );
     world.insert(skinned_entity, skin);

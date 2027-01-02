@@ -643,7 +643,9 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
             gpu.limits(),
         )
         .expect("a texture with area is created");
-    assert!(registry.set_pixels(texture, acacia_image::engine::texture_data(&image)));
+    registry
+        .set_pixels(texture, acacia_image::engine::texture_data(&image))
+        .unwrap();
     registry
         .ensure_gpu_texture(texture, &gpu, &mut textures)
         .expect("the texture uploads");

@@ -1,5 +1,5 @@
 use crate::overlays::PendingDecal;
-use acacia_core::AssetId;
+use acacia_core::AssetRef;
 use acacia_ffi_abi::{In, Out, required};
 use acacia_render3d::{Decal, DecalChannels};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -19,7 +19,7 @@ pub struct FfiDecal {
 impl From<Decal> for FfiDecal {
     fn from(decal: Decal) -> Self {
         FfiDecal {
-            material: *decal.material().value().as_bytes(),
+            material: *decal.material().id().value().as_bytes(),
             priority: decal.priority(),
             layer_mask: decal.layer_mask().value(),
             channels: decal.channels().bits(),
@@ -30,7 +30,7 @@ impl From<Decal> for FfiDecal {
 impl From<FfiDecal> for Decal {
     fn from(ffi: FfiDecal) -> Self {
         Decal::default()
-            .with_material(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material)))
+            .with_material(AssetRef::from_uuid(uuid::Uuid::from_bytes(ffi.material)))
             .with_priority(ffi.priority)
             .with_layer_mask(ffi.layer_mask.into())
             .with_channels(DecalChannels::from_bits(ffi.channels))

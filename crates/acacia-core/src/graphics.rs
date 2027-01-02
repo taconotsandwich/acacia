@@ -163,6 +163,7 @@ pub enum GizmoPivotMode {
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum FilterMode {
     #[default]
     Nearest = 0,
@@ -194,6 +195,7 @@ impl FilterMode {
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum TextureWrapMode {
     #[default]
     Repeat = 0,
@@ -293,9 +295,8 @@ pub enum MaterialPipelineKind {
 /// Controls how a 3D mesh or tilemap participates in shadow-map and scene passes.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ShadowCastingMode {
-    /// Draws in scene passes only and casts no shadows.
-    Off = 0,
     /// Draws in scene passes and casts shadows with front-face culling on
     /// single-sided materials, so back faces write shadow depth. A
     /// single-sided surface with a single-sided material whose front faces
@@ -304,7 +305,9 @@ pub enum ShadowCastingMode {
     /// double-sided material disables shadow culling and casts from both
     /// sides, as [`ShadowCastingMode::TwoSided`] does.
     #[default]
-    On = 1,
+    On = 0,
+    /// Draws in scene passes only and casts no shadows.
+    Off = 1,
     /// Draws in scene passes and casts shadows with face culling disabled so
     /// both front and back faces write shadow depth. Single-sided geometry
     /// casts shadows regardless of which side faces the light.
@@ -318,7 +321,7 @@ pub enum ShadowCastingMode {
 
 impl ShadowCastingMode {
     /// All modes in wire-discriminant order.
-    pub const ALL: [Self; 4] = [Self::Off, Self::On, Self::TwoSided, Self::ShadowsOnly];
+    pub const ALL: &'static [Self] = &[Self::On, Self::Off, Self::TwoSided, Self::ShadowsOnly];
 
     /// Authored string name matching the descriptor enum variant.
     #[must_use]
@@ -345,8 +348,8 @@ impl ShadowCastingMode {
 
     pub(crate) const fn from_u8(value: u8) -> Option<Self> {
         match value {
-            0 => Some(Self::Off),
-            1 => Some(Self::On),
+            0 => Some(Self::On),
+            1 => Some(Self::Off),
             2 => Some(Self::TwoSided),
             3 => Some(Self::ShadowsOnly),
             _ => None,

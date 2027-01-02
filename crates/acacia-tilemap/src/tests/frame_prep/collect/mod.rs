@@ -48,7 +48,7 @@ fn frame_prep_skips_a_disabled_tilemap_or_inactive_entity() {
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
     world.add_component(camera, WorldTransform2D::default());
@@ -73,7 +73,7 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
     world.add_component(camera, WorldTransform2D::default());
@@ -114,7 +114,7 @@ fn every_layout_setting_redraws_the_cached_tilemap() {
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
     world.add_component(camera, WorldTransform2D::default());
@@ -206,7 +206,7 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     world.insert_resource(server);
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
@@ -231,7 +231,7 @@ fn a_sorting_group_lights_its_tilemap_on_the_group_layer() {
     world.register_component::<SortingGroup>("SortingGroup");
     world.register_component::<Parent>("Parent");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
     world.add_component(camera, WorldTransform2D::default());

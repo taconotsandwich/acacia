@@ -126,9 +126,9 @@ pub fn renderer_material(
     decal: Option<&Decal>,
 ) -> Result<MaterialId, MaterialOverrideError> {
     match (mesh, billboard, decal) {
-        (Some(mesh), None, None) => Ok(mesh.material()),
-        (None, Some(billboard), None) => Ok(billboard.material()),
-        (None, None, Some(decal)) => Ok(MaterialId(decal.material())),
+        (Some(mesh), None, None) => Ok(mesh.material),
+        (None, Some(billboard), None) => Ok(billboard.material),
+        (None, None, Some(decal)) => Ok(MaterialId(decal.material)),
         (None, None, None) => Err(MaterialOverrideError::MissingRenderer),
         _ => Err(MaterialOverrideError::SeveralRenderers),
     }

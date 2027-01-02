@@ -109,7 +109,7 @@ pub fn exercise(
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(cube, MeshRenderer::default().with_material(material));
+        .add_component(cube, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         cube,
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 4.0), glam::Quat::IDENTITY, Vec3::splat(2.0)),

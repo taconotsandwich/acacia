@@ -21,24 +21,6 @@ thread_local! {
     static REFUSED: Cell<Option<BlendShapeError>> = const { Cell::new(None) };
 }
 
-/// The byte a `BlendShapeError` crosses the C ABI as: the value of the C#
-/// `BlendShapeError` member of the same name.
-fn error_byte(error: BlendShapeError) -> u8 {
-    match error {
-        BlendShapeError::DeadNode => 0,
-        BlendShapeError::MissingRenderer => 1,
-        BlendShapeError::MissingTargets => 2,
-        BlendShapeError::UnassignedTargets => 3,
-        BlendShapeError::UncatalogedTargets => 4,
-        BlendShapeError::TargetsLoading => 5,
-        BlendShapeError::TargetsUnreadable => 6,
-        BlendShapeError::TargetsWithoutData => 7,
-        BlendShapeError::UnknownShape => 8,
-        BlendShapeError::IndexOutOfRange => 9,
-        BlendShapeError::WeightOutOfRange => 10,
-    }
-}
-
 /// The status a refused blend-shape call answers with.
 fn status_of(error: BlendShapeError) -> StatusCode {
     match error {
@@ -49,9 +31,7 @@ fn status_of(error: BlendShapeError) -> StatusCode {
         | BlendShapeError::UncatalogedTargets => StatusCode::ComponentNotFound,
         BlendShapeError::TargetsLoading => StatusCode::NotReady,
         BlendShapeError::TargetsUnreadable | BlendShapeError::TargetsWithoutData => StatusCode::InternalError,
-        BlendShapeError::UnknownShape | BlendShapeError::IndexOutOfRange | BlendShapeError::WeightOutOfRange => {
-            StatusCode::InvalidArgument
-        }
+        _ => StatusCode::InvalidArgument,
     }
 }
 
@@ -549,7 +529,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
 pub extern "C" fn acacia_skinned_mesh_renderer_blend_shape_last_error() -> u8 {
     acacia_ffi_abi::guard_or(
         || NO_BLEND_SHAPE_ERROR,
-        || REFUSED.get().map_or(NO_BLEND_SHAPE_ERROR, error_byte),
+        || REFUSED.get().map_or(NO_BLEND_SHAPE_ERROR, blend_shapes::error_byte),
     )
 }
 

@@ -34,10 +34,7 @@ public sealed class RuntimeRenderTexture : IDisposable
                 (byte)format,
                 (nint)(&handle)
             );
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("failed to create RuntimeRenderTexture", status)
-                );
+            RuntimeRenderTextureException.ThrowIfFailed(status, "failed to create RuntimeRenderTexture");
         }
         _handle = handle;
         _ownsHandle = true;
@@ -62,8 +59,8 @@ public sealed class RuntimeRenderTexture : IDisposable
     }
 
     /// <summary>
-    /// The native handle, kept after <see cref="Release"/> so a
-    /// <see cref="TextureRef"/> made from a released texture names a stale entry
+    /// The native handle, kept after <see cref="Dispose"/> so a
+    /// <see cref="TextureRef"/> made from a disposed texture names a stale entry
     /// rather than nothing.
     /// </summary>
     internal ulong LastHandle => _handle;
@@ -145,16 +142,16 @@ public sealed class RuntimeRenderTexture : IDisposable
         }
     }
 
-    /// <summary>Release GPU resources. Can be called explicitly or via Dispose.</summary>
-    public void Release()
+    private void Free()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0 && _ownsHandle)
             NativeMethods.acacia_runtime_render_texture_destroy(_handle);
     }
 
+    /// <summary>Free the GPU texture.</summary>
     public void Dispose()
     {
-        Release();
+        Free();
         GC.SuppressFinalize(this);
     }
 
@@ -162,7 +159,7 @@ public sealed class RuntimeRenderTexture : IDisposable
     {
         try
         {
-            Release();
+            Free();
         }
         catch { }
     }
@@ -173,9 +170,6 @@ public sealed class RuntimeRenderTexture : IDisposable
             throw new ObjectDisposedException(nameof(RuntimeRenderTexture));
     }
 
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
-    }
+    private static void ThrowIfFailed(StatusCode status, string message) =>
+        RuntimeRenderTextureException.ThrowIfFailed(status, message);
 }

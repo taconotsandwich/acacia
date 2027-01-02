@@ -29,7 +29,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
                 .with_emissive_strength(64.0),
         );
         let emitter = scene.spawn(
-            MeshRenderer::default().with_material(material),
+            MeshRenderer::default().with_material(material.into()),
             acacia_ecs::engine::world_transform_3d(Vec3::Z * 6.0, glam::Quat::IDENTITY, Vec3::new(2.0, 2.0, 0.125)),
         );
         scene.world_mut().add_component(
@@ -94,7 +94,7 @@ fn emitter(scene: &mut LitScene, position: Vec3, rotation: Quat, scale: Vec3, co
     let material = MaterialId(AssetId::new());
     repaint(scene, material, color);
     let entity = scene.spawn(
-        MeshRenderer::default().with_material(material),
+        MeshRenderer::default().with_material(material.into()),
         acacia_ecs::engine::world_transform_3d(position, rotation, scale),
     );
     scene.world_mut().add_component(

@@ -751,10 +751,10 @@ fn changing_influence_layout_refuses_with_clear_error_when_clip_has_deform_timel
     let influences = SkinInfluences::new(
         vec![1, 1, 1, 1],
         vec![
-            SkinInfluence { joint: 1, weight: 1.0 },
-            SkinInfluence { joint: 1, weight: 1.0 },
-            SkinInfluence { joint: 1, weight: 1.0 },
-            SkinInfluence { joint: 1, weight: 1.0 },
+            SkinInfluence::new(1, 1.0),
+            SkinInfluence::new(1, 1.0),
+            SkinInfluence::new(1, 1.0),
+            SkinInfluence::new(1, 1.0),
         ],
     )
     .unwrap();

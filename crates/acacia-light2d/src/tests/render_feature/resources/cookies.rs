@@ -43,7 +43,7 @@ fn runtime_cookie(
             pixels.extend_from_slice(&texel(x, y));
         }
     }
-    assert!(registry.set_pixels(handle, &pixels));
+    registry.set_pixels(handle, &pixels).unwrap();
     (
         handle,
         texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value())),
@@ -105,11 +105,10 @@ fn ready_cookies_take_one_atlas_slot_per_texture_and_copy_again_only_when_change
         "an unchanged cookie is not copied again"
     );
 
-    assert!(
-        world
-            .resource_mut::<RuntimeTextureRegistry>()
-            .set_pixel(shared_handle, 0, 0, 0.0, 0.0, 0.0, 1.0)
-    );
+    world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .set_pixel(shared_handle, 0, 0, acacia_core::Vector4::new(0.0, 0.0, 0.0, 1.0))
+        .unwrap();
     prepare_light_cookies_2d(&mut world);
     let cookies = world.resource::<LightCookies2D>();
     assert_eq!(

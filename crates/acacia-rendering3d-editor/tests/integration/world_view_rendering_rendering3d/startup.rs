@@ -5,8 +5,8 @@ use acacia_editor_test_support::projects::write_render_project;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use std::path::Path;
 
-const FORWARD: i64 = 0;
-const DEFERRED: i64 = 2;
+const FORWARD: i64 = 1;
+const DEFERRED: i64 = 0;
 
 fn open_render_project_into(
     project: &Path,

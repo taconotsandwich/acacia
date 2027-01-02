@@ -116,7 +116,7 @@ pub(super) fn check(gpu: GpuDevice) {
         app.world.add_component(
             entity,
             MeshRenderer::default()
-                .with_material(material)
+                .with_material(material.into())
                 .with_shadow_casting_mode(acacia_core::ShadowCastingMode::On),
         );
         app.world.add_component(

@@ -65,7 +65,8 @@ fn build_spot_app(gpu: &GpuDevice, caster_shape: Vec<Vec2>) -> (App, GpuTextureI
         1.0,
     ));
     let bg = app.world.spawn();
-    app.world.add_component(bg, SpriteRenderer::new(bg_sprite));
+    app.world
+        .add_component(bg, acacia_render2d::engine::sprite_renderer_from_handle(bg_sprite));
     app.world.add_component(bg, WorldTransform2D::default());
 
     if !caster_shape.is_empty() {

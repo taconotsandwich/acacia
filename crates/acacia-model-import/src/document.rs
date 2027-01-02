@@ -125,7 +125,8 @@ pub struct ModelMesh {
     pub normals: Vec<[f32; 3]>,
     /// UV channels. The first is the primary UV set; all are preserved.
     pub uv_sets: Vec<Vec<[f32; 2]>>,
-    pub colors: Vec<acacia_core::Color>,
+    /// Linear factors.
+    pub colors: Vec<[f32; 4]>,
     /// Optional precomputed tangents. When empty the emitter generates them.
     pub tangents: Vec<[f32; 4]>,
     pub indices: Vec<u32>,

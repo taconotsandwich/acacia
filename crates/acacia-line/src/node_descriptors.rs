@@ -11,12 +11,12 @@ use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, 
 use glam::Vec3;
 
 use crate::engine::{
-    LineWriteError, check_line_set_end_width, check_line_set_positions, check_line_set_start_width,
-    check_trail_set_end_width, check_trail_set_min_vertex_distance, check_trail_set_start_width, check_trail_set_time,
+    check_line_set_end_width, check_line_set_positions, check_line_set_start_width, check_trail_set_end_width,
+    check_trail_set_min_vertex_distance, check_trail_set_start_width, check_trail_set_time,
 };
 use crate::line_renderer::LineRenderer;
 use crate::trail_renderer::TrailRenderer;
-use crate::types::{LineAlignment, TextureMode};
+use crate::types::{LineAlignment, LineRendererError, TextureMode};
 
 /// A line's points: one list of positions, empty when absent.
 pub(crate) struct LinePointList;
@@ -133,18 +133,22 @@ impl DescriptorField for TextureMode {
     }
 }
 
-fn check_line(line: &LineRenderer) -> Result<(), LineWriteError> {
-    check_line_set_positions(line, line.points.clone())?;
-    check_line_set_start_width(line, line.start_width)?;
-    check_line_set_end_width(line, line.end_width)?;
+/// The field a check refused, and why.
+type Refusal = (&'static str, LineRendererError);
+
+fn check_line(line: &LineRenderer) -> Result<(), Refusal> {
+    check_line_set_positions(line, line.points.clone()).map_err(|error| ("Points", error))?;
+    check_line_set_start_width(line, line.start_width).map_err(|error| ("StartWidth", error))?;
+    check_line_set_end_width(line, line.end_width).map_err(|error| ("EndWidth", error))?;
     Ok(())
 }
 
-fn check_trail(trail: &TrailRenderer) -> Result<(), LineWriteError> {
-    check_trail_set_time(trail, trail.time)?;
-    check_trail_set_min_vertex_distance(trail, trail.min_vertex_distance)?;
-    check_trail_set_start_width(trail, trail.start_width)?;
-    check_trail_set_end_width(trail, trail.end_width)?;
+fn check_trail(trail: &TrailRenderer) -> Result<(), Refusal> {
+    check_trail_set_time(trail, trail.time).map_err(|error| ("Time", error))?;
+    check_trail_set_min_vertex_distance(trail, trail.min_vertex_distance)
+        .map_err(|error| ("MinVertexDistance", error))?;
+    check_trail_set_start_width(trail, trail.start_width).map_err(|error| ("StartWidth", error))?;
+    check_trail_set_end_width(trail, trail.end_width).map_err(|error| ("EndWidth", error))?;
     Ok(())
 }
 
@@ -163,13 +167,13 @@ pub fn register_trail_renderer_descriptor(registry: &mut NodeComponentRegistry) 
 fn register_checked<T: acacia_node::NodeComponent + acacia_ecs::Component>(
     registry: &mut NodeComponentRegistry,
     mut registration: acacia_node::NodeComponentDescriptor,
-    check: fn(&T) -> Result<(), LineWriteError>,
+    check: fn(&T) -> Result<(), Refusal>,
 ) {
     registration.deserialize_fn = Arc::new(move |world, entity, value| {
         let component = T::decode_component(value)?;
-        check(&component).map_err(|error| NodeError::ComponentDeserialize {
+        check(&component).map_err(|(field, error)| NodeError::ComponentDeserialize {
             component: T::COMPONENT_NAME.to_string(),
-            message: error.to_string(),
+            message: format!("{field}: {error}"),
         })?;
         world.add_component(entity, component);
         Ok(())

@@ -17,7 +17,7 @@
 //!      identical world state.
 //!   3. The order matches spawn (registration) order.
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_render3d::{Decal, DecalChannels};
 use glam::{Quat, Vec3};
@@ -31,7 +31,7 @@ fn spawn_decal_at(world: &mut World, position: Vec3, priority: i32, channels: De
     world.add_component(
         entity,
         Decal::default()
-            .with_material(AssetId::new())
+            .with_material(AssetRef::new(AssetId::new()))
             .with_priority(priority)
             .with_layer_mask(acacia_app::RenderLayerMask::ALL)
             .with_channels(channels),

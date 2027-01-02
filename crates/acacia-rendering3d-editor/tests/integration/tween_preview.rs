@@ -49,7 +49,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     let camera = Camera3D::default();
     let original = camera.projection_type();
     world.add_component(node, camera);
-    world.insert(node, MeshRenderer::default().with_material(material));
+    world.insert(node, MeshRenderer::default().with_material(material.into()));
     let bindings = resolve_bindings(
         &world,
         &[

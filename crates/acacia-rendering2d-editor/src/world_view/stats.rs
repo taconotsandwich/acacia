@@ -130,7 +130,7 @@ impl WorldViewExtension for SpriteStats {
             stats.sprite_renderers += 1;
             tally_world_view_asset_handle::<Sprite>(
                 server.as_deref(),
-                renderer.sprite(),
+                acacia_render2d::engine::sprite_renderer_handle(renderer),
                 &mut stats.sprite_catalog_hits,
                 &mut stats.sprite_loaded,
             );

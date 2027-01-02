@@ -322,7 +322,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             vec![StaticInstanceBatch {
                 mesh: static_mesh,
                 runtime_mesh: None,
-                material: renderer.material(),
+                material: renderer.material().into(),
                 range: InstanceRange { first: 1, count: 2 },
                 bounds: Aabb3D::new(Vector3::new(-1.35, -2.0, -1.0), Vector3::new(1.35, 2.0, 0.0)),
                 shadow_casting_mode: acacia_core::ShadowCastingMode::Off,

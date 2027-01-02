@@ -10,6 +10,7 @@ pub use script_world::BlendShapes;
 
 /// Why a blend-shape call on a node is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum BlendShapeError {
     /// The node is dead.
     #[error("entity is not alive")]

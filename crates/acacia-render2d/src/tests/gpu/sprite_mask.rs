@@ -3,7 +3,7 @@ use crate::pipeline::{
     SpriteTargetSpace, compile_sprite_shader, create_sprite_fill_pipeline_with_depth_stencil,
     sprite_stencil_depth_state,
 };
-use crate::renderer::{SpriteDrawMode, SpriteRenderer};
+use crate::renderer::SpriteDrawMode;
 use crate::sorting_group::SortingGroup;
 use crate::sprite_asset::SpriteMesh;
 use crate::sprite_mask::{SpriteMask, SpriteMaskInteraction};
@@ -61,7 +61,8 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             let inside = world.spawn();
             world.add_component(
                 inside,
-                SpriteRenderer::new(green).with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
+                crate::engine::sprite_renderer_from_handle(green)
+                    .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
             );
             world.add_component(
                 inside,
@@ -73,7 +74,8 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             let outside = world.spawn();
             world.add_component(
                 outside,
-                SpriteRenderer::new(blue).with_mask_interaction(SpriteMaskInteraction::VisibleOutsideMask),
+                crate::engine::sprite_renderer_from_handle(blue)
+                    .with_mask_interaction(SpriteMaskInteraction::VisibleOutsideMask),
             );
             world.add_component(
                 outside,
@@ -83,7 +85,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             );
 
             let unmasked = world.spawn();
-            world.add_component(unmasked, SpriteRenderer::new(red));
+            world.add_component(unmasked, crate::engine::sprite_renderer_from_handle(red));
             world.add_component(
                 unmasked,
                 acacia_ecs::Transform2D::identity()
@@ -119,7 +121,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             let blue = solid_sprite(&gpu, &mut textures, [0, 0, 255, 255], 16);
 
             let mask = world.spawn();
-            world.add_component(mask, SpriteMask::new(mask_sprite));
+            world.add_component(mask, crate::engine::sprite_mask_from_handle(mask_sprite));
             world.add_component(
                 mask,
                 acacia_ecs::Transform2D::identity()
@@ -131,7 +133,8 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             let inside = world.spawn();
             world.add_component(
                 inside,
-                SpriteRenderer::new(green).with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
+                crate::engine::sprite_renderer_from_handle(green)
+                    .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
             );
             world.add_component(
                 inside,
@@ -145,7 +148,8 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             let outside = world.spawn();
             world.add_component(
                 outside,
-                SpriteRenderer::new(blue).with_mask_interaction(SpriteMaskInteraction::VisibleOutsideMask),
+                crate::engine::sprite_renderer_from_handle(blue)
+                    .with_mask_interaction(SpriteMaskInteraction::VisibleOutsideMask),
             );
             world.add_component(
                 outside,
@@ -214,7 +218,7 @@ fn sprite_mask_alpha_cutoff_filters_semitransparent_texels() {
         let mask = world.spawn();
         world.add_component(
             mask,
-            SpriteMask::new(mask_sprite)
+            crate::engine::sprite_mask_from_handle(mask_sprite)
                 .with_alpha_cutoff(cutoff)
                 .expect("valid cutoff"),
         );
@@ -223,7 +227,8 @@ fn sprite_mask_alpha_cutoff_filters_semitransparent_texels() {
         let target = world.spawn();
         world.add_component(
             target,
-            SpriteRenderer::new(green).with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
+            crate::engine::sprite_renderer_from_handle(green)
+                .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
         );
         world.add_component(target, acacia_ecs::Transform2D::identity().to_world());
 
@@ -270,7 +275,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
         let mask = world.spawn();
         world.add_component(
             mask,
-            SpriteMask::new(white)
+            crate::engine::sprite_mask_from_handle(white)
                 .with_is_custom_range_active(true)
                 .with_back_sort_layer(SortLayer::new(0))
                 .with_back_sort_order(SortOrder::new(1))
@@ -283,7 +288,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
             let e = world.spawn();
             world.add_component(
                 e,
-                SpriteRenderer::new(sprite)
+                crate::engine::sprite_renderer_from_handle(sprite)
                     .with_sort_order(SortOrder::new(order))
                     .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
             );
@@ -317,7 +322,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
         let mask_a = world.spawn();
         world.add_component(
             mask_a,
-            SpriteMask::new(mask_tex.clone())
+            crate::engine::sprite_mask_from_handle(mask_tex.clone())
                 .with_is_custom_range_active(true)
                 .with_back_sort_order(SortOrder::new(1))
                 .with_front_sort_order(SortOrder::new(2)),
@@ -332,7 +337,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
         let mask_b = world.spawn();
         world.add_component(
             mask_b,
-            SpriteMask::new(mask_tex)
+            crate::engine::sprite_mask_from_handle(mask_tex)
                 .with_is_custom_range_active(true)
                 .with_back_sort_order(SortOrder::new(1))
                 .with_front_sort_order(SortOrder::new(4)),
@@ -347,7 +352,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
         let sprite = world.spawn();
         world.add_component(
             sprite,
-            SpriteRenderer::new(green)
+            crate::engine::sprite_renderer_from_handle(green)
                 .with_sort_order(SortOrder::new(3))
                 .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
         );
@@ -447,13 +452,14 @@ fn sprite_mask_with_lighting_2d_mrt() {
     let green = loaded(AssetId::new(), green_inner);
 
     let mask = world.spawn();
-    world.add_component(mask, SpriteMask::new(mask_sprite));
+    world.add_component(mask, crate::engine::sprite_mask_from_handle(mask_sprite));
     world.add_component(mask, acacia_ecs::Transform2D::identity().to_world());
 
     let lit_masked = world.spawn();
     world.add_component(
         lit_masked,
-        SpriteRenderer::new(green).with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
+        crate::engine::sprite_renderer_from_handle(green)
+            .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
     );
     world.add_component(lit_masked, acacia_ecs::Transform2D::identity().to_world());
 
@@ -463,7 +469,7 @@ fn sprite_mask_with_lighting_2d_mrt() {
 
     world.insert_resource(gpu.clone());
     world.insert_resource(ScreenSize::new(16, 16));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
     world.insert_resource(RenderTargetSettings::default());
     let resources = SpriteRenderResources::new(&gpu, &shaders, TextureFormat::Rgba8UnormSrgb, &mut textures)
@@ -736,14 +742,14 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         let poly_blue = loaded(AssetId::new(), poly_blue_inner);
 
         let mask = world.spawn();
-        world.add_component(mask, SpriteMask::new(poly_mask));
+        world.add_component(mask, crate::engine::sprite_mask_from_handle(poly_mask));
         world.add_component(mask, acacia_ecs::Transform2D::identity().to_world());
 
         // Sliced sprite (order 0) covers full 16x16.
         let sliced = world.spawn();
         world.add_component(
             sliced,
-            SpriteRenderer::new(bordered_sprite.clone())
+            crate::engine::sprite_renderer_from_handle(bordered_sprite.clone())
                 .with_draw_mode(SpriteDrawMode::Sliced)
                 .with_size(Vector2::splat(16.0))
                 .expect("size")
@@ -756,7 +762,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         let tiled = world.spawn();
         world.add_component(
             tiled,
-            SpriteRenderer::new(bordered_sprite)
+            crate::engine::sprite_renderer_from_handle(bordered_sprite)
                 .with_draw_mode(SpriteDrawMode::Tiled)
                 .with_size(Vector2::splat(8.0))
                 .expect("size")
@@ -775,7 +781,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         let poly = world.spawn();
         world.add_component(
             poly,
-            SpriteRenderer::new(poly_blue)
+            crate::engine::sprite_renderer_from_handle(poly_blue)
                 .with_sort_order(SortOrder::new(2))
                 .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
         );
@@ -820,7 +826,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         let mut world = mask_world();
         let mask_sprite = solid_sprite(&gpu, &mut textures, [255, 255, 255, 255], 8);
         let mask = world.spawn();
-        world.add_component(mask, SpriteMask::new(mask_sprite));
+        world.add_component(mask, crate::engine::sprite_mask_from_handle(mask_sprite));
         world.add_component(mask, acacia_ecs::Transform2D::identity().to_world());
 
         let mut registry = RenderDrawRegistry2D::default();

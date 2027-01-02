@@ -176,7 +176,8 @@ fn a_camera3d_world_sprites_honour_2d_light_target_sort_layers() {
             let e = app.world.spawn();
             app.world.add_component(
                 e,
-                SpriteRenderer::new(sprite.clone()).with_sort_layer(SortLayer::new(layer)),
+                acacia_render2d::engine::sprite_renderer_from_handle(sprite.clone())
+                    .with_sort_layer(SortLayer::new(layer)),
             );
             app.world.add_component(
                 e,
@@ -325,7 +326,8 @@ fn render_deferred_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync
         1.0,
     ));
     let bg = app.world.spawn();
-    app.world.add_component(bg, SpriteRenderer::new(sprite));
+    app.world
+        .add_component(bg, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
     app.world.add_component(bg, WorldTransform2D::default());
 
     let caster = app.world.spawn();
@@ -410,7 +412,8 @@ fn render_forward_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync 
         1.0,
     ));
     let bg = app.world.spawn();
-    app.world.add_component(bg, SpriteRenderer::new(sprite));
+    app.world
+        .add_component(bg, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
     app.world.add_component(bg, WorldTransform2D::default());
 
     let caster = app.world.spawn();

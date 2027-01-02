@@ -8,18 +8,18 @@ use crate::RenderLayerSettings;
 
 /// Bitmask selecting which of the 32 render layers a camera sees, or which
 /// layers a renderer, decal or gizmo is on. The project's
-/// [`RenderLayerSettings`] name the layers.
+/// [`RenderLayerSettings`] name the layers. The default is no layer.
 #[repr(transparent)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct RenderLayerMask(pub u32);
+pub struct RenderLayerMask(u32);
 
 impl RenderLayerMask {
     /// Empty mask (matches no layers).
     pub const NONE: Self = Self(0);
     /// Full mask (matches all 32 layers).
     pub const ALL: Self = Self(u32::MAX);
-    /// Default layer mask (bit 0).
+    /// The mask of layer 0, where a renderer starts.
     pub const DEFAULT: Self = Self(1);
 
     /// Constructs a mask from raw layer bits.
@@ -75,12 +75,6 @@ impl RenderLayerMask {
 
 fn layer_names(settings: &RenderLayerSettings) -> NamedLayers {
     NamedLayers::from_csv(settings.layer_names())
-}
-
-impl Default for RenderLayerMask {
-    fn default() -> Self {
-        Self::DEFAULT
-    }
 }
 
 impl From<u32> for RenderLayerMask {

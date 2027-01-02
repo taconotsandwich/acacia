@@ -137,7 +137,7 @@ impl TilemapRenderResources {
     pub fn sampler(&self, filter_mode: FilterMode) -> &acacia_gpu::api::Sampler {
         match filter_mode {
             FilterMode::Nearest => &self.sampler_nearest,
-            FilterMode::Linear => &self.sampler_linear,
+            _ => &self.sampler_linear,
         }
     }
 

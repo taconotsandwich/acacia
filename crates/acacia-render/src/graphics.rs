@@ -11,7 +11,7 @@ use crate::target_settings::RenderTargetSettings;
 
 /// How many samples multisample anti-aliasing takes of each pixel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[repr(u32)]
+#[non_exhaustive]
 pub enum MsaaSampleCount {
     One = 1,
     Two = 2,

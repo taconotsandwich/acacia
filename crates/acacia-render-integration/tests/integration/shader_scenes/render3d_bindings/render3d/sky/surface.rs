@@ -239,7 +239,7 @@ impl SurfaceRenderer {
             acacia_render3d::engine::mesh_filter_from_handle(self.mesh.clone()),
         );
         app.world
-            .add_component(cube, MeshRenderer::default().with_material(material));
+            .add_component(cube, MeshRenderer::default().with_material(material.into()));
         app.world.add_component(
             cube,
             acacia_ecs::Transform3D::identity()

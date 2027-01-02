@@ -456,7 +456,7 @@ fn only_the_active_quality_levels_default_2d_renderer_applies_pixel_perfect_defa
     acacia_render::config::assemble_renderers(&mut app.world, &manifest).unwrap();
     assert_eq!(
         *app.world.resource::<crate::PixelsPerUnit>(),
-        crate::PixelsPerUnit(16.0)
+        crate::PixelsPerUnit::new(16.0)
     );
     assert_eq!(
         *app.world.resource::<PixelPerfectDefaults>(),
@@ -474,7 +474,7 @@ fn only_the_active_quality_levels_default_2d_renderer_applies_pixel_perfect_defa
     acacia_render::config::assemble_renderers(&mut app.world, &manifest).unwrap();
     assert_eq!(
         *app.world.resource::<crate::PixelsPerUnit>(),
-        crate::PixelsPerUnit(32.0)
+        crate::PixelsPerUnit::new(32.0)
     );
     assert_eq!(
         *app.world.resource::<PixelPerfectDefaults>(),

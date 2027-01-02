@@ -21,7 +21,7 @@ fn emitter_entity(scene: &mut LitScene, material: MaterialId) -> Entity {
     scene
         .world_mut()
         .query_each::<(Entity, &MeshRenderer), Active, ()>(|(entity, renderer)| {
-            if renderer.material() == material {
+            if renderer.material() == material.into() {
                 entities.push(entity);
             }
         });
@@ -87,11 +87,8 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             let mut skin = SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![Matrix4x4::IDENTITY],
-                acacia_core::SkinInfluences::new(
-                    vec![1; count],
-                    vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; count],
-                )
-                .unwrap(),
+                acacia_core::SkinInfluences::new(vec![1; count], vec![acacia_core::SkinInfluence::new(0, 1.0); count])
+                    .unwrap(),
             );
             scene.world_mut().add_component(entity, skin);
         } else {

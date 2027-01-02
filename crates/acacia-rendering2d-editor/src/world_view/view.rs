@@ -67,7 +67,7 @@ pub(super) fn camera_2d_virtual_reference_rect(
     }
     let outer = acacia_render2d::viewport_rect(camera, position, screen, settings);
     let center = (outer.min() + outer.max()) * 0.5;
-    let ppu_val = settings.ppu.0.abs().max(f32::EPSILON);
+    let ppu_val = settings.ppu.value();
     let zoom = camera.zoom().abs().max(f32::EPSILON);
     let reference = camera.reference_resolution();
     let size = Vec2::new(
@@ -86,7 +86,7 @@ fn rects_approx_eq(a: Rect, b: Rect) -> bool {
 impl Editor2dView {
     /// The world's pixels per world unit, never zero.
     fn scale(world: &World) -> f32 {
-        pixels_per_unit(world).0.abs().max(f32::EPSILON)
+        pixels_per_unit(world).value()
     }
 
     /// The world height the camera shows at `FALLBACK_ZOOM`.

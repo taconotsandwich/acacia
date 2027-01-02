@@ -415,7 +415,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     app.world.add_component(cam_entity, camera);
     app.world.add_component(cam_entity, cam_transform);
 
-    let spawn_box = |world: &mut acacia_ecs::World, pos: Vec3, scale: Vec3, material| {
+    let spawn_box = |world: &mut acacia_ecs::World, pos: Vec3, scale: Vec3, material: MaterialId| {
         let entity = world.spawn();
         world.add_component(
             entity,
@@ -424,7 +424,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
         world.add_component(
             entity,
             MeshRenderer::default()
-                .with_material(material)
+                .with_material(material.into())
                 .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
         );
         world.add_component(

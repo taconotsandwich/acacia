@@ -42,6 +42,11 @@ const fn mix_channel(under: u8, over: u8, alpha: f32) -> f32 {
     (under as f32 * (1.0 - alpha) + over as f32 * alpha) / 255.0
 }
 
+/// The channels of `color` as the mesh stores them.
+pub fn channels(color: Color) -> [f32; 4] {
+    [color.r(), color.g(), color.b(), color.a()]
+}
+
 /// `color` at a vertex `position` of a grid reaching `half` from its
 /// center: as is up to `inner`, then fading linearly into the canvas color
 /// at `half`.
@@ -76,7 +81,7 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
     app.world
         .add_component(grid_entity, acacia_render3d::engine::mesh_filter_from_handle(grid_mesh));
     app.world
-        .add_component(grid_entity, MeshRenderer::default().with_material(grid_material));
+        .add_component(grid_entity, MeshRenderer::default().with_material(grid_material.into()));
     app.world.add_component(
         grid_entity,
         acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
@@ -109,7 +114,7 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
                 p[2] * scale[2] + center[2],
             ];
             positions.push(position);
-            colors.push(faded(color, position, inner, half));
+            colors.push(channels(faded(color, position, inner, half)));
         }
         normals.extend_from_slice(acacia_mesh::engine::normals(&unit));
         uvs.extend_from_slice(acacia_mesh::engine::uvs(&unit));

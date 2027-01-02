@@ -40,7 +40,7 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
 
         assert_eq!(read(acacia_tilemap3d_get_cell_size), Vector3::ONE);
         assert_eq!(read(acacia_tilemap3d_get_tile_anchor), Vector3::splat(0.5));
-        assert_eq!(shadow_mode(), 1);
+        assert_eq!(shadow_mode(), 0);
         assert_eq!(receive_shadows(), 1);
 
         let size = Vector3::new(2.0, 1.0, 0.5);
@@ -72,8 +72,8 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
         );
 
         for (code, expected) in [
-            (0u8, acacia_core::ShadowCastingMode::Off),
-            (1, acacia_core::ShadowCastingMode::On),
+            (0u8, acacia_core::ShadowCastingMode::On),
+            (1, acacia_core::ShadowCastingMode::Off),
             (2, acacia_core::ShadowCastingMode::TwoSided),
             (3, acacia_core::ShadowCastingMode::ShadowsOnly),
         ] {

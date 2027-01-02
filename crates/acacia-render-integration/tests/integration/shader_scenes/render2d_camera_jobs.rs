@@ -395,7 +395,8 @@ fn each_camera2d_sees_its_own_parallax_offset() {
             1.0,
         ));
         let entity = app.world.spawn();
-        app.world.add_component(entity, SpriteRenderer::new(sprite));
+        app.world
+            .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
         app.world.add_component(entity, WorldTransform2D::default());
         app.world.add_component(
             entity,
@@ -428,7 +429,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     ));
     let entity = app.world.spawn();
     app.world
-        .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
+        .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
     app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(
         entity,
@@ -466,7 +467,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
         ));
         let entity = app.world.spawn();
         app.world
-            .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
+            .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
         app.world.add_component(entity, WorldTransform2D::default());
         let id = acacia_core::AssetId::new();
         if mode != "missing renderer" {

@@ -148,7 +148,10 @@ fn lit_static_batch_draws_every_instance() {
         acacia_material::LitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0)),
     );
     scene.insert(0.0);
-    for path in [0, 1] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::ForwardPlus,
+    ] {
         scene.path(path);
         let pixels = scene.render(&gpu);
         assert_eq!(scene.app.world.resource::<DrawLists>().lit.len(), 1);
@@ -234,10 +237,10 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
         scene.owner.entity,
         acacia_render3d::engine::mesh_filter_from_handle(scene.mesh.clone()),
     );
-    scene
-        .app
-        .world
-        .add_component(scene.owner.entity, MeshRenderer::default().with_material(material));
+    scene.app.world.add_component(
+        scene.owner.entity,
+        MeshRenderer::default().with_material(material.into()),
+    );
     scene.app.world.add_component(
         scene.owner.entity,
         acacia_ecs::engine::world_transform_3d(Vec3::X, Quat::IDENTITY, Vec3::ONE),
@@ -249,7 +252,7 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
 }
 
 impl Scene {
-    fn pbr(&mut self, path: i64, extended: bool) {
+    fn pbr(&mut self, path: acacia_render::RenderingPath, extended: bool) {
         let mut camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
         let mut exposure = camera.exposure();
         exposure.ev100 = -4.0;
@@ -283,7 +286,7 @@ fn static_batch_fills_the_gbuffer() {
         return;
     };
     let mut scene = Scene::new(&gpu);
-    scene.pbr(2, false);
+    scene.pbr(acacia_render::RenderingPath::Deferred, false);
     scene.insert(0.0);
     let pixels = scene.render(&gpu);
     assert_eq!(scene.app.world.resource::<DrawLists>().gbuffer.len(), 1);
@@ -305,7 +308,13 @@ fn static_batch_draws_in_forward_pbr() {
         return;
     };
     let mut scene = Scene::new(&gpu);
-    for (path, extended) in [(0, false), (0, true), (1, false), (1, true), (2, true)] {
+    for (path, extended) in [
+        (acacia_render::RenderingPath::Forward, false),
+        (acacia_render::RenderingPath::Forward, true),
+        (acacia_render::RenderingPath::ForwardPlus, false),
+        (acacia_render::RenderingPath::ForwardPlus, true),
+        (acacia_render::RenderingPath::Deferred, true),
+    ] {
         scene.pbr(path, extended);
         scene.insert(0.0);
         let pixels = scene.render(&gpu);
@@ -349,7 +358,7 @@ fn static_batch_casts_a_shadow() {
         return;
     };
     let mut scene = Scene::new(&gpu);
-    scene.path(2);
+    scene.path(acacia_render::RenderingPath::Deferred);
     let mut view = scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap();
     view.set_projection_type(ProjectionType::Perspective);
     view.set_aspect(1.0).unwrap();
@@ -385,7 +394,7 @@ fn static_batch_casts_a_shadow() {
     scene.app.world.add_component(
         floor,
         MeshRenderer::default()
-            .with_material(floor_material)
+            .with_material(floor_material.into())
             .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
     );
     scene.app.world.add_component(
@@ -466,7 +475,7 @@ fn static_batch_casts_a_shadow() {
     scene.app.world.add_component(
         ordinary,
         MeshRenderer::default()
-            .with_material(scene.material)
+            .with_material(scene.material.into())
             .with_shadow_casting_mode(acacia_core::ShadowCastingMode::On),
     );
     scene.app.world.add_component(

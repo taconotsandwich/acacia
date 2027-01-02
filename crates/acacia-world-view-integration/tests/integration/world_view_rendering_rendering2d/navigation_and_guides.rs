@@ -81,7 +81,8 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
 fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
-    let renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+    let renderer =
+        acacia_render2d::engine::sprite_renderer_from_handle(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
     r.set_selection(&["sprite".to_string()]);
     r.configure_editor_camera_2d();
@@ -95,7 +96,8 @@ fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     assert!(!batch.is_empty(), "2D selected node should emit GPU gizmo primitives");
 
     let mut headless = ViewportRenderer::new_without_gpu(256, 256);
-    let h_renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+    let h_renderer =
+        acacia_render2d::engine::sprite_renderer_from_handle(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut headless, "sprite", Vec2::ZERO, h_renderer);
     headless.set_selection(&["sprite".to_string()]);
     headless.configure_editor_camera_2d();

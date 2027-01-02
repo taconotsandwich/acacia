@@ -144,7 +144,9 @@ fn spawn_rect_sprite(
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        SpriteRenderer::new(sprite).with_sort_layer(sort_layer).with_color(tint),
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite)
+            .with_sort_layer(sort_layer)
+            .with_color(tint),
     );
     app.world.add_component(entity, tf);
     app.world.add_component(entity, tf.to_world());
@@ -627,7 +629,8 @@ fn masked_sprite_respects_target_sort_layers() {
         ));
         let mask_tf = Transform2D::identity().with_local_position(Vector2::new(16.0, 0.0));
         let mask = app.world.spawn();
-        app.world.add_component(mask, SpriteMask::new(mask_sprite));
+        app.world
+            .add_component(mask, acacia_render2d::engine::sprite_mask_from_handle(mask_sprite));
         app.world.add_component(mask, mask_tf);
         app.world.add_component(mask, mask_tf.to_world());
 
@@ -642,7 +645,7 @@ fn masked_sprite_respects_target_sort_layers() {
         let masked_tf = Transform2D::identity();
         app.world.add_component(
             masked,
-            SpriteRenderer::new(masked_sprite)
+            acacia_render2d::engine::sprite_renderer_from_handle(masked_sprite)
                 .with_sort_layer(SortLayer::new(6))
                 .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
         );

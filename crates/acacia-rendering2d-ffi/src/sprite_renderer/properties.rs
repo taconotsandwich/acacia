@@ -230,14 +230,15 @@ pub extern "C" fn acacia_sprite_renderer_get_size(entity: FfiEntity, out_size: O
     })
 }
 
-/// Set the per-renderer sampler filter override (`0 = Atlas`, `1 = Nearest`, `2 = Linear`).
+/// Set the per-renderer sampler filter override (`0 = Nearest`,
+/// `1 = Linear`, `255 = the atlas's filter`).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_set_filter_mode(entity: FfiEntity, mode: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         clear_last_sprite_renderer_error();
         let Some(mode) = engine::sprite_filter_mode_from_u8(mode) else {
-            set_last_error("filter_mode must be 0 (Atlas), 1 (Nearest), or 2 (Linear)");
+            set_last_error("filter_mode must be 0 (Nearest), 1 (Linear), or 255 (the atlas's)");
             return StatusCode::InvalidArgument;
         };
         checked_update_sprite_renderer(
@@ -253,7 +254,11 @@ pub extern "C" fn acacia_sprite_renderer_set_filter_mode(entity: FfiEntity, mode
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_get_filter_mode(entity: FfiEntity, out_mode: Out<'_, u8>) -> StatusCode {
-    acacia_ffi_abi::guard(|| write_property(entity, out_mode, "out_mode", |renderer| renderer.filter_mode() as u8))
+    acacia_ffi_abi::guard(|| {
+        write_property(entity, out_mode, "out_mode", |renderer| {
+            engine::sprite_filter_mode_to_u8(renderer.filter_mode())
+        })
+    })
 }
 
 /// Set the sprite mask interaction (`0 = None`, `1 = VisibleInsideMask`, `2 = VisibleOutsideMask`).
@@ -343,13 +348,13 @@ pub extern "C" fn acacia_sprite_renderer_get_pivot_mode(
         match read_sprite_renderer(entity) {
             Ok(renderer) => {
                 match renderer.pivot_mode() {
-                    PivotMode::Asset => {
-                        out_is_override.write(0);
-                        out_pivot.write(FfiVec2 { x: 0.0, y: 0.0 });
-                    }
                     PivotMode::Override(pivot) => {
                         out_is_override.write(1);
                         out_pivot.write(FfiVec2 { x: pivot.x, y: pivot.y });
+                    }
+                    _ => {
+                        out_is_override.write(0);
+                        out_pivot.write(FfiVec2 { x: 0.0, y: 0.0 });
                     }
                 }
                 StatusCode::Ok

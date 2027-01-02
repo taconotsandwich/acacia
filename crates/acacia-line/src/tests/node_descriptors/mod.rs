@@ -144,11 +144,16 @@ fn a_node_cannot_store_what_a_setter_refuses() {
     let nan_point = Value::Array(vec![Value::Array(vec![half(), Value::Float(f64::NAN), half()])]);
     let short_point = Value::Array(vec![Value::Array(vec![half(), half()])]);
     for (component, field, value, message) in [
-        ("LineRenderer", "Points", nan_point, "position must be finite"),
+        (
+            "LineRenderer",
+            "Points",
+            nan_point,
+            "Points: point 0 has a component that is NaN or infinite",
+        ),
         ("LineRenderer", "Points", short_point, "Points[0]"),
         ("LineRenderer", "Points", half(), "list of positions"),
-        ("LineRenderer", "StartWidth", Value::Float(-1.0), "start_width"),
-        ("LineRenderer", "EndWidth", Value::Float(-1.0), "end_width"),
+        ("LineRenderer", "StartWidth", Value::Float(-1.0), "StartWidth: a width"),
+        ("LineRenderer", "EndWidth", Value::Float(-1.0), "EndWidth: a width"),
         (
             "LineRenderer",
             "StartColor",
@@ -162,15 +167,15 @@ fn a_node_cannot_store_what_a_setter_refuses() {
             "'EndColor' must have channels in 0..=1",
         ),
         ("LineRenderer", "Alignment", half(), "View or TransformZ"),
-        ("TrailRenderer", "Time", Value::Float(-1.0), "time"),
+        ("TrailRenderer", "Time", Value::Float(-1.0), "Time: the time"),
         (
             "TrailRenderer",
             "MinVertexDistance",
             Value::Float(-1.0),
-            "min_vertex_distance",
+            "MinVertexDistance: the distance",
         ),
-        ("TrailRenderer", "StartWidth", Value::Float(-1.0), "start_width"),
-        ("TrailRenderer", "EndWidth", Value::Float(-1.0), "end_width"),
+        ("TrailRenderer", "StartWidth", Value::Float(-1.0), "StartWidth: a width"),
+        ("TrailRenderer", "EndWidth", Value::Float(-1.0), "EndWidth: a width"),
         (
             "TrailRenderer",
             "StartColor",

@@ -208,7 +208,7 @@ fn lod_world() -> Option<LodScene> {
                 lod_meshes,
             ),
         );
-        world.add_component(entity, MeshRenderer::default().with_material(material));
+        world.add_component(entity, MeshRenderer::default().with_material(material.into()));
         world.add_component(entity, LodIndex(level));
         world.add_component(entity, LodCrossfade(crossfade));
         entity

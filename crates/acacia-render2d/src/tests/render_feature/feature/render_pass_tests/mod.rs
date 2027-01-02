@@ -64,7 +64,7 @@ fn build_cull_params_sets_viewport_and_cull_bounds_by_view_kind() {
 
     let mut world = World::new();
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(2.0));
+    world.insert_resource(PixelsPerUnit::new(2.0));
     world.insert_resource(IsometricProjection {
         axis: Vec2::new(0.5, 1.5),
     });

@@ -142,8 +142,11 @@ pub(crate) fn line_scene(gpu: &GpuDevice, count: usize) -> App {
             line,
             LineRenderer::default()
                 .with_positions(points)
+                .unwrap()
                 .with_start_width(0.01)
-                .with_end_width(0.01),
+                .unwrap()
+                .with_end_width(0.01)
+                .unwrap(),
         );
     }
     app
@@ -385,7 +388,7 @@ pub(super) fn sprite_scene_with(gpu: &GpuDevice, count: u32, atlases: u32, exten
             Vec2::new(2000.0 + next_unit() * 6000.0, (next_unit() * 2.0 - 1.0) * 4000.0)
         };
         let sprite = sprites[(i % atlases) as usize].clone();
-        let renderer = SpriteRenderer::new(sprite)
+        let renderer = acacia_render2d::engine::sprite_renderer_from_handle(sprite)
             .with_sort_layer(SortLayer::new((i % 2) as u8))
             .with_sort_order(SortOrder::new(((i % 4) as i16) - 1));
         let entity = app.world.spawn();

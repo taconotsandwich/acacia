@@ -9,15 +9,14 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Color, ComponentTypeId};
+use acacia_core::{AssetId, Color, ComponentTypeId, FilterMode};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_render::material::MaterialInstance;
 use glam::Vec2;
 
 use crate::renderer::{
-    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, SpriteDrawMode, SpriteFilterMode, SpriteRenderer,
-    SpriteRendererFlags,
+    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, SpriteDrawMode, SpriteRenderer, SpriteRendererFlags,
 };
 use crate::serde_helpers::{bool_field, field_error, float_field, int_field, parse_asset_id_field};
 use crate::sprite_asset::Sprite;
@@ -25,6 +24,27 @@ use crate::sprite_mask::SpriteMaskInteraction;
 
 const SCHEMA_NAME: &str = "SpriteRenderer";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.SpriteRenderer";
+
+/// The `FilterMode` value of a renderer that uses its atlas's filter.
+const ATLAS_FILTER: &str = "Atlas";
+
+#[cfg(any(feature = "authoring", test))]
+fn filter_name(mode: Option<FilterMode>) -> &'static str {
+    match mode {
+        Some(FilterMode::Nearest) => "Nearest",
+        Some(FilterMode::Linear) => "Linear",
+        _ => ATLAS_FILTER,
+    }
+}
+
+fn filter_from_name(name: &str) -> Option<Option<FilterMode>> {
+    match name {
+        ATLAS_FILTER => Some(None),
+        "Nearest" => Some(Some(FilterMode::Nearest)),
+        "Linear" => Some(Some(FilterMode::Linear)),
+        _ => None,
+    }
+}
 
 pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
@@ -73,7 +93,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert("SizeY".into(), acacia_binary::f32_to_value(r.size.y));
         t.insert(
             "FilterMode".into(),
-            acacia_binary::Value::String(r.filter_mode.as_str().to_string()),
+            acacia_binary::Value::String(filter_name(r.filter_mode).to_string()),
         );
         t.insert(
             "MaskInteraction".into(),
@@ -140,12 +160,12 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             });
         }
         let filter_mode = match t.get("FilterMode") {
-            None => SpriteFilterMode::Atlas,
+            None => None,
             Some(value) => {
                 let text = value
                     .as_str()
                     .ok_or_else(|| field_error(SCHEMA_NAME, "FilterMode", "must be a string"))?;
-                SpriteFilterMode::from_name(text)
+                filter_from_name(text)
                     .ok_or_else(|| field_error(SCHEMA_NAME, "FilterMode", format!("has invalid value '{text}'")))?
             }
         };
@@ -236,7 +256,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert("SizeY".into(), acacia_binary::Value::Float(1.0));
         t.insert(
             "FilterMode".into(),
-            acacia_binary::Value::String(SpriteFilterMode::Atlas.as_str().to_string()),
+            acacia_binary::Value::String(ATLAS_FILTER.to_string()),
         );
         t.insert(
             "MaskInteraction".into(),
@@ -311,7 +331,11 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         cd.fields.push(desc::field_descriptor!(
             "FilterMode",
             "Filter Mode",
-            desc::enum_field_type!(vec!["Atlas".to_string(), "Nearest".to_string(), "Linear".to_string(),]),
+            desc::enum_field_type!(vec![
+                ATLAS_FILTER.to_string(),
+                "Nearest".to_string(),
+                "Linear".to_string(),
+            ]),
         ));
         cd.fields.push(desc::field_descriptor!(
             "MaskInteraction",

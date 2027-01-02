@@ -36,7 +36,9 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<
     if local_shadow {
         let config = acacia_render::config::AcaciaRendererConfig {
             asset_type: Some("acacia.render.renderer3d".into()),
-            rendering_path: Some(0),
+            rendering_path: Some(acacia_render::engine::rendering_path_authored(
+                acacia_render::RenderingPath::Forward,
+            )),
             settings: Default::default(),
             features: Vec::new(),
             drawn_pass_tags: Vec::new(),

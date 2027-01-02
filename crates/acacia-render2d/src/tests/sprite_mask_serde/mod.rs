@@ -13,7 +13,7 @@ fn descriptor_round_trips_and_validates_alpha_cutoff() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        SpriteMask::new(Handle::new(sprite_id))
+        crate::engine::sprite_mask_from_handle(Handle::new(sprite_id))
             .with_alpha_cutoff(0.25)
             .unwrap()
             .with_is_custom_range_active(true)

@@ -157,14 +157,14 @@ pub(super) const fn address_mode(value: AddressMode) -> vk::SamplerAddressMode {
 pub(super) const fn filter(value: FilterMode) -> vk::Filter {
     match value {
         FilterMode::Nearest => vk::Filter::NEAREST,
-        FilterMode::Linear => vk::Filter::LINEAR,
+        _ => vk::Filter::LINEAR,
     }
 }
 
 pub(super) const fn mipmap_mode(value: FilterMode) -> vk::SamplerMipmapMode {
     match value {
         FilterMode::Nearest => vk::SamplerMipmapMode::NEAREST,
-        FilterMode::Linear => vk::SamplerMipmapMode::LINEAR,
+        _ => vk::SamplerMipmapMode::LINEAR,
     }
 }
 

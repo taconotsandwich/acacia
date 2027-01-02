@@ -68,7 +68,7 @@ impl SkeletonRenderResources2D {
     pub fn sampler(&self, filter_mode: FilterMode) -> &acacia_gpu::api::Sampler {
         match filter_mode {
             FilterMode::Nearest => &self.nearest_sampler,
-            FilterMode::Linear => &self.linear_sampler,
+            _ => &self.linear_sampler,
         }
     }
 

@@ -40,7 +40,7 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
     app.world.add_component(
         entity,
         MeshRenderer::default()
-            .with_material(MaterialId(material_id))
+            .with_material(MaterialId(material_id).into())
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(2))
             .with_shadow_casting_mode(ShadowCastingMode::On),
@@ -154,7 +154,7 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
         .world
         .get_component::<MeshRenderer>(loaded)
         .expect("mesh renderer should load");
-    assert_eq!(loaded_renderer.material().0, material_id);
+    assert_eq!(loaded_renderer.material().id(), material_id);
     assert_eq!(loaded_renderer.sort_layer(), SortLayer::new(1));
     assert_eq!(loaded_renderer.sort_order(), SortOrder::new(2));
     assert_eq!(

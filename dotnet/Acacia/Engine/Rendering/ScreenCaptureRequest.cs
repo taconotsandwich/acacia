@@ -9,7 +9,7 @@ namespace Acacia.Engine.Rendering;
 public sealed class ScreenCaptureRequest : IDisposable
 {
     private ulong _handle;
-    private int _released;
+    private int _disposed;
     private readonly bool _ownsHandle;
 
     internal ScreenCaptureRequest(ulong handle, bool ownsHandle = false)
@@ -21,13 +21,13 @@ public sealed class ScreenCaptureRequest : IDisposable
     }
 
     /// <summary>Whether the capture has finished and its pixels can be read.</summary>
-    public bool Done => Volatile.Read(ref _released) == 0 && Poll().Done;
+    public bool Done => Volatile.Read(ref _disposed) == 0 && Poll().Done;
 
     /// <summary>
     /// Why the capture failed, or null when it has not. It is
     /// <see cref="ReadbackError.ScreenNotCopyable"/> when the screen's frames cannot be copied.
     /// </summary>
-    public ReadbackError? Error => Volatile.Read(ref _released) == 0 ? Poll().Error : null;
+    public ReadbackError? Error => Volatile.Read(ref _disposed) == 0 ? Poll().Error : null;
 
     /// <summary>The width of the captured frame in pixels, known once a frame has taken the capture.</summary>
     public int Width => (int)Size().Width;
@@ -41,7 +41,7 @@ public sealed class ScreenCaptureRequest : IDisposable
     /// </summary>
     public byte[] GetPixels()
     {
-        ThrowIfReleased();
+        ThrowIfDisposed();
         Poll().RequireDone("screen capture");
         var (width, height) = Size();
         return ReadPixels(width, height);
@@ -53,7 +53,7 @@ public sealed class ScreenCaptureRequest : IDisposable
     /// </summary>
     public RuntimeTexture ToTexture()
     {
-        ThrowIfReleased();
+        ThrowIfDisposed();
         Poll().RequireDone("screen capture");
         var (width, height) = Size();
         byte[] pixels = ReadPixels(width, height);
@@ -76,10 +76,9 @@ public sealed class ScreenCaptureRequest : IDisposable
         return texture;
     }
 
-    /// <summary>Release the capture, freeing its pixels.</summary>
-    public void Release()
+    private void Free()
     {
-        if (Interlocked.Exchange(ref _released, 1) == 0)
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
             ulong handle = _handle;
             _handle = 0;
@@ -88,9 +87,10 @@ public sealed class ScreenCaptureRequest : IDisposable
         }
     }
 
+    /// <summary>Free the capture and its pixels.</summary>
     public void Dispose()
     {
-        Release();
+        Free();
         GC.SuppressFinalize(this);
     }
 
@@ -98,7 +98,7 @@ public sealed class ScreenCaptureRequest : IDisposable
     {
         try
         {
-            Release();
+            Free();
         }
         catch { }
     }
@@ -133,7 +133,7 @@ public sealed class ScreenCaptureRequest : IDisposable
 
     private unsafe (uint Width, uint Height) Size()
     {
-        ThrowIfReleased();
+        ThrowIfDisposed();
         uint width,
             height;
         ReadbackException.ThrowIfFailed(
@@ -154,9 +154,9 @@ public sealed class ScreenCaptureRequest : IDisposable
         return new ReadbackState(status, error);
     }
 
-    private void ThrowIfReleased()
+    private void ThrowIfDisposed()
     {
-        if (Volatile.Read(ref _released) != 0)
+        if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(ScreenCaptureRequest));
     }
 }

@@ -165,7 +165,7 @@ fn emissive_floor(app: &mut acacia_app::App, size: f32, nits: f32) -> Entity {
     app.world
         .add_component(floor, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     app.world
-        .add_component(floor, MeshRenderer::default().with_material(material));
+        .add_component(floor, MeshRenderer::default().with_material(material.into()));
     floor
 }
 

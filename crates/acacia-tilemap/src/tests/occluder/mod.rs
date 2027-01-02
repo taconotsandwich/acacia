@@ -508,7 +508,7 @@ fn dense_chunk_exceeding_edge_budget_share_warns_once_while_merged_solid_wall_st
 fn plugin_pre_render_order_hydrates_generates_propagates_and_prepares_shadows_in_frame_one() {
     for tilemap_first in [true, false] {
         let mut app = App::new();
-        app.add_resource(PixelsPerUnit(1.0));
+        app.add_resource(PixelsPerUnit::new(1.0));
         if tilemap_first {
             app.add_plugin(TilemapPlugin2D);
             app.add_plugin(NodePlugin);
@@ -610,7 +610,7 @@ fn shifted_bounds_idempotence_and_dependency_rebuilds_keep_occluders_accurate() 
     assert_eq!(occluder_children(&world, entity), kids);
 
     // PixelsPerUnit change replaces occluders with rescaled geometry.
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     generate_tilemap_2d_occluders_system(&mut world);
     let rescaled = occluder_children(&world, entity);
     assert_ne!(rescaled, kids);

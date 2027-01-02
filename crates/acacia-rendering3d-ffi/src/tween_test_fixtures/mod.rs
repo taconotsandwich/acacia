@@ -5,7 +5,7 @@
 use acacia_core::Entity;
 use acacia_ffi_abi::guard;
 use acacia_render3d::engine::{MaterialBindingLayouts, MaterialOverridesState};
-use acacia_render3d::{MaterialOverrides, MaterialPropertyKey, MeshRenderer};
+use acacia_render3d::{MaterialId, MaterialOverrides, MaterialPropertyKey, MeshRenderer};
 use acacia_scripting_core::ffi::access::write_world;
 
 use crate::material_scene as scene;
@@ -61,7 +61,7 @@ pub extern "C" fn acacia_test_tween_material_change(entity: u64, change: u8) -> 
             let entity = entity_from_bits(entity);
             let Some(material) = world
                 .get_component::<MeshRenderer>(entity)
-                .map(|renderer| renderer.material())
+                .map(|renderer| MaterialId::from(renderer.material()))
             else {
                 return 0;
             };
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_test_tween_material_change(entity: u64, change: u8) -> 
                     world
                         .get_component_mut::<MeshRenderer>(entity)
                         .is_some_and(|mut renderer| {
-                            renderer.set_material(other);
+                            renderer.set_material(other.into());
                             true
                         })
                 }

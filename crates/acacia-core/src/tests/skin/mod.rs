@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use super::*;
 
 fn influence(joint: u16, weight: f32) -> SkinInfluence {
-    SkinInfluence { joint, weight }
+    SkinInfluence::new(joint, weight)
 }
 
 fn weights(influences: &[SkinInfluence]) -> Vec<f32> {

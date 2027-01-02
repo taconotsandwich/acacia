@@ -156,7 +156,7 @@ fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
 
     let [a_id, b_id] = sorted_asset_ids::<2>();
     let mut atlas_index = SpriteAtlasIndex::new();
@@ -201,13 +201,13 @@ fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
 
     // Put atlas A off-screen and atlas B on-screen.
     let e_a = world.spawn();
-    world.add_component(e_a, SpriteRenderer::new(sprite_a));
+    world.add_component(e_a, crate::engine::sprite_renderer_from_handle(sprite_a));
     world.add_component(
         e_a,
         acacia_ecs::engine::world_transform_2d(Vec2::new(5000.0, 0.0), 0.0, glam::Vec2::ONE),
     );
     let e_b = world.spawn();
-    world.add_component(e_b, SpriteRenderer::new(sprite_b));
+    world.add_component(e_b, crate::engine::sprite_renderer_from_handle(sprite_b));
     world.add_component(e_b, WorldTransform2D::default());
 
     let cam = world.spawn();

@@ -272,7 +272,7 @@ impl LitScene {
             .world
             .get_component_mut::<MeshRenderer>(self.wall)
             .unwrap()
-            .set_material(id);
+            .set_material(id.into());
     }
 
     pub(in crate::lighting) fn spawn<L: Send + Sync + 'static>(

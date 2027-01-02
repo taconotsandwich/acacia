@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Controls how the ribbon mesh is oriented relative to the camera.</summary>
-public enum LineAlignment : int
+public enum LineAlignment : byte
 {
     /// <summary>Ribbon always faces the camera (billboard). Default.</summary>
     View = 0,

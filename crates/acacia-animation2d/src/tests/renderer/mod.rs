@@ -153,10 +153,10 @@ fn build_multi_slot_test_skeleton(
     let influences = SkinInfluences::new(
         vec![1, 1, 2],
         vec![
-            SkinInfluence { joint: 0, weight: 1.0 },
-            SkinInfluence { joint: 1, weight: 1.0 },
-            SkinInfluence { joint: 0, weight: 0.5 },
-            SkinInfluence { joint: 1, weight: 0.5 },
+            SkinInfluence::new(0, 1.0),
+            SkinInfluence::new(1, 1.0),
+            SkinInfluence::new(0, 0.5),
+            SkinInfluence::new(1, 0.5),
         ],
     )
     .expect("valid influences");
@@ -408,7 +408,7 @@ fn batch_builder_batches_clipping_sequences_two_color_tints_and_separators() {
 
     // Verify an external sprite at SortLayer(2), SortOrder(11) interleaves strictly between part 0 and part 1.
     let mid_atlas = TextureAtlas::default();
-    let mid_sprite_renderer = acacia_render2d::SpriteRenderer::new(sprite_a_handle)
+    let mid_sprite_renderer = acacia_render2d::engine::sprite_renderer_from_handle(sprite_a_handle)
         .with_sort_layer(SortLayer::new(2))
         .with_sort_order(SortOrder::new(11));
     let mid_key = sprite_sort_key(
@@ -709,7 +709,7 @@ fn offscreen_skeleton_attachments_are_culled_by_camera_viewport_and_counted() {
     world.register_component::<SkeletonRenderer>("SkeletonRenderer");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(acacia_render::ScreenSize::new(64, 64));
-    world.insert_resource(acacia_render2d::PixelsPerUnit(1.0));
+    world.insert_resource(acacia_render2d::PixelsPerUnit::new(1.0));
 
     let cam = world.spawn();
     world.add_component(cam, acacia_render2d::Camera2D::default());

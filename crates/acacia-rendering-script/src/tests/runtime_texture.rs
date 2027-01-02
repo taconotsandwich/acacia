@@ -1,5 +1,5 @@
-use acacia_core::{Color, TextureKind, TextureRef, TextureWrapMode};
-use acacia_gpu::{RuntimeTextureRegistry, TextureFilterMode, TextureFormat};
+use acacia_core::{FilterMode, TextureKind, TextureRef, TextureWrapMode, Vector4};
+use acacia_gpu::{RuntimeTextureRegistry, TextureFormat};
 use acacia_rhi::GraphicsLimits;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{Update, script};
@@ -72,11 +72,11 @@ fn pixel_writes_read_back_equal_and_apply_marks_dirty() {
         );
         assert_eq!(crate::engine::runtime_texture_sample_count(&texture), 1);
 
-        let color = Color::new(0.2, 0.4, 1.0, 0.8);
-        texture.set_pixel(ctx, 1, 0, color).unwrap();
-        assert_eq!(texture.get_pixel(ctx, 1, 0).unwrap(), color);
+        let value = Vector4::new(0.2, 0.4, 1.0, 0.8);
+        texture.set_pixel(ctx, 1, 0, value).unwrap();
+        assert_eq!(texture.get_pixel(ctx, 1, 0).unwrap(), value);
         assert_eq!(
-            texture.set_pixel(ctx, 2, 0, color).err(),
+            texture.set_pixel(ctx, 2, 0, value).err(),
             Some(RuntimeTextureError::PixelOutOfBounds { x: 2, y: 0 })
         );
         assert_eq!(
@@ -92,12 +92,12 @@ fn pixel_writes_read_back_equal_and_apply_marks_dirty() {
             Some(RuntimeTextureError::DataLengthMismatch { expected: 16, found: 3 })
         );
 
-        texture.set_filter_mode(ctx, TextureFilterMode::Point).unwrap();
+        texture.set_filter_mode(ctx, FilterMode::Nearest).unwrap();
         texture.set_wrap_mode(ctx, TextureWrapMode::Clamp).unwrap();
         {
             let mut reg = ctx.resource_mut::<RuntimeTextureRegistry>().unwrap();
             let entry = reg.get_mut(texture.handle()).unwrap();
-            assert_eq!(entry.filter_mode, TextureFilterMode::Point);
+            assert_eq!(entry.filter_mode, FilterMode::Nearest);
             assert_eq!(entry.wrap_mode, TextureWrapMode::Clamp);
             RuntimeTextureState::of_mut(entry).gpu_dirty = false;
         }
@@ -141,7 +141,7 @@ struct PixelScript;
 impl Update for PixelScript {
     fn update(&mut self, ctx: &mut ScriptCtx<'_>) {
         let texture = ScriptRuntimeTexture::new(ctx, 1, 1, TextureFormat::Rgba8Unorm).unwrap();
-        let expected = Color::new(1.0, 0.5, 0.0, 1.0);
+        let expected = Vector4::new(1.0, 0.5, 0.0, 1.0);
         texture.set_pixel(ctx, 0, 0, expected).unwrap();
         assert_eq!(texture.get_pixels(ctx).unwrap(), [255, 128, 0, 255]);
     }

@@ -49,7 +49,7 @@ fn equal_priority_camera_fixture() -> CameraFixture {
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(10.0));
+    world.insert_resource(PixelsPerUnit::new(10.0));
 
     let lower_position = Vec2::new(2.0, 3.0);
     let lower_background = Color::new(0.1, 0.2, 0.3, 1.0);
@@ -149,7 +149,7 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
     assert_eq!(view.entity, Some(lower));
 
     let sprite = world.spawn();
-    world.add_component(sprite, SpriteRenderer::new(loaded_sprite()));
+    world.add_component(sprite, crate::engine::sprite_renderer_from_handle(loaded_sprite()));
     world.add_component(sprite, transform(lower_position));
     assert_eq!(collect_sprites(&world).sprites.len(), 1);
 

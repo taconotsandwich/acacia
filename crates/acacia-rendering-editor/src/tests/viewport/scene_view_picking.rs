@@ -8,7 +8,7 @@ use super::*;
 /// A 64-pixel sprite at 100 pixels per unit: 0.64 units a side.
 #[cfg(feature = "rendering2d-test-support")]
 pub fn sprite_064() -> acacia_render2d::SpriteRenderer {
-    acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+    acacia_render2d::engine::sprite_renderer_from_handle(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
 }
 
 /// A cube node of side `size` centred at `position`.

@@ -226,7 +226,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sort_order() {
     app.add_plugin(ParticleRenderPlugin3D);
     app.add_plugin(ParticleRenderPlugin2D);
     app.add_resource(acacia_render::ScreenSize::new(64, 64));
-    app.add_resource(acacia_render2d::PixelsPerUnit(1.0));
+    app.add_resource(acacia_render2d::PixelsPerUnit::new(1.0));
     app.world.register_component::<acacia_render2d::Camera2D>("Camera2D");
     app.world.register_component::<acacia_render3d::Camera3D>("Camera3D");
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");

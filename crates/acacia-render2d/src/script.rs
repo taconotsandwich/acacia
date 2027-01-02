@@ -23,7 +23,6 @@ pub use crate::Sprite;
 #[cfg(feature = "render")]
 pub use crate::SpriteDrawMode;
 #[cfg(feature = "render")]
-pub use crate::SpriteFilterMode;
 #[cfg(feature = "render")]
 pub use crate::SpriteMask;
 #[cfg(feature = "render")]

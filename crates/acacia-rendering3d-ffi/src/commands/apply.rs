@@ -47,9 +47,9 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render3dCommand) {
                 crate::mesh_renderer::write_mesh_filter(world, entity, &data);
             }
         }
-        Render3dCommand::SetBillboardRenderer { entity, data } => {
+        Render3dCommand::SetBillboardRenderer { entity, renderer } => {
             if world.is_alive(entity) {
-                crate::mesh_renderer::write_billboard_renderer(world, entity, &data);
+                crate::mesh_renderer::write_billboard_renderer(world, entity, renderer);
             }
         }
         Render3dCommand::SetDecal { entity, data } => {

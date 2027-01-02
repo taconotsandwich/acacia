@@ -107,7 +107,7 @@ public class MeshApiTests
             {
                 Positions = Triangle(),
                 Indices = new uint[] { 0, 1, 2 },
-                Colors = new[] { Color.Red, Color.Green },
+                Colors = new[] { Vector4.One, Vector4.One },
             };
             _ = new RuntimeMesh(in data);
         });
@@ -156,7 +156,7 @@ public class MeshApiTests
             {
                 Positions = Triangle(),
                 Indices = new uint[] { 0, 1, 2 },
-                Colors = MemoryMarshal.Cast<float, Color>(rawColors),
+                Colors = MemoryMarshal.Cast<float, Vector4>(rawColors),
             };
             _ = new RuntimeMesh(in data);
         });
@@ -376,7 +376,7 @@ public class MeshApiTests
                     new Vector3(-1f, 5f, 0f),
                 ];
                 uint[] quadIndices = [0, 1, 2, 0, 2, 3];
-                Color[] quadColors = [Color.Red, Color.Green, Color.Blue, Color.White];
+                Vector4[] quadColors = [Vector4.UnitX, Vector4.UnitY, new(0f, 0f, 4f, 1f), Vector4.One];
                 Vector4[] quadTangents = [Vector4.UnitX, Vector4.UnitX, Vector4.UnitX, Vector4.UnitX];
                 var updated = new MeshData
                 {

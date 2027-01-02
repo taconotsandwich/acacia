@@ -9,7 +9,7 @@ fn constants_and_raw_bits_round_trip() {
     assert_eq!(RenderLayerMask::NONE.value(), 0);
     assert_eq!(RenderLayerMask::ALL.value(), u32::MAX);
     assert_eq!(RenderLayerMask::DEFAULT.value(), 1);
-    assert_eq!(RenderLayerMask::default(), RenderLayerMask::DEFAULT);
+    assert_eq!(RenderLayerMask::default(), RenderLayerMask::NONE);
     assert_eq!(RenderLayerMask::new(0b1010).value(), 0b1010);
     assert_eq!(RenderLayerMask::from(0b0110_u32), RenderLayerMask(0b0110));
     assert_eq!(u32::from(RenderLayerMask(0b0110)), 0b0110);

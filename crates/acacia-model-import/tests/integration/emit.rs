@@ -538,7 +538,7 @@ fn skin_influences_keep_only_weighted_joints_of_each_vertex() {
     assert_eq!(influences.vertex_count(), 3);
     assert_eq!(
         influences.vertex(0),
-        Some(&[acacia_core::SkinInfluence { joint: 1, weight: 1.0 }][..])
+        Some(&[acacia_core::SkinInfluence::new(1, 1.0)][..])
     );
     assert_eq!(influences.vertex(1), Some(&[][..]));
     assert_eq!(influences.vertex(2), Some(&[][..]));

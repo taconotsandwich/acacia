@@ -22,7 +22,7 @@ fn a_forward_renderer_draws_without_the_deferred_features() {
     let before = pipeline_ids(&world);
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 0
+rendering_path = 1
 "#,
     );
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
@@ -49,7 +49,7 @@ fn a_forward_renderer_reports_only_the_deferred_features_it_turns_on() {
     let mut world = world_with_baseline();
     let config = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 0
+rendering_path = 1
 
 [[features]]
 id = "acacia::decal"
@@ -98,7 +98,7 @@ enabled = false
         assert!(dropped.is_empty(), "path {path}: {dropped:?}");
         let enabled = enabled_ids(&world);
         assert!(enabled.contains(&"acacia::light_clusters"), "path {path}: {enabled:?}");
-        assert_eq!(enabled.contains(&"acacia::gbuffer"), path == 2);
+        assert_eq!(enabled.contains(&"acacia::gbuffer"), path == 0);
         assert!(enabled.contains(&"acacia::shadow"));
     }
 }
@@ -145,12 +145,12 @@ enabled = true
 fn a_renderer_switched_to_forward_and_back_draws_as_one_authored_deferred() {
     let deferred = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 0
 "#,
     );
     let forward = config_from_toml(
         r#"type = "acacia.render.renderer3d"
-rendering_path = 0
+rendering_path = 1
 "#,
     );
     let mut authored = world_with_baseline();

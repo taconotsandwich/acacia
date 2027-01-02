@@ -16,7 +16,7 @@ fn no_op_without_light2d_active() {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
     let entity = world.spawn();
     world.add_component(entity, Camera2D::default());
     world.add_component(
@@ -36,7 +36,7 @@ fn no_op_without_camera() {
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
     // No Camera2D entity spawned.
     run_output_prep(&mut world);
     let vp = world.get_resource::<LightViewport2D>().unwrap();
@@ -53,7 +53,7 @@ fn writes_viewport_for_active_camera() {
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
 
     // Camera at (0, 0), zoom=1, ppu=100, 800x600 screen.
     // half_h = 600 / (2*100*1) = 3.0, aspect = 800/600 = 1.333
@@ -95,7 +95,7 @@ fn cam_uniform_matches_cam_position() {
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
 
     let entity = world.spawn();
     world.add_component(entity, Camera2D::default());
@@ -122,7 +122,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
     world.insert_resource(LightActive2D);
     let screen = ScreenSize::new(800, 640);
     world.insert_resource(screen);
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
     let camera = Camera2D {
         viewport: [0.125, 0.25, 0.5, 0.5],
         ..Default::default()
@@ -150,7 +150,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
                 position,
                 point,
                 &screen,
-                &Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0)),
+                &Render2DSettings::from_ppu(crate::PixelsPerUnit::new(100.0)),
             );
             assert!(
                 (lighting_world - projected_world).length() < 0.001,
@@ -173,7 +173,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
     let mut targets = RuntimeRenderTextureRegistry::new();
     let target = targets
         .create(200, 100, TextureFormat::Rgba8UnormSrgb)
@@ -219,7 +219,7 @@ fn follows_the_exclusive_camera() {
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
     let mut spawn = |priority, x| {
         let entity = world.spawn();
         world.add_component(
@@ -255,7 +255,7 @@ fn output_preparation_uses_the_camera_being_rendered() {
     world.insert_resource(LightActive2D);
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(ScreenSize::new(64, 64));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     let mut spawn = |priority, x| {
         let entity = world.spawn();
         world.add_component(
@@ -308,7 +308,7 @@ fn letterboxed_camera_passes_exact_pixel_bounds_without_round_trip_drift() {
     // At width 642, a 320x180 letterboxed camera renders into active_pixels = (1, 0, 640, 360);
     // round-tripping normalized floats through floor/ceil would turn that into (0, 0, 641, 360).
     world.insert_resource(ScreenSize::new(642, 360));
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -347,7 +347,7 @@ fn free_camera_uses_normalized_viewport_on_output_larger_than_screen_size() {
     world.insert_resource(LightActive2D);
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
 
     let entity = world.spawn();
     world.add_component(
@@ -396,7 +396,7 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
         world.insert_resource(LightActive2D);
         world.insert_resource(LightViewport2D::default());
         world.insert_resource(screen);
-        world.insert_resource(PixelsPerUnit(ppu));
+        world.insert_resource(PixelsPerUnit::new(ppu));
         let entity = world.spawn();
         world.add_component(entity, camera);
         world.add_component(entity, acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE));
@@ -490,7 +490,7 @@ fn pixel_grid_inherits_project_default_snap_mode_and_respects_explicit_none() {
         world.insert_resource(LightActive2D);
         world.insert_resource(LightViewport2D::default());
         world.insert_resource(ScreenSize::new(64, 32));
-        world.insert_resource(crate::PixelsPerUnit(1.0));
+        world.insert_resource(crate::PixelsPerUnit::new(1.0));
         world.insert_resource(PixelPerfectDefaults {
             pixel_snap_mode: PixelSnapMode::Vertex,
             upscale_filter: PixelUpscaleFilter::Nearest,
@@ -526,7 +526,7 @@ fn prerender_leaves_light_viewport_for_output_preparation() {
     app.add_plugin(crate::SpritePlugin);
     app.add_plugin(acacia_light2d::LightPlugin2D);
     app.world.insert_resource(ScreenSize::new(800, 600));
-    app.world.insert_resource(PixelsPerUnit(100.0));
+    app.world.insert_resource(PixelsPerUnit::new(100.0));
 
     let cam = app.world.spawn();
     app.world.add_component(cam, Camera2D::default());

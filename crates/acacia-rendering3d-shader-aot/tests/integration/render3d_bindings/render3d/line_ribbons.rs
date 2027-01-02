@@ -308,7 +308,9 @@ fn component_vertex_count(positions: &[Vec3], shape: &Shape) -> u32 {
     let color = |[r, g, b, a]: [f32; 4]| Color::new(r, g, b, a);
     let mut line = LineRenderer::default()
         .with_start_width(shape.start_width)
+        .unwrap()
         .with_end_width(shape.end_width)
+        .unwrap()
         .with_start_color(color(shape.start_color))
         .with_end_color(color(shape.end_color))
         .with_corner_vertices(shape.corner_vertices)
@@ -316,7 +318,7 @@ fn component_vertex_count(positions: &[Vec3], shape: &Shape) -> u32 {
         .with_alignment(shape.alignment)
         .with_texture_mode(shape.texture_mode)
         .with_loop_line(shape.closed);
-    line.set_positions(script_slice(positions));
+    line.set_positions(script_slice(positions)).unwrap();
     acacia_line::engine::rebuild_line_ribbon(&mut line, None);
     acacia_line::engine::LineRendererState::of(&line).ribbon.vertex_count()
 }

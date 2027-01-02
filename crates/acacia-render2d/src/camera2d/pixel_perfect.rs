@@ -98,6 +98,7 @@ impl Render2DSettings {
 
 /// How a [`Camera2D`] sizes its projection and render target.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum PixelScalingMode {
     /// Continuous orthographic view sized from the target viewport, [`PixelsPerUnit`] and
     /// [`Camera2D::zoom`].
@@ -116,6 +117,7 @@ pub enum PixelScalingMode {
 /// How a pixel-perfect [`Camera2D`] fits [`Camera2D::reference_resolution`] into an output
 /// viewport of a different aspect ratio.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum PixelFramingMode {
     /// Preserves the exact reference resolution, centring the active view with letterbox or
     /// pillarbox bars at the largest fitting integer scale (or aspect-preserving scale when the
@@ -134,6 +136,7 @@ pub enum PixelFramingMode {
 
 /// How a [`Camera2D`] quantizes positions to its world texel grid.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum PixelSnapMode {
     /// No quantization; camera and sprite vertices move smoothly across subpixels.
     #[default]
@@ -149,6 +152,7 @@ pub enum PixelSnapMode {
 /// How a [`Camera2D`] filters its intermediate render target when upscaling into the output
 /// viewport.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum PixelUpscaleFilter {
     /// Exact integer texel sampling (`floor(uv * dims)`), keeping pixel art crisp.
     #[default]
@@ -304,7 +308,7 @@ pub(crate) fn resolve_camera_2d_projection_for_output(
     let sanitized_vp = cam2d.viewport().sanitized();
     let base_pixels = acacia_render::engine::viewport_pixel_rect(sanitized_vp, target_w, target_h);
     let zoom = cam2d.zoom.abs().max(f32::EPSILON);
-    let ppu_val = settings.ppu.0.abs().max(f32::EPSILON);
+    let ppu_val = settings.ppu.value();
     let ref_w = cam2d.reference_resolution[0].max(1);
     let ref_h = cam2d.reference_resolution[1].max(1);
 

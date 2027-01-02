@@ -68,7 +68,7 @@ pub(super) fn spawn_plane_caster(
     app.world.add_component(
         entity,
         MeshRenderer::default()
-            .with_material(material)
+            .with_material(material.into())
             .with_shadow_casting_mode(mode),
     );
     app.world.add_component(
@@ -108,7 +108,7 @@ fn attach_identity_skin(app: &mut App, entity: Entity) {
     let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
         vec![Matrix4x4::IDENTITY],
-        SkinInfluences::new(vec![1; count], vec![SkinInfluence { joint: 0, weight: 1.0 }; count]).unwrap(),
+        SkinInfluences::new(vec![1; count], vec![SkinInfluence::new(0, 1.0); count]).unwrap(),
     );
     app.world.add_component(entity, skin);
 }
@@ -483,7 +483,7 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
                     app.world.add_component(
                         caster,
                         MeshRenderer::default()
-                            .with_material(mat)
+                            .with_material(mat.into())
                             .with_shadow_casting_mode(ShadowCastingMode::ShadowsOnly),
                     );
                     app.world.add_component(
@@ -499,7 +499,7 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
                 }
                 CasterRendererKind::Instanced => {
                     let mut inst = acacia_render3d::engine::instanced_mesh_renderer_from_handle(loaded(cube_mesh()))
-                        .with_material(mat)
+                        .with_material(mat.into())
                         .unwrap()
                         .with_space(InstanceSpace::World)
                         .with_shadow_casting_mode(ShadowCastingMode::ShadowsOnly);
@@ -578,7 +578,7 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
                     app.world.add_component(
                         caster,
                         MeshRenderer::default()
-                            .with_material(green_mat)
+                            .with_material(green_mat.into())
                             .with_shadow_casting_mode(ShadowCastingMode::On),
                     );
                     app.world.add_component(
@@ -594,7 +594,7 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
                 }
                 CasterRendererKind::Instanced => {
                     let mut inst = acacia_render3d::engine::instanced_mesh_renderer_from_handle(loaded(cube_mesh()))
-                        .with_material(green_mat)
+                        .with_material(green_mat.into())
                         .unwrap()
                         .with_space(InstanceSpace::World)
                         .with_shadow_casting_mode(ShadowCastingMode::On);
@@ -720,7 +720,7 @@ fn instanced_mesh_runtime_shadow_mode_transitions_update_shadows_in_both_directi
     let mat = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(mat, white());
     let mut inst = acacia_render3d::engine::instanced_mesh_renderer_from_handle(loaded(plane_mesh()))
-        .with_material(mat)
+        .with_material(mat.into())
         .unwrap()
         .with_space(InstanceSpace::World)
         .with_shadow_casting_mode(ShadowCastingMode::On);
@@ -802,7 +802,7 @@ fn double_sided_material_casts_from_both_sides_without_self_shadowing_closed_mes
         app.world.add_component(
             caster,
             MeshRenderer::default()
-                .with_material(single_mat)
+                .with_material(single_mat.into())
                 .with_shadow_casting_mode(ShadowCastingMode::On),
         );
         app.world.add_component(
@@ -822,7 +822,7 @@ fn double_sided_material_casts_from_both_sides_without_self_shadowing_closed_mes
         app.world
             .get_component_mut::<MeshRenderer>(caster)
             .unwrap()
-            .set_material(double_mat);
+            .set_material(double_mat.into());
         let double_sided = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
         assert!(
             lit[1] >= double_sided[1].saturating_add(64),

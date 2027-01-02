@@ -101,13 +101,13 @@ pub(super) fn view_texture_type(dimension: TextureViewDimension, sample_count: u
 pub(super) fn min_mag_filter(value: FilterMode) -> MTLSamplerMinMagFilter {
     match value {
         FilterMode::Nearest => MTLSamplerMinMagFilter::Nearest,
-        FilterMode::Linear => MTLSamplerMinMagFilter::Linear,
+        _ => MTLSamplerMinMagFilter::Linear,
     }
 }
 pub(super) fn mip_filter(value: FilterMode) -> MTLSamplerMipFilter {
     match value {
         FilterMode::Nearest => MTLSamplerMipFilter::Nearest,
-        FilterMode::Linear => MTLSamplerMipFilter::Linear,
+        _ => MTLSamplerMipFilter::Linear,
     }
 }
 pub(super) fn address_mode(value: AddressMode, border: Option<SamplerBorderColor>) -> MTLSamplerAddressMode {

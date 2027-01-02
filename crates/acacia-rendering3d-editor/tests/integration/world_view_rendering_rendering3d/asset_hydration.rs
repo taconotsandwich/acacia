@@ -306,7 +306,7 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
             .world
             .get_resource::<MaterialStore>()
             .unwrap()
-            .contains(grid_material)
+            .contains(grid_material.into())
     );
 }
 

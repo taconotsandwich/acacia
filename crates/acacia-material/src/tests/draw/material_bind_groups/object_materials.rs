@@ -95,7 +95,7 @@ impl Scene {
     fn mesh(&mut self, material: MaterialId) -> Entity {
         let entity = self.world.spawn();
         self.world
-            .insert(entity, MeshRenderer::default().with_material(material));
+            .insert(entity, MeshRenderer::default().with_material(material.into()));
         entity
     }
 
@@ -480,9 +480,11 @@ fn billboards_draw_their_overrides_and_decals_keep_no_bindings() {
     let billboard = scene.world.spawn();
     scene
         .world
-        .insert(billboard, BillboardRenderer::default().with_material(material));
+        .insert(billboard, BillboardRenderer::default().with_material(material.into()));
     let decal = scene.world.spawn();
-    scene.world.insert(decal, Decal::default().with_material(material.0));
+    scene
+        .world
+        .insert(decal, Decal::default().with_material(material.into()));
     for entity in [billboard, decal] {
         scene.set_color(entity, unlit_material_keys::BASE_COLOR, [1.0, 0.0, 0.0, 1.0]);
     }

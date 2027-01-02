@@ -26,7 +26,7 @@ pub fn generate_tilemap_2d_colliders_system(world: &mut World) {
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
-        .map(|p| p.0)
+        .map(|p| p.value())
         .unwrap_or(DEFAULT_PPU);
 
     let mut candidates: Vec<Entity> = Vec::new();

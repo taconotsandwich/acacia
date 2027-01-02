@@ -135,9 +135,9 @@ fn builtin_layouts_bind_every_generated_row_under_their_own_domain() {
 #[test]
 fn renderer_material_is_the_one_renderer_named() {
     let material = MaterialId(AssetId::new());
-    let mesh = MeshRenderer::default().with_material(material);
-    let billboard = BillboardRenderer::default().with_material(material);
-    let decal = Decal::default().with_material(material.0);
+    let mesh = MeshRenderer::default().with_material(material.into());
+    let billboard = BillboardRenderer::default().with_material(material.into());
+    let decal = Decal::default().with_material(material.into());
     assert_eq!(renderer_material(Some(&mesh), None, None), Ok(material));
     assert_eq!(renderer_material(None, Some(&billboard), None), Ok(material));
     assert_eq!(renderer_material(None, None, Some(&decal)), Ok(material));
@@ -330,7 +330,7 @@ fn bound(signature: u64, count: usize) -> MaterialOverrides {
     install(&mut world);
     let material = MaterialId(AssetId::new());
     let entity = world.spawn();
-    world.insert(entity, MeshRenderer::default().with_material(material));
+    world.insert(entity, MeshRenderer::default().with_material(material.into()));
     let mut layouts = MaterialBindingLayouts::new();
     let rows: Vec<(String, MaterialPropertyKind)> = (0..count)
         .map(|index| (format!("p{index}"), MaterialPropertyKind::Float))
@@ -525,5 +525,25 @@ fn override_errors_name_the_key() {
     assert_eq!(
         MaterialOverrideError::TooManyOverrides.to_string(),
         "the renderer already holds the most material overrides a set takes"
+    );
+}
+
+#[test]
+fn error_codes_are_the_places_of_the_csharp_enum() {
+    let key = MaterialPropertyKey::new("tint");
+    let errors = [
+        MaterialOverrideError::MissingRenderer,
+        MaterialOverrideError::SeveralRenderers,
+        MaterialOverrideError::MissingMaterialLayouts,
+        MaterialOverrideError::UnknownProperty { key },
+        MaterialOverrideError::PropertyKindMismatch { key },
+        MaterialOverrideError::PropertyKeyCollision { key },
+        MaterialOverrideError::NotFinite { key },
+        MaterialOverrideError::NilTexture { key },
+        MaterialOverrideError::TooManyOverrides,
+    ];
+    assert_eq!(
+        errors.map(crate::engine::material_override_error_code),
+        [0, 1, 2, 3, 4, 5, 6, 7, 8]
     );
 }

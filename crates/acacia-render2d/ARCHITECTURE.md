@@ -12,7 +12,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - Owns the 2D data surface (`asset-data`): `Sprite`, `TextureAtlas`,
   `SpriteMesh`, their stored forms and loaders, and `PixelsPerUnit`.
 - Owns the 2D components: `Camera2D`, `SpriteRenderer` (`SpriteDrawMode`,
-  `SpriteFilterMode`, `SpriteMaskInteraction`, `SpriteRendererError`),
+  an optional `FilterMode`, `SpriteMaskInteraction`, `SpriteRendererError`),
   `SortingGroup`, `SpriteMask` (`SpriteMaskError`), `YSort`,
   `IsometricSort`, `ParallaxLayer` (`ParallaxLayerError`), `ParallaxOffset`
   and runtime `ParallaxPhase`, with their node descriptors.
@@ -30,7 +30,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 |---|---|
 | `sprite_asset`, `loader`, `atlas_loader`, `units`, `serde_helpers` | Asset types and loaders; the data surface, with a stand-in atlas texture without pixels when headless |
 | `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D` (`TextureRef` target, `renderer`, virtual resolution, framing, optional per-camera upscale filter and pixel snap overrides resolved via `Render2DSettings` against `PixelPerfectDefaults`, smooth subpixel camera), screen/world conversions, `ExclusiveCamera2D`, `Render2DView`, `CameraViewportProviders` (including window main camera) |
-| `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `sorting_group`, `sorting_group_serde`, `sprite_mask`, `sprite_mask_serde`, `parallax`, `visibility` | `SpriteRenderer`, `SpriteDrawMode`, `SpriteFilterMode`, `SpriteMaskInteraction`, `SpriteRendererError`, `SortingGroup`, `SpriteMask`, `SpriteMaskError`, sort markers/`sprite_sort_key`, `ParallaxLayer`/`ParallaxOffset`, `VisibilityBitset2D` |
+| `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `sorting_group`, `sorting_group_serde`, `sprite_mask`, `sprite_mask_serde`, `parallax`, `visibility` | `SpriteRenderer`, `SpriteDrawMode`, `SpriteMaskInteraction`, `SpriteRendererError`, `SortingGroup`, `SpriteMask`, `SpriteMaskError`, sort markers/`sprite_sort_key`, `ParallaxLayer`/`ParallaxOffset`, `VisibilityBitset2D` |
 | `sprite_patches`, `polygon_mesh` | 9-slice/`Tiled` (`MAX_TILED_SPRITE_QUADS`) sub-quad decomposition, effective filter/size helpers; `SpriteMesh` validation and `AssetId`-keyed `SpritePolygonMeshCache` |
 | `effective_sprite` | `EffectiveSpriteRegistry`, the sprite override hook |
 | `render_feature` | `collect_sprites`, `cull_2d_entities`; `feature` (`AcaciaSpritesFeature`, `AcaciaWorldSpritesFeature`), `cull_pass`, `sprite_batch` (indirect slices, polygon/masked/custom-material/mask-op submission, CPU fallback), `contributor` (`RenderDrawRegistry2D`), `motion`, `world_lighting` |
@@ -95,7 +95,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
    shaders draw through their `LitSpriteCoverage` entry, and one without it
    (own varyings) masks `@location(1)` and keeps the layer beneath it.
 5. `sprite_cull.wgsl` binds at most four storage buffers per stage.
-6. `SpriteGpuTable` tracks per-slot `SpriteFilterMode`; non-bindless mixed
+6. `SpriteGpuTable` tracks the `FilterMode` of each slot, the atlas's where its renderer names none; non-bindless mixed
    filters fall back to per-batch samplers.
 7. Polygon `SpriteMesh` flips mirror signed scale and pivot around the anchor
    with one cached mesh buffer per `AssetId`.
@@ -145,6 +145,6 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - `script`: re-exports `Camera2D`, `PixelScalingMode`, `PixelFramingMode`,
   `PixelSnapMode`, `PixelUpscaleFilter`, `ParallaxLayer`,
   `ParallaxLayerError`, `PivotMode`, `SortingGroup`, `Sprite`,
-  `SpriteDrawMode`, `SpriteFilterMode`, `SpriteMask`, `SpriteMaskError`,
+  `SpriteDrawMode`, `SpriteMask`, `SpriteMaskError`,
   `SpriteMaskInteraction`, `SpriteRenderer`, `SpriteRendererError`,
   `PixelsPerUnit`, `TextureAtlas`.

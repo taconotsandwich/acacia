@@ -141,8 +141,8 @@ fn color_vision(table: &Table) -> Result<ColorVisionFilter, SettingsError> {
         ));
     }
     Ok(ColorVisionFilter {
-        deficiency: enum_from_table(table, COLOR_VISION_DEFICIENCY_KEY, &ColorVisionDeficiency::ALL)?,
-        mode: enum_from_table(table, COLOR_VISION_MODE_KEY, &ColorVisionMode::ALL)?,
+        deficiency: enum_from_table(table, COLOR_VISION_DEFICIENCY_KEY, ColorVisionDeficiency::ALL)?,
+        mode: enum_from_table(table, COLOR_VISION_MODE_KEY, ColorVisionMode::ALL)?,
         strength,
     })
 }
@@ -300,12 +300,12 @@ impl AuthoringSettingsProvider for AcaciaRenderPipelineAsset {
             COLOR_VISION_DEFICIENCY_KEY.to_string(),
             Value::Integer(enum_ordinal(
                 Some(self.color_vision.deficiency),
-                &ColorVisionDeficiency::ALL,
+                ColorVisionDeficiency::ALL,
             )),
         );
         table.insert(
             COLOR_VISION_MODE_KEY.to_string(),
-            Value::Integer(enum_ordinal(Some(self.color_vision.mode), &ColorVisionMode::ALL)),
+            Value::Integer(enum_ordinal(Some(self.color_vision.mode), ColorVisionMode::ALL)),
         );
         table.insert(
             COLOR_VISION_STRENGTH_KEY.to_string(),

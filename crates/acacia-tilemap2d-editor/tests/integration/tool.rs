@@ -853,7 +853,7 @@ fn world_pixels_per_unit_controls_2d_paint_targeting() {
             view.reload_world(&empty_world).unwrap();
             view.world_mut()
                 .expect("viewport world loaded")
-                .insert_resource(acacia_render2d::PixelsPerUnit(16.0));
+                .insert_resource(acacia_render2d::PixelsPerUnit::new(16.0));
         })
         .expect("viewport present");
 

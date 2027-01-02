@@ -65,7 +65,7 @@ fn runtime_texture_resolves_to_set_icon_command_and_nil_resets() {
         let handle = registry
             .create(2, 2, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
             .expect("create runtime texture");
-        assert!(registry.set_pixels(handle, &pixels));
+        registry.set_pixels(handle, &pixels).unwrap();
         handle.value()
     };
     let tex = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle));

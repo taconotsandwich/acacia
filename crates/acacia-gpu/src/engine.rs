@@ -8,8 +8,8 @@ use acacia_rhi::TextureFormat as RhiTextureFormat;
 use crate::compute_handle::{ComputeInput, ComputeKernel};
 use crate::handle::GpuTextureId;
 use crate::readback::ReadbackError;
-use crate::runtime_render_texture::RuntimeRenderTextureEntry;
-use crate::runtime_texture::{RuntimeTextureEntry, TextureFilterMode};
+use crate::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureError};
+use crate::runtime_texture::{RuntimeTextureEntry, RuntimeTextureError};
 use crate::texture_format::TextureFormat;
 
 /// Engine-only backing state for a [`RuntimeRenderTextureEntry`].
@@ -121,13 +121,30 @@ pub const fn texture_format_from_rhi(format: RhiTextureFormat) -> Option<Texture
     }
 }
 
-/// Try to convert a `u8` discriminant into a [`TextureFilterMode`].
-pub const fn texture_filter_mode_from_u8(v: u8) -> Option<TextureFilterMode> {
-    match v {
-        0 => Some(TextureFilterMode::Point),
-        1 => Some(TextureFilterMode::Bilinear),
-        2 => Some(TextureFilterMode::Trilinear),
-        _ => None,
+/// The place of `error` in C# `RuntimeTextureError`.
+pub const fn runtime_texture_error_code(error: RuntimeTextureError) -> u8 {
+    match error {
+        RuntimeTextureError::ZeroSize { .. } => 0,
+        RuntimeTextureError::UnsupportedFormat { .. } => 1,
+        RuntimeTextureError::SizeOverflow { .. } => 2,
+        RuntimeTextureError::SideOverLimit { .. } => 3,
+        RuntimeTextureError::Allocation { .. } => 4,
+        RuntimeTextureError::InvalidHandle => 5,
+        RuntimeTextureError::PixelOutOfBounds { .. } => 6,
+        RuntimeTextureError::DataLengthMismatch { .. } => 7,
+        RuntimeTextureError::MissingResource(_) => 8,
+    }
+}
+
+/// The place of `error` in C# `RuntimeRenderTextureError`.
+pub const fn runtime_render_texture_error_code(error: RuntimeRenderTextureError) -> u8 {
+    match error {
+        RuntimeRenderTextureError::ZeroSize { .. } => 0,
+        RuntimeRenderTextureError::UnsupportedFormat { .. } => 1,
+        RuntimeRenderTextureError::SideOverLimit { .. } => 2,
+        RuntimeRenderTextureError::InvalidSampleCount { .. } => 3,
+        RuntimeRenderTextureError::InvalidHandle => 4,
+        RuntimeRenderTextureError::MissingResource(_) => 5,
     }
 }
 

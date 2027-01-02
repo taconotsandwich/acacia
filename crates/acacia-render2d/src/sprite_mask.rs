@@ -3,7 +3,7 @@
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToGlam;
-use acacia_core::{AssetId, ComponentTypeId, Entity, FilterMode, Vector2};
+use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, FilterMode, Vector2};
 use acacia_ecs::engine::{has_any_previous_pose_2d, visual_world_transform_2d, world_interpolation_alpha};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Component, RenderLayers, World};
@@ -26,6 +26,7 @@ use crate::sprite_asset::Sprite;
 /// How a 2D renderer interacts with active [`SpriteMask`] stencil regions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum SpriteMaskInteraction {
     /// Ignore sprite masks (draw unconditionally).
     #[default]
@@ -102,14 +103,18 @@ pub struct SpriteMask {
 
 impl Default for SpriteMask {
     fn default() -> Self {
-        Self::new(Handle::new(AssetId::NIL))
+        Self::new(AssetRef::nil())
     }
 }
 
 impl SpriteMask {
     /// Create a sprite mask for `sprite` with `alpha_cutoff = 0.5` and custom
     /// range disabled.
-    pub fn new(sprite: Handle<Sprite>) -> Self {
+    pub fn new(sprite: AssetRef<Sprite>) -> Self {
+        Self::from_handle(Handle::new(sprite.id()))
+    }
+
+    pub(crate) fn from_handle(sprite: Handle<Sprite>) -> Self {
         Self {
             sprite,
             alpha_cutoff: 0.5,
@@ -121,16 +126,18 @@ impl SpriteMask {
         }
     }
 
-    pub fn sprite(&self) -> &Handle<Sprite> {
-        &self.sprite
+    pub fn sprite(&self) -> AssetRef<Sprite> {
+        AssetRef::new(self.sprite.id())
     }
 
-    pub fn set_sprite(&mut self, sprite: Handle<Sprite>) {
-        self.sprite = sprite;
+    pub fn set_sprite(&mut self, sprite: AssetRef<Sprite>) {
+        if self.sprite.id() != sprite.id() {
+            self.sprite = Handle::new(sprite.id());
+        }
     }
 
-    pub fn with_sprite(mut self, sprite: Handle<Sprite>) -> Self {
-        self.sprite = sprite;
+    pub fn with_sprite(mut self, sprite: AssetRef<Sprite>) -> Self {
+        self.set_sprite(sprite);
         self
     }
 

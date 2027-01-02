@@ -171,7 +171,7 @@ fn sprite_instance_normalizes_an_offset_region_by_each_atlas_dimension() {
         100.0,
     );
     let instance = build_instance(
-        &SpriteRenderer::new(Handle::new(AssetId::NIL)),
+        &crate::engine::sprite_renderer_from_handle(Handle::new(AssetId::NIL)),
         Vec2::ZERO,
         0.0,
         Vec2::ONE,

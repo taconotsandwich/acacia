@@ -215,7 +215,7 @@ fn blinn_phong_forward_lit_filters_by_light_layer_mask() {
         .world_mut()
         .get_component_mut::<MeshRenderer>(wall)
         .unwrap()
-        .set_material(id);
+        .set_material(id.into());
     scene.world_mut().register_component::<RenderLayers>("RenderLayers");
     scene.world_mut().insert(wall, RenderLayers(0b10));
 
@@ -260,7 +260,7 @@ fn stylized_forward_filters_by_light_layer_mask() {
         .world_mut()
         .get_component_mut::<MeshRenderer>(wall)
         .unwrap()
-        .set_material(id);
+        .set_material(id.into());
     scene.world_mut().register_component::<RenderLayers>("RenderLayers");
     scene.world_mut().insert(wall, RenderLayers(0b10));
 

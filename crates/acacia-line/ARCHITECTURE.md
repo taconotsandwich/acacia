@@ -23,7 +23,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `types` | `LineAlignment` (view-facing or along local Z) and `TextureMode` |
+| `types` | `LineAlignment` (view-facing or along local Z), `TextureMode` and `LineRendererError`, why either component refused a value |
 | `ribbon` | `LineRibbon`: the points and params a ribbon is drawn from, their GPU layout and vertex count |
 | `line_renderer` | `LineRenderer`, ribbon rebuilds from world points |
 | `trail_renderer` | `TrailRenderer`, `TrailRingBuffer`, sampling, eviction and rebuilds |
@@ -118,4 +118,4 @@ The shader is `shaders/line/line.wgsl`, which imports the expansion in
 ## Entry points
 
 - `LinePlugin`, added by `acacia-runtime` and the rendering3d World View.
-- `script`: opt-in script surface re-exporting `LineRenderer`, `TrailRenderer`, `LineAlignment` and `TextureMode`.
+- `script`: opt-in script surface re-exporting `LineRenderer`, `TrailRenderer`, `LineAlignment`, `TextureMode` and `LineRendererError`.

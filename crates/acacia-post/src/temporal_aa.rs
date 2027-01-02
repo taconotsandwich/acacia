@@ -53,30 +53,32 @@ const DEPTH: &str = "depth";
 
 /// How carefully the resolve reads and holds the history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum TemporalAntiAliasingQuality {
-    /// A bilinear history held to the 3x3's min/max box.
-    Low,
     /// A Catmull-Rom history held to the 3x3's min/max box.
     #[default]
-    Medium,
+    Medium = 0,
+    /// A bilinear history held to the 3x3's min/max box.
+    Low = 1,
     /// A Catmull-Rom history clipped to the 3x3's variance in YCoCg.
-    High,
+    High = 2,
 }
 
 impl TemporalAntiAliasingQuality {
-    /// The quality the authored setting `value` names: 0 low, 1 medium, 2
+    /// The quality the authored setting `value` names: 0 medium, 1 low, 2
     /// high.
     pub(crate) fn from_index(value: u32) -> Option<Self> {
         match value {
-            0 => Some(Self::Low),
-            1 => Some(Self::Medium),
+            0 => Some(Self::Medium),
+            1 => Some(Self::Low),
             2 => Some(Self::High),
             _ => None,
         }
     }
 
-    /// The index the shader and the authored setting name this quality by.
-    pub(crate) fn index(self) -> u32 {
+    /// The level the resolve shader reads: the history tap and the clamp
+    /// grow with it.
+    pub(crate) const fn shader_level(self) -> u32 {
         match self {
             Self::Low => 0,
             Self::Medium => 1,
@@ -210,7 +212,7 @@ pub(crate) fn resolve_params(
         sharpness: config.sharpness.clamp(0.0, 1.0),
         anti_flicker: config.anti_flicker.clamp(0.0, 1.0),
         exposure_ratio,
-        quality: config.quality.index(),
+        quality: config.quality.shader_level(),
         history_valid: u32::from(history_valid),
         has_motion: u32::from(has_motion),
         has_reactive: u32::from(has_reactive),
@@ -350,7 +352,7 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaTemporalAntiAliasingFe
         SettingSchema::new(
             self.id().to_owned(),
             vec![
-                enum_field("quality", 1, &["Low", "Medium", "High"]),
+                enum_field("quality", 0, &["Medium", "Low", "High"]),
                 f32_field("sharpness", 0.0, Some(0.0), Some(1.0)),
                 f32_field("current_frame_weight", 0.1, Some(0.01), Some(1.0)),
                 f32_field("anti_flicker", 0.5, Some(0.0), Some(1.0)),

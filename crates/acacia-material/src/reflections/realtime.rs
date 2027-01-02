@@ -394,8 +394,9 @@ fn ensure_gpu(
         ) else {
             return Ok(());
         };
-        state.runtime.target =
-            registry.create_with_gpu(PREFILTER_BASE_SIZE, PREFILTER_BASE_SIZE, format, gpu, &mut textures);
+        state.runtime.target = registry
+            .create_with_gpu(PREFILTER_BASE_SIZE, PREFILTER_BASE_SIZE, format, gpu, &mut textures)
+            .ok();
         world.insert_resource(registry);
         world.insert_resource(textures);
     }

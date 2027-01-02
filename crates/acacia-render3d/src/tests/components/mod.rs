@@ -73,3 +73,25 @@ fn mesh_renderer_bake_layout_updates_through_engine_helpers() {
     assert_eq!(renderer.global_illumination(), GlobalIllumination::Lightmap);
     assert_eq!(renderer.lightmap_scale(), 2.5);
 }
+
+#[test]
+fn a_billboard_refuses_a_size_that_is_not_finite_or_negative() {
+    let mut billboard = crate::BillboardRenderer::default();
+    let size = acacia_core::Vector2::new(0.0, 2.0);
+    assert_eq!(billboard.set_size(size), Ok(()));
+    for refused in [
+        acacia_core::Vector2::new(-1.0, 1.0),
+        acacia_core::Vector2::new(1.0, -1.0),
+        acacia_core::Vector2::new(f32::NAN, 1.0),
+    ] {
+        assert_eq!(
+            billboard.set_size(refused),
+            Err(crate::BillboardRendererError::InvalidSize)
+        );
+    }
+    assert_eq!(billboard.size(), size);
+    assert_eq!(
+        crate::engine::billboard_renderer_error_code(crate::BillboardRendererError::InvalidSize),
+        0
+    );
+}

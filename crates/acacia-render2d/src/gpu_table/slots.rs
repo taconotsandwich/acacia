@@ -20,7 +20,7 @@ use crate::instance::pack_flags_atlas_with_layer;
 use crate::parallax::{ParallaxOffset, ParallaxPhase};
 use crate::polygon_mesh::valid_sprite_mesh;
 use crate::render_feature::{resolve_atlas_asset, resolve_sprite_asset};
-use crate::renderer::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer};
+use crate::renderer::{SpriteDrawMode, SpriteRenderer};
 use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 use crate::sprite_mask::SpriteMaskInteraction;
@@ -113,7 +113,7 @@ impl SpriteGpuTable {
         self.slot_to_entity[idx] = None;
         self.slot_normal_asset[idx] = None;
         self.slot_effective_sprite[idx] = None;
-        self.slot_filter_mode[idx] = SpriteFilterMode::Atlas;
+        self.slot_filter_mode[idx] = None;
         self.slot_was_drawable[idx] = false;
         self.slot_sub_key[idx] = [0, 0, 0];
         self.free_slots.push(slot);
@@ -174,7 +174,7 @@ impl SpriteGpuTable {
         self.slot_atlas_id.push(None);
         self.slot_normal_asset.push(None);
         self.slot_effective_sprite.push(None);
-        self.slot_filter_mode.push(SpriteFilterMode::Atlas);
+        self.slot_filter_mode.push(None);
         self.slot_effective_filter.push(FilterMode::Nearest);
         self.slot_was_visible.push(false);
         self.slot_was_drawable.push(false);
@@ -220,7 +220,7 @@ impl SpriteGpuTable {
         atlas_id: Option<AssetId>,
         normal_asset: Option<AssetId>,
         effective_sprite_id: Option<AssetId>,
-        filter_mode: SpriteFilterMode,
+        filter_mode: Option<FilterMode>,
         effective_filter: FilterMode,
     ) {
         let idx = slot as usize;
@@ -417,7 +417,7 @@ impl SpriteGpuTable {
             None
         };
 
-        if let Some(material_handle) = renderer.material().cloned() {
+        if let Some(material_handle) = renderer.material.clone() {
             if !self.polygon_records.is_empty() {
                 self.polygon_records.remove(&entity);
             }
@@ -726,7 +726,7 @@ impl SpriteGpuTable {
             if repeating_active {
                 let trailing: Vec<u32> = self.entity_extra_slots.get(&entity).cloned().unwrap_or_default();
                 for slot in trailing {
-                    self.mask_off_slot(slot, None, None, None, SpriteFilterMode::Atlas, FilterMode::Nearest);
+                    self.mask_off_slot(slot, None, None, None, None, FilterMode::Nearest);
                 }
             }
             self.patches_scratch = patches;
@@ -809,7 +809,7 @@ impl SpriteGpuTable {
                 .get(&entity)
                 .map_or_else(Vec::new, |extra| extra[needed_extra..].to_vec());
             for slot in trailing_slots {
-                self.mask_off_slot(slot, None, None, None, SpriteFilterMode::Atlas, FilterMode::Nearest);
+                self.mask_off_slot(slot, None, None, None, None, FilterMode::Nearest);
             }
         }
     }

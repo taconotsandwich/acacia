@@ -42,13 +42,13 @@ fn shadow_casting_mode_wire_tags_names_and_predicates_match() {
     assert_eq!(
         ShadowCastingMode::ALL,
         [
-            ShadowCastingMode::Off,
             ShadowCastingMode::On,
+            ShadowCastingMode::Off,
             ShadowCastingMode::TwoSided,
             ShadowCastingMode::ShadowsOnly,
         ]
     );
-    for (tag, mode) in ShadowCastingMode::ALL.into_iter().enumerate() {
+    for (tag, mode) in ShadowCastingMode::ALL.iter().copied().enumerate() {
         assert_eq!(mode as u8, tag as u8);
         assert_eq!(ShadowCastingMode::from_u8(tag as u8), Some(mode));
         assert_eq!(ShadowCastingMode::from_name(mode.name()), Some(mode));

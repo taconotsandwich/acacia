@@ -181,7 +181,7 @@ impl TemporalView {
         );
         self.app
             .world
-            .add_component(quad, MeshRenderer::default().with_material(id));
+            .add_component(quad, MeshRenderer::default().with_material(id.into()));
         self.app.world.add_component(quad, covering(left, z));
         quad
     }

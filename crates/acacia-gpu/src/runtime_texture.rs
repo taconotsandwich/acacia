@@ -1,3 +1,7 @@
+use core::ops::Range;
+
+use acacia_core::color::{linear_to_srgb, srgb_to_linear};
+use acacia_core::{FilterMode, TextureWrapMode, Vector4};
 use acacia_ecs::Resource;
 
 use acacia_rhi::{
@@ -12,27 +16,20 @@ use crate::slot_map::SlotMap;
 use crate::texture_format::TextureFormat;
 use crate::texture_store::TextureStore;
 
-/// Texture filtering mode.
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextureFilterMode {
-    Point = 0,
-    Bilinear = 1,
-    Trilinear = 2,
-}
-
 /// A CPU-side runtime texture entry with an optional GPU backing texture.
 pub struct RuntimeTextureEntry {
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
-    pub filter_mode: TextureFilterMode,
-    pub wrap_mode: acacia_core::TextureWrapMode,
+    pub filter_mode: FilterMode,
+    pub wrap_mode: TextureWrapMode,
     pub(crate) state: RuntimeTextureState,
 }
 
-/// Why [`RuntimeTextureRegistry::create`] made no texture.
+/// Why a runtime texture call was refused. The variants cross the C ABI by
+/// their position, in the order of C# `RuntimeTextureError`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum RuntimeTextureError {
     #[error("a runtime texture needs a non-zero width and height, not {width}x{height}")]
     ZeroSize { width: u32, height: u32 },
@@ -48,6 +45,15 @@ pub enum RuntimeTextureError {
     SideOverLimit { width: u32, height: u32, limit: u32 },
     #[error("the {bytes} bytes of a {width}x{height} texture could not be allocated")]
     Allocation { width: u32, height: u32, bytes: usize },
+    #[error("the runtime texture handle no longer names a live texture")]
+    InvalidHandle,
+    #[error("pixel ({x}, {y}) is outside the runtime texture")]
+    PixelOutOfBounds { x: u32, y: u32 },
+    #[error("expected {expected} pixel bytes, found {found}")]
+    DataLengthMismatch { expected: usize, found: usize },
+    /// The world lacks the named resource that runtime textures need.
+    #[error("the world has no {0}, which runtime textures need")]
+    MissingResource(&'static str),
 }
 
 /// Handle to an entry in [`RuntimeTextureRegistry`].
@@ -134,8 +140,8 @@ impl RuntimeTextureRegistry {
             width,
             height,
             format,
-            filter_mode: TextureFilterMode::Bilinear,
-            wrap_mode: acacia_core::TextureWrapMode::Repeat,
+            filter_mode: FilterMode::Linear,
+            wrap_mode: TextureWrapMode::Repeat,
             state: RuntimeTextureState {
                 cpu_buffer,
                 gpu_dirty: false,
@@ -195,64 +201,60 @@ impl RuntimeTextureRegistry {
         self.textures.get(handle).ok().map(|entry| entry.state.revision)
     }
 
-    /// Set a single pixel in the CPU buffer. Coordinates are clamped to texture
-    /// bounds. Color components are `[0.0, 1.0]` for 8-bit formats and raw
-    /// float values for float formats.
-    #[allow(clippy::too_many_arguments)]
+    /// Set one pixel in the CPU buffer to `value`, the channels a shader reads
+    /// from it: an sRGB format stores the encoded color, an 8-bit format clamps
+    /// each channel to 0 to 1, and a format with fewer channels drops the rest.
     pub fn set_pixel(
         &mut self,
         handle: Handle<RuntimeTextureEntry>,
         x: u32,
         y: u32,
-        r: f32,
-        g: f32,
-        b: f32,
-        a: f32,
-    ) -> bool {
-        let tex = match self.textures.get_mut(handle) {
-            Ok(t) => t,
-            Err(_) => return false,
-        };
-        if x >= tex.width || y >= tex.height || !tex.format.supports_runtime_texture() {
-            return false;
-        }
-        let bpp = tex.format.bytes_per_pixel();
-        let offset = ((y as usize) * (tex.width as usize) + (x as usize)) * bpp;
-        if !write_pixel(&mut tex.state.cpu_buffer[offset..offset + bpp], tex.format, r, g, b, a) {
-            return false;
-        }
+        value: Vector4,
+    ) -> Result<(), RuntimeTextureError> {
+        let tex = self
+            .textures
+            .get_mut(handle)
+            .map_err(|_| RuntimeTextureError::InvalidHandle)?;
+        let texel = tex.texel(x, y)?;
+        write_pixel(&mut tex.state.cpu_buffer[texel], tex.format, value)?;
         tex.state.gpu_dirty = true;
         tex.state.revision = tex.state.revision.wrapping_add(1);
-        true
+        Ok(())
     }
 
-    /// Get a single pixel from the CPU buffer. Returns `None` if the handle is
-    /// invalid or coordinates are out of bounds.
-    pub fn get_pixel(&self, handle: Handle<RuntimeTextureEntry>, x: u32, y: u32) -> Option<[f32; 4]> {
-        let tex = self.textures.get(handle).ok()?;
-        if x >= tex.width || y >= tex.height || !tex.format.supports_runtime_texture() {
-            return None;
-        }
-        let bpp = tex.format.bytes_per_pixel();
-        let offset = ((y as usize) * (tex.width as usize) + (x as usize)) * bpp;
-        read_pixel(&tex.state.cpu_buffer[offset..offset + bpp], tex.format)
+    /// The channels a shader reads from one pixel of the CPU buffer. A channel
+    /// the format lacks reads 0, or 1 for alpha.
+    pub fn get_pixel(
+        &self,
+        handle: Handle<RuntimeTextureEntry>,
+        x: u32,
+        y: u32,
+    ) -> Result<Vector4, RuntimeTextureError> {
+        let tex = self
+            .textures
+            .get(handle)
+            .map_err(|_| RuntimeTextureError::InvalidHandle)?;
+        read_pixel(&tex.state.cpu_buffer[tex.texel(x, y)?], tex.format)
     }
 
     /// Replace the entire CPU buffer with raw pixel data. The data length must
     /// match `width * height * bytes_per_pixel`.
-    pub fn set_pixels(&mut self, handle: Handle<RuntimeTextureEntry>, data: &[u8]) -> bool {
-        let tex = match self.textures.get_mut(handle) {
-            Ok(t) => t,
-            Err(_) => return false,
-        };
-        let expected = (tex.width as usize) * (tex.height as usize) * tex.format.bytes_per_pixel();
+    pub fn set_pixels(&mut self, handle: Handle<RuntimeTextureEntry>, data: &[u8]) -> Result<(), RuntimeTextureError> {
+        let tex = self
+            .textures
+            .get_mut(handle)
+            .map_err(|_| RuntimeTextureError::InvalidHandle)?;
+        let expected = tex.state.cpu_buffer.len();
         if data.len() != expected {
-            return false;
+            return Err(RuntimeTextureError::DataLengthMismatch {
+                expected,
+                found: data.len(),
+            });
         }
         tex.state.cpu_buffer.copy_from_slice(data);
         tex.state.gpu_dirty = true;
         tex.state.revision = tex.state.revision.wrapping_add(1);
-        true
+        Ok(())
     }
 
     /// Get a reference to the raw CPU pixel buffer.
@@ -330,80 +332,59 @@ impl Default for RuntimeTextureRegistry {
     }
 }
 
-/// Write a single pixel's RGBA f32 values into the buffer at the given offset.
-fn write_pixel(buf: &mut [u8], format: TextureFormat, r: f32, g: f32, b: f32, a: f32) -> bool {
-    match format {
-        TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb => {
-            buf[0] = (r.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            buf[1] = (g.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            buf[2] = (b.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            buf[3] = (a.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            true
+impl RuntimeTextureEntry {
+    /// Where the pixel at (`x`, `y`) lies in the CPU buffer.
+    fn texel(&self, x: u32, y: u32) -> Result<Range<usize>, RuntimeTextureError> {
+        if x >= self.width || y >= self.height {
+            return Err(RuntimeTextureError::PixelOutOfBounds { x, y });
         }
-        TextureFormat::Rg8Unorm => {
-            buf[0] = (r.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            buf[1] = (g.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            true
-        }
-        TextureFormat::R8Unorm => {
-            buf[0] = (r.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            true
-        }
-        TextureFormat::Rgba16Float => {
-            let bytes_r = f16_to_bytes(r);
-            let bytes_g = f16_to_bytes(g);
-            let bytes_b = f16_to_bytes(b);
-            let bytes_a = f16_to_bytes(a);
-            buf[0..2].copy_from_slice(&bytes_r);
-            buf[2..4].copy_from_slice(&bytes_g);
-            buf[4..6].copy_from_slice(&bytes_b);
-            buf[6..8].copy_from_slice(&bytes_a);
-            true
-        }
-        TextureFormat::Rg16Float => {
-            let bytes_r = f16_to_bytes(r);
-            let bytes_g = f16_to_bytes(g);
-            buf[0..2].copy_from_slice(&bytes_r);
-            buf[2..4].copy_from_slice(&bytes_g);
-            true
-        }
-        TextureFormat::R32Float => {
-            buf[0..4].copy_from_slice(&r.to_le_bytes());
-            true
-        }
-        TextureFormat::Rgba32Float
-        | TextureFormat::Rg11B10Ufloat
-        | TextureFormat::Depth32Float
-        | TextureFormat::Depth24Plus
-        | TextureFormat::Depth24PlusStencil8 => false,
+        let bytes = self.format.bytes_per_pixel();
+        let start = (y as usize * self.width as usize + x as usize) * bytes;
+        Ok(start..start + bytes)
     }
 }
 
-/// Read a single pixel from the buffer and return as RGBA f32 values.
-fn read_pixel(buf: &[u8], format: TextureFormat) -> Option<[f32; 4]> {
+/// Store the channels of `value` in `format` in the bytes of one pixel.
+fn write_pixel(buf: &mut [u8], format: TextureFormat, value: Vector4) -> Result<(), RuntimeTextureError> {
+    let unorm = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+    let Vector4 { x, y, z, w } = value;
     match format {
-        TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb => Some([
-            buf[0] as f32 / 255.0,
-            buf[1] as f32 / 255.0,
-            buf[2] as f32 / 255.0,
-            buf[3] as f32 / 255.0,
-        ]),
-        TextureFormat::Rg8Unorm => Some([buf[0] as f32 / 255.0, buf[1] as f32 / 255.0, 0.0, 1.0]),
-        TextureFormat::R8Unorm => Some([buf[0] as f32 / 255.0, 0.0, 0.0, 1.0]),
-        TextureFormat::Rgba16Float => Some([
+        TextureFormat::Rgba8Unorm => buf.copy_from_slice(&[x, y, z, w].map(unorm)),
+        TextureFormat::Rgba8UnormSrgb => {
+            let encoded = |channel: f32| unorm(linear_to_srgb(channel.clamp(0.0, 1.0)));
+            buf.copy_from_slice(&[encoded(x), encoded(y), encoded(z), unorm(w)]);
+        }
+        TextureFormat::Rg8Unorm => buf.copy_from_slice(&[x, y].map(unorm)),
+        TextureFormat::R8Unorm => buf[0] = unorm(x),
+        TextureFormat::Rgba16Float => buf.copy_from_slice([x, y, z, w].map(f16_to_bytes).as_flattened()),
+        TextureFormat::Rg16Float => buf.copy_from_slice([x, y].map(f16_to_bytes).as_flattened()),
+        TextureFormat::R32Float => buf.copy_from_slice(&x.to_le_bytes()),
+        _ => return Err(RuntimeTextureError::UnsupportedFormat { format }),
+    }
+    Ok(())
+}
+
+/// The channels a shader reads from the bytes of one pixel in `format`.
+fn read_pixel(buf: &[u8], format: TextureFormat) -> Result<Vector4, RuntimeTextureError> {
+    let unorm = |byte: u8| f32::from(byte) / 255.0;
+    Ok(match format {
+        TextureFormat::Rgba8Unorm => Vector4::new(unorm(buf[0]), unorm(buf[1]), unorm(buf[2]), unorm(buf[3])),
+        TextureFormat::Rgba8UnormSrgb => {
+            let decoded = |byte: u8| srgb_to_linear(unorm(byte));
+            Vector4::new(decoded(buf[0]), decoded(buf[1]), decoded(buf[2]), unorm(buf[3]))
+        }
+        TextureFormat::Rg8Unorm => Vector4::new(unorm(buf[0]), unorm(buf[1]), 0.0, 1.0),
+        TextureFormat::R8Unorm => Vector4::new(unorm(buf[0]), 0.0, 0.0, 1.0),
+        TextureFormat::Rgba16Float => Vector4::new(
             f16_from_bytes(&buf[0..2]),
             f16_from_bytes(&buf[2..4]),
             f16_from_bytes(&buf[4..6]),
             f16_from_bytes(&buf[6..8]),
-        ]),
-        TextureFormat::Rg16Float => Some([f16_from_bytes(&buf[0..2]), f16_from_bytes(&buf[2..4]), 0.0, 1.0]),
-        TextureFormat::R32Float => Some([f32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]), 0.0, 0.0, 1.0]),
-        TextureFormat::Rgba32Float
-        | TextureFormat::Rg11B10Ufloat
-        | TextureFormat::Depth32Float
-        | TextureFormat::Depth24Plus
-        | TextureFormat::Depth24PlusStencil8 => None,
-    }
+        ),
+        TextureFormat::Rg16Float => Vector4::new(f16_from_bytes(&buf[0..2]), f16_from_bytes(&buf[2..4]), 0.0, 1.0),
+        TextureFormat::R32Float => Vector4::new(f32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]), 0.0, 0.0, 1.0),
+        _ => return Err(RuntimeTextureError::UnsupportedFormat { format }),
+    })
 }
 
 /// Minimal f32 -> f16 conversion (IEEE 754 half-precision).

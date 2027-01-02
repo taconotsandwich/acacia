@@ -66,8 +66,10 @@ pub fn sprites(app: &mut App, gpu: &GpuDevice) {
     let entities = grid()
         .map(|(cell, look)| {
             let entity = app.world.spawn();
-            app.world
-                .add_component(entity, SpriteRenderer::new(sprites[look].clone()));
+            app.world.add_component(
+                entity,
+                acacia_render2d::engine::sprite_renderer_from_handle(sprites[look].clone()),
+            );
             place_2d(
                 app,
                 entity,
@@ -108,7 +110,7 @@ pub fn meshes_at_rest(app: &mut App) -> Vec<Entity> {
             app.world
                 .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh.clone()));
             app.world
-                .add_component(entity, MeshRenderer::default().with_material(materials[look]));
+                .add_component(entity, MeshRenderer::default().with_material(materials[look].into()));
             let position = (cell * 2.0).extend(50.0);
             place_3d(
                 app,

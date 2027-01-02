@@ -1,12 +1,11 @@
 use super::super::tests::triangle_mesh;
 use super::*;
-use acacia_core::Color;
 use acacia_mesh::MeshVertexAttributes;
 
 #[test]
 fn attribute_vertices_preserve_matching_attributes_and_fallback_partial_uvs() {
     let mut mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUV);
-    *acacia_mesh::engine::colors_mut(&mut mesh) = vec![Color::new(0.2, 0.4, 0.6, 0.8)];
+    *acacia_mesh::engine::colors_mut(&mut mesh) = vec![[0.2, 0.4, 0.6, 0.8]];
     let positions = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]];
 
     let vertices = attribute_vertices(&mesh, &positions);

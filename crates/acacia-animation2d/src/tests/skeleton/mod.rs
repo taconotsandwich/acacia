@@ -34,11 +34,11 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
     let influences = SkinInfluences::new(
         vec![2, 1, 1, 1],
         vec![
-            SkinInfluence { joint: 1, weight: 0.75 },
-            SkinInfluence { joint: 2, weight: 0.25 },
-            SkinInfluence { joint: 1, weight: 1.0 },
-            SkinInfluence { joint: 1, weight: 1.0 },
-            SkinInfluence { joint: 1, weight: 1.0 },
+            SkinInfluence::new(1, 0.75),
+            SkinInfluence::new(2, 0.25),
+            SkinInfluence::new(1, 1.0),
+            SkinInfluence::new(1, 1.0),
+            SkinInfluence::new(1, 1.0),
         ],
     )
     .expect("valid SkinInfluences");
@@ -495,9 +495,9 @@ fn validation_rejects_malformed_versions_hierarchy_indices_and_geometry() {
     let mismatch_inf = SkinInfluences::new(
         vec![1, 1, 1],
         vec![
-            SkinInfluence { joint: 0, weight: 1.0 },
-            SkinInfluence { joint: 0, weight: 1.0 },
-            SkinInfluence { joint: 0, weight: 1.0 },
+            SkinInfluence::new(0, 1.0),
+            SkinInfluence::new(0, 1.0),
+            SkinInfluence::new(0, 1.0),
         ],
     )
     .unwrap();
@@ -877,12 +877,12 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                         influences: SkinInfluences::new(
                             vec![1; 6],
                             vec![
-                                SkinInfluence { joint: 4, weight: 1.0 },
-                                SkinInfluence { joint: 4, weight: 1.0 },
-                                SkinInfluence { joint: 4, weight: 1.0 },
-                                SkinInfluence { joint: 5, weight: 1.0 },
-                                SkinInfluence { joint: 5, weight: 1.0 },
-                                SkinInfluence { joint: 5, weight: 1.0 },
+                                SkinInfluence::new(4, 1.0),
+                                SkinInfluence::new(4, 1.0),
+                                SkinInfluence::new(4, 1.0),
+                                SkinInfluence::new(5, 1.0),
+                                SkinInfluence::new(5, 1.0),
+                                SkinInfluence::new(5, 1.0),
                             ],
                         )
                         .unwrap(),

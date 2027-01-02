@@ -43,7 +43,7 @@ impl WorldViewExtension for TileGrid {
             let Some(tileset) = resolve_world_view_asset(world, tilemap.tileset()) else {
                 return;
             };
-            let ppu = ppu.0.abs().max(f32::EPSILON);
+            let ppu = ppu.value();
             for (from, to) in grid_edges(transform.position().to_glam(), tilemap, &tileset, ppu, view) {
                 let projection = context.projection;
                 if let (Some(from), Some(to)) = (

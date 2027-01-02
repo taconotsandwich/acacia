@@ -53,7 +53,7 @@ fn spawn_mesh(
     app.world
         .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(handle));
     let mut renderer = MeshRenderer::default()
-        .with_material(material_id)
+        .with_material(material_id.into())
         .with_shadow_casting_mode(shadow_mode);
     acacia_render3d::engine::set_mesh_renderer_global_illumination(&mut renderer, gi);
     app.world.add_component(entity, renderer);

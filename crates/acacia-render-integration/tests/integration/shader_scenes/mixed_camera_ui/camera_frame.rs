@@ -72,7 +72,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
         scale_factor: case.scale_factor,
         ..WindowState::default()
     });
-    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(PixelsPerUnit::new(1.0));
     app.add_plugin(acacia_render::RenderCorePlugin);
     app.add_resource(acacia_render::AcaciaRenderer::new());
     app.add_plugin(SpritePlugin);
@@ -112,7 +112,8 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
     let bg_sprite = app.world.spawn();
     app.world.add_component(
         bg_sprite,
-        SpriteRenderer::new(sprite).with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)),
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite)
+            .with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)),
     );
     app.world.add_component(
         bg_sprite,

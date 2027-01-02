@@ -81,7 +81,7 @@ impl<'a> DeformInputs<'a> {
     /// influences.
     pub(super) fn vertex_influences(&self, vertex: usize) -> &'a [SkinInfluence] {
         let source = self.source_vertices.map_or(vertex, |sources| sources[vertex] as usize);
-        self.renderer.influences().vertex(source).unwrap_or_default()
+        self.renderer.skin_influences().vertex(source).unwrap_or_default()
     }
 
     /// The words [`pack_influences`] packs the drawn vertices' influences in.
@@ -96,7 +96,7 @@ impl<'a> DeformInputs<'a> {
 /// Skinned and unskinned deformation both run the same kernel; skinning is on
 /// unless the renderer has neither matrices nor influences.
 pub(super) fn is_skinned(renderer: &SkinnedMeshRenderer) -> bool {
-    !renderer.skin_matrices().is_empty() || renderer.influences().vertex_count() != 0
+    !renderer.skin_matrices().is_empty() || renderer.skin_influences().vertex_count() != 0
 }
 
 /// Whether each vertex of `mesh` reads one vertex of `base`, the mesh whose
@@ -116,7 +116,7 @@ pub(super) fn reads_base_vertices(
         None => vertex_count == base_count,
         Some(sources) => sources.len() == vertex_count && sources.iter().all(|&source| (source as usize) < base_count),
     };
-    vertex_count != 0 && mapped && (!is_skinned(renderer) || renderer.influences().vertex_count() == base_count)
+    vertex_count != 0 && mapped && (!is_skinned(renderer) || renderer.skin_influences().vertex_count() == base_count)
 }
 
 /// Whether `renderer` can deform `mesh`, which reads `base`'s vertices as
@@ -143,7 +143,7 @@ pub(super) fn valid_deformation_inputs(
     // Weights are finite and not negative by construction; a vertex whose
     // weights are all zero has nothing to blend.
     let matrix_count = renderer.skin_matrices().len();
-    let influences = renderer.influences();
+    let influences = renderer.skin_influences();
     renderer
         .skin_matrices()
         .iter()

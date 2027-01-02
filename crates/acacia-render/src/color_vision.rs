@@ -43,7 +43,7 @@ pub enum ColorVisionDeficiency {
 impl ColorVisionDeficiency {
     /// Every deficiency, in the order a settings file and the C ABI count
     /// them.
-    pub const ALL: [Self; 3] = [Self::Protanopia, Self::Deuteranopia, Self::Tritanopia];
+    pub const ALL: &'static [Self] = &[Self::Protanopia, Self::Deuteranopia, Self::Tritanopia];
 
     /// The name a settings schema shows the deficiency under.
     pub const fn name(self) -> &'static str {
@@ -72,7 +72,7 @@ pub enum ColorVisionMode {
 
 impl ColorVisionMode {
     /// Every mode, in the order a settings file and the C ABI count them.
-    pub const ALL: [Self; 3] = [Self::Off, Self::Simulate, Self::Correct];
+    pub const ALL: &'static [Self] = &[Self::Off, Self::Simulate, Self::Correct];
 
     /// The name a settings schema shows the mode under.
     pub const fn name(self) -> &'static str {

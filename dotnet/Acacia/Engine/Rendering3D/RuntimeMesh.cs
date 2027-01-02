@@ -10,8 +10,7 @@ namespace Acacia.Engine.Rendering3D;
 /// without entering the asset server. Assign a <see cref="MeshRef"/> created
 /// from this mesh to <see cref="MeshFilter.Mesh"/> to render it; call
 /// <see cref="Update(in MeshData)"/> to replace geometry in place and
-/// <see cref="Dispose"/> or <see cref="Destroy"/> to release CPU and GPU
-/// buffers.
+/// <see cref="Dispose"/> to release CPU and GPU buffers.
 /// </summary>
 public sealed class RuntimeMesh : IDisposable
 {
@@ -28,8 +27,8 @@ public sealed class RuntimeMesh : IDisposable
     /// <exception cref="ArgumentException">
     /// The vertex data violates the <see cref="MeshData"/> contract.
     /// </exception>
-    /// <exception cref="InvalidOperationException">
-    /// The native runtime mesh registry rejected the creation.
+    /// <exception cref="RuntimeMeshException">
+    /// The engine refused the creation.
     /// </exception>
     public unsafe RuntimeMesh(in MeshData data)
     {
@@ -37,10 +36,7 @@ public sealed class RuntimeMesh : IDisposable
 
         ulong handle = 0;
         StatusCode status = UploadCreate(in data, &handle);
-        if (status == StatusCode.InvalidArgument)
-            throw new ArgumentException(NativeErrors.Describe("RuntimeMesh creation failed", status), nameof(data));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("RuntimeMesh creation failed", status));
+        RuntimeMeshException.ThrowIfFailed(status, "RuntimeMesh creation failed");
 
         _handle = handle;
         _ownsHandle = true;
@@ -53,8 +49,8 @@ public sealed class RuntimeMesh : IDisposable
     }
 
     /// <summary>
-    /// The native handle, kept after <see cref="Destroy"/> so a
-    /// <see cref="MeshRef"/> made from a destroyed mesh names a stale entry
+    /// The native handle, kept after <see cref="Dispose"/> so a
+    /// <see cref="MeshRef"/> made from a disposed mesh names a stale entry
     /// rather than nothing.
     /// </summary>
     internal ulong LastHandle => _handle;
@@ -83,12 +79,12 @@ public sealed class RuntimeMesh : IDisposable
     /// Replace the geometry of this runtime mesh in place. Renderers referencing
     /// this mesh pick up the new geometry and bounds on the next frame.
     /// </summary>
-    /// <exception cref="ObjectDisposedException">This mesh has been destroyed.</exception>
+    /// <exception cref="ObjectDisposedException">This mesh is disposed.</exception>
     /// <exception cref="ArgumentException">
     /// The vertex data violates the <see cref="MeshData"/> contract.
     /// </exception>
-    /// <exception cref="InvalidOperationException">
-    /// The native runtime mesh registry rejected the update.
+    /// <exception cref="RuntimeMeshException">
+    /// The engine refused the update.
     /// </exception>
     public unsafe void Update(in MeshData data)
     {
@@ -96,23 +92,13 @@ public sealed class RuntimeMesh : IDisposable
         MeshData.Validate(in data, nameof(data));
 
         StatusCode status = UploadUpdate(_handle, in data);
-        if (status == StatusCode.InvalidArgument)
-            throw new ArgumentException(NativeErrors.Describe("RuntimeMesh update failed", status), nameof(data));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("RuntimeMesh update failed", status));
+        RuntimeMeshException.ThrowIfFailed(status, "RuntimeMesh update failed");
     }
 
     /// <summary>Release CPU geometry and any cached GPU buffers.</summary>
-    [NoRustTwin("Explicit C# release alongside IDisposable.Dispose; Rust releases on Drop.")]
-    public void Destroy()
-    {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0 && _ownsHandle)
-            NativeMethods.acacia_runtime_mesh_destroy(_handle);
-    }
-
     public void Dispose()
     {
-        Destroy();
+        Free();
         GC.SuppressFinalize(this);
     }
 
@@ -120,9 +106,15 @@ public sealed class RuntimeMesh : IDisposable
     {
         try
         {
-            Destroy();
+            Free();
         }
         catch { }
+    }
+
+    private void Free()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0 && _ownsHandle)
+            NativeMethods.acacia_runtime_mesh_destroy(_handle);
     }
 
     private unsafe FfiRuntimeMeshInfo ReadInfo()
@@ -130,8 +122,7 @@ public sealed class RuntimeMesh : IDisposable
         ThrowIfDisposed();
         FfiRuntimeMeshInfo info;
         StatusCode status = NativeMethods.acacia_runtime_mesh_get_info(_handle, (nint)(&info));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read RuntimeMesh info", status));
+        RuntimeMeshException.ThrowIfFailed(status, "Failed to read RuntimeMesh info");
         return info;
     }
 
@@ -143,20 +134,10 @@ public sealed class RuntimeMesh : IDisposable
 
     private static unsafe StatusCode UploadCreate(in MeshData data, ulong* outHandle)
     {
-        Span<float> colorBuffer =
-            data.Colors.Length == 0
-                ? Span<float>.Empty
-                : (
-                    data.Colors.Length <= 256
-                        ? stackalloc float[data.Colors.Length * 4]
-                        : new float[data.Colors.Length * 4]
-                );
-        CopyColors(data.Colors, colorBuffer);
-
         fixed (Vector3* positions = data.Positions)
         fixed (Vector3* normals = data.Normals)
         fixed (Vector2* uvs = data.UVs)
-        fixed (float* colors = colorBuffer)
+        fixed (Vector4* colors = data.Colors)
         fixed (Vector4* tangents = data.Tangents)
         fixed (uint* indices = data.Indices)
         {
@@ -180,20 +161,10 @@ public sealed class RuntimeMesh : IDisposable
 
     private static unsafe StatusCode UploadUpdate(ulong handle, in MeshData data)
     {
-        Span<float> colorBuffer =
-            data.Colors.Length == 0
-                ? Span<float>.Empty
-                : (
-                    data.Colors.Length <= 256
-                        ? stackalloc float[data.Colors.Length * 4]
-                        : new float[data.Colors.Length * 4]
-                );
-        CopyColors(data.Colors, colorBuffer);
-
         fixed (Vector3* positions = data.Positions)
         fixed (Vector3* normals = data.Normals)
         fixed (Vector2* uvs = data.UVs)
-        fixed (float* colors = colorBuffer)
+        fixed (Vector4* colors = data.Colors)
         fixed (Vector4* tangents = data.Tangents)
         fixed (uint* indices = data.Indices)
         {
@@ -212,18 +183,6 @@ public sealed class RuntimeMesh : IDisposable
                 (nint)indices,
                 (uint)data.Indices.Length
             );
-        }
-    }
-
-    private static void CopyColors(ReadOnlySpan<Color> colors, Span<float> dst)
-    {
-        for (int i = 0; i < colors.Length; i++)
-        {
-            Color c = colors[i];
-            dst[i * 4] = c.R;
-            dst[i * 4 + 1] = c.G;
-            dst[i * 4 + 2] = c.B;
-            dst[i * 4 + 3] = c.A;
         }
     }
 }

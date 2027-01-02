@@ -158,8 +158,8 @@ impl Scene {
         ))
     }
 
-    pub(super) fn path(&mut self, path: i64) {
-        let features = if path == 1 {
+    pub(super) fn path(&mut self, path: acacia_render::RenderingPath) {
+        let features = if path == acacia_render::RenderingPath::ForwardPlus {
             vec![acacia_render::config::AcaciaRenderFeatureConfig {
                 id: "acacia::light_clusters".to_string(),
                 enabled: true,
@@ -174,7 +174,7 @@ impl Scene {
             &mut self.app.world,
             &acacia_render::config::AcaciaRendererConfig {
                 asset_type: Some("acacia.render.renderer3d".into()),
-                rendering_path: Some(path),
+                rendering_path: Some(acacia_render::engine::rendering_path_authored(path)),
                 settings: Default::default(),
                 features,
                 drawn_pass_tags: Vec::new(),

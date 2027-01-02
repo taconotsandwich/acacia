@@ -201,12 +201,12 @@ fn compiles_3d_renderer_with_rendering_path() {
     let renderer = table(
         r#"
 type = "acacia.render.renderer3d"
-rendering_path = 2
+rendering_path = 1
 "#,
     );
     let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
 
-    assert_eq!(config.rendering_path, Some(2));
+    assert_eq!(config.rendering_path, Some(1));
     assert!(config.settings.is_empty());
 }
 
@@ -219,7 +219,7 @@ type = "acacia.render.renderer3d"
     );
     let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
 
-    assert_eq!(config.rendering_path, Some(2));
+    assert_eq!(config.rendering_path, Some(0));
 }
 
 #[test]
@@ -532,9 +532,9 @@ fn an_event_must_be_a_name_and_an_order_a_32_bit_integer() {
 #[test]
 fn every_rendering_path_round_trips_through_its_authored_value() {
     for (value, path) in [
-        (0, RenderingPath::Forward),
-        (1, RenderingPath::ForwardPlus),
-        (2, RenderingPath::Deferred),
+        (0, RenderingPath::Deferred),
+        (1, RenderingPath::Forward),
+        (2, RenderingPath::ForwardPlus),
     ] {
         let renderer = table(&format!(
             "type = \"acacia.render.renderer3d\"\nrendering_path = {value}\n"

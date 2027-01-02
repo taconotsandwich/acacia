@@ -30,7 +30,7 @@ pub(crate) fn register_components(world: &mut World) {
 pub fn tilemap_navigation_sources_system(world: &mut World) {
     let ppu = world
         .get_resource::<PixelsPerUnit>()
-        .map_or(DEFAULT_PIXELS_PER_UNIT, |ppu| ppu.0);
+        .map_or(DEFAULT_PIXELS_PER_UNIT, |ppu| ppu.value());
     let mut entities = Vec::new();
     world.query_each::<Entity, IncludeInactive, With<Tilemap2D>>(|(_, entity)| entities.push(entity));
     world.query_each::<Entity, IncludeInactive, With<NavigationSourceState>>(|(_, entity)| entities.push(entity));

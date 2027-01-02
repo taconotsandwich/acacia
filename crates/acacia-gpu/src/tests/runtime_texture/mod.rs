@@ -176,3 +176,31 @@ fn handle_bits_roundtrip() {
 }
 
 mod pixels;
+
+#[test]
+fn error_codes_are_the_places_of_the_csharp_enum() {
+    let (width, height, format) = (1, 1, TextureFormat::Rgba8Unorm);
+    let errors = [
+        RuntimeTextureError::ZeroSize { width, height },
+        RuntimeTextureError::UnsupportedFormat { format },
+        RuntimeTextureError::SizeOverflow { width, height, format },
+        RuntimeTextureError::SideOverLimit {
+            width,
+            height,
+            limit: 1,
+        },
+        RuntimeTextureError::Allocation {
+            width,
+            height,
+            bytes: 4,
+        },
+        RuntimeTextureError::InvalidHandle,
+        RuntimeTextureError::PixelOutOfBounds { x: 1, y: 1 },
+        RuntimeTextureError::DataLengthMismatch { expected: 4, found: 3 },
+        RuntimeTextureError::MissingResource("RuntimeTextureRegistry"),
+    ];
+    assert_eq!(
+        errors.map(crate::engine::runtime_texture_error_code),
+        [0, 1, 2, 3, 4, 5, 6, 7, 8]
+    );
+}

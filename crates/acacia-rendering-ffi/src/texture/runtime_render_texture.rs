@@ -1,13 +1,17 @@
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_gpu::FinalizeOutcome;
 use acacia_gpu::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
-use acacia_rhi::{GraphicsLimits, Handle};
+use acacia_gpu::{FinalizeOutcome, RuntimeRenderTextureError};
+use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::report;
 
 use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
+use crate::rendering_error::{rendering_call, status_of};
+
+const MISSING_TEXTURES: RuntimeRenderTextureError =
+    RuntimeRenderTextureError::MissingResource("RuntimeRenderTextureRegistry");
 
 /// Create a new RuntimeRenderTexture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -18,51 +22,28 @@ pub extern "C" fn acacia_runtime_render_texture_create(
     format: u8,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
-        let fmt = match acacia_gpu::engine::texture_format_from_u8(format).filter(|f| f.supports_render_texture()) {
-            Some(f) => f,
-            None => {
-                set_last_error("invalid render texture format");
-                return StatusCode::InvalidArgument;
-            }
+        let Some(format) = acacia_gpu::engine::texture_format_from_u8(format) else {
+            set_last_error("invalid render texture format");
+            return StatusCode::InvalidArgument;
         };
-
-        match with_world_mut(|world| {
+        status_of::<RuntimeRenderTextureError>(with_world_mut(|world| {
             let mut gpu_resources =
                 RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
             let world = &mut *gpu_resources.world;
-            let mut reg = world.resource_mut::<RuntimeRenderTextureRegistry>();
-            let (created, limit) = if let (Some(gpu), Some(texture_store)) =
-                (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut())
-            {
-                let limit = gpu.limits().max_texture_dimension_2d;
-                (reg.create_with_gpu(width, height, fmt, gpu, texture_store), limit)
-            } else {
-                let limit = GraphicsLimits::default().max_texture_dimension_2d;
-                (reg.create(width, height, fmt), limit)
+            let mut reg = world
+                .get_resource_mut::<RuntimeRenderTextureRegistry>()
+                .ok_or(MISSING_TEXTURES)?;
+            let created = match (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut()) {
+                (Some(gpu), Some(textures)) => reg.create_with_gpu(width, height, format, gpu, textures),
+                _ => reg.create_checked(width, height, format, 1),
             };
-            match created {
-                Some(handle) => {
-                    out_handle.write(handle.value());
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error(&format!(
-                        "width and height must be non-zero and at most {limit} texels, not {width}x{height}"
-                    ));
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+            out_handle.write(created?.value());
+            Ok(())
+        }))
     })
 }
 
@@ -104,60 +85,31 @@ pub extern "C" fn acacia_runtime_render_texture_destroy(handle: u64) -> StatusCo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_render_texture_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if out.is_null() {
-            return report("out", ArgError::Null { len: None });
-        }
-        match with_world(|world| {
-            let reg = world.resource::<RuntimeRenderTextureRegistry>();
-            let h: Handle<RuntimeRenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            match reg.get(h) {
-                Some(rt) => {
-                    out.write(rt.width);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("invalid render texture handle");
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
-    })
+    read_entry(handle, out, |texture| texture.width)
 }
 
 /// Get the height of a RuntimeRenderTexture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_render_texture_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    read_entry(handle, out, |texture| texture.height)
+}
+
+/// Write what `read` takes from the render texture `handle` names into `out`.
+fn read_entry(handle: u64, out: Out<'_, u32>, read: impl FnOnce(&RuntimeRenderTextureEntry) -> u32) -> StatusCode {
+    rendering_call(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match with_world(|world| {
-            let reg = world.resource::<RuntimeRenderTextureRegistry>();
-            let h: Handle<RuntimeRenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            match reg.get(h) {
-                Some(rt) => {
-                    out.write(rt.height);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("invalid render texture handle");
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        status_of::<RuntimeRenderTextureError>(with_world(|world| {
+            let reg = world
+                .get_resource::<RuntimeRenderTextureRegistry>()
+                .ok_or(MISSING_TEXTURES)?;
+            let texture = reg
+                .get(super::live_handle(handle))
+                .ok_or(RuntimeRenderTextureError::InvalidHandle)?;
+            out.write(read(texture));
+            Ok(())
+        }))
     })
 }

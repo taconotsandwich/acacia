@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::Vector2;
+use acacia_core::{FilterMode, Vector2};
 
 pub(super) fn block_on_gpu<F: std::future::Future>(gpu: &GpuDevice, future: F) -> F::Output {
     let waker = std::task::Waker::noop();
@@ -85,7 +85,7 @@ pub(super) fn render_sprites_rgba8(
 
     world.insert_resource(gpu.clone());
     world.insert_resource(ScreenSize::new(width, height));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ShaderVariantCache::new(Arc::clone(shaders)));
     world.insert_resource(RenderTargetSettings::default());
 
@@ -203,7 +203,7 @@ fn assert_linear_and_nearest_same_frame(allow_bindless: bool) {
     );
 
     let left = world.spawn();
-    world.add_component(left, SpriteRenderer::new(linear_sprite));
+    world.add_component(left, crate::engine::sprite_renderer_from_handle(linear_sprite));
     world.add_component(
         left,
         acacia_ecs::Transform2D::identity()
@@ -213,7 +213,7 @@ fn assert_linear_and_nearest_same_frame(allow_bindless: bool) {
     );
 
     let right = world.spawn();
-    world.add_component(right, SpriteRenderer::new(nearest_sprite));
+    world.add_component(right, crate::engine::sprite_renderer_from_handle(nearest_sprite));
     world.add_component(
         right,
         acacia_ecs::Transform2D::identity()
@@ -289,7 +289,7 @@ fn magnified_linear_sprite_clamps_against_contrasting_neighbour_without_bleeding
             ),
         );
         let entity = world.spawn();
-        world.add_component(entity, SpriteRenderer::new(sprite));
+        world.add_component(entity, crate::engine::sprite_renderer_from_handle(sprite));
         world.add_component(
             entity,
             acacia_ecs::Transform2D::identity()
@@ -425,7 +425,7 @@ fn filter_only_atlas_reimport_updates_existing_table_rows_and_bind_groups() {
             ),
         );
         let entity = world.spawn();
-        world.add_component(entity, SpriteRenderer::new(sprite));
+        world.add_component(entity, crate::engine::sprite_renderer_from_handle(sprite));
         world.add_component(
             entity,
             acacia_ecs::Transform2D::identity()
@@ -545,7 +545,10 @@ fn lit_sprite_normal_map_follows_atlas_filter_mode() {
         world.insert_resource(normal_bindings);
 
         let left = world.spawn();
-        world.add_component(left, SpriteRenderer::new(make_lit_sprite(linear_atlas)));
+        world.add_component(
+            left,
+            crate::engine::sprite_renderer_from_handle(make_lit_sprite(linear_atlas)),
+        );
         world.add_component(
             left,
             acacia_ecs::Transform2D::identity()
@@ -554,7 +557,10 @@ fn lit_sprite_normal_map_follows_atlas_filter_mode() {
                 .to_world(),
         );
         let right = world.spawn();
-        world.add_component(right, SpriteRenderer::new(make_lit_sprite(nearest_atlas)));
+        world.add_component(
+            right,
+            crate::engine::sprite_renderer_from_handle(make_lit_sprite(nearest_atlas)),
+        );
         world.add_component(
             right,
             acacia_ecs::Transform2D::identity()
@@ -569,7 +575,7 @@ fn lit_sprite_normal_map_follows_atlas_filter_mode() {
 
         world.insert_resource(gpu.clone());
         world.insert_resource(crate::camera2d::ScreenSize::new(32, 16));
-        world.insert_resource(crate::units::PixelsPerUnit(1.0));
+        world.insert_resource(crate::units::PixelsPerUnit::new(1.0));
         world.insert_resource(resources);
         crate::view_uniform::prepare_sprite_view_uniform_system(&mut world);
         crate::frame_prep::prepare_sprite_frame_system(&mut world);
@@ -782,8 +788,6 @@ fn lit_sprite_normal_map_follows_atlas_filter_mode() {
 
 #[test]
 fn per_renderer_filter_mode_overrides_shared_atlas_in_bindless_and_fallback() {
-    use crate::renderer::SpriteFilterMode;
-
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
@@ -810,7 +814,7 @@ fn per_renderer_filter_mode_overrides_shared_atlas_in_bindless_and_fallback() {
             let left = world.spawn();
             world.add_component(
                 left,
-                SpriteRenderer::new(sprite.clone()).with_filter_mode(SpriteFilterMode::Atlas),
+                crate::engine::sprite_renderer_from_handle(sprite.clone()).with_filter_mode(None),
             );
             world.add_component(
                 left,
@@ -822,7 +826,7 @@ fn per_renderer_filter_mode_overrides_shared_atlas_in_bindless_and_fallback() {
             let right = world.spawn();
             world.add_component(
                 right,
-                SpriteRenderer::new(sprite).with_filter_mode(SpriteFilterMode::Nearest),
+                crate::engine::sprite_renderer_from_handle(sprite).with_filter_mode(Some(FilterMode::Nearest)),
             );
             world.add_component(
                 right,
@@ -874,7 +878,7 @@ fn per_renderer_filter_mode_overrides_shared_atlas_in_bindless_and_fallback() {
             let e = world.spawn();
             world.add_component(
                 e,
-                SpriteRenderer::new(sprite).with_filter_mode(SpriteFilterMode::Linear),
+                crate::engine::sprite_renderer_from_handle(sprite).with_filter_mode(Some(FilterMode::Linear)),
             );
             world.add_component(
                 e,
@@ -935,7 +939,7 @@ fn tiled_sprite_repeats_and_crops_partial_edges_without_atlas_bleed() {
     // screen y=9 is bottom row of tile 0, y=8 is top row of tile 0, y=7 is bottom row of partial tile 1.
     world.add_component(
         e,
-        SpriteRenderer::new(sprite)
+        crate::engine::sprite_renderer_from_handle(sprite)
             .with_draw_mode(SpriteDrawMode::Tiled)
             .with_size(Vector2::new(5.0, 3.0))
             .unwrap(),

@@ -6,7 +6,7 @@ use acacia_core::{FilterMode, Vector4};
 use glam::Vec2;
 
 use crate::render_feature::sprite_size_world;
-use crate::renderer::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer};
+use crate::renderer::{SpriteDrawMode, SpriteRenderer};
 use crate::sprite_asset::{Sprite, TextureAtlas};
 
 /// Maximum number of sub-quads emitted per parallax copy for a single
@@ -32,13 +32,15 @@ pub(crate) const fn effective_filter_mode(renderer: &SpriteRenderer, atlas: &Tex
     resolve_slot_filter_mode(renderer.filter_mode(), atlas.filter_mode)
 }
 
-/// Resolve a slot's stored [`SpriteFilterMode`] against its atlas's baked [`FilterMode`].
+/// Resolve a slot's stored filter override against its atlas's baked [`FilterMode`].
 #[inline]
-pub(crate) const fn resolve_slot_filter_mode(override_mode: SpriteFilterMode, atlas_filter: FilterMode) -> FilterMode {
+pub(crate) const fn resolve_slot_filter_mode(
+    override_mode: Option<FilterMode>,
+    atlas_filter: FilterMode,
+) -> FilterMode {
     match override_mode {
-        SpriteFilterMode::Atlas => atlas_filter,
-        SpriteFilterMode::Nearest => FilterMode::Nearest,
-        SpriteFilterMode::Linear => FilterMode::Linear,
+        None => atlas_filter,
+        Some(mode) => mode,
     }
 }
 

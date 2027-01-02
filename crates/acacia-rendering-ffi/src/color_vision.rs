@@ -13,6 +13,8 @@ use acacia_render::{ColorVision, ColorVisionDeficiency, ColorVisionMode, engine}
 use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::{StatusCode, report};
 
+use crate::rendering_error::{keep, rendering_call};
+
 const COLOR_VISION_OVERLAY: &str = "color_vision";
 const MISSING_COLOR_VISION: &str = "color vision option resource is unavailable";
 
@@ -60,9 +62,7 @@ fn from_index<T: Copy>(raw: i32, all: &[T], what: &str) -> Result<Option<T>, Str
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_color_vision_get_deficiency(out: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        read_color_vision(out, |vision| index_of(vision.deficiency(), &ColorVisionDeficiency::ALL))
-    })
+    acacia_ffi_abi::guard(|| read_color_vision(out, |vision| index_of(vision.deficiency(), ColorVisionDeficiency::ALL)))
 }
 
 /// Simulate or correct for `deficiency` (Protanopia 0, Deuteranopia 1,
@@ -70,11 +70,11 @@ pub extern "C" fn acacia_color_vision_get_deficiency(out: Out<'_, i32>) -> Statu
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_color_vision_set_deficiency(deficiency: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         write_resource(
             COLOR_VISION_OVERLAY,
             MISSING_COLOR_VISION,
-            |_: &ColorVision| from_index(deficiency, &ColorVisionDeficiency::ALL, "deficiency"),
+            |_: &ColorVision| from_index(deficiency, ColorVisionDeficiency::ALL, "deficiency"),
             engine::apply_set_color_vision_deficiency,
         )
     })
@@ -85,7 +85,7 @@ pub extern "C" fn acacia_color_vision_set_deficiency(deficiency: i32) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_color_vision_get_mode(out: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| read_color_vision(out, |vision| index_of(vision.mode(), &ColorVisionMode::ALL)))
+    acacia_ffi_abi::guard(|| read_color_vision(out, |vision| index_of(vision.mode(), ColorVisionMode::ALL)))
 }
 
 /// Draw each frame a player sees through the filter in `mode` (Off 0,
@@ -94,11 +94,11 @@ pub extern "C" fn acacia_color_vision_get_mode(out: Out<'_, i32>) -> StatusCode 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_color_vision_set_mode(mode: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         write_resource(
             COLOR_VISION_OVERLAY,
             MISSING_COLOR_VISION,
-            |_: &ColorVision| from_index(mode, &ColorVisionMode::ALL, "mode"),
+            |_: &ColorVision| from_index(mode, ColorVisionMode::ALL, "mode"),
             engine::apply_set_color_vision_mode,
         )
     })
@@ -117,12 +117,12 @@ pub extern "C" fn acacia_color_vision_get_strength(out: Out<'_, f32>) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_color_vision_set_strength(strength: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let strength = (strength != AUTHORED as f32).then_some(strength);
         write_resource(
             COLOR_VISION_OVERLAY,
             MISSING_COLOR_VISION,
-            |vision| engine::check_set_color_vision_strength(vision, strength),
+            |vision| engine::check_set_color_vision_strength(vision, strength).inspect_err(keep),
             engine::apply_set_color_vision_strength,
         )
     })

@@ -17,7 +17,7 @@ fn setup_2d() -> (World, Entity) {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(100.));
+    world.insert_resource(PixelsPerUnit::new(100.));
     let two = world.spawn();
     world.add_component(
         two,
@@ -219,7 +219,7 @@ fn camera2d_size_tracks_viewport_pixel_density_and_resized_output() {
     *world.get_resource_mut::<ScreenSize>().unwrap() = ScreenSize::new(800, 1200);
     tick(&mut world, 0.25);
     assert!((world.get_component::<Camera2D>(entity).unwrap().zoom() - 6. / 5.25).abs() < 1e-6);
-    world.get_resource_mut::<PixelsPerUnit>().unwrap().0 = 200.;
+    *world.get_resource_mut::<PixelsPerUnit>().unwrap() = PixelsPerUnit::new(200.);
     tick(&mut world, 0.25);
     assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom(), 0.5);
 }

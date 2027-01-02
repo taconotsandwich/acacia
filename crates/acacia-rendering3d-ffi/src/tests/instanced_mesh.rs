@@ -57,11 +57,10 @@ fn immediate_header_and_transforms_round_trip_and_validate() {
 
     let runtime_handle = world
         .resource_mut::<RuntimeMeshRegistry>()
-        .create(&MeshData {
-            positions: &[Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y],
-            indices: &[0, 1, 2],
-            ..Default::default()
-        })
+        .create(&MeshData::new(
+            &[Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y],
+            &[0, 1, 2],
+        ))
         .unwrap();
     let mat_id = AssetId::new();
 
@@ -297,7 +296,7 @@ fn deferred_overlay_and_enablement_kind_97_flush_cleanly() {
     let entity = world.spawn();
     let mat_id = AssetId::new();
     let mut initial = InstancedMeshRenderer::default()
-        .with_material(MaterialId(mat_id))
+        .with_material(MaterialId(mat_id).into())
         .unwrap();
     let m0 = Matrix4x4::create_translation(Vector3::new(1.0, 0.0, 0.0));
     let m1 = Matrix4x4::create_translation(Vector3::new(2.0, 0.0, 0.0));

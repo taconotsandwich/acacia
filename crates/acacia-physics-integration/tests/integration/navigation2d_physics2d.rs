@@ -19,7 +19,7 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
     let mut app = App::new();
     app.add_plugin(TilemapPlugin2D);
     app.add_plugin(NavigationPlugin2D);
-    app.add_resource(PixelsPerUnit(100.0));
+    app.add_resource(PixelsPerUnit::new(100.0));
     app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
         radius: 0.0,
         ..Default::default()

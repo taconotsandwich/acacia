@@ -583,7 +583,7 @@ fn render_lit_wall_image(
         acacia_render3d::engine::mesh_filter_from_handle(acacia_shader_test_support::loaded(cube_mesh())),
     );
     app.world
-        .add_component(wall, MeshRenderer::default().with_material(material));
+        .add_component(wall, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         wall,
         acacia_ecs::engine::world_transform_3d(

@@ -139,7 +139,7 @@ fn forward_renderer_applied_through_assembly_shapes_out_deferred_features() {
 
     enter_world(&mut world, |_| {
         let status = apply(
-            "type = \"acacia.render.renderer3d\"\nrendering_path = 0\n\
+            "type = \"acacia.render.renderer3d\"\nrendering_path = 1\n\
              [[features]]\nid = \"acacia::gbuffer\"\nenabled = true\n",
         );
         assert_eq!(status, StatusCode::Ok);

@@ -21,7 +21,7 @@ public sealed class BlendShapes
     internal Entity Entity { get; }
 
     /// <summary>How many blend shapes the mesh has.</summary>
-    public uint Count
+    public int Count
     {
         get
         {
@@ -31,7 +31,7 @@ public sealed class BlendShapes
                 BlendShapeException.ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_count(Entity, (nint)(&count))
                 );
-                return count;
+                return checked((int)count);
             }
         }
     }
@@ -53,9 +53,14 @@ public sealed class BlendShapes
     public bool IsReady => ReadState(out AssetState state) == StatusCode.Ok && state == AssetState.Loaded;
 
     /// <summary>The name of the blend shape at <paramref name="index"/>, or null past the last one.</summary>
-    public string? Name(uint index)
+    public string? Name(int index)
     {
-        int required = NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_name(Entity, index, nint.Zero, 0);
+        int required = NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_name(
+            Entity,
+            unchecked((uint)index),
+            nint.Zero,
+            0
+        );
         if (required == int.MinValue)
             throw BlendShapeException.LastFailure(StatusCode.InternalError);
         if (required == 0)
@@ -68,7 +73,7 @@ public sealed class BlendShapes
             {
                 int written = NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_name(
                     Entity,
-                    index,
+                    unchecked((uint)index),
                     (nint)ptr,
                     bytes.Length
                 );
@@ -90,7 +95,7 @@ public sealed class BlendShapes
     /// The index of the blend shape named <paramref name="name"/>, or null when the mesh has none of
     /// that name.
     /// </summary>
-    public uint? Find(string name)
+    public int? Find(string name)
     {
         byte[] bytes = EncodeName(name);
         unsafe
@@ -107,7 +112,7 @@ public sealed class BlendShapes
                     )
                 );
             }
-            return index < 0 ? null : (uint)index;
+            return index < 0 ? null : index;
         }
     }
 
@@ -164,10 +169,14 @@ public sealed class BlendShapes
     /// Set the weight of the blend shape at <paramref name="index"/>. The morph target asset must have
     /// loaded, since the index is read from it.
     /// </summary>
-    public void SetWeight(uint index, float weight)
+    public void SetWeight(int index, float weight)
     {
         BlendShapeException.ThrowIfFailed(
-            NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight_index(Entity, index, weight)
+            NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
+                Entity,
+                unchecked((uint)index),
+                weight
+            )
         );
     }
 
@@ -175,13 +184,17 @@ public sealed class BlendShapes
     /// The weight scripts set for the blend shape at <paramref name="index"/>. The morph target asset
     /// must have loaded, since the index is read from it.
     /// </summary>
-    public float Weight(uint index)
+    public float Weight(int index)
     {
         unsafe
         {
             float weight;
             BlendShapeException.ThrowIfFailed(
-                NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight_index(Entity, index, (nint)(&weight))
+                NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
+                    Entity,
+                    unchecked((uint)index),
+                    (nint)(&weight)
+                )
             );
             return weight;
         }

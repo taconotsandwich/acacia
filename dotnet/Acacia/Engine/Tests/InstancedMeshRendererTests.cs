@@ -21,8 +21,8 @@ public sealed class InstancedMeshRendererTests
             new byte[] { 0, 1, 2, 3 },
             new[]
             {
-                ShadowCastingMode.Off,
                 ShadowCastingMode.On,
+                ShadowCastingMode.Off,
                 ShadowCastingMode.TwoSided,
                 ShadowCastingMode.ShadowsOnly,
             }.Select(v => (byte)v)

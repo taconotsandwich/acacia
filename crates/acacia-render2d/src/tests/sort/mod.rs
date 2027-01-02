@@ -150,14 +150,14 @@ fn a_2d_renderer_applies_the_pixels_per_unit_it_sets_and_only_a_positive_one() {
     apply_sort_settings(&mut world, &config(ppu(16.0)));
     assert_eq!(
         world.get_resource::<PixelsPerUnit>().map(|r| *r),
-        Some(PixelsPerUnit(16.0))
+        Some(PixelsPerUnit::new(16.0))
     );
 
     for refused in [ppu(0.0), ppu(-16.0), ppu(f64::NAN), ppu(f64::INFINITY)] {
         apply_sort_settings(&mut world, &config(refused));
         assert_eq!(
             world.get_resource::<PixelsPerUnit>().map(|r| *r),
-            Some(PixelsPerUnit(16.0))
+            Some(PixelsPerUnit::new(16.0))
         );
     }
 }

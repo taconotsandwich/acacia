@@ -392,7 +392,7 @@ fn decal_material_params(world: &World, decal: &Decal, overrides: Option<&Materi
     let Some(materials) = world.get_resource::<MaterialStore>() else {
         return DecalMaterialParams::default();
     };
-    let id = MaterialId(decal.material());
+    let id = MaterialId::from(decal.material());
     let (mut params, alpha_mode) = material_params(&materials, id);
     if let Some(overrides) = overrides
         && let Some(layouts) = world.get_resource::<MaterialBindingLayouts>()

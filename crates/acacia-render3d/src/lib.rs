@@ -55,7 +55,7 @@ pub use camera3d::{
 mod global_illumination;
 pub use global_illumination::GlobalIllumination;
 
-pub use components::{BillboardRenderer, MaterialId, MeshFilter, MeshRenderer};
+pub use components::{BillboardRenderer, BillboardRendererError, MaterialId, MeshFilter, MeshRenderer};
 pub use decal::{Decal, DecalChannels};
 pub use environment_passes::{
     CloudQuality, EnvironmentPassBuilder, EnvironmentPasses, EnvironmentPrepareError, SceneCameraBuffer,

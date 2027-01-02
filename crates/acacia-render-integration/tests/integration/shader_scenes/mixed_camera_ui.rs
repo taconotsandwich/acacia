@@ -583,7 +583,7 @@ fn screen_space_camera_ui_on_pixel_perfect_camera_with_post_chain_fills_framed_a
         acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
         app.add_plugin(RenderCorePlugin);
         app.add_resource(ScreenSize::new(win_w, win_h));
-        app.add_resource(PixelsPerUnit(1.0));
+        app.add_resource(PixelsPerUnit::new(1.0));
         app.add_resource(RhiRenderGraph::new(win_w, win_h));
 
         let mut pipeline = AcaciaRenderer::new();
@@ -652,8 +652,10 @@ fn screen_space_camera_ui_on_pixel_perfect_camera_with_post_chain_fills_framed_a
             1.0,
         ));
         let bg_entity = app.world.spawn();
-        app.world
-            .add_component(bg_entity, acacia_render2d::SpriteRenderer::new(bg_sprite));
+        app.world.add_component(
+            bg_entity,
+            acacia_render2d::engine::sprite_renderer_from_handle(bg_sprite),
+        );
         app.world.add_component(bg_entity, WorldTransform2D::default());
 
         // Layout is 32x32 virtual units; inset green rect [4..28, 4..28] leaves

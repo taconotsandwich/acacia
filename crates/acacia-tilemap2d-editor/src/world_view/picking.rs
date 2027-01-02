@@ -39,13 +39,7 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
         // cell-precise: only an occupied tile cell counts, so a
         // higher-layer map's empty cells fall through to whatever
         // renders beneath them.
-        if tilemap_world_hit(
-            world_pt,
-            transform.position().to_glam(),
-            tilemap,
-            &tileset,
-            ppu.0.abs().max(f32::EPSILON),
-        ) {
+        if tilemap_world_hit(world_pt, transform.position().to_glam(), tilemap, &tileset, ppu.value()) {
             let sort_key = acacia_render2d::engine::contributed_sort_key(
                 context.world,
                 entity,

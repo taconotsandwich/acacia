@@ -1,14 +1,14 @@
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{Color, TextureRef, TextureWrapMode};
+use acacia_core::{FilterMode, TextureRef, TextureWrapMode, Vector4};
+use acacia_ecs::{Borrow, BorrowMut};
 use acacia_gpu::engine::RuntimeTextureState;
 use acacia_gpu::{
-    DroppedHandles, RuntimeTextureEntry, RuntimeTextureHandle, RuntimeTextureRegistry, TextureFilterMode, TextureFormat,
+    DroppedHandles, RuntimeTextureEntry, RuntimeTextureError, RuntimeTextureHandle, RuntimeTextureRegistry,
+    TextureFormat,
 };
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
-
-use crate::RuntimeTextureError;
 
 /// A runtime texture whose pixels a Rust script reads and writes, the twin of
 /// C# `RuntimeTexture`.
@@ -51,9 +51,7 @@ impl RuntimeTexture {
         height: u32,
         format: TextureFormat,
     ) -> Result<Self, RuntimeTextureError> {
-        let mut registry = ctx
-            .resource_mut::<RuntimeTextureRegistry>()
-            .ok_or(RuntimeTextureError::MissingResource("RuntimeTextureRegistry"))?;
+        let mut registry = registry_mut(ctx)?;
         let limits = registry.limits().clone();
         let handle = registry.create(width, height, format, &limits)?;
         Ok(Self {
@@ -76,59 +74,36 @@ impl RuntimeTexture {
         self.height
     }
 
-    /// Set a single pixel in the CPU-side buffer.
-    pub fn set_pixel(&self, ctx: &mut ScriptCtx<'_>, x: u32, y: u32, color: Color) -> Result<(), RuntimeTextureError> {
-        if x >= self.width || y >= self.height {
-            return Err(RuntimeTextureError::PixelOutOfBounds { x, y });
-        }
-        let mut registry = ctx
-            .resource_mut::<RuntimeTextureRegistry>()
-            .ok_or(RuntimeTextureError::MissingResource("RuntimeTextureRegistry"))?;
-        if registry.set_pixel(self.handle, x, y, color.r(), color.g(), color.b(), color.a()) {
-            Ok(())
-        } else {
-            Err(RuntimeTextureError::InvalidHandle)
-        }
+    /// Set a single pixel in the CPU-side buffer to `value`, the channels a
+    /// shader reads from it. An sRGB format stores the encoded color, an 8-bit
+    /// format clamps each channel to 0 to 1, and a format with fewer channels
+    /// drops the rest. [`Color::to_linear`](acacia_core::Color::to_linear) gives
+    /// the value of a color.
+    pub fn set_pixel(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        x: u32,
+        y: u32,
+        value: Vector4,
+    ) -> Result<(), RuntimeTextureError> {
+        registry_mut(ctx)?.set_pixel(self.handle, x, y, value)
     }
 
-    /// Get a single pixel from the CPU-side buffer.
-    pub fn get_pixel(&self, ctx: &ScriptCtx<'_>, x: u32, y: u32) -> Result<Color, RuntimeTextureError> {
-        if x >= self.width || y >= self.height {
-            return Err(RuntimeTextureError::PixelOutOfBounds { x, y });
-        }
-        let registry = ctx
-            .resource::<RuntimeTextureRegistry>()
-            .ok_or(RuntimeTextureError::MissingResource("RuntimeTextureRegistry"))?;
-        let px = registry
-            .get_pixel(self.handle, x, y)
-            .ok_or(RuntimeTextureError::InvalidHandle)?;
-        Ok(acacia_core::engine::color(px[0], px[1], px[2], px[3]))
+    /// The channels a shader reads from a single pixel of the CPU-side buffer.
+    /// A channel the format lacks reads 0, or 1 for alpha.
+    pub fn get_pixel(&self, ctx: &ScriptCtx<'_>, x: u32, y: u32) -> Result<Vector4, RuntimeTextureError> {
+        registry(ctx)?.get_pixel(self.handle, x, y)
     }
 
-    /// Replace the entire CPU pixel buffer with raw byte data.
+    /// Replace the entire CPU pixel buffer with raw byte data, in the texture's
+    /// own format.
     pub fn set_pixels(&self, ctx: &mut ScriptCtx<'_>, data: &[u8]) -> Result<(), RuntimeTextureError> {
-        let expected = (self.width as usize) * (self.height as usize) * self.format.bytes_per_pixel();
-        if data.len() != expected {
-            return Err(RuntimeTextureError::DataLengthMismatch {
-                expected,
-                found: data.len(),
-            });
-        }
-        let mut registry = ctx
-            .resource_mut::<RuntimeTextureRegistry>()
-            .ok_or(RuntimeTextureError::MissingResource("RuntimeTextureRegistry"))?;
-        if registry.set_pixels(self.handle, data) {
-            Ok(())
-        } else {
-            Err(RuntimeTextureError::InvalidHandle)
-        }
+        registry_mut(ctx)?.set_pixels(self.handle, data)
     }
 
     /// Copy the CPU pixel buffer into a new byte vector.
     pub fn get_pixels(&self, ctx: &ScriptCtx<'_>) -> Result<Vec<u8>, RuntimeTextureError> {
-        let registry = ctx
-            .resource::<RuntimeTextureRegistry>()
-            .ok_or(RuntimeTextureError::MissingResource("RuntimeTextureRegistry"))?;
+        let registry = registry(ctx)?;
         registry
             .get_pixels(self.handle)
             .map(<[u8]>::to_vec)
@@ -138,9 +113,7 @@ impl RuntimeTexture {
     /// Mark the CPU pixel buffer dirty so the host uploads it to the GPU
     /// before the next draw or read. No GPU call runs inside this method.
     pub fn apply(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), RuntimeTextureError> {
-        let mut registry = ctx
-            .resource_mut::<RuntimeTextureRegistry>()
-            .ok_or(RuntimeTextureError::MissingResource("RuntimeTextureRegistry"))?;
+        let mut registry = registry_mut(ctx)?;
         let entry = registry
             .get_mut(self.handle)
             .ok_or(RuntimeTextureError::InvalidHandle)?;
@@ -149,10 +122,8 @@ impl RuntimeTexture {
     }
 
     /// Set the texture filtering mode.
-    pub fn set_filter_mode(&self, ctx: &mut ScriptCtx<'_>, mode: TextureFilterMode) -> Result<(), RuntimeTextureError> {
-        let mut registry = ctx
-            .resource_mut::<RuntimeTextureRegistry>()
-            .ok_or(RuntimeTextureError::MissingResource("RuntimeTextureRegistry"))?;
+    pub fn set_filter_mode(&self, ctx: &mut ScriptCtx<'_>, mode: FilterMode) -> Result<(), RuntimeTextureError> {
+        let mut registry = registry_mut(ctx)?;
         let entry = registry
             .get_mut(self.handle)
             .ok_or(RuntimeTextureError::InvalidHandle)?;
@@ -162,9 +133,7 @@ impl RuntimeTexture {
 
     /// Set the texture wrap mode.
     pub fn set_wrap_mode(&self, ctx: &mut ScriptCtx<'_>, mode: TextureWrapMode) -> Result<(), RuntimeTextureError> {
-        let mut registry = ctx
-            .resource_mut::<RuntimeTextureRegistry>()
-            .ok_or(RuntimeTextureError::MissingResource("RuntimeTextureRegistry"))?;
+        let mut registry = registry_mut(ctx)?;
         let entry = registry
             .get_mut(self.handle)
             .ok_or(RuntimeTextureError::InvalidHandle)?;
@@ -183,6 +152,16 @@ impl RuntimeTexture {
     pub(crate) fn sample_count(&self) -> u32 {
         self.sample_count
     }
+}
+
+const MISSING_REGISTRY: RuntimeTextureError = RuntimeTextureError::MissingResource("RuntimeTextureRegistry");
+
+fn registry<'a>(ctx: &'a ScriptCtx<'_>) -> Result<Borrow<'a, RuntimeTextureRegistry>, RuntimeTextureError> {
+    ctx.resource::<RuntimeTextureRegistry>().ok_or(MISSING_REGISTRY)
+}
+
+fn registry_mut<'a>(ctx: &'a mut ScriptCtx<'_>) -> Result<BorrowMut<'a, RuntimeTextureRegistry>, RuntimeTextureError> {
+    ctx.resource_mut::<RuntimeTextureRegistry>().ok_or(MISSING_REGISTRY)
 }
 
 impl From<&RuntimeTexture> for TextureRef {

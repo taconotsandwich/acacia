@@ -10,7 +10,7 @@ fn vp_at_default_centers_origin() {
     // should produce a VP that maps world (0, 0) to clip (0, 0, ...).
     let cam = make_camera();
     let screen = ScreenSize::new(800, 600);
-    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit::new(100.0));
     let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &settings);
 
     let world_origin = glam::Vec4::new(0.0, 0.0, 0.0, 1.0);
@@ -24,7 +24,7 @@ fn vp_translates_with_camera_position() {
     // A camera at world (5, 0) should map world (5, 0) to clip (0, 0).
     let cam = make_camera();
     let screen = ScreenSize::new(800, 600);
-    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit::new(100.0));
     let vp = build_view_projection(&cam, Vec2::new(5.0, 0.0), &screen, &settings);
 
     let world_pt = glam::Vec4::new(5.0, 0.0, 0.0, 1.0);
@@ -40,7 +40,7 @@ fn vp_at_default_maps_viewport_edges_to_unit_clip() {
     // World (4, 0) should map to clip x = +1.
     let cam = make_camera();
     let screen = ScreenSize::new(800, 600);
-    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit::new(100.0));
     let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &settings);
 
     let world_right_edge = glam::Vec4::new(4.0, 0.0, 0.0, 1.0);
@@ -67,7 +67,7 @@ fn vp_zoom_scales_viewport() {
         ..Default::default()
     };
     let screen = ScreenSize::new(800, 600);
-    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit::new(100.0));
     let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &settings);
 
     let world_right_edge = glam::Vec4::new(2.0, 0.0, 0.0, 1.0);
@@ -83,7 +83,7 @@ fn vp_zoom_scales_viewport() {
 fn view_uniform_key_tracks_matrix_changes() {
     let cam = make_camera();
     let screen = ScreenSize::new(800, 600);
-    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit::new(100.0));
     let at = |position| build_view_projection(&cam, position, &screen, &settings).to_cols_array_2d();
     let first = ViewUniform::new(at(Vec2::ZERO));
     let same = ViewUniform::new(at(Vec2::ZERO));
@@ -100,7 +100,7 @@ fn sprite_view_data_inherits_project_default_vertex_snap_and_respects_explicit_n
     use crate::camera2d::{PixelSnapMode, PixelUpscaleFilter};
 
     let settings = Render2DSettings {
-        ppu: crate::PixelsPerUnit(100.0),
+        ppu: crate::PixelsPerUnit::new(100.0),
         pixel_snap_mode: PixelSnapMode::Vertex,
         upscale_filter: PixelUpscaleFilter::Nearest,
     };

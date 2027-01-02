@@ -187,10 +187,9 @@ fn runtime_srgb_texture_allocates_srgb_and_roundtrips() {
     for i in 0..PIXELS {
         pixels.extend_from_slice(&[(i as u8).wrapping_mul(7), 30, 200, 255]);
     }
-    assert!(
-        registry.set_pixels(handle, &pixels),
-        "set_pixels accepts a tight buffer"
-    );
+    registry
+        .set_pixels(handle, &pixels)
+        .expect("set_pixels accepts a tight buffer");
 
     let gpu_handle = registry
         .ensure_gpu_texture(handle, &gpu, &mut textures)

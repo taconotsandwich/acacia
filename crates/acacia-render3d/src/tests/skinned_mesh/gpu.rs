@@ -15,7 +15,7 @@ fn test_renderer() -> SkinnedMeshRenderer {
 }
 
 fn influence(joint: u16, weight: f32) -> SkinInfluence {
-    SkinInfluence { joint, weight }
+    SkinInfluence::new(joint, weight)
 }
 
 /// Influences with `counts[v]` of `list` on vertex `v`.

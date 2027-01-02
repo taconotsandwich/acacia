@@ -165,7 +165,7 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
 
     for item in specs {
         let entity = app.world.spawn();
-        let renderer = SpriteRenderer::new(item.handle.clone())
+        let renderer = acacia_render2d::engine::sprite_renderer_from_handle(item.handle.clone())
             .with_sort_layer(SortLayer::new(item.layer))
             .with_sort_order(SortOrder::new(item.order))
             .with_visible(item.visible)
@@ -276,7 +276,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     let behind = app.world.spawn();
     app.world.add_component(
         behind,
-        SpriteRenderer::new(red)
+        acacia_render2d::engine::sprite_renderer_from_handle(red)
             .with_sort_layer(SortLayer::new(0))
             .with_sort_order(SortOrder::new(0)),
     );
@@ -291,7 +291,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     let tied = app.world.spawn();
     app.world.add_component(
         tied,
-        SpriteRenderer::new(green)
+        acacia_render2d::engine::sprite_renderer_from_handle(green)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0)),
     );
@@ -305,7 +305,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     let front = app.world.spawn();
     app.world.add_component(
         front,
-        SpriteRenderer::new(blue)
+        acacia_render2d::engine::sprite_renderer_from_handle(blue)
             .with_sort_layer(SortLayer::new(2))
             .with_sort_order(SortOrder::new(0)),
     );
@@ -349,11 +349,13 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
     let blue = sprite_of(atlas(&mut app, &gpu, [0, 0, 255, 255]), 16.0);
 
     let stationary = app.world.spawn();
-    app.world.add_component(stationary, SpriteRenderer::new(red));
+    app.world
+        .add_component(stationary, acacia_render2d::engine::sprite_renderer_from_handle(red));
     app.world.add_component(stationary, WorldTransform2D::default());
 
     let distant = app.world.spawn();
-    app.world.add_component(distant, SpriteRenderer::new(blue));
+    app.world
+        .add_component(distant, acacia_render2d::engine::sprite_renderer_from_handle(blue));
     app.world.add_component(
         distant,
         acacia_ecs::Transform2D::identity()

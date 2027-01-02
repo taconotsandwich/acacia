@@ -40,14 +40,22 @@ pub fn sync_referenced_material_assets(
     let static_materials = static_batches
         .iter()
         .flat_map(|batches| batches.batches().map(|batch| batch.material));
-    let decal_materials = decals.iter().map(|(_, decal)| MaterialId(decal.material()));
+    let decal_materials = decals.iter().map(|(_, decal)| MaterialId::from(decal.material()));
     // Decals come last: a material refused for a decal counts as handled, and
     // any other renderer that names it still needs it loaded.
     for (material, on_decal) in meshes
         .iter()
-        .map(|(_, renderer)| renderer.material())
-        .chain(instanced.iter().map(|(_, renderer)| renderer.material()))
-        .chain(billboards.iter().map(|(_, renderer)| renderer.material()))
+        .map(|(_, renderer)| MaterialId::from(renderer.material()))
+        .chain(
+            instanced
+                .iter()
+                .map(|(_, renderer)| MaterialId::from(renderer.material())),
+        )
+        .chain(
+            billboards
+                .iter()
+                .map(|(_, renderer)| MaterialId::from(renderer.material())),
+        )
         .chain(static_materials)
         .map(|material| (material, false))
         .chain(decal_materials.map(|material| (material, true)))

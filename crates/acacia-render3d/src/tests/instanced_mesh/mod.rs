@@ -54,7 +54,7 @@ fn sync_and_upload(world: &mut World) {
 fn defaults_builders_and_validation_rules() {
     let mut renderer = InstancedMeshRenderer::default();
     assert!(renderer.mesh().is_nil());
-    assert_eq!(renderer.material(), MaterialId(AssetId::NIL));
+    assert_eq!(renderer.material(), AssetRef::nil());
     assert_eq!(renderer.shadow_casting_mode(), ShadowCastingMode::On);
     assert!(renderer.receive_shadows());
     assert_eq!(renderer.sort_layer(), SortLayer::new(0));
@@ -64,12 +64,12 @@ fn defaults_builders_and_validation_rules() {
     assert_eq!(renderer.visible_count(), 0);
 
     assert_eq!(
-        renderer.set_material(MaterialId(AssetId::NIL)),
+        renderer.set_material(MaterialId(AssetId::NIL).into()),
         Err(InstancedMeshError::EmptyMaterial)
     );
     assert_eq!(
         InstancedMeshRenderer::default()
-            .with_material(MaterialId(AssetId::NIL))
+            .with_material(MaterialId(AssetId::NIL).into())
             .unwrap_err(),
         InstancedMeshError::EmptyMaterial
     );
@@ -79,7 +79,7 @@ fn defaults_builders_and_validation_rules() {
     let mesh_ref = MeshRef::from(AssetRef::<Mesh>::new(mesh_id));
     let mut renderer = InstancedMeshRenderer::default()
         .with_mesh(mesh_ref)
-        .with_material(mat_id)
+        .with_material(mat_id.into())
         .unwrap()
         .with_shadow_casting_mode(ShadowCastingMode::TwoSided)
         .with_receive_shadows(false)
@@ -89,7 +89,7 @@ fn defaults_builders_and_validation_rules() {
 
     assert_eq!(renderer.mesh(), mesh_ref);
     assert_eq!(renderer.mesh().kind(), Some(MeshKind::Asset));
-    assert_eq!(renderer.material(), mat_id);
+    assert_eq!(renderer.material(), mat_id.into());
     assert_eq!(renderer.shadow_casting_mode(), ShadowCastingMode::TwoSided);
     assert!(!renderer.receive_shadows());
     assert_eq!(renderer.sort_layer(), SortLayer::new(4));
@@ -264,7 +264,7 @@ fn node_descriptor_serializes_authored_fields_and_skips_runtime_state() {
     let entity = world.spawn();
     let mut renderer = InstancedMeshRenderer::default()
         .with_mesh(MeshRef::from(AssetRef::<Mesh>::new(mesh_id)))
-        .with_material(mat)
+        .with_material(mat.into())
         .unwrap()
         .with_shadow_casting_mode(ShadowCastingMode::ShadowsOnly)
         .with_receive_shadows(false)
@@ -283,7 +283,7 @@ fn node_descriptor_serializes_authored_fields_and_skips_runtime_state() {
     (entry.deserialize_fn)(&mut world, copy, &encoded).unwrap();
     let decoded = world.get_component::<InstancedMeshRenderer>(copy).unwrap();
     assert_eq!(decoded.mesh(), MeshRef::from(AssetRef::<Mesh>::new(mesh_id)));
-    assert_eq!(decoded.material(), mat);
+    assert_eq!(decoded.material(), mat.into());
     assert_eq!(decoded.shadow_casting_mode(), ShadowCastingMode::ShadowsOnly);
     assert!(!decoded.receive_shadows());
     assert_eq!(decoded.sort_layer(), SortLayer::new(2));
@@ -319,7 +319,7 @@ fn sync_uploads_local_and_world_space_handles_motion_and_pooling() {
     app.world.add_component(entity, RenderLayers(0b101));
 
     let mut renderer = instanced_mesh_renderer_from_handle(mesh.clone())
-        .with_material(material)
+        .with_material(material.into())
         .unwrap()
         .with_sort_layer(SortLayer::new(3))
         .with_sort_order(SortOrder::new(7));
@@ -541,7 +541,7 @@ fn sync_tracks_runtime_mesh_updates_and_drop() {
     let entity = app.world.spawn();
     let mut renderer = InstancedMeshRenderer::default()
         .with_mesh(mesh_ref_from_parts(MeshRefParts::Runtime(handle.value())))
-        .with_material(MaterialId(AssetId::new()))
+        .with_material(MaterialId(AssetId::new()).into())
         .unwrap()
         .with_space(InstanceSpace::World);
     renderer.set_transforms(&[Matrix4x4::IDENTITY]).unwrap();
@@ -615,7 +615,7 @@ fn sheared_local_instance_bounding_sphere_encloses_every_transformed_corner() {
         ),
     );
     let mut renderer = InstancedMeshRenderer::default()
-        .with_material(MaterialId(AssetId::new()))
+        .with_material(MaterialId(AssetId::new()).into())
         .unwrap()
         .with_space(InstanceSpace::Local);
     renderer.set_asset_handle(mesh_handle.clone());

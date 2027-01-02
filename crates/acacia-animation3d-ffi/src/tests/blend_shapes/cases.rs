@@ -246,7 +246,7 @@
             assert_eq!(status, StatusCode::ComponentNotFound);
             assert_eq!(
                 acacia_skinned_mesh_renderer_blend_shape_last_error(),
-                error_byte(BlendShapeError::UncatalogedTargets)
+                blend_shapes::error_byte(BlendShapeError::UncatalogedTargets)
             );
 
             let mut state = 0_u8;

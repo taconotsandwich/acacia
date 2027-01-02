@@ -103,7 +103,7 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
         app.world.add_component(
             entity,
             MeshRenderer::default()
-                .with_material(id)
+                .with_material(id.into())
                 .with_shadow_casting_mode(if matches!(kind, Caster::Disabled) {
                     acacia_core::ShadowCastingMode::Off
                 } else {

@@ -532,8 +532,8 @@ impl FfiInstanceSpace {
 pub struct FfiShadowCastingMode(pub u8);
 
 impl FfiShadowCastingMode {
-    pub const OFF: Self = Self(0);
-    pub const ON: Self = Self(1);
+    pub const ON: Self = Self(0);
+    pub const OFF: Self = Self(1);
     pub const TWO_SIDED: Self = Self(2);
     pub const SHADOWS_ONLY: Self = Self(3);
 }

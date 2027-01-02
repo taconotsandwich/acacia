@@ -63,10 +63,10 @@ fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: acacia_light3d::Sha
 }
 
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
-fn author(app: &mut App, path: i64, features: &[&str]) {
+fn author(app: &mut App, path: acacia_render::RenderingPath, features: &[&str]) {
     let config = AcaciaRendererConfig {
         asset_type: Some("acacia.render.renderer3d".into()),
-        rendering_path: Some(path),
+        rendering_path: Some(acacia_render::engine::rendering_path_authored(path)),
         settings: Default::default(),
         features: features
             .iter()
@@ -88,7 +88,11 @@ fn author(app: &mut App, path: i64, features: &[&str]) {
             .iter()
             .any(|feature| feature.id == id && feature.enabled)
     };
-    assert_eq!(on("acacia::gbuffer"), path == 2, "the G-buffer on path {path}");
+    assert_eq!(
+        on("acacia::gbuffer"),
+        path == acacia_render::RenderingPath::Deferred,
+        "the G-buffer on path {path:?}"
+    );
 }
 
 /// The screen-space and decal features, which read the G-buffer.
@@ -103,12 +107,18 @@ fn add_advanced(app: &mut App) {
 
 pub(super) const FORWARD: Extra = Extra {
     registries: &[],
-    setup: |app| author(app, 0, &[]),
+    setup: |app| author(app, acacia_render::RenderingPath::Forward, &[]),
 };
 
 pub(super) const FORWARD_PLUS: Extra = Extra {
     registries: &[],
-    setup: |app| author(app, 1, &["acacia::light_clusters"]),
+    setup: |app| {
+        author(
+            app,
+            acacia_render::RenderingPath::ForwardPlus,
+            &["acacia::light_clusters"],
+        )
+    },
 };
 
 /// The screen-space and decal features the plugins add.
@@ -121,7 +131,7 @@ pub(super) const ADVANCED_FORWARD: Extra = Extra {
     registries: &[],
     setup: |app| {
         add_advanced(app);
-        author(app, 0, &[]);
+        author(app, acacia_render::RenderingPath::Forward, &[]);
     },
 };
 
@@ -129,23 +139,23 @@ const ADVANCED_DEFERRED: Extra = Extra {
     registries: &[],
     setup: |app| {
         add_advanced(app);
-        author(app, 2, &[]);
+        author(app, acacia_render::RenderingPath::Deferred, &[]);
     },
 };
 
 /// Author a deferred renderer.
 fn deferred(app: &mut App) {
-    author(app, 2, &[]);
+    author(app, acacia_render::RenderingPath::Deferred, &[]);
 }
 
 /// Author a deferred renderer, then switch it to the forward path and back,
 /// drawing a frame on each path.
 fn deferred_then_forward_then_deferred(app: &mut App) {
-    author(app, 2, &[]);
+    author(app, acacia_render::RenderingPath::Deferred, &[]);
     app.run_frame(FrameExecution::UpdateAndRender);
-    author(app, 0, &[]);
+    author(app, acacia_render::RenderingPath::Forward, &[]);
     app.run_frame(FrameExecution::UpdateAndRender);
-    author(app, 2, &[]);
+    author(app, acacia_render::RenderingPath::Deferred, &[]);
 }
 
 const ADVANCED_SWITCHED: Extra = Extra {
@@ -360,7 +370,7 @@ pub(super) fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acaci
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(occluder, MeshRenderer::default().with_material(material));
+        .add_component(occluder, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         occluder,
         acacia_ecs::Transform3D::identity()
@@ -447,7 +457,7 @@ fn spawn_fading_sheet(app: &mut App) {
     let mut mesh = cube_mesh();
     let colors = acacia_mesh::engine::positions(&mesh)
         .iter()
-        .map(|position| acacia_core::Color::new(1.0, 1.0, 1.0, position[0] + 0.5))
+        .map(|position| [1.0, 1.0, 1.0, position[0] + 0.5])
         .collect();
     acacia_mesh::engine::set_colors(&mut mesh, colors);
     let material = MaterialId(AssetId::new());
@@ -463,7 +473,7 @@ fn spawn_fading_sheet(app: &mut App) {
     app.world
         .add_component(sheet, acacia_render3d::engine::mesh_filter_from_handle(loaded(mesh)));
     app.world
-        .add_component(sheet, MeshRenderer::default().with_material(material));
+        .add_component(sheet, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         sheet,
         acacia_ecs::Transform3D::identity()

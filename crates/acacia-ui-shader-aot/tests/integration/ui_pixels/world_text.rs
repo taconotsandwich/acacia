@@ -30,7 +30,9 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
                 TextRenderer::default()
                     .with_text(text)
                     .with_font_size(24.0)
+                    .unwrap()
                     .with_pixels_per_unit(32.0)
+                    .unwrap()
                     .with_color(acacia_core::Color::new(1.0, 0.0, 0.0, 0.5))
                     .with_visible(visible),
             );
@@ -120,7 +122,9 @@ fn scaled_world_text_renderer_renders_crisp_sdf_glyphs() {
                 TextRenderer::default()
                     .with_text("O")
                     .with_font_size(10.0)
+                    .unwrap()
                     .with_pixels_per_unit(40.0)
+                    .unwrap()
                     .with_color(acacia_core::Color::new(1.0, 1.0, 1.0, 1.0))
                     .with_visible(true),
             );
@@ -182,7 +186,9 @@ fn pixel_mode_world_text_draws_binary_texels_and_snaps_across_fractional_transla
                     TextRenderer::default()
                         .with_text("HI")
                         .with_font_size(12.0)
+                        .unwrap()
                         .with_pixels_per_unit((SIZE / 2) as f32)
+                        .unwrap()
                         .with_color(acacia_core::Color::WHITE)
                         .with_raster_mode(mode),
                 );

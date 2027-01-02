@@ -26,7 +26,7 @@ fn world() -> World {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     acacia_zone::engine::install_zones(&mut world);
     world.insert_resource(ScreenSize::new(64, 64));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world
 }
 
@@ -118,7 +118,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
     let view = sprite_view_data(
         &job,
         &ScreenSize::new(64, 64),
-        &Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
+        &Render2DSettings::from_ppu(PixelsPerUnit::new(1.0)),
         None,
     )
     .0;
@@ -492,7 +492,7 @@ fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
     );
     for _ in 0..2 {
         let e = world.spawn();
-        world.add_component(e, SpriteRenderer::new(sprite_handle.clone()));
+        world.add_component(e, crate::engine::sprite_renderer_from_handle(sprite_handle.clone()));
         world.add_component(e, WorldTransform2D::default());
     }
 
