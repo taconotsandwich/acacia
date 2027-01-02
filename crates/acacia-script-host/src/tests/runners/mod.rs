@@ -104,7 +104,7 @@ fn start_fires_once_before_first_update_and_mid_run_attach_starts_next_cycle() {
     let mut registry = registry_of(&records);
     let mut world = world_with_columns(&mut registry);
     let cid = cid_of(&registry, "test_game::Mover");
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     TimeState::of_mut(&mut time).set_delta_secs(0.5);
     world.insert_resource(time);
 

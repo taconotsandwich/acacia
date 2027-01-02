@@ -386,7 +386,7 @@ fn snapshot_time_preserves_full_width_values_and_validates_local_clock() {
     let bytes = encode_replication_message(&message).unwrap();
     assert_eq!(decode_replication_message(&bytes).unwrap(), message);
     for elapsed in [f64::NAN, f64::INFINITY, -1.0, f64::MAX] {
-        let mut local = acacia_app::Time::new();
+        let mut local = acacia_app::engine::TimeState::new().into_time();
         acacia_app::engine::TimeState::of_mut(&mut local).set_fixed_elapsed_secs(elapsed);
         assert_eq!(SnapshotTime::from_time(&local), Err(ReplicationWireError::InvalidClock));
     }

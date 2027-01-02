@@ -430,6 +430,8 @@
     <Compile Include="VersionAttribute.cs" />
     <Compile Include="Transform2D.cs" />
     <Compile Include="Transform3D.cs" />
+    <Compile Include="ClockError.cs" />
+    <Compile Include="ClockException.cs" />
     <Compile Include="TransformFrameCache.cs" />
     <Compile Include="World.cs" />
     <Compile Include="Zones/Zone2D.cs" />

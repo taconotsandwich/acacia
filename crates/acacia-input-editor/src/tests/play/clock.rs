@@ -18,7 +18,7 @@ fn normal_play_input_uses_the_current_frame_delta() {
         backend.step(1).unwrap();
         let world = backend.play_session().unwrap().world();
         let input_time = InputState::of(&world.resource::<Input>()).time;
-        let delta = f64::from(world.resource::<Time>().delta_secs());
+        let delta = f64::from(world.resource::<Time>().delta_time());
         assert_eq!(input_time, previous_input_time + delta);
         previous_input_time = input_time;
     }

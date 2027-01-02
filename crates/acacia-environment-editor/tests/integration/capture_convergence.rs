@@ -34,7 +34,7 @@ fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live(
         .render_to_target(ViewportSurfaceKind::EditorWorld, renderer.target.clone())
         .unwrap();
     assert!(renderer.needs_more_convergence_frames());
-    let before = renderer.app.world.resource::<acacia_app::Time>().total_secs();
+    let before = renderer.app.world.resource::<acacia_app::Time>().elapsed_time();
     let timeout = Duration::from_secs(30);
     let started = std::time::Instant::now();
     let pixels = renderer
@@ -42,7 +42,7 @@ fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live(
         .unwrap();
     assert!(started.elapsed() < timeout);
     assert_eq!(pixels.len(), 64 * 32 * 4);
-    let after = renderer.app.world.resource::<acacia_app::Time>().total_secs();
+    let after = renderer.app.world.resource::<acacia_app::Time>().elapsed_time();
     assert!(after > before, "capture must not freeze physical cloud time");
     assert!(!renderer.needs_more_convergence_frames());
     assert!(renderer.needs_more_frames(), "interactive wind must stay live");

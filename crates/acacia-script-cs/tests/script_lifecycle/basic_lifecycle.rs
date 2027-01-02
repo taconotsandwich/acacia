@@ -499,7 +499,7 @@ fn managed_clock_table_keeps_application_is_playing_at_zero_scale() {
 
     let mut world = World::new();
     world.insert_resource(acacia_app::AppExit::default());
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     enter_world(&mut world, |_| {
         assert_eq!(phase1(), 0, "phase 1 managed clock checks must pass");
     })

@@ -64,7 +64,7 @@ fn tick_update(app: &mut App, delta_secs: f32) {
 fn skeletal_inspection_records_tracks_deforms_graph_channels_montages_and_history() {
     let mut app = App::new();
     app.add_resource(AssetServer::new());
-    app.add_resource(Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(AnimationPlugin2D);
 
     let skeletal_provider = Animator2DInspectionProvider;

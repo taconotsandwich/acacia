@@ -308,7 +308,7 @@ fn a_rejected_poll_reads_nothing_after_it() {
             actuated: Vec::new(),
         });
     let mut app = App::new();
-    app.add_resource(acacia_app::Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(input.into_input());
     app.add_resource(PendingInputProviders::default());
     app.add_event::<crate::InputDeviceChange>();

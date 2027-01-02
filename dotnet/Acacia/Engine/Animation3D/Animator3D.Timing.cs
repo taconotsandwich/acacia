@@ -32,17 +32,19 @@ public sealed partial class Animator3D
         }
     }
 
-    /// <summary>Clock domain name driving this animator (<c>"game"</c> by default).</summary>
-    public unsafe string Clock
+    /// <summary>The clock that drives this animator, <see cref="ClockId.Game"/> by default.</summary>
+    public unsafe ClockId Clock
     {
         get =>
-            ClockNameCodec.ReadClockName(
-                (ptr, cap, len) => NativeMethods.acacia_animator3d_get_clock(Entity, ptr, cap, len),
-                status => ThrowIfFailed(status, "Animation clock read failed")
+            new(
+                ClockNameCodec.ReadClockName(
+                    (ptr, cap, len) => NativeMethods.acacia_animator3d_get_clock(Entity, ptr, cap, len),
+                    status => ThrowIfFailed(status, "Animation clock read failed")
+                )
             );
         set =>
             ClockNameCodec.WriteClockName(
-                value,
+                value.ToString(),
                 allowEmpty: false,
                 (ptr, len) => NativeMethods.acacia_animator3d_set_clock(Entity, ptr, len),
                 status => ThrowIfFailed(status, "Animation clock write failed")

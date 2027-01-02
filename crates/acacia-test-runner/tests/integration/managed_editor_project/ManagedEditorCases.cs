@@ -2,7 +2,6 @@ using Acacia.Editor;
 using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 using Acacia.Testing;
-using EngineClock = Acacia.Engine.Acacia;
 
 public sealed class ManagedEditorCases
 {

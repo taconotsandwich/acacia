@@ -1,6 +1,6 @@
 //! Shared integration test contract for the 2D and 3D particle system FFI crates.
 
-use acacia_app::{App, FrameExecution, Time};
+use acacia_app::{App, FrameExecution};
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, AssetState, Entity, Vector3};
 use acacia_ecs::world::World;
@@ -168,7 +168,8 @@ fn particle(x: f32, age: f32) -> FfiParticle {
 fn effect_app(suite: &ParticleSystemTestSuite, max_particles: u32) -> (App, AssetId) {
     let mut app = App::new();
     (suite.install_plugin)(&mut app);
-    app.world.insert_resource(Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     (suite.register_transform)(&mut app.world);
     let mut effect = ParticleEffect::default();
     acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = max_particles;

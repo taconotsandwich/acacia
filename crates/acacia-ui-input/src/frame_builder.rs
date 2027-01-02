@@ -108,7 +108,7 @@ pub(crate) fn build_window_frames(world: &mut World) -> Vec<UIInputWindowFrame> 
 
     let delta = world
         .get_resource::<acacia_app::Time>()
-        .map_or(0.0, |time| f64::from(time.delta_secs()));
+        .map_or(0.0, |time| f64::from(time.delta_time()));
     if world.get_resource::<FallbackUIInputState>().is_none() {
         world.insert_resource(FallbackUIInputState::default());
     }

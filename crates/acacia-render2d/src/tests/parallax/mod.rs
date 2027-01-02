@@ -798,7 +798,7 @@ fn autoscroll_advances_without_camera2d_honors_clock_preserves_snapshots_and_han
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ParallaxOffsetScratch::default());
 
-    let mut time = Time::default();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.5);
     world.insert_resource(time);
 

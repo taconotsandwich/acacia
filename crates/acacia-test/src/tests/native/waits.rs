@@ -70,7 +70,7 @@ fn waits_resume_only_in_the_requested_live_phase_with_a_fresh_world_borrow() {
         resources.register::<Time>();
         resources.register::<FixedTimestep>();
         registry.set_resource_access(resources);
-        world.insert_resource(Time::default());
+        world.insert_resource(acacia_app::engine::TimeState::new().into_time());
         world.insert_resource(FixedTimestep::with_fixed_delta(0.02));
     });
     clocks(&mut world, 10, 20);

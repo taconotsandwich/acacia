@@ -13,7 +13,7 @@ fn emit(world: &World) {
 #[test]
 fn optional_observers_restore_previous_scopes_and_carry_dispatch_context() {
     let mut world = World::new();
-    let mut time = acacia_app::Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     let state = acacia_app::engine::TimeState::of_mut(&mut time);
     state.set_frame_count(42);
     state.set_total_secs(1.25);

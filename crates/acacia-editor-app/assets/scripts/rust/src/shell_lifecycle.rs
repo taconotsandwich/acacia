@@ -66,7 +66,7 @@ impl acacia_script_rs::script::OnDisable for EditorShell {
             if let Some((previous, _)) = self.managed_focus.take() {
                 let _ = session.with_services(move |services| services.focus_extension_window(Some(&previous), None));
             }
-            self.cancel_panels(cx.elapsed(), &session);
+            self.cancel_panels(cx.elapsed_time(), &session);
             self.assets.cancel(&session);
             self.tree_drag.cancel(&session);
             self.viewport.release(&session);

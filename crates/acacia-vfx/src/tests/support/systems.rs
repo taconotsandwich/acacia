@@ -26,7 +26,7 @@ pub(crate) fn simulate_fixture<C: ParticleSystemComponent<Vec = Vector3, Events 
         let dt = time
             .as_ref()
             .and_then(|t| t.clock(emitter.clock()))
-            .map_or(0.0, |c| c.delta_secs);
+            .map_or(0.0, |c| c.delta_time);
         simulate_particle_system(
             &mut *emitter,
             SimulationInputs {

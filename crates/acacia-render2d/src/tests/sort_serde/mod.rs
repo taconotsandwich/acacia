@@ -72,7 +72,7 @@ fn absent_scroll_keys_decode_to_their_own_defaults() {
     assert_eq!(layer.scroll_factor(), Vector2::ONE);
     assert_eq!(layer.repeat_size(), Vector2::ZERO);
     assert_eq!(layer.autoscroll(), Vector2::ZERO);
-    assert_eq!(layer.clock(), "game");
+    assert_eq!(layer.clock(), acacia_core::ClockId::GAME);
 }
 
 /// Saved `.node` files containing only `ScrollX` and `ScrollY` load cleanly
@@ -95,7 +95,7 @@ fn legacy_scroll_only_table_loads_with_new_defaults_and_rejects_negative_repeat(
     assert_eq!(layer.scroll_factor(), Vector2::new(0.25, 0.75));
     assert_eq!(layer.repeat_size(), Vector2::ZERO);
     assert_eq!(layer.autoscroll(), Vector2::ZERO);
-    assert_eq!(layer.clock(), "game");
+    assert_eq!(layer.clock(), acacia_core::ClockId::GAME);
 
     let bad_repeat = Table::from([("RepeatSizeX".to_owned(), Value::Float(-1.0))]);
     let bad_entity = world.spawn();
@@ -140,8 +140,7 @@ fn parallax_descriptor_round_trips() {
             .unwrap()
             .with_autoscroll(Vector2::new(-12.0, 3.5))
             .unwrap()
-            .with_clock("real")
-            .unwrap(),
+            .with_clock(acacia_core::ClockId::REAL),
     );
 
     let d = registry.get_by_name("ParallaxLayer").unwrap();
@@ -153,5 +152,5 @@ fn parallax_descriptor_round_trips() {
     assert_eq!(p.scroll_factor(), Vector2::new(0.5, 0.7));
     assert_eq!(p.repeat_size(), Vector2::new(64.0, 32.0));
     assert_eq!(p.autoscroll(), Vector2::new(-12.0, 3.5));
-    assert_eq!(p.clock(), "real");
+    assert_eq!(p.clock(), acacia_core::ClockId::REAL);
 }

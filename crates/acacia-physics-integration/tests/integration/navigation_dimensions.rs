@@ -1,7 +1,7 @@
 //! Navigation 2D and 3D in one app: the shared base resources, and an
 //! avoidance simulation per dimension.
 
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_core::Entity;
 use acacia_core::engine::ToScript;
 use acacia_ecs::{FixedTimestep, Transform3D};
@@ -15,14 +15,14 @@ const FIXED_DT: f32 = 1.0 / 60.0;
 
 fn make_app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(NavigationPlugin2D);
     app
 }
 
 fn make_stepped_app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         fixed_delta_secs: FIXED_DT,
         max_iterations: 1,

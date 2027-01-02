@@ -41,7 +41,7 @@ pub mod window_hit;
 /// Elapsed seconds on `clock` in `time`, or `0.0` when absent.
 pub fn clock_time_secs(time: Option<&acacia_app::Time>, clock: acacia_core::ClockId) -> f64 {
     time.and_then(|time| time.clock(clock))
-        .map_or(0.0, |state| state.elapsed_secs)
+        .map_or(0.0, |state| state.elapsed_time)
 }
 
 /// Active scale multiplier on `clock` (`!paused && scale > 0.0`), or `Some(1.0)` when `time` is absent.

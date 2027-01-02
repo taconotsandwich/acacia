@@ -35,7 +35,7 @@ fn invalid_event_does_not_drop_a_release_in_the_same_poll() {
 fn hold_completes_after_real_time_not_frame_count() {
     use crate::types::ActionPhase::Performed;
     let mut app = App::new();
-    app.add_resource(acacia_app::Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(PendingInputProviders::default());
     let mut input = button_resource("Keyboard/KeyW", "interaction = \"Hold(0.5)\"");
     let mut provider = MockProvider::with_keyboard_and_mouse();

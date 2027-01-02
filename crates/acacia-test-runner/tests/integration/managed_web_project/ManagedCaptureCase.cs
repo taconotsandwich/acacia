@@ -3,7 +3,6 @@ using Acacia.Testing;
 using System.Numerics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering3D;
-using EngineClock = Acacia.Engine.Acacia;
 
 public sealed class ManagedCaptureCase
 {

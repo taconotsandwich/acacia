@@ -81,7 +81,7 @@ fn update_time_system(mut time: ResMut<Time>) {
 }
 
 fn sync_fixed_timestep_system(time: Res<Time>, mut fixed: ResMut<FixedTimestep>) {
-    fixed.delta_secs = time.delta_secs();
+    fixed.delta_secs = time.delta_time();
 }
 
 /// Minimal engine services shared by lightweight tools, clients, servers, and
@@ -101,7 +101,7 @@ impl PluginGroup for MinimalPlugins {
             app.add_resource(ApplicationLifecycle::default());
         }
         if app.world.get_resource::<Time>().is_none() {
-            app.add_resource(Time::default());
+            app.add_resource(Time::new());
         }
         app.register_settings::<RenderLayerSettings>();
         app.register_settings::<CollisionSettings>();

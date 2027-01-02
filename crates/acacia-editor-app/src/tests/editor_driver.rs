@@ -360,7 +360,7 @@ pub fn fixture_with_document(
         demand.set_render_mode(FrameRenderMode::OnDemand);
     }
     // The app's clock, which only the frames move: one refresh each.
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.world.register_event::<acacia_loader::AssetEvent>();
     install_ui(&mut app);
     app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, receive_session_presentation);

@@ -1,7 +1,6 @@
 #nullable enable
 
 using System.Numerics;
-using System.Text;
 
 namespace Acacia.Engine.Rendering2D;
 
@@ -101,33 +100,28 @@ public sealed partial class ParallaxLayer : Component2D
         }
     }
 
-    /// <summary>
-    /// Name of the <see cref="Time"/> clock domain driving <see cref="Autoscroll"/> (<c>"game"</c> by default).
-    /// </summary>
-    public unsafe string Clock
+    /// <summary>The clock that drives <see cref="Autoscroll"/>, <see cref="ClockId.Game"/> by default.</summary>
+    public unsafe ClockId Clock
     {
         get
         {
             EntityGuards.EnsureAlive(Entity);
-            return ClockNameCodec.ReadClockName(
-                (ptr, cap, len) => NativeMethods.acacia_parallax_layer_get_clock(Entity, ptr, cap, len),
-                status => ThrowIfFailed(status, "failed to read ParallaxLayer clock")
+            return new ClockId(
+                ClockNameCodec.ReadClockName(
+                    (ptr, cap, len) => NativeMethods.acacia_parallax_layer_get_clock(Entity, ptr, cap, len),
+                    status => ThrowIfFailed(status, "failed to read ParallaxLayer clock")
+                )
             );
         }
         set
         {
-            ArgumentNullException.ThrowIfNull(value);
             EntityGuards.EnsureAlive(Entity);
-            byte[] bytes = Encoding.UTF8.GetBytes(value);
-            byte dummy = 0;
-            fixed (byte* ptr = bytes)
-            {
-                nint nativePtr = bytes.Length == 0 ? (nint)(&dummy) : (nint)ptr;
-                ThrowIfFailed(
-                    NativeMethods.acacia_parallax_layer_set_clock(Entity, nativePtr, bytes.Length),
-                    "failed to write ParallaxLayer clock"
-                );
-            }
+            ClockNameCodec.WriteClockName(
+                value.ToString(),
+                allowEmpty: false,
+                (ptr, len) => NativeMethods.acacia_parallax_layer_set_clock(Entity, ptr, len),
+                status => ThrowIfFailed(status, "failed to write ParallaxLayer clock")
+            );
         }
     }
 

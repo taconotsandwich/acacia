@@ -90,7 +90,7 @@ pub fn poll_input_for_test(world: &mut World) {
     input.enable_ui_actions();
     let delta = world
         .get_resource::<acacia_app::Time>()
-        .map_or(1.0 / 60.0, |time| f64::from(time.delta_secs()));
+        .map_or(1.0 / 60.0, |time| f64::from(time.delta_time()));
     let has_manual_raw_keyboard = !added_provider
         && input.providers.devices().is_empty()
         && (!input.raw_state.keyboard.text_events_this_frame().is_empty() || !input.raw_state.keyboard.held.is_empty());

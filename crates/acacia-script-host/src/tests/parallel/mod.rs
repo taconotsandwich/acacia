@@ -127,7 +127,7 @@ fn setup(records: &[ScriptRecord]) -> (NativeScriptRegistry, World) {
     // Hierarchy columns, so a flushed SetParent command can wire an edge.
     world.register_component::<Parent>("Parent");
     world.register_component::<acacia_ecs::Children>("Children");
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     TimeState::of_mut(&mut time).set_delta_secs(0.5);
     world.insert_resource(time);
     let mut resources = ResourceAccessRegistry::new();

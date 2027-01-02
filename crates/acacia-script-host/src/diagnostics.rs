@@ -71,7 +71,7 @@ pub(crate) fn notify(world: WorldAccess<'_>, script_name: &str, callback: &str, 
     let (frame, elapsed_secs) = world
         .world()
         .get_resource::<Time>()
-        .map(|time| (Some(time.frame_count()), Some(time.total_secs())))
+        .map(|time| (Some(time.frame_count()), Some(time.elapsed_time())))
         .unwrap_or_default();
     let fault = ScriptFault {
         script_name,

@@ -208,7 +208,7 @@ fn node_descriptor_round_trips_authored_fields_and_rejects_invalid_speed() {
         assert!(decoded_default.auto_play());
         assert_eq!(decoded_default.speed(), 1.0);
         assert_eq!(decoded_default.update_mode(), AnimationUpdateMode::Frame);
-        assert_eq!(decoded_default.clock(), "game");
+        assert_eq!(decoded_default.clock(), acacia_core::ClockId::GAME);
         assert!(!decoded_default.flip_x());
         assert!(!decoded_default.flip_y());
     }
@@ -224,7 +224,7 @@ fn node_descriptor_round_trips_authored_fields_and_rejects_invalid_speed() {
     authored.set_auto_play(false);
     authored.set_speed(1.75);
     authored.set_update_mode(AnimationUpdateMode::Fixed);
-    authored.set_clock("cutscene");
+    authored.set_clock(acacia_core::ClockId::new("cutscene").unwrap());
     authored.set_flip_x(true);
     authored.set_flip_y(true);
     let _ = authored.play_track_handle(1, Handle::new(clip_id), TrackPlayOptions2D::default());
@@ -246,7 +246,7 @@ fn node_descriptor_round_trips_authored_fields_and_rejects_invalid_speed() {
         assert!(!round_tripped.auto_play());
         assert_eq!(round_tripped.speed(), 1.75);
         assert_eq!(round_tripped.update_mode(), AnimationUpdateMode::Fixed);
-        assert_eq!(round_tripped.clock(), "cutscene");
+        assert_eq!(round_tripped.clock(), acacia_core::ClockId::new("cutscene").unwrap());
         assert!(round_tripped.flip_x());
         assert!(round_tripped.flip_y());
         assert_eq!(round_tripped.mixer().track_count(), 0);
@@ -272,7 +272,7 @@ fn node_descriptor_round_trips_authored_fields_and_rejects_invalid_speed() {
 fn frame_and_fixed_clocks_advance_only_matching_animators_and_rendering_never_ticks() {
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep::with_fixed_delta(0.1));
 
     let (skel_id, skel_handle) = make_skeleton(false);
@@ -394,7 +394,7 @@ fn frame_and_fixed_clocks_advance_only_matching_animators_and_rendering_never_ti
 fn settled_idle_animator_does_not_mark_component_changed_every_frame() {
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let (_, skel_handle) = make_skeleton(false);
     let entity = app.world.spawn();
@@ -439,7 +439,7 @@ fn settled_idle_animator_does_not_mark_component_changed_every_frame() {
 fn owned_playbacks_track_completion_crossfade_follow_ons_stop_and_missing_clips() {
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let (skel_id, skel_handle) = make_skeleton(false);
     let (_, clip_a) = make_translate_x_clip(skel_id, 1.0, 50.0, Vec::new());
@@ -595,7 +595,7 @@ fn owned_playbacks_track_completion_crossfade_follow_ons_stop_and_missing_clips(
 fn tag_events_dispatch_to_ecs_events_and_engine_queue_including_track_clear_exits() {
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(EngineEventQueue::new());
 
     let (skel_id, skel_handle) = make_skeleton(false);
@@ -685,7 +685,7 @@ fn checkpoint_domain_2d_captures_and_restores_pose_tracks_physics_and_rejects_sk
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
     acacia_animation_core::engine::checkpoints::install(&mut app);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let (skel_id, skel_handle) = make_skeleton(true);
     let (_, clip_handle) = make_translate_x_clip(skel_id, 1.0, 80.0, Vec::new());
@@ -874,7 +874,7 @@ fn plugin_and_sprite_inspection_recorder_coexist_in_late_update() {
     // Install sprite inspection BEFORE AnimationPlugin2D (as RuntimePlayBackend does).
     crate::inspection::install_sprite_animation_inspection(&mut app);
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let sprite_entity = app.world.spawn();
     let sprite_uuid = app.world.assign_id(sprite_entity);

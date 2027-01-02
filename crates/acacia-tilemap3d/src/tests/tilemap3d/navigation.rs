@@ -27,7 +27,7 @@ const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {
 
 fn app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         max_iterations: 1,
         ..Default::default()

@@ -130,5 +130,5 @@ fn minimal_plugins_advance_time_once_per_update() {
     app.update();
     let time = app.world.resource::<Time>();
     assert_eq!(time.frame_count(), 2);
-    assert_eq!(time.delta_secs(), 0.25);
+    assert_eq!(time.delta_time(), 0.25);
 }

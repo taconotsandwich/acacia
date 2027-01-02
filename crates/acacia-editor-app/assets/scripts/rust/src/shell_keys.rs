@@ -20,7 +20,7 @@ impl EditorShell {
         text_focused: bool,
         mut claimed: crate::key_claims::KeyClaims,
     ) -> bool {
-        let now = cx.elapsed();
+        let now = cx.elapsed_time();
         let canvas = cx.entity();
         let (presses, moved) = window
             .and_then(|window| {
@@ -131,7 +131,7 @@ impl EditorShell {
             if self.hierarchy.take_component_picker() || self.inspector.menus.take_add_component() {
                 self.inspector.open_components();
             }
-            self.notifications.report(cx.elapsed(), outcome);
+            self.notifications.report(cx.elapsed_time(), outcome);
         }
         let Some((action, text_focused)) = self.menus.take_action() else {
             return;

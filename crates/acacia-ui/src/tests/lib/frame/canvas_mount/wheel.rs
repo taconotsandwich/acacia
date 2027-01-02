@@ -178,7 +178,7 @@ static TEST_SCROLL_HOST: TestScrollMotionHost = TestScrollMotionHost;
 /// [`input_world`] on a clock that starts at zero.
 fn wheel_world() -> (World, acacia_core::Entity) {
     let (mut world, host) = input_world();
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     world.insert_resource(TestScrollTracks::default());
     world.insert_resource(acacia_ui_api::motion::UIMotionPort::new(&TEST_SCROLL_HOST));
     (world, host)

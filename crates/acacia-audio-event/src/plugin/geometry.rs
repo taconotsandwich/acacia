@@ -42,7 +42,7 @@ pub(super) fn update(
             .and_then(|reference| materials.transmission(reference, &banks, assets.as_deref()))
             .unwrap_or(blocked)
     };
-    audio.update_geometry_transmission(time.map_or(0.0, |value| value.delta_secs()), |ray| {
+    audio.update_geometry_transmission(time.map_or(0.0, |value| value.delta_time()), |ray| {
         let owner = listeners.owner(ray.listener_index);
         let blocked = ray.options.blocked;
         match ray.options.dimension {

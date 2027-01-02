@@ -68,24 +68,6 @@ public class AnimationRuntimeTests
     }
 
     [Fact]
-    public void ClockPropertiesRejectInvalidNamesBeforeNativeDispatch()
-    {
-        var entity = new Entity(1);
-        var spriteAnimator = new SpriteAnimator(entity);
-        var animator3d = new Animator3D(entity);
-
-        Assert.Throws<ArgumentNullException>(() => spriteAnimator.Clock = null!);
-        Assert.Throws<ArgumentException>(() => spriteAnimator.Clock = "");
-        Assert.Throws<ArgumentException>(() => spriteAnimator.Clock = " game");
-        Assert.Throws<ArgumentException>(() => spriteAnimator.Clock = new string('a', 65));
-
-        Assert.Throws<ArgumentNullException>(() => animator3d.Clock = null!);
-        Assert.Throws<ArgumentException>(() => animator3d.Clock = "");
-        Assert.Throws<ArgumentException>(() => animator3d.Clock = " real");
-        Assert.Throws<ArgumentException>(() => animator3d.Clock = new string('a', 65));
-    }
-
-    [Fact]
     public void DirectPlayThenAndSeekRoundTripThroughNative()
     {
         if (!NativeIsAvailable)
@@ -120,14 +102,14 @@ public class AnimationRuntimeTests
         PoseRig realRig = Rig(world, world.Spawn());
         PoseRig customRig = Rig(world, world.Spawn());
 
-        Assert.Equal(Time.GameClock, gameRig.Animator.Clock);
-        realRig.Animator.Clock = Time.RealClock;
-        customRig.Animator.Clock = "cutscene";
-        Assert.Equal(Time.RealClock, realRig.Animator.Clock);
-        Assert.Equal("cutscene", customRig.Animator.Clock);
+        Assert.Equal(ClockId.Game, gameRig.Animator.Clock);
+        realRig.Animator.Clock = ClockId.Real;
+        customRig.Animator.Clock = new ClockId("cutscene");
+        Assert.Equal(ClockId.Real, realRig.Animator.Clock);
+        Assert.Equal(new ClockId("cutscene"), customRig.Animator.Clock);
 
-        Time.AddClock("cutscene");
-        Time.SetClockScale("cutscene", 2f);
+        Time.AddClock(new ClockId("cutscene"));
+        Time.SetClockScale(new ClockId("cutscene"), 2f);
         Time.TimeScale = 0f;
 
         AnimationPlayback gamePlay = gameRig.Animator.PlayState(gameRig.Shot);

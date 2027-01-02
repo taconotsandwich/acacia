@@ -14,7 +14,7 @@ use acacia_animation2d::skeleton::{
     BoneData2D, BoneInheritMode, BonePose2D, SKELETON2D_FORMAT_VERSION, StoredSkeleton2D, StoredSkin2D,
 };
 use acacia_animation2d_ffi::{acacia_animator2d_get_float, acacia_animator2d_set_float};
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group};
 use acacia_core::AssetId;
 use acacia_ecs::{FrameExecution, World};
@@ -112,7 +112,7 @@ impl Crowd {
         acacia_animation2d_ffi::register();
         let mut app = Box::new(App::new());
         app.add_plugin(AnimationPlugin2D);
-        app.add_resource(Time::default());
+        app.add_resource(acacia_app::engine::TimeState::new().into_time());
         let skeleton = Arc::new(skeleton_from_stored(one_bone_skeleton()).expect("the skeleton is valid"));
         let graph = compile_descriptor_2d(&AnimationGraph2DDescriptor {
             skeleton_id: AssetId::NIL,

@@ -21,7 +21,7 @@ pub(super) fn prepare(world: &mut World, registry: &NativeScriptRegistry, phase:
     }
     let (frame, delta) = world
         .get_resource::<Time>()
-        .map_or((0, 0.0), |time| (time.frame_count(), time.delta_secs()));
+        .map_or((0, 0.0), |time| (time.frame_count(), time.delta_time()));
     let mut batch = world.get_resource_mut::<BehaviorBatch>().unwrap();
     assert!(
         batch.groups.get_mut().is_empty(),

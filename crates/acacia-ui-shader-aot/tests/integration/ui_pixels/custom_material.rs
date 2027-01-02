@@ -346,7 +346,8 @@ fn setup_app_with_motion(
         scale_factor: 1.0,
         ..Default::default()
     });
-    app.world.insert_resource(acacia_app::Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     app.world.insert_resource(UIGpuBuffers::new());
     populate_assets(&mut app.world.resource_mut::<AssetServer>(), fixture);
 

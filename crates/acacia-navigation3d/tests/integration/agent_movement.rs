@@ -3,7 +3,7 @@
 //! agent reaches its destination, observes its stopping_distance, and
 //! correctly skips RVO when avoidance is disabled.
 
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_core::Vector3;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{FixedTimestep, Transform3D};
@@ -83,7 +83,7 @@ fn make_tri(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
 
 fn make_test_app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     // Deterministic fixed delta so the navigation systems integrate at a
     // known rate regardless of wall-clock variance.
     app.add_resource(FixedTimestep {

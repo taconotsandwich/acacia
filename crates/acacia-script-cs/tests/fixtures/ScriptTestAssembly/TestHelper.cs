@@ -570,10 +570,10 @@ public static partial class TestHelper
             EnsureGeneratedRuntime();
             if (!Application.IsPlaying)
                 return -1;
-            Time.AddClock("cutscene");
-            if (!Time.HasClock("cutscene"))
+            Time.AddClock(new ClockId("cutscene"));
+            if (!Time.HasClock(new ClockId("cutscene")))
                 return -2;
-            Time.SetClockScale("cutscene", 2.0f);
+            Time.SetClockScale(new ClockId("cutscene"), 2.0f);
             Time.TimeScale = 0.0f;
             if (!Application.IsPlaying)
                 return -3;
@@ -594,25 +594,27 @@ public static partial class TestHelper
         {
             if (!Application.IsPlaying)
                 return -10;
-            if (Time.ElapsedTime != 0.0 || Time.GetClock("game").DeltaSeconds != 0.0f)
+            if (Time.ElapsedTime != 0.0 || Time.Game.DeltaTime != 0.0f)
                 return -11;
             if (MathF.Abs(Time.UnscaledDeltaTime - 0.25f) > 1e-4f)
                 return -12;
             if (Math.Abs(Time.UnscaledElapsedTime - 0.25) > 1e-4)
                 return -13;
-            ClockState cutscene = Time.GetClock("cutscene");
             if (
-                MathF.Abs(cutscene.Scale - 2.0f) > 1e-4f
+                !Time.TryGetClock(new ClockId("cutscene"), out ClockState cutscene)
+                || MathF.Abs(cutscene.Scale - 2.0f) > 1e-4f
                 || cutscene.Paused
-                || MathF.Abs(cutscene.DeltaSeconds - 0.5f) > 1e-4f
-                || Math.Abs(cutscene.ElapsedSeconds - 0.5) > 1e-4
+                || MathF.Abs(cutscene.DeltaTime - 0.5f) > 1e-4f
+                || Math.Abs(cutscene.ElapsedTime - 0.5) > 1e-4
             )
             {
                 return -14;
             }
-            Time.RemoveClock("cutscene");
+            Time.RemoveClock(new ClockId("cutscene"));
+            if (Time.TryGetClock(new ClockId("cutscene"), out _))
+                return -16;
             Time.TimeScale = 1.0f;
-            return Time.HasClock("cutscene") ? -15 : 0;
+            return Time.HasClock(new ClockId("cutscene")) ? -15 : 0;
         }
         catch
         {

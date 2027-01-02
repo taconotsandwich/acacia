@@ -7,7 +7,7 @@ use super::*;
 #[test]
 fn time_elapsed_default() {
     let mut world = World::new();
-    world.insert_resource(acacia_app::Time::default());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_time_get_elapsed(), 0.0);
     })
@@ -17,7 +17,7 @@ fn time_elapsed_default() {
 #[test]
 fn time_delta_time_default() {
     let mut world = World::new();
-    world.insert_resource(acacia_app::Time::default());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_time_get_delta_time(), 0.0);
     })
@@ -27,7 +27,7 @@ fn time_delta_time_default() {
 #[test]
 fn time_fixed_delta_time_default() {
     let mut world = World::new();
-    world.insert_resource(acacia_app::Time::default());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     enter_world(&mut world, |_| {
         let fdt = acacia_time_get_fixed_delta_time();
         assert!((fdt - 1.0 / 60.0).abs() < 1e-6);
@@ -38,7 +38,7 @@ fn time_fixed_delta_time_default() {
 #[test]
 fn time_frame_count_default() {
     let mut world = World::new();
-    world.insert_resource(acacia_app::Time::default());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_time_get_frame_count(), 0);
     })
@@ -60,7 +60,7 @@ fn time_fixed_tick_count_reads_the_live_scheduler_clock() {
 #[test]
 fn time_scale_default() {
     let mut world = World::new();
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_time_get_scale(), 1.0);
     })
@@ -70,7 +70,7 @@ fn time_scale_default() {
 #[test]
 fn time_scale_set_and_get() {
     let mut world = World::new();
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     enter_world(&mut world, |_| {
         let status = acacia_time_set_scale(0.5);
         assert_eq!(status, StatusCode::Ok);
@@ -125,7 +125,7 @@ fn both_script_clocks_keep_full_width_ticks() {
 #[test]
 fn declared_callback_reads_its_clock_snapshot_without_world_access() {
     let mut world = World::new();
-    world.insert_resource(acacia_app::Time::default());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     crate::ffi::world_ptr::enter_world(&mut world, |_| {
         let snapshot = TimeSnapshot {
             elapsed: 20.0,
@@ -170,7 +170,7 @@ fn declared_callback_reads_its_clock_snapshot_without_world_access() {
 #[test]
 fn a_declared_callback_sets_the_scale_and_pause_of_its_snapshot_and_reads_them_back() {
     let mut world = World::new();
-    world.insert_resource(acacia_app::Time::default());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     enter_world(&mut world, |_| {
         let given = TimeSnapshot {
             frame_count: 9,
@@ -215,7 +215,7 @@ fn missing_clock_resource_returns_defaults_without_unwinding_over_ffi() {
 #[test]
 fn clock_table_ffi_manages_builtin_and_custom_clocks() {
     let mut world = World::new();
-    let mut time = acacia_app::Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.25);
     world.insert_resource(time);
 

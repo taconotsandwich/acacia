@@ -58,18 +58,18 @@ public sealed class ParallaxLayerTests
         Assert.Equal(Vector2.One, layer.ScrollFactor);
         Assert.Equal(Vector2.Zero, layer.RepeatSize);
         Assert.Equal(Vector2.Zero, layer.Autoscroll);
-        Assert.Equal("game", layer.Clock);
+        Assert.Equal(ClockId.Game, layer.Clock);
 
         layer.ScrollFactor = new Vector2(0.25f, 1.5f);
         layer.RepeatSize = new Vector2(128f, 64f);
         layer.Autoscroll = new Vector2(-12f, 4f);
-        layer.Clock = "real";
+        layer.Clock = ClockId.Real;
         layer.Enabled = false;
 
         Assert.Equal(new Vector2(0.25f, 1.5f), layer.ScrollFactor);
         Assert.Equal(new Vector2(128f, 64f), layer.RepeatSize);
         Assert.Equal(new Vector2(-12f, 4f), layer.Autoscroll);
-        Assert.Equal("real", layer.Clock);
+        Assert.Equal(ClockId.Real, layer.Clock);
         Assert.False(layer.Enabled);
 
         var badScroll = Assert.Throws<ParallaxLayerException>(() => layer.ScrollFactor = new Vector2(float.NaN, 1f));
@@ -83,15 +83,10 @@ public sealed class ParallaxLayerTests
         );
         Assert.Equal(ParallaxLayerError.AutoscrollOutOfRange, badAuto.Error);
 
-        var badClock = Assert.Throws<ParallaxLayerException>(() => layer.Clock = "");
-        Assert.Equal(ParallaxLayerError.InvalidClock, badClock.Error);
-
-        Assert.Throws<ArgumentNullException>(() => layer.Clock = null!);
-
         // Rejected writes preserve previous values.
         Assert.Equal(new Vector2(0.25f, 1.5f), layer.ScrollFactor);
         Assert.Equal(new Vector2(128f, 64f), layer.RepeatSize);
         Assert.Equal(new Vector2(-12f, 4f), layer.Autoscroll);
-        Assert.Equal("real", layer.Clock);
+        Assert.Equal(ClockId.Real, layer.Clock);
     }
 }

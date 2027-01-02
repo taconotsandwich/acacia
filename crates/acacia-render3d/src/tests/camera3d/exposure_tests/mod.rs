@@ -83,7 +83,7 @@ fn fixed_exposure_ignores_lens_shutter_and_iso() {
     camera.exposure.mode = Some(ExposureMode::Fixed);
     camera.exposure.ev100 = 9.0;
     let mut world = World::new();
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0 / 60.0);
     world.insert_resource(time);
     assert_eq!(camera_3d_exposure(&world, Entity::new(1, 1), &camera).ev100, 9.0);
@@ -152,7 +152,7 @@ fn orthographic_camera_has_no_focal_length() {
 fn shutter_frame_interval_is_the_measured_frame_time() {
     assert_eq!(shutter_frame_interval(None), None);
 
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     assert_eq!(shutter_frame_interval(Some(&time)), None);
 
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0 / 60.0);

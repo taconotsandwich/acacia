@@ -226,7 +226,8 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     );
     noise(&mut app, gpu, [0, 255]);
     aim(&mut app, gpu, camera, Vec3::new(2500.0, 0.0, 0.0), Vec3::Y);
-    app.world.insert_resource(Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     let before = transport(&mut app, gpu).unwrap();
     acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(5.0);
     let moved = transport(&mut app, gpu).unwrap();
@@ -234,7 +235,8 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         before.w - moved.w > 0.5,
         "wind must advect the density: {before:?} to {moved:?}"
     );
-    app.world.insert_resource(Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     assert_eq!(transport(&mut app, gpu), Some(before));
 
     noise(&mut app, gpu, [255; 2]);

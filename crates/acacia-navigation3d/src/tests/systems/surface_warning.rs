@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_ecs::{Children, FixedTimestep, Parent, WorldTransform3D};
 use glam::Vec3;
 
@@ -58,7 +58,7 @@ fn capture_warnings(run: impl FnOnce()) -> Vec<String> {
 
 fn app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         max_iterations: 1,
         ..Default::default()

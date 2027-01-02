@@ -64,7 +64,8 @@ fn fixture(
     let mut app = App::new();
     app.add_resource(gpu.clone());
     app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
-    app.world.insert_resource(acacia_app::Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(acacia_particles2d::ParticlePlugin2D);
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     let id = AssetId::new();

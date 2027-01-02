@@ -233,7 +233,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
         }
         let clock = cx
             .resource::<acacia_script_rs::script::Time>()
-            .map(|time| (time.delta_secs(), time.fixed_delta_time()));
+            .map(|time| (time.delta_time(), time.fixed_delta_time()));
         test.context.input.sync_clock(test.context.frame, clock);
         if phase == TestPhase::Update {
             test.context.capture_events(cx);
@@ -244,7 +244,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
             test.finish(cx);
             return;
         }
-        if test.context.frame > test.descriptor.options.max_frames {
+        if test.context.frame > u64::from(test.descriptor.options.max_frames) {
             test.failures.push(TestFailure::new(
                 FailureKind::Timeout,
                 "native test exceeded its frame budget",

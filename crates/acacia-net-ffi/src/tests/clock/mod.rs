@@ -1,5 +1,4 @@
 use super::*;
-use acacia_app::Time;
 use acacia_app::engine::TimeState;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
@@ -20,7 +19,7 @@ fn clock_ffi_reports_availability_and_authoritative_fixed_time() {
     let bridge = ReplicationBridgeSession::new();
     bridge.transition(SessionRole::Server, 1).unwrap();
     world.insert_resource(bridge.clone());
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     let state = TimeState::of_mut(&mut time);
     state.set_fixed_tick_count(u64::MAX);
     state.set_fixed_elapsed_secs(12.5);

@@ -2,7 +2,7 @@
 //! called, the agent's cached path is invalidated automatically (no need
 //! for gameplay code to call `reset_path() + set_destination(...)` again).
 
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_core::engine::ToScript;
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::{FixedTimestep, Transform3D};
@@ -63,7 +63,7 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
 
 fn make_test_app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         fixed_delta_secs: FIXED_DT,
         max_iterations: 1,

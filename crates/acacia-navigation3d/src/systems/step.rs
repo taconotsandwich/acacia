@@ -16,7 +16,7 @@ pub fn rvo_step_system_3d(
         .as_ref()
         .map(|timestep| timestep.fixed_delta_secs)
         .filter(|delta| *delta > 0.0)
-        .unwrap_or_else(|| time.delta_secs())
+        .unwrap_or_else(|| time.delta_time())
         .max(0.0);
     avoidance.simulation.step(dt);
 }

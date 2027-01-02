@@ -87,7 +87,7 @@ public static partial class Tween
             UpdatePhase = (byte)settings.UpdatePhase,
             Conflict = (byte)settings.Conflict,
         };
-        if (settings.Clock.NativeKind == 3 && settings.Clock.ClockId is { } clockName)
+        if (settings.Clock.NativeKind == 3 && settings.Clock.ClockId?.ToString() is { } clockName)
         {
             int written = System.Text.Encoding.UTF8.GetBytes(clockName, new Span<byte>(request.ClockName, 64));
             request.ClockNameLen = (byte)written;

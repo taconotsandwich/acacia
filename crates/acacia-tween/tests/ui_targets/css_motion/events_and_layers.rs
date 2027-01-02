@@ -205,7 +205,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
         )
     };
 
-    let make_canvas = |doc, mode, placement, clock| {
+    let make_canvas = |doc: Handle<NodeAsset>, mode, placement: Option<acacia_core::Entity>, clock| {
         UICanvas::default()
             .with_document_id(doc)
             .with_mode(mode)
@@ -247,7 +247,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
         let mut time = app.world.resource_mut::<Time>();
         time.add_clock(ui_clock).unwrap();
         time.set_clock_scale(ui_clock, 2.0).unwrap();
-        time.set_scale(0.0).unwrap();
+        time.set_time_scale(0.0).unwrap();
     }
 
     app.update();
@@ -290,7 +290,7 @@ fn on_demand_frame_demand_tracks_running_ui_tracks_and_stops_when_settled() {
 #[test]
 fn post_input_checked_transition_paints_start_value_before_advancing() {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(WindowState {
         width: 200,
         height: 200,

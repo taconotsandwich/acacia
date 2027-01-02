@@ -55,7 +55,7 @@ fn build_clip_value(
 fn loading_clip_waits_at_zero_holds_queue_and_crossfade_and_completes_once() {
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let (skel_id, skel_handle) = make_skeleton(false);
     let (_, base_clip) = make_translate_x_clip(skel_id, 1.0, 10.0, Vec::new());
@@ -219,7 +219,7 @@ fn loading_clip_waits_at_zero_holds_queue_and_crossfade_and_completes_once() {
 fn auto_play_loading_clip_starts_at_zero_when_loaded() {
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let (skel_id, skel_handle) = make_skeleton(false);
     let auto_id = AssetId::new();
@@ -276,7 +276,7 @@ fn checkpoint_restores_skin_clip_loop_auto_play_update_mode_clock_and_enable_bit
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
     acacia_animation_core::engine::checkpoints::install(&mut app);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     // Build a skeleton where physics_constraints[0] is skin_required = true so
     // skin_a (which enables physics constraint 0) swings bone 1 differently
@@ -337,7 +337,7 @@ fn checkpoint_restores_skin_clip_loop_auto_play_update_mode_clock_and_enable_bit
     anim.set_auto_play(false);
     anim.set_speed(1.25);
     anim.set_update_mode(AnimationUpdateMode::Frame);
-    anim.set_clock("game");
+    anim.set_clock(acacia_core::ClockId::GAME);
     anim.set_flip_x(false);
     anim.set_flip_y(true);
     let _ = anim.play_track_handle(0, clip_a, TrackPlayOptions2D::default().with_loop_mode(LoopMode::Once));
@@ -370,7 +370,7 @@ fn checkpoint_restores_skin_clip_loop_auto_play_update_mode_clock_and_enable_bit
         a.set_auto_play(true);
         a.set_speed(0.5);
         a.set_update_mode(AnimationUpdateMode::Fixed);
-        a.set_clock("cutscene");
+        a.set_clock(acacia_core::ClockId::new("cutscene").unwrap());
         a.set_flip_x(true);
         a.set_flip_y(false);
     }

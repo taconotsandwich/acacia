@@ -21,7 +21,8 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     assert_eq!(structure.rows.len(), 3);
     let inspector = menus::point(&app, entity, "inspector-fields", None);
     // A wheel line glides for Slint's 180 ms on the app's clock.
-    app.world.insert_resource(acacia_app::Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, inspector, &[]);

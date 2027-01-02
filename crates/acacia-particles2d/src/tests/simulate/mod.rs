@@ -58,7 +58,7 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
 }
 
 fn time_with_delta(delta_secs: f32) -> Time {
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(delta_secs);
     time
 }
@@ -248,10 +248,10 @@ fn simulate_2d_respects_game_real_and_custom_clocks() {
     let mut world = world_2d(effect_id, &effect, None);
     let cutscene = ClockId::new("cutscene").unwrap();
     {
-        let mut time = Time::new();
+        let mut time = acacia_app::engine::TimeState::new().into_time();
         time.add_clock(cutscene).unwrap();
         time.set_clock_scale(cutscene, 2.0).unwrap();
-        time.set_scale(0.0).unwrap();
+        time.set_time_scale(0.0).unwrap();
         acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(DT);
         world.insert_resource(time);
     }

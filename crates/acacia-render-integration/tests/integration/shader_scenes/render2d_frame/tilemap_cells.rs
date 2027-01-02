@@ -214,7 +214,7 @@ impl Scene {
     fn new(gpu: &GpuDevice, layout: Layout, bounds: RectInt) -> Self {
         let mut app = render2d_app(gpu, RENDER2D_REGISTRIES, AcaciaRenderer::new());
         // Only the test moves the clock animated tiles read.
-        app.add_resource(Time::new());
+        app.add_resource(acacia_app::engine::TimeState::new().into_time());
         let atlas = block_atlas(&mut app, gpu);
         let mut tiles: Vec<TileDef2D> = (0..STATIC_TILES).map(block_tile).collect();
         let mut animated = block_tile(ANIMATED_BLOCK);
@@ -557,7 +557,7 @@ fn animated_cells_draw_their_frame_at_each_clock_time() {
     for (advance, frame_tile) in [(0.25, 1), (0.5, 2), (0.5, 1)] {
         acacia_app::engine::TimeState::of_mut(&mut scene.app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(advance);
-        let total = scene.app.world.resource::<Time>().total_secs();
+        let total = scene.app.world.resource::<Time>().elapsed_time();
         scene.check(&format!("clock {total}"), camera, |tile| {
             if tile == ANIMATED { frame_tile } else { tile }
         });

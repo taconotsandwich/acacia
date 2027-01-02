@@ -226,7 +226,7 @@ impl crate::EditorShell {
             if self.hierarchy.take_component_picker() || self.inspector.menus.take_add_component() {
                 self.inspector.open_components();
             }
-            self.notifications.report(cx.elapsed(), outcome);
+            self.notifications.report(cx.elapsed_time(), outcome);
             changed = true;
         }
         changed

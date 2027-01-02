@@ -242,7 +242,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         .map(|ppu| *ppu)
         .unwrap_or_default()
         .0;
-    let clock_secs = world.get_resource::<Time>().map_or(0.0, |time| time.total_secs());
+    let clock_secs = world.get_resource::<Time>().map_or(0.0, |time| time.elapsed_time());
 
     // Collect every (entity, world_origin) candidate first, so we can release
     // archetype borrows before we look up assets and mutate the prepared

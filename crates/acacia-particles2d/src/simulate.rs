@@ -103,7 +103,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vector2, Eve
         let dt = time
             .as_ref()
             .and_then(|t| t.clock(emitter.clock()))
-            .map_or(0.0, |c| c.delta_secs);
+            .map_or(0.0, |c| c.delta_time);
         simulate_particle_system(
             &mut *emitter,
             SimulationInputs {

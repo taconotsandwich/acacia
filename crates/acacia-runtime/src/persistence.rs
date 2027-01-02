@@ -264,7 +264,7 @@ fn tick_auto_save_system(
     let (Some(time), Some(save_system)) = (time, save_system) else {
         return;
     };
-    let delta_seconds = time.delta_secs();
+    let delta_seconds = time.delta_time();
     if delta_seconds <= 0.0 {
         return;
     }

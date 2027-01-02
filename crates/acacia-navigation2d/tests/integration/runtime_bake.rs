@@ -1,4 +1,4 @@
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_core::engine::{ToGlam, ToScript, script_slice};
 use acacia_core::{Entity, Vector2};
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
@@ -21,7 +21,7 @@ fn rectangle(min: Vec2, max: Vec2) -> Vec<Vec2> {
 
 fn app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         max_iterations: 1,
         ..Default::default()

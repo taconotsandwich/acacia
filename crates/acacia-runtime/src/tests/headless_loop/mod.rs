@@ -129,7 +129,7 @@ fn non_round_tripping_rate_runs_exactly_one_fixed_update_per_tick() {
     assert_eq!(report.dropped_ticks, 0);
     assert_eq!(app.world.resource::<TickCount>().0, 3);
     assert_eq!(app.world.resource::<FrameCount>().0, 3);
-    assert_eq!(app.world.resource::<Time>().delta_secs(), fixed_delta_secs);
+    assert_eq!(app.world.resource::<Time>().delta_time(), fixed_delta_secs);
     assert_eq!(app.world.resource::<FixedTimestep>().delta_secs, fixed_delta_secs);
     assert_eq!(app.world.resource::<FixedTimestep>().accumulator, 0.0);
     assert_eq!(clock.sleep_calls, 2);

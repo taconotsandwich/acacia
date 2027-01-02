@@ -395,10 +395,10 @@ public sealed partial class UICanvas : Component
     }
 
     /// <summary>
-    /// Optional clock override name (<c>null</c> defaults by render mode: <see cref="Time.RealClock"/> in screen
-    /// space, <see cref="Time.GameClock"/> in world space).
+    /// The clock that drives the canvas, or <c>null</c> for the one of its render mode: <see cref="ClockId.Real"/> in
+    /// screen space and <see cref="ClockId.Game"/> in world space.
     /// </summary>
-    public unsafe string? Clock
+    public unsafe ClockId? Clock
     {
         get
         {
@@ -407,13 +407,13 @@ public sealed partial class UICanvas : Component
                 (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_clock(Entity, ptr, cap, len),
                 status => ThrowIfFailed(status, "Failed to read UICanvas clock")
             );
-            return name.Length == 0 ? null : name;
+            return name.Length == 0 ? null : new ClockId(name);
         }
         set
         {
             EntityGuards.EnsureAlive(Entity);
             ClockNameCodec.WriteClockName(
-                value ?? string.Empty,
+                value?.ToString() ?? string.Empty,
                 allowEmpty: true,
                 (ptr, len) => NativeMethods.acacia_ui_canvas_set_clock(Entity, ptr, len),
                 status => ThrowIfFailed(status, "Failed to write UICanvas clock")

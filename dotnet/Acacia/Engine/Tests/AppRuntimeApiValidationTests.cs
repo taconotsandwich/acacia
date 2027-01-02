@@ -13,23 +13,25 @@ public class AppRuntimeApiValidationTests
     }
 
     [Fact]
-    public void TimeClocks_RejectInvalidManagedInputsBeforeNativeCall()
+    public void TimeClocks_RefuseWhatNoClockAllowsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentNullException>(() => Time.AddClock(null!));
-        Assert.Throws<ArgumentException>(() => Time.AddClock(""));
-        Assert.Throws<ArgumentException>(() => Time.AddClock(" "));
-        Assert.Throws<ArgumentNullException>(() => Time.RemoveClock(null!));
-        Assert.Throws<ArgumentException>(() => Time.RemoveClock(" "));
-        Assert.Throws<ArgumentNullException>(() => Time.HasClock(null!));
-        Assert.Throws<ArgumentException>(() => Time.HasClock(""));
-        Assert.Throws<ArgumentNullException>(() => Time.GetClock(null!));
-        Assert.Throws<ArgumentException>(() => Time.GetClock(" "));
-        Assert.Throws<ArgumentNullException>(() => Time.SetClockScale(null!, 1f));
-        Assert.Throws<ArgumentException>(() => Time.SetClockScale("", 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Time.SetClockScale("cutscene", float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Time.SetClockScale("cutscene", -0.1f));
-        Assert.Throws<ArgumentNullException>(() => Time.SetClockPaused(null!, true));
-        Assert.Throws<ArgumentException>(() => Time.SetClockPaused(" ", true));
+        var cutscene = new ClockId("cutscene");
+        Assert.Throws<ArgumentOutOfRangeException>(() => Time.SetClockScale(cutscene, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Time.SetClockScale(cutscene, -0.1f));
+        foreach (ClockId builtin in new[] { ClockId.Game, ClockId.Real })
+        {
+            ClockException kept = Assert.Throws<ClockException>(() => Time.RemoveClock(builtin));
+            Assert.Equal(ClockError.CannotRemoveBuiltin, kept.Error);
+            Assert.Equal(builtin, kept.Clock);
+        }
+        Assert.Equal(
+            ClockError.ImmutableClock,
+            Assert.Throws<ClockException>(() => Time.SetClockScale(ClockId.Real, 2f)).Error
+        );
+        Assert.Equal(
+            ClockError.ImmutableClock,
+            Assert.Throws<ClockException>(() => Time.SetClockPaused(ClockId.Real, true)).Error
+        );
     }
 
     [Fact]

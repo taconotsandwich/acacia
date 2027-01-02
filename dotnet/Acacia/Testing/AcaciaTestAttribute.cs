@@ -17,10 +17,13 @@ public sealed class AcaciaTestAttribute : Attribute
     public TestPresentation Presentation { get; set; } = TestPresentation.Headless;
     public string[] Requires { get; set; } = [];
     public string[] Tags { get; set; } = [];
-    public double FrameDelta { get; set; } = 1.0 / 60.0;
 
-    // Zero leaves the project's authored fixed timestep unchanged.
-    public double FixedDelta { get; set; }
+    /// <summary>The seconds the clock moves each frame.</summary>
+    public float FrameDelta { get; set; } = 1f / 60f;
+
+    /// <summary>The seconds of one fixed tick. Zero, the default, keeps the project's own.</summary>
+    public float FixedDelta { get; set; }
+
     public int MaxFrames { get; set; } = 600;
     public int TimeoutMilliseconds { get; set; } = 30_000;
 

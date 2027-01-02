@@ -660,7 +660,7 @@ pub(super) fn run_unrendered_lifecycle_step(
     consume_lifecycle_update_demand(&app.world, event_reported, surface_work);
     let frame_delta = app.world.get_resource_mut::<acacia_app::Time>().map(|mut time| {
         acacia_app::engine::TimeState::of_mut(&mut time).update_before_schedule();
-        time.delta_secs()
+        time.delta_time()
     });
     if let (Some(dt), Some(mut fs)) = (frame_delta, app.world.get_resource_mut::<acacia_ecs::FixedTimestep>()) {
         fs.delta_secs = dt;

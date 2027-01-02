@@ -1,6 +1,6 @@
 //! The 2D debug overlay draws in the XY plane.
 
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use acacia_navigation2d::{NavMesh2D, NavigationPlugin2D, NavigationWorld2D};
@@ -9,7 +9,7 @@ use glam::Vec2;
 #[test]
 fn an_enabled_overlay_draws_the_loaded_nav_mesh_at_z_zero() {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(NavigationPlugin2D);
     let square = vec![
         Vec2::new(1.0, 2.0),

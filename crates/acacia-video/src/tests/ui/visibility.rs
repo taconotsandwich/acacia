@@ -288,7 +288,7 @@ fn video_world(tag: &str) -> (World, acacia_core::Entity, RemoveOnDrop) {
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    world.insert_resource(Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     (world, entity, cleanup)
 }
 

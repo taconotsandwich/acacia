@@ -42,8 +42,8 @@ fn controlled_frames_execute_zero_one_or_multiple_fixed_ticks() {
         assert_eq!(backend.step(1).unwrap().frame, 1);
         assert_eq!(ticks(&backend), expected_ticks);
         let world = backend.play_session().unwrap().world();
-        assert_eq!(world.resource::<Time>().delta_secs(), frame_delta);
-        assert_eq!(world.resource::<Time>().total_secs(), f64::from(frame_delta));
+        assert_eq!(world.resource::<Time>().delta_time(), frame_delta);
+        assert_eq!(world.resource::<Time>().elapsed_time(), f64::from(frame_delta));
         assert_eq!(world.resource::<Time>().frame_count(), 1);
         assert_eq!(world.resource::<FixedTimestep>().fixed_delta_secs, 0.03125);
         if expected_ticks == 0 {
@@ -116,7 +116,7 @@ fn controlled_clock_override_replaces_authored_fixed_rate_only() {
     backend.step(1).unwrap();
     assert_eq!(ticks(&backend), 4);
     let world = backend.play_session().unwrap().world();
-    assert_eq!(world.resource::<Time>().delta_secs(), 0.0625);
+    assert_eq!(world.resource::<Time>().delta_time(), 0.0625);
     assert_eq!(
         world.resource::<acacia_physics3d::PhysicsSettings3D>().fixed_timestep,
         0.015625
@@ -152,7 +152,7 @@ fn segmented_controlled_steps_preserve_remainder_and_observable_state() {
             ticks(&backend),
             body_y(&backend.snapshot().unwrap()),
             world.resource::<FixedTimestep>().accumulator,
-            world.resource::<Time>().total_secs(),
+            world.resource::<Time>().elapsed_time(),
             world.resource::<Time>().frame_count(),
         );
         backend.exit().unwrap();

@@ -2,7 +2,7 @@ use acacia_core::engine::ToScript;
 use acacia_core::{Entity, Quaternion, Vector3};
 use std::time::{Duration, Instant};
 
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_ecs::{Children, FixedTimestep, Parent, WorldTransform3D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::settings::NavigationSettings;
@@ -40,7 +40,7 @@ fn floor_source(area: Option<u8>) -> NavMeshSource3D {
 
 fn app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         max_iterations: 1,
         ..Default::default()

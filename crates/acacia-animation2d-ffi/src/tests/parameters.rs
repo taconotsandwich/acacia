@@ -33,7 +33,7 @@ fn animation_app() -> App {
     crate::register();
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app
 }
 

@@ -47,7 +47,7 @@ Package: `acacia-core`. Zone: runtime.
 | `layer_settings`, `render_layer_mask`, `sort_layer`, `tag_settings`, `testing_settings` | Layer, collision and tag settings; `RenderLayerMask`; `SortLayer` and `SortOrder`; with `authoring`, where test runs keep their results, as paths relative to the project that decoding refuses when they are absolute or hold `..`, a drive or a share (`acacia_paths::project_relative`); only authoring tools read it: no plugin group registers it and no build stages it |
 | `console_plugin` (`console`) | `ConsolePlugin`, `collect_logs_since` |
 | `profiler_plugin` (`profiler`) | `ProfilerPlugin`, `ProfilerConfigRes`, `ProfilerStateRes` |
-| `engine`, `script` | `engine`: cross-crate timing, settings and launch value plumbing (`TimeState`, `frame_*_mode_from_u8`, the host's part of `launch_values`); `script`: opt-in script API re-exports |
+| `engine`, `script` | `engine`: cross-crate timing, settings and launch value plumbing (`TimeState`, whose `into_time` makes the `Time` of a world, `frame_*_mode_from_u8`, the host's part of `launch_values`); `script`: opt-in script API re-exports |
 
 ## Key types
 

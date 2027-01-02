@@ -15,7 +15,7 @@ use acacia_node::{NodeComponentRegistry, NodePlugin};
 fn make_app() -> App {
     let mut app = App::new();
     // Time is required because the foundation systems take `Res<Time>`.
-    app.add_resource(acacia_app::Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(NavigationPlugin3D);
     app
 }
@@ -121,7 +121,7 @@ fn plugin_registers_navigation_node_descriptors() {
     // when it is available. The order NodePlugin -> NavigationPlugin3D and the
     // reverse must both work (the plugin lazily creates the registry).
     let mut app = App::new();
-    app.add_resource(acacia_app::Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(NodePlugin);
     app.add_plugin(NavigationPlugin3D);
     let registry = app.world.resource::<NodeComponentRegistry>();
@@ -139,7 +139,7 @@ fn navigation_plugin_lazily_creates_node_registry() {
     // descriptors (NavigationPlugin3D creates the registry on demand, mirroring
     // the physics-plugin convention).
     let mut app = App::new();
-    app.add_resource(acacia_app::Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(NavigationPlugin3D);
     let registry = app
         .world

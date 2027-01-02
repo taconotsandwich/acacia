@@ -13,9 +13,17 @@ public sealed record TestOptions
     public TestPresentation Presentation { get; init; } = TestPresentation.Headless;
     public string[] Requires { get; init; } = [];
     public string[] Tags { get; init; } = [];
-    public double FrameDelta { get; init; } = 1.0 / 60.0;
-    public double? FixedDelta { get; init; }
+
+    /// <summary>The seconds the clock moves each frame.</summary>
+    public float FrameDelta { get; init; } = 1f / 60f;
+
+    /// <summary>The seconds of one fixed tick. Null keeps the project's own.</summary>
+    public float? FixedDelta { get; init; }
+
+    /// <summary>The frames the test may run for.</summary>
     public int MaxFrames { get; init; } = 600;
+
+    /// <summary>The milliseconds the test may run for.</summary>
     public int TimeoutMilliseconds { get; init; } = 30_000;
 
     /// <summary>How many games the test may have started and not stopped at one time.</summary>
@@ -26,11 +34,11 @@ public sealed record TestOptions
         if (!Enum.IsDefined(Host) || !Enum.IsDefined(Presentation))
             throw new ArgumentOutOfRangeException(nameof(Host), "Unknown test host or presentation.");
         if (
-            !double.IsFinite(FrameDelta)
-            || FrameDelta < 0.00001
-            || FrameDelta > 0.1
+            !float.IsFinite(FrameDelta)
+            || FrameDelta < 0.00001f
+            || FrameDelta > 0.1f
             || FixedDelta is { } fixedDelta
-                && (!double.IsFinite(fixedDelta) || fixedDelta < 0.00001 || fixedDelta > 0.1)
+                && (!float.IsFinite(fixedDelta) || fixedDelta < 0.00001f || fixedDelta > 0.1f)
         )
             throw new ArgumentOutOfRangeException(
                 nameof(FrameDelta),

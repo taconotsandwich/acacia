@@ -270,8 +270,8 @@ fn time() -> (u64, f64, f64, u64, f64) {
         let time = world.resource::<Time>();
         (
             time.frame_count(),
-            time.total_secs(),
-            time.unscaled_total_secs(),
+            time.elapsed_time(),
+            time.unscaled_elapsed_time(),
             time.fixed_tick_count(),
             time.fixed_elapsed_time(),
         )

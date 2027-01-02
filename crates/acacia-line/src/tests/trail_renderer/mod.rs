@@ -216,10 +216,10 @@ fn system_autodestructs_after_recorded_points_expire() {
     let mut world = World::new();
     world.register_component::<TrailRenderer>("TrailRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.insert_resource(Time::default());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     std::thread::sleep(std::time::Duration::from_millis(2));
     acacia_app::engine::TimeState::of_mut(&mut world.resource_mut::<Time>()).update();
-    let initial_time = world.resource::<Time>().total_secs() as f32;
+    let initial_time = world.resource::<Time>().elapsed_time() as f32;
 
     let entity = world.spawn();
     let mut trail = TrailRenderer {
@@ -251,7 +251,7 @@ fn system_skips_disabled_trails() {
     let mut world = World::new();
     world.register_component::<TrailRenderer>("TrailRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.insert_resource(Time::default());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     let entity = world.spawn();
     world.add_component(entity, TrailRenderer { ..Default::default() });
     world.add_component(entity, WorldTransform3D::default());

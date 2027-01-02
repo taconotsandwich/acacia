@@ -8,7 +8,7 @@ impl Update for Mover {
         let vel = cx.get::<Velocity>().map(|v| v.v).unwrap_or(0.0);
         let dt = cx
             .resource::<Time>()
-            .map(|t| t.delta_secs())
+            .map(|t| t.delta_time())
             .unwrap_or(0.0);
         assert_eq!(dt, cx.delta_time(), "ctx timing mirrors Time");
         if let Some(pos) = cx.get_mut::<Position>() {

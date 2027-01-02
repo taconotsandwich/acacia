@@ -95,7 +95,7 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vector3, Eve
         let dt = time
             .as_ref()
             .and_then(|t| t.clock(emitter.clock()))
-            .map_or(0.0, |c| c.delta_secs);
+            .map_or(0.0, |c| c.delta_time);
         let mesh_cache = &mut *mesh_cache;
         simulate_particle_system(
             &mut *emitter,

@@ -370,7 +370,7 @@ fn deferred_writes_check_immediately_and_read_through_overlay() {
     assert_eq!(engine::animator_animation(&player).id(), clip_id);
     assert_eq!(player.speed(), 2.5);
     assert!(!player.is_playing());
-    assert_eq!(player.clock(), "cutscene");
+    assert_eq!(player.clock(), acacia_core::ClockId::new("cutscene").unwrap());
     clear_commands();
 }
 

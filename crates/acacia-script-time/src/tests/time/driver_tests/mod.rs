@@ -30,8 +30,8 @@ fn the_driver_updates_the_single_engine_clock_every_frame() {
     app.update();
 
     let time = app.world.resource::<Time>();
-    assert_eq!(time.delta_secs(), Duration::from_millis(20).as_secs_f32());
-    assert_eq!(time.total_secs(), Duration::from_millis(20).as_secs_f64());
+    assert_eq!(time.delta_time(), Duration::from_millis(20).as_secs_f32());
+    assert_eq!(time.elapsed_time(), Duration::from_millis(20).as_secs_f64());
     assert_eq!(time.frame_count(), 1);
     drop(time);
 
@@ -39,24 +39,24 @@ fn the_driver_updates_the_single_engine_clock_every_frame() {
     app.update();
 
     let time = app.world.resource::<Time>();
-    assert_eq!(time.delta_secs(), Duration::from_millis(30).as_secs_f32());
-    assert!(time.total_secs() > Duration::from_millis(20).as_secs_f64());
+    assert_eq!(time.delta_time(), Duration::from_millis(30).as_secs_f32());
+    assert!(time.elapsed_time() > Duration::from_millis(20).as_secs_f64());
     assert_eq!(time.frame_count(), 2);
 }
 
 #[test]
 fn the_driver_scales_game_delta_and_elapsed_while_real_stays_unscaled() {
     let mut app = app_with_script_clock();
-    app.world.resource_mut::<Time>().set_scale(0.5).unwrap();
+    app.world.resource_mut::<Time>().set_time_scale(0.5).unwrap();
 
     TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_millis(20));
     app.update();
 
     let time = app.world.resource::<Time>();
-    assert_eq!(time.delta_secs(), Duration::from_millis(20).as_secs_f32() * 0.5);
-    assert_eq!(time.total_secs(), Duration::from_millis(20).as_secs_f64() * 0.5);
-    assert_eq!(time.unscaled_delta_secs(), Duration::from_millis(20).as_secs_f32());
-    assert_eq!(time.unscaled_total_secs(), Duration::from_millis(20).as_secs_f64());
+    assert_eq!(time.delta_time(), Duration::from_millis(20).as_secs_f32() * 0.5);
+    assert_eq!(time.elapsed_time(), Duration::from_millis(20).as_secs_f64() * 0.5);
+    assert_eq!(time.unscaled_delta_time(), Duration::from_millis(20).as_secs_f32());
+    assert_eq!(time.unscaled_elapsed_time(), Duration::from_millis(20).as_secs_f64());
 }
 
 /// Both scripting hosts install the clock. The second install must not add a
@@ -65,7 +65,7 @@ fn the_driver_scales_game_delta_and_elapsed_while_real_stays_unscaled() {
 #[test]
 fn a_second_host_install_leaves_one_driver_and_keeps_the_clock() {
     let mut app = app_with_script_clock();
-    app.world.resource_mut::<Time>().set_scale(0.25).unwrap();
+    app.world.resource_mut::<Time>().set_time_scale(0.25).unwrap();
 
     install_script_time(&mut app);
 

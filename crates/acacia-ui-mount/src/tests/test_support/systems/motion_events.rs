@@ -22,7 +22,7 @@ pub type Heard = (Entity, UIEventId, UIEventPhase, u32);
 pub fn moving(_outer: &str, _inner: &str) -> (World, Entity, [Entity; 3]) {
     let (mut world, entity) = input_canvas(PAGE, 200, 200);
     crate::motion::ensure_property_port(&mut world);
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     let nodes = ["#outer", "#box", "#spin"].map(|id| node_index(&world, entity, id));
     (world, entity, nodes)
 }

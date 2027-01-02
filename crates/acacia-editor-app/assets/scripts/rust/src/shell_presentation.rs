@@ -25,7 +25,7 @@ impl EditorShell {
         };
         if self.document != Some((document, generation)) {
             changed |= self.assets.cancel(session);
-            changed |= self.cancel_panels(cx.elapsed(), session);
+            changed |= self.cancel_panels(cx.elapsed_time(), session);
         }
         let workflow = cx
             .resource::<EditorWorkflow>()

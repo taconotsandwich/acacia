@@ -80,6 +80,7 @@ pub struct TestOptions {
     pub frame_delta: f32,
     pub fixed_delta: Option<f32>,
     pub max_frames: u64,
+    /// The seconds the clock moves each frame.
     pub timeout_ms: u64,
     /// How many games the test may have started and not stopped at one time.
     pub max_instances: u64,

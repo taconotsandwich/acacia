@@ -84,8 +84,8 @@ impl ScriptHarness {
     pub(crate) fn update(&mut self) {
         let mut time = self.app.world.resource_mut::<Time>();
         let frame_count = time.frame_count() + 1;
-        let elapsed = time.total_secs() + f64::from(time.delta_secs());
-        let unscaled_elapsed = time.unscaled_total_secs() + f64::from(time.unscaled_delta_secs());
+        let elapsed = time.elapsed_time() + f64::from(time.delta_time());
+        let unscaled_elapsed = time.unscaled_elapsed_time() + f64::from(time.unscaled_delta_time());
         let state = TimeState::of_mut(&mut time);
         state.set_frame_count(frame_count);
         state.set_total_secs(elapsed);

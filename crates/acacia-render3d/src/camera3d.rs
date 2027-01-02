@@ -756,7 +756,7 @@ impl Camera3D {
 /// The interval a camera's shutter is cut to: how long the last frame took,
 /// once the clock has measured one.
 pub fn shutter_frame_interval(time: Option<&Time>) -> Option<f32> {
-    time.map(Time::delta_secs)
+    time.map(Time::delta_time)
         .filter(|interval| interval.is_finite() && *interval > 0.0)
 }
 

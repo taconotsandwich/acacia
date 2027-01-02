@@ -1,7 +1,7 @@
 use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
-use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
+use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::{AlphaMode, AssetId, Color, MaterialPipelineKind, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_environment::{Atmosphere, EnvironmentPlugin};
@@ -136,7 +136,7 @@ impl SurfaceRenderer {
         for entity in entities {
             assert!(app.world.despawn(entity));
         }
-        app.add_resource(Time::new());
+        app.add_resource(acacia_app::engine::TimeState::new().into_time());
         app.add_resource(self.baseline.clone());
         app.add_resource(RenderTargetSettings {
             sample_count: scene.samples,

@@ -333,16 +333,13 @@ impl Animator3D {
         self.update_mode = mode;
     }
 
-    /// Clock domain name driving this animator (`"game"` by default).
-    pub fn clock(&self) -> &str {
-        self.clock.as_str()
+    /// The clock that drives this animator, [`ClockId::GAME`] by default.
+    pub fn clock(&self) -> ClockId {
+        self.clock
     }
 
-    /// Assign the clock domain driving this animator. Invalid names are ignored.
-    pub fn set_clock(&mut self, clock: &str) {
-        if let Ok(clock_id) = ClockId::new(clock) {
-            self.clock = clock_id;
-        }
+    pub fn set_clock(&mut self, clock: ClockId) {
+        self.clock = clock;
     }
 
     /// Root motion application mode.

@@ -20,7 +20,7 @@ struct ImageMotionHarness {
 impl ImageMotionHarness {
     fn new(html: &str) -> Self {
         let mut app = App::new();
-        app.add_resource(Time::new());
+        app.add_resource(acacia_app::engine::TimeState::new().into_time());
         app.add_resource(WindowState {
             width: 800,
             height: 600,

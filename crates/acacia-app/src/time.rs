@@ -101,31 +101,32 @@ impl Clock {
 
 /// Runtime state of a single clock in [`Time`].
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct ClockState {
     pub scale: f32,
     pub paused: bool,
-    pub delta_secs: f32,
-    pub elapsed_secs: f64,
+    pub delta_time: f32,
+    pub elapsed_time: f64,
 }
 
 impl ClockState {
     fn step(&mut self, raw_delta_f32: f32, raw_delta_f64: f64) {
         if self.paused {
-            self.delta_secs = 0.0;
+            self.delta_time = 0.0;
             return;
         }
         if self.scale == 1.0 {
-            self.delta_secs = raw_delta_f32;
-            self.elapsed_secs += raw_delta_f64;
+            self.delta_time = raw_delta_f32;
+            self.elapsed_time += raw_delta_f64;
         } else {
-            self.delta_secs = raw_delta_f32 * self.scale;
-            self.elapsed_secs += raw_delta_f64 * f64::from(self.scale);
+            self.delta_time = raw_delta_f32 * self.scale;
+            self.elapsed_time += raw_delta_f64 * f64::from(self.scale);
         }
     }
 
     #[cfg(not(feature = "std"))]
     fn zero_delta(&mut self) {
-        self.delta_secs = 0.0;
+        self.delta_time = 0.0;
     }
 }
 
@@ -134,8 +135,8 @@ impl Default for ClockState {
         Self {
             scale: 1.0,
             paused: false,
-            delta_secs: 0.0,
-            elapsed_secs: 0.0,
+            delta_time: 0.0,
+            elapsed_time: 0.0,
         }
     }
 }
@@ -234,19 +235,19 @@ impl TimeState {
     }
 
     pub fn set_delta_secs(&mut self, delta_secs: f32) {
-        self.clocks[GAME_INDEX].1.delta_secs = delta_secs;
+        self.clocks[GAME_INDEX].1.delta_time = delta_secs;
     }
 
     pub fn set_total_secs(&mut self, total_secs: f64) {
-        self.clocks[GAME_INDEX].1.elapsed_secs = total_secs;
+        self.clocks[GAME_INDEX].1.elapsed_time = total_secs;
     }
 
     pub fn set_unscaled_delta_secs(&mut self, delta_secs: f32) {
-        self.clocks[REAL_INDEX].1.delta_secs = delta_secs;
+        self.clocks[REAL_INDEX].1.delta_time = delta_secs;
     }
 
     pub fn set_unscaled_total_secs(&mut self, total_secs: f64) {
-        self.clocks[REAL_INDEX].1.elapsed_secs = total_secs;
+        self.clocks[REAL_INDEX].1.elapsed_time = total_secs;
     }
 
     pub fn set_frame_count(&mut self, frame_count: u64) {
@@ -305,8 +306,8 @@ impl TimeState {
         // Real clock invariant: always unpaused at 1.0x scale.
         self.clocks[REAL_INDEX].1.scale = 1.0;
         self.clocks[REAL_INDEX].1.paused = false;
-        self.clocks[REAL_INDEX].1.delta_secs = raw_delta_f32;
-        self.clocks[REAL_INDEX].1.elapsed_secs += raw_delta_f64;
+        self.clocks[REAL_INDEX].1.delta_time = raw_delta_f32;
+        self.clocks[REAL_INDEX].1.elapsed_time += raw_delta_f64;
 
         self.clocks[GAME_INDEX].1.step(raw_delta_f32, raw_delta_f64);
         for (_, state) in &mut self.clocks[2..] {
@@ -376,31 +377,36 @@ impl Default for TimeState {
     }
 }
 
+/// The engine's clocks as a script reads them. Only the engine makes one.
 pub struct Time {
     pub(crate) state: TimeState,
 }
 
 impl Time {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             state: TimeState::new(),
         }
     }
 
-    pub fn delta_secs(&self) -> f32 {
-        self.game().delta_secs
+    /// Seconds since the previous frame on the built-in `"game"` clock.
+    pub fn delta_time(&self) -> f32 {
+        self.game().delta_time
     }
 
-    pub fn total_secs(&self) -> f64 {
-        self.game().elapsed_secs
+    /// Seconds the built-in `"game"` clock has run.
+    pub fn elapsed_time(&self) -> f64 {
+        self.game().elapsed_time
     }
 
-    pub fn unscaled_delta_secs(&self) -> f32 {
-        self.real().delta_secs
+    /// Seconds since the previous frame on the built-in `"real"` clock.
+    pub fn unscaled_delta_time(&self) -> f32 {
+        self.real().delta_time
     }
 
-    pub fn unscaled_total_secs(&self) -> f64 {
-        self.real().elapsed_secs
+    /// Seconds the built-in `"real"` clock has run.
+    pub fn unscaled_elapsed_time(&self) -> f64 {
+        self.real().elapsed_time
     }
 
     pub fn fixed_delta_time(&self) -> f32 {
@@ -435,7 +441,7 @@ impl Time {
     }
 
     /// Set the scale multiplier of the built-in `"game"` clock.
-    pub fn set_scale(&mut self, scale: f32) -> Result<(), ClockError> {
+    pub fn set_time_scale(&mut self, scale: f32) -> Result<(), ClockError> {
         self.set_clock_scale(ClockId::GAME, scale)
     }
 
@@ -451,21 +457,11 @@ impl Time {
 
     /// Add a custom clock initialized to `scale = 1.0`, unpaused, zero elapsed.
     pub fn add_clock(&mut self, id: ClockId) -> Result<(), ClockError> {
-        if self.contains_clock(id) {
+        if self.has_clock(id) {
             return Err(ClockError::AlreadyExists(id));
         }
         self.state.clocks.push((id, ClockState::default()));
         Ok(())
-    }
-
-    /// Return the state of `id`, adding it with default settings if absent.
-    pub fn ensure_clock(&mut self, id: ClockId) -> ClockState {
-        if let Some(state) = self.clock(id) {
-            return state;
-        }
-        let state = ClockState::default();
-        self.state.clocks.push((id, state));
-        state
     }
 
     /// Remove a custom clock from the table. Built-in clocks (`"game"`, `"real"`)
@@ -482,7 +478,7 @@ impl Time {
     }
 
     /// Whether `id` exists in the clock table.
-    pub fn contains_clock(&self, id: ClockId) -> bool {
+    pub fn has_clock(&self, id: ClockId) -> bool {
         self.clock(id).is_some()
     }
 
@@ -531,17 +527,6 @@ impl Time {
             .ok_or(ClockError::NotFound(id))?;
         state.paused = paused;
         Ok(())
-    }
-
-    /// Iterate over every clock id and its current state.
-    pub fn clocks(&self) -> impl Iterator<Item = (ClockId, ClockState)> + '_ {
-        self.state.clocks.iter().copied()
-    }
-}
-
-impl Default for Time {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

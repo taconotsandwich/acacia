@@ -65,7 +65,8 @@ fn wheel(app: &mut App, canvas: acacia_core::Entity, ticks: usize, lines: f32) {
 fn a_log_wheeled_back_to_its_end_follows_again() {
     let (mut app, thread, canvas) = fixture();
     // A wheel line glides for Slint's 180 ms on the app's clock.
-    app.world.insert_resource(acacia_app::Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     show(&mut app, "log");
     thread
         .handle()
@@ -120,7 +121,8 @@ fn a_log_wheeled_back_to_its_end_follows_again() {
 #[test]
 fn a_log_pulled_to_its_end_by_a_hidden_level_follows_again() {
     let (mut app, thread, canvas) = fixture();
-    app.world.insert_resource(acacia_app::Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     show(&mut app, "log");
     thread
         .handle()
@@ -164,7 +166,8 @@ fn a_log_pulled_to_its_end_by_a_hidden_level_follows_again() {
 #[test]
 fn a_log_following_its_newest_entry_keeps_it_through_level_toggles() {
     let (mut app, thread, canvas) = fixture();
-    app.world.insert_resource(acacia_app::Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     show(&mut app, "log");
     thread
         .handle()
@@ -203,7 +206,8 @@ fn a_log_following_its_newest_entry_keeps_it_through_level_toggles() {
 #[test]
 fn a_log_filled_while_it_shows_stays_at_its_newest_entry() {
     let (mut app, thread, canvas) = fixture();
-    app.world.insert_resource(acacia_app::Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     show(&mut app, "log");
     thread.handle().with_session(|session| session.clear_console()).unwrap();
     run_until_idle(&mut app);
@@ -237,7 +241,8 @@ fn a_log_filled_while_it_shows_stays_at_its_newest_entry() {
 fn a_log_hidden_while_it_follows_shows_its_newest_entry_again() {
     for frames in 0..4 {
         let (mut app, thread, canvas) = fixture();
-        app.world.insert_resource(acacia_app::Time::new());
+        app.world
+            .insert_resource(acacia_app::engine::TimeState::new().into_time());
         let push = |entries: std::ops::Range<usize>| {
             thread
                 .handle()
@@ -282,7 +287,8 @@ fn a_log_hidden_while_it_follows_shows_its_newest_entry_again() {
 fn a_log_shown_again_as_its_hidden_move_is_reported_follows_its_newest_entry() {
     for frames in 0..4 {
         let (mut app, thread, canvas) = fixture();
-        app.world.insert_resource(acacia_app::Time::new());
+        app.world
+            .insert_resource(acacia_app::engine::TimeState::new().into_time());
         let push = |entries: std::ops::Range<usize>| {
             thread
                 .handle()

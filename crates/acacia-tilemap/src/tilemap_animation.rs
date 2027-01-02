@@ -233,7 +233,7 @@ pub fn tilemap_animator_tick_system(
     mut animated: Query<'_, (&'static mut TilemapAnimator, &'static mut Tilemap2D), Active>,
     time: Option<Res<'_, Time>>,
 ) {
-    let dt = time.map_or(0.0, |time| time.delta_secs());
+    let dt = time.map_or(0.0, |time| time.delta_time());
     for (mut animator, mut tilemap) in animated.iter_mut() {
         let clip_handle = animator.clip.clone();
         let Some(clip) = clip_handle.get() else {

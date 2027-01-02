@@ -1,4 +1,4 @@
-use acacia_app::{App, SortLayer, SortOrder, Time};
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
@@ -23,7 +23,7 @@ fn tick(app: &mut App) {
 #[test]
 fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         max_iterations: 1,
         ..Default::default()

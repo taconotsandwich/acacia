@@ -179,7 +179,7 @@ fn deferred_read_your_writes_and_rejected_writes_do_not_enqueue() {
             assert_eq!(live.scroll_factor(), Vector2::splat(0.5));
             assert_eq!(live.repeat_size(), Vector2::new(256.0, 0.0));
             assert_eq!(live.autoscroll(), Vector2::new(-4.0, 0.0));
-            assert_eq!(live.clock(), "real");
+            assert_eq!(live.clock(), acacia_core::ClockId::REAL);
         });
     })
     .expect("no world is bound");

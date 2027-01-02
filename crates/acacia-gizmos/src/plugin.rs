@@ -166,7 +166,7 @@ fn collect_renderers_3d(world: &mut World, config: &GizmoConfigStore, out: &mut 
 
 #[cfg(not(feature = "server"))]
 fn advance_gizmos_system(world: &mut World) {
-    let delta_secs = world.get_resource::<Time>().as_deref().map_or(0.0, Time::delta_secs);
+    let delta_secs = world.get_resource::<Time>().as_deref().map_or(0.0, Time::delta_time);
     if let Some(mut g2) = world.get_resource_mut::<Gizmos2D>() {
         crate::engine::tick_and_clear_gizmos_2d(&mut g2, delta_secs);
     }

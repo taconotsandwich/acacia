@@ -457,11 +457,11 @@ fn a_rust_only_script_host_drives_the_script_clock() {
 
     let time = app.world.resource::<Time>();
     assert_eq!(
-        time.delta_secs(),
+        time.delta_time(),
         FIRST.as_secs_f32(),
         "the script clock must carry the engine frame delta, not zero"
     );
-    assert_eq!(time.total_secs(), FIRST.as_secs_f64());
+    assert_eq!(time.elapsed_time(), FIRST.as_secs_f64());
     assert_eq!(time.frame_count(), 1);
     assert_eq!(
         fixtures::update_count(),
@@ -485,9 +485,9 @@ fn a_rust_only_script_host_drives_the_script_clock() {
     app.update();
 
     let time = app.world.resource::<Time>();
-    assert_eq!(time.delta_secs(), SECOND.as_secs_f32());
+    assert_eq!(time.delta_time(), SECOND.as_secs_f32());
     assert!(
-        time.total_secs() > FIRST.as_secs_f64(),
+        time.elapsed_time() > FIRST.as_secs_f64(),
         "elapsed must advance across frames"
     );
     assert_eq!(time.frame_count(), 2);

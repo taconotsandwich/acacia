@@ -75,7 +75,7 @@ fn ffi_graph_parameters_states_and_montages_round_trip() {
     crate::register();
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let skel_id = AssetId::new();
     let graph_id = AssetId::new();
@@ -299,7 +299,7 @@ fn ffi_graph_deferred_overlay_nil_and_invalid_owned_rejections() {
     clear_domain_commands();
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let skel_id = AssetId::new();
     let graph_id_1 = AssetId::new();

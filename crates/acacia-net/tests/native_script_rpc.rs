@@ -173,7 +173,7 @@ impl Fixture {
         let mut app = App::new();
         app.world = world;
         app.add_plugin(ReplicationPlugin);
-        let mut time = acacia_app::Time::new();
+        let mut time = acacia_app::engine::TimeState::new().into_time();
         let state = acacia_app::engine::TimeState::of_mut(&mut time);
         state.set_fixed_tick_count(300);
         state.set_fixed_elapsed_secs(5.0);

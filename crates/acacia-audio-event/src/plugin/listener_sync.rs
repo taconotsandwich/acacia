@@ -128,7 +128,7 @@ fn sync(
             },
         );
     }
-    cache.update(state, candidates, time.map_or(0.0, |time| time.delta_secs()));
+    cache.update(state, candidates, time.map_or(0.0, |time| time.delta_time()));
 }
 
 impl ListenerSync {

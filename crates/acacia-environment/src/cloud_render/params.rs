@@ -24,7 +24,7 @@ impl GpuClouds {
         atmosphere: Option<&Atmosphere>,
         pre_exposure: f32,
     ) -> Self {
-        let time = world.get_resource::<Time>().map_or(0.0, |time| time.total_secs());
+        let time = world.get_resource::<Time>().map_or(0.0, |time| time.elapsed_time());
         let sea_level = atmosphere.map_or(0.0, |atmosphere| atmosphere.sea_level);
         let lights = atmosphere_lights(world, pre_exposure).map(|light| {
             let transmission = atmosphere.map_or(Vec3::ONE, |atmosphere| {

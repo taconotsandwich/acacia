@@ -214,20 +214,20 @@ public class SpritePlaybackTests
 
         var gameAnimator = new SpriteAnimator(world.Spawn());
         gameAnimator.Play(clip);
-        Assert.Equal(Time.GameClock, gameAnimator.Clock);
+        Assert.Equal(ClockId.Game, gameAnimator.Clock);
 
         var realAnimator = new SpriteAnimator(world.Spawn());
         realAnimator.Play(clip);
-        realAnimator.Clock = Time.RealClock;
-        Assert.Equal(Time.RealClock, realAnimator.Clock);
+        realAnimator.Clock = ClockId.Real;
+        Assert.Equal(ClockId.Real, realAnimator.Clock);
 
         var customAnimator = new SpriteAnimator(world.Spawn());
         customAnimator.Play(clip);
-        customAnimator.Clock = "cutscene";
-        Assert.Equal("cutscene", customAnimator.Clock);
+        customAnimator.Clock = new ClockId("cutscene");
+        Assert.Equal(new ClockId("cutscene"), customAnimator.Clock);
 
-        Time.AddClock("cutscene");
-        Time.SetClockScale("cutscene", 2f);
+        Time.AddClock(new ClockId("cutscene"));
+        Time.SetClockScale(new ClockId("cutscene"), 2f);
         Time.TimeScale = 0f;
 
         world.Step(0.25f);

@@ -447,6 +447,8 @@ files = [
   "VersionAttribute.cs",
   "Transform2D.cs",
   "Transform3D.cs",
+  "ClockError.cs",
+  "ClockException.cs",
   "TransformFrameCache.cs",
   "World.cs",
   "Zones/Zone2D.cs",

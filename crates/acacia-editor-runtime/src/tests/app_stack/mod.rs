@@ -12,8 +12,8 @@ fn native_play_app_advances_the_script_clock_without_a_managed_host() {
 
     let time = app.world.resource::<Time>();
     assert_eq!(time.frame_count(), 2);
-    assert!(time.delta_secs() > 0.0);
-    assert!(time.total_secs() > 0.0);
+    assert!(time.delta_time() > 0.0);
+    assert!(time.elapsed_time() > 0.0);
     drop(time);
     app.shutdown().unwrap();
 }

@@ -283,7 +283,7 @@ impl Fixture {
         let mut registry = crate::test_support::registry_of(&records);
         let mut world = crate::test_support::world_with_columns(&mut registry);
         world.register_component::<Secret>(Secret::name());
-        let mut time = Time::new();
+        let mut time = acacia_app::engine::TimeState::new().into_time();
         TimeState::of_mut(&mut time).set_delta_secs(0.25);
         world.insert_resource(time);
         world.insert_resource(Counter::default());

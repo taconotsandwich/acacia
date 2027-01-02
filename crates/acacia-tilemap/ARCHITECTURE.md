@@ -90,7 +90,7 @@ Package: `acacia-tilemap`. Zone: runtime.
    disable; cloning skips generated children and state so the clone builds
    its own.
 6. Tile animation rewrites only UV and geometry lookup tables, keyed by
-   `animation_step` on `Time::total_secs`; cell grids and colliders skip it.
+   `animation_step` on `Time::elapsed_time`; cell grids and colliders skip it.
 7. Resident grids write in full on first upload, changed bounds (all rows
    marked) or a different `DirtyHistory`, else only dirty row runs. Grids over
    the storage binding limit warn once and skip drawing. The shader draws

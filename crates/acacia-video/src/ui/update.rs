@@ -20,7 +20,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
     let elements = &mut frame.elements;
     let dt = world
         .get_resource::<Time>()
-        .map_or(0.0, |time| f64::from(time.delta_secs()));
+        .map_or(0.0, |time| f64::from(time.delta_time()));
     let Some(mut state) = world.remove_resource::<VideoState>() else {
         return;
     };

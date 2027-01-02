@@ -532,8 +532,8 @@ acacia-app	Acacia.Engine	enum	PresentMode			script
 acacia-app	Acacia.Engine	enum	WindowMode			script
 acacia-app	Acacia.Engine	field	ApplicationFocusEvent	focused		script
 acacia-app	Acacia.Engine	field	ApplicationSuspendEvent	suspended		script
-acacia-app	Acacia.Engine	field	ClockState	delta_secs		script
-acacia-app	Acacia.Engine	field	ClockState	elapsed_secs		script
+acacia-app	Acacia.Engine	field	ClockState	delta_time		script
+acacia-app	Acacia.Engine	field	ClockState	elapsed_time		script
 acacia-app	Acacia.Engine	field	ClockState	paused		script
 acacia-app	Acacia.Engine	field	ClockState	scale		script
 acacia-app	Acacia.Engine	method	AppExit	exit_code	self|fallible	script
@@ -568,33 +568,30 @@ acacia-app	Acacia.Engine	method	TagSettings	tags_mut	self	script
 acacia-app	Acacia.Engine	method	TagSettings	with_tags	self	script
 acacia-app	Acacia.Engine	method	Time	add_clock	self|fallible	script
 acacia-app	Acacia.Engine	method	Time	clock	self|fallible	script
-acacia-app	Acacia.Engine	method	Time	clocks	self	script
-acacia-app	Acacia.Engine	method	Time	contains_clock	self	script
-acacia-app	Acacia.Engine	method	Time	delta_secs	self	script
-acacia-app	Acacia.Engine	method	Time	ensure_clock	self	script
+acacia-app	Acacia.Engine	method	Time	delta_time	self	script
+acacia-app	Acacia.Engine	method	Time	elapsed_time	self	script
 acacia-app	Acacia.Engine	method	Time	fixed_delta_time	self	script
 acacia-app	Acacia.Engine	method	Time	fixed_elapsed_time	self	script
 acacia-app	Acacia.Engine	method	Time	fixed_tick_count	self	script
 acacia-app	Acacia.Engine	method	Time	frame_count	self	script
 acacia-app	Acacia.Engine	method	Time	game	self	script
-acacia-app	Acacia.Engine	method	Time	new	assoc	script
+acacia-app	Acacia.Engine	method	Time	has_clock	self	script
 acacia-app	Acacia.Engine	method	Time	paused	self	script
 acacia-app	Acacia.Engine	method	Time	real	self	script
 acacia-app	Acacia.Engine	method	Time	remove_clock	self|fallible	script
 acacia-app	Acacia.Engine	method	Time	set_clock_paused	self|fallible	script
 acacia-app	Acacia.Engine	method	Time	set_clock_scale	self|fallible	script
 acacia-app	Acacia.Engine	method	Time	set_paused	self	script
-acacia-app	Acacia.Engine	method	Time	set_scale	self|fallible	script
+acacia-app	Acacia.Engine	method	Time	set_time_scale	self|fallible	script
 acacia-app	Acacia.Engine	method	Time	time_scale	self	script
-acacia-app	Acacia.Engine	method	Time	total_secs	self	script
-acacia-app	Acacia.Engine	method	Time	unscaled_delta_secs	self	script
-acacia-app	Acacia.Engine	method	Time	unscaled_total_secs	self	script
+acacia-app	Acacia.Engine	method	Time	unscaled_delta_time	self	script
+acacia-app	Acacia.Engine	method	Time	unscaled_elapsed_time	self	script
 acacia-app	Acacia.Engine	struct	AppExit			script
 acacia-app	Acacia.Engine	struct	ApplicationFocusEvent		pub_fields=focused	script
 acacia-app	Acacia.Engine	struct	ApplicationLowMemoryEvent			script
 acacia-app	Acacia.Engine	struct	ApplicationQuitEvent			script
 acacia-app	Acacia.Engine	struct	ApplicationSuspendEvent		pub_fields=suspended	script
-acacia-app	Acacia.Engine	struct	ClockState		pub_fields=scale,paused,delta_secs,elapsed_secs	script
+acacia-app	Acacia.Engine	struct	ClockState		pub_fields=scale,paused,delta_time,elapsed_time	script
 acacia-app	Acacia.Engine	struct	CollisionSettings			script
 acacia-app	Acacia.Engine	struct	LaunchValues			script
 acacia-app	Acacia.Engine	struct	RenderLayerMask			script
@@ -3554,9 +3551,6 @@ acacia-core	Acacia.Engine	method	Color32	to_color	self	script
 acacia-core	Acacia.Engine	method	Color32	to_hex	self	script
 acacia-core	Acacia.Engine	method	CombineMode	priority	self	script
 acacia-core	Acacia.Engine	method	CombineMode	resolve	assoc	script
-acacia-core	Acacia.Engine	method	Entity	generation	self	script
-acacia-core	Acacia.Engine	method	Entity	index	self	script
-acacia-core	Acacia.Engine	method	Entity	new	assoc	script
 acacia-core	Acacia.Engine	method	FilterMode	as_str	self	script
 acacia-core	Acacia.Engine	method	Frustum	bottom	self	script
 acacia-core	Acacia.Engine	method	Frustum	contains_sphere	self	script
@@ -8402,11 +8396,11 @@ acacia-render2d	Acacia.Engine	method	ParallaxLayer	clock	self	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	repeat_size	self	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	scroll_factor	self	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	set_autoscroll	self|fallible	script
-acacia-render2d	Acacia.Engine	method	ParallaxLayer	set_clock	self|fallible	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	set_clock	self	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	set_repeat_size	self|fallible	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	set_scroll_factor	self|fallible	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_autoscroll	self|fallible	script
-acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_clock	self|fallible	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_clock	self	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_repeat_size	self|fallible	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_scroll_factor	self|fallible	script
 acacia-render2d	Acacia.Engine	method	PixelsPerUnit	new	assoc	script
@@ -9164,7 +9158,7 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	children	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy_delayed	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	elapsed	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	elapsed_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	entity	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	fixed_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get	self|fallible	script
@@ -9196,31 +9190,28 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_document	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_listener	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_world_placement	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	unscaled_delta_time	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	unscaled_elapsed	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	unscaled_elapsed_time	self	script
 acacia-script-rs	Acacia.Engine	method	Start	start	trait	script
 acacia-script-rs	Acacia.Engine	method	Time	add_clock	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	Time	clock	self|fallible	script
-acacia-script-rs	Acacia.Engine	method	Time	clocks	self	script
-acacia-script-rs	Acacia.Engine	method	Time	contains_clock	self	script
-acacia-script-rs	Acacia.Engine	method	Time	delta_secs	self	script
-acacia-script-rs	Acacia.Engine	method	Time	ensure_clock	self	script
+acacia-script-rs	Acacia.Engine	method	Time	delta_time	self	script
+acacia-script-rs	Acacia.Engine	method	Time	elapsed_time	self	script
 acacia-script-rs	Acacia.Engine	method	Time	fixed_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	Time	fixed_elapsed_time	self	script
 acacia-script-rs	Acacia.Engine	method	Time	fixed_tick_count	self	script
 acacia-script-rs	Acacia.Engine	method	Time	frame_count	self	script
 acacia-script-rs	Acacia.Engine	method	Time	game	self	script
-acacia-script-rs	Acacia.Engine	method	Time	new	assoc	script
+acacia-script-rs	Acacia.Engine	method	Time	has_clock	self	script
 acacia-script-rs	Acacia.Engine	method	Time	paused	self	script
 acacia-script-rs	Acacia.Engine	method	Time	real	self	script
 acacia-script-rs	Acacia.Engine	method	Time	remove_clock	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	Time	set_clock_paused	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	Time	set_clock_scale	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	Time	set_paused	self	script
-acacia-script-rs	Acacia.Engine	method	Time	set_scale	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	Time	set_time_scale	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	Time	time_scale	self	script
-acacia-script-rs	Acacia.Engine	method	Time	total_secs	self	script
-acacia-script-rs	Acacia.Engine	method	Time	unscaled_delta_secs	self	script
-acacia-script-rs	Acacia.Engine	method	Time	unscaled_total_secs	self	script
+acacia-script-rs	Acacia.Engine	method	Time	unscaled_delta_time	self	script
+acacia-script-rs	Acacia.Engine	method	Time	unscaled_elapsed_time	self	script
 acacia-script-rs	Acacia.Engine	method	Update	update	trait	script
 acacia-script-rs	Acacia.Engine	method	World	create_node	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	create_node_named	ctx|fallible	script
@@ -9504,7 +9495,6 @@ acacia-test	Acacia.Testing	data_enum	TestStep			script
 acacia-test	Acacia.Testing	data_enum	TestWindow			script
 acacia-test	Acacia.Testing	data_enum	UITestKey			script
 acacia-test	Acacia.Testing	enum	FailureKind			script
-acacia-test	Acacia.Testing	enum	TestGpuAdapter			script
 acacia-test	Acacia.Testing	enum	TestHost			script
 acacia-test	Acacia.Testing	enum	TestInstanceRole			script
 acacia-test	Acacia.Testing	enum	TestPhase			script
@@ -9702,8 +9692,6 @@ acacia-test	Acacia.Testing	variant	InputRecordingError	InvalidCommand	unit	scrip
 acacia-test	Acacia.Testing	variant	InputRecordingError	Json	data	script
 acacia-test	Acacia.Testing	variant	InputRecordingError	OutOfOrderOrOutOfRange	data	script
 acacia-test	Acacia.Testing	variant	InputRecordingError	ZeroDuration	unit	script
-acacia-test	Acacia.Testing	variant	TestGpuAdapter	Hardware	unit	script
-acacia-test	Acacia.Testing	variant	TestGpuAdapter	Software	unit	script
 acacia-test	Acacia.Testing	variant	TestHost	App	unit	script
 acacia-test	Acacia.Testing	variant	TestHost	Editor	unit	script
 acacia-test	Acacia.Testing	variant	TestHost	Player	unit	script
@@ -9792,7 +9780,6 @@ acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_stagger_axis	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_stagger_index	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tile	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tile_data	self	script
-acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tile_data_frame	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tileset	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tint	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tint_palette	self|fallible	script

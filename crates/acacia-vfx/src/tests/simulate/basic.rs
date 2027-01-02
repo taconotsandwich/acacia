@@ -77,7 +77,7 @@ fn burst_spawns_exactly_count_on_crossing() {
 
 #[test]
 fn zero_dt_first_frame_fires_time_zero_burst_once() {
-    // The engine delivers dt == 0 on the very first frame (Time::delta_secs
+    // The engine delivers dt == 0 on the very first frame (Time::delta_time
     // starts at 0). A zero-length step does not run at all, so a one-shot
     // `time: 0` burst fires exactly N total, on the first real step.
     const N: u32 = 50;

@@ -3,7 +3,6 @@ using Acacia.Testing;
 using System.Runtime.InteropServices;
 using System.Text;
 using Acacia.Engine.Input;
-using EngineClock = Acacia.Engine.Acacia;
 
 public sealed class ManagedSchemeCase
 {
