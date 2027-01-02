@@ -1,4 +1,8 @@
 use std::path::Path;
+
+#[global_allocator]
+static ALLOCATOR: acacia_video::workloads::MeasuringAllocator = acacia_video::workloads::MeasuringAllocator;
+
 fn main() {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     match args.as_slice() {

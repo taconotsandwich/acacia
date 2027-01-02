@@ -44,6 +44,8 @@ pub struct Residency {
 
 pub fn residency() -> Residency {
     let small = padded_container(1024 * 1024);
+    // The first clip a process loads also sets up what every later one reuses.
+    drop(VideoClip::from_bytes_internal(&small).unwrap());
     let (_, baseline_bytes) = measure_allocated_bytes(|| VideoClip::from_bytes_internal(&small).unwrap());
     let mut input = padded_container(8 * 1024 * 1024);
     let input_len = input.len();
