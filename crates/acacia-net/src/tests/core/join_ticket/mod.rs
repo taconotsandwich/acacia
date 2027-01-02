@@ -429,3 +429,10 @@ fn hex_upper(bytes: &[u8]) -> String {
     }
     output
 }
+
+#[test]
+fn a_ticket_gives_its_dates_in_the_seconds_it_holds() {
+    let auth = JoinTicketAuthenticator::new(key(), options("server-alpha")).unwrap();
+    let identity = auth.try_validate_at_detailed(&ticket(&key(), 1), NOW).unwrap();
+    assert_eq!(crate::engine::join_ticket_unix_seconds(&identity), (NOW, NOW + 30));
+}

@@ -19,6 +19,7 @@ use acacia_scripting_core::{ManagedScriptStore, ScriptTypeId};
 use crate::core::auth::AuthHandler;
 use crate::core::auth::ClientData;
 use crate::core::channel::ChannelKind;
+use crate::core::clock::{SystemTime, UNIX_EPOCH};
 use crate::core::error::NetError;
 #[cfg(feature = "script-bridge")]
 #[cfg(any(feature = "quic", feature = "websocket"))]
@@ -158,6 +159,13 @@ pub fn drain_events(session: &NetSession) -> Vec<NetEvent> {
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub fn decode_validated_ticket_identity(ticket: &[u8]) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
     crate::core::join_ticket::decode_validated_ticket_identity(ticket)
+}
+
+/// When a join ticket was issued and when it expires, in the whole Unix
+/// seconds the ticket holds. The type of the dates differs between platforms.
+pub fn join_ticket_unix_seconds(identity: &crate::core::join_ticket::JoinTicketIdentity) -> (u64, u64) {
+    let seconds = |time: SystemTime| time.duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
+    (seconds(identity.issued_at), seconds(identity.expires_at))
 }
 
 /// The wire id of the script replication batches a transport carries.
