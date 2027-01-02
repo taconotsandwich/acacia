@@ -75,6 +75,7 @@ impl SpriteMaskInteraction {
 }
 
 /// Validation failure when configuring a [`SpriteMask`].
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 #[non_exhaustive]
 pub enum SpriteMaskError {

@@ -301,7 +301,8 @@ fn enqueue_children(world: &World, children: ComponentTypeId, stack: &mut Vec<En
 impl World {
     /// Set a local pose without its jump contributing object motion. Later
     /// ordinary writes are measured from this destination. Descendants whose
-    /// world pose follows this transform share the reset.
+    /// world pose follows this transform share the reset, and so do the physics
+    /// bodies of both.
     pub fn teleport_transform_3d(&mut self, entity: Entity, pose: Transform3D) -> Result<(), TransformTeleportError> {
         self.validate_transform_motion_write(entity)?;
         if let Some(mut local) = self.get_component_mut::<Transform3D>(entity) {
@@ -333,9 +334,10 @@ impl World {
         }
         self.resource_mut::<TransformMotionResets>().extend(
             poses
-                .into_iter()
-                .map(|(entity, pose)| (entity, affine(pose.scale, pose.rotation, pose.position).into())),
+                .iter()
+                .map(|&(entity, pose)| (entity, affine(pose.scale, pose.rotation, pose.position).into())),
         );
+        crate::engine::TransformTeleportHooks::<WorldTransform3D>::run(self, &poses);
         Ok(())
     }
 

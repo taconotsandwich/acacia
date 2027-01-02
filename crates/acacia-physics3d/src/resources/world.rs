@@ -105,6 +105,28 @@ impl PhysicsWorld3D {
         self.kinematic_targets.remove(&entity);
     }
 
+    /// Put the built body of a teleported entity at `global` at once. A move
+    /// asked of the body before is dropped. A node without a body of its own,
+    /// such as a child collider, is left to the next sync.
+    pub(crate) fn teleport_entity(
+        &mut self,
+        entity: Entity,
+        rb: Option<&Rigidbody3D>,
+        global: &WorldTransform3D,
+        collider: Option<&Collider3D>,
+        config: &PhysicsSettings3D,
+    ) {
+        if !self.backend.has_body(entity) {
+            return;
+        }
+        self.kinematic_targets.remove(&entity);
+        match (rb, collider) {
+            (Some(rb), _) => self.sync_entity(entity, rb, global, collider, config),
+            (None, Some(collider)) => self.sync_bare_collider(entity, global, collider, config),
+            (None, None) => {}
+        }
+    }
+
     /// Whether the backend has built the body of the entity's rigidbody.
     fn has_built_rigidbody(&self, entity: Entity) -> bool {
         self.backend.has_body(entity) && !self.collider_bodies.contains(&entity)

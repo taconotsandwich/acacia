@@ -1537,6 +1537,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-navigation2d"]]
 files = [
+  "Navigation2D/BakeError2D.cs",
+  "Navigation2D/BakeException2D.cs",
   "Navigation2D/NavMeshBakeSettings2D.cs",
   "Navigation2D/NavMeshBuilder2D.cs",
   "Navigation2D/NavigationWorld2D.cs",
@@ -1576,6 +1578,8 @@ files = [
   "Navigation3D/AreaModifierShapeKind.cs",
   "Navigation3D/AreaModifierShape.cs",
   "Navigation3D/BakeAreaModifier.cs",
+  "Navigation3D/BakeError3D.cs",
+  "Navigation3D/BakeException3D.cs",
   "Navigation3D/BakeObstacle.cs",
   "Navigation3D/BakeStage.cs",
   "Navigation3D/BakeProgress.cs",
@@ -1993,6 +1997,8 @@ files = [
 requirements = [["acacia-rendering2d"]]
 files = [
   "Rendering2D/Camera2D.cs",
+  "Rendering2D/Camera2DError.cs",
+  "Rendering2D/Camera2DException.cs",
   "Enablement/Camera2D.g.cs",
   "Rendering2D/ParallaxLayer.cs",
   "Rendering2D/ParallaxLayerError.cs",
@@ -2094,6 +2100,8 @@ requirements = [["acacia-rendering3d"]]
 files = [
   "Rendering3D/Camera3D.cs",
   "Rendering3D/Camera3D.Exposure.cs",
+  "Rendering3D/Camera3DError.cs",
+  "Rendering3D/Camera3DException.cs",
   "Rendering3D/ExposureSettings.cs",
   "Rendering3D/Camera3D.Rendering.cs",
   "Rendering3D/CameraLens.cs",

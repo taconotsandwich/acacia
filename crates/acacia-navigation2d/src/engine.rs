@@ -83,3 +83,13 @@ pub fn warp_pose(
 pub fn stop_after_warp(agent: &mut NavMeshAgent2D) {
     agent.stop_after_warp();
 }
+
+/// The place of `error` in C# `BakeError2D`.
+pub const fn bake_error_code(error: &BakeError2D) -> u8 {
+    match error {
+        BakeError2D::NoWalkableArea => 0,
+        BakeError2D::InvalidPolygon { .. } => 1,
+        BakeError2D::InvalidSettings(_) => 2,
+        BakeError2D::UnknownAgentType(_) => 3,
+    }
+}

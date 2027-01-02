@@ -73,7 +73,7 @@ fn colliding_effect(speed: f32, mut collision: CollisionConfig) -> ParticleEffec
 
 /// Step a fresh emitter at `+Y` once for a second, aimed along `aim`.
 fn launch(effect: &ParticleEffect, provider: &dyn CollisionProvider, aim: Vector3) -> TestCpuSystem {
-    let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut emitter = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(100);
     let mut env = Env::at(Vector3::new(0.0, 1.0, 0.0));
     env.transform = EmitterTransform::new(

@@ -132,6 +132,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
             .with_clear_color(acacia_core::Color::BLACK)
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
             .with_reference_resolution(Vector2Int::new(320, 180))
+            .expect("valid reference resolution")
             .with_framing_mode(PixelFramingMode::Letterbox),
     );
     app.world.add_component(camera, WorldTransform2D::default());

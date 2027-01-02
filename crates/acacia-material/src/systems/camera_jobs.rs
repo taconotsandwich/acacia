@@ -84,7 +84,7 @@ fn camera_settings_with_pre_exposure(
             false,
         ),
         CameraClearMode::DepthOnly => (None, true, false),
-        CameraClearMode::DontClear => (None, false, false),
+        CameraClearMode::DontClear | _ => (None, false, false),
     };
 
     ActiveCameraSettings {
@@ -100,9 +100,15 @@ fn camera_settings_with_pre_exposure(
         pre_exposure,
         target_texture: acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture())
             .handle_bits(),
-        renderer: camera.renderer(),
+        renderer: named_renderer(camera),
         culling_mask: camera.culling_mask(),
     }
+}
+
+/// The renderer asset `camera` names, or `None` for the project default.
+fn named_renderer(camera: &Camera3D) -> Option<acacia_core::AssetId> {
+    let renderer = camera.renderer();
+    (!renderer.is_nil()).then(|| renderer.id())
 }
 
 fn overlay_camera_settings_with_pre_exposure(
@@ -121,7 +127,7 @@ fn overlay_camera_settings_with_pre_exposure(
         pre_exposure,
         target_texture: acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture())
             .handle_bits(),
-        renderer: camera.renderer(),
+        renderer: named_renderer(camera),
         culling_mask: camera.culling_mask(),
     }
 }

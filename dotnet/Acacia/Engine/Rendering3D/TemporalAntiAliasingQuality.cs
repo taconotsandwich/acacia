@@ -5,7 +5,7 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>
 /// How closely <see cref="AcaciaTemporalAntiAliasingFeatureAsset"/> reads and holds a view's history.
 /// </summary>
-public enum TemporalAntiAliasingQuality
+public enum TemporalAntiAliasingQuality : byte
 {
     /// <summary>A bicubic history, clamped to the colours around the pixel.</summary>
     Medium = 0,

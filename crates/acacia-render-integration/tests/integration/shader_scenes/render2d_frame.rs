@@ -157,12 +157,14 @@ fn fixture(gpu: &GpuDevice) -> App {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera2D::default().with_viewport(acacia_render::CameraViewport {
-            x: 0.25,
-            y: 0.125,
-            width: 0.5,
-            height: 0.5,
-        }),
+        Camera2D::default()
+            .with_viewport(acacia_render::CameraViewport {
+                x: 0.25,
+                y: 0.125,
+                width: 0.5,
+                height: 0.5,
+            })
+            .expect("valid viewport"),
     );
     app.world.add_component(camera, WorldTransform2D::default());
     app

@@ -19,13 +19,13 @@ public readonly struct NavMeshHit3D
     /// <summary>The distance from the query origin to the hit point.</summary>
     public float Distance { get; }
 
-    /// <summary>The navmesh polygon at the hit point.</summary>
-    public uint PolygonIndex { get; }
+    /// <summary>The navmesh polygon at the hit point, within its tile on a tiled navmesh.</summary>
+    public int PolygonIndex { get; }
 
     /// <summary>The navmesh area at the hit point.</summary>
     public NavAreaId Area { get; }
 
-    internal NavMeshHit3D(Vector3 position, Vector3 normal, float distance, uint polygonIndex, NavAreaId area)
+    internal NavMeshHit3D(Vector3 position, Vector3 normal, float distance, int polygonIndex, NavAreaId area)
     {
         NavigationGuards.RequireFinite(position, nameof(position));
         NavigationGuards.RequireFinite(normal, nameof(normal));

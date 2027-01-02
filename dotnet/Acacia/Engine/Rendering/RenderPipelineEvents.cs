@@ -154,11 +154,11 @@ public static class RenderPipelineEvents
 
         Entity? entity = (camFlags & CamFlagHasEntity) != 0 ? new Entity(entityBits) : null;
         CameraSourceKind? kind = kindRaw >= 0 ? (CameraSourceKind)kindRaw : null;
-        AssetId? renderer =
+        AssetRef<AcaciaRendererAsset>? renderer =
             (camFlags & CamFlagHasRenderer) != 0
-                ? AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(rendererId, 16)))
+                ? AssetRef<AcaciaRendererAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(rendererId, 16)))
                 : null;
-        return new AcaciaRenderCamera(pixelWidth, pixelHeight)
+        return new AcaciaRenderCamera(checked((int)pixelWidth), checked((int)pixelHeight))
         {
             Entity = entity,
             Kind = kind,

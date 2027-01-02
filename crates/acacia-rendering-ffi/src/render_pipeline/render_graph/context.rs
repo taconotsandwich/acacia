@@ -1,6 +1,6 @@
 use acacia_core::engine::EntityBits;
 use acacia_ffi_abi::Out;
-use acacia_render::{CameraClearMode, CameraSourceKind};
+use acacia_render::CameraSourceKind;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
@@ -140,18 +140,13 @@ pub extern "C" fn acacia_render_graph_context_get_camera(
                 Some(CameraSourceKind::Camera2D) => 1_i32,
                 _ => -1_i32,
             };
-            let clear_mode = match camera.clear_mode() {
-                CameraClearMode::Sky => 0_u8,
-                CameraClearMode::SolidColor => 1_u8,
-                CameraClearMode::DepthOnly => 2_u8,
-                CameraClearMode::DontClear => 3_u8,
-            };
+            let clear_mode = camera.clear_mode() as u8;
             let vp = camera.viewport();
             let viewport = [vp.x, vp.y, vp.width, vp.height];
             let renderer_bytes = match camera.renderer() {
-                Some(id) => {
+                Some(renderer) => {
                     flags |= CAM_FLAG_HAS_RENDERER;
-                    *acacia_core::engine::asset_id_as_bytes(&id)
+                    *acacia_core::engine::asset_id_as_bytes(&renderer.id())
                 }
                 None => [0_u8; 16],
             };

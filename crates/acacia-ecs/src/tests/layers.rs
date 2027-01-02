@@ -43,3 +43,32 @@ fn physics_layer_mask_constants_conversions_and_bitwise_ops() {
     acc &= PhysicsLayerMask::new(0b0110);
     assert_eq!(acc.value(), 0b0110);
 }
+
+#[test]
+fn a_physics_layer_mask_names_one_layer_in_range() {
+    use crate::PhysicsLayerMask;
+
+    assert_eq!(PhysicsLayerMask::get_mask(0), Some(PhysicsLayerMask::DEFAULT));
+    assert_eq!(PhysicsLayerMask::get_mask(31), Some(PhysicsLayerMask::new(0x8000_0000)));
+    assert_eq!(PhysicsLayerMask::get_mask(32), None);
+    assert_eq!(PhysicsLayerMask::get_mask(-1), None);
+}
+
+#[test]
+fn physics_layers_are_found_by_their_project_names() {
+    use crate::PhysicsLayerMask;
+    use crate::layers::PhysicsLayerNames;
+
+    let names = PhysicsLayerNames::from_csv("Default,Player,,Enemy");
+    assert_eq!(PhysicsLayerMask::name_to_layer(&names, "Enemy"), Some(3));
+    assert_eq!(PhysicsLayerMask::name_to_layer(&names, "Nobody"), None);
+    assert_eq!(PhysicsLayerMask::layer_to_name(&names, 1).as_deref(), Some("Player"));
+    assert_eq!(PhysicsLayerMask::layer_to_name(&names, 2), None);
+    assert_eq!(PhysicsLayerMask::layer_to_name(&names, 32), None);
+    assert_eq!(PhysicsLayerMask::layer_to_name(&names, -1), None);
+    assert_eq!(
+        PhysicsLayerMask::names_to_mask(&names, ["Player", "Enemy"]),
+        Some(PhysicsLayerMask::new(0b1010))
+    );
+    assert_eq!(PhysicsLayerMask::names_to_mask(&names, ["Player", "Nobody"]), None);
+}

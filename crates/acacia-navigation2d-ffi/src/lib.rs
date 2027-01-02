@@ -25,6 +25,9 @@ pub use query::{
     acacia_nav2d_path_handle_try_take, acacia_nav2d_raycast, acacia_nav2d_sample_position,
 };
 
+mod bake_error;
+pub use bake_error::acacia_nav2d_bake_last_error;
+
 mod builder;
 pub use builder::{
     FfiNavMeshBakeSettings2D, acacia_nav2d_bake_scene, acacia_nav2d_builder_add_obstacle_box,
@@ -87,6 +90,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav2d_builder_add_sources,
         acacia_nav2d_builder_bake,
         acacia_nav2d_bake_scene,
+        acacia_nav2d_bake_last_error,
         acacia_nav2d_loaded_agent_types,
         acacia_nav2d_get_stats,
     ],

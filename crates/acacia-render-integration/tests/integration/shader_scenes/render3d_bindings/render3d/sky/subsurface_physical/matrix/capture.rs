@@ -27,6 +27,7 @@ fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
             width: 0.75,
             height: 1.0,
         })
+        .expect("valid viewport")
         .with_culling_mask(camera.culling_mask());
     scene.trace.clear();
     drive_render_pipeline(

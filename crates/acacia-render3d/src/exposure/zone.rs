@@ -12,6 +12,7 @@ use crate::camera3d::Camera3D;
 /// layers. Each parameter it overrides blends toward the zone's value by the
 /// zone's blend factor, as every zone override does; the rest keep the
 /// camera's own.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(
     type_name = "acacia.render3d.Exposure",
@@ -71,6 +72,34 @@ impl ExposureOverride {
             ..settings
         }
     }
+
+    /// This override with `ev100` set.
+    #[must_use]
+    pub fn with_ev100(mut self, ev100: SettingOverride<f32>) -> Self {
+        self.ev100 = ev100;
+        self
+    }
+
+    /// This override with `compensation` set.
+    #[must_use]
+    pub fn with_compensation(mut self, compensation: SettingOverride<f32>) -> Self {
+        self.compensation = compensation;
+        self
+    }
+
+    /// This override with `min_ev100` set.
+    #[must_use]
+    pub fn with_min_ev100(mut self, min_ev100: SettingOverride<f32>) -> Self {
+        self.min_ev100 = min_ev100;
+        self
+    }
+
+    /// This override with `max_ev100` set.
+    #[must_use]
+    pub fn with_max_ev100(mut self, max_ev100: SettingOverride<f32>) -> Self {
+        self.max_ev100 = max_ev100;
+        self
+    }
 }
 
 impl Default for ExposureOverride {
@@ -88,7 +117,7 @@ pub fn camera_3d_zone_query(
     camera: &Camera3D,
     camera_position: Option<glam::Vec3>,
 ) -> (Option<acacia_zone::ZoneQuery>, Option<Entity>) {
-    let layers = acacia_zone::ZoneLayerMask::new(camera.zone_layers);
+    let layers = camera.zone_layers();
     if let Some(anchor) = camera.zone_anchor {
         if let Some(anchor_tx) = world.query_one::<&WorldTransform3D, acacia_ecs::Active, ()>(anchor) {
             let pos = anchor_tx.get().position();

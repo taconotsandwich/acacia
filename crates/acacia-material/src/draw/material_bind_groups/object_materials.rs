@@ -4,7 +4,9 @@
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{AssetState, Entity, MaterialPipelineKind, TextureColorSpace, TextureRef};
 use acacia_ecs::{ChangeReader, World};
+use acacia_gpu::RuntimeTextureRegistry;
 use acacia_loader::AssetServer;
+use acacia_render::material::TextureSampler;
 use acacia_render::{TextureResolveError, resolve_sampled, texture_asset_handle};
 use acacia_render3d::MaterialPropertyKey;
 use acacia_render3d::engine::{MaterialOverrideEntry, MaterialOverrideValue, material_property_key_bits};
@@ -121,6 +123,9 @@ struct ObjectTexture {
     handle: Option<Handle<Texture>>,
     /// This frame's registry texture of a runtime, render or render asset ref.
     registry_texture: Option<GpuTextureId>,
+    /// How a runtime texture asks to be sampled. Any other texture samples as
+    /// the material's slot says.
+    sampler: Option<TextureSampler>,
 }
 
 struct ObjectGpu {
@@ -232,6 +237,22 @@ fn apply_authored_uniforms(words: &mut [u32], asset: &AuthoredMaterialAsset, ove
     }
 }
 
+/// The filter and wrap mode of `texture` when it names a live runtime texture.
+fn runtime_sampler(world: &World, texture: TextureRef) -> Option<TextureSampler> {
+    let TextureRefParts::RuntimeTexture(bits) = texture_ref_parts(texture) else {
+        return None;
+    };
+    let registry = world.get_resource::<RuntimeTextureRegistry>()?;
+    let entry = registry.get(acacia_rhi::Handle::from_bits(bits)?)?;
+    Some(TextureSampler {
+        wrap_u: entry.wrap_mode,
+        wrap_v: entry.wrap_mode,
+        mag: entry.filter_mode,
+        min: entry.filter_mode,
+        mip: entry.filter_mode,
+    })
+}
+
 impl ObjectMaterial {
     fn new(material: MaterialId) -> Self {
         Self {
@@ -302,6 +323,7 @@ impl ObjectMaterial {
                     color_space,
                     handle: None,
                     registry_texture: None,
+                    sampler: None,
                 },
             };
             self.textures.push(object_texture);
@@ -340,6 +362,7 @@ impl ObjectMaterial {
                 _ => {
                     let resolved = resolve_sampled(world, texture, color_space);
                     self.textures[index].registry_texture = resolved.as_ref().ok().copied();
+                    self.textures[index].sampler = runtime_sampler(world, texture);
                     resolved.map(|_| ())
                 }
             };
@@ -395,7 +418,14 @@ impl ObjectMaterial {
     /// texture or the layout changed.
     fn prepare(&mut self, entity: Entity, resources: &mut ObjectGpuResources<'_>) {
         let overridden: Vec<_> = (0..self.textures.len())
-            .filter_map(|index| Some((self.textures[index].slot, self.gpu_texture(entity, index, resources)?)))
+            .filter_map(|index| {
+                let texture = self.gpu_texture(entity, index, resources)?;
+                let sampler = self.textures[index].sampler.map(|sampler| {
+                    let descriptor = acacia_render::engine::texture_sampler_descriptor(&sampler);
+                    resources.samplers.get_or_create(resources.gpu, &descriptor)
+                });
+                Some((self.textures[index].slot, texture, sampler))
+            })
             .collect();
         match &self.derived {
             Some(derived) => {
@@ -406,9 +436,10 @@ impl ObjectMaterial {
                     resources.samplers,
                     resources.defaults.white_texture,
                 );
-                for (slot, texture) in overridden {
+                for (slot, texture, sampler) in overridden {
                     if let Some(binding) = bindings.slot_mut(slot) {
                         binding.texture = texture;
+                        binding.sampler = sampler.unwrap_or(binding.sampler);
                         binding.ready = true;
                     }
                 }
@@ -460,9 +491,10 @@ impl ObjectMaterial {
                 ) else {
                     return self.release(resources.buffers, resources.bind_groups);
                 };
-                for (slot, texture) in overridden {
+                for (slot, texture, sampler) in overridden {
                     if let Some(binding) = bindings.get_mut(slot) {
                         binding.texture = texture;
+                        binding.sampler = sampler.unwrap_or(binding.sampler);
                         binding.ready = true;
                     }
                 }

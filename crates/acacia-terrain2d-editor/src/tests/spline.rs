@@ -20,10 +20,7 @@ fn value(response: EditorHostResponse) -> Value {
 fn corner() -> Vec<SplinePoint2D> {
     [Vec2::ZERO, Vec2::new(3.0, 0.0), Vec2::new(3.0, 4.0)]
         .into_iter()
-        .map(|position| SplinePoint2D {
-            position: position.to_script(),
-            ..SplinePoint2D::default()
-        })
+        .map(|position| SplinePoint2D::new(position.to_script()))
         .collect()
 }
 
@@ -107,11 +104,7 @@ fn spline_queries_answer_as_the_runtime_spline() {
 
 #[test]
 fn a_spline_without_segments_finds_nothing_and_cannot_split() {
-    let single = vec![SplinePoint2D {
-        position: Vector2::new(1.0, 2.0),
-        mode: SplineTangentMode::Auto,
-        ..SplinePoint2D::default()
-    }];
+    let single = vec![SplinePoint2D::new(Vector2::new(1.0, 2.0)).with_mode(SplineTangentMode::Auto)];
     let nearest = value(answer(
         Terrain2DRoute::Spline2DClosestPoint,
         &request(

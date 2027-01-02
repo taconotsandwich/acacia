@@ -143,6 +143,42 @@ impl PhysicsLayerMask {
     pub const fn value(self) -> u32 {
         self.0
     }
+
+    /// The mask with only `layer` (`0..32`) set, or `None` when `layer` is
+    /// outside `0..32`.
+    #[must_use]
+    pub const fn get_mask(layer: i32) -> Option<Self> {
+        match layer {
+            0..32 => Some(Self(1_u32 << layer)),
+            _ => None,
+        }
+    }
+
+    /// The index (`0..32`) of the physics layer `names` calls `name`, or
+    /// `None` when no layer has that name.
+    pub fn name_to_layer(names: &PhysicsLayerNames, name: &str) -> Option<i32> {
+        names.index_of(name).map(i32::from)
+    }
+
+    /// The name of physics layer `layer` in `names`, or `None` when the layer
+    /// is unnamed or outside `0..32`.
+    pub fn layer_to_name(names: &PhysicsLayerNames, layer: i32) -> Option<String> {
+        names.get(u8::try_from(layer).ok()?).map(str::to_string)
+    }
+
+    /// The mask of the physics layers `names` calls one of `wanted`, or `None`
+    /// when a name matches no layer.
+    pub fn names_to_mask<I>(names: &PhysicsLayerNames, wanted: I) -> Option<Self>
+    where
+        I: IntoIterator,
+        I::Item: AsRef<str>,
+    {
+        let mut mask = 0_u32;
+        for name in wanted {
+            mask |= 1_u32 << names.index_of(name.as_ref())?;
+        }
+        Some(Self(mask))
+    }
 }
 
 impl From<u32> for PhysicsLayerMask {

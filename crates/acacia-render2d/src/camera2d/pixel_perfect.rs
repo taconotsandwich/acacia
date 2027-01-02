@@ -97,6 +97,7 @@ impl Render2DSettings {
 }
 
 /// How a [`Camera2D`] sizes its projection and render target.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum PixelScalingMode {
@@ -116,6 +117,7 @@ pub enum PixelScalingMode {
 
 /// How a pixel-perfect [`Camera2D`] fits [`Camera2D::reference_resolution`] into an output
 /// viewport of a different aspect ratio.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum PixelFramingMode {
@@ -135,6 +137,7 @@ pub enum PixelFramingMode {
 }
 
 /// How a [`Camera2D`] quantizes positions to its world texel grid.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum PixelSnapMode {
@@ -151,6 +154,7 @@ pub enum PixelSnapMode {
 
 /// How a [`Camera2D`] filters its intermediate render target when upscaling into the output
 /// viewport.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum PixelUpscaleFilter {

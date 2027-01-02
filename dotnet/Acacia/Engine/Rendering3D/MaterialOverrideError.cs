@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Why a <see cref="MaterialOverrides"/> call was refused.</summary>
-public enum MaterialOverrideError
+public enum MaterialOverrideError : byte
 {
     /// <summary>The node has no renderer that draws a material.</summary>
     MissingRenderer = 0,

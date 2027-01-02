@@ -2,11 +2,11 @@ use acacia_core::Vector2;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::Transform2D;
 use acacia_render::{CameraViewport, ScreenSize};
-use acacia_render2d::{Camera2D, PixelsPerUnit};
+use acacia_render2d::{Camera2D, Camera2DError, PixelsPerUnit};
 use acacia_script_host::test_harness::ScriptHarness;
 use glam::Vec2;
 
-use crate::{Camera2DError, Camera2DScriptExt};
+use crate::Camera2DScriptExt;
 
 fn approx(a: Vec2, b: Vec2) -> bool {
     (a - b).length() < 1e-4
@@ -28,7 +28,9 @@ fn fit_viewport_updates_camera_zoom_and_refuses_invalid_inputs() {
                 width: 0.5,
                 height: 0.5,
             })
-            .with_zoom(17.0),
+            .expect("valid viewport")
+            .with_zoom(17.0)
+            .expect("valid zoom"),
     );
     let plain = harness.spawn();
     let dead = harness.spawn();
@@ -65,7 +67,7 @@ fn world_and_screen_point_conversions_round_trip_and_validate() {
     harness.insert_resource(PixelsPerUnit::new(100.0));
 
     let world_cam = harness.spawn();
-    harness.add_component(world_cam, Camera2D::default().with_zoom(2.0));
+    harness.add_component(world_cam, Camera2D::default().with_zoom(2.0).expect("valid zoom"));
     harness.add_component(
         world_cam,
         Transform2D::identity()

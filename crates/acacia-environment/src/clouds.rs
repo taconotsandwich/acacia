@@ -1,5 +1,6 @@
-use acacia_core::{AssetId, Vector2};
+use acacia_core::{AssetId, AssetRef, Vector2};
 use acacia_ecs::Component;
+use acacia_image::Texture;
 use serde::{Deserialize, Serialize};
 
 /// A layer of procedural volumetric clouds, authored independently of its
@@ -164,17 +165,17 @@ impl VolumetricClouds {
         Ok(self)
     }
 
-    pub fn weather_map(&self) -> AssetId {
-        self.weather_map
+    pub fn weather_map(&self) -> AssetRef<Texture> {
+        AssetRef::new(self.weather_map)
     }
 
-    pub fn set_weather_map(&mut self, weather_map: AssetId) {
-        self.weather_map = weather_map;
+    pub fn set_weather_map(&mut self, weather_map: AssetRef<Texture>) {
+        self.weather_map = weather_map.id();
     }
 
     #[must_use]
-    pub fn with_weather_map(mut self, weather_map: AssetId) -> Self {
-        self.weather_map = weather_map;
+    pub fn with_weather_map(mut self, weather_map: AssetRef<Texture>) -> Self {
+        self.weather_map = weather_map.id();
         self
     }
 

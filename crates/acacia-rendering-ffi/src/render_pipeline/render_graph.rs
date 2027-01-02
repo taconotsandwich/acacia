@@ -19,8 +19,8 @@ pub use raster_pass::{
     acacia_raster_pass_draw_renderer_list, acacia_raster_pass_end, acacia_raster_pass_read_buffer,
     acacia_raster_pass_read_depth, acacia_raster_pass_read_texture, acacia_raster_pass_set_global_float,
     acacia_raster_pass_set_global_matrix, acacia_raster_pass_set_global_texture, acacia_raster_pass_set_global_vector,
-    acacia_raster_pass_set_keyword, acacia_raster_pass_write_buffer, acacia_raster_pass_write_color,
-    acacia_raster_pass_write_color_cleared, acacia_raster_pass_write_depth, acacia_raster_pass_write_depth_cleared,
+    acacia_raster_pass_write_buffer, acacia_raster_pass_write_color, acacia_raster_pass_write_color_cleared,
+    acacia_raster_pass_write_depth, acacia_raster_pass_write_depth_cleared,
 };
 
 use std::cell::{Cell, RefCell};
@@ -97,7 +97,6 @@ enum StagedRasterStep {
     SetGlobalVector(String, Vec4),
     SetGlobalMatrix(String, Mat4),
     SetGlobalTexture(String, GraphTextureHandle),
-    SetKeyword(String, bool),
     AllowPassCulling(bool),
     Clear(ClearDesc),
     Blit(BlitDesc),

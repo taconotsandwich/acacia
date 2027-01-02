@@ -194,7 +194,7 @@ public sealed class NavMeshBuilder3D : IDisposable
     public void Bake(NavAgentTypeId agentTypeId, NavMeshBakeSettings3D settings)
     {
         ThrowIfDisposed();
-        NavigationGuards.ThrowIfFailed(
+        BakeException3D.ThrowIfFailed(
             NativeMethods.acacia_nav3d_builder_bake(_handle, settings.ToNative(), agentTypeId.Value),
             $"NavMeshBuilder3D.{nameof(Bake)} failed"
         );
@@ -219,7 +219,7 @@ public sealed class NavMeshBuilder3D : IDisposable
             agentTypeId.Value
         );
         if (bakeHandle == 0)
-            throw new InvalidOperationException(NativeErrors.Describe($"NavMeshBuilder3D.{nameof(BakeAsync)} failed"));
+            throw BakeException3D.Last(NativeErrors.Describe($"NavMeshBuilder3D.{nameof(BakeAsync)} failed"));
 
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var pending = new PendingContinuation(
@@ -247,7 +247,7 @@ public sealed class NavMeshBuilder3D : IDisposable
             {
                 StatusCode status = NativeMethods.acacia_nav3d_bake_handle_try_take(bakeHandle);
                 NativeMethods.acacia_nav3d_bake_handle_destroy(bakeHandle);
-                NavigationGuards.ThrowIfFailed(status, $"NavMeshBuilder3D.{nameof(BakeAsync)} failed");
+                BakeException3D.ThrowIfFailed(status, $"NavMeshBuilder3D.{nameof(BakeAsync)} failed");
                 tcs.TrySetResult();
             }
             catch (Exception error)
@@ -298,7 +298,7 @@ public sealed class NavMeshBuilder3D : IDisposable
         NavigationGuards.RequireFinite(dirtyBounds.Max, nameof(dirtyBounds));
         if (dirtyBounds.IsEmpty)
             throw new ArgumentException("dirtyBounds must not be empty.", nameof(dirtyBounds));
-        NavigationGuards.ThrowIfFailed(
+        BakeException3D.ThrowIfFailed(
             NativeMethods.acacia_nav3d_builder_rebake_region(
                 _handle,
                 settings.ToNative(),
@@ -326,7 +326,7 @@ public sealed class NavMeshBuilder3D : IDisposable
             agentTypeId.Value
         );
         if (iterHandle == 0)
-            throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_builder_bake_tiled returned 0"));
+            throw BakeException3D.Last(NativeErrors.Describe($"NavMeshBuilder3D.{nameof(BakeTiled)} failed"));
 
         TiledNavMesh? mesh = null;
         try

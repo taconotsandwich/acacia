@@ -90,7 +90,7 @@ public static class ZoneDeclarations
         {
             pending.Abort();
         }
-        catch (ZoneException error) when (error.Code == ZoneErrorCode.StaleHandle) { }
+        catch (ZoneException error) when (error.Error == ZoneErrorCode.StaleHandle) { }
     }
 
     internal static void ClearDeclarations()

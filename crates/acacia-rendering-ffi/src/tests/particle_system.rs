@@ -1,7 +1,6 @@
 use acacia_core::{AssetRef, Entity, Quaternion, Vector3};
 use acacia_ecs::{Event, World};
 use acacia_ffi_abi::{In, Out};
-use acacia_loader::Handle;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{

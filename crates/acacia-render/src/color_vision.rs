@@ -26,6 +26,7 @@
 use acacia_ecs::Resource;
 
 /// A color vision deficiency: the kind of cone a person sees without.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ColorVisionDeficiency {
@@ -56,6 +57,7 @@ impl ColorVisionDeficiency {
 }
 
 /// What the color vision filter does to the frame.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ColorVisionMode {

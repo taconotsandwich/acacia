@@ -4,6 +4,9 @@ use acacia_scripting_core::ffi::access::{read_component, read_world as with_worl
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::FfiCamera3D;
+use crate::rendering_error::refuse_camera;
+use acacia_render3d::Camera3DError;
+use acacia_rendering_ffi::rendering_error::rendering_call;
 
 /// Lower an `FfiCamera3D` into the core read-through overlay representation.
 ///
@@ -110,7 +113,7 @@ pub(super) fn ffi_from_pending_camera(pending: crate::overlays::PendingCamera3D)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3D>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -118,8 +121,7 @@ pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3
         match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
+                return refuse_camera(Camera3DError::EntityDead);
             }
             match world.get_component::<acacia_render3d::Camera3D>(e) {
                 Some(cam) => {
@@ -133,10 +135,7 @@ pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3
                     out.write(ffi_cam);
                     StatusCode::Ok
                 }
-                None => {
-                    set_last_error("component has no Camera3D");
-                    StatusCode::ComponentNotFound
-                }
+                None => refuse_camera(Camera3DError::MissingCamera),
             }
         }) {
             Some(status) => status,
@@ -151,7 +150,7 @@ pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3D>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let ffi_cam = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),
@@ -189,8 +188,7 @@ pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
+                return refuse_camera(Camera3DError::EntityDead);
             }
             world.add_component(e, cam);
             StatusCode::Ok
@@ -207,7 +205,7 @@ pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -237,7 +235,7 @@ pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCod
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -245,8 +243,7 @@ pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out
         match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
+                return refuse_camera(Camera3DError::EntityDead);
             }
             match world.get_component::<acacia_render3d::Camera3D>(e) {
                 Some(camera) => {
@@ -254,10 +251,7 @@ pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out
                     out.write(exposure.ev100);
                     StatusCode::Ok
                 }
-                None => {
-                    set_last_error("component has no Camera3D");
-                    StatusCode::ComponentNotFound
-                }
+                None => refuse_camera(Camera3DError::MissingCamera),
             }
         }) {
             Some(status) => status,
@@ -286,13 +280,12 @@ pub extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if acacia_scripting_core::script_commands::is_deferred() {
             return match with_world(|world| {
                 let e = acacia_core::Entity::from(entity);
                 if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
+                    return refuse_camera(Camera3DError::EntityDead);
                 }
                 let mut data = crate::overlays::overlay_get_camera(e)
                     .map(ffi_from_pending_camera)
@@ -320,8 +313,7 @@ pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32)
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
+                return refuse_camera(Camera3DError::EntityDead);
             }
             let mut camera = world
                 .get_component::<acacia_render3d::Camera3D>(e)

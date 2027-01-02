@@ -1,6 +1,9 @@
+use crate::rendering_error::refuse_camera;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_render::ViewHistoryStore;
+use acacia_render3d::Camera3DError;
+use acacia_rendering_ffi::rendering_error::rendering_call;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiEntity, StatusCode, script_commands};
@@ -9,7 +12,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, script_commands};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_cut(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| cut(Entity::from(entity)))
+    rendering_call(|| cut(Entity::from(entity)))
 }
 
 fn cut(entity: Entity) -> StatusCode {
@@ -36,14 +39,12 @@ fn cut(entity: Entity) -> StatusCode {
 
 fn validate_camera(world: &World, entity: Entity, deferred: bool) -> StatusCode {
     if !world.is_alive(entity) {
-        set_last_error("entity is not alive");
-        return StatusCode::EntityDead;
+        return refuse_camera(Camera3DError::EntityDead);
     }
     if world.get_component::<acacia_render3d::Camera3D>(entity).is_none()
         && !(deferred && crate::overlays::overlay_get_camera(entity).is_some())
     {
-        set_last_error("entity has no Camera3D");
-        return StatusCode::ComponentNotFound;
+        return refuse_camera(Camera3DError::MissingCamera);
     }
     StatusCode::Ok
 }

@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Zones;
 
-public enum ZoneErrorCode
+public enum ZoneErrorCode : byte
 {
     InvalidShape,
     InvalidTransform,

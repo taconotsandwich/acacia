@@ -10,9 +10,9 @@ public readonly record struct PhysicsLayerMask(uint Value)
 
     public static string? LayerToName(int layer) => LayerNameLookup.LayerToName(1, layer);
 
-    public static uint GetMask(int layer) => LayerNameLookup.GetMask(layer);
+    public static PhysicsLayerMask GetMask(int layer) => new(LayerNameLookup.GetMask(layer));
 
-    public static uint GetMask(params string[] names) => LayerNameLookup.GetMask(1, names);
+    public static PhysicsLayerMask NamesToMask(params string[] names) => new(LayerNameLookup.GetMask(1, names));
 
     public static implicit operator uint(PhysicsLayerMask mask) => mask.Value;
 

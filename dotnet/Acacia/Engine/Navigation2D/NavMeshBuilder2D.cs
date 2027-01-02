@@ -111,7 +111,7 @@ public sealed class NavMeshBuilder2D : IDisposable
     public void Bake(NavAgentTypeId agentTypeId, NavMeshBakeSettings2D settings)
     {
         ThrowIfDisposed();
-        NavigationGuards.ThrowIfFailed(
+        BakeException2D.ThrowIfFailed(
             NativeMethods.acacia_nav2d_builder_bake(_handle, settings.ToNative(), agentTypeId.Value),
             $"NavMeshBuilder2D.{nameof(Bake)} failed"
         );

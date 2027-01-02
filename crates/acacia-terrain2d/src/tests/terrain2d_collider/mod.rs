@@ -12,10 +12,7 @@ fn setup(open: bool, shape: ColliderShape2D) -> (App, Entity) {
     let mut terrain = Terrain2D::default();
     let points = [Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
         .into_iter()
-        .map(|position| SplinePoint2D {
-            position: position.to_script(),
-            ..SplinePoint2D::default()
-        })
+        .map(|position| SplinePoint2D::new(position.to_script()))
         .collect();
     terrain
         .set_spline(

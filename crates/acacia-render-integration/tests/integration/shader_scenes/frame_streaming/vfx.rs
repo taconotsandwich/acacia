@@ -63,10 +63,10 @@ fn spawn_emitter(app: &mut App, x: f32, gpu_particles: bool) -> Entity {
     let entity = app.world.spawn();
     if gpu_particles {
         app.world
-            .add_component(entity, GpuParticleSystem3D::from_ref(AssetRef::new(id)));
+            .add_component(entity, GpuParticleSystem3D::new(AssetRef::new(id)));
     } else {
         app.world
-            .add_component(entity, CpuParticleSystem3D::from_ref(AssetRef::new(id)));
+            .add_component(entity, CpuParticleSystem3D::new(AssetRef::new(id)));
     }
     app.world.add_component(entity, at(x));
     entity

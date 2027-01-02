@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Lighting3D;
 
-public enum ShadowFilter
+public enum ShadowFilter : byte
 {
     Pcf = 0,
     Hard = 1,

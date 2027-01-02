@@ -230,10 +230,9 @@ pub fn register_previous_pose_reader_2d(world: &mut acacia_ecs::World) {
         read_interpolated_prev_world_transform_2d,
         poll_previous_pose_changes_2d,
     );
-    acacia_ecs::engine::TransformTeleportHooks2D::register::<crate::components::PrevWorldTransform2D>(
-        world,
-        reset_physics_2d_on_teleport,
-    );
+    acacia_ecs::engine::TransformTeleportHooks::<acacia_ecs::WorldTransform2D>::register::<
+        crate::components::PrevWorldTransform2D,
+    >(world, reset_physics_2d_on_teleport);
 }
 
 fn reset_physics_2d_on_teleport(world: &mut acacia_ecs::World, poses: &[(Entity, acacia_ecs::WorldTransform2D)]) {

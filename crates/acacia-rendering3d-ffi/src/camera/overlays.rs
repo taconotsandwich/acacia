@@ -1,22 +1,22 @@
+use crate::rendering_error::refuse_camera;
 use acacia_ffi_abi::{ArgError, Out};
+use acacia_render3d::Camera3DError;
+use acacia_rendering_ffi::rendering_error::rendering_call;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 fn validate_base_camera(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Result<(), StatusCode> {
     if !world.is_alive(entity) {
-        set_last_error("entity is not alive");
-        return Err(StatusCode::EntityDead);
+        return Err(refuse_camera(Camera3DError::EntityDead));
     }
 
     let Some(camera) = world.get_component::<acacia_render3d::Camera3D>(entity) else {
-        set_last_error("component has no Camera3D");
-        return Err(StatusCode::ComponentNotFound);
+        return Err(refuse_camera(Camera3DError::MissingCamera));
     };
 
     if camera.render_type() != acacia_render::CameraRenderType::Base {
-        set_last_error("camera stack owner must use CameraRenderType.Base");
-        return Err(StatusCode::InvalidArgument);
+        return Err(refuse_camera(Camera3DError::NotBaseCamera));
     }
 
     Ok(())
@@ -24,18 +24,15 @@ fn validate_base_camera(world: &acacia_ecs::World, entity: acacia_core::Entity) 
 
 fn validate_overlay_camera(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Result<(), StatusCode> {
     if !world.is_alive(entity) {
-        set_last_error("overlay entity is not alive");
-        return Err(StatusCode::EntityDead);
+        return Err(refuse_camera(Camera3DError::EntityDead));
     }
 
     let Some(camera) = world.get_component::<acacia_render3d::Camera3D>(entity) else {
-        set_last_error("overlay component has no Camera3D");
-        return Err(StatusCode::ComponentNotFound);
+        return Err(refuse_camera(Camera3DError::MissingCamera));
     };
 
     if camera.render_type() != acacia_render::CameraRenderType::Overlay {
-        set_last_error("overlay camera must use CameraRenderType.Overlay");
-        return Err(StatusCode::InvalidArgument);
+        return Err(refuse_camera(Camera3DError::NotOverlayCamera));
     }
 
     Ok(())
@@ -70,7 +67,7 @@ pub extern "C" fn acacia_camera3d_get_overlay_count(entity: FfiEntity) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_overlay(entity: FfiEntity, index: i32, out: Out<'_, FfiEntity>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -112,7 +109,7 @@ pub extern "C" fn acacia_camera3d_get_overlay(entity: FfiEntity, index: i32, out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let base = acacia_core::Entity::from(entity);
         let overlay_entity = acacia_core::Entity::from(overlay);
 
@@ -125,8 +122,7 @@ pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEnt
                     return status;
                 }
                 if base == overlay_entity {
-                    set_last_error("base camera cannot be added to its own overlay stack");
-                    return StatusCode::InvalidArgument;
+                    return refuse_camera(Camera3DError::SelfOverlay);
                 }
 
                 acacia_scripting_ffi::domain_commands::push_domain_command(
@@ -153,8 +149,7 @@ pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEnt
                 return status;
             }
             if base == overlay_entity {
-                set_last_error("base camera cannot be added to its own overlay stack");
-                return StatusCode::InvalidArgument;
+                return refuse_camera(Camera3DError::SelfOverlay);
             }
 
             ensure_overlay_stack(world).add_overlay(base, overlay_entity);
@@ -172,7 +167,7 @@ pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEnt
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_remove_overlay(entity: FfiEntity, overlay: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let base = acacia_core::Entity::from(entity);
         let overlay_entity = acacia_core::Entity::from(overlay);
 
@@ -216,7 +211,7 @@ pub extern "C" fn acacia_camera3d_remove_overlay(entity: FfiEntity, overlay: Ffi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_clear_overlays(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let base = acacia_core::Entity::from(entity);
 
         if acacia_scripting_core::script_commands::is_deferred() {

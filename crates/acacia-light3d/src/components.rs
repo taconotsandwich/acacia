@@ -7,6 +7,7 @@ use crate::error::Light3DError;
 use crate::shadow::ShadowBias;
 use crate::{engine, serde_texture_ref};
 
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum AtmosphereLight {
@@ -17,6 +18,7 @@ pub enum AtmosphereLight {
 }
 
 /// How a 3D light participates in offline lighting bakes and runtime shading.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum LightBakeMode {

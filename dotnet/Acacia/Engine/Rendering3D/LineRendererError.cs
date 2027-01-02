@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Why a value of a <see cref="LineRenderer"/> or a <see cref="TrailRenderer"/> was refused.</summary>
-public enum LineRendererError
+public enum LineRendererError : byte
 {
     /// <summary>A width is not finite, or negative.</summary>
     InvalidWidth = 0,

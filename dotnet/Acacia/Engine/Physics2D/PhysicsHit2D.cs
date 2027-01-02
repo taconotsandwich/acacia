@@ -10,7 +10,11 @@ public readonly struct PhysicsHit2D
 {
     public Entity Entity { get; }
     public Node? Node { get; }
+
+    /// <summary>The point on the hit collider: where the shapes touch for a shape cast, where the ray
+    /// enters for a raycast.</summary>
     public Vector2 Point { get; }
+
     public Vector2 Normal { get; }
     public float Distance { get; }
 

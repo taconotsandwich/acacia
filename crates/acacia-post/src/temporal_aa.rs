@@ -52,6 +52,7 @@ const HISTORY: &str = "temporal_history";
 const DEPTH: &str = "depth";
 
 /// How carefully the resolve reads and holds the history.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum TemporalAntiAliasingQuality {

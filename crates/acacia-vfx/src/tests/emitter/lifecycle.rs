@@ -11,11 +11,11 @@ use crate::test_support::{Env, rate_effect, step_env};
 use crate::value::ParticleValue;
 
 fn emitter() -> TestCpuSystem {
-    TestCpuSystem::from_ref(AssetRef::new(AssetId::new()))
+    TestCpuSystem::new(AssetRef::new(AssetId::new()))
 }
 
 fn stopped_emitter() -> TestCpuSystem {
-    TestCpuSystem::from_ref(AssetRef::new(AssetId::new())).with_auto_play(false)
+    TestCpuSystem::new(AssetRef::new(AssetId::new())).with_auto_play(false)
 }
 
 fn step(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32) {

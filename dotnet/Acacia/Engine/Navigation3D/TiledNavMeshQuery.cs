@@ -84,7 +84,7 @@ public sealed class TiledNavMeshQuery : IDisposable
             if (!NavigationGuards.ReadBoolByte(found, nameof(FindNearestPoly)))
                 return null;
             return new TiledNavMeshHit(
-                new TiledPoly(new TileCoord(tile.X, tile.Z), poly),
+                new TiledPoly(new TileCoord(tile.X, tile.Z), checked((int)poly)),
                 NavigationGuards.ToVector3(nearest),
                 distance
             );

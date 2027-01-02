@@ -6,7 +6,7 @@ namespace Acacia.Engine.Rendering;
 /// A point in a renderer's frame where render features draw. Serialized by name
 /// so injection points can grow between existing events without breaking files.
 /// </summary>
-public enum RenderPassEvent
+public enum RenderPassEvent : byte
 {
     BeforeRendering,
     Shadows,

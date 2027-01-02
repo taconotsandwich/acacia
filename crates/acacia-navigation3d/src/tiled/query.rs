@@ -11,7 +11,7 @@ use hashbrown::HashSet;
 
 use crate::NavPath3D;
 use crate::nav_mesh::NavMeshPolygon3D;
-use crate::query::default_extents;
+use crate::query::{NavMeshHit3D, default_extents, sample_mesh};
 
 use super::TileCoord;
 use super::format::NavMeshTile;
@@ -150,6 +150,40 @@ impl TiledNavMeshQuery {
             position: position.to_script(),
             distance,
         })
+    }
+
+    /// Find the nearest point on the loaded tiles to `pos`. Returns `None` if
+    /// no point is within `max_distance`.
+    pub(crate) fn sample_position(&self, pos: Vector3, max_distance: f32) -> Option<NavMeshHit3D> {
+        let reach = Vector3::splat(max_distance.max(0.0));
+        self.tiled
+            .query_tiles_in_aabb(pos - reach, pos + reach)
+            .into_iter()
+            .filter_map(|coord| {
+                let tile = self.tiled.tile(coord)?;
+                sample_mesh(&tile.mesh, pos.to_glam(), max_distance)
+            })
+            .min_by(|a, b| a.distance.total_cmp(&b.distance))
+    }
+
+    /// Whether the loaded tiles lead from `start` to `goal`.
+    pub(crate) fn is_reachable(&self, start: Vector3, goal: Vector3) -> bool {
+        let extents = default_extents().to_script();
+        let (Some(start), Some(goal)) = (
+            self.find_nearest_poly(start, extents),
+            self.find_nearest_poly(goal, extents),
+        ) else {
+            return false;
+        };
+        cross_tile_corridor(
+            &self.tiled,
+            &self.area_costs,
+            start.poly,
+            start.position.to_glam(),
+            goal.poly,
+            goal.position.to_glam(),
+        )
+        .is_some()
     }
 
     /// Find a path between two world positions across the loaded tiles.

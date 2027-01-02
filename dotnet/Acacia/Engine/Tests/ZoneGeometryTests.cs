@@ -76,20 +76,20 @@ public sealed class ZoneGeometryTests
                     .Throws<ZoneException>(() =>
                         ZoneGeometry2D.Prepare(new ZoneShape2D.Rect(Vector2.One), Vector2.Zero, 0f, new Vector2(1f, 0f))
                     )
-                    .Code
+                    .Error
             );
             Assert.Equal(
                 ZoneErrorCode.InvalidValue,
-                Assert.Throws<ZoneException>(() => poly.Project(new Vector2(float.NaN, 0f))).Code
+                Assert.Throws<ZoneException>(() => poly.Project(new Vector2(float.NaN, 0f))).Error
             );
 
             poly.Dispose();
             poly.Dispose(); // Idempotent dispose.
             Assert.Equal(
                 ZoneErrorCode.StaleHandle,
-                Assert.Throws<ZoneException>(() => poly.Project(Vector2.Zero)).Code
+                Assert.Throws<ZoneException>(() => poly.Project(Vector2.Zero)).Error
             );
-            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneException>(() => _ = poly.Bounds).Code);
+            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneException>(() => _ = poly.Bounds).Error);
         });
     }
 
@@ -148,13 +148,13 @@ public sealed class ZoneGeometryTests
                             Vector3.One
                         )
                     )
-                    .Code
+                    .Error
             );
 
             hull.Dispose();
             Assert.Equal(
                 ZoneErrorCode.StaleHandle,
-                Assert.Throws<ZoneException>(() => hull.Project(Vector3.Zero)).Code
+                Assert.Throws<ZoneException>(() => hull.Project(Vector3.Zero)).Error
             );
         });
     }

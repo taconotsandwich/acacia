@@ -147,10 +147,7 @@ impl PointEditor {
         state.new_world_with_root("assets/point.node", NodeDimension::D2);
         let mut terrain = Terrain2D::default();
         let points = [[-0.75, -0.75], [0.75, -0.75], [0.75, 0.75], [-0.75, 0.75]]
-            .map(|position| SplinePoint2D {
-                position: position.into(),
-                ..SplinePoint2D::default()
-            })
+            .map(|position| SplinePoint2D::new(position.into()))
             .to_vec();
         let mut styles = vec![ShapePointStyle::default(); points.len()];
         styles[0].height = 2.25;

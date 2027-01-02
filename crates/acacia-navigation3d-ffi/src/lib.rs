@@ -31,6 +31,9 @@ pub use surface::{
     acacia_nav_surface3d_set_agent_types,
 };
 
+mod bake_error;
+pub use bake_error::acacia_nav3d_bake_last_error;
+
 mod bake_tiled;
 pub use bake_tiled::{
     FfiNavMeshBakeSettings3D, acacia_nav3d_bake_tiled_copy_bytes, acacia_nav3d_bake_tiled_count,
@@ -142,6 +145,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav3d_bake_handle_is_complete,
         acacia_nav3d_bake_handle_try_take,
         acacia_nav3d_bake_handle_destroy,
+        acacia_nav3d_bake_last_error,
         acacia_nav3d_builder_rebake_region,
         acacia_nav3d_builder_bake_tiled,
         acacia_nav3d_loaded_agent_types,

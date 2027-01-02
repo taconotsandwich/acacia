@@ -581,7 +581,7 @@ fn teleport_transform_2d_updates_descendants_resets_motion_and_runs_hooks() {
 
     let mut world = setup_world();
     world.insert_resource(Recorded::default());
-    crate::engine::TransformTeleportHooks2D::register::<Recorded>(&mut world, |world, poses| {
+    crate::engine::TransformTeleportHooks::<WorldTransform2D>::register::<Recorded>(&mut world, |world, poses| {
         world.resource_mut::<Recorded>().0.extend_from_slice(poses);
     });
 

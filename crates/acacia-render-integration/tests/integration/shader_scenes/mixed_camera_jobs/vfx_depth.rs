@@ -43,11 +43,11 @@ fn assert_scaled_depth(on_gpu: bool) {
                 assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
                 let emitter = app.world.spawn();
                 if on_gpu {
-                    let mut system = GpuParticleSystem3D::from_ref(AssetRef::new(id));
+                    let mut system = GpuParticleSystem3D::new(AssetRef::new(id));
                     system.emit(1);
                     app.world.add_component(emitter, system);
                 } else {
-                    let mut system = CpuParticleSystem3D::from_ref(AssetRef::new(id));
+                    let mut system = CpuParticleSystem3D::new(AssetRef::new(id));
                     system.emit(1);
                     app.world.add_component(emitter, system);
                 }

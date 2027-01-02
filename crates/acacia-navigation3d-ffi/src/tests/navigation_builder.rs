@@ -345,6 +345,99 @@ fn bake_tiled_round_trip() {
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
+/// A builder with a flat 16x16m square staged.
+fn square_builder() -> u64 {
+    let h = acacia_nav3d_builder_create();
+    let corner = |x, z| FfiVec3 { x, y: 0.0, z };
+    let verts = [
+        corner(0.0, 0.0),
+        corner(16.0, 0.0),
+        corner(16.0, 16.0),
+        corner(0.0, 16.0),
+    ];
+    let indices: [u32; 6] = [0, 2, 1, 0, 3, 2];
+    // SAFETY: `verts` and `indices` are readable for their lengths.
+    unsafe {
+        assert!(acacia_nav3d_builder_add_surface(
+            h,
+            verts.as_ptr(),
+            verts.len() as u32,
+            indices.as_ptr(),
+            indices.len() as u32,
+            u8::MAX
+        ));
+    }
+    h
+}
+
+/// A tiled bake keeps the configured radius of its agent type away from the
+/// obstacles, as the whole-mesh bake does.
+#[test]
+fn bake_tiled_uses_the_agent_type_of_the_settings() {
+    use crate::bake_tiled::{acacia_nav3d_bake_tiled_count, acacia_nav3d_bake_tiled_destroy};
+    use acacia_navigation::agent_type::AgentType;
+    use acacia_navigation::settings::NavigationSettings;
+
+    let wide = NavAgentTypeId::new(7);
+    let mut world = World::new();
+    world.insert_resource(NavigationSettings {
+        agent_types: vec![AgentType {
+            id: wide,
+            radius: 9.0,
+            ..AgentType::default()
+        }],
+        ..NavigationSettings::default()
+    });
+    let h = square_builder();
+    let extents = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
+    let middle = FfiVec3 { x: 8.0, y: 0.0, z: 8.0 };
+    let upright = FfiQuat {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        w: 1.0,
+    };
+    assert!(acacia_nav3d_builder_add_obstacle(
+        h, 0, extents, 0.0, 0.0, middle, upright
+    ));
+    enter_world(&mut world, |_| {
+        let usual = acacia_nav3d_builder_bake_tiled(h, default_settings(), 16.0, 0);
+        assert!(acacia_nav3d_bake_tiled_count(usual) > 0);
+        assert!(acacia_nav3d_bake_tiled_destroy(usual));
+
+        let tiles = acacia_nav3d_builder_bake_tiled(h, default_settings(), 16.0, wide.value());
+        assert!(
+            acacia_nav3d_bake_tiled_count(tiles) <= 0,
+            "an agent that wide has nowhere to stand around the obstacle"
+        );
+        acacia_nav3d_bake_tiled_destroy(tiles);
+    });
+    assert!(acacia_nav3d_builder_destroy(h));
+}
+
+#[test]
+fn a_refused_bake_keeps_its_reason_until_the_next_bake() {
+    use crate::bake_error::acacia_nav3d_bake_last_error;
+    use crate::bake_tiled::acacia_nav3d_bake_tiled_destroy;
+
+    let empty = acacia_nav3d_builder_create();
+    assert_eq!(acacia_nav3d_builder_bake_tiled(empty, default_settings(), 16.0, 0), 0);
+    assert_eq!(acacia_nav3d_bake_last_error(), 0, "no geometry");
+
+    let square = square_builder();
+    let mut settings = default_settings();
+    settings.cell_size = -1.0;
+    assert_eq!(acacia_nav3d_builder_bake_tiled(square, settings, 16.0, 0), 0);
+    assert_eq!(acacia_nav3d_bake_last_error(), 2, "invalid settings");
+
+    let tiles = acacia_nav3d_builder_bake_tiled(square, default_settings(), 16.0, 0);
+    assert_ne!(tiles, 0);
+    assert_eq!(acacia_nav3d_bake_last_error(), u8::MAX);
+    assert!(acacia_nav3d_bake_tiled_destroy(tiles));
+    assert!(acacia_nav3d_builder_destroy(empty));
+    assert!(acacia_nav3d_builder_destroy(square));
+}
+
 #[derive(Default)]
 struct ProgressRecorder {
     events: Mutex<Vec<(u8, f32)>>,

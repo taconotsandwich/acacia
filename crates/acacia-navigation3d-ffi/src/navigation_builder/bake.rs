@@ -10,6 +10,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
+use crate::bake_error;
 use crate::bake_tiled::{FfiNavMeshBakeSettings3D, bake_settings, insert_bake_tiled_output_for_builder};
 
 use super::registry;
@@ -32,6 +33,11 @@ fn resolve_agent_type(world: &acacia_ecs::World, agent_type_id: NavAgentTypeId) 
     {
         return agent.clone();
     }
+    default_agent(agent_type_id)
+}
+
+/// The agent type of an id that no settings describe.
+fn default_agent(agent_type_id: NavAgentTypeId) -> AgentType {
     AgentType {
         id: agent_type_id,
         ..AgentType::default()
@@ -47,7 +53,7 @@ pub extern "C" fn acacia_nav3d_builder_bake(
     settings: FfiNavMeshBakeSettings3D,
     agent_type_id: u32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    bake_error::bake_call(|| {
         let agent_type_id = NavAgentTypeId::new(agent_type_id);
         let Some(builder) = registry::clone_builder(handle) else {
             set_last_error("invalid 3D navmesh builder handle");
@@ -62,7 +68,7 @@ pub extern "C" fn acacia_nav3d_builder_bake(
         let mesh = match acacia_navigation3d::engine::builder_bake(&builder, &agent, &bake_settings) {
             Ok(mesh) => mesh,
             Err(err) => {
-                set_last_error(&format!("bake failed: {err}"));
+                bake_error::keep("bake", &err);
                 return StatusCode::InvalidArgument;
             }
         };
@@ -82,7 +88,7 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
     dirty_min: FfiVec3,
     dirty_max: FfiVec3,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    bake_error::bake_call(|| {
         let agent_type_id = NavAgentTypeId::new(agent_type_id);
         let min = Vector3::new(dirty_min.x, dirty_min.y, dirty_min.z);
         let max = Vector3::new(dirty_max.x, dirty_max.y, dirty_max.z);
@@ -119,7 +125,7 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
         ) {
             Ok(mesh) => mesh,
             Err(err) => {
-                set_last_error(&format!("rebake_region failed: {err}"));
+                bake_error::keep("rebake_region", &err);
                 return StatusCode::InvalidArgument;
             }
         };
@@ -139,7 +145,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
     tile_size: f32,
     agent_type_id: u32,
 ) -> u64 {
-    acacia_ffi_abi::guard(|| {
+    bake_error::bake_call(|| {
         let agent_type_id = NavAgentTypeId::new(agent_type_id);
         if handle == 0 {
             set_last_error("bake_tiled requires a valid builder handle");
@@ -158,10 +164,8 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
             return 0;
         };
 
-        let agent = AgentType {
-            id: agent_type_id,
-            ..AgentType::default()
-        };
+        let agent = read_world(|world| resolve_agent_type(world, agent_type_id))
+            .unwrap_or_else(|| default_agent(agent_type_id));
         let Some(bake_settings) = bake_settings(settings) else {
             return 0;
         };
@@ -169,7 +173,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
             match acacia_navigation3d::engine::builder_bake_tiled(&builder, tile_size, &agent, &bake_settings) {
                 Ok(o) => o,
                 Err(err) => {
-                    set_last_error(&format!("bake_tiled failed: {err}"));
+                    bake_error::keep("bake_tiled", &err);
                     return 0;
                 }
             };
@@ -205,7 +209,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_async(
     settings: FfiNavMeshBakeSettings3D,
     agent_type_id: u32,
 ) -> u64 {
-    acacia_ffi_abi::guard(|| {
+    bake_error::bake_call(|| {
         let agent_type_id = NavAgentTypeId::new(agent_type_id);
         let Some(builder) = registry::clone_builder(handle) else {
             set_last_error("invalid 3D navmesh builder handle");
@@ -246,7 +250,7 @@ pub extern "C" fn acacia_nav3d_bake_handle_is_complete(bake_handle: u64) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_bake_handle_try_take(bake_handle: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    bake_error::bake_call(|| {
         let outcome = registry::with_async_bake_mut(bake_handle, |entry| {
             entry.handle.try_take().map(|res| (entry.agent_type_id, res))
         });
@@ -262,7 +266,7 @@ pub extern "C" fn acacia_nav3d_bake_handle_try_take(bake_handle: u64) -> StatusC
         match result {
             Ok(mesh) => install_nav_mesh_in_world(agent_type_id, mesh),
             Err(err) => {
-                set_last_error(&format!("bake_async failed: {err}"));
+                bake_error::keep("bake_async", &err);
                 StatusCode::InvalidArgument
             }
         }

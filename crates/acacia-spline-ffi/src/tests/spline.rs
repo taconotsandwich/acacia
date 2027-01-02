@@ -145,12 +145,10 @@ fn a_2d_spline_refuses_bad_points_and_arguments() {
 
 #[test]
 fn package_abis_read_2d_spline_points_through_the_shared_codec() {
-    let point = SplinePoint2D {
-        position: Vector2::new(1.0, 2.0),
-        in_tangent: Vector2::new(-0.5, 0.0),
-        out_tangent: Vector2::new(0.5, 0.25),
-        mode: SplineTangentMode::Broken,
-    };
+    let point = SplinePoint2D::new(Vector2::new(1.0, 2.0))
+        .with_in_tangent(Vector2::new(-0.5, 0.0))
+        .with_out_tangent(Vector2::new(0.5, 0.25))
+        .with_mode(SplineTangentMode::Broken);
     let wire = FfiSplinePoint2D::encode(&point);
     assert_eq!(wire.mode, 3);
     assert_eq!(wire.decode(), Ok(point));
@@ -357,12 +355,11 @@ fn an_entity_spline_copies_out_after_a_count_query() {
         };
         assert_eq!(status, StatusCode::InvalidArgument);
 
-        let points = vec![SplinePoint3D {
-            position: Vector3::ONE,
-            roll: 0.5,
-            mode: SplineTangentMode::Auto,
-            ..SplinePoint3D::default()
-        }];
+        let points = vec![
+            SplinePoint3D::new(Vector3::ONE)
+                .with_roll(0.5)
+                .with_mode(SplineTangentMode::Auto),
+        ];
         write_world(|world| {
             world.add_component(Entity::from(entity), Spline3D::default().with_points(points).unwrap())
         })

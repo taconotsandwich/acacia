@@ -132,7 +132,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
         NavMeshSource2D {
             outlines: vec![SourceOutline {
                 points: outline(),
-                area: 2,
+                area: NavAreaId::new(2).unwrap(),
             }],
             obstructions: Vec::new(),
         },
@@ -145,7 +145,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
         NavMeshSource2D {
             outlines: vec![SourceOutline {
                 points: outline(),
-                area: 8,
+                area: NavAreaId::new(8).unwrap(),
             }],
             obstructions: Vec::new(),
         },

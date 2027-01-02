@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering3D;
 
-public enum SkyEnvironmentUpdate
+public enum SkyEnvironmentUpdate : byte
 {
     OnChange,
     EveryFrame,

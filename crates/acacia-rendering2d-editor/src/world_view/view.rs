@@ -143,7 +143,8 @@ impl WorldView2d for Editor2dView {
         world.set_component_enabled::<Camera2D>(self.camera, true);
         if let Some(mut camera) = world.get_component_mut::<Camera2D>(self.camera) {
             camera.set_priority(10_000);
-            camera.set_zoom(zoom);
+            // A view too large or small to have a zoom keeps the last one.
+            let _ = camera.set_zoom(zoom);
             camera.set_clear_color(background);
         }
         if let Some(mut transform) = world.get_component_mut::<WorldTransform2D>(self.camera) {

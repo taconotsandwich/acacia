@@ -315,6 +315,7 @@ fn letterboxed_camera_passes_exact_pixel_bounds_without_round_trip_drift() {
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
             .with_reference_resolution(Vector2Int::new(320, 180))
+            .expect("valid reference resolution")
             .with_framing_mode(PixelFramingMode::Letterbox),
     );
     world.add_component(
@@ -409,9 +410,11 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
             .with_reference_resolution(Vector2Int::new(16, 8))
+            .expect("valid reference resolution")
             .with_framing_mode(PixelFramingMode::Letterbox)
             .with_pixel_snap_mode(Some(PixelSnapMode::Transform))
-            .with_zoom(2.0),
+            .with_zoom(2.0)
+            .expect("valid zoom"),
         Vec2::new(1.23, -0.77),
         ScreenSize::new(64, 32),
         16.0,
@@ -427,6 +430,7 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
             .with_reference_resolution(Vector2Int::new(16, 8))
+            .expect("valid reference resolution")
             .with_pixel_snap_mode(Some(PixelSnapMode::Vertex)),
         Vec2::ZERO,
         ScreenSize::new(64, 32),
@@ -439,6 +443,7 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
             .with_reference_resolution(Vector2Int::new(16, 8))
+            .expect("valid reference resolution")
             .with_pixel_snap_mode(Some(PixelSnapMode::None)),
         Vec2::ZERO,
         ScreenSize::new(64, 32),
@@ -451,6 +456,7 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
             .with_reference_resolution(Vector2Int::new(16, 8))
+            .expect("valid reference resolution")
             .with_smooth_camera(true)
             .with_pixel_snap_mode(Some(PixelSnapMode::None)),
         Vec2::new(0.25, 0.25),
@@ -466,7 +472,8 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
     let viewport_plain = run(
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-            .with_reference_resolution(Vector2Int::new(16, 8)),
+            .with_reference_resolution(Vector2Int::new(16, 8))
+            .expect("valid reference resolution"),
         Vec2::ZERO,
         ScreenSize::new(64, 32),
         1.0,
@@ -507,7 +514,8 @@ fn pixel_grid_inherits_project_default_snap_mode_and_respects_explicit_none() {
 
     let base = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
-        .with_reference_resolution(Vector2Int::new(16, 8));
+        .with_reference_resolution(Vector2Int::new(16, 8))
+        .expect("valid reference resolution");
     assert_eq!(run(base).pixel_grid, [-8.0, -4.0, 1.0, 1.0]);
     assert_eq!(
         run(base.with_pixel_snap_mode(Some(PixelSnapMode::None))).pixel_grid,

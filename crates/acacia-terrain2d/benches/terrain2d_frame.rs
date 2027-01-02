@@ -56,11 +56,8 @@ fn counted_frame(app: &mut App) {
 /// Point `index` of a smooth closed shape about 8 units across.
 fn shape_point(index: usize, bump: f32) -> SplinePoint2D {
     let angle = index as f32 / SHAPE_POINTS as f32 * std::f32::consts::TAU;
-    SplinePoint2D {
-        position: (Vec2::from_angle(angle) * (4.0 + 0.5 * (angle * 5.0).sin() + bump)).to_script(),
-        mode: SplineTangentMode::Auto,
-        ..SplinePoint2D::default()
-    }
+    SplinePoint2D::new((Vec2::from_angle(angle) * (4.0 + 0.5 * (angle * 5.0).sin() + bump)).to_script())
+        .with_mode(SplineTangentMode::Auto)
 }
 
 /// [`SHAPES`] filled 2D shapes with an edge sprite along their tops.

@@ -111,7 +111,8 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     y: 0.0,
                     width: 0.5,
                     height: 1.0,
-                });
+                })
+                .expect("valid viewport");
             scene.spawn(
                 PbrMaterial::default()
                     .with_base_color(acacia_core::Color::from_linear(Vector4::new(0.2, 0.4, 0.7, 1.0)))
@@ -124,7 +125,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             let mut camera = scene.app.world.get_component::<Camera3D>(a).unwrap().clone();
             let mut vp = camera.viewport();
             vp.x = 0.5;
-            camera.set_viewport(vp);
+            camera.set_viewport(vp).expect("valid viewport");
             camera.set_culling_mask(acacia_app::RenderLayerMask::new(2));
             camera.set_priority(1);
             camera.set_render_type(CameraRenderType::Overlay);
@@ -196,7 +197,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 let mut camera = scene.app.world.get_component_mut::<Camera3D>(a).unwrap();
                 let mut vp = camera.viewport();
                 vp.x = 0.5;
-                camera.set_viewport(vp);
+                camera.set_viewport(vp).expect("valid viewport");
                 camera.set_clear_mode(CameraClearMode::DontClear);
             }
             scene
@@ -204,7 +205,8 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 .world
                 .get_component_mut::<Camera3D>(b)
                 .unwrap()
-                .set_viewport(CameraViewport::FULL);
+                .set_viewport(CameraViewport::FULL)
+                .expect("valid viewport");
             scene.set_sss(false);
             let no_diffusion = scene.render(gpu);
             observations(&scene.trace.take(), a, b, false);

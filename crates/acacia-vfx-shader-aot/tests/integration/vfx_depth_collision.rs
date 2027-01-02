@@ -91,7 +91,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
         .resource_mut::<AssetServer>()
         .load_from_bytes::<ParticleEffect>(id, &encode(&value).unwrap());
     let emitter = app.world.spawn();
-    let particles = GpuParticleSystem3D::from_ref(AssetRef::new(id));
+    let particles = GpuParticleSystem3D::new(AssetRef::new(id));
     app.world.add_component(emitter, particles);
     // Read simulation storage without drawing the emitter into the surface.
     app.world.add_component(emitter, RenderLayers(2));

@@ -47,12 +47,15 @@ fn each_camera_job_carries_the_renderer_its_camera_names() {
     let base_renderer = AssetId::from_stable_name("base-camera-renderer");
     let overlay_renderer = AssetId::from_stable_name("overlay-camera-renderer");
     let unnamed = spawn_camera(&mut world, make_camera(0));
-    let named = spawn_camera(&mut world, make_camera(1).with_renderer(Some(base_renderer)));
+    let named = spawn_camera(
+        &mut world,
+        make_camera(1).with_renderer(acacia_core::AssetRef::new(base_renderer)),
+    );
     let overlay = spawn_camera(
         &mut world,
         make_camera(2)
             .with_render_type(CameraRenderType::Overlay)
-            .with_renderer(Some(overlay_renderer)),
+            .with_renderer(acacia_core::AssetRef::new(overlay_renderer)),
     );
     let mut stack = CameraOverlayStack::default();
     stack.add_overlay(named, overlay);
@@ -133,8 +136,14 @@ fn render3d_pipeline_builds_each_camera_with_its_renderer() {
         .insert(named_renderer, labelled_pipeline("named", &log));
     register_camera_3d_frame(&mut world);
     spawn_camera(&mut world, make_camera(0));
-    spawn_camera(&mut world, make_camera(1).with_renderer(Some(named_renderer)));
-    spawn_camera(&mut world, make_camera(2).with_renderer(Some(unbaked_renderer)));
+    spawn_camera(
+        &mut world,
+        make_camera(1).with_renderer(acacia_core::AssetRef::new(named_renderer)),
+    );
+    spawn_camera(
+        &mut world,
+        make_camera(2).with_renderer(acacia_core::AssetRef::new(unbaked_renderer)),
+    );
 
     acacia_render::render_pipeline_system(&mut world);
 

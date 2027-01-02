@@ -10,6 +10,7 @@ use crate::settings::AcaciaRenderPipelineAsset;
 use crate::target_settings::RenderTargetSettings;
 
 /// How many samples multisample anti-aliasing takes of each pixel.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum MsaaSampleCount {

@@ -131,7 +131,7 @@ impl RapierBackend3D {
                 let entity = self.core.collider_to_entity.get(&handle)?;
                 Some(acacia_physics3d::engine::physics_hit_3d(
                     *entity,
-                    origin + dir_normalized * hit.time_of_impact,
+                    vec3_from_rapier(hit.witness1),
                     vec3_from_rapier(hit.normal1),
                     hit.time_of_impact,
                 ))

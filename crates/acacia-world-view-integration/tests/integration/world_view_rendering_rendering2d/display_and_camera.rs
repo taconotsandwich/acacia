@@ -51,7 +51,10 @@ fn runtime_camera_status_reports_active_camera2d_transform_and_output() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        acacia_render2d::Camera2D::default().with_zoom(2.0).with_priority(7),
+        acacia_render2d::Camera2D::default()
+            .with_zoom(2.0)
+            .expect("valid zoom")
+            .with_priority(7),
     );
     r.app.world.add_component(
         entity,
@@ -78,7 +81,10 @@ fn editor_camera2d_preserves_world_height_across_resize() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        acacia_render2d::Camera2D::default().with_zoom(2.0).with_priority(7),
+        acacia_render2d::Camera2D::default()
+            .with_zoom(2.0)
+            .expect("valid zoom")
+            .with_priority(7),
     );
     r.app.world.add_component(
         entity,
@@ -134,7 +140,10 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        acacia_render2d::Camera2D::default().with_zoom(2.0).with_priority(7),
+        acacia_render2d::Camera2D::default()
+            .with_zoom(2.0)
+            .expect("valid zoom")
+            .with_priority(7),
     );
     r.app.world.add_component(entity, WorldTransform2D::identity());
 

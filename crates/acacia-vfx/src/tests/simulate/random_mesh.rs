@@ -20,7 +20,7 @@ fn sub_millisecond_steps_draw_distinct_spawn_randomness() {
     let dt = 0.0001_f32; // 100 us, < 1 ms
     let effect = sphere_effect(0.0);
 
-    let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut emitter = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     emitter.set_seed(12345);
     emitter.set_max_particles(1000);
 
@@ -53,7 +53,7 @@ fn fixed_seed_and_step_sequence_replays_identically() {
     let dts = [0.0001_f32, 0.0001, 0.0002, 0.016, 0.0001, 0.005];
 
     let run = || {
-        let mut e = TestCpuSystem::new(Handle::new(AssetId::new()));
+        let mut e = TestCpuSystem::new(AssetRef::new(AssetId::new()));
         e.set_seed(99);
         e.set_max_particles(1000);
         for &dt in &dts {

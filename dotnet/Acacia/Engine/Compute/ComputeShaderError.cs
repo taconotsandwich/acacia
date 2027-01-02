@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Compute;
 
 /// <summary>Why a <see cref="ComputeShader"/> call failed.</summary>
-public enum ComputeShaderError
+public enum ComputeShaderError : byte
 {
     /// <summary>The world lacks something compute shaders need, as it does without a GPU.</summary>
     MissingResource = 0,

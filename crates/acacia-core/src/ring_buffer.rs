@@ -6,6 +6,7 @@ use core::num::NonZeroUsize;
 use core::ops::{Index, IndexMut};
 
 /// What [`RingBuffer::push`] does when the buffer is full.
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum OverflowPolicy {

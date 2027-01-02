@@ -83,33 +83,6 @@ impl<K: PartialEq> PassGlobals<K> {
     }
 }
 
-/// Per-pass shader keyword overrides active during a raster pass.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PassKeywords {
-    pub entries: Vec<(String, bool)>,
-}
-
-impl PassKeywords {
-    pub fn set(&mut self, name: &str, enabled: bool) {
-        if let Some((_, existing)) = self.entries.iter_mut().find(|(k, _)| k == name) {
-            *existing = enabled;
-        } else {
-            self.entries.push((name.to_owned(), enabled));
-        }
-    }
-
-    pub fn is_enabled(&self, name: &str) -> Option<bool> {
-        self.entries
-            .iter()
-            .find(|(k, _)| k == name)
-            .map(|(_, enabled)| *enabled)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-}
-
 /// Execution payload for a fullscreen material blit.
 pub struct RenderGraphBlitInvocation<'a> {
     pub source: VirtualResourceId,
@@ -119,7 +92,6 @@ pub struct RenderGraphBlitInvocation<'a> {
     pub material: AssetRef<Material>,
     pub pass_index: u32,
     pub globals: &'a PassGlobals,
-    pub keywords: &'a PassKeywords,
 }
 
 /// Execution payload for drawing a [`RendererListDesc`].
@@ -128,7 +100,6 @@ pub struct RenderGraphRendererListInvocation<'a> {
     pub color_targets: &'a [VirtualResourceId],
     pub depth_target: Option<VirtualResourceId>,
     pub globals: &'a PassGlobals,
-    pub keywords: &'a PassKeywords,
 }
 
 /// Execution payload for drawing a single mesh via [`DrawMeshDesc`].
@@ -137,7 +108,6 @@ pub struct RenderGraphDrawMeshInvocation<'a> {
     pub color_targets: &'a [VirtualResourceId],
     pub depth_target: Option<VirtualResourceId>,
     pub globals: &'a PassGlobals,
-    pub keywords: &'a PassKeywords,
 }
 
 /// Execution payload for dispatching a compute shader via [`ComputeDispatchDesc`].

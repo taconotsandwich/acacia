@@ -169,7 +169,7 @@ use acacia_core::engine::EntityBits;
                 assert_eq!(camera.zone_anchor(), Some(acacia_core::Entity::new(9, 2)));
                 assert_eq!(
                     camera.renderer(),
-                    Some(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(
+                    acacia_core::AssetRef::new(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(
                         [0x33; 16]
                     )))
                 );
@@ -253,6 +253,25 @@ use acacia_core::engine::EntityBits;
             assert_eq!(
                 acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_rendering_ffi::acacia_rendering_last_error(),
+                acacia_render3d::Camera3DError::AspectOutOfRange as u8
+            );
+            assert_eq!(acacia_camera3d_set(entity, Some(&FfiCamera3D::default())), StatusCode::Ok);
+            assert_eq!(acacia_rendering_ffi::acacia_rendering_last_error(), u8::MAX);
+
+            let cam = FfiCamera3D {
+                viewport_x: 0.5,
+                ..FfiCamera3D::default()
+            };
+            assert_eq!(
+                acacia_camera3d_set(entity, Some(&cam)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_rendering_ffi::acacia_rendering_last_error(),
+                acacia_render3d::Camera3DError::ViewportOutOfRange as u8
             );
 
             let default_camera = FfiCamera3D::default();

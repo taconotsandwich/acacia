@@ -9,6 +9,7 @@ use crate::buffer::ParticleVec;
 
 /// What `CpuParticleSystem3D::stop_with` does with the particles
 /// that are alive when the emitter stops.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ParticleStopBehavior {
@@ -22,6 +23,7 @@ pub enum ParticleStopBehavior {
 }
 
 /// Where an emitter's random sequence comes from.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ParticleSeedMode {
@@ -39,6 +41,7 @@ pub enum ParticleSeedMode {
 /// [`Stopped`](crate::ParticleSystemState::Stopped) on its own because its emission ended
 /// (or it was stopped with [`ParticleStopBehavior::StopEmitting`]) and its last
 /// particle died.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ParticleFinishedAction {

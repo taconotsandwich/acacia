@@ -11,24 +11,30 @@ fn active_camera_viewport_uses_highest_priority_camera() {
     let low = world.spawn();
     world.add_component(
         low,
-        make_camera().with_priority(1).with_viewport(CameraViewport {
-            x: 0.0,
-            y: 0.0,
-            width: 0.5,
-            height: 1.0,
-        }),
+        make_camera()
+            .with_priority(1)
+            .with_viewport(CameraViewport {
+                x: 0.0,
+                y: 0.0,
+                width: 0.5,
+                height: 1.0,
+            })
+            .expect("valid viewport"),
     );
     world.add_component(low, WorldTransform3D::identity());
 
     let high = world.spawn();
     world.add_component(
         high,
-        make_camera().with_priority(10).with_viewport(CameraViewport {
-            x: 0.5,
-            y: 0.0,
-            width: 0.5,
-            height: 1.0,
-        }),
+        make_camera()
+            .with_priority(10)
+            .with_viewport(CameraViewport {
+                x: 0.5,
+                y: 0.0,
+                width: 0.5,
+                height: 1.0,
+            })
+            .expect("valid viewport"),
     );
     world.add_component(high, WorldTransform3D::identity());
 

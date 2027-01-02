@@ -67,3 +67,8 @@ fn decal_channels_contains_empty() {
     assert!(DecalChannels::ALBEDO.contains(DecalChannels::NONE));
     assert!(DecalChannels::ALL.contains(DecalChannels::NONE));
 }
+
+#[test]
+fn a_new_decal_names_no_material() {
+    assert!(Decal::default().material().is_nil());
+}

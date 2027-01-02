@@ -24,7 +24,7 @@ public class ColorVisionTests
     public void ChoicesTheFilterRefusesAreRejectedBeforeTheNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => ColorVision.Deficiency = (ColorVisionDeficiency)3);
-        Assert.Throws<ArgumentOutOfRangeException>(() => ColorVision.Mode = (ColorVisionMode)(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ColorVision.Mode = (ColorVisionMode)255);
         foreach (
             float strength in new[] { 1.5f, -0.5f, -1f, float.NaN, float.PositiveInfinity, float.NegativeInfinity }
         )

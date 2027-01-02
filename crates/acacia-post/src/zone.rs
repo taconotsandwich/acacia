@@ -113,6 +113,34 @@ impl BloomOverride {
             ..config
         }
     }
+
+    /// This override with `enabled` set.
+    #[must_use]
+    pub fn with_enabled(mut self, enabled: SettingOverride<bool>) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// This override with `threshold` set.
+    #[must_use]
+    pub fn with_threshold(mut self, threshold: SettingOverride<f32>) -> Self {
+        self.threshold = threshold;
+        self
+    }
+
+    /// This override with `intensity` set.
+    #[must_use]
+    pub fn with_intensity(mut self, intensity: SettingOverride<f32>) -> Self {
+        self.intensity = intensity;
+        self
+    }
+
+    /// This override with `scatter` set.
+    #[must_use]
+    pub fn with_scatter(mut self, scatter: SettingOverride<f32>) -> Self {
+        self.scatter = scatter;
+        self
+    }
 }
 
 impl Default for BloomOverride {
@@ -198,6 +226,48 @@ impl ColorGradingOverride {
             tint: self.tint.value,
         }
     }
+
+    /// This override with `enabled` set.
+    #[must_use]
+    pub fn with_enabled(mut self, enabled: SettingOverride<bool>) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// This override with `post_exposure` set.
+    #[must_use]
+    pub fn with_post_exposure(mut self, post_exposure: SettingOverride<f32>) -> Self {
+        self.post_exposure = post_exposure;
+        self
+    }
+
+    /// This override with `contrast` set.
+    #[must_use]
+    pub fn with_contrast(mut self, contrast: SettingOverride<f32>) -> Self {
+        self.contrast = contrast;
+        self
+    }
+
+    /// This override with `saturation` set.
+    #[must_use]
+    pub fn with_saturation(mut self, saturation: SettingOverride<f32>) -> Self {
+        self.saturation = saturation;
+        self
+    }
+
+    /// This override with `temperature` set.
+    #[must_use]
+    pub fn with_temperature(mut self, temperature: SettingOverride<f32>) -> Self {
+        self.temperature = temperature;
+        self
+    }
+
+    /// This override with `tint` set.
+    #[must_use]
+    pub fn with_tint(mut self, tint: SettingOverride<f32>) -> Self {
+        self.tint = tint;
+        self
+    }
 }
 
 impl Default for ColorGradingOverride {
@@ -236,6 +306,13 @@ impl TonemapOverride {
     pub(crate) fn applied_to(&self, mut config: TonemapConfig) -> TonemapConfig {
         config.contrast = self.contrast.value;
         config
+    }
+
+    /// This override with `contrast` set.
+    #[must_use]
+    pub fn with_contrast(mut self, contrast: SettingOverride<f32>) -> Self {
+        self.contrast = contrast;
+        self
     }
 }
 

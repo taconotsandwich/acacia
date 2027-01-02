@@ -109,7 +109,7 @@ impl AcaciaRenderFeature for RecordingRustFeature {
 
 #[test]
 fn render_pass_event_round_trips_by_name() {
-    for event in RenderPassEvent::ALL {
+    for event in RenderPassEvent::ALL.iter().copied() {
         let name = event.name();
         assert_eq!(RenderPassEvent::from_name(name), Some(event));
         assert_eq!(event.to_string(), name);

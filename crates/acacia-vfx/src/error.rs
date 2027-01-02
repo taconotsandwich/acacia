@@ -3,6 +3,7 @@
 use std::fmt;
 
 /// A particle system refused a value and keeps the state it had.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ParticleSystemError {

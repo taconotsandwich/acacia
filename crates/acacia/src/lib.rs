@@ -179,7 +179,7 @@ pub use acacia_particles3d::script as particles3d;
 pub mod physics {
     pub use acacia_app::script::CollisionSettings;
     pub use acacia_core::script::{BodyType, CombineMode, PhysicsEventPhase};
-    pub use acacia_ecs::script::{CollisionFilter, PhysicsLayerMask};
+    pub use acacia_ecs::script::{CollisionFilter, PhysicsLayerMask, PhysicsLayerNames};
     pub use acacia_physics_core::script::{
         CharacterControllerError, ColliderError, JointError, JointMotor, PhysicsError, RigidbodyError,
     };
@@ -210,15 +210,16 @@ pub mod rendering {
     pub use acacia_gpu::script::{ReadbackError, RuntimeRenderTextureError, RuntimeTextureError, TextureFormat};
     pub use acacia_image::script::Texture;
     pub use acacia_render::script::{
-        AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
-        CameraClearMode, CameraRef, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ColorVision,
-        ColorVisionDeficiency, ColorVisionError, ColorVisionMode, ComputeDispatchDesc, ComputePassBuilder,
-        CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferHandle, GraphTextureDesc,
-        GraphTextureHandle, GraphTextureSize, Graphics, GraphicsDeviceLimits, GraphicsError, MaterialInstance,
-        MaterialPassTag, MsaaSampleCount, PrimitiveTopology, RasterPassBuilder, RenderGraph, RenderGraphContext,
-        RenderGraphError, RenderPassEvent, RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents,
-        RenderSortCriteria, RenderStateBlock, RenderTexture, RendererListDesc, RenderingPaths, ScreenSize,
-        SortLayerSettings, TargetTextureError, TextRenderer, TextRendererError,
+        AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, AcaciaRenderer2D,
+        AcaciaRenderer3D, BlitDesc, BlurDesc, CameraClearMode, CameraRef, CameraRenderOverrides, CameraSourceKind,
+        CameraViewport, ClearDesc, ColorVision, ColorVisionDeficiency, ColorVisionError, ColorVisionMode,
+        ComputeDispatchDesc, ComputePassBuilder, CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc,
+        GraphBufferHandle, GraphTextureDesc, GraphTextureHandle, GraphTextureSize, Graphics, GraphicsDeviceLimits,
+        GraphicsError, MaterialInstance, MaterialPassTag, MsaaSampleCount, PrimitiveTopology, RasterPassBuilder,
+        RenderGraph, RenderGraphContext, RenderGraphError, RenderPassEvent, RenderPipelineEvent,
+        RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria, RenderStateBlock, RenderTexture,
+        RendererListDesc, RenderingPaths, ScreenSize, SortLayerSettings, TargetTextureError, TextRenderer,
+        TextRendererError,
     };
     pub use acacia_rendering_script::script::{
         CameraRefScriptExt, GraphicsScriptExt, RenderGraphScriptExt, RenderTextureDescriptor, RuntimeRenderTexture,
@@ -232,11 +233,11 @@ pub mod rendering {
 #[cfg(feature = "acacia-rendering2d")]
 pub mod rendering2d {
     pub use acacia_render2d::script::{
-        Camera2D, ParallaxLayer, ParallaxLayerError, PivotMode, PixelFramingMode, PixelScalingMode, PixelSnapMode,
-        PixelUpscaleFilter, PixelsPerUnit, SortingGroup, Sprite, SpriteDrawMode, SpriteMask, SpriteMaskError,
-        SpriteMaskInteraction, SpriteRenderer, SpriteRendererError, TextureAtlas,
+        Camera2D, Camera2DError, ParallaxLayer, ParallaxLayerError, PivotMode, PixelFramingMode, PixelScalingMode,
+        PixelSnapMode, PixelUpscaleFilter, PixelsPerUnit, SortingGroup, Sprite, SpriteDrawMode, SpriteMask,
+        SpriteMaskError, SpriteMaskInteraction, SpriteRenderer, SpriteRendererError, TextureAtlas,
     };
-    pub use acacia_rendering2d_script::script::{Camera2DError, Camera2DScriptExt};
+    pub use acacia_rendering2d_script::script::Camera2DScriptExt;
 }
 
 /// `Acacia.Engine.Rendering3D`: 3D cameras, materials, meshes, lines and

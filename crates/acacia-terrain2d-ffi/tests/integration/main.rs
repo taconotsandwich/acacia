@@ -41,10 +41,7 @@ fn square(size: f32) -> Shape {
         Vec2::new(0.0, size),
     ]
     .into_iter()
-    .map(|position| SplinePoint2D {
-        position: position.to_script(),
-        ..SplinePoint2D::default()
-    })
+    .map(|position| SplinePoint2D::new(position.to_script()))
     .collect();
     let styles = (0..4)
         .map(|variant| ShapePointStyle::default().with_sprite_variant(variant))

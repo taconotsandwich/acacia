@@ -12,7 +12,6 @@ acacia-render = { path = "../acacia-render", default-features = false }
 acacia-render2d = { path = "../acacia-render2d" }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"] }
 glam.workspace = true
-thiserror.workspace = true
 
 [dev-dependencies]
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }

@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>What <see cref="ColorVision"/> does to the frame.</summary>
-public enum ColorVisionMode
+public enum ColorVisionMode : byte
 {
     /// <summary>The frame is drawn as it is.</summary>
     Off = 0,

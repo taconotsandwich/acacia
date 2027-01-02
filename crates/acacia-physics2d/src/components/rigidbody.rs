@@ -18,6 +18,7 @@ pub struct WorldId2D(pub u32);
 /// previous frame's `WorldTransform2D` into `PrevWorldTransform2D` so the
 /// renderer can lerp between ticks. Two variants intentionally — Unity's
 /// `Extrapolate` is omitted because it overshoots collisions.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]

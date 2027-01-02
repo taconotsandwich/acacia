@@ -49,7 +49,7 @@ public sealed class SkinInfluences
     public int VertexCount => _counts.Length;
 
     /// <summary>The most influences any one vertex has, or 0 without vertices.</summary>
-    public byte MaxPerVertex { get; }
+    public int MaxPerVertex { get; }
 
     internal ReadOnlySpan<byte> Counts => _counts;
 

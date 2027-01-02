@@ -194,7 +194,8 @@ impl AcaciaRenderFeature for Diagnostic {
                         })
                         .unwrap();
                     let pass = context.pass();
-                    pass.set_viewport(0.0, 0.0, WIDTH as f32, HEIGHT as f32, 0.0, 1.0);
+                    pass.set_viewport(0.0, 0.0, WIDTH as f32, HEIGHT as f32, 0.0, 1.0)
+                        .expect("valid viewport");
                     pass.set_scissor_rect(0, 0, WIDTH, HEIGHT);
                     pass.set_pipeline(&coverage.pipeline);
                     pass.set_bind_group(0, &group, &[]);

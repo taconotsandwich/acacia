@@ -32,7 +32,7 @@ fn the_scene_view_draws_the_scenes_cubemap_sky() {
     let without_sky = render_settled(&mut r);
     assert_eq!(sky_pixels(&without_sky), 0, "the editor clear is not sky-colored");
 
-    let green = face(&r, SKY_FACE);
+    let green = acacia_core::AssetRef::new(face(&r, SKY_FACE));
     // A texel of one leaves the default exposure at one.
     let exposure = ExposureSettings::default();
     let sky = SkyCubemap::default()

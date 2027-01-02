@@ -1,6 +1,7 @@
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::PhysicsLayerMask;
 
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum QueryTriggerMode3D {
@@ -57,6 +58,8 @@ impl PhysicsQueryFilter3D {
 #[non_exhaustive]
 pub struct PhysicsHit3D {
     pub entity: Entity,
+    /// The point on the hit collider: where the shapes touch for a shape cast,
+    /// where the ray enters for a raycast.
     pub point: Vector3,
     pub normal: Vector3,
     pub distance: f32,

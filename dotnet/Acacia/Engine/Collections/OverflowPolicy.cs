@@ -3,7 +3,7 @@ namespace Acacia.Engine.Collections;
 /// <summary>
 /// Policy for how <see cref="RingBuffer{T}"/> reacts when <c>Push</c> is called on a full buffer.
 /// </summary>
-public enum OverflowPolicy
+public enum OverflowPolicy : byte
 {
     /// <summary>Throw <see cref="System.InvalidOperationException"/> when pushing to a full buffer.</summary>
     Error,

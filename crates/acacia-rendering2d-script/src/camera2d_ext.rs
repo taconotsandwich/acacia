@@ -6,23 +6,9 @@ use acacia_core::{Entity, Vector2};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_render::ScreenSize;
 use acacia_render2d::engine::PixelPerfectDefaults;
-use acacia_render2d::{Camera2D, PixelsPerUnit, Render2DSettings};
+use acacia_render2d::{Camera2D, Camera2DError, PixelsPerUnit, Render2DSettings};
 use acacia_script_host::ctx::ScriptCtx;
 use glam::Vec2;
-
-/// Failure returned by [`Camera2DScriptExt`] operations.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum Camera2DError {
-    #[error("entity is not alive")]
-    EntityDead,
-    #[error("entity has no Camera2D component")]
-    MissingCamera,
-    #[error("camera coordinate or world size input must be finite")]
-    NonFiniteInput,
-    #[error("Camera2D fitting requires positive finite world extents, pixel density and screen size")]
-    InvalidViewportFit,
-}
 
 /// Script-facing viewport fitting and coordinate-conversion methods on
 /// [`Camera2D`], matching C# `Camera2D.FitViewport`, `WorldToScreenPoint`,
@@ -93,8 +79,7 @@ impl Camera2DScriptExt for Camera2D {
         let camera = ctx.get_on_mut::<Camera2D>(entity).ok_or(Camera2DError::MissingCamera)?;
         let zoom = acacia_render2d::engine::camera_2d_fit_zoom(camera, world_size.to_glam(), &screen, &settings)
             .ok_or(Camera2DError::InvalidViewportFit)?;
-        camera.set_zoom(zoom);
-        Ok(())
+        camera.set_zoom(zoom)
     }
 
     fn world_to_screen_point(

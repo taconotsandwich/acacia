@@ -22,3 +22,4 @@ pub use crate::WorldTransform2D;
 #[cfg(feature = "dimension-3d")]
 pub use crate::WorldTransform3D;
 pub use crate::component::Component;
+pub use crate::layers::PhysicsLayerNames;

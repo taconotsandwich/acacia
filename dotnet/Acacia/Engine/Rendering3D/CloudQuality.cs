@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering3D;
 
-public enum CloudQuality
+public enum CloudQuality : byte
 {
     Reference,
     Low,

@@ -2,7 +2,6 @@ use crate::test_support::events::TestEvents;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToGlam;
 use acacia_core::{AssetRef, Quaternion, Vector3};
-use acacia_loader::Handle;
 
 use crate::engine::component_kit::{EmitterCore, ParticleSystemComponent};
 use crate::{

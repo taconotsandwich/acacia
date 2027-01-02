@@ -184,7 +184,6 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
 
         if is_default_opaque_list(invocation.desc)
             && invocation.globals.is_empty()
-            && invocation.keywords.is_empty()
             && matches_default_hdr_target(world, target)
             && let Some(prepared) = prepared
         {

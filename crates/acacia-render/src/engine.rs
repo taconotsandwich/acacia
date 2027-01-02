@@ -56,10 +56,10 @@ pub use crate::pipeline_events::{
     install_render_pipeline_event_host, render_pipeline_event_kind_from_u8,
 };
 pub use crate::render_graph::{
-    PassGlobals, PassKeywords, RenderGraphBlitInvocation, RenderGraphCompositeBlitBackend,
-    RenderGraphCompositeBlitHook, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,
-    RenderGraphContextDesc, RenderGraphDrawMeshInvocation, RenderGraphMaterialExecutor,
-    RenderGraphMaterialExecutorBackend, RenderGraphRendererListInvocation,
+    PassGlobals, RenderGraphBlitInvocation, RenderGraphCompositeBlitBackend, RenderGraphCompositeBlitHook,
+    RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation, RenderGraphContextDesc,
+    RenderGraphDrawMeshInvocation, RenderGraphMaterialExecutor, RenderGraphMaterialExecutorBackend,
+    RenderGraphRendererListInvocation,
 };
 pub use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use crate::screen_capture::drain_dropped_readbacks_system;
@@ -566,4 +566,10 @@ pub fn apply_text_renderer_fields(renderer: &mut TextRenderer, fields: Validated
     renderer.pixels_per_unit = fields.pixels_per_unit;
     renderer.max_width = fields.max_width;
     renderer.raster_mode = fields.raster_mode;
+}
+
+/// Whether a camera can draw into `viewport`: a finite, non-empty rectangle
+/// inside the render target.
+pub fn camera_viewport_is_inside_target(viewport: crate::camera::CameraViewport) -> bool {
+    viewport.is_inside_target()
 }

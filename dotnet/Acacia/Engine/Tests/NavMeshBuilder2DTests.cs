@@ -56,10 +56,16 @@ public class NavMeshBuilder2DTests
             Assert.False(NavigationWorld2D.SamplePosition(new(9f, 3f), 0f, out _));
             Assert.False(NavigationWorld2D.SamplePosition(new(9f, 9f), 0f, out _));
             Assert.False(NavigationWorld2D.IsReachable(new(1f, 6f), new(11f, 6f)));
-            Assert.Throws<InvalidOperationException>(() => NavigationWorld2D.BakeScene());
+            Assert.Equal(
+                BakeError2D.NoWalkableArea,
+                Assert.Throws<BakeException2D>(() => NavigationWorld2D.BakeScene()).Error
+            );
             Assert.True(NavigationWorld2D.SamplePosition(new(1f, 1f), 0f, out _));
             builder.Clear();
-            Assert.Throws<InvalidOperationException>(() => builder.Bake(default, NavMeshBakeSettings2D.Default));
+            Assert.Equal(
+                BakeError2D.NoWalkableArea,
+                Assert.Throws<BakeException2D>(() => builder.Bake(default, NavMeshBakeSettings2D.Default)).Error
+            );
             builder.AddOutline(Room);
             builder.Bake(default, NavMeshBakeSettings2D.Default);
             Assert.True(NavigationWorld2D.IsReachable(new(1f, 6f), new(11f, 6f)));

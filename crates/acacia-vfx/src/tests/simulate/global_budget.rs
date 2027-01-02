@@ -73,7 +73,7 @@ fn repeated_gpu_frames_cannot_spend_unreported_admissions() {
         register_budget_components(&mut world);
         world.insert_resource(VfxBudget::with_global_budget(100));
         let entity = world.spawn();
-        world.add_component(entity, TestGpuSystem::from_ref(AssetRef::new(id)));
+        world.add_component(entity, TestGpuSystem::new(AssetRef::new(id)));
         world.add_component(entity, fixture_transform(Vector3::ZERO));
         let mut actual = 0;
         for frame in 1..=12 {

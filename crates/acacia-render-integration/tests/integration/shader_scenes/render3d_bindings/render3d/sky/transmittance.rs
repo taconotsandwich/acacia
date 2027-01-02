@@ -71,7 +71,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                         renderer.render_pixels(&scene, false, |app| {
                             app.world
                                 .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(mut camera,)| {
-                                    camera.set_zone_layers(layers);
+                                    camera.set_zone_layers(acacia_zone::ZoneLayerMask::new(layers));
                                     camera.set_clear_mode(CameraClearMode::Sky);
                                 });
                             if zoned {

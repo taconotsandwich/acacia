@@ -32,11 +32,12 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
             entity,
             Camera3D::default()
                 .with_priority(priority)
-                .with_zone_layers(layers)
+                .with_zone_layers(acacia_zone::ZoneLayerMask::new(layers))
                 .with_viewport(CameraViewport {
                     width: 0.5,
                     ..CameraViewport::FULL
-                }),
+                })
+                .expect("valid viewport"),
         );
         world.add_component(
             entity,

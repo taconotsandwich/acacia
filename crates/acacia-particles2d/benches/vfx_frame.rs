@@ -209,7 +209,7 @@ fn emitters(app: &mut App, count: usize, finished: ParticleFinishedAction) -> Ve
         .map(|index| {
             let (column, row) = ((index % ROW) as f32, (index / ROW) as f32);
             let entity = place(app, Vector2::new(column * 0.4 - 8.0, row * 0.3 - 4.0));
-            let system = CpuParticleSystem2D::from_ref(AssetRef::new(EFFECT))
+            let system = CpuParticleSystem2D::new(AssetRef::new(EFFECT))
                 .with_seed(index as u64 + 1)
                 .with_finished_action(finished);
             app.world.insert(entity, system);

@@ -194,7 +194,6 @@ fn depth_and_color_type_safety_and_clear_values() {
             pass.set_global_float("exposure", 1.5)?;
             pass.set_global_vector("tint", Vector4::ONE)?;
             pass.set_global_matrix("mvp", Matrix4x4::IDENTITY)?;
-            pass.set_keyword("USE_FOG", true)?;
             Ok(())
         })
         .unwrap();

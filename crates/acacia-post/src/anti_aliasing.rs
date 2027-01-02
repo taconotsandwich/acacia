@@ -23,6 +23,7 @@ use crate::setting_input::finite_setting;
 use crate::uniforms::AntiAliasingParamsGpu;
 
 /// Anti-aliasing operating mode.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AntiAliasingMode {

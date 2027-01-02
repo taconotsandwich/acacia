@@ -8,8 +8,8 @@ internal sealed record LightmapUVImportSettings
     public bool GenerateLightmapUVs { get; init; }
 
     [JsonPropertyName("lightmap_uv_padding")]
-    public uint PaddingTexels { get; init; } = 4;
+    public int PaddingTexels { get; init; } = 4;
 
     [JsonPropertyName("lightmap_uv_resolution")]
-    public uint Resolution { get; init; } = 1024;
+    public int Resolution { get; init; } = 1024;
 }

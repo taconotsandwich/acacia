@@ -22,7 +22,7 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
                 let mut camera = Camera2D::default();
                 let mut viewport = camera.viewport();
                 viewport.height = 0.5;
-                camera.set_viewport(viewport);
+                camera.set_viewport(viewport).expect("valid viewport");
                 world.add_component(entity, camera);
             } else {
                 let projection = if kind == 0 {

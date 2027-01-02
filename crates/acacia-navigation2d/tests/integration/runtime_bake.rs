@@ -129,7 +129,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
         NavMeshSource2D {
             outlines: vec![SourceOutline {
                 points: rectangle(Vec2::ZERO, Vec2::splat(10.0)),
-                area: 2,
+                area: NavAreaId::new(2).unwrap(),
             }],
             obstructions: Vec::new(),
         },
@@ -144,7 +144,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     assert_eq!(generation(&app), 2);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
     assert!(contains(&app, Vec2::splat(25.0), 0));
-    app.world.get_component_mut::<NavMeshSource2D>(source).unwrap().outlines[0].area = 4;
+    app.world.get_component_mut::<NavMeshSource2D>(source).unwrap().outlines[0].area = NavAreaId::new(4).unwrap();
     app.world.resource_mut::<NavigationSettings2D>().bake = bake_settings(3);
     app.world.resource_mut::<NavigationSettings>().agent_types.pop();
     tick(&mut app);
@@ -328,7 +328,7 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
         NavMeshSource2D {
             outlines: vec![SourceOutline {
                 points: rectangle(Vec2::ZERO, Vec2::splat(10.0)),
-                area: 3,
+                area: NavAreaId::new(3).unwrap(),
             }],
             obstructions: Vec::new(),
         },

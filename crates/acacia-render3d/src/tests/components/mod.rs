@@ -95,3 +95,8 @@ fn a_billboard_refuses_a_size_that_is_not_finite_or_negative() {
         0
     );
 }
+
+#[test]
+fn a_new_mesh_renderer_names_no_material() {
+    assert!(MeshRenderer::default().material().is_nil());
+}

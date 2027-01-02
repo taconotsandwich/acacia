@@ -170,17 +170,17 @@ fn collect_cpu_dimension_handles_zero_particles_trails_and_sub_emitters() {
 
     let inputs = crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
 
-    let zero_emitter = TestCpuSystem::from_ref(AssetRef::new(billboard_id));
+    let zero_emitter = TestCpuSystem::new(AssetRef::new(billboard_id));
     let zero_entity = world.spawn();
     world.add_component(zero_entity, zero_emitter);
 
-    let mut trail_emitter = TestCpuSystem::from_ref(AssetRef::new(trail_main_id));
+    let mut trail_emitter = TestCpuSystem::new(AssetRef::new(trail_main_id));
     trail_emitter.emit(1);
     trail_emitter.simulate_compiled(&trail_compiled, 0.1, inputs);
     let trail_entity = world.spawn();
     world.add_component(trail_entity, trail_emitter);
 
-    let mut parent_emitter = TestCpuSystem::from_ref(AssetRef::new(parent_id));
+    let mut parent_emitter = TestCpuSystem::new(AssetRef::new(parent_id));
     parent_emitter.emit(1);
     parent_emitter.simulate_compiled(
         &parent_compiled,
@@ -309,7 +309,7 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     world.insert_resource(assets);
 
     let inputs = || crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
-    let mut visible = TestCpuSystem::from_ref(AssetRef::new(effect_id));
+    let mut visible = TestCpuSystem::new(AssetRef::new(effect_id));
     visible
         .parameters_mut()
         .set_float(&ParticleParameter::new("scale"), 4.5)
@@ -318,7 +318,7 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     visible.simulate_compiled(&effect_compiled, 0.1, inputs());
     visible.core_mut().transform = None;
 
-    let mut off_layer = TestCpuSystem::from_ref(AssetRef::new(effect_id));
+    let mut off_layer = TestCpuSystem::new(AssetRef::new(effect_id));
     off_layer.emit(1);
     off_layer.simulate_compiled(&effect_compiled, 0.1, inputs());
 

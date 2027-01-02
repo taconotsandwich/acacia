@@ -5,6 +5,8 @@ use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
+use crate::rendering_error::refuse_camera;
+
 /// FFI-safe camera component with flat fields (no nested enum).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -142,11 +144,7 @@ fn render_type_to_ffi(render_type: acacia_render::CameraRenderType) -> FfiCamera
 }
 
 fn exposure_mode_to_ffi(mode: ExposureMode) -> FfiExposureMode {
-    match mode {
-        ExposureMode::Fixed => FfiExposureMode::FIXED,
-        ExposureMode::Automatic => FfiExposureMode::AUTOMATIC,
-        ExposureMode::Physical => FfiExposureMode::PHYSICAL,
-    }
+    FfiExposureMode(mode as u8)
 }
 
 fn exposure_mode_from_ffi(ffi: &FfiCamera3D) -> Result<Option<ExposureMode>, StatusCode> {
@@ -164,11 +162,7 @@ fn exposure_mode_from_ffi(ffi: &FfiCamera3D) -> Result<Option<ExposureMode>, Sta
 }
 
 fn exposure_metering_to_ffi(metering: ExposureMetering) -> FfiExposureMetering {
-    match metering {
-        ExposureMetering::Average => FfiExposureMetering::AVERAGE,
-        ExposureMetering::CenterWeighted => FfiExposureMetering::CENTER_WEIGHTED,
-        ExposureMetering::Spot => FfiExposureMetering::SPOT,
-    }
+    FfiExposureMetering(metering as u8)
 }
 
 fn exposure_metering_from_ffi(metering: FfiExposureMetering) -> Result<ExposureMetering, StatusCode> {
@@ -180,7 +174,7 @@ fn exposure_metering_from_ffi(metering: FfiExposureMetering) -> Result<ExposureM
     }
 }
 
-use acacia_scripting_core::ffi::validation::{require_positive, require_unit};
+use acacia_scripting_core::ffi::validation::require_unit;
 
 fn invalid_camera<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
@@ -196,12 +190,7 @@ fn render_type_from_ffi(render_type: FfiCameraRenderType) -> Result<acacia_rende
 }
 
 fn clear_mode_to_ffi(mode: acacia_render::CameraClearMode) -> FfiCameraClearMode {
-    match mode {
-        acacia_render::CameraClearMode::Sky => FfiCameraClearMode::SKY,
-        acacia_render::CameraClearMode::SolidColor => FfiCameraClearMode::SOLID_COLOR,
-        acacia_render::CameraClearMode::DepthOnly => FfiCameraClearMode::DEPTH_ONLY,
-        acacia_render::CameraClearMode::DontClear => FfiCameraClearMode::DONT_CLEAR,
-    }
+    FfiCameraClearMode(mode as u8)
 }
 
 fn clear_mode_from_ffi(mode: FfiCameraClearMode) -> Result<acacia_render::CameraClearMode, StatusCode> {
@@ -273,7 +262,7 @@ impl From<&acacia_render3d::Camera3D> for FfiCamera3D {
             ),
             culling_mask: cam.culling_mask().value(),
             lens_blade_count: lens.blade_count,
-            zone_layers: cam.zone_layers(),
+            zone_layers: cam.zone_layers().value(),
             projection_type: projection_type_to_ffi(cam.projection_type()),
             clear_mode: clear_mode_to_ffi(cam.clear_mode()),
             render_type: render_type_to_ffi(cam.render_type()),
@@ -281,16 +270,9 @@ impl From<&acacia_render3d::Camera3D> for FfiCamera3D {
             environment_effects: cam.environment_effects().bits(),
             has_exposure_mode: u8::from(exposure.mode.is_some()),
             exposure_metering: exposure_metering_to_ffi(exposure.metering),
-            renderer_id: *cam.renderer().unwrap_or(acacia_core::AssetId::NIL).value().as_bytes(),
+            renderer_id: *cam.renderer().id().value().as_bytes(),
         }
     }
-}
-
-/// The status of a camera write the engine refuses, its reason in the last
-/// error.
-fn refused(error: impl core::fmt::Display) -> StatusCode {
-    set_last_error(&error.to_string());
-    StatusCode::InvalidArgument
 }
 
 fn lens_from_ffi(ffi: &FfiCamera3D) -> acacia_render3d::CameraLens {
@@ -336,17 +318,6 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         require_unit(ffi.clear_color_a, "camera clear color alpha")?,
     );
 
-    let viewport_x = require_unit(ffi.viewport_x, "camera viewport x")?;
-    let viewport_y = require_unit(ffi.viewport_y, "camera viewport y")?;
-    let viewport_width = require_positive(ffi.viewport_width, "camera viewport width")?;
-    let viewport_height = require_positive(ffi.viewport_height, "camera viewport height")?;
-    if viewport_x + viewport_width > 1.0 {
-        return invalid_camera("camera viewport x plus width must be <= 1");
-    }
-    if viewport_y + viewport_height > 1.0 {
-        return invalid_camera("camera viewport y plus height must be <= 1");
-    }
-
     let target_texture = acacia_scripting_core::conversions::texture_ref_value("target_texture", ffi.target_texture)?;
 
     let renderer_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.renderer_id));
@@ -358,24 +329,29 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         .and_then(|cam| cam.with_shutter_time(ffi.shutter_time))
         .and_then(|cam| cam.with_iso(ffi.iso))
         .and_then(|cam| cam.with_exposure(exposure))
-        .map_err(refused)?
+        .and_then(|cam| {
+            cam.with_viewport(acacia_render::CameraViewport {
+                x: ffi.viewport_x,
+                y: ffi.viewport_y,
+                width: ffi.viewport_width,
+                height: ffi.viewport_height,
+            })
+        })
+        .map_err(refuse_camera)?
         .with_priority(ffi.priority)
         .with_clear_mode(clear_mode)
         .with_environment_effects(environment_effects)
         .with_render_type(render_type)
         .with_clear_color(clear_color)
-        .with_viewport(acacia_render::CameraViewport {
-            x: viewport_x,
-            y: viewport_y,
-            width: viewport_width,
-            height: viewport_height,
-        })
         .with_culling_mask(ffi.culling_mask.into())
-        .with_zone_layers(ffi.zone_layers)
+        .with_zone_layers(acacia_zone::ZoneLayerMask::new(ffi.zone_layers))
         .with_target_texture(target_texture)
-        .map_err(refused)?
+        .map_err(|error| {
+            set_last_error(&error.to_string());
+            StatusCode::InvalidArgument
+        })?
         .with_zone_anchor((ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)))
-        .with_renderer((renderer_id != acacia_core::AssetId::NIL).then_some(renderer_id));
+        .with_renderer(acacia_core::AssetRef::new(renderer_id));
     Ok(cam)
 }
 

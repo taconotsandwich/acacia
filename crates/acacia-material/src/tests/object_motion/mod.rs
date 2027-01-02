@@ -95,7 +95,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
 
     fn add_mat(world: &mut World, material: crate::UnlitMaterial) {
         let entity = world.spawn();
-        let renderer = MeshRenderer::default();
+        let renderer = MeshRenderer::default().with_material(acacia_core::AssetRef::new(acacia_core::AssetId::new()));
         world
             .resource_mut::<crate::MaterialStore>()
             .insert(renderer.material().into(), material);

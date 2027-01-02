@@ -53,6 +53,8 @@ const MAX_ADAPTATION_STEP: f32 = 1.0 / 30.0;
 const PROJECT_DEFAULT: &str = "ProjectDefault";
 
 /// Which part of the view automatic exposure meters.
+#[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ExposureMetering {
     /// Every point of the view counts the same.
@@ -66,7 +68,7 @@ pub enum ExposureMetering {
 
 impl ExposureMetering {
     /// Every metering, in the order a node file and the shader count them.
-    pub const ALL: [Self; 3] = [Self::Average, Self::CenterWeighted, Self::Spot];
+    pub const ALL: &'static [Self] = &[Self::Average, Self::CenterWeighted, Self::Spot];
 
     /// The name a node file stores the metering as.
     pub const fn name(self) -> &'static str {
@@ -80,7 +82,7 @@ impl ExposureMetering {
 
 impl DescriptorField for ExposureMetering {
     fn descriptor_field_type() -> desc::FieldType {
-        desc::enum_field_type!(Self::ALL.map(|metering| metering.name().to_string()).to_vec())
+        desc::enum_field_type!(Self::ALL.iter().map(|metering| metering.name().to_string()).collect())
     }
 
     fn descriptor_default() -> Self {
@@ -96,7 +98,8 @@ impl DescriptorField for ExposureMetering {
             return Err(field_error(component, field, "must be a string"));
         };
         Self::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|metering| metering.name() == text)
             .ok_or_else(|| field_error(component, field, format!("has invalid value '{text}'")))
     }
@@ -349,7 +352,7 @@ impl DescriptorFieldGroup for ExposureSettings {
                 format!("{_display} Mode"),
                 desc::enum_field_type!(
                     std::iter::once(PROJECT_DEFAULT)
-                        .chain(ExposureMode::ALL.map(ExposureMode::name))
+                        .chain(ExposureMode::ALL.iter().map(|mode| mode.name()))
                         .map(str::to_string)
                         .collect()
                 ),
@@ -512,13 +515,13 @@ pub fn camera_3d_exposure_for_query(
     let mode = camera_3d_exposure_mode(world, camera);
     let settings = camera.resolve_exposure(query);
     let ev100 = match mode {
-        ExposureMode::Fixed => None,
         ExposureMode::Physical => {
             camera.physical_ev100_internal(shutter_frame_interval(world.get_resource::<Time>().as_deref()))
         }
         ExposureMode::Automatic => world
             .get_resource::<AutomaticExposure>()
             .and_then(|automatic| automatic.ev100(entity)),
+        _ => None,
     }
     .unwrap_or(settings.ev100);
     CameraExposure {

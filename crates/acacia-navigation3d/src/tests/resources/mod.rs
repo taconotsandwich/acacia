@@ -214,3 +214,27 @@ fn tiled_paths_and_walkable_points_follow_the_area_costs_of_the_agent_type() {
         Some(Vector3::new(4.0, 0.0, 2.0))
     );
 }
+
+#[test]
+fn points_and_reachability_come_from_the_tiled_navmesh() {
+    let agent = NavAgentTypeId::new(3);
+    let area = NavAreaId::new(5).unwrap();
+    let mut world = square_world(agent);
+    let tiled = Arc::new(tiled_squares(agent, area.value()));
+    world.register_tiled_nav_mesh(agent, tiled.clone());
+    let (start, goal) = (Vector3::new(1.0, 0.0, 2.0), Vector3::new(6.0, 0.0, 2.0));
+
+    let hit = world
+        .sample_position(Vector3::new(6.0, 1.0, 2.0), 1.5, agent)
+        .expect("the second tile is below");
+    assert_eq!((hit.position, hit.distance, hit.area), (goal, 1.0, area));
+    assert_eq!(world.sample_position(Vector3::new(6.0, 1.0, 2.0), 0.5, agent), None);
+    assert!(world.is_reachable(start, goal, agent));
+
+    assert!(tiled.unload_tile(TileCoord::new(1, 0)));
+    let beyond = Vector3::new(7.5, 0.0, 2.0);
+    assert!(!world.is_reachable(start, beyond, agent));
+
+    world.unregister_tiled_nav_mesh(agent);
+    assert!(world.is_reachable(start, Vector3::new(3.0, 0.0, 3.0), agent));
+}

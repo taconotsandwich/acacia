@@ -28,6 +28,8 @@ impl CameraRef {
     }
 }
 
+#[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CameraClearMode {
     #[default]
@@ -37,6 +39,7 @@ pub enum CameraClearMode {
     DontClear,
 }
 
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CameraRenderType {
     #[default]
@@ -46,6 +49,8 @@ pub enum CameraRenderType {
 
 /// Where a 3D camera's exposure value comes from. A camera that names none
 /// takes the project's default, which is Fixed unless the project sets one.
+#[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ExposureMode {
     /// The authored EV100.
@@ -60,7 +65,7 @@ pub enum ExposureMode {
 
 impl ExposureMode {
     /// Every mode, in the order a settings file counts them.
-    pub const ALL: [Self; 3] = [Self::Fixed, Self::Automatic, Self::Physical];
+    pub const ALL: &'static [Self] = &[Self::Fixed, Self::Automatic, Self::Physical];
 
     /// The name a node file stores the mode as.
     pub const fn name(self) -> &'static str {
@@ -73,7 +78,7 @@ impl ExposureMode {
 
     /// The mode a node file names `name`.
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|mode| mode.name() == name)
+        Self::ALL.iter().copied().find(|mode| mode.name() == name)
     }
 }
 
@@ -92,6 +97,16 @@ impl CameraViewport {
         width: 1.0,
         height: 1.0,
     };
+
+    /// Whether the rectangle is finite, not empty and inside the target.
+    pub(crate) fn is_inside_target(self) -> bool {
+        (0.0..=1.0).contains(&self.x)
+            && (0.0..=1.0).contains(&self.y)
+            && self.width > 0.0
+            && self.height > 0.0
+            && self.x + self.width <= 1.0
+            && self.y + self.height <= 1.0
+    }
 
     pub fn sanitized(self) -> Self {
         if !self.x.is_finite() || !self.y.is_finite() || !self.width.is_finite() || !self.height.is_finite() {
@@ -245,6 +260,24 @@ macro_rules! camera_renderer_id {
             }
         }
     };
+}
+
+/// The renderer asset a `Camera3D` names in an [`AssetRef`](acacia_core::AssetRef).
+pub struct AcaciaRenderer3D;
+
+/// The renderer asset a `Camera2D` names in an [`AssetRef`](acacia_core::AssetRef).
+pub struct AcaciaRenderer2D;
+
+impl acacia_core::Resource for AcaciaRenderer3D {}
+
+impl acacia_core::Resource for AcaciaRenderer2D {}
+
+impl acacia_core::Asset for AcaciaRenderer3D {
+    const TYPE_NAME: &'static str = AcaciaRenderer3DId::ASSET_TYPE;
+}
+
+impl acacia_core::Asset for AcaciaRenderer2D {
+    const TYPE_NAME: &'static str = AcaciaRenderer2DId::ASSET_TYPE;
 }
 
 camera_renderer_id!(

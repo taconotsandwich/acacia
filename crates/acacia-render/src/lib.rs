@@ -64,10 +64,11 @@ pub mod world_text;
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
 pub use camera::{
-    AcaciaRenderer2DId, AcaciaRenderer3DId, CameraClearMode, CameraRef, CameraRenderType, CameraTargetTextureProvider,
-    CameraTargetValidator, CameraViewport, CameraViewportPixels, CameraViewportProvider, CameraViewportProviders,
-    CurrentRenderCamera, CurrentRenderView, RenderViewSpace, WindowMainCameraProvider, collect_camera_target_textures,
-    collect_camera_viewports, is_camera_target, window_main_camera,
+    AcaciaRenderer2D, AcaciaRenderer2DId, AcaciaRenderer3D, AcaciaRenderer3DId, CameraClearMode, CameraRef,
+    CameraRenderType, CameraTargetTextureProvider, CameraTargetValidator, CameraViewport, CameraViewportPixels,
+    CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView, RenderViewSpace,
+    WindowMainCameraProvider, collect_camera_target_textures, collect_camera_viewports, is_camera_target,
+    window_main_camera,
 };
 pub use camera_overrides::{CameraRenderOverrides, register_camera_render_overrides_descriptor};
 pub use camera_rect::camera_pass_rect;

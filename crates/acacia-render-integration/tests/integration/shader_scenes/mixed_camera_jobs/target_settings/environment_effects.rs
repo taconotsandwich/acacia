@@ -21,12 +21,14 @@ fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
         camera.set_clear_mode(CameraClearMode::Sky);
         camera.set_clear_color(acacia_core::Color::BLACK);
         camera.set_culling_mask(acacia_app::RenderLayerMask::new(0));
-        camera.set_viewport(CameraViewport {
-            x: 0.0,
-            y: 0.0,
-            width: 0.5,
-            height: 1.0,
-        });
+        camera
+            .set_viewport(CameraViewport {
+                x: 0.0,
+                y: 0.0,
+                width: 0.5,
+                height: 1.0,
+            })
+            .expect("valid viewport");
         camera.set_environment_effects(EnvironmentEffects::ALL);
         camera.clone()
     };
@@ -34,7 +36,7 @@ fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
     right_camera.set_priority(1);
     let mut right_viewport = right_camera.viewport();
     right_viewport.x = 0.5;
-    right_camera.set_viewport(right_viewport);
+    right_camera.set_viewport(right_viewport).expect("valid viewport");
     right_camera.set_environment_effects(EnvironmentEffects::NONE);
     let right = app.world.spawn();
     app.world.add_component(right, right_camera);

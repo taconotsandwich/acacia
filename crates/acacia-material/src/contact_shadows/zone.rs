@@ -37,6 +37,27 @@ impl ContactShadowOverride {
             thickness: SettingOverride::inherit(config.thickness),
         }
     }
+
+    /// This override with `length` set.
+    #[must_use]
+    pub fn with_length(mut self, length: SettingOverride<f32>) -> Self {
+        self.length = length;
+        self
+    }
+
+    /// This override with `max_distance` set.
+    #[must_use]
+    pub fn with_max_distance(mut self, max_distance: SettingOverride<f32>) -> Self {
+        self.max_distance = max_distance;
+        self
+    }
+
+    /// This override with `thickness` set.
+    #[must_use]
+    pub fn with_thickness(mut self, thickness: SettingOverride<f32>) -> Self {
+        self.thickness = thickness;
+        self
+    }
 }
 
 impl Default for ContactShadowOverride {

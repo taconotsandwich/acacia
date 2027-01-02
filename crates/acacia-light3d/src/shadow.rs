@@ -68,6 +68,7 @@ const _: () = assert!(
 pub const SPOT_MULTIVIEW_WINDOWS: u32 = MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS;
 
 #[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShadowQuality {
     Low,
@@ -79,7 +80,7 @@ pub enum ShadowQuality {
 /// Filtering used by directional and local shadow maps.
 #[non_exhaustive]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-#[repr(u32)]
+#[repr(u8)]
 pub enum ShadowFilter {
     #[default]
     Pcf = 0,

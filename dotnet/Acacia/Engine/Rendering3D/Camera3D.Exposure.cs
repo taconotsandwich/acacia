@@ -46,7 +46,7 @@ public sealed partial class Camera3D
             unsafe
             {
                 float ev100;
-                ThrowIfFailed(
+                Camera3DException.ThrowIfFailed(
                     NativeMethods.acacia_camera3d_get_exposure_ev100(Entity, (nint)(&ev100)),
                     "failed to read the Camera3D exposure"
                 );
@@ -86,7 +86,7 @@ public sealed partial class Camera3D
                 MaxEv100 = resolved.MaxEv100.Value,
             };
         }
-        catch (ZoneException err) when (err.Code == ZoneErrorCode.UnknownType)
+        catch (ZoneException err) when (err.Error == ZoneErrorCode.UnknownType)
         {
             return settings;
         }

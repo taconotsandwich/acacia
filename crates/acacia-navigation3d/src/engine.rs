@@ -204,3 +204,15 @@ pub fn warp_pose(
 pub fn stop_after_warp(agent: &mut NavMeshAgent3D) {
     agent.stop_after_warp();
 }
+
+/// The place of `error` in C# `BakeError3D`.
+pub const fn bake_error_code(error: &crate::bake::BakeError3D) -> u8 {
+    use crate::bake::BakeError3D;
+    match error {
+        BakeError3D::NoGeometry => 0,
+        BakeError3D::DegenerateInput(_) => 1,
+        BakeError3D::InvalidSettings { .. } => 2,
+        BakeError3D::UnknownAgentType(_) => 3,
+        BakeError3D::InternalError(_) => 4,
+    }
+}

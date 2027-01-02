@@ -235,7 +235,7 @@ public sealed class RenderPipelineFrameTests
         RenderPipelineEvents.ResetForTesting();
         try
         {
-            var observed = new List<(RenderPipelineEventKind Kind, uint? Width)>();
+            var observed = new List<(RenderPipelineEventKind Kind, int? Width)>();
             Action<RenderPipelineEvent> onBeginFrame = evt => observed.Add((evt.Kind, evt.Camera?.PixelWidth));
             Action<RenderPipelineEvent> throwingHandler = _ => throw new InvalidOperationException("boom");
             Action<RenderPipelineEvent> onBeginCamera = evt => observed.Add((evt.Kind, evt.Camera?.PixelWidth));
@@ -256,10 +256,10 @@ public sealed class RenderPipelineFrameTests
 
             Assert.Equal(
                 [
-                    (RenderPipelineEventKind.BeginFrameRendering, (uint?)null),
-                    (RenderPipelineEventKind.BeginCameraRendering, 800u),
-                    (RenderPipelineEventKind.EndCameraRendering, 800u),
-                    (RenderPipelineEventKind.EndFrameRendering, (uint?)null),
+                    (RenderPipelineEventKind.BeginFrameRendering, (int?)null),
+                    (RenderPipelineEventKind.BeginCameraRendering, 800),
+                    (RenderPipelineEventKind.EndCameraRendering, 800),
+                    (RenderPipelineEventKind.EndFrameRendering, (int?)null),
                 ],
                 observed
             );

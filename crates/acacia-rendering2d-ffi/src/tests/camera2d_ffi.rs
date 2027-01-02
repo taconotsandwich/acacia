@@ -31,9 +31,10 @@ fn setup() -> (World, FfiEntity) {
     let entity = world.spawn();
     let cam = Camera2D::default()
         .with_zoom(1.0)
+        .expect("valid zoom")
         .with_clear_color(acacia_core::Color::new(0.1, 0.2, 0.3, 1.0))
         .with_priority(2)
-        .with_renderer(Some(asset(LIVE_RENDERER)));
+        .with_renderer(acacia_core::AssetRef::new(asset(LIVE_RENDERER)));
     world.add_component(entity, cam);
     (world, FfiEntity::from(entity))
 }
@@ -114,6 +115,7 @@ fn camera_2d_set_rejects_invalid_ffi_values() {
         let mut cam = camera(1.0, 0);
         cam.zoom = 0.0;
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+        assert_eq!(acacia_camera2d_last_error(), Camera2DError::ZoomOutOfRange as u8);
 
         cam = camera(1.0, 0);
         cam.clear_color_a = f32::NAN;
@@ -122,6 +124,10 @@ fn camera_2d_set_rejects_invalid_ffi_values() {
         cam = camera(1.0, 0);
         cam.viewport_width = 0.0;
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+        assert_eq!(acacia_camera2d_last_error(), Camera2DError::ViewportOutOfRange as u8);
+
+        assert_eq!(set_cam(entity, camera(1.0, 0)), StatusCode::Ok);
+        assert_eq!(acacia_camera2d_last_error(), u8::MAX, "a call that works forgets it");
 
         cam = camera(1.0, 0);
         cam.clear_mode = 4;
@@ -309,7 +315,10 @@ fn camera_2d_renderer_crosses_the_boundary() {
     .expect("no world is bound");
     exit_deferred();
     flush_domain_commands(&mut world);
-    assert_eq!(live_camera(&world, entity).renderer(), Some(asset(SCRIPT_RENDERER)));
+    assert_eq!(
+        live_camera(&world, entity).renderer(),
+        acacia_core::AssetRef::new(asset(SCRIPT_RENDERER))
+    );
 }
 
 #[test]
@@ -321,20 +330,20 @@ fn camera_2d_zone_layers_reach_the_live_component_and_deferred_overlay() {
         let mut camera = camera(1.0, 0);
         camera.zone_layers = 0b1010;
         assert_eq!(set_cam(entity, camera), StatusCode::Ok);
-        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers(), 0b1010));
+        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers().value(), 0b1010));
 
         enter_deferred();
         begin_script_overlay();
         camera.zone_layers = 0b0101;
         assert_eq!(set_cam(entity, camera), StatusCode::Ok);
         assert_eq!(get_cam(entity).zone_layers, 0b0101);
-        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers(), 0b1010));
+        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers().value(), 0b1010));
         end_script_overlay();
     })
     .expect("no world is bound");
     exit_deferred();
     flush_domain_commands(&mut world);
-    assert_eq!(live_camera(&world, entity).zone_layers(), 0b0101);
+    assert_eq!(live_camera(&world, entity).zone_layers().value(), 0b0101);
 }
 
 /// Every field written through the FFI reads back unchanged and
@@ -376,6 +385,7 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
     .expect("no world is bound");
     let expected = Camera2D::default()
         .with_zoom(1.75)
+        .expect("valid zoom")
         .with_clear_color(acacia_core::Color::new(0.125, 0.25, 0.375, 0.5))
         .with_viewport(acacia_render::CameraViewport {
             x: 0.125,
@@ -383,20 +393,22 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
             width: 0.5,
             height: 0.625,
         })
+        .expect("valid viewport")
         .with_target_texture(target_ref)
         .unwrap()
         .with_culling_mask(RenderLayerMask::new(0b1100))
-        .with_zone_layers(0b0011)
+        .with_zone_layers(acacia_zone::ZoneLayerMask::new(0b0011))
         .with_priority(-3)
         .with_clear_mode(acacia_render::CameraClearMode::DepthOnly)
         .with_zone_anchor(Some(acacia_core::Entity::new(42, 7)))
         .with_scaling_mode(acacia_render2d::PixelScalingMode::PixelPerfectViewport)
         .with_reference_resolution(Vector2Int::new(640, 360))
+        .expect("valid reference resolution")
         .with_framing_mode(acacia_render2d::PixelFramingMode::Crop)
         .with_pixel_snap_mode(Some(acacia_render2d::PixelSnapMode::Vertex))
         .with_upscale_filter(Some(acacia_render2d::PixelUpscaleFilter::SharpBilinear))
         .with_smooth_camera(true)
-        .with_renderer(Some(asset(SCRIPT_RENDERER)));
+        .with_renderer(acacia_core::AssetRef::new(asset(SCRIPT_RENDERER)));
     assert_eq!(live_camera(&world, entity), expected);
 }
 

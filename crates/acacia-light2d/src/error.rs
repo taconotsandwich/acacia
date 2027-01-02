@@ -1,6 +1,7 @@
 /// What a 2D light setter refuses. A refused write leaves the light as it was.
 /// The variants cross the C ABI by their position, in the order `Light2DError`
 /// has in `crates/acacia-light2d-ffi/api/lighting2d.toml`.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum Light2DError {

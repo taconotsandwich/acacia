@@ -95,9 +95,9 @@ Package: `acacia-navigation3d`. Zone: runtime.
    Carving subtracts each footprint, grown by the agent radius, from the
    base polygons it overlaps in XZ and height, and rebuilds adjacency.
 5. `find_path`, and `find_path_async` on the world's `WorkerPool`, use the
-   tiled navmesh when one is registered for the agent type, and so does
-   `raycast`, which ends at an unloaded tile. `raycast` answers `None` only
-   when the whole way is walkable. A `TiledNavMeshQuery` starts with the
+   tiled navmesh when one is registered for the agent type, and so do
+   `sample_position`, `is_reachable` and `raycast`, which ends at an unloaded
+   tile and answers `None` only when the whole way is walkable. A `TiledNavMeshQuery` starts with the
    area costs it is given and keeps its own from then on.
 6. A failed bake in `bake_all_from_config` leaves the loaded navmesh in
    place. An empty agent type list in the config bakes every type the

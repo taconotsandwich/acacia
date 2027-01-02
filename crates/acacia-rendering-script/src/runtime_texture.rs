@@ -121,7 +121,8 @@ impl RuntimeTexture {
         Ok(())
     }
 
-    /// Set the texture filtering mode.
+    /// Set how the texture is filtered where a material override draws it.
+    /// An interface image follows its own style.
     pub fn set_filter_mode(&self, ctx: &mut ScriptCtx<'_>, mode: FilterMode) -> Result<(), RuntimeTextureError> {
         let mut registry = registry_mut(ctx)?;
         let entry = registry
@@ -131,7 +132,7 @@ impl RuntimeTexture {
         Ok(())
     }
 
-    /// Set the texture wrap mode.
+    /// Set what a material override draws outside the texture's edges.
     pub fn set_wrap_mode(&self, ctx: &mut ScriptCtx<'_>, mode: TextureWrapMode) -> Result<(), RuntimeTextureError> {
         let mut registry = registry_mut(ctx)?;
         let entry = registry

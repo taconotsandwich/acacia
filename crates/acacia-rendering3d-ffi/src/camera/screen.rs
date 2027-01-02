@@ -1,32 +1,20 @@
+use crate::rendering_error::refuse_camera;
 use acacia_core::Vector2;
 use acacia_core::engine::ToGlam;
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, required};
 use acacia_render3d::{Camera3D, Camera3DError};
+use acacia_rendering_ffi::rendering_error::rendering_call;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::transform3d::world::world_transform_3d;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
-fn map_camera_error(err: Camera3DError) -> StatusCode {
-    set_last_error(&err.to_string());
-    match err {
-        Camera3DError::InvalidViewport | Camera3DError::NonFiniteInput | Camera3DError::PointAtCameraPlane => {
-            StatusCode::InvalidArgument
-        }
-        Camera3DError::EntityDead => StatusCode::EntityDead,
-        Camera3DError::MissingCamera => StatusCode::ComponentNotFound,
-        _ => StatusCode::InternalError,
-    }
-}
-
 fn read_camera(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Result<Camera3D, StatusCode> {
     if !world.is_alive(entity) {
-        set_last_error("entity is not alive");
-        return Err(StatusCode::EntityDead);
+        return Err(refuse_camera(Camera3DError::EntityDead));
     }
     let Some(live) = world.get_component::<Camera3D>(entity) else {
-        set_last_error("component has no Camera3D");
-        return Err(StatusCode::ComponentNotFound);
+        return Err(refuse_camera(Camera3DError::MissingCamera));
     };
     if acacia_scripting_core::script_commands::is_deferred()
         && let Some(pending) = crate::overlays::overlay_get_camera(entity)
@@ -56,7 +44,7 @@ fn read_camera_and_transform(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera3d_get_projection_matrix(entity: FfiEntity, out_matrix: *mut f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         // SAFETY: the C ABI contract requires `out_matrix` to point to 16 writable
         // `f32` slots; `out_slice` checks null and alignment before constructing the slice.
         let out = match unsafe { out_slice(out_matrix, 16) } {
@@ -93,7 +81,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_projection_matrix(entity: FfiEntity
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera3d_get_view_matrix(entity: FfiEntity, out_matrix: *mut f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         // SAFETY: the C ABI contract requires `out_matrix` to point to 16 writable
         // `f32` slots; `out_slice` checks null and alignment before constructing the slice.
         let out = match unsafe { out_slice(out_matrix, 16) } {
@@ -135,7 +123,7 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
     viewport_h: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let world_point = match required(world_point) {
             Ok(point) => *point,
             Err(err) => return report("world_point", err),
@@ -156,7 +144,7 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
                     out.write(FfiVec3::from(screen));
                     StatusCode::Ok
                 }
-                Err(err) => map_camera_error(err),
+                Err(err) => refuse_camera(err),
             }
         }) {
             Some(status) => status,
@@ -182,7 +170,7 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
     viewport_h: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let screen_point = match required(screen_point) {
             Ok(point) => *point,
             Err(err) => return report("screen_point", err),
@@ -203,7 +191,7 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
                     out.write(FfiVec3::from(world_pos));
                     StatusCode::Ok
                 }
-                Err(err) => map_camera_error(err),
+                Err(err) => refuse_camera(err),
             }
         }) {
             Some(status) => status,
@@ -229,7 +217,7 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
     out_origin: Out<'_, FfiVec3>,
     out_direction: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_origin.is_null() {
             return report("out_origin", ArgError::Null { len: None });
         }
@@ -250,7 +238,7 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
                     out_direction.write(FfiVec3::from(ray.direction().to_glam()));
                     StatusCode::Ok
                 }
-                Err(err) => map_camera_error(err),
+                Err(err) => refuse_camera(err),
             }
         }) {
             Some(status) => status,

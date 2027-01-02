@@ -1,5 +1,5 @@
 use acacia_core::engine::{ToGlam, ToScript};
-use acacia_core::{AssetId, Vector2, Vector3};
+use acacia_core::{AssetId, AssetRef, Vector2, Vector3};
 use acacia_ecs::Transform3D;
 use acacia_gpu::TexturePool;
 use acacia_render::camera::{CameraRenderType, ExposureMode};
@@ -44,11 +44,11 @@ fn camera3d_aspect_orthographic_size_renderer_and_screen_math_round_trip() {
     assert_eq!(persp.orthographic_size(), 12.0);
 
     let id = AssetId::from_stable_name("camera3d.script.renderer");
-    assert_eq!(persp.renderer(), None);
-    persp.set_renderer(Some(id));
-    assert_eq!(persp.renderer(), Some(id));
-    persp.set_renderer(Some(AssetId::NIL));
-    assert_eq!(persp.renderer(), None);
+    assert_eq!(persp.renderer(), AssetRef::nil());
+    persp.set_renderer(AssetRef::new(id));
+    assert_eq!(persp.renderer(), AssetRef::new(id));
+    persp.set_renderer(AssetRef::nil());
+    assert_eq!(persp.renderer(), AssetRef::nil());
 
     let ortho = Camera3D::default()
         .with_projection_type(ProjectionType::Orthographic)

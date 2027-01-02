@@ -66,10 +66,7 @@ fn linear(points: &[[f32; 2]]) -> Shape {
     Shape {
         points: points
             .iter()
-            .map(|&position| SplinePoint2D {
-                position: Vec2::from(position).to_script(),
-                ..SplinePoint2D::default()
-            })
+            .map(|&position| SplinePoint2D::new(Vec2::from(position).to_script()))
             .collect(),
         styles: vec![ShapePointStyle::default(); points.len()],
         closed: true,

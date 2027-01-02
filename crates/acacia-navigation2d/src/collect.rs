@@ -61,11 +61,11 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
                     let area = surface
                         .as_ref()
                         .and_then(|(_, surface)| surface.area_override)
-                        .map_or(outline.area, NavAreaId::value);
+                        .unwrap_or(outline.area);
                     let agents = surface
                         .as_ref()
                         .map_or(&[][..], |(_, surface)| &surface.agent_type_ids[..]);
-                    builder.add_filtered_outline(&transform_points(&outline.points, transform), area, agents);
+                    builder.add_filtered_outline(&transform_points(&outline.points, transform), area.value(), agents);
                 }
                 for points in &source.obstructions {
                     builder.add_obstacle_polygon(script_slice(&transform_points(points, transform)));

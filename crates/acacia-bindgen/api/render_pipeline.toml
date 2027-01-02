@@ -567,17 +567,6 @@ params = [
 doc = "Bind a per-pass texture global and declare its read on the active RasterPassBuilder."
 
 [[functions]]
-name = "acacia_raster_pass_set_keyword"
-package = "acacia-rendering"
-returns = "StatusCode"
-params = [
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
-    { name = "enabled", type = "u8" },
-]
-doc = "Set a per-pass shader keyword on the active RasterPassBuilder."
-
-[[functions]]
 name = "acacia_raster_pass_allow_pass_culling"
 package = "acacia-rendering"
 returns = "StatusCode"
