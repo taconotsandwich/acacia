@@ -31,53 +31,50 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn bank() -> MidiSampleBank {
     let sample = clip();
-    let art = MidiArticulation {
-        amplitude: MidiEnvelope {
-            attack_seconds: 0.0037,
-            decay_seconds: 0.0357,
-            sustain: 0.7,
-            release_seconds: 0.013,
-            ..Default::default()
-        },
-        pitch: MidiEnvelope {
-            attack_seconds: 0.0173,
-            decay_seconds: 0.0331,
-            sustain: 0.47,
-            release_seconds: 0.0141,
-            ..Default::default()
-        },
-        pitch_envelope_cents: 273.1,
-        lfo_pitch_cents: 17.3,
-        mod_wheel_pitch_cents: 51.7,
-        lfo_gain_db: -3.1,
-        ..Default::default()
-    };
+    let art = MidiArticulation::default()
+        .with_amplitude(
+            MidiEnvelope::default()
+                .with_attack_seconds(0.0037)
+                .with_decay_seconds(0.0357)
+                .with_sustain(0.7)
+                .with_release_seconds(0.013),
+        )
+        .with_pitch(
+            MidiEnvelope::default()
+                .with_attack_seconds(0.0173)
+                .with_decay_seconds(0.0331)
+                .with_sustain(0.47)
+                .with_release_seconds(0.0141),
+        )
+        .with_pitch_envelope_cents(273.1)
+        .with_lfo_pitch_cents(17.3)
+        .with_mod_wheel_pitch_cents(51.7)
+        .with_lfo_gain_db(-3.1);
     MidiSampleBank::new(
         &acacia_audio_core::AudioMemory::default(),
         vec![sample.clone(), sample],
-        vec![MidiInstrument {
-            bank: 0,
-            program: 0,
-            drums: false,
-            name: "shared sample".into(),
-            articulation: art,
-            regions: vec![MidiRegion {
-                keys: Default::default(),
-                velocities: Default::default(),
-                sample: 1,
-                sample_options: MidiSampleOptions {
-                    fine_tune_cents: 3.7,
-                    loop_region: Some(MidiSampleLoop {
-                        start_frame: 17,
-                        length_frames: 211,
-                    }),
-                    ..Default::default()
-                },
-                key_group: 0,
-                self_non_exclusive: true,
-                articulation: None,
-            }],
-        }],
+        vec![
+            MidiInstrument::default()
+                .with_bank(0)
+                .with_program(0)
+                .with_drums(false)
+                .with_name("shared sample")
+                .with_articulation(art)
+                .with_regions(vec![
+                    MidiRegion::default()
+                        .with_keys(Default::default())
+                        .with_velocities(Default::default())
+                        .with_sample(1)
+                        .with_sample_options(MidiSampleOptions::default().with_fine_tune_cents(3.7).with_loop_region(
+                            MidiSampleLoop {
+                                start_frame: 17,
+                                length_frames: 211,
+                            },
+                        ))
+                        .with_key_group(0)
+                        .with_self_non_exclusive(true),
+                ]),
+        ],
         Default::default(),
     )
     .unwrap()
@@ -103,15 +100,11 @@ fn play(run: &mut Run, at: Option<AudioScheduledTime>) -> AudioVoiceId {
         .play_midi(
             &bank(),
             Some(&file()),
-            MidiSamplerOptions {
-                max_voices: 4,
-                looping: true,
-                ..Default::default()
-            },
-            &AudioPlayOptions {
-                volume: 0.37,
-                start_at: at,
-                ..Default::default()
+            MidiSamplerOptions::default().with_max_voices(4).with_looping(true),
+            &{
+                let mut options = AudioPlayOptions::default().with_volume(0.37);
+                options.start_at = at;
+                options
             },
         )
         .unwrap()
@@ -235,12 +228,12 @@ fn midi_checkpoint_keeps_both_samplers_during_seek_and_rebinds_the_monitor() {
 
 #[test]
 fn midi_checkpoint_preserves_scheduled_and_virtualized_voices() {
-    let mut run = Run::configured(AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 1,
-        virtual_voices: 4,
-        ..Default::default()
-    });
+    let mut run = Run::configured(
+        AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_physical_voices(1)
+            .with_virtual_voices(4),
+    );
     let first = play(&mut run, None);
     let second = play(&mut run, None);
     play(&mut run, Some(211.into()));
@@ -264,10 +257,7 @@ fn midi_checkpoint_live_queue_shares_retimed_and_frozen_musical_deadlines() {
         .play_midi(
             &bank(),
             None,
-            MidiSamplerOptions {
-                max_voices: 4,
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(4),
             &AudioPlayOptions::default(),
         )
         .unwrap();
@@ -377,11 +367,7 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
         .play_midi(
             &source,
             Some(&file()),
-            MidiSamplerOptions {
-                max_voices: 2,
-                looping: true,
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(2).with_looping(true),
             &AudioPlayOptions::default(),
         )
         .unwrap();

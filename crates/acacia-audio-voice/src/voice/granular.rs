@@ -14,6 +14,7 @@ pub use monitor::{AudioGranularStatus, GranularMonitor};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AudioGrainEnvelope {
     #[default]
     Hann,
@@ -27,6 +28,7 @@ pub enum AudioGrainEnvelope {
 /// zero playback rate scrubs a fixed position, and negative rates scan backward.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct AudioGranularOptions {
     /// Preallocated voices within this generator, 1..=1024. Immutable after start.
     pub max_grains: u16,
@@ -46,6 +48,104 @@ pub struct AudioGranularOptions {
     pub looping: bool,
     pub envelope: AudioGrainEnvelope,
     pub seed: u32,
+}
+
+impl AudioGranularOptions {
+    /// Replaces [`Self::max_grains`].
+    pub fn with_max_grains(mut self, max_grains: u16) -> Self {
+        self.max_grains = max_grains;
+        self
+    }
+
+    /// Replaces [`Self::grains_per_second`].
+    pub fn with_grains_per_second(mut self, grains_per_second: f32) -> Self {
+        self.grains_per_second = grains_per_second;
+        self
+    }
+
+    /// Replaces [`Self::grain_seconds`].
+    pub fn with_grain_seconds(mut self, grain_seconds: f32) -> Self {
+        self.grain_seconds = grain_seconds;
+        self
+    }
+
+    /// Replaces [`Self::duration_spread`].
+    pub fn with_duration_spread(mut self, duration_spread: f32) -> Self {
+        self.duration_spread = duration_spread;
+        self
+    }
+
+    /// Replaces [`Self::position_spread_seconds`].
+    pub fn with_position_spread_seconds(mut self, position_spread_seconds: f32) -> Self {
+        self.position_spread_seconds = position_spread_seconds;
+        self
+    }
+
+    /// Replaces [`Self::grain_pitch`].
+    pub fn with_grain_pitch(mut self, grain_pitch: f32) -> Self {
+        self.grain_pitch = grain_pitch;
+        self
+    }
+
+    /// Replaces [`Self::pitch_spread_semitones`].
+    pub fn with_pitch_spread_semitones(mut self, pitch_spread_semitones: f32) -> Self {
+        self.pitch_spread_semitones = pitch_spread_semitones;
+        self
+    }
+
+    /// Replaces [`Self::pan`].
+    pub fn with_pan(mut self, pan: f32) -> Self {
+        self.pan = pan;
+        self
+    }
+
+    /// Replaces [`Self::pan_spread`].
+    pub fn with_pan_spread(mut self, pan_spread: f32) -> Self {
+        self.pan_spread = pan_spread;
+        self
+    }
+
+    /// Replaces [`Self::volume`].
+    pub fn with_volume(mut self, volume: f32) -> Self {
+        self.volume = volume;
+        self
+    }
+
+    /// Replaces [`Self::volume_spread`].
+    pub fn with_volume_spread(mut self, volume_spread: f32) -> Self {
+        self.volume_spread = volume_spread;
+        self
+    }
+
+    /// Replaces [`Self::probability`].
+    pub fn with_probability(mut self, probability: f32) -> Self {
+        self.probability = probability;
+        self
+    }
+
+    /// Replaces [`Self::playback_rate`].
+    pub fn with_playback_rate(mut self, playback_rate: f32) -> Self {
+        self.playback_rate = playback_rate;
+        self
+    }
+
+    /// Replaces [`Self::looping`].
+    pub fn with_looping(mut self, looping: bool) -> Self {
+        self.looping = looping;
+        self
+    }
+
+    /// Replaces [`Self::envelope`].
+    pub fn with_envelope(mut self, envelope: AudioGrainEnvelope) -> Self {
+        self.envelope = envelope;
+        self
+    }
+
+    /// Replaces [`Self::seed`].
+    pub fn with_seed(mut self, seed: u32) -> Self {
+        self.seed = seed;
+        self
+    }
 }
 
 impl Default for AudioGranularOptions {

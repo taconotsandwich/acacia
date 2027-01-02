@@ -45,7 +45,7 @@ impl Permission {
             AudioInputPermission::Denied => {
                 return Err(AudioError::InputPermission(AudioInputPermission::Denied));
             }
-            AudioInputPermission::Undetermined => {}
+            _ => {}
         }
         let window = web_sys::window()
             .ok_or_else(|| AudioError::Device("microphone permission needs the browser main thread".to_string()))?;

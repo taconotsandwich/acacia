@@ -19,13 +19,14 @@ use acacia_audio_session_editor::live::LiveStatus;
 
 const MASTER: AudioBusId = AudioBusId::MASTER;
 /// Full-scale controls sit 12 dB over this window, so it holds 9 dB.
-const WINDOW: AudioHdrConfig = AudioHdrConfig {
-    threshold_db: -12.0,
-    ratio: 4.0,
-    attack_seconds: 0.0,
-    release_seconds: 0.0,
-    release_mode: AudioHdrReleaseMode::Exponential,
-};
+fn window() -> AudioHdrConfig {
+    AudioHdrConfig::default()
+        .with_threshold_db(-12.0)
+        .with_ratio(4.0)
+        .with_attack_seconds(0.0)
+        .with_release_seconds(0.0)
+        .with_release_mode(AudioHdrReleaseMode::Exponential)
+}
 
 fn close(actual: f32, expected: f32) {
     assert!((actual - expected).abs() < 1e-5, "{actual} against {expected}");
@@ -35,7 +36,7 @@ fn close(actual: f32, expected: f32) {
 fn a_voice_under_a_window_reads_what_the_mix_proves() {
     let mut game = Game::start();
     let mut client = game.client();
-    game.state.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    game.state.set_bus_hdr(MASTER, Some(window())).unwrap();
     let voice = game.hold(0.5);
     let mut view = VoiceGraphView::default();
     let expected_voice = format!("Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB", voice.raw());

@@ -21,10 +21,7 @@ fn candidate(entity: u32, x: f32) -> Candidate {
             dimension: 0,
             entity: Entity::new(entity, 0),
         },
-        listener: AudioListener {
-            position: (glam::Vec3::X * x).to_script(),
-            ..Default::default()
-        },
+        listener: AudioListener::default().with_position((glam::Vec3::X * x).to_script()),
         zone_filter: ListenerZoneFilter::default(),
     }
 }
@@ -36,11 +33,7 @@ fn independent_poses_track_velocity_volume_and_weight_without_redundant_commands
     let mut poses = [None; MAX_LISTENERS];
     poses[1] = Some(candidate(1, 0.0));
     poses[7] = Some(Candidate {
-        listener: AudioListener {
-            volume: 0.25,
-            weight: 3.0,
-            ..candidate(2, 10.0).listener
-        },
+        listener: (candidate(2, 10.0).listener).with_volume(0.25).with_weight(3.0),
         ..candidate(2, 10.0)
     });
     cache.update(&state, poses, 0.5);

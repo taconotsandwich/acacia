@@ -39,29 +39,17 @@ fn saw(bus: u32, tap: AudioSendTap) -> AudioModulator {
 
 impl Harness {
     fn new(modulators: Vec<Option<AudioModulator>>, sends: Vec<VoiceSend>) -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-            sample_rate: 1000,
-            buses: vec![
-                AudioBusConfig {
-                    name: "Dry".into(),
-                    id: Some(41),
-                    volume_db: -80.0,
-                    ..Default::default()
-                },
-                AudioBusConfig {
-                    name: "Return".into(),
-                    id: Some(9),
-                    ..Default::default()
-                },
-                AudioBusConfig {
-                    name: "Other".into(),
-                    id: Some(31),
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+            .with_sample_rate(1000)
+            .with_buses(vec![
+                AudioBusConfig::default()
+                    .with_name("Dry")
+                    .with_id(41)
+                    .with_volume_db(-80.0),
+                AudioBusConfig::default().with_name("Return").with_id(9),
+                AudioBusConfig::default().with_name("Other").with_id(31),
+            ]);
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(sender, &config);
         let engine = MixerEngine::new_from_config(&config);
@@ -70,12 +58,10 @@ impl Harness {
             .play(
                 &clip,
                 &acacia_audio_mixer_control::preset::PresetPlayOptions {
-                    options: AudioPlayOptions {
-                        bus: AudioBusId::from_raw(41),
-                        looping: true,
-                        volume: 0.25,
-                        ..Default::default()
-                    },
+                    options: AudioPlayOptions::default()
+                        .with_bus(AudioBusId::from_raw(41))
+                        .with_looping(true)
+                        .with_volume(0.25),
                     preset: Some(AudioPreset {
                         modulators,
                         sends,

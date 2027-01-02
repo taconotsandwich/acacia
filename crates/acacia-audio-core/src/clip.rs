@@ -13,6 +13,7 @@ pub use runtime::RuntimeAudioClip;
 /// The format tag an imported clip carries. The discriminants are persisted by
 /// `stream::imported`, so existing values never move.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum AudioCodec {
     Wav = 0,
     Vorbis = 1,
@@ -23,6 +24,7 @@ pub enum AudioCodec {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum AudioClipLoadType {
     Buffer,
     Streaming,

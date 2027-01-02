@@ -6,13 +6,11 @@ fn effective_device_format_and_stable_capture_format_cross_the_abi_separately() 
     writer
         .shared()
         .set_device_format(acacia_audio_mixer::input::DeviceFormat {
-            buffering: acacia_audio_mixer::buffering::AudioStreamBuffering {
-                callback_frames: Some(120),
-                maximum_frames: Some(960),
-                fragment_frames: Some(120),
-                device_latency_nanos: Some(0),
-                ..Default::default()
-            },
+            buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default()
+                .with_callback_frames(120)
+                .with_maximum_frames(960)
+                .with_fragment_frames(120)
+                .with_device_latency_nanos(0),
             id: "new:mic".into(),
             name: "Replacement microphone".into(),
             sample_rate: 24_000,

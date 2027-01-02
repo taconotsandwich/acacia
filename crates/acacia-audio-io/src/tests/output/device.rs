@@ -75,11 +75,9 @@ fn bridge() -> (
     AudioRuntimeControl,
     Arc<DspClock>,
 ) {
-    let config = AudioMixerSettings {
-        buffer_size: 8,
-        physical_voices: 2,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(8)
+        .with_physical_voices(2);
     let (sender, receiver) = runtime_channel(32);
     let control = AudioRuntimeControl::new(Default::default());
     let (reclaim_tx, reclaim_rx) = reclaim_channel(2, &control.memory).unwrap();
@@ -166,9 +164,13 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
         convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory).unwrap();
     let generation = control.current_generation();
     let monitor = AudioVoiceMonitor::default();
-    let (tap, recording) =
-        acacia_audio_pcm::recording::start(consumer.format, AudioRecordingOptions { max_frames: 64 }, None, None)
-            .unwrap();
+    let (tap, recording) = acacia_audio_pcm::recording::start(
+        consumer.format,
+        AudioRecordingOptions::default().with_max_frames(64),
+        None,
+        None,
+    )
+    .unwrap();
     for command in [
         AudioCommand::SetBusVolume {
             bus: AudioBusId::MASTER,
@@ -331,11 +333,9 @@ fn larger_device_buffers_preserve_partial_blocks_without_growing_the_dsp_block()
 #[test]
 #[ignore = "requires a real default output device"]
 fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() {
-    let config = AudioMixerSettings {
-        buffer_size: 256,
-        physical_voices: 2,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(256)
+        .with_physical_voices(2);
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (mut stream, resources) =
@@ -366,10 +366,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
     for (cycle, rate) in [44_100, 96_000, 48_000].into_iter().enumerate() {
         let before = resources.clock.current_samples();
         let position = monitor.played_seconds();
-        let requested = AudioMixerSettings {
-            sample_rate: rate,
-            ..config.clone()
-        };
+        let requested = config.clone().with_sample_rate(rate);
         let spec = DeviceSpec::select(&requested, None).unwrap();
         assert_eq!(
             spec.format.sample_rate, rate,
@@ -393,10 +390,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         stream.consumer.diagnostics.snapshot()
     );
     let before = resources.clock.current_samples();
-    let invalid = AudioMixerSettings {
-        output_device: Some("acacia-test:no-such-device".into()),
-        ..config
-    };
+    let invalid = config.with_output_device("acacia-test:no-such-device");
     assert!(stream.switch_device(&invalid).is_err());
 
     crate::workloads::wait::wait_until("a rejected replacement stopped the active device", None, || {

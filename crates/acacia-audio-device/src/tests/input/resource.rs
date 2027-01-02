@@ -42,34 +42,10 @@ fn options_are_checked_before_the_host_is_touched() {
     let clock = AudioClock::from_dsp(clock(48_000));
     let mut input = AudioInput::default();
     let cases = [
-        (
-            AudioInputOptions {
-                latency_ms: 0,
-                ..AudioInputOptions::default()
-            },
-            "latency_ms",
-        ),
-        (
-            AudioInputOptions {
-                channels: 65,
-                ..AudioInputOptions::default()
-            },
-            "channels",
-        ),
-        (
-            AudioInputOptions {
-                sample_rate: Some(0),
-                ..AudioInputOptions::default()
-            },
-            "sample_rate",
-        ),
-        (
-            AudioInputOptions {
-                device: Some(String::new()),
-                ..AudioInputOptions::default()
-            },
-            "device",
-        ),
+        (AudioInputOptions::default().with_latency_ms(0), "latency_ms"),
+        (AudioInputOptions::default().with_channels(65), "channels"),
+        (AudioInputOptions::default().with_sample_rate(0), "sample_rate"),
+        (AudioInputOptions::default().with_device(String::new()), "device"),
     ];
     for (options, expected) in cases {
         match input.open(&options, &clock, &acacia_audio_core::AudioMemory::default()) {
@@ -85,10 +61,7 @@ fn options_are_checked_before_the_host_is_touched() {
 fn an_unknown_device_is_a_device_error() {
     let clock = AudioClock::from_dsp(clock(48_000));
     let mut input = AudioInput::default();
-    let options = AudioInputOptions {
-        device: Some("acacia-test:no-such-device".to_string()),
-        ..AudioInputOptions::default()
-    };
+    let options = AudioInputOptions::default().with_device("acacia-test:no-such-device");
 
     assert!(matches!(
         input.open(&options, &clock, &acacia_audio_core::AudioMemory::default()),
@@ -110,11 +83,10 @@ fn reads_pass_straight_through_a_matching_capture() {
     assert_eq!(input.available_frames(), 3);
     assert_eq!(
         input.position(),
-        AudioInputPosition {
-            captured: 3,
-            consumed: 0,
-            dsp_sample: 96,
-        }
+        AudioInputPosition::default()
+            .with_captured(3)
+            .with_consumed(0)
+            .with_dsp_sample(96)
     );
 
     let mut out = [0.0; 2];

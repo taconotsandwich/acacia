@@ -101,10 +101,7 @@ fn graph_replacement_crossfades_at_exact_samples_and_defers_old_tail_reclamation
 fn rejected_preparation_and_full_command_queue_preserve_the_current_graph() {
     let old = constant(0.25, 0, "old");
     let new = constant(0.75, 0, "new");
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);

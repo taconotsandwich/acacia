@@ -32,7 +32,8 @@ fn of_finds_the_animator_and_writes_through_to_it() {
     let (speed, bare_has_one) = harness.ctx(node, |ctx| {
         Animator3D::of(ctx, node)
             .expect("the node has an animator")
-            .set_speed(2.0);
+            .set_speed(2.0)
+            .unwrap();
         let speed = ctx.get_on::<Animator3D>(node).map(|animator| animator.speed());
         (speed, Animator3D::of(ctx, bare).is_some())
     });

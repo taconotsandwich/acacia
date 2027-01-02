@@ -22,11 +22,9 @@ fn replace(
     Arc<acacia_audio_voice::voice::group::GroupStart>,
 ) {
     let clip = AudioClip::buffered(vec![0.25; 4800].into(), 48_000, 1, 4800, 0.1);
-    let options = AudioPlayOptions {
-        start_at: Some((at).into()),
-        fade_in: fade,
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default()
+        .with_start_at((at).into())
+        .with_fade_in(fade);
     h.audio
         .transition_event_group(
             old,
@@ -116,10 +114,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     let (next, gate) = replace(&mut h, &old, 2400, AudioFade::IMMEDIATE);
     h.render(1);
     assert_eq!(gate.sample(), None);
-    let options = AudioTimeStretchOptions {
-        tempo: 0.5,
-        ..Default::default()
-    };
+    let options = AudioTimeStretchOptions::default().with_tempo(0.5);
     let command = |channels, sample_rate| AudioCommand::SetVoiceTimeStretch {
         voice_id: next[0],
         options,
@@ -140,10 +135,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     h.engine
         .apply_command(AudioCommand::SetVoiceTimeStretch {
             voice_id: next[0],
-            options: AudioTimeStretchOptions {
-                quality: AudioTimeStretchQuality::HighQuality,
-                ..options
-            },
+            options: options.with_quality(AudioTimeStretchQuality::HighQuality),
             prepared: None,
         })
         .unwrap();
@@ -152,7 +144,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     h.engine
         .apply_command(AudioCommand::SetVoiceTimeStretch {
             voice_id: next[0],
-            options: AudioTimeStretchOptions { tempo: 0.75, ..options },
+            options: options.with_tempo(0.75),
             prepared: None,
         })
         .unwrap();

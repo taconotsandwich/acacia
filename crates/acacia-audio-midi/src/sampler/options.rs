@@ -3,6 +3,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::engine::Validate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct MidiSamplerOptions {
     /// Preallocated sample voices, including layered regions, in 1..=256.
     pub max_voices: u16,
@@ -15,6 +16,44 @@ pub struct MidiSamplerOptions {
     pub queue: MidiQueueOptions,
     /// Preallocated system-exclusive decoder storage, in 3..=1048576 bytes.
     pub max_message_bytes: u32,
+}
+
+impl MidiSamplerOptions {
+    /// Replaces [`Self::max_voices`].
+    pub fn with_max_voices(mut self, max_voices: u16) -> Self {
+        self.max_voices = max_voices;
+        self
+    }
+
+    /// Replaces [`Self::drum_channels`].
+    pub fn with_drum_channels(mut self, drum_channels: u16) -> Self {
+        self.drum_channels = drum_channels;
+        self
+    }
+
+    /// Replaces [`Self::device_id`].
+    pub fn with_device_id(mut self, device_id: u8) -> Self {
+        self.device_id = device_id;
+        self
+    }
+
+    /// Replaces [`Self::looping`].
+    pub fn with_looping(mut self, looping: bool) -> Self {
+        self.looping = looping;
+        self
+    }
+
+    /// Replaces [`Self::queue`].
+    pub fn with_queue(mut self, queue: MidiQueueOptions) -> Self {
+        self.queue = queue;
+        self
+    }
+
+    /// Replaces [`Self::max_message_bytes`].
+    pub fn with_max_message_bytes(mut self, max_message_bytes: u32) -> Self {
+        self.max_message_bytes = max_message_bytes;
+        self
+    }
 }
 
 impl Default for MidiSamplerOptions {

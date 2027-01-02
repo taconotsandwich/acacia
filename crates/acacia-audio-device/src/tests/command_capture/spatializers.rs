@@ -92,11 +92,11 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
             run.audio
                 .set_listener(
                     index,
-                    Some(AudioListener {
-                        position: Vector3::new(index as f32 * 0.17, 0.3, 0.1),
-                        weight: (index + 1) as f32,
-                        ..Default::default()
-                    }),
+                    Some(
+                        AudioListener::default()
+                            .with_position(Vector3::new(index as f32 * 0.17, 0.3, 0.1))
+                            .with_weight((index + 1) as f32),
+                    ),
                 )
                 .unwrap();
         }
@@ -104,11 +104,9 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
             .audio
             .play(
                 &clip(),
-                &AudioPlayOptions {
-                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(name)),
-                    looping: true,
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_spatializer(acacia_audio_spatial::AudioSpatializer::new(name))
+                    .with_looping(true),
             )
             .unwrap();
         run.audio
@@ -121,10 +119,9 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
         run.audio
             .set_voice_listeners(
                 voice,
-                AudioListenerSelection {
-                    mask: 255,
-                    blend: AudioListenerBlend::Weighted,
-                },
+                AudioListenerSelection::default()
+                    .with_mask(255)
+                    .with_blend(AudioListenerBlend::Weighted),
             )
             .unwrap();
         run.render(97);
@@ -140,20 +137,18 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
         run.audio
             .set_voice_listeners(
                 voice,
-                AudioListenerSelection {
-                    mask: 0b10100101,
-                    blend: AudioListenerBlend::Weighted,
-                },
+                AudioListenerSelection::default()
+                    .with_mask(0b10100101)
+                    .with_blend(AudioListenerBlend::Weighted),
             )
             .unwrap();
         run.render(19);
         run.audio
             .set_voice_listeners(
                 voice,
-                AudioListenerSelection {
-                    mask: 255,
-                    blend: AudioListenerBlend::Nearest,
-                },
+                AudioListenerSelection::default()
+                    .with_mask(255)
+                    .with_blend(AudioListenerBlend::Nearest),
             )
             .unwrap();
         run.render(113);

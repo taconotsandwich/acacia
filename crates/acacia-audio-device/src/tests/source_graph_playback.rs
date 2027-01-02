@@ -41,10 +41,9 @@ fn clip(data: &[f32], channels: u16) -> Arc<AudioClip> {
     ))
 }
 fn options(tail_frames: u32) -> AudioSourceGraphOptions {
-    AudioSourceGraphOptions {
-        tail_seconds: tail_frames as f32 / 48_000.0,
-        control_capacity: 8,
-    }
+    AudioSourceGraphOptions::default()
+        .with_tail_seconds(tail_frames as f32 / 48_000.0)
+        .with_control_capacity(8)
 }
 fn playback() -> AudioSourceGraphDefinition {
     let mut graph = AudioSourceGraphDefinition::default();
@@ -95,11 +94,9 @@ fn engine() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioComman
 }
 
 fn engine_channels(channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(channels).unwrap()),
-        buffer_size: 64,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::for_channels(channels).unwrap())
+        .with_buffer_size(64);
     let (tx, rx) = crossbeam_channel::bounded(64);
     (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
@@ -126,13 +123,7 @@ fn graph_controls_land_on_exact_samples_with_bounded_credits_and_no_callback_all
         .unwrap();
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio
-        .play(
-            &graph,
-            &AudioPlayOptions {
-                start_at: Some((3).into()),
-                ..Default::default()
-            },
-        )
+        .play(&graph, &AudioPlayOptions::default().with_start_at((3).into()))
         .unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     // Deliberately submit out of timestamp order. Equal-time writes keep their order.
@@ -179,10 +170,7 @@ fn graph_pause_keeps_future_controls_reserved_and_resume_applies_overdue_control
             &acacia_audio_core::AudioMemory::default(),
             None,
             48_000,
-            AudioSourceGraphOptions {
-                control_capacity: 2,
-                ..options(0)
-            },
+            options(0).with_control_capacity(2),
             |_| Some(clip(&[0.25; 16], 1)),
         )
         .unwrap();
@@ -221,19 +209,13 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
         .node(
             1,
             SourceGraphNodeKind::Oscillator {
-                options: AudioOscillatorOptions {
-                    frequency: 400.0,
-                    ..Default::default()
-                },
+                options: AudioOscillatorOptions::default().with_frequency(400.0),
             },
         )
         .node(
             2,
             SourceGraphNodeKind::Oscillator {
-                options: AudioOscillatorOptions {
-                    frequency: 1200.0,
-                    ..Default::default()
-                },
+                options: AudioOscillatorOptions::default().with_frequency(1200.0),
             },
         )
         .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
@@ -266,14 +248,11 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
     let a = render_chunks(&[64, 64, 64]);
     let b = render_chunks(&[1, 7, 23, 33, 64, 11, 53]);
     assert_eq!(a, b);
-    let mut oscillator = acacia_audio_voice::voice::oscillator::Oscillator::new(AudioOscillatorOptions {
-        frequency: 400.0,
-        ..Default::default()
-    });
-    let mut modulator = acacia_audio_voice::voice::oscillator::Oscillator::new(AudioOscillatorOptions {
-        frequency: 1200.0,
-        ..Default::default()
-    });
+    let mut oscillator =
+        acacia_audio_voice::voice::oscillator::Oscillator::new(AudioOscillatorOptions::default().with_frequency(400.0));
+    let mut modulator = acacia_audio_voice::voice::oscillator::Oscillator::new(
+        AudioOscillatorOptions::default().with_frequency(1200.0),
+    );
     for sample in a {
         assert!((sample - oscillator.sample(48_000, 1.0) * modulator.sample(48_000, 1.0)).abs() < 1e-6);
     }
@@ -354,14 +333,8 @@ fn graph_preparation_and_play_reject_invalid_sources_without_changing_voice_pool
             .is_err()
     );
     for settings in [
-        AudioSourceGraphOptions {
-            tail_seconds: f32::NAN,
-            ..options(0)
-        },
-        AudioSourceGraphOptions {
-            control_capacity: 0,
-            ..options(0)
-        },
+        options(0).with_tail_seconds(f32::NAN),
+        options(0).with_control_capacity(0),
     ] {
         assert!(
             definition
@@ -397,13 +370,7 @@ fn graph_preparation_and_play_reject_invalid_sources_without_changing_voice_pool
         .unwrap();
     assert!(
         audio
-            .play(
-                &program,
-                &AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                }
-            )
+            .play(&program, &AudioPlayOptions::default().with_looping(true))
             .is_err()
     );
     assert!(rx.is_empty());

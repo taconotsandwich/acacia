@@ -88,27 +88,18 @@ fn a_source_keeps_what_a_voice_can_play_and_refuses_the_rest() {
     e.set_obstruction(0.75).unwrap();
     e.set_looping(true);
     e.set_bus(AudioBusId::from_raw(3));
-    let stretch = AudioTimeStretchOptions {
-        tempo: 2.0,
-        ..Default::default()
-    };
+    let stretch = AudioTimeStretchOptions::default().with_tempo(2.0);
     e.set_time_stretch(stretch).unwrap();
-    let cone = AudioCone {
-        inner_angle: 30.0_f32.to_radians(),
-        outer_angle: 60.0_f32.to_radians(),
-        ..Default::default()
-    };
+    let cone = AudioCone::default()
+        .with_inner_angle(30.0_f32.to_radians())
+        .with_outer_angle(60.0_f32.to_radians());
     e.set_cone(Some(cone)).unwrap();
-    let falloff = AudioAttenuation {
-        min_distance: 2.0,
-        max_distance: 9.0,
-        model: AudioAttenuationMode::Linear,
-    };
+    let falloff = AudioAttenuation::default()
+        .with_min_distance(2.0)
+        .with_max_distance(9.0)
+        .with_model(AudioAttenuationMode::Linear);
     e.set_attenuation(falloff.clone()).unwrap();
-    let listeners = AudioListenerSelection {
-        mask: 5,
-        ..Default::default()
-    };
+    let listeners = AudioListenerSelection::default().with_mask(5);
     e.set_listeners(listeners);
 
     for volume in [-0.1, f32::NAN, f32::INFINITY] {
@@ -122,24 +113,9 @@ fn a_source_keeps_what_a_voice_can_play_and_refuses_the_rest() {
     }
     assert!(e.set_occlusion(1.1).is_err());
     assert!(e.set_obstruction(-0.1).is_err());
-    assert!(
-        e.set_time_stretch(AudioTimeStretchOptions { tempo: 0.0, ..stretch })
-            .is_err()
-    );
-    assert!(
-        e.set_cone(Some(AudioCone {
-            outer_gain: f32::NAN,
-            ..cone
-        }))
-        .is_err()
-    );
-    assert!(
-        e.set_attenuation(AudioAttenuation {
-            max_distance: 2.0,
-            ..falloff.clone()
-        })
-        .is_err()
-    );
+    assert!(e.set_time_stretch(stretch.with_tempo(0.0)).is_err());
+    assert!(e.set_cone(Some(cone.with_outer_gain(f32::NAN))).is_err());
+    assert!(e.set_attenuation(falloff.clone().with_max_distance(2.0)).is_err());
 
     assert_eq!((e.volume(), e.playback_rate(), e.pan()), (0.5, 1.5, -1.0));
     assert_eq!((e.occlusion(), e.obstruction()), (0.25, 0.75));

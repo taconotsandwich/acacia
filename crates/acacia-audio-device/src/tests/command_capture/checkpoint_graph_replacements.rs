@@ -56,11 +56,9 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
     );
     let new = checkpoint_graphs::source(
         SourceGraphNodeKind::Oscillator {
-            options: AudioOscillatorOptions {
-                waveform: AudioWaveform::Noise,
-                noise_seed: 719,
-                ..Default::default()
-            },
+            options: AudioOscillatorOptions::default()
+                .with_waveform(AudioWaveform::Noise)
+                .with_noise_seed(719),
         },
         1,
         &clip,
@@ -76,28 +74,14 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
                 let mut run = Run::new();
                 let voice = run
                     .audio
-                    .play(
-                        &old,
-                        &AudioPlayOptions {
-                            playback_rate: 0.713,
-                            ..Default::default()
-                        },
-                    )
+                    .play(&old, &AudioPlayOptions::default().with_playback_rate(0.713))
                     .unwrap();
                 run.audio
                     .set_graph_value(voice, "gain", AudioGraphValue::Float(0.4), 141)
                     .unwrap();
                 run.render(37);
                 run.audio
-                    .replace_graph(
-                        voice,
-                        &new,
-                        100,
-                        AudioFade {
-                            seconds: 61.5 / 48000.0,
-                            shape,
-                        },
-                    )
+                    .replace_graph(voice, &new, 100, AudioFade::new(61.5 / 48000.0, shape))
                     .unwrap();
                 run.audio
                     .set_graph_value(voice, "gain", AudioGraphValue::Float(0.7), 211)
@@ -211,13 +195,11 @@ fn command_capture_checkpoint_preserves_replacements_on_scheduled_and_released_v
         let new = graphs::graph(0.7, "gain", 8);
         let voice = run
             .audio
-            .play(
-                &old,
-                &AudioPlayOptions {
-                    start_at: scheduled.then_some(211.into()),
-                    ..Default::default()
-                },
-            )
+            .play(&old, &{
+                let mut options = AudioPlayOptions::default();
+                options.start_at = scheduled.then_some(211.into());
+                options
+            })
             .unwrap();
         run.audio
             .replace_graph(voice, &new, 251, AudioFade::ease_out(17.0 / 48000.0))

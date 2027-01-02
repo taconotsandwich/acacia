@@ -77,14 +77,14 @@ fn dynamic_parameter_metadata_remains_owned_after_processor_reclamation() {
         .add_custom_effect(MASTER, |_, _, _| {
             Box::new(NamedScale {
                 name: String::from("registered scale"),
-                parameters: vec![AudioEffectParameterInfo {
-                    name: String::from("registered gain").into(),
-                    shape: acacia_audio_effects::effects::AudioEffectParameterShape::Float {
+                parameters: vec![AudioEffectParameterInfo::from_shape(
+                    "registered gain",
+                    acacia_audio_effects::effects::AudioEffectParameterShape::Float {
                         min: 0.0,
                         max: 4.0,
                         default: 1.0,
                     },
-                }],
+                )],
                 gain: 1.0,
                 dropped: Arc::clone(&dropped),
             })

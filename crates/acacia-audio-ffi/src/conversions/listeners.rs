@@ -35,15 +35,14 @@ impl FromFfi<FfiAudioListener> for AudioListener {
                 reason: "must be zero or one",
             });
         }
-        let listener = Self {
-            position: Vector3::new(value.position_x, value.position_y, value.position_z),
-            forward: Vector3::new(value.forward_x, value.forward_y, value.forward_z),
-            up: Vector3::new(value.up_x, value.up_y, value.up_z),
-            velocity: Vector3::new(value.velocity_x, value.velocity_y, value.velocity_z),
-            volume: value.volume,
-            weight: value.weight,
-            enabled: value.enabled != 0,
-        };
+        let listener = Self::default()
+            .with_position(Vector3::new(value.position_x, value.position_y, value.position_z))
+            .with_forward(Vector3::new(value.forward_x, value.forward_y, value.forward_z))
+            .with_up(Vector3::new(value.up_x, value.up_y, value.up_z))
+            .with_velocity(Vector3::new(value.velocity_x, value.velocity_y, value.velocity_z))
+            .with_volume(value.volume)
+            .with_weight(value.weight)
+            .with_enabled(value.enabled != 0);
         listener.validate()?;
         Ok(listener)
     }

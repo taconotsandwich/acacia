@@ -77,6 +77,7 @@ fn load_text(state: &AudioEffectLoadState) -> String {
         AudioEffectLoadState::NeedsImpulse => "needs an impulse response".to_string(),
         AudioEffectLoadState::Loading => "loading".to_string(),
         AudioEffectLoadState::Failed(reason) => format!("failed: {reason}"),
+        _ => "unavailable".to_string(),
     }
 }
 

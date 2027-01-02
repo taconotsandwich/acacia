@@ -12,11 +12,10 @@ pub(crate) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioEr
         .media_devices()
         .map_err(|error| AudioError::Device(super::describe(&error)))?;
     let supported = media.get_supported_constraints();
-    Ok(AudioInputProcessingCapabilities {
-        echo_cancellation: supported.get_echo_cancellation().unwrap_or(false),
-        noise_suppression: supported.get_noise_suppression().unwrap_or(false),
-        automatic_gain_control: supported.get_auto_gain_control().unwrap_or(false),
-    })
+    Ok(AudioInputProcessingCapabilities::default()
+        .with_echo_cancellation(supported.get_echo_cancellation().unwrap_or(false))
+        .with_noise_suppression(supported.get_noise_suppression().unwrap_or(false))
+        .with_automatic_gain_control(supported.get_auto_gain_control().unwrap_or(false)))
 }
 
 fn constraint(mode: AudioInputProcessingMode) -> web_sys::ConstrainBooleanParameters {
@@ -47,9 +46,8 @@ pub(super) fn status(stream: &web_sys::MediaStream) -> AudioInputProcessingStatu
         return AudioInputProcessingStatus::default();
     };
     let settings = track.get_settings();
-    AudioInputProcessingStatus {
-        echo_cancellation: state(settings.get_echo_cancellation()),
-        noise_suppression: state(settings.get_noise_suppression()),
-        automatic_gain_control: state(settings.get_auto_gain_control()),
-    }
+    AudioInputProcessingStatus::default()
+        .with_echo_cancellation(state(settings.get_echo_cancellation()))
+        .with_noise_suppression(state(settings.get_noise_suppression()))
+        .with_automatic_gain_control(state(settings.get_auto_gain_control()))
 }

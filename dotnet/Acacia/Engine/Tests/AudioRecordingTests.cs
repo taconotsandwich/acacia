@@ -25,19 +25,19 @@ public sealed class AudioRecordingTests
         Assert.Equal(native.Frames, status.Frames);
         Assert.Equal(native.MaxFrames, status.MaxFrames);
         Assert.Equal(native.DroppedFrames, status.DroppedFrames);
-        Assert.Equal(native.Discontinuities, status.Discontinuities);
+        Assert.Equal((long)native.Discontinuities, status.Discontinuities);
         Assert.True(status.Paused && status.Finished && status.LimitReached);
     }
 
     [Fact]
     public void InvalidBudgetsFailBeforeNativeCalls()
     {
-        Assert.Equal(2_880_000u, new AudioRecordingOptions().MaxFrames);
+        Assert.Equal(2_880_000, new AudioRecordingOptions().MaxFrames);
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = 0 })
         );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
-            AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = uint.MaxValue })
+            AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = int.MaxValue })
         );
         Assert.Throws<ArgumentException>(() => new AudioRecording(0));
     }

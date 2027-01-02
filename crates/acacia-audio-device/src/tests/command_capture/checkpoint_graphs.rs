@@ -68,10 +68,7 @@ pub(super) fn source(kind: SourceGraphNodeKind, channels: u16, clip: &Arc<AudioC
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            AudioSourceGraphOptions {
-                tail_seconds: 0.01,
-                ..Default::default()
-            },
+            AudioSourceGraphOptions::default().with_tail_seconds(0.01),
             |_| Some(Arc::clone(clip)),
         )
         .unwrap()
@@ -93,11 +90,9 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
         (clip_node(), 1),
         (
             SourceGraphNodeKind::Oscillator {
-                options: AudioOscillatorOptions {
-                    waveform: AudioWaveform::Noise,
-                    noise_seed: 931,
-                    ..Default::default()
-                },
+                options: AudioOscillatorOptions::default()
+                    .with_waveform(AudioWaveform::Noise)
+                    .with_noise_seed(931),
             },
             1,
         ),
@@ -105,12 +100,10 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
             SourceGraphNodeKind::Granular {
                 clip: "tone".into(),
                 autoplay: true,
-                options: AudioGranularOptions {
-                    grains_per_second: 739.0,
-                    grain_seconds: 0.021,
-                    seed: 719,
-                    ..Default::default()
-                },
+                options: AudioGranularOptions::default()
+                    .with_grains_per_second(739.0)
+                    .with_grain_seconds(0.021)
+                    .with_seed(719),
             },
             2,
         ),
@@ -122,11 +115,9 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
                 .audio
                 .play(
                     &source,
-                    &AudioPlayOptions {
-                        playback_rate: 0.713,
-                        fade_in: AudioFade::linear(0.017),
-                        ..Default::default()
-                    },
+                    &AudioPlayOptions::default()
+                        .with_playback_rate(0.713)
+                        .with_fade_in(AudioFade::linear(0.017)),
                 )
                 .unwrap();
             run.audio
@@ -135,11 +126,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
             run.audio
                 .play(
                     &source,
-                    &AudioPlayOptions {
-                        volume: 0.27,
-                        start_at: Some(373.into()),
-                        ..Default::default()
-                    },
+                    &AudioPlayOptions::default().with_volume(0.27).with_start_at(373.into()),
                 )
                 .unwrap();
             run.render(211);

@@ -26,11 +26,9 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
         );
         let channels = layout.channels();
         for bus in [false, true] {
-            let config = AudioMixerSettings {
-                mix_layout: Some(layout.clone()),
-                buffer_size: 8,
-                ..Default::default()
-            };
+            let config = AudioMixerSettings::default()
+                .with_mix_layout(layout.clone())
+                .with_buffer_size(8);
             let (mut world, receiver) = super::support::audio_world_with_config(config);
             let samples: Vec<_> = (0..channels).map(|channel| (channel + 1) as f32 * 0.01).collect();
             let clip: AudioClip =

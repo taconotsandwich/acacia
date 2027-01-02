@@ -285,17 +285,15 @@ impl Engine {
         }
         let settings = &selected.settings;
         let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    start_time: settings.start,
-                    looping: settings.looped.is_some(),
-                    loop_region: settings.looped.as_ref().map(|seconds| selected.clip.frames_of(seconds)),
-                    playback_rate: settings.rate,
-                    time_stretch: settings.stretch,
-                    ..AudioPlayOptions::default()
-                },
-            )
+            .play(&clip, &{
+                let mut options = AudioPlayOptions::default()
+                    .with_start_time(settings.start)
+                    .with_looping(settings.looped.is_some())
+                    .with_playback_rate(settings.rate)
+                    .with_time_stretch(settings.stretch);
+                options.loop_region = settings.looped.as_ref().map(|seconds| selected.clip.frames_of(seconds));
+                options
+            })
             .map_err(|error| error.to_string())?;
         Ok(Started::Playing(Box::new(Self {
             request: selected.clip.request,

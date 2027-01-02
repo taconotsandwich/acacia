@@ -118,10 +118,7 @@ impl Game {
     pub(in crate::audio_authoring) fn start_on(project: &Path, config: AudioMixerSettings) -> RefCell<Self> {
         let mut app = App::new();
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        app.add_resource(AudioMixerSettings {
-            sample_rate: RATE as u32,
-            ..config
-        });
+        app.add_resource(config.with_sample_rate(RATE as u32));
         app.add_plugin(AudioPlugin::without_output());
         let token = InspectToken::from_hex(TOKEN).unwrap();
         let server = RemoteInspectionServer::bind_from_world(
@@ -198,10 +195,7 @@ impl Game {
     fn play_looping(&mut self, samples: Arc<[f32]>) -> AudioVoiceId {
         let frames = samples.len();
         let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
-        let options = AudioPlayOptions {
-            looping: true,
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default().with_looping(true);
         self.with_world(|world| {
             AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .play(&clip, &options)

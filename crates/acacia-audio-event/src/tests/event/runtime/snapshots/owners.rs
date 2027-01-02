@@ -57,7 +57,7 @@ fn snapshot_owners_retain_zero_intensity_and_restart_with_the_last_target() {
         assert_eq!(h.events.state(id), EventState::Sustaining);
         h.events.pause(id).unwrap();
         h.events
-            .set_snapshot_intensity(id, 0.5, AudioFade { seconds: 0.01, shape })
+            .set_snapshot_intensity(id, 0.5, AudioFade::new(0.01, shape))
             .unwrap();
         h.tick();
         weights(&h.render(481), |frame| {

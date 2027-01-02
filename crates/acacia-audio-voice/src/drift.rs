@@ -5,11 +5,26 @@ use acacia_audio_core::engine::Validate;
 
 /// Smoothly adjust monitor resampling to follow independent device clocks.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AudioInputDriftOptions {
     /// Maximum rate change in parts per million, from 1 to 10,000.
     pub max_correction_ppm: f32,
     /// Response time in seconds, from 0.1 to 60. Longer values reject more jitter.
     pub response_seconds: f32,
+}
+
+impl AudioInputDriftOptions {
+    /// Replaces [`Self::max_correction_ppm`].
+    pub fn with_max_correction_ppm(mut self, max_correction_ppm: f32) -> Self {
+        self.max_correction_ppm = max_correction_ppm;
+        self
+    }
+
+    /// Replaces [`Self::response_seconds`].
+    pub fn with_response_seconds(mut self, response_seconds: f32) -> Self {
+        self.response_seconds = response_seconds;
+        self
+    }
 }
 
 impl Default for AudioInputDriftOptions {
@@ -23,6 +38,7 @@ impl Default for AudioInputDriftOptions {
 
 /// Last render block's correction and queue depth, at the device rate.
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioInputDriftStatus {
     pub correction_ppm: f32,
     pub buffered_frames: u32,

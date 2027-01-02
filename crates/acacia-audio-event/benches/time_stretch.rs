@@ -59,10 +59,7 @@ fn fixture(case: &Case) -> Fixture {
         })
         .collect();
     let clip = AudioClip::buffered(samples.into(), RATE, CHANNELS as u16, RATE as u64, 1.0);
-    let config = AudioMixerSettings {
-        buffer_size: case.frames as u32,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buffer_size(case.frames as u32);
     let (sender, receiver) = crossbeam_channel::bounded(case.voices);
     let mut state = AudioState::new(sender, &config);
     let engine = MixerEngine::new_from_config(&config);
@@ -70,16 +67,15 @@ fn fixture(case: &Case) -> Fixture {
         let voice = state
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    volume: 1.0 / case.voices as f32,
-                    time_stretch: AudioTimeStretchOptions {
-                        tempo: case.tempo,
-                        transpose_semitones: case.transpose,
-                        quality: case.quality,
-                    },
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_looping(true)
+                    .with_volume(1.0 / case.voices as f32)
+                    .with_time_stretch(
+                        AudioTimeStretchOptions::default()
+                            .with_tempo(case.tempo)
+                            .with_transpose_semitones(case.transpose)
+                            .with_quality(case.quality),
+                    ),
             )
             .expect("benchmark time-stretched voice");
         assert!(state.time_stretch_lookahead_frames(voice).is_ok());

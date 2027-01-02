@@ -15,17 +15,14 @@ fn configure(h: &mut Harness, group: &str, mode: AudioDuckingMode, recover: bool
     h.audio
         .configure_concurrency(
             group,
-            AudioConcurrencySettings {
-                max_count: 4,
-                ducking: AudioConcurrencyDucking {
-                    volume_scale: 0.5,
-                    mode,
-                    attack_seconds: 0.01,
-                    recovery_seconds: 0.02,
-                    can_recover: recover,
-                },
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default().with_max_count(4).with_ducking(
+                AudioConcurrencyDucking::default()
+                    .with_volume_scale(0.5)
+                    .with_mode(mode)
+                    .with_attack_seconds(0.01)
+                    .with_recovery_seconds(0.02)
+                    .with_can_recover(recover),
+            ),
         )
         .unwrap();
 }
@@ -170,13 +167,7 @@ fn failed_admission_never_ducks_existing_members() {
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                ducking: AudioConcurrencyDucking {
-                    volume_scale: 0.0,
-                    ..Default::default()
-                },
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default().with_ducking(AudioConcurrencyDucking::default().with_volume_scale(0.0)),
         )
         .unwrap();
     let a = begin(&mut h, "a", &["shared"]);
@@ -319,15 +310,10 @@ fn quietest_stealing_uses_gain_before_ducking_to_avoid_feedback() {
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                max_count: 2,
-                rule: AudioConcurrencyRule::StopQuietest,
-                ducking: AudioConcurrencyDucking {
-                    volume_scale: 0.1,
-                    ..Default::default()
-                },
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default()
+                .with_max_count(2)
+                .with_rule(AudioConcurrencyRule::StopQuietest)
+                .with_ducking(AudioConcurrencyDucking::default().with_volume_scale(0.1)),
         )
         .unwrap();
     let a = begin(&mut h, "a", &["shared"]);

@@ -17,7 +17,7 @@ public sealed class AudioInspectionTests
         if (System.Environment.GetEnvironmentVariable("ACACIA_AUDIO_INSPECTION_REQUIRE_NO_REFLECTION") == "1")
             Assert.False(JsonSerializer.IsReflectionEnabledByDefault);
         var snapshot = Fixture("core");
-        Assert.Equal(ulong.MaxValue, snapshot.SampleMemory.LimitBytes);
+        Assert.Equal(long.MaxValue, snapshot.SampleMemory.LimitBytes);
         var bank = Assert.Single(snapshot.Banks);
         Assert.Equal("owned", bank.Name);
         Assert.Equal(0u, bank.ResidencyLeases);
@@ -139,7 +139,7 @@ public sealed class AudioInspectionTests
         Assert.True(session.Capturing);
         Assert.True(session.Suspended);
         Assert.Equal("Test Microphone", session.Format!.Value.DeviceName);
-        Assert.Equal(48000u, session.Format.Value.CaptureSampleRate);
+        Assert.Equal(48000, session.Format.Value.CaptureSampleRate);
         Assert.Equal(3ul, session.AvailableFrames);
         Assert.Equal(3ul, session.Position.Captured);
         Assert.Equal(0ul, session.Position.Consumed);

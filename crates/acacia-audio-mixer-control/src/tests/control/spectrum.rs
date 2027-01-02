@@ -16,15 +16,10 @@ const RATE: u32 = 48_000;
 const BIN: usize = 43;
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        sample_rate: RATE,
-        buffer_size: 512,
-        buses: vec![AudioBusConfig {
-            name: "Voice".into(),
-            ..Default::default()
-        }],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_sample_rate(RATE)
+        .with_buffer_size(512)
+        .with_buses(vec![AudioBusConfig::default().with_name("Voice")])
 }
 
 fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
@@ -128,10 +123,7 @@ fn bad_buses_and_options_send_nothing() {
         mixer.stop_spectrum(AudioBusId::from_raw(7)),
         Err(AudioError::InvalidBus(_))
     ));
-    let options = AudioSpectrumOptions {
-        window_size: 1000,
-        ..Default::default()
-    };
+    let options = AudioSpectrumOptions::default().with_window_size(1000);
     assert!(matches!(
         mixer.start_spectrum(AudioBusId::MASTER, &options),
         Err(AudioError::InvalidParameter {
@@ -146,18 +138,13 @@ fn bad_buses_and_options_send_nothing() {
 #[test]
 fn starting_again_replaces_the_tap() {
     let (mut mixer, receiver) = controls();
-    let small = AudioSpectrumOptions {
-        window_size: 256,
-        ..Default::default()
-    };
+    let small = AudioSpectrumOptions::default().with_window_size(256);
     mixer.start_spectrum(AudioBusId::MASTER, &small).unwrap();
     let first = take_analyzer(&receiver, AudioBusId::MASTER).unwrap();
-    let wide = AudioSpectrumOptions {
-        window_size: 512,
-        window: AudioSpectrumWindow::Blackman,
-        hop_size: 64,
-        ..Default::default()
-    };
+    let wide = AudioSpectrumOptions::default()
+        .with_window_size(512)
+        .with_window(AudioSpectrumWindow::Blackman)
+        .with_hop_size(64);
     mixer.start_spectrum(AudioBusId::MASTER, &wide).unwrap();
     let mut second = take_analyzer(&receiver, AudioBusId::MASTER).unwrap();
     drop(first);

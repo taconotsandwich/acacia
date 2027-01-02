@@ -13,14 +13,12 @@ use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_
 use std::sync::Arc;
 
 fn snapshot(name: &str) -> AudioSnapshot {
-    AudioSnapshot {
-        name: name.into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), -12.0), ("Music/Vocals".into(), -6.0)],
-        effect_params: vec![("Music/Reverb".into(), 1, 0, 0.5)],
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.1,
-    }
+    AudioSnapshot::new(name)
+        .with_priority(1)
+        .with_bus_volumes(vec![("Master".into(), -12.0), ("Music/Vocals".into(), -6.0)])
+        .with_effect_params(vec![("Music/Reverb".into(), 1, 0, 0.5)])
+        .with_fade_in_seconds(0.0)
+        .with_fade_out_seconds(0.1)
 }
 
 #[test]

@@ -36,16 +36,8 @@ fn scheduler_budget_covers_slots_and_retained_dispatch_payloads() {
     let baseline = memory.usage(None).reserved_bytes;
     let mut scheduler = None;
     let allocations = measure_memory_operations(|| {
-        scheduler = Some(
-            MidiScheduler::new(
-                &audio,
-                MidiQueueOptions {
-                    capacity: 4,
-                    max_bytes: 12,
-                },
-            )
-            .unwrap(),
-        );
+        scheduler =
+            Some(MidiScheduler::new(&audio, MidiQueueOptions::default().with_capacity(4).with_max_bytes(12)).unwrap());
     });
     let slots = memory.usage(None).reserved_bytes;
     assert_eq!(slots - baseline, allocations.allocated_bytes);

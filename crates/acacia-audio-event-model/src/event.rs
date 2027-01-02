@@ -271,10 +271,12 @@ impl Validate for AudioEventDefinition {
             ));
         }
         for (index, name) in self.concurrency.iter().enumerate() {
-            nested_field(
-                &format!("concurrency[{index}]"),
-                acacia_audio_mixer::event::concurrency::validate_name(name),
-            )?;
+            acacia_audio_mixer::event::concurrency::validate_name(name).map_err(|error| match error {
+                AudioError::InvalidParameter { reason, .. } => {
+                    AudioError::InvalidEvent(format!("concurrency[{index}]: {reason}"))
+                }
+                other => other,
+            })?;
             if self.concurrency[..index].contains(name) {
                 return Err(AudioError::InvalidEvent(format!(
                     "concurrency[{index}]: duplicate concurrency group"

@@ -16,14 +16,8 @@ fn note(key: u8) -> MidiMessage {
 #[test]
 fn schedule_orders_deadlines_and_equal_deadlines_after_cancellation_without_allocations() {
     let (audio, _rx) = audio();
-    let mut scheduler = MidiScheduler::new(
-        &audio,
-        MidiQueueOptions {
-            capacity: 4,
-            max_bytes: 12,
-        },
-    )
-    .unwrap();
+    let mut scheduler =
+        MidiScheduler::new(&audio, MidiQueueOptions::default().with_capacity(4).with_max_bytes(12)).unwrap();
     let clock = audio.clock_handle();
     let later = scheduler.schedule(20, note(1)).unwrap();
     let cancelled = scheduler.schedule(10, note(2)).unwrap();
@@ -69,14 +63,8 @@ fn schedule_orders_deadlines_and_equal_deadlines_after_cancellation_without_allo
 fn count_and_byte_limits_reject_atomically_and_cancel_releases_both_budgets() {
     let (audio, _rx) = audio();
     for options in [
-        MidiQueueOptions {
-            capacity: 2,
-            max_bytes: 3,
-        },
-        MidiQueueOptions {
-            capacity: 1,
-            max_bytes: 10,
-        },
+        MidiQueueOptions::default().with_capacity(2).with_max_bytes(3),
+        MidiQueueOptions::default().with_capacity(1).with_max_bytes(10),
     ] {
         let mut scheduler = MidiScheduler::new(&audio, options).unwrap();
         let first = scheduler.schedule(0, note(60)).unwrap();
@@ -92,22 +80,10 @@ fn count_and_byte_limits_reject_atomically_and_cancel_releases_both_budgets() {
         assert_eq!(scheduler.status().cancelled, 2);
     }
     for options in [
-        MidiQueueOptions {
-            capacity: 0,
-            max_bytes: 1,
-        },
-        MidiQueueOptions {
-            capacity: 1,
-            max_bytes: 0,
-        },
-        MidiQueueOptions {
-            capacity: 65537,
-            max_bytes: 1,
-        },
-        MidiQueueOptions {
-            capacity: 1,
-            max_bytes: 67_108_865,
-        },
+        MidiQueueOptions::default().with_capacity(0).with_max_bytes(1),
+        MidiQueueOptions::default().with_capacity(1).with_max_bytes(0),
+        MidiQueueOptions::default().with_capacity(65537).with_max_bytes(1),
+        MidiQueueOptions::default().with_capacity(1).with_max_bytes(67_108_865),
     ] {
         assert!(MidiScheduler::new(&audio, options).is_err());
     }

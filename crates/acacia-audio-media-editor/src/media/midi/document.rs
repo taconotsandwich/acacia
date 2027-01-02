@@ -35,26 +35,23 @@ pub fn sampler_template(name: &str) -> String {
 }
 
 pub(super) fn new_instrument(program: u8) -> MidiInstrument {
-    MidiInstrument {
-        bank: 0,
-        program,
-        drums: false,
-        name: format!("Program {program}"),
-        regions: vec![new_region()],
-        articulation: MidiArticulation::default(),
-    }
+    MidiInstrument::default()
+        .with_bank(0)
+        .with_program(program)
+        .with_drums(false)
+        .with_name(format!("Program {program}"))
+        .with_regions(vec![new_region()])
+        .with_articulation(MidiArticulation::default())
 }
 
 pub(super) fn new_region() -> MidiRegion {
-    MidiRegion {
-        keys: MidiKeyRange::default(),
-        velocities: MidiKeyRange::default(),
-        sample: 0,
-        sample_options: Default::default(),
-        key_group: 0,
-        self_non_exclusive: false,
-        articulation: None,
-    }
+    MidiRegion::default()
+        .with_keys(MidiKeyRange::default())
+        .with_velocities(MidiKeyRange::default())
+        .with_sample(0)
+        .with_sample_options(Default::default())
+        .with_key_group(0)
+        .with_self_non_exclusive(false)
 }
 
 fn check_sampler(text: &str) -> Vec<Diagnostic> {

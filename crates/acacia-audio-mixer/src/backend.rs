@@ -59,6 +59,7 @@ pub fn stream_route(stream: &cpal::Stream) -> Option<DeviceRoute> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioBackend {
     #[serde(rename = "coreaudio")]
     CoreAudio = 0,

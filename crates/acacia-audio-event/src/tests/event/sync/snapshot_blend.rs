@@ -11,14 +11,12 @@ const FADE_SECONDS: f32 = 1.0;
 const FADE_FRAMES: u64 = 48_000;
 
 fn snapshot(name: &str, priority: u8, db: f32) -> AudioSnapshot {
-    AudioSnapshot {
-        name: name.into(),
-        priority,
-        bus_volumes: vec![("Master".into(), db)],
-        effect_params: Vec::new(),
-        fade_in_seconds: FADE_SECONDS,
-        fade_out_seconds: FADE_SECONDS,
-    }
+    AudioSnapshot::new(name)
+        .with_priority(priority)
+        .with_bus_volumes(vec![("Master".into(), db)])
+        .with_effect_params(Vec::new())
+        .with_fade_in_seconds(FADE_SECONDS)
+        .with_fade_out_seconds(FADE_SECONDS)
 }
 
 fn activate(h: &mut Harness, data: &AudioSnapshot, fade: AudioFade) {
@@ -122,10 +120,7 @@ fn rendered_pcm_follows_the_crossfade_and_keeps_an_equal_level() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_looping(true),
         )
         .unwrap();
     let dry = h.render(8)[0];
@@ -140,14 +135,12 @@ fn rendered_pcm_follows_the_crossfade_and_keeps_an_equal_level() {
 
 /// Sets the gain of one of two gain effects on the master bus.
 fn effect_snapshot(name: &str, priority: u8, slot: u8, value: f32) -> AudioSnapshot {
-    AudioSnapshot {
-        name: name.into(),
-        priority,
-        bus_volumes: Vec::new(),
-        effect_params: vec![("Master".into(), slot, 0, value)],
-        fade_in_seconds: FADE_SECONDS,
-        fade_out_seconds: FADE_SECONDS,
-    }
+    AudioSnapshot::new(name)
+        .with_priority(priority)
+        .with_bus_volumes(Vec::new())
+        .with_effect_params(vec![("Master".into(), slot, 0, value)])
+        .with_fade_in_seconds(FADE_SECONDS)
+        .with_fade_out_seconds(FADE_SECONDS)
 }
 
 fn with_gain_effects(h: &mut Harness) {
@@ -249,10 +242,7 @@ fn blending_overlapping_layers_costs_the_callback_no_allocation() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_looping(true),
         )
         .unwrap();
     h.render(256);

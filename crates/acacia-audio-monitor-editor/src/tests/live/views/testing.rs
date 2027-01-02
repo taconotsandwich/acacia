@@ -156,10 +156,7 @@ impl Game {
     fn play_looping(&mut self, samples: Arc<[f32]>) -> AudioVoiceId {
         let frames = samples.len();
         let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
-        let options = AudioPlayOptions {
-            looping: true,
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default().with_looping(true);
         let voice = self.state.play(&clip, &options).unwrap();
         self.voices.push(voice);
         voice

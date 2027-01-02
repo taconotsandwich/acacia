@@ -5,10 +5,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn clip() -> RecordedGraphClip {
     RecordedGraphClip {
         metadata: AudioClipMetadata {
-            cues: vec![acacia_audio_core::AudioCue {
-                label: "recorded cue".into(),
-                ..Default::default()
-            }],
+            cues: vec![acacia_audio_core::AudioCue::default().with_label("recorded cue")],
             ..Default::default()
         },
         data: RecordedGraphAsset::Buffer {

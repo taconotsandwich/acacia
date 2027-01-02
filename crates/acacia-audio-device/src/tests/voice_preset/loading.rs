@@ -19,22 +19,17 @@ struct Harness {
 
 impl Harness {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            sample_rate: 1_000,
-            buffer_size: 64,
-            mix_layout: Some(AudioSpeakerLayout::mono()),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_sample_rate(1_000)
+            .with_buffer_size(64)
+            .with_mix_layout(AudioSpeakerLayout::mono());
         let (tx, commands) = crossbeam_channel::bounded(1);
         let mut audio = AudioState::new(tx, &config);
         let voice = audio
             .play(
                 &super::clip(),
                 &acacia_audio_mixer_control::preset::PresetPlayOptions {
-                    options: AudioPlayOptions {
-                        looping: true,
-                        ..Default::default()
-                    },
+                    options: AudioPlayOptions::default().with_looping(true),
                     preset: Some(AudioPreset {
                         effects: vec![AudioEffectConfig::Gain { gain_db: -6.0206 }.into()],
                         ..Default::default()

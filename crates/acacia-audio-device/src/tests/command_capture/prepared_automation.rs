@@ -28,16 +28,8 @@ use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInter
 fn curve(first: f32, last: f32) -> AutomationCurve {
     AutomationCurve::new(
         &[
-            AudioAutomationPoint {
-                dsp_sample: 17,
-                value: first,
-                shape: CurveShape::SCurve,
-            },
-            AudioAutomationPoint {
-                dsp_sample: 417,
-                value: last,
-                shape: CurveShape::Linear,
-            },
+            AudioAutomationPoint::new(17, first, CurveShape::SCurve),
+            AudioAutomationPoint::new(417, last, CurveShape::Linear),
         ],
         &acacia_audio_core::AudioMemory::default(),
     )
@@ -150,14 +142,8 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
             2 => effect.controls[0].automation[1].dsp_sample = 0,
             3 => effect.controls[0].automation[0].value = f32::INFINITY,
             4 => {
-                effect.controls[0].automation = vec![
-                    AudioAutomationPoint {
-                        dsp_sample: 0,
-                        value: 0.0,
-                        shape: CurveShape::Linear,
-                    };
-                    AutomationCurve::MAX_POINTS + 1
-                ]
+                effect.controls[0].automation =
+                    vec![AudioAutomationPoint::new(0, 0.0, CurveShape::Linear); AutomationCurve::MAX_POINTS + 1]
             }
             _ => unreachable!(),
         }
@@ -169,33 +155,25 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
 }
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        buses: vec![AudioBusConfig {
-            name: "Return".into(),
-            id: Some(9),
-            ..Default::default()
-        }],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4)
+        .with_buses(vec![AudioBusConfig::default().with_name("Return").with_id(9)])
 }
 
 #[test]
 fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replacement() {
     let mut config = config();
-    config.buses.push(AudioBusConfig {
-        name: "Dry".into(),
-        id: Some(41),
-        ..Default::default()
-    });
-    config.sends.push(acacia_audio_mixer::config::AudioSendConfig {
-        source: "Dry".into(),
-        target: "Return".into(),
-        level: 0.7,
-        tap: AudioSendTap::PreFader,
-    });
+    config
+        .buses
+        .push(AudioBusConfig::default().with_name("Dry").with_id(41));
+    config.sends.push(acacia_audio_mixer::config::AudioSendConfig::new(
+        "Dry",
+        "Return",
+        0.7,
+        AudioSendTap::PreFader,
+    ));
     let mut run = Run::configured(config.clone());
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let mut graph = BusGraph::from_config(
@@ -219,11 +197,9 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
     run.audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                bus: AudioBusId::from_raw(41),
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_bus(AudioBusId::from_raw(41))
+                .with_looping(true),
         )
         .unwrap();
     run.render(93);
@@ -296,10 +272,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     voice.transpose_automation = curve(-4.0, 7.0);
     voice.time_stretch = Some(
         acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-            AudioTimeStretchOptions {
-                quality: AudioTimeStretchQuality::LowLatency,
-                ..Default::default()
-            },
+            AudioTimeStretchOptions::default().with_quality(AudioTimeStretchQuality::LowLatency),
             1,
             48000,
             &acacia_audio_core::AudioMemory::default(),

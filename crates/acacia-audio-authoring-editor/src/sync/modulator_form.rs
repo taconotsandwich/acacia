@@ -164,6 +164,7 @@ pub(super) fn target_text(target: &AudioModulationTarget, buses: &[AudioBusEntry
         AudioModulationTarget::SendLevel { bus, tap } => {
             format!("send_level {} {}", bus_text(bus, buses), name_of(&TAPS, tap))
         }
+        _ => String::new(),
     }
 }
 
@@ -325,6 +326,7 @@ impl ModulatorForm {
                     (INVERT, inverted.to_string()),
                 ],
             ),
+            _ => ("", Vec::new()),
         };
         let mut form = Self::fresh();
         form.target = target_text(&modulator.target(), buses);

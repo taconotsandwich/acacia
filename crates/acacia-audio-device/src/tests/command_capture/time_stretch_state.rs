@@ -12,11 +12,10 @@ use acacia_audio_voice::voice::time_stretch::{mapping::SourceFrame, processor::I
 
 fn prepared(samples: &[f32]) -> Box<PreparedTimeStretch> {
     let mut processor = PreparedTimeStretch::new(
-        AudioTimeStretchOptions {
-            tempo: 0.7,
-            transpose_semitones: 3.7,
-            quality: AudioTimeStretchQuality::LowLatency,
-        },
+        AudioTimeStretchOptions::default()
+            .with_tempo(0.7)
+            .with_transpose_semitones(3.7)
+            .with_quality(AudioTimeStretchQuality::LowLatency),
         2,
         48000,
         &acacia_audio_core::AudioMemory::default(),
@@ -134,10 +133,7 @@ fn time_stretch_admission_failure_preserves_live_playback_and_control_state() {
     let memory = run.audio.memory();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
-    let options = AudioTimeStretchOptions {
-        tempo: 0.7,
-        ..Default::default()
-    };
+    let options = AudioTimeStretchOptions::default().with_tempo(0.7);
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             run.audio.set_time_stretch(voice, options),

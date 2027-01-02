@@ -29,31 +29,31 @@ mod soundfield_cap;
 
 const BLOCK: usize = 128;
 /// A full-scale voice sits 12 dB over this window, so it holds 9 dB.
-const WINDOW: AudioHdrConfig = AudioHdrConfig {
-    threshold_db: -12.0,
-    ratio: 4.0,
-    attack_seconds: 0.0,
-    release_seconds: 0.0,
-    release_mode: AudioHdrReleaseMode::Exponential,
-};
+fn window() -> AudioHdrConfig {
+    AudioHdrConfig::default()
+        .with_threshold_db(-12.0)
+        .with_ratio(4.0)
+        .with_attack_seconds(0.0)
+        .with_release_seconds(0.0)
+        .with_release_mode(AudioHdrReleaseMode::Exponential)
+}
 const REDUCTION_DB: f32 = 9.0;
 
 fn mixer(music: Option<AudioHdrConfig>, master: Option<AudioHdrConfig>) -> AudioMixerSettings {
-    AudioMixerSettings {
-        mix_layout: Some(AudioSpeakerLayout::mono()),
-        sample_rate: 48_000,
-        buffer_size: BLOCK as u32,
-        master: AudioMasterConfig {
-            hdr: master,
-            ..Default::default()
-        },
-        buses: vec![AudioBusConfig {
-            name: "Music".to_string(),
-            hdr: music,
-            ..Default::default()
-        }],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_mix_layout(AudioSpeakerLayout::mono())
+        .with_sample_rate(48_000)
+        .with_buffer_size(BLOCK as u32)
+        .with_master({
+            let mut config = AudioMasterConfig::default();
+            config.hdr = master;
+            config
+        })
+        .with_buses(vec![{
+            let mut config = AudioBusConfig::default().with_name("Music");
+            config.hdr = music;
+            config
+        }])
 }
 
 fn level_parameter(max: f32) -> AudioEventParameterInfo {
@@ -110,11 +110,7 @@ impl Mix {
             frames as u64,
             frames as f64 / 48_000.0,
         );
-        let options = AudioPlayOptions {
-            bus,
-            looping: true,
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default().with_bus(bus).with_looping(true);
         let mut mix = mix;
         AudioState::of_mut(&mut mix.app.world.resource_mut::<Audio>())
             .play(&clip, &options)
@@ -151,27 +147,24 @@ fn assert_near(got: f32, expected: f32, what: &str) {
 #[test]
 fn a_declared_window_holds_the_mix_with_nothing_sent() {
     let open = Mix::playing(mixer(None, None)).level_db();
-    let on_bus = Mix::playing(mixer(Some(WINDOW), None)).level_db();
+    let on_bus = Mix::playing(mixer(Some(window()), None)).level_db();
     assert_near(on_bus, open - REDUCTION_DB, "a window on the bus");
-    let on_master = Mix::playing(mixer(None, Some(WINDOW))).level_db();
+    let on_master = Mix::playing(mixer(None, Some(window()))).level_db();
     assert_near(on_master, open - REDUCTION_DB, "a window on Master");
 }
 
 #[test]
 fn a_built_or_reset_graph_holds_its_declared_windows() {
-    let config = AudioMixerSettings {
-        bus_bindings: table(1.0),
-        ..mixer(Some(WINDOW), None)
-    };
+    let config = (mixer(Some(window()), None)).with_bus_bindings(table(1.0));
     let mut graph = BusGraph::from_config(&config, &RenderLimits::new(4, 1), &AudioMemory::default()).unwrap();
     assert!(graph.hdr.active());
     assert_eq!(graph.hdr.config(0), None);
-    assert_eq!(graph.hdr.config(1), Some(WINDOW));
+    assert_eq!(graph.hdr.config(1), Some(window()));
 
     graph.hdr.restore(1, None, 3.0);
     graph.reset();
     assert!(graph.hdr.active());
-    assert_eq!(graph.hdr.config(1), Some(WINDOW));
+    assert_eq!(graph.hdr.config(1), Some(window()));
     assert_eq!(graph.hdr.reduction_db(1), 0.0);
 
     let open = BusGraph::from_config(&mixer(None, None), &RenderLimits::new(4, 1), &AudioMemory::default()).unwrap();
@@ -182,10 +175,7 @@ fn a_built_or_reset_graph_holds_its_declared_windows() {
 
 #[test]
 fn a_declared_table_drives_its_bus_once_the_plugin_builds() {
-    let mut mix = Mix::of(AudioMixerSettings {
-        bus_bindings: table(1.0),
-        ..mixer(None, None)
-    });
+    let mut mix = Mix::of((mixer(None, None)).with_bus_bindings(table(1.0)));
     assert_eq!(mix.installed(), table(1.0));
     mix.app.run_once();
     let rows = mix.app.world.resource::<AudioEvents>().audio_bus_binding_inspection();
@@ -206,24 +196,17 @@ fn a_changed_file_moves_the_running_mix() {
     let mut mix = Mix::playing(mixer(None, None));
     let open = mix.level_db();
 
-    mix.apply(mixer(Some(WINDOW), None));
+    mix.apply(mixer(Some(window()), None));
     assert_near(mix.level_db(), open - REDUCTION_DB, "window added");
 
-    let wider = AudioHdrConfig {
-        threshold_db: -6.0,
-        ratio: 2.0,
-        ..WINDOW
-    };
+    let wider = window().with_threshold_db(-6.0).with_ratio(2.0);
     mix.apply(mixer(Some(wider), None));
     assert_near(mix.level_db(), open - 3.0, "window changed");
 
     mix.apply(mixer(None, None));
     assert_near(mix.level_db(), open, "window removed");
 
-    mix.apply(AudioMixerSettings {
-        bus_bindings: table(1.0),
-        ..mixer(None, None)
-    });
+    mix.apply((mixer(None, None)).with_bus_bindings(table(1.0)));
     assert_eq!(mix.installed(), table(1.0));
     mix.apply(mixer(None, None));
     assert_eq!(mix.installed(), AudioBusBindings::default());
@@ -233,25 +216,16 @@ fn a_changed_file_moves_the_running_mix() {
 fn a_window_on_a_bus_the_mix_lacks_leaves_the_rest_applied() {
     let mut mix = Mix::playing(mixer(None, None));
     let open = mix.level_db();
-    let mut next = mixer(Some(WINDOW), None);
-    next.buses.insert(
-        0,
-        AudioBusConfig {
-            name: "Added".to_string(),
-            hdr: Some(WINDOW),
-            ..Default::default()
-        },
-    );
+    let mut next = mixer(Some(window()), None);
+    next.buses
+        .insert(0, AudioBusConfig::default().with_name("Added").with_hdr(window()));
     mix.apply(next);
     assert_near(mix.level_db(), open - REDUCTION_DB, "the bus it has");
 }
 
 #[test]
 fn a_table_the_events_refuse_leaves_the_one_they_hold() {
-    let mut mix = Mix::of(AudioMixerSettings {
-        bus_bindings: table(1.0),
-        ..mixer(None, None)
-    });
+    let mut mix = Mix::of((mixer(None, None)).with_bus_bindings(table(1.0)));
     let conflict = mix
         .app
         .world
@@ -263,19 +237,13 @@ fn a_table_the_events_refuse_leaves_the_one_they_hold() {
         conflict.contains("conflicting global parameter definitions"),
         "{conflict}"
     );
-    mix.apply(AudioMixerSettings {
-        bus_bindings: table(2.0),
-        ..mixer(None, None)
-    });
+    mix.apply((mixer(None, None)).with_bus_bindings(table(2.0)));
     assert_eq!(mix.installed(), table(1.0));
 }
 
 #[test]
 fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
-    let config = AudioMixerSettings {
-        bus_bindings: table(1.0),
-        ..mixer(Some(WINDOW), Some(WINDOW))
-    };
+    let config = (mixer(Some(window()), Some(window()))).with_bus_bindings(table(1.0));
     let stored = config.to_value_table().unwrap();
     assert_eq!(AudioMixerSettings::from_value_table(&stored).unwrap(), config);
 
@@ -285,18 +253,14 @@ fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
     let world = acacia_ecs::World::new();
     let mut scoped = table(1.0);
     scoped.parameters[0].flags = AudioEventParameterFlags::empty();
-    let refused = AudioMixerSettings {
-        bus_bindings: scoped,
-        ..mixer(None, None)
-    }
-    .prepare_apply(&world);
+    let refused = (mixer(None, None)).with_bus_bindings(scoped).prepare_apply(&world);
     let Err(SettingsError::InvalidValue { field, message }) = refused else {
         panic!("a bus binding on an instance parameter was accepted");
     };
     assert_eq!(field, "bus_bindings");
     assert!(message.contains("must read a global parameter"), "{message}");
 
-    let closed = AudioHdrConfig { ratio: 0.5, ..WINDOW };
+    let closed = window().with_ratio(0.5);
     let refused = mixer(Some(closed), None).prepare_apply(&world);
     let Err(SettingsError::InvalidValue { field, .. }) = refused else {
         panic!("a ratio under one was accepted");
@@ -312,35 +276,22 @@ fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
 fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
     ConcurrencyGroupConfig {
         name: name.to_string(),
-        settings: AudioConcurrencySettings {
-            max_count,
-            ducking: AudioConcurrencyDucking {
-                volume_scale: 0.5,
-                ..Default::default()
-            },
-            ..Default::default()
-        },
+        settings: AudioConcurrencySettings::default()
+            .with_max_count(max_count)
+            .with_ducking(AudioConcurrencyDucking::default().with_volume_scale(0.5)),
     }
 }
 
 fn grouped(groups: Vec<ConcurrencyGroupConfig>) -> AudioMixerSettings {
-    AudioMixerSettings {
-        concurrency: groups,
-        ..mixer(None, None)
-    }
+    (mixer(None, None)).with_concurrency(groups)
 }
 
 impl Mix {
     /// Start a voice in the group `name`, as a game does.
     fn join(&mut self, name: &str) -> Result<acacia_audio_core::AudioVoiceId, acacia_audio_core::AudioError> {
         let clip = AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01);
-        let options = AudioPlayOptions {
-            concurrency: AudioConcurrencyOptions {
-                groups: vec![name.to_string()],
-                ..Default::default()
-            },
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default()
+            .with_concurrency(AudioConcurrencyOptions::default().with_groups(vec![name.to_string()]));
         AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>()).play(&clip, &options)
     }
 
@@ -399,12 +350,11 @@ fn haptic(device: u32) -> HapticBusRow {
         device,
         low_gain: 0.5,
         high_gain: 1.5,
-        envelope: AudioEnvelopeOptions {
-            attack_ms: 5.0,
-            release_ms: 50.0,
-            hop_size: 128,
-            mode: AudioEnvelopeMode::Rms,
-        },
+        envelope: AudioEnvelopeOptions::default()
+            .with_attack_ms(5.0)
+            .with_release_ms(50.0)
+            .with_hop_size(128)
+            .with_mode(AudioEnvelopeMode::Rms),
     }
 }
 
@@ -421,12 +371,10 @@ fn with_rows(
     audio_objects: Vec<AudioObjectConfig>,
     haptic_buses: Vec<HapticBusRow>,
 ) -> AudioMixerSettings {
-    AudioMixerSettings {
-        secondary_outputs,
-        audio_objects,
-        haptic_buses,
-        ..mixer(None, None)
-    }
+    (mixer(None, None))
+        .with_secondary_outputs(secondary_outputs)
+        .with_audio_objects(audio_objects)
+        .with_haptic_buses(haptic_buses)
 }
 
 impl Mix {

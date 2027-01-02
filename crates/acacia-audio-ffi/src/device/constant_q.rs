@@ -42,13 +42,12 @@ pub extern "C" fn acacia_audio_mixer_start_constant_q(
                 Ok(window) => window,
                 Err(error) => return error,
             };
-            let options = acacia_audio_analysis::AudioConstantQOptions {
-                min_hz,
-                bands: bands as usize,
-                bands_per_octave: bands_per_octave as usize,
-                hop_size: hop_size as usize,
-                window,
-            };
+            let options = acacia_audio_analysis::AudioConstantQOptions::default()
+                .with_min_hz(min_hz)
+                .with_bands(bands as usize)
+                .with_bands_per_octave(bands_per_octave as usize)
+                .with_hop_size(hop_size as usize)
+                .with_window(window);
             mixer::mutate(|mixer| mixer.start_constant_q(acacia_audio_core::AudioBusId::from_raw(bus), &options))
         }
         #[cfg(not(feature = "analysis"))]

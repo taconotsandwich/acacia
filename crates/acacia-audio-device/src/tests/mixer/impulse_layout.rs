@@ -113,11 +113,9 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
     let layout = AudioSpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect()).unwrap();
     for bus in [false, true] {
         for asset in [false, true] {
-            let config = AudioMixerSettings {
-                mix_layout: Some(layout.clone()),
-                buffer_size: 8,
-                ..Default::default()
-            };
+            let config = AudioMixerSettings::default()
+                .with_mix_layout(layout.clone())
+                .with_buffer_size(8);
             let (sender, receiver) = crossbeam_channel::bounded(8);
             let mut audio = AudioState::new(sender, &config);
             let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -167,10 +165,7 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
 #[test]
 fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server() {
     use acacia_audio_mixer_control::control::AudioEffectLoadState;
-    let config = AudioMixerSettings {
-        mix_layout: Some(AudioSpeakerLayout::stereo()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(AudioSpeakerLayout::stereo());
     let (sender, _receiver) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

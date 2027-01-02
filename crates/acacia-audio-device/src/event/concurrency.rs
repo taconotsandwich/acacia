@@ -29,6 +29,7 @@ pub(crate) use storage::AdmissionUndo;
 use storage::GroupSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum AudioConcurrencyPlayback {
     Event(AudioEventId),
     Voice(AudioVoiceId),
@@ -360,6 +361,7 @@ fn select<'a>(
         AudioConcurrencyRule::StopFarthestThenOldest | AudioConcurrencyRule::StopFarthestThenPreventNew => {
             candidates.min_by(|a, b| b.1.distance.total_cmp(&a.1.distance).then_with(|| oldest(a, b)))
         }
+        _ => return None,
     }?;
     let reject = match rule {
         AudioConcurrencyRule::StopLowestPriority => selected.1.priority > incoming.priority,

@@ -11,6 +11,7 @@ use std::sync::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioTransitionPhase {
     Preparing = 0,
     WaitingForData = 1,
@@ -22,6 +23,7 @@ pub enum AudioTransitionPhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AudioTransitionStatus {
     /// A cancellation attempt is waiting for an event update or voice capacity.
     pub cancellation_requested: bool,
@@ -31,6 +33,24 @@ pub struct AudioTransitionStatus {
     /// Planned destination start until Started, then its actual rendered sample.
     /// None while the request has not yet selected a boundary.
     pub start_sample: Option<u64>,
+}
+
+impl AudioTransitionStatus {
+    pub const fn new(
+        cancellation_requested: bool,
+        phase: AudioTransitionPhase,
+        late_policy: AudioTransitionLatePolicy,
+        destination_seconds: f64,
+        start_sample: Option<u64>,
+    ) -> Self {
+        Self {
+            cancellation_requested,
+            phase,
+            late_policy,
+            destination_seconds,
+            start_sample,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]

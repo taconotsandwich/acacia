@@ -256,11 +256,9 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
 #[test]
 fn failed_preparation_restores_an_evicted_voice_and_queues_nothing() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 1,
-            virtual_voices: 1,
-            ..Default::default()
-        },
+        AudioMixerSettings::default()
+            .with_physical_voices(1)
+            .with_virtual_voices(1),
         1,
     );
     h.clip("short", 1000);
@@ -270,10 +268,7 @@ fn failed_preparation_restores_an_evicted_voice_and_queues_nothing() {
         .audio
         .play(
             &clip,
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(1),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(1)),
         )
         .unwrap();
     h.render(1);

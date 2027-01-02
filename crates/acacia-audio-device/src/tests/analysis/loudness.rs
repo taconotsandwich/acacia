@@ -213,12 +213,10 @@ fn a_reset_forgets_what_was_heard() {
     let cleared = read(&shared);
     assert_eq!(
         cleared,
-        AudioLoudnessSnapshot {
-            sample_rate: RATE,
-            dsp_sample: end,
-            sequence: 51,
-            ..AudioLoudnessSnapshot::default()
-        }
+        AudioLoudnessSnapshot::default()
+            .with_sample_rate(RATE)
+            .with_dsp_sample(end)
+            .with_sequence(51)
     );
     feed(&mut analyzer, &stereo(-33.0, 4.95), 2, RATE, end + 2400);
     let snapshot = read(&shared);

@@ -242,16 +242,12 @@ fn terminal_capture_releases_its_client_before_the_game_observes_loss() {
     let mut input = AudioInput::default();
     let mut capture = input
         .open(
-            &AudioInputOptions {
-                device: Some("jack:input".into()),
-                channels: 2,
-                ..Default::default()
-            },
+            &AudioInputOptions::default().with_device("jack:input").with_channels(2),
             &clock,
             &memory,
         )
         .unwrap();
-    let options = AudioPcmOptions { capacity_frames: 16 };
+    let options = AudioPcmOptions::default().with_capacity_frames(16);
     assert!(capture.subscribe_pcm(options).is_ok());
     control(json!({"action": "restart", "downtime_ms": 500}));
     let deadline = Instant::now() + crate::workloads::PATIENCE;

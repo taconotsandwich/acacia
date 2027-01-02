@@ -103,8 +103,8 @@ public sealed class AudioSpatialDefaultsTests
         Assert.Equal(new AudioPlayOptions(), new AudioPlayOptions { Volume = 1f, UseClipMarkers = true });
         Assert.Equal(1024, default(AudioOnsetOptions).WindowSize);
         Assert.Equal(new AudioOnsetOptions(), new AudioOnsetOptions { WindowSize = 1024 });
-        Assert.Equal(128u, default(MidiSamplerOptions).Queue.Capacity);
-        Assert.Equal(1024u, default(MidiQueueOptions).Capacity);
+        Assert.Equal(128, default(MidiSamplerOptions).Queue.Capacity);
+        Assert.Equal(1024, default(MidiQueueOptions).Capacity);
     }
 
     [Fact]

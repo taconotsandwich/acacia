@@ -56,11 +56,7 @@ fn reject_corrupt(analyzer: &mut dyn AudioAnalyzer) {
 #[test]
 fn analyzer_snapshots_preserve_envelope_history_publication_and_pending_resets() {
     for mode in [AudioEnvelopeMode::Peak, AudioEnvelopeMode::Rms] {
-        let options = AudioEnvelopeOptions {
-            mode,
-            hop_size: 37,
-            ..Default::default()
-        };
+        let options = AudioEnvelopeOptions::default().with_mode(mode).with_hop_size(37);
         for warm in [0, 11, 4117] {
             let mut original = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
             let mut restored = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
@@ -80,15 +76,7 @@ fn analyzer_snapshots_preserve_envelope_history_publication_and_pending_resets()
                 assert_eq!(save(&restored), save(&original));
             }
             reject_corrupt(&mut restored);
-            let mut wrong = EnvelopeAnalyzer::new(
-                &AudioEnvelopeOptions {
-                    hop_size: 38,
-                    ..options
-                },
-                48000,
-                None,
-            )
-            .unwrap();
+            let mut wrong = EnvelopeAnalyzer::new(&options.with_hop_size(38), 48000, None).unwrap();
             assert_eq!(
                 wrong.restore_snapshot(&bytes),
                 Err(AudioProcessorSnapshotError::InvalidState)
@@ -156,13 +144,12 @@ fn analyzer_snapshots_preserve_loudness_windows_histograms_filters_and_true_peak
 #[test]
 fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
     for window in [AudioSpectrumWindow::Hann, AudioSpectrumWindow::BlackmanHarris] {
-        let options = AudioSpectrumOptions {
-            window_size: 256,
-            hop_size: 73,
-            window,
-            min_hz: 200.0,
-            max_hz: Some(14000.0),
-        };
+        let options = AudioSpectrumOptions::default()
+            .with_window_size(256)
+            .with_hop_size(73)
+            .with_window(window)
+            .with_min_hz(200.0)
+            .with_max_hz(14000.0);
         for warm in [0, 37, 1317] {
             let mut original = SpectrumAnalyzer::new(&options, 48000, None).unwrap();
             let mut restored = SpectrumAnalyzer::new(&options, 48000, None).unwrap();
@@ -187,15 +174,9 @@ fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
                 assert_eq!(save(&restored), save(&original));
             }
             reject_corrupt(&mut restored);
-            let mut wrong = SpectrumAnalyzer::new(
-                &AudioSpectrumOptions {
-                    window: AudioSpectrumWindow::Triangle,
-                    ..options.clone()
-                },
-                48000,
-                None,
-            )
-            .unwrap();
+            let mut wrong =
+                SpectrumAnalyzer::new(&options.clone().with_window(AudioSpectrumWindow::Triangle), 48000, None)
+                    .unwrap();
             assert_eq!(
                 wrong.restore_snapshot(&bytes),
                 Err(AudioProcessorSnapshotError::InvalidState)
@@ -207,12 +188,10 @@ fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
 #[cfg(feature = "analysis")]
 #[test]
 fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
-    let options = AudioConstantQOptions {
-        min_hz: 220.0,
-        bands: 24,
-        hop_size: 79,
-        ..Default::default()
-    };
+    let options = AudioConstantQOptions::default()
+        .with_min_hz(220.0)
+        .with_bands(24)
+        .with_hop_size(79);
     for warm in [0, 37, 3211] {
         let mut original = ConstantQAnalyzer::new(&options, 48000, None).unwrap();
         let mut restored = ConstantQAnalyzer::new(&options, 48000, None).unwrap();
@@ -237,15 +216,8 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
             assert_eq!(save(&restored), save(&original));
         }
         reject_corrupt(&mut restored);
-        let mut wrong = ConstantQAnalyzer::new(
-            &AudioConstantQOptions {
-                window: AudioSpectrumWindow::Hamming,
-                ..options.clone()
-            },
-            48000,
-            None,
-        )
-        .unwrap();
+        let mut wrong =
+            ConstantQAnalyzer::new(&options.clone().with_window(AudioSpectrumWindow::Hamming), 48000, None).unwrap();
         assert_eq!(
             wrong.restore_snapshot(&bytes),
             Err(AudioProcessorSnapshotError::InvalidState)
@@ -256,13 +228,11 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
 #[cfg(feature = "analysis")]
 #[test]
 fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
-    let options = AudioOnsetOptions {
-        window_size: 128,
-        hop_size: 31,
-        history_ms: 20.0,
-        min_interval_ms: 3.0,
-        ..Default::default()
-    };
+    let options = AudioOnsetOptions::default()
+        .with_window_size(128)
+        .with_hop_size(31)
+        .with_history_ms(20.0)
+        .with_min_interval_ms(3.0);
     for warm in [0, 37, 817, 5317] {
         let mut original = OnsetAnalyzer::new(&options, 48000, None).unwrap();
         let mut restored = OnsetAnalyzer::new(&options, 48000, None).unwrap();
@@ -293,15 +263,7 @@ fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
             );
         }
         reject_corrupt(&mut restored);
-        let mut wrong = OnsetAnalyzer::new(
-            &AudioOnsetOptions {
-                sensitivity: 2.7,
-                ..options.clone()
-            },
-            48000,
-            None,
-        )
-        .unwrap();
+        let mut wrong = OnsetAnalyzer::new(&options.clone().with_sensitivity(2.7), 48000, None).unwrap();
         assert_eq!(
             wrong.restore_snapshot(&bytes),
             Err(AudioProcessorSnapshotError::InvalidState)
@@ -316,7 +278,7 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
         sample_rate: 48000,
     };
     let clock = std::sync::Arc::new(acacia_audio_clock::DspClock::new(48000));
-    let options = acacia_audio_pcm::AudioPcmOptions { capacity_frames: 13 };
+    let options = acacia_audio_pcm::AudioPcmOptions::default().with_capacity_frames(13);
     let (mut original, mut reader) = acacia_audio_pcm::subscribe(format, clock.clone(), options, None).unwrap();
     original.analyze(&signal(37, 2, 101), 2, 48000, 101);
     reader.read(&mut [0.0; 26]).unwrap();
@@ -339,7 +301,7 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
     reject_corrupt(&mut restored);
     let (mut wrong, _recording) = acacia_audio_pcm::recording::start(
         format,
-        acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 13 },
+        acacia_audio_pcm::recording::AudioRecordingOptions::default().with_max_frames(13),
         None,
         None,
     )
@@ -358,7 +320,7 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
         channels: 2,
         sample_rate: 48000,
     };
-    let options = acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 97 };
+    let options = acacia_audio_pcm::recording::AudioRecordingOptions::default().with_max_frames(97);
     let (mut original, reader) = acacia_audio_pcm::recording::start(format, options, None, None).unwrap();
     original.analyze(&signal(37, 2, 101), 2, 48000, 101);
     reader.set_paused(true).unwrap();
@@ -366,24 +328,12 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
     let (mut restored, actual) = acacia_audio_pcm::recording::start(format, options, None, None).unwrap();
     restored.restore_snapshot(&bytes).unwrap();
     assert_eq!(save(&restored), bytes);
-    assert_eq!(
-        actual.status(),
-        acacia_audio_pcm::recording::AudioRecordingStatus {
-            frames: 0,
-            ..reader.status()
-        }
-    );
+    assert_eq!(actual.status(), reader.status().with_frames(0));
     reader.set_paused(false).unwrap();
     actual.set_paused(false).unwrap();
     original.analyze(&signal(17, 2, 151), 2, 48000, 151);
     restored.analyze(&signal(17, 2, 151), 2, 48000, 151);
-    assert_eq!(
-        actual.status(),
-        acacia_audio_pcm::recording::AudioRecordingStatus {
-            frames: 17,
-            ..reader.status()
-        }
-    );
+    assert_eq!(actual.status(), reader.status().with_frames(17));
     let before = save(&restored);
     assert_eq!(
         restored.restore_snapshot(&bytes),

@@ -58,61 +58,36 @@ fn seeking_preserves_exact_state_and_future_samples_at_file_event_boundaries() {
         .flat_map(|event| [event.sample.saturating_sub(1), event.sample, event.sample + 1])
         .filter(|frame| *frame <= file.info().duration_frames)
         .collect();
-    let base = MidiArticulation {
-        amplitude: MidiEnvelope {
-            attack_seconds: 0.0037,
-            decay_seconds: 0.0113,
-            sustain: 0.83,
-            release_seconds: 0.0071,
-            ..Default::default()
-        },
-        pitch: MidiEnvelope {
-            attack_seconds: 0.0027,
-            decay_seconds: 0.0171,
-            sustain: 0.37,
-            release_seconds: 0.0137,
-            ..Default::default()
-        },
-        lfo_delay_seconds: 0.003,
-        lfo_gain_db: -3.0,
-        mod_wheel_gain_db: -7.0,
-        ..Default::default()
-    };
+    let base = MidiArticulation::default()
+        .with_amplitude(
+            MidiEnvelope::default()
+                .with_attack_seconds(0.0037)
+                .with_decay_seconds(0.0113)
+                .with_sustain(0.83)
+                .with_release_seconds(0.0071),
+        )
+        .with_pitch(
+            MidiEnvelope::default()
+                .with_attack_seconds(0.0027)
+                .with_decay_seconds(0.0171)
+                .with_sustain(0.37)
+                .with_release_seconds(0.0137),
+        )
+        .with_lfo_delay_seconds(0.003)
+        .with_lfo_gain_db(-3.0)
+        .with_mod_wheel_gain_db(-7.0);
     for (articulation, looped) in [
         (base, true),
-        (
-            MidiArticulation {
-                pitch_envelope_cents: 317.31,
-                ..base
-            },
-            true,
-        ),
-        (
-            MidiArticulation {
-                lfo_pitch_cents: 37.0,
-                mod_wheel_pitch_cents: 129.0,
-                ..base
-            },
-            true,
-        ),
-        (
-            MidiArticulation {
-                mod_wheel_pitch_cents: 129.0,
-                ..base
-            },
-            true,
-        ),
+        (base.with_pitch_envelope_cents(317.31), true),
+        (base.with_lfo_pitch_cents(37.0).with_mod_wheel_pitch_cents(129.0), true),
+        (base.with_mod_wheel_pitch_cents(129.0), true),
         (base, false),
     ] {
         let bank = source(articulation, looped);
         for looping in [false, true] {
             for playback_rate in [0.37, 1.13, 2.0] {
                 for &frame in &targets {
-                    let options = MidiSamplerOptions {
-                        max_voices: 2,
-                        looping,
-                        ..Default::default()
-                    };
+                    let options = MidiSamplerOptions::default().with_max_voices(2).with_looping(looping);
                     let mut sequential = Sampler::new(
                         &acacia_audio_core::AudioMemory::default(),
                         bank.clone(),

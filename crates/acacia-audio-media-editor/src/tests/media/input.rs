@@ -55,11 +55,10 @@ impl InputBackend for Wired {
     }
 
     fn capabilities(&self) -> Result<AudioInputProcessingCapabilities, AudioError> {
-        Ok(AudioInputProcessingCapabilities {
-            echo_cancellation: true,
-            noise_suppression: false,
-            automatic_gain_control: false,
-        })
+        Ok(AudioInputProcessingCapabilities::default()
+            .with_echo_cancellation(true)
+            .with_noise_suppression(false)
+            .with_automatic_gain_control(false))
     }
 
     fn inputs(&self) -> Result<Vec<AudioDeviceInfo>, AudioError> {
@@ -73,15 +72,15 @@ impl InputBackend for Wired {
 }
 
 fn inputs() -> Vec<AudioDeviceInfo> {
-    vec![AudioDeviceInfo {
-        id: DEVICE.to_owned(),
-        backend: AudioBackend::CoreAudio,
-        name: "Test Microphone".to_owned(),
-        kind: AudioDeviceKind::Input,
-        is_default: true,
-        channels: Some(1),
-        sample_rate: Some(48_000),
-    }]
+    vec![AudioDeviceInfo::new(
+        DEVICE.to_owned(),
+        AudioBackend::CoreAudio,
+        "Test Microphone".to_owned(),
+        AudioDeviceKind::Input,
+        true,
+        Some(1),
+        Some(48_000),
+    )]
 }
 
 struct Bench {
@@ -131,16 +130,12 @@ impl Bench {
     /// comes out of each bus.
     fn hear(&mut self, volume: f32, bus: AudioBusId, other: AudioBusId) -> (f32, f32) {
         let mut mixer = self.rig.app().world.resource_mut::<AudioMixer>();
-        let options = AudioPcmOptions {
-            capacity_frames: 96_000,
-        };
+        let options = AudioPcmOptions::default().with_capacity_frames(96_000);
         let mut on_bus = mixer.subscribe_pcm(bus, options).unwrap();
         let mut on_other = mixer.subscribe_pcm(other, options).unwrap();
-        self.rig.handle(InputCommand::Monitor(AudioInputMonitorOptions {
-            bus,
-            volume,
-            ..AudioInputMonitorOptions::default()
-        }));
+        self.rig.handle(InputCommand::Monitor(
+            AudioInputMonitorOptions::default().with_bus(bus).with_volume(volume),
+        ));
         assert_eq!(self.rig.status().message, "");
         let (mut last, mut loudest_elsewhere) = (0.0_f32, 0.0_f32);
         let mut read = vec![0.0; 96_000];
@@ -183,15 +178,13 @@ fn nothing_opens_until_start_is_asked_for() {
     assert!(bench.microphone.opened().is_empty());
     assert_eq!(bench.rig.status().capture, None);
 
-    let options = AudioInputOptions {
-        device: Some(DEVICE.to_owned()),
-        channels: 2,
-        source_channel: Some(1),
-        sample_rate: Some(44_100),
-        latency_ms: 250,
-        buffer_size: 128,
-        ..AudioInputOptions::default()
-    };
+    let options = AudioInputOptions::default()
+        .with_device(DEVICE.to_owned())
+        .with_channels(2)
+        .with_source_channel(1)
+        .with_sample_rate(44_100)
+        .with_latency_ms(250)
+        .with_buffer_size(128);
     bench.start(options.clone());
     assert_eq!(bench.microphone.opened(), [options]);
     let capture = bench.rig.status().capture.unwrap();
@@ -261,10 +254,9 @@ fn a_lost_device_ends_the_capture_and_says_why() {
     let mut bench = bench(AudioInputPermission::Granted);
     bench.start(AudioInputOptions::default());
     let master = bench.bus("Master");
-    bench.rig.handle(InputCommand::Monitor(AudioInputMonitorOptions {
-        bus: master,
-        ..AudioInputMonitorOptions::default()
-    }));
+    bench.rig.handle(InputCommand::Monitor(
+        AudioInputMonitorOptions::default().with_bus(master),
+    ));
     let voice = bench.monitor_voice().unwrap();
 
     bench.microphone.lose("the cable came out");
@@ -391,23 +383,21 @@ fn the_window_text_shows_format_counters_and_support() {
     bench.start(AudioInputOptions::default());
     bench.microphone.speak(&[0.0; 960 * 2]);
     let music = bench.bus("Music");
-    bench.rig.handle(InputCommand::Monitor(AudioInputMonitorOptions {
-        bus: music,
-        volume: 0.5,
-        ..AudioInputMonitorOptions::default()
-    }));
+    bench.rig.handle(InputCommand::Monitor(
+        AudioInputMonitorOptions::default().with_bus(music).with_volume(0.5),
+    ));
     let mut status = bench.rig.status();
     let capture = status.capture.as_mut().unwrap();
-    capture.diagnostics = AudioInputDiagnostics {
-        monitor_overflow_frames: 5,
-        monitor_underrun_frames: 7,
-        ..capture.diagnostics
-    };
-    capture.processing = Some(AudioInputProcessingStatus {
-        echo_cancellation: AudioInputProcessingState::Enabled,
-        noise_suppression: AudioInputProcessingState::Disabled,
-        automatic_gain_control: AudioInputProcessingState::Unknown,
-    });
+    capture.diagnostics = capture
+        .diagnostics
+        .with_monitor_overflow_frames(5)
+        .with_monitor_underrun_frames(7);
+    capture.processing = Some(
+        AudioInputProcessingStatus::default()
+            .with_echo_cancellation(AudioInputProcessingState::Enabled)
+            .with_noise_suppression(AudioInputProcessingState::Disabled)
+            .with_automatic_gain_control(AudioInputProcessingState::Unknown),
+    );
     let shown = lines(&status, &InputForm::default(), "");
     let line = |name: &str| {
         let found = shown.iter().find(|(binding, _)| *binding == name);
@@ -439,10 +429,7 @@ fn the_window_text_shows_format_counters_and_support() {
 #[test]
 fn a_full_ring_counts_what_it_drops() {
     let mut bench = bench(AudioInputPermission::Granted);
-    bench.start(AudioInputOptions {
-        latency_ms: 10,
-        ..AudioInputOptions::default()
-    });
+    bench.start(AudioInputOptions::default().with_latency_ms(10));
     bench.microphone.speak(&[0.0; 480 + 32]);
     bench.microphone.speak(&[0.0; 32]);
     let capture = bench.rig.status().capture.unwrap();

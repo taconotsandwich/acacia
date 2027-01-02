@@ -139,10 +139,7 @@ fn a_material_saved_here_is_what_the_walls_pass_and_the_bounces_keep() {
     let snapshot = snapshot_of(&editor);
     let mut played = Played::scene(&snapshot, &[("brick", &saved)]);
     AudioState::of_mut(&mut played.stage.engine.app.world.resource_mut::<Audio>())
-        .set_reflection_settings(AudioReflectSettings {
-            enabled: true,
-            ..Default::default()
-        })
+        .set_reflection_settings(AudioReflectSettings::default().with_enabled(true))
         .unwrap();
     let heard = played.level();
     let taps = reflected(&played);

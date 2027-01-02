@@ -50,9 +50,10 @@ pub fn boot(output_device: Option<String>, manual: bool) -> Result<(), JsValue> 
             return Err(JsValue::from_str("input fixture already booted"));
         }
         let mut app = App::new();
-        app.add_resource(acacia_audio::AudioMixerSettings {
-            output_device,
-            ..Default::default()
+        app.add_resource({
+            let mut settings = acacia_audio::AudioMixerSettings::default();
+            settings.output_device = output_device;
+            settings
         });
         app.add_plugin(AssetLoaderPlugin);
         if manual {
@@ -119,18 +120,19 @@ pub fn start_capture(
         let clock = AudioClock::from_dsp(Arc::clone(session.app.world.resource::<AudioClock>().dsp()));
         let memory =
             acacia_audio::engine::AudioState::of(&session.app.world.resource::<acacia_audio::Audio>()).memory();
-        let options = AudioInputOptions {
-            device: None,
-            channels,
-            source_channel,
-            sample_rate: (sample_rate > 0).then_some(sample_rate),
-            latency_ms,
-            buffer_size,
-            processing: AudioInputProcessingOptions {
-                echo_cancellation: mode(echo)?,
-                noise_suppression: mode(noise)?,
-                automatic_gain_control: mode(gain)?,
-            },
+        let options = {
+            let processing = AudioInputProcessingOptions::default()
+                .with_echo_cancellation(mode(echo)?)
+                .with_noise_suppression(mode(noise)?)
+                .with_automatic_gain_control(mode(gain)?);
+            let mut options = AudioInputOptions::default()
+                .with_channels(channels)
+                .with_latency_ms(latency_ms)
+                .with_buffer_size(buffer_size)
+                .with_processing(processing);
+            options.source_channel = source_channel;
+            options.sample_rate = (sample_rate > 0).then_some(sample_rate);
+            options
         };
         let input = session
             .app
@@ -398,13 +400,7 @@ pub fn start_output_tone() -> Result<(), JsValue> {
             .collect();
         let clip = acacia_audio::AudioClip::buffered(samples.into(), rate, 2, u64::from(rate), 1.0);
         acacia_audio::engine::AudioState::of_mut(&mut session.app.world.resource_mut::<acacia_audio::Audio>())
-            .play(
-                &clip,
-                &acacia_audio::AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &acacia_audio::AudioPlayOptions::default().with_looping(true))
             .map(|_| ())
             .map_err(|error| JsValue::from_str(&error.to_string()))
     })

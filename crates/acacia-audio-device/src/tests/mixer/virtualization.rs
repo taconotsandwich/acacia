@@ -39,12 +39,10 @@ struct Harness {
 
 impl Harness {
     fn new(physical: u32, retained: u32) -> Self {
-        let config = AudioMixerSettings {
-            physical_voices: physical,
-            virtual_voices: retained,
-            buffer_size: 16,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_physical_voices(physical)
+            .with_virtual_voices(retained)
+            .with_buffer_size(16);
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let mut mixer = MixerEngine::new_from_config(&config);
         let audio = AudioState::new(sender, &config);
@@ -70,14 +68,8 @@ impl Harness {
     fn tone(&mut self, priority: u8) -> AudioVoiceId {
         self.audio
             .play_oscillator(
-                AudioOscillatorOptions {
-                    frequency: 1_000.0,
-                    ..Default::default()
-                },
-                &AudioPlayOptions {
-                    priority: acacia_audio_core::AudioPriority::new(priority),
-                    ..Default::default()
-                },
+                AudioOscillatorOptions::default().with_frequency(1_000.0),
+                &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(priority)),
             )
             .unwrap()
     }
@@ -115,13 +107,11 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
         .audio
         .play(
             &clip,
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(1),
-                looping: true,
-                loop_region: Some(2..6),
-                marker_positions: vec![3.0 / 48_000.0],
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_priority(acacia_audio_core::AudioPriority::new(1))
+                .with_looping(true)
+                .with_loop_region(2..6)
+                .with_marker_positions(vec![3.0 / 48_000.0]),
         )
         .unwrap();
     let monitor = h.audio.voice_monitor(low).unwrap();
@@ -138,13 +128,7 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
     h.audio.resume(low).unwrap();
     h.audio.stop_at(low, 16.into(), AudioFade::IMMEDIATE).unwrap();
     h.render(6);
-    assert_eq!(
-        monitor.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Stopped,
-            dsp_sample: 16
-        }
-    );
+    assert_eq!(monitor.read(), AudioVoiceStatus::new(AudioRenderState::Stopped, 16));
     assert!(h.mixer.active_voices.get(&low).is_none());
 }
 
@@ -214,10 +198,7 @@ fn virtual_voices_finish_and_retire_without_render_thread_memory_operations() {
             .audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    priority: acacia_audio_core::AudioPriority::new(priority),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(priority)),
             )
             .unwrap();
         monitors.push(h.audio.voice_monitor(voice).unwrap());
@@ -230,13 +211,7 @@ fn virtual_voices_finish_and_retire_without_render_thread_memory_operations() {
     assert_eq!(memory.deallocations, 0);
     assert!(h.mixer.active_voices.is_empty());
     for monitor in monitors {
-        assert_eq!(
-            monitor.read(),
-            AudioVoiceStatus {
-                state: AudioRenderState::Finished,
-                dsp_sample: 5
-            }
-        );
+        assert_eq!(monitor.read(), AudioVoiceStatus::new(AudioRenderState::Finished, 5));
         assert_eq!(monitor.position_seconds(), 5.0 / 48_000.0);
     }
     assert_eq!(h.mixer.drain_reclaims(), 8);
@@ -252,11 +227,9 @@ fn scheduled_voice_uses_no_physical_slot_until_its_start() {
         .audio
         .play_oscillator(
             AudioOscillatorOptions::default(),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                start_at: Some(12.into()),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_priority(acacia_audio_core::AudioPriority::new(255))
+                .with_start_at(12.into()),
         )
         .unwrap();
     let low_monitor = h.audio.voice_monitor(low).unwrap();
@@ -267,17 +240,11 @@ fn scheduled_voice_uses_no_physical_slot_until_its_start() {
     h.render(8);
     assert_eq!(
         low_monitor.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Virtualized,
-            dsp_sample: 12
-        }
+        AudioVoiceStatus::new(AudioRenderState::Virtualized, 12)
     );
     assert_eq!(
         high_monitor.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Playing,
-            dsp_sample: 12
-        }
+        AudioVoiceStatus::new(AudioRenderState::Playing, 12)
     );
     assert_eq!(high_monitor.position_seconds(), 4.0 / 48_000.0);
 }
@@ -287,13 +254,13 @@ fn virtual_pcm_stream_consumes_input_and_finishes_after_its_writer() {
     let mut h = Harness::new(1, 4);
     let mut writer = h
         .audio
-        .play_pcm_stream(AudioPcmStreamOptions {
-            sample_rate: 48_000,
-            channels: 1,
-            latency_ms: 1,
-            priority: acacia_audio_core::AudioPriority::new(1),
-            ..Default::default()
-        })
+        .play_pcm_stream(
+            AudioPcmStreamOptions::default()
+                .with_sample_rate(48_000)
+                .with_channels(1)
+                .with_latency_ms(1)
+                .with_priority(acacia_audio_core::AudioPriority::new(1)),
+        )
         .unwrap();
     let monitor = h.audio.voice_monitor(pcm_stream_voice(&writer)).unwrap();
     assert_eq!(writer.write_interleaved(&[0.25; 32]), 32);
@@ -339,12 +306,13 @@ fn virtual_resampling_keeps_fractional_phase_and_loop_history_for_promotion() {
         for looping in [false, true] {
             let pcm: Arc<[f32]> = (0..4096).map(|frame| (frame as f32 * 0.17).sin()).collect();
             let clip = AudioClip::buffered(pcm, rate, 1, 4096, 4096.0 / f64::from(rate));
-            let options = AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(1),
-                playback_rate,
-                looping,
-                loop_region: looping.then_some(37..199),
-                ..Default::default()
+            let options = {
+                let mut options = AudioPlayOptions::default()
+                    .with_priority(acacia_audio_core::AudioPriority::new(1))
+                    .with_playback_rate(playback_rate)
+                    .with_looping(looping);
+                options.loop_region = looping.then_some(37..199);
+                options
             };
             let mut reference = Harness::new(1, 4);
             let expected = reference.audio.play(&clip, &options).unwrap();
@@ -367,13 +335,11 @@ fn virtual_resampling_keeps_fractional_phase_and_loop_history_for_promotion() {
 
 #[test]
 fn virtual_stream_resampling_preserves_history_when_it_becomes_physical() {
-    let options = AudioPcmStreamOptions {
-        sample_rate: 44_100,
-        channels: 1,
-        latency_ms: 8,
-        priority: acacia_audio_core::AudioPriority::new(1),
-        ..Default::default()
-    };
+    let options = AudioPcmStreamOptions::default()
+        .with_sample_rate(44_100)
+        .with_channels(1)
+        .with_latency_ms(8)
+        .with_priority(acacia_audio_core::AudioPriority::new(1));
     let pcm: Vec<_> = (0..350).map(|frame| (frame as f32 * 0.23).sin()).collect();
     let mut reference = Harness::new(1, 4);
     let mut expected = reference.audio.play_pcm_stream(options.clone()).unwrap();

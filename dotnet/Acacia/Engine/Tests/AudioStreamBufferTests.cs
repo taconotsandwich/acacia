@@ -20,7 +20,7 @@ public class AudioStreamBufferTests
                 new AudioStreamBufferOptions { RefillPercent = 0 },
                 new AudioStreamBufferOptions { RefillPercent = 101 },
                 new AudioStreamBufferOptions { PrebufferPercent = 51 },
-                new AudioStreamBufferOptions { PrebufferPercent = uint.MaxValue },
+                new AudioStreamBufferOptions { PrebufferPercent = int.MaxValue },
             }
         )
             AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.StreamBuffers = options);

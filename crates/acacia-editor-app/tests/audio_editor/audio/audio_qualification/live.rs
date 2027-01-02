@@ -34,18 +34,10 @@ fn game_of(flow: &Flow) -> RefCell<Game> {
             let state = acacia_audio::engine::AudioState::of_mut(&mut audio);
             let banks = state.banks();
             let bank = banks.create("qualification").unwrap();
-            let options = AudioBankLoadOptions {
-                codec: AudioCodec::Wav,
-                load_type: AudioClipLoadType::Buffer,
-                max_frames: u64::from(LONG),
-            };
+            let options = AudioBankLoadOptions::new(AudioCodec::Wav, AudioClipLoadType::Buffer, u64::from(LONG));
             acacia_audio::engine::load_clip_bytes(banks, bank, "tone", &flow.sound, options).unwrap();
             let sound = banks.asset::<AudioClip>(bank, "tone").unwrap().get().unwrap();
-            let options = AudioPlayOptions {
-                bus,
-                looping: true,
-                ..Default::default()
-            };
+            let options = AudioPlayOptions::default().with_bus(bus).with_looping(true);
             state.play(&sound, &options).unwrap();
         });
     }

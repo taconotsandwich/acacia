@@ -25,11 +25,9 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
                 if frequency >= f64::from(sample_rate) * 0.5 {
                     continue;
                 }
-                let options = AudioOscillatorOptions {
-                    waveform,
-                    frequency,
-                    ..Default::default()
-                };
+                let options = AudioOscillatorOptions::default()
+                    .with_waveform(waveform)
+                    .with_frequency(frequency);
                 options.validate_at(sample_rate).unwrap();
                 let mut oscillator = Oscillator::new(options);
                 for sample in &mut input {
@@ -69,11 +67,9 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
 fn mixer_block_boundaries_do_not_change_bandlimited_waveforms() {
     for waveform in [AudioWaveform::Sawtooth, AudioWaveform::Square, AudioWaveform::Triangle] {
         let (mut audio, mut mixer, rx) = controls();
-        let options = AudioOscillatorOptions {
-            waveform,
-            frequency: 9000.0,
-            ..Default::default()
-        };
+        let options = AudioOscillatorOptions::default()
+            .with_waveform(waveform)
+            .with_frequency(9000.0);
         audio.play_oscillator(options, &AudioPlayOptions::default()).unwrap();
         apply(&mut mixer, &rx);
         let mut reference = Oscillator::new(options);

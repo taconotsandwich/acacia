@@ -146,20 +146,8 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
     let first_time = h.beat.schedule_beat(&h.audio, 1.0).unwrap();
     let second_time = second.schedule_beat(&h.audio, 0.75).unwrap();
     let layers = [
-        (
-            &*clip,
-            AudioPlayOptions {
-                start_at: Some(first_time.clone()),
-                ..Default::default()
-            },
-        ),
-        (
-            &*clip,
-            AudioPlayOptions {
-                start_at: Some(second_time.clone()),
-                ..Default::default()
-            },
-        ),
+        (&*clip, AudioPlayOptions::default().with_start_at(first_time.clone())),
+        (&*clip, AudioPlayOptions::default().with_start_at(second_time.clone())),
     ];
     let (_, gate) = h
         .audio

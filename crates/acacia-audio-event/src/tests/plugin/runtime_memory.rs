@@ -8,14 +8,12 @@ use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::config::AudioMixerSettings;
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        output_mode: AudioOutputMode::Manual,
-        physical_voices: 1,
-        virtual_voices: 2,
-        buffer_size: 64,
-        max_stream_voices: 1,
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_output_mode(AudioOutputMode::Manual)
+        .with_physical_voices(1)
+        .with_virtual_voices(2)
+        .with_buffer_size(64)
+        .with_max_stream_voices(1)
 }
 
 fn close(process: &mut Option<ProcessRuntime>) {
@@ -247,10 +245,7 @@ fn promoting_another_owner_retires_the_previous_process_and_preserves_its_bank_b
 /// still holds soundfields to the order its own settings ask for.
 #[test]
 fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
-    let first = AudioMixerSettings {
-        ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder::new(1).unwrap(),
-        ..config()
-    };
+    let first = config().with_ambisonic_order(acacia_audio_mixer::schema::output::AmbisonicOrder::new(1).unwrap());
     let mut process = None;
     let handles = prepare_process_runtime(&first, Some(AudioMemory::default()), &mut process);
     let state = AudioState::from_runtime(
@@ -268,10 +263,9 @@ fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
 
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder::new(3).unwrap(),
-        ..config()
-    });
+    app.add_resource(
+        config().with_ambisonic_order(acacia_audio_mixer::schema::output::AmbisonicOrder::new(3).unwrap()),
+    );
     app.add_resource(state.into_audio());
     app.add_plugin(AudioPlugin::without_output());
 

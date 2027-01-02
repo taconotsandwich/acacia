@@ -72,11 +72,11 @@ impl SecondaryShared {
         self.underruns.load(Ordering::Relaxed)
     }
     pub(super) fn status(&self) -> AudioPcmStatus {
-        AudioPcmStatus {
-            available_frames: self.available.load(Ordering::Relaxed),
-            dropped_frames: self.dropped.load(Ordering::Relaxed),
-            finished: self.lost() || self.finished.load(Ordering::Acquire),
-        }
+        AudioPcmStatus::new(
+            self.available.load(Ordering::Relaxed),
+            self.dropped.load(Ordering::Relaxed),
+            self.lost() || self.finished.load(Ordering::Acquire),
+        )
     }
 }
 /// Takes one bus's frames off its tap, applies the output's volume, and

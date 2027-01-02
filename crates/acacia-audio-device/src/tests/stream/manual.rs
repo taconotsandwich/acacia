@@ -24,11 +24,9 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
     let context = GraphStreamContext {
         memory: &acacia_audio_core::AudioMemory::default(),
         driver: &driver,
-        buffers: AudioStreamBufferOptions {
-            ring_ms: 1,
-            decode_frames: 128,
-            ..Default::default()
-        },
+        buffers: AudioStreamBufferOptions::default()
+            .with_ring_ms(1)
+            .with_decode_frames(128),
     };
     let (streamed, samples) = clip(4096, 44_100);
     let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 4096, 4096.0 / 44_100.0);

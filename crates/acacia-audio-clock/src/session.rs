@@ -1,6 +1,7 @@
 /// Operating-system ownership of audio, independent of the application's mixer pause.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioSessionState {
     #[default]
     Active = 0,

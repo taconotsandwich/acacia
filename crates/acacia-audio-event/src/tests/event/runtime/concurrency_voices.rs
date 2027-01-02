@@ -15,13 +15,7 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_core::engine::ToScript;
 
 fn options() -> AudioPlayOptions {
-    AudioPlayOptions {
-        concurrency: AudioConcurrencyOptions {
-            groups: vec!["shared".into()],
-            ..Default::default()
-        },
-        ..Default::default()
-    }
+    AudioPlayOptions::default().with_concurrency(AudioConcurrencyOptions::default().with_groups(vec!["shared".into()]))
 }
 
 fn play(h: &mut Harness, options: AudioPlayOptions) -> Result<AudioVoiceId, AudioError> {
@@ -34,13 +28,7 @@ fn raw_voices_and_events_share_limits_without_counting_event_voices_twice() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
     h.audio
-        .configure_concurrency(
-            "shared",
-            AudioConcurrencySettings {
-                max_count: 2,
-                ..Default::default()
-            },
-        )
+        .configure_concurrency("shared", AudioConcurrencySettings::default().with_max_count(2))
         .unwrap();
     let raw = play(&mut h, options()).unwrap();
     let mut definition = event("event", &["shared"]);
@@ -86,10 +74,7 @@ fn failed_submission_preserves_the_victim_and_does_not_consume_cooldown() {
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                retrigger_seconds: 1.0,
-                ..settings(AudioConcurrencyRule::StopOldest)
-            },
+            settings(AudioConcurrencyRule::StopOldest).with_retrigger_seconds(1.0),
         )
         .unwrap();
     let raw = play(&mut h, options()).unwrap();
@@ -119,13 +104,7 @@ fn failed_submission_preserves_the_victim_and_does_not_consume_cooldown() {
 
 #[test]
 fn voice_capacity_failure_does_not_steal_the_existing_group_member() {
-    let mut h = Harness::with_config(
-        AudioMixerSettings {
-            virtual_voices: 1,
-            ..Default::default()
-        },
-        16,
-    );
+    let mut h = Harness::with_config(AudioMixerSettings::default().with_virtual_voices(1), 16);
     h.clip("tone", 48_000);
     h.audio
         .configure_concurrency("shared", settings(AudioConcurrencyRule::StopOldest))
@@ -177,13 +156,7 @@ fn owner_scopes_and_natural_completion_apply_across_playback_kinds() {
     let mut h = Harness::new(16);
     h.clip("tone", 4);
     h.audio
-        .configure_concurrency(
-            "shared",
-            AudioConcurrencySettings {
-                limit_to_owner: true,
-                ..Default::default()
-            },
-        )
+        .configure_concurrency("shared", AudioConcurrencySettings::default().with_limit_to_owner(true))
         .unwrap();
     let mut raw = options();
     raw.concurrency.owner = acacia_audio_core::engine::owner_from_code(7);
@@ -209,15 +182,11 @@ fn shared_priority_ducking_is_present_in_the_initial_raw_voice_command() {
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                max_count: 2,
-                ducking: AudioConcurrencyDucking {
-                    mode: AudioDuckingMode::Priority,
-                    volume_scale: 0.25,
-                    ..Default::default()
-                },
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default().with_max_count(2).with_ducking(
+                AudioConcurrencyDucking::default()
+                    .with_mode(AudioDuckingMode::Priority)
+                    .with_volume_scale(0.25),
+            ),
         )
         .unwrap();
     let mut high = event("high", &["shared"]);
@@ -238,13 +207,7 @@ fn quietest_selection_observes_accepted_raw_voice_volume_changes() {
     let mut h = Harness::new(16);
     h.clip("tone", 48_000);
     h.audio
-        .configure_concurrency(
-            "shared",
-            AudioConcurrencySettings {
-                max_count: 2,
-                ..settings(AudioConcurrencyRule::StopQuietest)
-            },
-        )
+        .configure_concurrency("shared", settings(AudioConcurrencyRule::StopQuietest).with_max_count(2))
         .unwrap();
     let a = play(&mut h, options()).unwrap();
     let b = play(&mut h, options()).unwrap();
@@ -279,23 +242,21 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
         h.events
             .set_placement(event, AudioPlacement::At3D((glam::Vec3::X * 11.0).to_script()))
             .unwrap();
-        let listener = acacia_audio_spatial::spatial::listeners::AudioListener {
-            position: (glam::Vec3::X * 13.0).to_script(),
-            ..Default::default()
-        };
+        let listener = acacia_audio_spatial::spatial::listeners::AudioListener::default()
+            .with_position((glam::Vec3::X * 13.0).to_script());
         if use_public_setter {
             h.audio.set_listener(0, Some(listener)).unwrap();
         } else {
             h.audio
                 .try_send(AudioCommand::SetListener {
                     index: 0,
-                    listener: Some(acacia_audio_spatial::spatial::listeners::AudioListener {
-                        position: listener.position,
-                        forward: listener.forward,
-                        up: listener.up,
-                        velocity: listener.velocity,
-                        ..Default::default()
-                    }),
+                    listener: Some(
+                        acacia_audio_spatial::spatial::listeners::AudioListener::default()
+                            .with_position(listener.position)
+                            .with_forward(listener.forward)
+                            .with_up(listener.up)
+                            .with_velocity(listener.velocity),
+                    ),
                 })
                 .unwrap();
         }
@@ -320,13 +281,13 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
         h.audio
             .try_send(AudioCommand::SetListener {
                 index: 0,
-                listener: Some(acacia_audio_spatial::spatial::listeners::AudioListener {
-                    position: (glam::Vec3::X * 18.0).to_script(),
-                    forward: listener.forward,
-                    up: listener.up,
-                    velocity: listener.velocity,
-                    ..Default::default()
-                }),
+                listener: Some(
+                    acacia_audio_spatial::spatial::listeners::AudioListener::default()
+                        .with_position((glam::Vec3::X * 18.0).to_script())
+                        .with_forward(listener.forward)
+                        .with_up(listener.up)
+                        .with_velocity(listener.velocity),
+                ),
             })
             .unwrap();
         play(&mut h, far).unwrap();

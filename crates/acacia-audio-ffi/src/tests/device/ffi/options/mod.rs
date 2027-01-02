@@ -23,10 +23,9 @@ fn resolve(options: &FfiAudioPlayOptions) -> Result<ResolvedPlayOptions, acacia_
 #[test]
 fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
     let defaults = AudioSourceSettings {
-        listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
-            mask: 128,
-            blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted,
-        },
+        listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default()
+            .with_mask(128)
+            .with_blend(acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted),
         ..Default::default()
     };
     let resolve_over_defaults = |options: Option<&FfiAudioPlayOptions>| {
@@ -53,10 +52,9 @@ fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
     options.flags = PLAY_OPT_LISTENERS;
     assert_eq!(
         resolve_over_defaults(Some(&options)).unwrap().listeners,
-        acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
-            mask: 0,
-            blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Nearest
-        }
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default()
+            .with_mask(0)
+            .with_blend(acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Nearest)
     );
     options.listener_blend = 2;
     assert!(resolve_over_defaults(Some(&options)).is_err());

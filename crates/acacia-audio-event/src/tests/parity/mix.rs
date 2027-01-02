@@ -10,13 +10,14 @@ use acacia_audio_mixer::schema::hdr::AudioHdrConfig;
 use acacia_audio_mixer::schema::hdr::AudioHdrReleaseMode;
 
 /// A full-volume event sits 12 dB over this window, so it lowers the bus 9 dB.
-const WINDOW: AudioHdrConfig = AudioHdrConfig {
-    threshold_db: -12.0,
-    ratio: 4.0,
-    attack_seconds: 0.0,
-    release_seconds: 0.05,
-    release_mode: AudioHdrReleaseMode::Exponential,
-};
+fn window() -> AudioHdrConfig {
+    AudioHdrConfig::default()
+        .with_threshold_db(-12.0)
+        .with_ratio(4.0)
+        .with_attack_seconds(0.0)
+        .with_release_seconds(0.05)
+        .with_release_mode(AudioHdrReleaseMode::Exponential)
+}
 
 /// The default project with the HDR window on its SFX bus.
 fn project() -> AudioMixerSettings {
@@ -26,7 +27,7 @@ fn project() -> AudioMixerSettings {
         .iter_mut()
         .find(|bus| bus.name == "SFX")
         .expect("an SFX bus");
-    sfx.hdr = Some(WINDOW);
+    sfx.hdr = Some(window());
     config
 }
 

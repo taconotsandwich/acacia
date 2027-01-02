@@ -12,11 +12,10 @@ fn whole_frames_go_in_and_the_rest_counts_as_overflow() {
     assert_eq!(reader.available_frames(), 3);
     assert_eq!(
         reader.position(),
-        AudioInputPosition {
-            captured: 3,
-            consumed: 0,
-            dsp_sample: 0,
-        }
+        AudioInputPosition::default()
+            .with_captured(3)
+            .with_consumed(0)
+            .with_dsp_sample(0)
     );
 
     // Three more frames with room for one.
@@ -25,11 +24,9 @@ fn whole_frames_go_in_and_the_rest_counts_as_overflow() {
     assert_eq!(reader.position().captured, 4);
     assert_eq!(
         reader.diagnostics(),
-        AudioInputDiagnostics {
-            overflow_frames: 2,
-            overflows: 1,
-            ..AudioInputDiagnostics::default()
-        }
+        AudioInputDiagnostics::default()
+            .with_overflow_frames(2)
+            .with_overflows(1)
     );
 
     let mut out = [0.0; 5];
@@ -56,22 +53,20 @@ fn every_block_is_stamped_with_the_dsp_clock() {
     writer.write(&[0.0; 16]);
     assert_eq!(
         reader.position(),
-        AudioInputPosition {
-            captured: 16,
-            consumed: 0,
-            dsp_sample: 100,
-        }
+        AudioInputPosition::default()
+            .with_captured(16)
+            .with_consumed(0)
+            .with_dsp_sample(100)
     );
 
     clock.advance(50);
     writer.write(&[0.0; 8]);
     assert_eq!(
         reader.position(),
-        AudioInputPosition {
-            captured: 24,
-            consumed: 0,
-            dsp_sample: 150,
-        }
+        AudioInputPosition::default()
+            .with_captured(24)
+            .with_consumed(0)
+            .with_dsp_sample(150)
     );
 }
 

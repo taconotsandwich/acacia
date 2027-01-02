@@ -119,10 +119,7 @@ fn check(env: &mut jni::Env<'_>, timed: bool) -> Result<String, String> {
         .map_err(|error| error.to_string())?;
     let first_frames = read_audio(&mut first)?;
     focus::check(env, &clock, &mut input, &mut first)?;
-    let invalid_device = AudioInputOptions {
-        device: Some("aaudio:2147483647".into()),
-        ..Default::default()
-    };
+    let invalid_device = AudioInputOptions::default().with_device("aaudio:2147483647");
     if input
         .open(
             &invalid_device,
@@ -168,10 +165,7 @@ fn check(env: &mut jni::Env<'_>, timed: bool) -> Result<String, String> {
                 1 => processing.noise_suppression = mode,
                 _ => processing.automatic_gain_control = mode,
             }
-            let options = AudioInputOptions {
-                processing,
-                ..Default::default()
-            };
+            let options = AudioInputOptions::default().with_processing(processing);
             let opened = input.open(&options, &clock, &acacia_audio::AudioMemory::default());
             if !supported {
                 if opened.is_ok() {
@@ -197,16 +191,14 @@ fn check(env: &mut jni::Env<'_>, timed: bool) -> Result<String, String> {
             confirmed_controls += 1;
         }
     }
-    let options = AudioInputOptions {
-        processing: AudioInputProcessingOptions {
-            echo_cancellation: Mode::Preferred,
-            noise_suppression: Mode::Preferred,
-            automatic_gain_control: Mode::Preferred,
-        },
-        sample_rate: Some(44_100),
-        channels: 2,
-        ..Default::default()
-    };
+    let processing = AudioInputProcessingOptions::default()
+        .with_echo_cancellation(Mode::Preferred)
+        .with_noise_suppression(Mode::Preferred)
+        .with_automatic_gain_control(Mode::Preferred);
+    let options = AudioInputOptions::default()
+        .with_processing(processing)
+        .with_sample_rate(44_100)
+        .with_channels(2);
     let mut preferred = input
         .open(&options, &clock, &acacia_audio::AudioMemory::default())
         .map_err(|error| error.to_string())?;

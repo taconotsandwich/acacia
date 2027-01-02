@@ -40,11 +40,9 @@ impl HrtfSpatializer for Echo {
 #[test]
 #[cfg(feature = "dimension-3d")]
 fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
-    let config = AudioMixerSettings {
-        buffer_size: 1,
-        physical_voices: 2,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(1)
+        .with_physical_voices(2);
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -70,10 +68,7 @@ fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
         audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default().with_placement(AudioPlacement::At3D(Vector3::UNIT_Z)),
             )
             .unwrap();
     }
@@ -116,10 +111,7 @@ fn missing_or_failed_factory_leaves_voice_capacity_and_queue_untouched() {
             audio
                 .play(
                     &clip,
-                    &AudioPlayOptions {
-                        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(name)),
-                        ..Default::default()
-                    }
+                    &AudioPlayOptions::default().with_spatializer(acacia_audio_spatial::AudioSpatializer::new(name))
                 )
                 .is_err()
         );

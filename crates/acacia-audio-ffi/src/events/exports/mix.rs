@@ -22,22 +22,23 @@ pub extern "C" fn acacia_audio_mix_set_bus_hdr(
             let config = if enabled == 0 {
                 None
             } else {
-                Some(AudioHdrConfig {
-                    threshold_db,
-                    ratio,
-                    attack_seconds,
-                    release_seconds,
-                    release_mode: match release_mode {
-                        0 => AudioHdrReleaseMode::Exponential,
-                        1 => AudioHdrReleaseMode::Linear,
-                        _ => {
-                            return Err(AudioError::InvalidParameter {
-                                name: "HDR release mode",
-                                reason: "must be in 0..=1",
-                            });
-                        }
-                    },
-                })
+                Some(
+                    AudioHdrConfig::default()
+                        .with_threshold_db(threshold_db)
+                        .with_ratio(ratio)
+                        .with_attack_seconds(attack_seconds)
+                        .with_release_seconds(release_seconds)
+                        .with_release_mode(match release_mode {
+                            0 => AudioHdrReleaseMode::Exponential,
+                            1 => AudioHdrReleaseMode::Linear,
+                            _ => {
+                                return Err(AudioError::InvalidParameter {
+                                    name: "HDR release mode",
+                                    reason: "must be in 0..=1",
+                                });
+                            }
+                        }),
+                )
             };
             state.set_bus_hdr(AudioBusId::from_raw(bus_id), config)
         })

@@ -1,7 +1,5 @@
 use super::*;
-#[cfg(feature = "physics3d")]
-use acacia_animation_core::RagdollPhase;
-use acacia_animation_core::{AnimationUpdateMode, ParameterLayout, RagdollTransitionError};
+use acacia_animation_core::{AnimationUpdateMode, ParameterLayout, RagdollPhase, RagdollTransitionError};
 use acacia_core::AssetId;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

@@ -51,45 +51,38 @@ impl Measurements {
 }
 
 fn install(run: &Run) -> AudioMixer {
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4);
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     mixer
         .start_envelope(
             AudioBusId::MASTER,
-            &AudioEnvelopeOptions {
-                hop_size: 17,
-                mode: AudioEnvelopeMode::Rms,
-                ..Default::default()
-            },
+            &AudioEnvelopeOptions::default()
+                .with_hop_size(17)
+                .with_mode(AudioEnvelopeMode::Rms),
         )
         .unwrap();
     mixer.start_loudness(AudioBusId::MASTER).unwrap();
     mixer
         .start_spectrum(
             AudioBusId::MASTER,
-            &AudioSpectrumOptions {
-                window_size: 128,
-                hop_size: 31,
-                window: AudioSpectrumWindow::BlackmanHarris,
-                ..Default::default()
-            },
+            &AudioSpectrumOptions::default()
+                .with_window_size(128)
+                .with_hop_size(31)
+                .with_window(AudioSpectrumWindow::BlackmanHarris),
         )
         .unwrap();
     mixer
         .start_constant_q(
             AudioBusId::MASTER,
-            &AudioConstantQOptions {
-                min_hz: 800.0,
-                bands: 5,
-                bands_per_octave: 3,
-                hop_size: 47,
-                window: AudioSpectrumWindow::Triangle,
-            },
+            &AudioConstantQOptions::default()
+                .with_min_hz(800.0)
+                .with_bands(5)
+                .with_bands_per_octave(3)
+                .with_hop_size(47)
+                .with_window(AudioSpectrumWindow::Triangle),
         )
         .unwrap();
     mixer
@@ -101,13 +94,7 @@ fn command_capture_checkpoint_restores_analyzer_publications_histories_and_pendi
     let prior = run.audio.capture_commands(Default::default()).unwrap();
     let mixer = install(&run);
     run.audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.render(150071);
     prior.stop();
@@ -152,13 +139,7 @@ fn command_capture_checkpoint_requires_valid_analyzer_history_and_unique_identit
     let mut run = Run::new();
     let _mixer = install(&run);
     run.audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.render(137);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -194,11 +175,7 @@ fn command_capture_checkpoint_requires_valid_analyzer_history_and_unique_identit
 fn command_capture_checkpoint_accounts_for_analyzer_history_before_writing() {
     let mut run = Run::new();
     let mut analyzer = SpectrumAnalyzer::new(
-        &AudioSpectrumOptions {
-            window_size: 4096,
-            hop_size: 1,
-            ..Default::default()
-        },
+        &AudioSpectrumOptions::default().with_window_size(4096).with_hop_size(1),
         48000,
         None,
     )
@@ -239,18 +216,11 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
         .audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                start_at: Some(301.into()),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_looping(true).with_start_at(301.into()),
         )
         .unwrap();
     let (mut transition, ready, _) = transitions::waiting(old, 193, true, AudioTransitionLatePolicy::WaitForReady);
-    let options = AudioEnvelopeOptions {
-        hop_size: 13,
-        ..Default::default()
-    };
+    let options = AudioEnvelopeOptions::default().with_hop_size(13);
     let mut prepared = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
     prepared.analyze(&[0.33; 37], 1, 48000, 0);
     let pending_read = prepared.shared();

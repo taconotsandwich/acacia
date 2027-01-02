@@ -162,13 +162,14 @@ fn window_edit(bus: AudioBusId, text: &str) -> Result<AudioLiveEdit, RemoteMixEr
     let words: Vec<&str> = text.split_whitespace().collect();
     let window = match words.as_slice() {
         ["off"] => None,
-        [threshold_db, ratio, attack_seconds, release_seconds, release_mode] => Some(AudioHdrConfig {
-            threshold_db: parsed(threshold_db)?,
-            ratio: parsed(ratio)?,
-            attack_seconds: parsed(attack_seconds)?,
-            release_seconds: parsed(release_seconds)?,
-            release_mode: parse_release_mode(release_mode)?,
-        }),
+        [threshold_db, ratio, attack_seconds, release_seconds, release_mode] => Some(
+            AudioHdrConfig::default()
+                .with_threshold_db(parsed(threshold_db)?)
+                .with_ratio(parsed(ratio)?)
+                .with_attack_seconds(parsed(attack_seconds)?)
+                .with_release_seconds(parsed(release_seconds)?)
+                .with_release_mode(parse_release_mode(release_mode)?),
+        ),
         _ => return Err(RemoteMixError::InvalidWindowSpec),
     };
     Ok(mix_edit(serde_json::json!({
@@ -207,7 +208,7 @@ impl Control {
                     AudioEffectParameterShape::Boolean { .. } => {
                         AudioEffectParameterValue::Boolean(value.trim() == "1")
                     }
-                    AudioEffectParameterShape::Data { .. } => return Err(RemoteMixError::UnsupportedDataControl),
+                    _ => return Err(RemoteMixError::UnsupportedDataControl),
                 },
             }),
             What::Window(bus) => window_edit(*bus, value),

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_core::{Geometry2D, Vector2};
 use acacia_spline::SplineData;
+use acacia_spline::SplinePoint2D;
 
 use crate::{ShapePointStyle, Terrain2D, Terrain2DError};
 

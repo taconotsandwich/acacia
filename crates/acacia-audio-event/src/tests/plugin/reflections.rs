@@ -29,13 +29,14 @@ fn spawn_walled(app: &mut App, hall: AudioRoom, center: Vec3) -> Entity {
 fn reflecting_app() -> App {
     let mut app = offline_app();
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-        .set_reflection_settings(AudioReflectSettings {
-            enabled: true,
-            max_order: 1,
-            max_reflections: 32,
-            max_distance: 200.0,
-            level_db: 0.0,
-        })
+        .set_reflection_settings(
+            AudioReflectSettings::default()
+                .with_enabled(true)
+                .with_max_order(1)
+                .with_max_reflections(32)
+                .with_max_distance(200.0)
+                .with_level_db(0.0),
+        )
         .unwrap();
     set_listener(&app, LISTENER);
     app
@@ -172,13 +173,14 @@ fn a_voice_that_leaves_the_room_loses_its_taps() {
 fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
     let mut app = offline_app();
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-        .set_reflection_settings(AudioReflectSettings {
-            enabled: true,
-            max_order: 1,
-            max_reflections: 32,
-            max_distance: 200.0,
-            level_db: 0.0,
-        })
+        .set_reflection_settings(
+            AudioReflectSettings::default()
+                .with_enabled(true)
+                .with_max_order(1)
+                .with_max_reflections(32)
+                .with_max_distance(200.0)
+                .with_level_db(0.0),
+        )
         .unwrap();
     set_listener_2d(&app, Vec2::new(-1.0, -0.5));
     let voice = play_at(&mut app, Vec3::new(1.0, 0.5, 0.0));

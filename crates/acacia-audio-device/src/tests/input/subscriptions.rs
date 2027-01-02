@@ -11,7 +11,7 @@ fn input_recording_needs_no_pump_and_keeps_native_pcm_despite_main_reader_overfl
     let (mut writer, reader) = ring(1, 2, &clock(24_000));
     let mut session = AudioInputSession::with_capture(reader, format(24_000, 2, 48_000, 1)).unwrap();
     let recording = session
-        .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 8 })
+        .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions::default().with_max_frames(8))
         .unwrap();
     let operations = measure_memory_operations(|| {
         writer.write(&[0.1, 0.2, 0.3, 0.4]);
@@ -39,8 +39,12 @@ fn input_subscribers_keep_native_frames_and_timestamps_without_consuming_the_mai
     let (mut writer, reader) = ring(4, 2, &clock);
     let mut session = AudioInputSession::with_capture(reader, format(48_000, 2, 48_000, 2)).unwrap();
     writer.write(&[0.0; 8]);
-    let mut small = session.subscribe_pcm(AudioPcmOptions { capacity_frames: 2 }).unwrap();
-    let mut large = session.subscribe_pcm(AudioPcmOptions { capacity_frames: 8 }).unwrap();
+    let mut small = session
+        .subscribe_pcm(AudioPcmOptions::default().with_capacity_frames(2))
+        .unwrap();
+    let mut large = session
+        .subscribe_pcm(AudioPcmOptions::default().with_capacity_frames(8))
+        .unwrap();
     let time = CaptureTimestamp {
         host_time_nanos: 1_000_000_000,
         callback_delay_nanos: 1_000_000,
@@ -148,7 +152,7 @@ fn registration_racing_source_shutdown_never_leaves_an_unfinished_reader() {
         let (writer, reader) = ring(32, 1, &clock(48_000));
         let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
         let shutdown = std::thread::spawn(move || drop(writer));
-        let subscriber = session.subscribe_pcm(AudioPcmOptions { capacity_frames: 4 });
+        let subscriber = session.subscribe_pcm(AudioPcmOptions::default().with_capacity_frames(4));
         shutdown.join().unwrap();
         if let Ok(reader) = subscriber {
             assert!(reader.status().finished);

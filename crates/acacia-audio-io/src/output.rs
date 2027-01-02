@@ -121,6 +121,7 @@ use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 /// The device an open output runs on and the format it delivers.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioOutputFormat {
     pub buffering: acacia_audio_mixer::buffering::AudioStreamBuffering,
     pub backend: acacia_audio_mixer::backend::AudioBackend,
@@ -130,6 +131,26 @@ pub struct AudioOutputFormat {
     pub device_name: String,
     pub sample_rate: u32,
     pub channels: u16,
+}
+
+impl AudioOutputFormat {
+    pub fn new(
+        buffering: acacia_audio_mixer::buffering::AudioStreamBuffering,
+        backend: acacia_audio_mixer::backend::AudioBackend,
+        device_id: impl Into<String>,
+        device_name: impl Into<String>,
+        sample_rate: u32,
+        channels: u16,
+    ) -> Self {
+        Self {
+            buffering,
+            backend,
+            device_id: device_id.into(),
+            device_name: device_name.into(),
+            sample_rate,
+            channels,
+        }
+    }
 }
 
 pub struct OutputResources {
@@ -475,10 +496,7 @@ impl AudioOutputStream {
 /// Open and start the default audio output stream, then verify that its DSP clock advances.
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn probe_default_audio_output_device() -> Result<(), OutputProbeError> {
-    let config = AudioMixerSettings {
-        sample_rate: AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default().with_sample_rate(AUDIO_OUTPUT_PROBE_SAMPLE_RATE);
     let diagnostics = AudioDiagnostics::default();
     let runtime_control = AudioRuntimeControl::new(Default::default());
     runtime_control.begin_generation();

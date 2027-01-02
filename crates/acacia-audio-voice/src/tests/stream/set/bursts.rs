@@ -35,13 +35,11 @@ fn delayed_refills_preserve_source_frames_and_count_only_post_priming_gaps() {
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                ring_ms: 64,
-                decode_frames: 128,
-                refill_percent: 100,
-                prebuffer_percent: 50,
-                ..Default::default()
-            },
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                .with_ring_ms(64)
+                .with_decode_frames(128)
+                .with_refill_percent(100)
+                .with_prebuffer_percent(50),
             source: source(512, 1000),
             codec: AudioCodec::Wav,
             source_rate: 1000,

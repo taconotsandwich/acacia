@@ -349,11 +349,9 @@ pub fn plan_set_meter(
     if !knows_bus(&config, bus) {
         return Err(MixerPlanError::MissingBus { bus: bus.to_owned() });
     }
-    let envelope = AudioEnvelopeOptions {
-        attack_ms,
-        release_ms,
-        ..Default::default()
-    };
+    let envelope = AudioEnvelopeOptions::default()
+        .with_attack_ms(attack_ms)
+        .with_release_ms(release_ms);
     let meter = AudioBusMeter {
         bus: bus.to_string(),
         parameter: parameter.to_string(),
@@ -373,7 +371,7 @@ pub fn plan_set_meter(
     };
     let mode = match envelope.mode {
         AudioEnvelopeMode::Peak => "Peak",
-        AudioEnvelopeMode::Rms => "Rms",
+        _ => "Rms",
     };
     edits.extend([
         FieldEdit::set(format!("{path}.bus"), bus),

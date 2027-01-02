@@ -21,10 +21,9 @@ fn listener_changes_reach_both_sides_of_an_active_crossfade() {
         h.tick();
         let count = if layered { 2 } else { 1 };
         assert_eq!(h.events.instance(id).unwrap().retiring.len(), count);
-        let selection = AudioListenerSelection {
-            mask: 0,
-            blend: AudioListenerBlend::Nearest,
-        };
+        let selection = AudioListenerSelection::default()
+            .with_mask(0)
+            .with_blend(AudioListenerBlend::Nearest);
         h.events.set_listeners(id, Some(selection)).unwrap();
         h.tick();
         assert_eq!(h.render(1), [0.0, 0.0]);

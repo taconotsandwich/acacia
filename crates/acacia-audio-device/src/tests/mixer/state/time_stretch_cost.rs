@@ -84,10 +84,7 @@ fn validate(clip: &AudioClip, case: Case) {
         seconds,
     } = case;
     let blocks = seconds * RATE as usize / frames;
-    let config = AudioMixerSettings {
-        buffer_size: frames as u32,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buffer_size(frames as u32);
     let (sender, receiver) = crossbeam_channel::bounded(voices);
     let mut state = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
@@ -95,16 +92,15 @@ fn validate(clip: &AudioClip, case: Case) {
         let voice = state
             .play(
                 clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    volume: 1.0 / voices as f32,
-                    time_stretch: AudioTimeStretchOptions {
-                        tempo,
-                        transpose_semitones: transpose,
-                        quality,
-                    },
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_looping(true)
+                    .with_volume(1.0 / voices as f32)
+                    .with_time_stretch(
+                        AudioTimeStretchOptions::default()
+                            .with_tempo(tempo)
+                            .with_transpose_semitones(transpose)
+                            .with_quality(quality),
+                    ),
             )
             .unwrap();
         assert!(state.time_stretch_lookahead_frames(voice).is_ok());

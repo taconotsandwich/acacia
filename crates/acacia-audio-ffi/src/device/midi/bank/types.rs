@@ -3,13 +3,12 @@ use super::*;
 use crate::ffi_types::FfiMidiSampleOptions;
 
 pub(super) fn resolve_bank_options(value: FfiMidiBankOptions) -> Result<MidiBankOptions, StatusCode> {
-    let value = MidiBankOptions {
-        max_file_bytes: value.max_file_bytes,
-        max_decoded_bytes: value.max_decoded_bytes,
-        max_samples: value.max_samples,
-        max_instruments: value.max_instruments,
-        max_regions: value.max_regions,
-    };
+    let value = MidiBankOptions::default()
+        .with_max_file_bytes(value.max_file_bytes)
+        .with_max_decoded_bytes(value.max_decoded_bytes)
+        .with_max_samples(value.max_samples)
+        .with_max_instruments(value.max_instruments)
+        .with_max_regions(value.max_regions);
     value.validate().map_err(status_from_audio_error)?;
     Ok(value)
 }
@@ -17,14 +16,16 @@ pub(super) fn resolve_bank_options(value: FfiMidiBankOptions) -> Result<MidiBank
 fn resolve_sample_options(
     value: FfiMidiSampleOptions,
 ) -> Result<acacia_audio_midi::bank::MidiSampleOptions, StatusCode> {
-    Ok(acacia_audio_midi::bank::MidiSampleOptions {
-        root_key: value.root_key,
-        fine_tune_cents: value.fine_tune_cents,
-        gain_db: value.gain_db,
-        loop_region: flag(value.looping)?.then_some(acacia_audio_midi::bank::MidiSampleLoop {
+    Ok({
+        let mut options = acacia_audio_midi::bank::MidiSampleOptions::default()
+            .with_root_key(value.root_key)
+            .with_fine_tune_cents(value.fine_tune_cents)
+            .with_gain_db(value.gain_db);
+        options.loop_region = flag(value.looping)?.then_some(acacia_audio_midi::bank::MidiSampleLoop {
             start_frame: value.loop_start,
             length_frames: value.loop_length,
-        }),
+        });
+        options
     })
 }
 
@@ -40,25 +41,25 @@ fn sample_options_info(value: acacia_audio_midi::bank::MidiSampleOptions) -> Ffi
 }
 
 pub(super) fn resolve_region(value: FfiMidiRegion) -> Result<acacia_audio_midi::bank::MidiRegion, StatusCode> {
-    Ok(acacia_audio_midi::bank::MidiRegion {
-        sample: value.sample,
-        sample_options: resolve_sample_options(value.sample_options)?,
-        key_group: value.key_group,
-        keys: acacia_audio_midi::bank::MidiKeyRange {
+    let mut region = acacia_audio_midi::bank::MidiRegion::default()
+        .with_sample(value.sample)
+        .with_sample_options(resolve_sample_options(value.sample_options)?)
+        .with_key_group(value.key_group)
+        .with_keys(acacia_audio_midi::bank::MidiKeyRange {
             low: value.key_low,
             high: value.key_high,
-        },
-        velocities: acacia_audio_midi::bank::MidiKeyRange {
+        })
+        .with_velocities(acacia_audio_midi::bank::MidiKeyRange {
             low: value.velocity_low,
             high: value.velocity_high,
-        },
-        self_non_exclusive: flag(value.self_non_exclusive)?,
-        articulation: if flag(value.has_articulation)? {
-            Some(resolve_articulation(value.articulation)?)
-        } else {
-            None
-        },
-    })
+        })
+        .with_self_non_exclusive(flag(value.self_non_exclusive)?);
+    region.articulation = if flag(value.has_articulation)? {
+        Some(resolve_articulation(value.articulation)?)
+    } else {
+        None
+    };
+    Ok(region)
 }
 
 pub(super) fn region_info(value: &acacia_audio_midi::bank::MidiRegion) -> FfiMidiRegion {

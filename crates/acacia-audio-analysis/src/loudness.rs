@@ -38,6 +38,7 @@ const BLOCKS_PER_SECOND: u32 = 10;
 /// relative to full scale after K-weighting; minus infinity means nothing
 /// loud enough to measure has been heard.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AudioLoudnessSnapshot {
     /// The last 400 ms.
     pub momentary_lufs: f32,
@@ -69,6 +70,80 @@ pub struct AudioLoudnessSnapshot {
     pub sequence: u64,
 }
 
+impl AudioLoudnessSnapshot {
+    /// Replaces [`Self::momentary_lufs`].
+    pub fn with_momentary_lufs(mut self, momentary_lufs: f32) -> Self {
+        self.momentary_lufs = momentary_lufs;
+        self
+    }
+
+    /// Replaces [`Self::short_term_lufs`].
+    pub fn with_short_term_lufs(mut self, short_term_lufs: f32) -> Self {
+        self.short_term_lufs = short_term_lufs;
+        self
+    }
+
+    /// Replaces [`Self::integrated_lufs`].
+    pub fn with_integrated_lufs(mut self, integrated_lufs: f32) -> Self {
+        self.integrated_lufs = integrated_lufs;
+        self
+    }
+
+    /// Replaces [`Self::max_momentary_lufs`].
+    pub fn with_max_momentary_lufs(mut self, max_momentary_lufs: f32) -> Self {
+        self.max_momentary_lufs = max_momentary_lufs;
+        self
+    }
+
+    /// Replaces [`Self::max_short_term_lufs`].
+    pub fn with_max_short_term_lufs(mut self, max_short_term_lufs: f32) -> Self {
+        self.max_short_term_lufs = max_short_term_lufs;
+        self
+    }
+
+    /// Replaces [`Self::true_peak_dbtp`].
+    pub fn with_true_peak_dbtp(mut self, true_peak_dbtp: f32) -> Self {
+        self.true_peak_dbtp = true_peak_dbtp;
+        self
+    }
+
+    /// Replaces [`Self::loudness_range_lu`].
+    pub fn with_loudness_range_lu(mut self, loudness_range_lu: f32) -> Self {
+        self.loudness_range_lu = loudness_range_lu;
+        self
+    }
+
+    /// Replaces [`Self::percentile_10_lufs`].
+    pub fn with_percentile_10_lufs(mut self, percentile_10_lufs: f32) -> Self {
+        self.percentile_10_lufs = percentile_10_lufs;
+        self
+    }
+
+    /// Replaces [`Self::percentile_95_lufs`].
+    pub fn with_percentile_95_lufs(mut self, percentile_95_lufs: f32) -> Self {
+        self.percentile_95_lufs = percentile_95_lufs;
+        self
+    }
+
+    /// Replaces [`Self::sample_rate`].
+    pub fn with_sample_rate(mut self, sample_rate: u32) -> Self {
+        self.sample_rate = sample_rate;
+        self
+    }
+
+    /// Replaces [`Self::dsp_sample`].
+    pub fn with_dsp_sample(mut self, dsp_sample: u64) -> Self {
+        self.dsp_sample = dsp_sample;
+        self
+    }
+
+    /// Replaces [`Self::sequence`].
+    pub fn with_sequence(mut self, sequence: u64) -> Self {
+        self.sequence = sequence;
+        self
+    }
+}
+
 impl Default for AudioLoudnessSnapshot {
     fn default() -> Self {
         Self {
@@ -92,6 +167,7 @@ impl Default for AudioLoudnessSnapshot {
 /// Counts include windows above -70 LUFS before the relative gate. The last
 /// bin also includes levels above the finite histogram range.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
 pub struct AudioLoudnessHistogram {
     pub snapshot: AudioLoudnessSnapshot,
     pub counts: Vec<u64>,

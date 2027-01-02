@@ -216,12 +216,10 @@ fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, MixerDocum
             .find_bus(bus)
             .ok_or_else(|| MixerDocumentError::MissingBus { bus: bus.to_owned() })?
     };
-    let options = AudioPlayOptions {
-        bus: id,
-        volume: 1.0,
-        looping: true,
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default()
+        .with_bus(id)
+        .with_volume(1.0)
+        .with_looping(true);
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>()).play(&tone(), &options)?;
     let mut block = Vec::new();
     for _ in 0..BLOCKS {

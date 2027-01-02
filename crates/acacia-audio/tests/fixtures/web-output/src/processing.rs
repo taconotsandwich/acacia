@@ -47,19 +47,14 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
         let voice = state
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    time_stretch: if effect {
+                &AudioPlayOptions::default().with_looping(true).with_time_stretch(if effect {
                         AudioTimeStretchOptions::default()
                     } else {
-                        AudioTimeStretchOptions {
-                            tempo: 0.75,
-                            transpose_semitones: 12.0,
-                            quality,
-                        }
-                    },
-                    ..Default::default()
-                },
+                        AudioTimeStretchOptions::default()
+                            .with_tempo(0.75)
+                            .with_transpose_semitones(12.0)
+                            .with_quality(quality)
+                    }),
             )
             .map_err(error)?;
         remember(voice);

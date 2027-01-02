@@ -59,14 +59,14 @@ pub(in crate::media) fn take_name(text: &str) -> Result<String, String> {
 pub(in crate::media) fn format_name(format: AudioCaptureFormat) -> &'static str {
     match format {
         AudioCaptureFormat::Int16 => "16-bit PCM",
-        AudioCaptureFormat::Float32 => "32-bit float",
+        _ => "32-bit float",
     }
 }
 
 pub(in crate::media) fn next_format(format: AudioCaptureFormat) -> AudioCaptureFormat {
     match format {
         AudioCaptureFormat::Int16 => AudioCaptureFormat::Float32,
-        AudioCaptureFormat::Float32 => AudioCaptureFormat::Int16,
+        _ => AudioCaptureFormat::Int16,
     }
 }
 

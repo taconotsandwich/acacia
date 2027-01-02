@@ -23,13 +23,11 @@ fn insufficient_resize_headroom_preserves_all_decoders_and_release_tails() {
         set.open(
             StreamRequest {
                 restart: None,
-                buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                    ring_ms: 100,
-                    decode_frames: 128,
-                    prebuffer_percent: 0,
-                    refill_percent: 100,
-                    ..Default::default()
-                },
+                buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                    .with_ring_ms(100)
+                    .with_decode_frames(128)
+                    .with_prebuffer_percent(0)
+                    .with_refill_percent(100),
                 source: source(2048, 1000),
                 codec: AudioCodec::Wav,
                 source_rate: 1000,
@@ -49,12 +47,12 @@ fn insufficient_resize_headroom_preserves_all_decoders_and_release_tails() {
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained + 2 * 200 * 4).unwrap();
     assert!(matches!(
-        set.configure_buffers(acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-            ring_ms: 200,
-            decode_frames: 128,
-            prebuffer_percent: 0,
-            ..Default::default()
-        }),
+        set.configure_buffers(
+            acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                .with_ring_ms(200)
+                .with_decode_frames(128)
+                .with_prebuffer_percent(0)
+        ),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(diagnostics.stream_buffers(), before);
@@ -84,13 +82,11 @@ fn replacing_only_decoder_scratch_reserves_overlap_and_keeps_the_old_policy_on_f
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let (producer, consumer) =
         crate::voice::stream::streaming_voice_with_capacity(1000, 1, 100, 100, None, Some(&memory)).unwrap();
-    let buffers = acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-        ring_ms: 100,
-        decode_frames: 128,
-        prebuffer_percent: 0,
-        refill_percent: 100,
-        ..Default::default()
-    };
+    let buffers = acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+        .with_ring_ms(100)
+        .with_decode_frames(128)
+        .with_prebuffer_percent(0)
+        .with_refill_percent(100);
     set.open(
         StreamRequest {
             restart: None,
@@ -112,10 +108,7 @@ fn replacing_only_decoder_scratch_reserves_overlap_and_keeps_the_old_policy_on_f
     let before = diagnostics.stream_buffers();
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained > 800 + 128 * 4);
-    let replacement = acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-        decode_frames: 256,
-        ..buffers
-    };
+    let replacement = buffers.with_decode_frames(256);
     let policy_bytes = size_of::<PreparedPolicies>() as u64;
     memory.set_limit(None, retained + policy_bytes + 256 * 4 - 1).unwrap();
     assert!(matches!(
@@ -189,11 +182,11 @@ fn stream_policy_table_rejection_precedes_decoder_preparation_and_preserves_pcm(
     memory.set_limit(None, retained + bytes - 1).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            set.configure_buffers(acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                ring_ms: 200,
-                decode_frames: 128,
-                ..Default::default()
-            }),
+            set.configure_buffers(
+                acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                    .with_ring_ms(200)
+                    .with_decode_frames(128)
+            ),
             Err(AudioError::MemoryBudget { .. })
         ));
     });

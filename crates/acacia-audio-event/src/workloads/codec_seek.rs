@@ -127,11 +127,9 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
             codec: AudioCodec::Wav,
             source_rate: 48_000,
             channels: 2,
-            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                ring_ms: 1_500,
-                decode_frames: 1024,
-                ..Default::default()
-            },
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                .with_ring_ms(1_500)
+                .with_decode_frames(1024),
             start_frame: 0,
             looping: true,
             loop_region: None,
@@ -153,11 +151,9 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
             codec: AudioCodec::Flac,
             source_rate: rate,
             channels,
-            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                ring_ms: 1_500,
-                decode_frames: 1024,
-                ..Default::default()
-            },
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                .with_ring_ms(1_500)
+                .with_decode_frames(1024),
             start_frame: 175 * u64::from(rate),
             looping: false,
             loop_region: None,

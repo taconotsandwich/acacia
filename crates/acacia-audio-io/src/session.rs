@@ -456,7 +456,6 @@ impl Session {
             acacia_audio_clock::AudioSessionState::Interrupted => Err(AudioError::Device(
                 "the operating system is still interrupting audio".into(),
             )),
-            acacia_audio_clock::AudioSessionState::Active | acacia_audio_clock::AudioSessionState::Resuming => Ok(None),
             acacia_audio_clock::AudioSessionState::ResumeRequired => {
                 let reason = inner.last_change.reason;
                 self.change(
@@ -468,6 +467,7 @@ impl Session {
                 );
                 Ok(Some(inner.revision))
             }
+            _ => Ok(None),
         }
     }
 

@@ -30,10 +30,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use glam::Quat;
 
 fn options() -> AudioPlayOptions {
-    AudioPlayOptions {
-        ambisonic: Some(AudioAmbisonicOptions::default()),
-        ..Default::default()
-    }
+    AudioPlayOptions::default().with_ambisonic(AudioAmbisonicOptions::default())
 }
 
 fn close(output: &[f32], expected: [f32; 2]) {
@@ -57,10 +54,7 @@ fn invalid_ambisonic_source_rotations_reject_the_entire_voice_update() {
             .try_send(AudioCommand::UpdateVoice {
                 source_rotation: Some(rotation),
                 voice_id: voice,
-                listeners: AudioListenerSelection {
-                    mask: 0,
-                    ..Default::default()
-                },
+                listeners: AudioListenerSelection::default().with_mask(0),
                 volume: 0.0,
                 playback_rate: 1.0,
                 pan: 0.0,
@@ -89,15 +83,7 @@ fn invalid_ambisonic_source_rotations_reject_the_entire_voice_update() {
 fn ambisonic_rotation_updates_scheduled_paused_and_playing_voices() {
     let (mut audio, mut mixer, rx) = engine(16);
     let source = AudioClip::buffered([1.0, 0.0, 0.0, 1.0].repeat(256).into(), 48_000, 4, 256, 0.0);
-    let voice = audio
-        .play(
-            &source,
-            &AudioPlayOptions {
-                start_at: Some(3.into()),
-                ..options()
-            },
-        )
-        .unwrap();
+    let voice = audio.play(&source, &options().with_start_at(3.into())).unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     let left = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     audio.set_ambisonic_rotation(voice, left).unwrap();
@@ -115,13 +101,7 @@ fn ambisonic_rotation_updates_scheduled_paused_and_playing_voices() {
     render(&mut mixer, &rx, &mut output);
     close(&output, [0.5; 2]);
     audio
-        .set_listener(
-            0,
-            Some(AudioListener {
-                forward: Vector3::UNIT_X,
-                ..Default::default()
-            }),
-        )
+        .set_listener(0, Some(AudioListener::default().with_forward(Vector3::UNIT_X)))
         .unwrap();
     render(&mut mixer, &rx, &mut output);
     close(&output, [0.0, 1.0]);
@@ -129,13 +109,7 @@ fn ambisonic_rotation_updates_scheduled_paused_and_playing_voices() {
     render(&mut mixer, &rx, &mut output);
     close(&output, [0.5; 2]);
     audio
-        .set_voice_listeners(
-            voice,
-            AudioListenerSelection {
-                mask: 0,
-                ..Default::default()
-            },
-        )
+        .set_voice_listeners(voice, AudioListenerSelection::default().with_mask(0))
         .unwrap();
     render(&mut mixer, &rx, &mut output);
     close(&output, [0.0; 2]);
@@ -147,23 +121,17 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
     assert!(audio.play(&clip(2, 48_000), &options()).is_err());
     assert!(rx.is_empty());
     let source = clip(4, 48_000);
-    let invalid = AudioPlayOptions {
-        mix_matrix: Some(
-            AudioAmbisonicFormat::Ambix
-                .decoding_matrix(&AudioSpeakerLayout::stereo())
-                .unwrap(),
-        ),
-        ..options()
-    };
+    let invalid = options().with_mix_matrix(
+        AudioAmbisonicFormat::Ambix
+            .decoding_matrix(&AudioSpeakerLayout::stereo())
+            .unwrap(),
+    );
     assert!(audio.play(&source, &invalid).is_err());
     assert!(
         audio
             .play(
                 &source,
-                &AudioPlayOptions {
-                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("builtin")),
-                    ..options()
-                }
+                &options().with_spatializer(acacia_audio_spatial::AudioSpatializer::new("builtin"))
             )
             .is_err()
     );
@@ -211,24 +179,19 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
                         let (mut audio, mut mixer, rx) = engine(16);
                         let source = clip(4, rate);
                         let mut writer = None;
-                        let ambisonic = soundfield.then_some(AudioAmbisonicOptions {
-                            format,
-                            ..Default::default()
-                        });
+                        let ambisonic = soundfield.then_some(AudioAmbisonicOptions::default().with_format(format));
                         let matrix =
                             (!soundfield).then(|| format.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap());
-                        let stretch = AudioTimeStretchOptions {
-                            tempo,
-                            ..Default::default()
-                        };
+                        let stretch = AudioTimeStretchOptions::default().with_tempo(tempo);
                         let voice = if stream {
                             let mut pcm = audio
-                                .play_pcm_stream(AudioPcmStreamOptions {
-                                    channels: 4,
-                                    sample_rate: rate,
-                                    latency_ms: 500,
-                                    ambisonic,
-                                    ..Default::default()
+                                .play_pcm_stream({
+                                    let mut options = AudioPcmStreamOptions::default()
+                                        .with_channels(4)
+                                        .with_sample_rate(rate)
+                                        .with_latency_ms(500);
+                                    options.ambisonic = ambisonic;
+                                    options
                                 })
                                 .unwrap();
                             let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&source) else {
@@ -245,15 +208,12 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
                             voice
                         } else {
                             audio
-                                .play(
-                                    &source,
-                                    &AudioPlayOptions {
-                                        ambisonic,
-                                        mix_matrix: matrix,
-                                        time_stretch: stretch,
-                                        ..Default::default()
-                                    },
-                                )
+                                .play(&source, &{
+                                    let mut options = AudioPlayOptions::default().with_time_stretch(stretch);
+                                    options.ambisonic = ambisonic;
+                                    options.mix_matrix = matrix;
+                                    options
+                                })
                                 .unwrap()
                         };
                         let monitor = audio.voice_monitor(voice).unwrap();
@@ -282,11 +242,9 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
 #[test]
 fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
     for volume in [None, Some(0.5)] {
-        let config = AudioMixerSettings {
-            sample_rate: 1_000,
-            mix_layout: Some(AudioSpeakerLayout::stereo()),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_sample_rate(1_000)
+            .with_mix_layout(AudioSpeakerLayout::stereo());
         let (tx, rx) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(tx, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -311,13 +269,7 @@ fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
         assert_eq!(output, [0.0; 4]);
         assert_eq!(monitor.read().state, AudioRenderState::Playing);
         audio
-            .set_listener(
-                0,
-                volume.map(|volume| AudioListener {
-                    volume,
-                    ..Default::default()
-                }),
-            )
+            .set_listener(0, volume.map(|volume| AudioListener::default().with_volume(volume)))
             .unwrap();
         let mut output = [0.0; 8];
         let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -360,10 +312,7 @@ fn raw_ambisonic_commands_validate_source_and_output_width_without_realtime_drop
 
 #[test]
 fn ambisonic_graph_output_rotates_across_surround_speakers_without_feeding_lfe() {
-    let config = AudioMixerSettings {
-        mix_layout: Some(AudioSpeakerLayout::surround_5_1()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(AudioSpeakerLayout::surround_5_1());
     let (tx, rx) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);

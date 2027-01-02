@@ -28,19 +28,18 @@ use acacia_audio_spatial::{
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);
 const RADIO_FRAMES: usize = 480_000;
-const BRICK: AudioOcclusion = AudioOcclusion {
-    occlusion: 0.75,
-    obstruction: 0.5,
-};
+fn brick() -> AudioOcclusion {
+    AudioOcclusion::default().with_occlusion(0.75).with_obstruction(0.5)
+}
 
 fn house() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        sample_rate: 48_000,
-        buffer_size: 256,
-        ..AudioMixerSettings::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_sample_rate(48_000)
+            .with_buffer_size(256),
+    );
     app.add_plugin(AudioPlugin::without_output());
     app
 }
@@ -98,7 +97,7 @@ fn brick_in_a_bank(app: &App) -> String {
         &handle,
         acacia_audio_spatial::schema::AudioSurfaceMaterial::from(AudioSurfaceMaterialDefinition {
             name: "Brick".into(),
-            transmission: BRICK,
+            transmission: brick(),
             absorption: [0.0; 3],
         }),
     );
@@ -123,21 +122,16 @@ fn radio_at(app: &mut App, position: Vec3) -> AudioVoiceId {
         RADIO_FRAMES as u64,
         RADIO_FRAMES as f64 / 48_000.0,
     );
-    let options = AudioPlayOptions {
-        looping: true,
-        placement: Some(AudioPlacement::At3D(position.to_script())),
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default()
+        .with_looping(true)
+        .with_placement(AudioPlacement::At3D(position.to_script()));
     let mut audio = app.world.resource_mut::<Audio>();
     let audio = AudioState::of_mut(&mut audio);
     audio.play(&clip, &options).unwrap()
 }
 
 fn listen_at(app: &App, position: Vec3) {
-    let listener = AudioListener {
-        position: position.to_script(),
-        ..Default::default()
-    };
+    let listener = AudioListener::default().with_position(position.to_script());
     let audio_audio = app.world.resource::<Audio>();
     let audio = AudioState::of(&audio_audio);
     audio.set_listener(0, Some(listener)).unwrap();
@@ -179,8 +173,8 @@ fn a_shut_door_leaves_the_radio_heard_through_the_brick_wall_and_opening_it_rest
 
     // The hall's walls are brick from a bank, and the open door is on the
     // straight line, so the radio sounds as if there were no rooms at all.
-    let brick = brick_in_a_bank(&app);
-    spawn_with_sphere(&mut app, room("Hall", Some(brick)), HALL, 4.0);
+    let material = brick_in_a_bank(&app);
+    spawn_with_sphere(&mut app, room("Hall", Some(material)), HALL, 4.0);
     spawn_with_sphere(&mut app, room("Kitchen", None), KITCHEN, 4.0);
     let portal = spawn_with_sphere(&mut app, door(), Vec3::new(5.0, 0.0, 0.0), 1.0);
     close(heard(&mut app), direct);
@@ -191,10 +185,10 @@ fn a_shut_door_leaves_the_radio_heard_through_the_brick_wall_and_opening_it_rest
     // with the brick's transmission loss rather than not at all.
     set_openness(&mut app, portal, 0.0);
     let walled = heard(&mut app);
-    close(walled, direct * through(BRICK));
+    close(walled, direct * through(brick()));
     assert!(walled > 0.0 && walled < direct * 0.99, "{walled}");
     let shut = route(&app, radio);
-    assert_eq!((shut.gain, shut.occlusion), (1.0, BRICK));
+    assert_eq!((shut.gain, shut.occlusion), (1.0, brick()));
 
     // Opening it again brings the route through the door back.
     set_openness(&mut app, portal, 1.0);

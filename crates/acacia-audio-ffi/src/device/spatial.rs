@@ -27,7 +27,11 @@ pub extern "C" fn acacia_audio_voice_set_listener_occlusion(
             audio.set_listener_occlusion(
                 AudioVoiceId::from_raw(voice),
                 listener as usize,
-                (enabled != 0).then_some(AudioOcclusion { occlusion, obstruction }),
+                (enabled != 0).then_some(
+                    AudioOcclusion::default()
+                        .with_occlusion(occlusion)
+                        .with_obstruction(obstruction),
+                ),
             )
         })
     })
@@ -71,12 +75,11 @@ pub extern "C" fn acacia_audio_voice_get_listener_occlusion(
 }
 
 pub(super) fn cone(value: FfiAudioCone) -> AudioCone {
-    AudioCone {
-        inner_angle: value.inner_angle,
-        outer_angle: value.outer_angle,
-        outer_gain: value.outer_gain,
-        forward: Vector3::new(value.forward_x, value.forward_y, value.forward_z),
-    }
+    AudioCone::default()
+        .with_inner_angle(value.inner_angle)
+        .with_outer_angle(value.outer_angle)
+        .with_outer_gain(value.outer_gain)
+        .with_forward(Vector3::new(value.forward_x, value.forward_y, value.forward_z))
 }
 
 /// A null `value` clears the cone.
@@ -94,7 +97,12 @@ pub extern "C" fn acacia_audio_voice_set_cone(voice: u32, value: In<'_, FfiAudio
 pub extern "C" fn acacia_audio_voice_set_occlusion(voice: u32, occlusion: f32, obstruction: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|audio| {
-            audio.set_occlusion(AudioVoiceId::from_raw(voice), AudioOcclusion { occlusion, obstruction })
+            audio.set_occlusion(
+                AudioVoiceId::from_raw(voice),
+                AudioOcclusion::default()
+                    .with_occlusion(occlusion)
+                    .with_obstruction(obstruction),
+            )
         })
     })
 }

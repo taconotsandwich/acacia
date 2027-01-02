@@ -227,10 +227,9 @@ fn wind() -> AudioSourceGraph {
 }
 
 fn prepare(graph: &AudioSourceGraphDefinition) -> AudioSourceGraph {
-    let options = AudioSourceGraphOptions {
-        tail_seconds: 0.0,
-        control_capacity: 16,
-    };
+    let options = AudioSourceGraphOptions::default()
+        .with_tail_seconds(0.0)
+        .with_control_capacity(16);
     graph
         .prepare(&AudioMemory::default(), None, 48_000, options, |_| None)
         .unwrap()

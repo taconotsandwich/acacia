@@ -13,25 +13,19 @@ use acacia_audio_voice::{voice::preset::AudioPreset, voice::routing::VoiceSend};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        sample_rate: 1_000,
-        buses: vec![
-            AudioBusConfig {
-                name: "Dry".into(),
-                id: Some(41),
-                volume_db: -80.0,
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Return".into(),
-                id: Some(9),
-                effects: vec![AudioEffectConfig::Gain { gain_db: 6.0206 }],
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_sample_rate(1_000)
+        .with_buses(vec![
+            AudioBusConfig::default()
+                .with_name("Dry")
+                .with_id(41)
+                .with_volume_db(-80.0),
+            AudioBusConfig::default()
+                .with_name("Return")
+                .with_id(9)
+                .with_effects(vec![AudioEffectConfig::Gain { gain_db: 6.0206 }]),
+        ])
 }
 
 fn clip() -> AudioClip {
@@ -50,12 +44,10 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     let (tx, rx) = crossbeam_channel::bounded(32);
     let mut state = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
-    let options = AudioPlayOptions {
-        bus: AudioBusId::from_raw(41),
-        looping: true,
-        volume: 0.25,
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default()
+        .with_bus(AudioBusId::from_raw(41))
+        .with_looping(true)
+        .with_volume(0.25);
     let voice = state.play(&clip(), &options).unwrap();
     let dry_voice = state.play(&clip(), &options).unwrap();
     let gain = AudioEffectConfig::Gain { gain_db: -6.0206 };
@@ -131,11 +123,9 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
 #[test]
 fn send_edits_validate_targets_capacity_and_queue_admission() {
     let mut config = config();
-    config.buses.extend((100..110).map(|id| AudioBusConfig {
-        name: id.to_string(),
-        id: Some(id),
-        ..Default::default()
-    }));
+    config
+        .buses
+        .extend((100..110).map(|id| AudioBusConfig::default().with_name(id.to_string()).with_id(id)));
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
     let voice = state.play(&clip(), &AudioPlayOptions::default()).unwrap();
@@ -199,13 +189,7 @@ fn routing_and_rendering_voice_sends_are_allocation_free() {
     let mut state = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
     let voice = state
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     drain(&mut engine, &rx);
     state

@@ -182,7 +182,7 @@ pub fn parse_fade(seconds: &str, shape: &str) -> Result<AudioFade, MixerDocument
                 expected: SHAPE_NAMES,
             })?,
     };
-    Ok(AudioFade { seconds, shape })
+    Ok(AudioFade::new(seconds, shape))
 }
 
 fn fade_text(fade: AudioFade) -> String {

@@ -16,13 +16,13 @@ pub(crate) fn duplex(
 ) -> (App, AudioInputSession, AudioVoiceMonitor) {
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        output_backend: Some(backend),
-        output_device: Some(output_device.into()),
-        buffer_size: 256,
-        physical_voices: 2,
-        ..Default::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_output_backend(backend)
+            .with_output_device(output_device)
+            .with_buffer_size(256)
+            .with_physical_voices(2),
+    );
     app.add_plugin(AudioPlugin);
     let format = AudioState::of(&app.world.resource::<Audio>())
         .output_format()
@@ -34,11 +34,9 @@ pub(crate) fn duplex(
     let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                looping: true,
-                mix_matrix: Some(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_looping(true)
+                .with_mix_matrix(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
         )
         .unwrap();
     let monitor = AudioState::of(&app.world.resource::<Audio>())
@@ -50,13 +48,11 @@ pub(crate) fn duplex(
         .world
         .resource_mut::<AudioInput>()
         .open(
-            &AudioInputOptions {
-                device: Some(input_device.into()),
-                channels: 2,
-                sample_rate: Some(48000),
-                buffer_size: 256,
-                ..Default::default()
-            },
+            &AudioInputOptions::default()
+                .with_device(input_device)
+                .with_channels(2)
+                .with_sample_rate(48000)
+                .with_buffer_size(256),
             &clock,
             &memory,
         )

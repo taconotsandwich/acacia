@@ -20,29 +20,21 @@ use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        buses: vec![
-            AudioBusConfig {
-                name: "Dry".into(),
-                id: Some(41),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Room".into(),
-                id: Some(9),
-                effects: vec![AudioEffectConfig::Limiter {
+    AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4)
+        .with_buses(vec![
+            AudioBusConfig::default().with_name("Dry").with_id(41),
+            AudioBusConfig::default()
+                .with_name("Room")
+                .with_id(9)
+                .with_effects(vec![AudioEffectConfig::Limiter {
                     ceiling_db: 0.0,
                     lookahead_ms: 0.25,
                     release_ms: 0.0,
-                }],
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    }
+                }]),
+        ])
 }
 
 #[test]
@@ -70,11 +62,9 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
             .play(
                 &clip(),
                 &acacia_audio_mixer_control::preset::PresetPlayOptions {
-                    options: AudioPlayOptions {
-                        bus: AudioBusId::from_raw(41),
-                        looping: true,
-                        ..Default::default()
-                    },
+                    options: AudioPlayOptions::default()
+                        .with_bus(AudioBusId::from_raw(41))
+                        .with_looping(true),
                     preset: Some(AudioPreset {
                         effects: vec![voice_limiter.clone().into()],
                         sends: vec![VoiceSend {
@@ -90,11 +80,9 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         run.audio
             .play(
                 &clip(),
-                &AudioPlayOptions {
-                    bus: AudioBusId::from_raw(9),
-                    looping: true,
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_bus(AudioBusId::from_raw(9))
+                    .with_looping(true),
             )
             .unwrap();
         run.render(warmup);
@@ -193,11 +181,9 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
         run.audio
             .play(
                 &clip(),
-                &AudioPlayOptions {
-                    bus: AudioBusId::from_raw(41),
-                    looping: true,
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_bus(AudioBusId::from_raw(41))
+                    .with_looping(true),
             )
             .unwrap();
         run.render(if state == LatencyCompensationState::Pending {

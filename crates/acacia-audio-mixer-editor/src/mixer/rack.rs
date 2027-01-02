@@ -132,9 +132,7 @@ pub(super) fn parameter_value(
                 })
             }
         }
-        AudioEffectParameterShape::Data { .. } => {
-            Err(MixerPlanError::DataParameterUnsupported { name: name.to_string() })
-        }
+        _ => Err(MixerPlanError::DataParameterUnsupported { name: name.to_string() }),
     }
 }
 
@@ -150,6 +148,7 @@ pub(super) fn descriptor_text(param: &AudioEffectParameterInfo) -> String {
         }
         AudioEffectParameterShape::Boolean { default } => format!("{name}: 1 or 0, default {default}"),
         AudioEffectParameterShape::Data { max_bytes, .. } => format!("{name}: data up to {max_bytes} bytes"),
+        _ => name.to_string(),
     }
 }
 

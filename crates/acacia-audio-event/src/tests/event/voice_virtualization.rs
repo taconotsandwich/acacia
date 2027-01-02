@@ -42,11 +42,9 @@ struct Harness {
 
 impl Harness {
     fn new(physical_voices: u32) -> Self {
-        let config = AudioMixerSettings {
-            physical_voices,
-            virtual_voices: 8,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_physical_voices(physical_voices)
+            .with_virtual_voices(8);
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -286,10 +284,7 @@ fn kill_ends_the_event_when_its_only_voice_loses_its_slot() {
     h.audio
         .play_oscillator(
             AudioOscillatorOptions::default(),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255)),
         )
         .unwrap();
     h.render(16);

@@ -47,10 +47,7 @@ fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
     );
     close(
         routing(
-            AudioAmbisonicOptions {
-                rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2).to_script(),
-                ..options
-            },
+            options.with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2).to_script()),
             ListenerSet::default(),
             Default::default(),
             [1.0, 0.0, 0.0, 1.0],
@@ -59,13 +56,7 @@ fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
     );
     let mut listeners = ListenerSet::default();
     listeners
-        .set(
-            0,
-            Some(AudioListener {
-                forward: Vector3::UNIT_X,
-                ..Default::default()
-            }),
-        )
+        .set(0, Some(AudioListener::default().with_forward(Vector3::UNIT_X)))
         .unwrap();
     close(
         routing(options, listeners, Default::default(), [1.0, 0.0, 0.0, 1.0]),
@@ -73,10 +64,7 @@ fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
     );
     close(
         routing(
-            AudioAmbisonicOptions {
-                space: AudioAmbisonicSpace::Listener,
-                ..options
-            },
+            options.with_space(AudioAmbisonicSpace::Listener),
             listeners,
             Default::default(),
             [1.0, 0.0, 0.0, 1.0],
@@ -89,18 +77,11 @@ fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
 fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
     let mut listeners = ListenerSet::default();
     listeners
-        .set(
-            1,
-            Some(AudioListener {
-                forward: Vector3::UNIT_X,
-                ..Default::default()
-            }),
-        )
+        .set(1, Some(AudioListener::default().with_forward(Vector3::UNIT_X)))
         .unwrap();
-    let selection = AudioListenerSelection {
-        mask: 3,
-        blend: AudioListenerBlend::Weighted,
-    };
+    let selection = AudioListenerSelection::default()
+        .with_mask(3)
+        .with_blend(AudioListenerBlend::Weighted);
     close(
         routing(Default::default(), listeners, selection, [1.0, 0.0, 0.0, 1.0]),
         [0.25, 0.75],
@@ -117,7 +98,7 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
         routing(
             Default::default(),
             listeners,
-            AudioListenerSelection { mask: 0, ..selection },
+            selection.with_mask(0),
             [1.0, 0.0, 0.0, 1.0],
         ),
         [0.0, 0.0],
@@ -127,10 +108,11 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
 #[test]
 fn soundfield_paths_filter_only_for_a_selected_listener_with_occlusion() {
     let mut params = [None; acacia_audio_spatial::MAX_LISTENERS];
-    params[1] = Some(acacia_audio_spatial::AudioOcclusion {
-        occlusion: 0.5,
-        obstruction: 0.0,
-    });
+    params[1] = Some(
+        acacia_audio_spatial::AudioOcclusion::default()
+            .with_occlusion(0.5)
+            .with_obstruction(0.0),
+    );
     let mut paths = paths::SoundfieldPaths::new().unwrap();
     paths.configure(&params, 48_000);
     paths.select(0b01);

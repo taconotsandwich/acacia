@@ -28,6 +28,7 @@ const MAX_READ_RETRIES: usize = 1024;
 /// exact reading of a tone centered on a bin for less leakage from tones
 /// between bins.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum AudioSpectrumWindow {
     /// The usual choice for a live display.
     #[default]
@@ -61,6 +62,7 @@ impl AudioSpectrumWindow {
 
 /// How a spectrum tap analyzes.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioSpectrumOptions {
     /// Samples per analysis, a power of two in 128..=16384. A longer window
     /// tells nearby frequencies apart; a shorter one follows changes sooner.
@@ -74,6 +76,38 @@ pub struct AudioSpectrumOptions {
     /// Include bins whose centers are at or below this frequency; None uses
     /// Nyquist. The range must contain at least one bin at the mixer rate.
     pub max_hz: Option<f32>,
+}
+
+impl AudioSpectrumOptions {
+    /// Replaces [`Self::window_size`].
+    pub fn with_window_size(mut self, window_size: usize) -> Self {
+        self.window_size = window_size;
+        self
+    }
+
+    /// Replaces [`Self::window`].
+    pub fn with_window(mut self, window: AudioSpectrumWindow) -> Self {
+        self.window = window;
+        self
+    }
+
+    /// Replaces [`Self::hop_size`].
+    pub fn with_hop_size(mut self, hop_size: usize) -> Self {
+        self.hop_size = hop_size;
+        self
+    }
+
+    /// Replaces [`Self::min_hz`].
+    pub fn with_min_hz(mut self, min_hz: f32) -> Self {
+        self.min_hz = min_hz;
+        self
+    }
+
+    /// Replaces [`Self::max_hz`].
+    pub fn with_max_hz(mut self, max_hz: f32) -> Self {
+        self.max_hz = Some(max_hz);
+        self
+    }
 }
 
 impl Default for AudioSpectrumOptions {
@@ -140,6 +174,7 @@ impl ValidateAt<u32> for AudioSpectrumOptions {
 
 /// One analysis, as the game reads it.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
 pub struct AudioSpectrumSnapshot {
     /// Linear magnitudes for the selected bin range. A full-scale sine
     /// centered on a bin reads 1.0 there.
@@ -159,6 +194,56 @@ pub struct AudioSpectrumSnapshot {
     pub sequence: u64,
     /// The RMS level of the analyzed window, before the taper.
     pub rms: f32,
+}
+
+impl AudioSpectrumSnapshot {
+    /// Replaces [`Self::magnitudes`].
+    pub fn with_magnitudes(mut self, magnitudes: Vec<f32>) -> Self {
+        self.magnitudes = magnitudes;
+        self
+    }
+
+    /// Replaces [`Self::phases`].
+    pub fn with_phases(mut self, phases: Vec<f32>) -> Self {
+        self.phases = phases;
+        self
+    }
+
+    /// Replaces [`Self::first_bin`].
+    pub fn with_first_bin(mut self, first_bin: usize) -> Self {
+        self.first_bin = first_bin;
+        self
+    }
+
+    /// Replaces [`Self::sample_rate`].
+    pub fn with_sample_rate(mut self, sample_rate: u32) -> Self {
+        self.sample_rate = sample_rate;
+        self
+    }
+
+    /// Replaces [`Self::window_size`].
+    pub fn with_window_size(mut self, window_size: usize) -> Self {
+        self.window_size = window_size;
+        self
+    }
+
+    /// Replaces [`Self::dsp_sample`].
+    pub fn with_dsp_sample(mut self, dsp_sample: u64) -> Self {
+        self.dsp_sample = dsp_sample;
+        self
+    }
+
+    /// Replaces [`Self::sequence`].
+    pub fn with_sequence(mut self, sequence: u64) -> Self {
+        self.sequence = sequence;
+        self
+    }
+
+    /// Replaces [`Self::rms`].
+    pub fn with_rms(mut self, rms: f32) -> Self {
+        self.rms = rms;
+        self
+    }
 }
 
 impl AudioSpectrumSnapshot {

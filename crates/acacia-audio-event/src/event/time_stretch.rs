@@ -27,11 +27,10 @@ impl AudioEvents {
                 .filter(|curve| curve.target == acacia_audio_mixer::event::automation::AutomationTarget::Transposition)
                 .map(|curve| f64::from(self.evaluate_automation(instance, curve)))
                 .sum::<f64>();
-        AudioTimeStretchOptions {
-            tempo: (instance.time_stretch.tempo * instance.inherited.tempo).clamp(0.25, 4.0),
-            transpose_semitones: transpose.clamp(-24.0, 24.0) as f32,
-            quality: instance.time_stretch.quality,
-        }
+        AudioTimeStretchOptions::default()
+            .with_tempo((instance.time_stretch.tempo * instance.inherited.tempo).clamp(0.25, 4.0))
+            .with_transpose_semitones(transpose.clamp(-24.0, 24.0) as f32)
+            .with_quality(instance.time_stretch.quality)
     }
 
     /// Update independent tempo and musical transposition for current and
@@ -51,17 +50,11 @@ impl AudioEvents {
 
     pub fn set_tempo(&mut self, id: AudioEventId, tempo: f32) -> Result<(), AudioError> {
         let options = self.instance_mut(id)?.time_stretch;
-        self.set_time_stretch(id, AudioTimeStretchOptions { tempo, ..options })
+        self.set_time_stretch(id, options.with_tempo(tempo))
     }
 
     pub fn set_transpose_semitones(&mut self, id: AudioEventId, transpose_semitones: f32) -> Result<(), AudioError> {
         let options = self.instance_mut(id)?.time_stretch;
-        self.set_time_stretch(
-            id,
-            AudioTimeStretchOptions {
-                transpose_semitones,
-                ..options
-            },
-        )
+        self.set_time_stretch(id, options.with_transpose_semitones(transpose_semitones))
     }
 }

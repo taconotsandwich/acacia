@@ -61,22 +61,11 @@ fn finished(log: AudioCommandCaptureLog, expected: &[f32], chunk: usize) -> (Aud
 fn voice(run: &mut Run, capacity: u32) -> (AudioVoiceId, AudioPcmSubscription) {
     let voice = run
         .audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     let reader = run
         .audio
-        .subscribe_pcm(
-            voice,
-            AudioPcmOptions {
-                capacity_frames: capacity,
-            },
-        )
+        .subscribe_pcm(voice, AudioPcmOptions::default().with_capacity_frames(capacity))
         .unwrap();
     (voice, reader)
 }
@@ -84,17 +73,15 @@ fn voice(run: &mut Run, capacity: u32) -> (AudioVoiceId, AudioPcmSubscription) {
 #[test]
 fn command_capture_replays_voice_and_bus_pcm_pressure_timestamps_and_retirement() {
     let mut run = Run::new();
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4);
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let (voice, mut voice_pcm) = voice(&mut run, 11);
     let mut bus_pcm = mixer
-        .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions { capacity_frames: 19 })
+        .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions::default().with_capacity_frames(19))
         .unwrap();
     let mut expected = [Vec::new(), Vec::new()];
     for frames in [37, 9, 23, 131] {
@@ -295,7 +282,7 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
         let (tap, reader) = acacia_audio_pcm::subscribe(
             format,
             run.audio.clock_handle(),
-            AudioPcmOptions { capacity_frames: 17 },
+            AudioPcmOptions::default().with_capacity_frames(17),
             None,
         )
         .unwrap();
@@ -341,16 +328,14 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
 fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
     for closed in [false, true] {
         let mut run = Run::new();
-        let config = AudioMixerSettings {
-            buffer_size: 64,
-            physical_voices: 4,
-            virtual_voices: 4,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_physical_voices(4)
+            .with_virtual_voices(4);
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         let (_, mut voice) = voice(&mut run, 11);
         let mut bus = mixer
-            .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions { capacity_frames: 19 })
+            .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions::default().with_capacity_frames(19))
             .unwrap();
         run.render(37);
         assert_eq!(
@@ -464,9 +449,10 @@ fn command_capture_checkpoint_preserves_pcm_queue_pressure_across_captures() {
         );
         assert_eq!(
             replay.pcm_status(ids[0]),
-            Some(AudioPcmStatus {
-                available_frames: 0,
-                ..after
+            Some({
+                let mut value = after;
+                value.available_frames = 0;
+                value
             })
         );
     }

@@ -120,11 +120,10 @@ fn rate_and_stretch_reach_the_voice_and_a_refusal_says_why() {
     preview.clip("assets/long.wav");
     preview.ready();
 
-    let stretch = AudioTimeStretchOptions {
-        tempo: 1.5,
-        transpose_semitones: -2.0,
-        quality: AudioTimeStretchQuality::HighQuality,
-    };
+    let stretch = AudioTimeStretchOptions::default()
+        .with_tempo(1.5)
+        .with_transpose_semitones(-2.0)
+        .with_quality(AudioTimeStretchQuality::HighQuality);
     preview.ask(Audition::Rate(2.0));
     preview.ask(Audition::Stretch(stretch));
     let set = preview.settle_status("the settings kept", |status| {
@@ -140,20 +139,16 @@ fn rate_and_stretch_reach_the_voice_and_a_refusal_says_why() {
     });
 
     // Quality is fixed once the voice has prepared it.
-    preview.ask(Audition::Stretch(AudioTimeStretchOptions {
-        quality: AudioTimeStretchQuality::LowLatency,
-        ..stretch
-    }));
+    preview.ask(Audition::Stretch(
+        stretch.with_quality(AudioTimeStretchQuality::LowLatency),
+    ));
     let refused = preview.settle_status("the quality refused", |status| status.message.contains("quality"));
     assert_eq!(refused.settings.stretch, stretch, "A refusal is not kept");
 
     preview.ask(Audition::Rate(0.0));
     let refused = preview.settle_status("the rate refused", |status| status.message.contains("rate"));
     assert_eq!(refused.settings.rate, 2.0);
-    preview.ask(Audition::Stretch(AudioTimeStretchOptions {
-        tempo: 100.0,
-        ..stretch
-    }));
+    preview.ask(Audition::Stretch(stretch.with_tempo(100.0)));
     preview.settle_status("the tempo refused", |status| !status.message.is_empty());
 }
 
@@ -195,11 +190,12 @@ fn a_voice_changed_while_it_plays_can_still_pause() {
     });
     preview.ask(Audition::Loop(None));
     preview.ask(Audition::Rate(2.0));
-    preview.ask(Audition::Stretch(AudioTimeStretchOptions {
-        tempo: 1.5,
-        transpose_semitones: -2.0,
-        quality: AudioTimeStretchQuality::HighQuality,
-    }));
+    preview.ask(Audition::Stretch(
+        AudioTimeStretchOptions::default()
+            .with_tempo(1.5)
+            .with_transpose_semitones(-2.0)
+            .with_quality(AudioTimeStretchQuality::HighQuality),
+    ));
     let configured = preview.settle_status("the settings on the voice", |status| {
         status.settings.rate == 2.0 && status.settings.stretch.tempo == 1.5
     });

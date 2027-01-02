@@ -35,8 +35,17 @@ pub use timestamp::{AudioPcmRead, AudioPcmReadInternal, AudioTimestampSource, Ca
 pub const MAX_SUBSCRIPTIONS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioPcmOptions {
     pub capacity_frames: u32,
+}
+
+impl AudioPcmOptions {
+    /// Replaces [`Self::capacity_frames`].
+    pub fn with_capacity_frames(mut self, capacity_frames: u32) -> Self {
+        self.capacity_frames = capacity_frames;
+        self
+    }
 }
 
 impl Default for AudioPcmOptions {
@@ -53,6 +62,7 @@ pub struct AudioPcmFormat {
 
 #[cfg(feature = "wav")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum AudioCaptureFormat {
     #[default]
     Int16,
@@ -60,11 +70,22 @@ pub enum AudioCaptureFormat {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioPcmStatus {
     pub available_frames: usize,
     pub dropped_frames: u64,
     /// The source ended or this reader was stopped. Queued frames remain readable.
     pub finished: bool,
+}
+
+impl AudioPcmStatus {
+    pub const fn new(available_frames: usize, dropped_frames: u64, finished: bool) -> Self {
+        Self {
+            available_frames,
+            dropped_frames,
+            finished,
+        }
+    }
 }
 
 #[derive(Debug, Default)]

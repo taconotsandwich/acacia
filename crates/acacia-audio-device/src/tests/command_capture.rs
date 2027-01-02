@@ -11,11 +11,9 @@ use acacia_audio_mixer::{config::AudioMixerSettings, mixer::state::MixerEngine};
 use acacia_audio_source_graph::MixerHost;
 
 fn setup(capacity: usize) -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, MixerEngine) {
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 1,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(1);
     let (tx, rx) = crossbeam_channel::bounded(capacity);
     let audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);

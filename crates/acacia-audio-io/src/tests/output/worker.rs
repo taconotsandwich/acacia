@@ -8,13 +8,11 @@ mod web;
 #[test]
 fn worker_refusal_keeps_manual_output_usable_and_retry_releases_its_context() {
     let control = crate::runtime_control::AudioRuntimeControl::new(Default::default());
-    let config = AudioMixerSettings {
-        output_mode: AudioOutputMode::Manual,
-        physical_voices: 2,
-        virtual_voices: 4,
-        buffer_size: 8,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_output_mode(AudioOutputMode::Manual)
+        .with_physical_voices(2)
+        .with_virtual_voices(4)
+        .with_buffer_size(8);
     let (stream, _) =
         super::super::AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None).unwrap();
     let memory = control.memory.clone();
@@ -62,13 +60,11 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
 
     let control = crate::runtime_control::AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
-    let config = AudioMixerSettings {
-        output_mode: AudioOutputMode::Manual,
-        physical_voices: 2,
-        virtual_voices: 4,
-        buffer_size: 8,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_output_mode(AudioOutputMode::Manual)
+        .with_physical_voices(2)
+        .with_virtual_voices(4)
+        .with_buffer_size(8);
     let (stream, resources) =
         super::super::AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None).unwrap();
     resources.clock.set_paused(true);

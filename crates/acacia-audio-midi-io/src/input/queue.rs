@@ -122,12 +122,11 @@ impl Drop for Producer {
 impl Reader {
     pub fn status(&self) -> MidiInputStatus {
         MidiInputStatus {
-            decoder: MidiDecoderStatus {
-                messages: self.shared.messages.load(Ordering::Relaxed),
-                malformed: self.shared.malformed.load(Ordering::Relaxed),
-                oversized: self.shared.oversized.load(Ordering::Relaxed),
-                partial_bytes: self.shared.partial_bytes.load(Ordering::Relaxed) as usize,
-            },
+            decoder: MidiDecoderStatus::default()
+                .with_messages(self.shared.messages.load(Ordering::Relaxed))
+                .with_malformed(self.shared.malformed.load(Ordering::Relaxed))
+                .with_oversized(self.shared.oversized.load(Ordering::Relaxed))
+                .with_partial_bytes(self.shared.partial_bytes.load(Ordering::Relaxed) as usize),
             dropped: self.shared.dropped.load(Ordering::Relaxed),
             buffered: (self.ready.slots() + usize::from(self.held.is_some())) as u32,
             buffered_bytes: self.shared.buffered_bytes.load(Ordering::Relaxed),

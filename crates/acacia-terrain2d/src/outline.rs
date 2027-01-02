@@ -7,7 +7,7 @@
 
 use acacia_core::{Geometry2D, Vector2};
 use acacia_spline::engine::spline2d_segment;
-use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
+use acacia_spline::{Spline2D, SplineTangentMode};
 
 /// The fewest samples a curved segment flattens to.
 pub(crate) const MIN_DETAIL: u32 = 1;

@@ -28,13 +28,7 @@ fn command_capture_checkpoint_retains_pcm_after_voice_and_asset_release() {
                 .unwrap()
         } else {
             run.audio
-                .play(
-                    &clip,
-                    &AudioPlayOptions {
-                        looping: true,
-                        ..Default::default()
-                    },
-                )
+                .play(&clip, &AudioPlayOptions::default().with_looping(true))
                 .unwrap()
         };
         run.render(193);
@@ -91,13 +85,7 @@ fn command_capture_checkpoint_charges_all_pcm_against_its_capacity_before_render
     let (clip, _) = source();
     for _ in 0..4 {
         run.audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &AudioPlayOptions::default().with_looping(true))
             .unwrap();
     }
     run.render(113);

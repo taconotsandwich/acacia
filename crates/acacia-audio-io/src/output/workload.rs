@@ -59,11 +59,9 @@ fn check_device_cycles(
     mut observed: impl FnMut(usize, u32, u32, u64, Option<AudioOutputFormat>, AudioDiagnosticsSnapshot),
 ) {
     for cycle in 0..3 {
-        let config = AudioMixerSettings {
-            buffer_size,
-            physical_voices: 2,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(buffer_size)
+            .with_physical_voices(2);
         let diagnostics = AudioDiagnostics::default();
         let control = AudioRuntimeControl::new(Default::default());
         let generation = control.begin_generation();

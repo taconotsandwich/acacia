@@ -7,10 +7,7 @@ use acacia_audio_voice::voice::preset::AudioPreset;
 
 fn options() -> acacia_audio_mixer_control::preset::PresetPlayOptions {
     acacia_audio_mixer_control::preset::PresetPlayOptions {
-        options: AudioPlayOptions {
-            looping: true,
-            ..Default::default()
-        },
+        options: AudioPlayOptions::default().with_looping(true),
         preset: Some(AudioPreset {
             effects: vec![
                 AudioEffectConfig::ConvolutionReverb {

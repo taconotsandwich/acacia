@@ -56,13 +56,12 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
         .position(|parameter| parameter.descriptor.name == "gain_db")
         .unwrap();
     let group = mix.vcas.iter().find(|held| held.name == "Group").unwrap().id;
-    let window = AudioHdrConfig {
-        threshold_db: -20.0,
-        ratio: 2.0,
-        attack_seconds: 0.25,
-        release_seconds: 1.0,
-        release_mode: parse_release_mode("linear").unwrap(),
-    };
+    let window = AudioHdrConfig::default()
+        .with_threshold_db(-20.0)
+        .with_ratio(2.0)
+        .with_attack_seconds(0.25)
+        .with_release_seconds(1.0)
+        .with_release_mode(parse_release_mode("linear").unwrap());
     let asset = |instance: &AudioEventInspection| Ok(format!("id-of-{}", instance.name));
     let window_edit =
         mix_edit(serde_json::json!({ "operation": "bus_hdr", "bus": music.id, "config": window })).unwrap();
@@ -356,13 +355,12 @@ fn each_place_reads_and_writes_through_the_plans() {
             })
     );
 
-    let window = AudioHdrConfig {
-        threshold_db: -20.0,
-        ratio: 2.0,
-        attack_seconds: 0.25,
-        release_seconds: 1.0,
-        release_mode: parse_release_mode("linear").unwrap(),
-    };
+    let window = AudioHdrConfig::default()
+        .with_threshold_db(-20.0)
+        .with_ratio(2.0)
+        .with_attack_seconds(0.25)
+        .with_release_seconds(1.0)
+        .with_release_mode(parse_release_mode("linear").unwrap());
     let on_music = RemoteTarget::BusWindow {
         bus: "Music".to_owned(),
     };

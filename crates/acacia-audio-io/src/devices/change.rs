@@ -5,6 +5,7 @@ use super::{AudioDeviceInfo, AudioDeviceKind};
 /// A coherent pair of device lists. Changes within one application frame are
 /// coalesced from the last reported list to the latest completed enumeration.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioDeviceListChange {
     pub previous_generation: u64,
     pub generation: u64,
@@ -12,15 +13,43 @@ pub struct AudioDeviceListChange {
     pub current: Arc<[AudioDeviceInfo]>,
 }
 
+impl AudioDeviceListChange {
+    /// Replaces [`Self::previous_generation`].
+    pub fn with_previous_generation(mut self, previous_generation: u64) -> Self {
+        self.previous_generation = previous_generation;
+        self
+    }
+
+    /// Replaces [`Self::generation`].
+    pub fn with_generation(mut self, generation: u64) -> Self {
+        self.generation = generation;
+        self
+    }
+
+    /// Replaces [`Self::previous`].
+    pub fn with_previous(mut self, previous: Arc<[AudioDeviceInfo]>) -> Self {
+        self.previous = previous;
+        self
+    }
+
+    /// Replaces [`Self::current`].
+    pub fn with_current(mut self, current: Arc<[AudioDeviceInfo]>) -> Self {
+        self.current = current;
+        self
+    }
+}
+
 /// The device's identity is unchanged, but its description, format or default
 /// status changed. A duplex device has an independent entry for each direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioDeviceUpdate<'a> {
     pub previous: &'a AudioDeviceInfo,
     pub current: &'a AudioDeviceInfo,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioDefaultDeviceChange<'a> {
     pub previous: Option<&'a str>,
     pub current: Option<&'a str>,

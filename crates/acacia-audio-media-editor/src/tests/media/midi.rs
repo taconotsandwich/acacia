@@ -184,9 +184,7 @@ fn the_sampler_plays_on_the_bus_the_document_names() {
     bench.load(&load);
     let (mut on_bus, mut elsewhere) = {
         let mut mixer = bench.rig.app().world.resource_mut::<AudioMixer>();
-        let options = AudioPcmOptions {
-            capacity_frames: 96_000,
-        };
+        let options = AudioPcmOptions::default().with_capacity_frames(96_000);
         let sfx = mixer.find_bus("SFX").unwrap();
         let music = mixer.find_bus("Music").unwrap();
         (

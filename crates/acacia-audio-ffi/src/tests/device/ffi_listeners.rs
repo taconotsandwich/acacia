@@ -25,11 +25,11 @@ fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut world = World::new();
     world.insert_resource(AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default()).into_audio());
-    let input = IntoFfi::into_ffi(AudioListener {
-        position: (glam::Vec3::X * 7.0).to_script(),
-        weight: 0.25,
-        ..Default::default()
-    });
+    let input = IntoFfi::into_ffi(
+        AudioListener::default()
+            .with_position((glam::Vec3::X * 7.0).to_script())
+            .with_weight(0.25),
+    );
     let mut output = EMPTY;
     let mut present = 0;
     enter_world(&mut world, |_| {

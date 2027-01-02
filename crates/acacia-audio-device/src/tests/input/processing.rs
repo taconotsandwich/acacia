@@ -32,11 +32,10 @@ fn shared_echo_processing_preserves_hard_requirements_across_captures() {
 fn required_processing_needs_both_a_control_and_confirmation() {
     use AudioInputProcessingMode::{Disabled, Preferred, RequireDisabled, Required};
     use acacia_audio_mixer::input::processing::AudioInputProcessingState::{Disabled as Off, Enabled, Unknown};
-    let available = AudioInputProcessingCapabilities {
-        echo_cancellation: true,
-        noise_suppression: true,
-        automatic_gain_control: true,
-    };
+    let available = AudioInputProcessingCapabilities::default()
+        .with_echo_cancellation(true)
+        .with_noise_suppression(true)
+        .with_automatic_gain_control(true);
     for (mode, expected) in [(Required, Enabled), (RequireDisabled, Off)] {
         for field in 0..3 {
             let mut options = AudioInputProcessingOptions::default();
@@ -48,21 +47,19 @@ fn required_processing_needs_both_a_control_and_confirmation() {
             assert!(options.validate_capabilities(available).is_ok());
             assert!(options.validate_capabilities(Default::default()).is_err());
             for state in [Unknown, Off, Enabled] {
-                let actual = AudioInputProcessingStatus {
-                    echo_cancellation: state,
-                    noise_suppression: state,
-                    automatic_gain_control: state,
-                };
+                let actual = AudioInputProcessingStatus::default()
+                    .with_echo_cancellation(state)
+                    .with_noise_suppression(state)
+                    .with_automatic_gain_control(state);
                 assert_eq!(options.verify(actual).is_ok(), state == expected);
             }
         }
     }
     for mode in [Disabled, Preferred] {
-        let options = AudioInputProcessingOptions {
-            echo_cancellation: mode,
-            noise_suppression: mode,
-            automatic_gain_control: mode,
-        };
+        let options = AudioInputProcessingOptions::default()
+            .with_echo_cancellation(mode)
+            .with_noise_suppression(mode)
+            .with_automatic_gain_control(mode);
         assert!(options.validate_capabilities(Default::default()).is_ok());
         assert!(options.verify(Default::default()).is_ok());
     }
@@ -72,13 +69,9 @@ fn required_processing_needs_both_a_control_and_confirmation() {
 #[cfg(not(target_os = "ios"))]
 fn unsupported_required_processing_fails_before_opening_a_device() {
     let mut input = AudioInput::default();
-    let options = AudioInputOptions {
-        processing: AudioInputProcessingOptions {
-            echo_cancellation: AudioInputProcessingMode::Required,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
+    let options = AudioInputOptions::default().with_processing(
+        AudioInputProcessingOptions::default().with_echo_cancellation(AudioInputProcessingMode::Required),
+    );
     assert!(matches!(
         input.open(
             &options,

@@ -58,10 +58,7 @@ fn the_case_table_round_trips_with_what_a_switch_holds() {
                 },
             ],
             default_event: Some("stone".to_owned()),
-            crossfade: AudioFade {
-                seconds: 0.5,
-                shape: CurveShape::SCurve,
-            },
+            crossfade: AudioFade::new(0.5, CurveShape::SCurve),
             child: ChildOptions {
                 parameters: BTreeMap::from([("gain".to_owned(), 0.5)]),
                 inherit_parameters: false,

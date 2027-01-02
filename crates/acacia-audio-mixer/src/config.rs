@@ -82,6 +82,7 @@ pub use mixer::{
 use table::AudioConfigTable;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AudioMixerSettings {
     pub sample_rate: u32,
     #[serde(default)]
@@ -146,6 +147,185 @@ pub struct AudioMixerSettings {
     pub audio_objects: Vec<crate::AudioObjectConfig>,
     #[serde(default)]
     pub haptic_buses: Vec<HapticBusRow>,
+}
+
+impl AudioMixerSettings {
+    /// Replaces [`Self::sample_rate`].
+    pub fn with_sample_rate(mut self, sample_rate: u32) -> Self {
+        self.sample_rate = sample_rate;
+        self
+    }
+
+    /// Replaces [`Self::mix_layout`].
+    pub fn with_mix_layout(mut self, mix_layout: acacia_audio_core::AudioSpeakerLayout) -> Self {
+        self.mix_layout = Some(mix_layout);
+        self
+    }
+
+    /// Replaces [`Self::buffer_size`].
+    pub fn with_buffer_size(mut self, buffer_size: u32) -> Self {
+        self.buffer_size = buffer_size;
+        self
+    }
+
+    /// Replaces [`Self::physical_voices`].
+    pub fn with_physical_voices(mut self, physical_voices: u32) -> Self {
+        self.physical_voices = physical_voices;
+        self
+    }
+
+    /// Replaces [`Self::virtual_voices`].
+    pub fn with_virtual_voices(mut self, virtual_voices: u32) -> Self {
+        self.virtual_voices = virtual_voices;
+        self
+    }
+
+    /// Replaces [`Self::command_queue_capacity`].
+    pub fn with_command_queue_capacity(mut self, command_queue_capacity: usize) -> Self {
+        self.command_queue_capacity = command_queue_capacity;
+        self
+    }
+
+    /// Replaces [`Self::stream_ring_ms`].
+    pub fn with_stream_ring_ms(mut self, stream_ring_ms: u32) -> Self {
+        self.stream_ring_ms = stream_ring_ms;
+        self
+    }
+
+    /// Replaces [`Self::stream_decode_frames`].
+    pub fn with_stream_decode_frames(mut self, stream_decode_frames: u32) -> Self {
+        self.stream_decode_frames = stream_decode_frames;
+        self
+    }
+
+    /// Replaces [`Self::stream_read_chunk_bytes`].
+    pub fn with_stream_read_chunk_bytes(mut self, stream_read_chunk_bytes: u32) -> Self {
+        self.stream_read_chunk_bytes = stream_read_chunk_bytes;
+        self
+    }
+
+    /// Replaces [`Self::stream_refill_percent`].
+    pub fn with_stream_refill_percent(mut self, stream_refill_percent: u32) -> Self {
+        self.stream_refill_percent = stream_refill_percent;
+        self
+    }
+
+    /// Replaces [`Self::stream_prebuffer_percent`].
+    pub fn with_stream_prebuffer_percent(mut self, stream_prebuffer_percent: u32) -> Self {
+        self.stream_prebuffer_percent = stream_prebuffer_percent;
+        self
+    }
+
+    /// Replaces [`Self::max_stream_voices`].
+    pub fn with_max_stream_voices(mut self, max_stream_voices: u32) -> Self {
+        self.max_stream_voices = max_stream_voices;
+        self
+    }
+
+    /// Replaces [`Self::speed_of_sound`].
+    pub fn with_speed_of_sound(mut self, speed_of_sound: f32) -> Self {
+        self.speed_of_sound = speed_of_sound;
+        self
+    }
+
+    /// Replaces [`Self::spatializer`].
+    pub fn with_spatializer(
+        mut self,
+        spatializer: acacia_audio_spatial::spatial::spatializer::AudioSpatializer,
+    ) -> Self {
+        self.spatializer = spatializer;
+        self
+    }
+
+    /// Replaces [`Self::buses`].
+    pub fn with_buses(mut self, buses: Vec<AudioBusConfig>) -> Self {
+        self.buses = buses;
+        self
+    }
+
+    /// Replaces [`Self::retired_buses`].
+    pub fn with_retired_buses(mut self, retired_buses: Vec<AudioRetiredBusConfig>) -> Self {
+        self.retired_buses = retired_buses;
+        self
+    }
+
+    /// Replaces [`Self::master`].
+    pub fn with_master(mut self, master: AudioMasterConfig) -> Self {
+        self.master = master;
+        self
+    }
+
+    /// Replaces [`Self::sends`].
+    pub fn with_sends(mut self, sends: Vec<AudioSendConfig>) -> Self {
+        self.sends = sends;
+        self
+    }
+
+    /// Replaces [`Self::vcas`].
+    pub fn with_vcas(mut self, vcas: Vec<AudioVcaConfig>) -> Self {
+        self.vcas = vcas;
+        self
+    }
+
+    /// Replaces [`Self::bus_bindings`].
+    pub fn with_bus_bindings(mut self, bus_bindings: crate::AudioBusBindings) -> Self {
+        self.bus_bindings = bus_bindings;
+        self
+    }
+
+    /// Replaces [`Self::concurrency`].
+    pub fn with_concurrency(mut self, concurrency: Vec<ConcurrencyGroupConfig>) -> Self {
+        self.concurrency = concurrency;
+        self
+    }
+
+    /// Replaces [`Self::output_device`].
+    pub fn with_output_device(mut self, output_device: impl Into<String>) -> Self {
+        self.output_device = Some(output_device.into());
+        self
+    }
+
+    /// Replaces [`Self::output_backend`].
+    pub fn with_output_backend(mut self, output_backend: crate::AudioBackend) -> Self {
+        self.output_backend = Some(output_backend);
+        self
+    }
+
+    /// Replaces [`Self::output_fallback_backend`].
+    pub fn with_output_fallback_backend(mut self, output_fallback_backend: crate::AudioBackend) -> Self {
+        self.output_fallback_backend = Some(output_fallback_backend);
+        self
+    }
+
+    /// Replaces [`Self::output_mode`].
+    pub fn with_output_mode(mut self, output_mode: crate::AudioOutputMode) -> Self {
+        self.output_mode = output_mode;
+        self
+    }
+
+    /// Replaces [`Self::secondary_outputs`].
+    pub fn with_secondary_outputs(mut self, secondary_outputs: Vec<SecondaryOutputRow>) -> Self {
+        self.secondary_outputs = secondary_outputs;
+        self
+    }
+
+    /// Replaces [`Self::ambisonic_order`].
+    pub fn with_ambisonic_order(mut self, ambisonic_order: crate::AmbisonicOrder) -> Self {
+        self.ambisonic_order = ambisonic_order;
+        self
+    }
+
+    /// Replaces [`Self::audio_objects`].
+    pub fn with_audio_objects(mut self, audio_objects: Vec<crate::AudioObjectConfig>) -> Self {
+        self.audio_objects = audio_objects;
+        self
+    }
+
+    /// Replaces [`Self::haptic_buses`].
+    pub fn with_haptic_buses(mut self, haptic_buses: Vec<HapticBusRow>) -> Self {
+        self.haptic_buses = haptic_buses;
+        self
+    }
 }
 
 impl Default for AudioMixerSettings {

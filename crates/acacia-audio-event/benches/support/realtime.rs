@@ -24,60 +24,54 @@ const CALLBACKS: usize = 128;
 pub const CALLBACK_DEADLINE_NS: f64 = FRAMES as f64 * 1_000_000_000.0 / RATE as f64;
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        physical_voices: PHYSICAL as u32,
-        virtual_voices: PLAYS as u32,
-        buffer_size: FRAMES as u32,
-        sample_rate: RATE,
-        master: AudioMasterConfig {
-            volume_db: 0.0,
-            effects: vec![
-                AudioEffectConfig::LowPass {
-                    cutoff: 12_000.0,
-                    q: 0.707,
-                },
-                AudioEffectConfig::Compressor {
-                    threshold_db: -12.0,
-                    ratio: 2.0,
-                    attack_ms: 10.0,
-                    release_ms: 100.0,
-                    makeup_db: 0.0,
-                },
-                AudioEffectConfig::Tremolo {
-                    rate_hz: 2.5,
-                    depth: 0.2,
-                },
-                AudioEffectConfig::Limiter {
-                    ceiling_db: -1.0,
-                    lookahead_ms: 1.0,
-                    release_ms: 50.0,
-                },
-            ],
-            ..Default::default()
-        },
-        buses: vec![AudioBusConfig {
-            name: "Acceptance".into(),
-            id: Some(1),
-            effects: vec![
-                AudioEffectConfig::HighPass { cutoff: 20.0, q: 0.707 },
-                AudioEffectConfig::Delay {
-                    time_ms: 25.0,
-                    feedback: 0.15,
-                    mix: 0.1,
-                },
-                AudioEffectConfig::Reverb {
-                    room_size: 0.5,
-                    damping: 0.5,
-                    pre_delay_ms: 3.0,
-                    mix: 0.1,
-                    decay_seconds: 0.3,
-                },
-                AudioEffectConfig::Gain { gain_db: -1.0 },
-            ],
-            ..AudioBusConfig::default()
-        }],
-        ..AudioMixerSettings::default()
-    }
+    AudioMixerSettings::default()
+        .with_physical_voices(PHYSICAL as u32)
+        .with_virtual_voices(PLAYS as u32)
+        .with_buffer_size(FRAMES as u32)
+        .with_sample_rate(RATE)
+        .with_master(AudioMasterConfig::default().with_volume_db(0.0).with_effects(vec![
+            AudioEffectConfig::LowPass {
+                cutoff: 12_000.0,
+                q: 0.707,
+            },
+            AudioEffectConfig::Compressor {
+                threshold_db: -12.0,
+                ratio: 2.0,
+                attack_ms: 10.0,
+                release_ms: 100.0,
+                makeup_db: 0.0,
+            },
+            AudioEffectConfig::Tremolo {
+                rate_hz: 2.5,
+                depth: 0.2,
+            },
+            AudioEffectConfig::Limiter {
+                ceiling_db: -1.0,
+                lookahead_ms: 1.0,
+                release_ms: 50.0,
+            },
+        ]))
+        .with_buses(vec![
+            AudioBusConfig::default()
+                .with_name("Acceptance")
+                .with_id(1)
+                .with_effects(vec![
+                    AudioEffectConfig::HighPass { cutoff: 20.0, q: 0.707 },
+                    AudioEffectConfig::Delay {
+                        time_ms: 25.0,
+                        feedback: 0.15,
+                        mix: 0.1,
+                    },
+                    AudioEffectConfig::Reverb {
+                        room_size: 0.5,
+                        damping: 0.5,
+                        pre_delay_ms: 3.0,
+                        mix: 0.1,
+                        decay_seconds: 0.3,
+                    },
+                    AudioEffectConfig::Gain { gain_db: -1.0 },
+                ]),
+        ])
 }
 
 fn signal(rate: u32) -> Arc<[f32]> {
@@ -207,11 +201,9 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                         codec: acacia_audio_core::AudioCodec::Wav,
                         source_rate: 44_100,
                         channels: 2,
-                        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                            ring_ms: 1_500,
-                            decode_frames: 1024,
-                            ..Default::default()
-                        },
+                        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                            .with_ring_ms(1_500)
+                            .with_decode_frames(1024),
                         start_frame: 0,
                         looping: true,
                         loop_region: None,

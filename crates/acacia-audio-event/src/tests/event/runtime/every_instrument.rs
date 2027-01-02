@@ -171,14 +171,12 @@ fn harness() -> Harness {
     acacia_loader::engine::handle_set_loading(&snapshot);
     acacia_loader::engine::handle_set_loaded(
         &snapshot,
-        AudioSnapshot {
-            name: SNAPSHOT.into(),
-            priority: 1,
-            bus_volumes: vec![("Master".into(), SNAPSHOT_DB)],
-            effect_params: vec![],
-            fade_in_seconds: 0.0,
-            fade_out_seconds: 0.0,
-        },
+        AudioSnapshot::new(SNAPSHOT)
+            .with_priority(1)
+            .with_bus_volumes(vec![("Master".into(), SNAPSHOT_DB)])
+            .with_effect_params(vec![])
+            .with_fade_in_seconds(0.0)
+            .with_fade_out_seconds(0.0),
     );
     h.snapshots.insert(SNAPSHOT.into(), snapshot);
     h

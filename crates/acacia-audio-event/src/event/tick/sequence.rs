@@ -35,10 +35,7 @@ impl EventInstance {
         if self.spawned == 0 {
             return None;
         }
-        let fade = AudioFade {
-            seconds: self.nested.entry_overlap,
-            ..settings.item_crossfade
-        };
+        let fade = settings.item_crossfade.with_seconds(self.nested.entry_overlap);
         self.nested.entry_fade = Some(fade);
         let voice = self.voices.last().filter(|_| fade.seconds > 0.0)?;
         Some((voice.id, fade))

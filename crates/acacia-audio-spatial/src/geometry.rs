@@ -26,6 +26,7 @@ impl TryFrom<u8> for AudioGeometryDimension {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioGeometryOcclusion {
     pub dimension: AudioGeometryDimension,
     pub layer_mask: acacia_ecs::PhysicsLayerMask,
@@ -37,6 +38,44 @@ pub struct AudioGeometryOcclusion {
     /// the ray crosses accumulates, and a collider without a usable
     /// `AudioSurface` material costs `blocked`.
     pub surface_materials: bool,
+}
+
+impl AudioGeometryOcclusion {
+    /// Replaces [`Self::dimension`].
+    pub fn with_dimension(mut self, dimension: AudioGeometryDimension) -> Self {
+        self.dimension = dimension;
+        self
+    }
+
+    /// Replaces [`Self::layer_mask`].
+    pub fn with_layer_mask(mut self, layer_mask: acacia_ecs::PhysicsLayerMask) -> Self {
+        self.layer_mask = layer_mask;
+        self
+    }
+
+    /// Replaces [`Self::include_triggers`].
+    pub fn with_include_triggers(mut self, include_triggers: bool) -> Self {
+        self.include_triggers = include_triggers;
+        self
+    }
+
+    /// Replaces [`Self::blocked`].
+    pub fn with_blocked(mut self, blocked: AudioOcclusion) -> Self {
+        self.blocked = blocked;
+        self
+    }
+
+    /// Replaces [`Self::query_interval_seconds`].
+    pub fn with_query_interval_seconds(mut self, query_interval_seconds: f32) -> Self {
+        self.query_interval_seconds = query_interval_seconds;
+        self
+    }
+
+    /// Replaces [`Self::surface_materials`].
+    pub fn with_surface_materials(mut self, surface_materials: bool) -> Self {
+        self.surface_materials = surface_materials;
+        self
+    }
 }
 
 impl Default for AudioGeometryOcclusion {
@@ -67,6 +106,7 @@ impl Validate for AudioGeometryOcclusion {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioGeometryOcclusionStatus {
     #[default]
     Pending,
@@ -76,11 +116,28 @@ pub enum AudioGeometryOcclusionStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AudioGeometryOcclusionState {
     pub options: AudioGeometryOcclusion,
     pub status: AudioGeometryOcclusionStatus,
     pub checked_listeners: u8,
     pub blocked_listeners: u8,
+}
+
+impl AudioGeometryOcclusionState {
+    pub const fn new(
+        options: AudioGeometryOcclusion,
+        status: AudioGeometryOcclusionStatus,
+        checked_listeners: u8,
+        blocked_listeners: u8,
+    ) -> Self {
+        Self {
+            options,
+            status,
+            checked_listeners,
+            blocked_listeners,
+        }
+    }
 }
 
 pub struct GeometryVoice {

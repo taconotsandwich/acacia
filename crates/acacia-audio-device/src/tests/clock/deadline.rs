@@ -21,12 +21,10 @@ struct Harness {
 
 impl Harness {
     fn new(capacity: usize) -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-            sample_rate: 1_000,
-            buffer_size: 16,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+            .with_sample_rate(1_000)
+            .with_buffer_size(16);
         let (sender, receiver) = crossbeam_channel::bounded(capacity);
         let audio = AudioState::new(sender, &config);
         let mut engine = MixerEngine::new_from_config(&config);
@@ -49,12 +47,10 @@ impl Harness {
         self.audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    start_at: Some(at),
-                    looping: true,
-                    volume,
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_start_at(at)
+                    .with_looping(true)
+                    .with_volume(volume),
             )
             .unwrap()
     }
@@ -427,31 +423,23 @@ fn play_options_quantize_follows_live_beat_clock_and_validates_conflicts() {
     assert!(matches!(
         h.audio.play(
             &clip,
-            &AudioPlayOptions {
-                start_at: Some(AudioScheduledTime::DspSample(10)),
-                quantize: Some(Quantization::NextBeat),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_start_at(AudioScheduledTime::DspSample(10))
+                .with_quantize(Quantization::NextBeat),
         ),
         Err(AudioError::InvalidParameter { name: "quantize", .. })
     ));
     assert!(matches!(
         h.audio.play(
             &clip,
-            &AudioPlayOptions {
-                quantize: Some(Quantization::NextBeatMultiple(0)),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_quantize(Quantization::NextBeatMultiple(0)),
         ),
         Err(AudioError::InvalidParameter { name: "quantize", .. })
     ));
     assert!(matches!(
         h.audio.play(
             &clip,
-            &AudioPlayOptions {
-                quantize: Some(Quantization::NextNoteDivision(0)),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_quantize(Quantization::NextNoteDivision(0)),
         ),
         Err(AudioError::InvalidParameter { name: "quantize", .. })
     ));
@@ -462,11 +450,9 @@ fn play_options_quantize_follows_live_beat_clock_and_validates_conflicts() {
         .audio
         .play(
             &clip,
-            &AudioPlayOptions {
-                quantize: Some(Quantization::NextTick),
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_quantize(Quantization::NextTick)
+                .with_looping(true),
         )
         .unwrap();
     h.clock.set_bpm(60.0).unwrap();
@@ -482,10 +468,7 @@ fn play_options_quantize_follows_live_beat_clock_and_validates_conflicts() {
         .audio
         .play(
             &clip,
-            &AudioPlayOptions {
-                quantize: Some(Quantization::Immediate),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_quantize(Quantization::Immediate),
         )
         .unwrap();
     let output = h.render::<4>();

@@ -90,7 +90,7 @@ public sealed partial class NetworkingIntegrationTests
         }
         Assert.Equal(new uint[] { 11 }, nativeReplies.ToArray());
         Assert.Equal(new uint[] { 22 }, browserReplies.ToArray());
-        Assert.Equal(2ul, server.Invoke(session => session.Stats.ConnectionsOpened));
+        Assert.Equal(2, server.Invoke(session => session.Stats.ConnectionsOpened));
         server.Stop();
         using var tcp = new TcpListener(IPAddress.Loopback, port);
         tcp.Start();

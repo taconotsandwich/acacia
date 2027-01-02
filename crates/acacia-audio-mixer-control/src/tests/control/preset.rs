@@ -13,18 +13,11 @@ use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
 
 fn bus(name: &str, effects: Vec<AudioEffectConfig>) -> AudioBusConfig {
-    AudioBusConfig {
-        name: name.into(),
-        effects,
-        ..Default::default()
-    }
+    AudioBusConfig::default().with_name(name).with_effects(effects)
 }
 
 fn controls(buses: Vec<AudioBusConfig>) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        buses,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buses(buses);
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let fixture = MixerFixture::new(sender, &config);
     (AudioMixer::new(fixture.parts(), &config).unwrap(), receiver)
@@ -48,11 +41,7 @@ fn convolution(ir: &str) -> AudioEffectConfig {
 }
 
 fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
-    AudioAutomationPoint {
-        dsp_sample,
-        value,
-        shape: CurveShape::Linear,
-    }
+    AudioAutomationPoint::new(dsp_sample, value, CurveShape::Linear)
 }
 
 #[cfg(feature = "convolution")]

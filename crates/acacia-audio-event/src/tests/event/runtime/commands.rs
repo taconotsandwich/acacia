@@ -381,14 +381,12 @@ fn command_capacity_failure_and_snapshot_stop_release_runtime_resources() {
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(
         &handle,
-        AudioSnapshot {
-            name: "duck".into(),
-            priority: 1,
-            bus_volumes: vec![("Master".into(), -12.0)],
-            effect_params: vec![],
-            fade_in_seconds: 0.0,
-            fade_out_seconds: 0.0,
-        },
+        AudioSnapshot::new("duck")
+            .with_priority(1)
+            .with_bus_volumes(vec![("Master".into(), -12.0)])
+            .with_effect_params(vec![])
+            .with_fade_in_seconds(0.0)
+            .with_fade_out_seconds(0.0),
     );
     h.snapshots.insert("duck".into(), handle);
     asset(

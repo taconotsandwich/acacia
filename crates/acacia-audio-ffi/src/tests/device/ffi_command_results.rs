@@ -35,12 +35,10 @@ struct Run {
 
 impl Run {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 1024,
-            physical_voices: 1,
-            virtual_voices: 1,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(1024)
+            .with_physical_voices(1)
+            .with_virtual_voices(1);
         let (tx, rx) = crossbeam_channel::bounded(32);
         let audio = AudioState::new(tx, &config);
         let control = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -60,13 +58,7 @@ impl Run {
             .collect::<Vec<_>>();
         let clip = AudioClip::buffered(samples.into(), 48000, 1, 128, 128.0 / 48000.0);
         self.audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &AudioPlayOptions::default().with_looping(true))
             .unwrap()
     }
 
@@ -145,14 +137,14 @@ fn command_replay_pcm_and_recordings_preserve_drops_and_owned_clip_lifetimes() {
         .control
         .subscribe_pcm(
             AudioBusId::MASTER,
-            acacia_audio_pcm::AudioPcmOptions { capacity_frames: 19 },
+            acacia_audio_pcm::AudioPcmOptions::default().with_capacity_frames(19),
         )
         .unwrap();
     let recording = run
         .control
         .start_recording(
             AudioBusId::MASTER,
-            acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 31 },
+            acacia_audio_pcm::recording::AudioRecordingOptions::default().with_max_frames(31),
         )
         .unwrap();
     run.play();

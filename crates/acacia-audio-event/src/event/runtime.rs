@@ -19,6 +19,7 @@ use acacia_audio_mixer::state::options::AudioPlacement;
 use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct AudioEventPlayOptions {
     pub listeners: Option<acacia_audio_spatial::AudioListenerSelection>,
     pub volume: Option<f32>,
@@ -27,6 +28,53 @@ pub struct AudioEventPlayOptions {
     pub concurrency_owner: Option<acacia_audio_core::AudioOwnerId>,
     pub quantize: Quantization,
     pub placement: Option<AudioPlacement>,
+}
+
+impl AudioEventPlayOptions {
+    /// Replaces [`Self::listeners`].
+    pub fn with_listeners(mut self, listeners: acacia_audio_spatial::AudioListenerSelection) -> Self {
+        self.listeners = Some(listeners);
+        self
+    }
+
+    /// Replaces [`Self::volume`].
+    pub fn with_volume(mut self, volume: f32) -> Self {
+        self.volume = Some(volume);
+        self
+    }
+
+    /// Replaces [`Self::playback_rate`].
+    pub fn with_playback_rate(mut self, playback_rate: f32) -> Self {
+        self.playback_rate = Some(playback_rate);
+        self
+    }
+
+    /// Replaces [`Self::time_stretch`].
+    pub fn with_time_stretch(
+        mut self,
+        time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
+    ) -> Self {
+        self.time_stretch = Some(time_stretch);
+        self
+    }
+
+    /// Replaces [`Self::concurrency_owner`].
+    pub fn with_concurrency_owner(mut self, concurrency_owner: acacia_audio_core::AudioOwnerId) -> Self {
+        self.concurrency_owner = Some(concurrency_owner);
+        self
+    }
+
+    /// Replaces [`Self::quantize`].
+    pub fn with_quantize(mut self, quantize: Quantization) -> Self {
+        self.quantize = quantize;
+        self
+    }
+
+    /// Replaces [`Self::placement`].
+    pub fn with_placement(mut self, placement: AudioPlacement) -> Self {
+        self.placement = Some(placement);
+        self
+    }
 }
 
 impl Default for AudioEventPlayOptions {

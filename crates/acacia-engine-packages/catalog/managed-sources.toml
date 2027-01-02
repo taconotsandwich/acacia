@@ -889,6 +889,7 @@ files = [
   "AudioVcaInspection.cs",
   "AudioVoiceInspection.cs",
   "AudioInspectionJsonContext.cs",
+  "AudioInspectionLimitConverter.cs",
   "AudioInspectionReader.cs",
   "AudioInspectionVoiceIdConverter.cs",
   "AudioInspectionVcaIdConverter.cs",

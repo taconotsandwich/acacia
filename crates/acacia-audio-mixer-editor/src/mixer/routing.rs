@@ -27,12 +27,7 @@ pub struct SendChoice {
 
 impl SendChoice {
     fn config(&self) -> AudioSendConfig {
-        AudioSendConfig {
-            source: self.source.clone(),
-            target: self.target.clone(),
-            level: self.level,
-            tap: self.tap,
-        }
+        AudioSendConfig::new(self.source.clone(), self.target.clone(), self.level, self.tap)
     }
 }
 
@@ -159,10 +154,11 @@ pub fn plan_clear_sidechain(text: &str, bus: &str) -> Result<Vec<FieldEdit>, Mix
 pub fn plan_add_vca(text: &str, name: &str, volume_db: f32) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     let index = config.vcas.len();
-    config.vcas.push(AudioVcaConfig {
-        name: name.to_string(),
-        volume_db,
-    });
+    config.vcas.push(
+        AudioVcaConfig::default()
+            .with_name(name.to_string())
+            .with_volume_db(volume_db),
+    );
     checked(&config)?;
     Ok(vec![
         FieldEdit::Add { path: "vcas".into() },

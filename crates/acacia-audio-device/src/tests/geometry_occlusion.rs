@@ -19,23 +19,18 @@ struct Harness {
 }
 
 fn options() -> AudioGeometryOcclusion {
-    AudioGeometryOcclusion {
-        dimension: if cfg!(feature = "physics-3d") {
+    AudioGeometryOcclusion::default()
+        .with_dimension(if cfg!(feature = "physics-3d") {
             AudioGeometryDimension::ThreeD
         } else {
             AudioGeometryDimension::TwoD
-        },
-        query_interval_seconds: 0.5,
-        ..Default::default()
-    }
+        })
+        .with_query_interval_seconds(0.5)
 }
 
 impl Harness {
     fn new(capacity: usize) -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 32,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_buffer_size(32);
         let (tx, rx) = crossbeam_channel::bounded(capacity);
         let mut audio = AudioState::new(tx, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -44,10 +39,7 @@ impl Harness {
             audio
                 .set_listener(
                     index,
-                    Some(AudioListener {
-                        position: (Vec3::X * x).to_script(),
-                        ..Default::default()
-                    }),
+                    Some(AudioListener::default().with_position((Vec3::X * x).to_script())),
                 )
                 .unwrap();
             mixer.apply_command(rx.recv().unwrap()).unwrap();
@@ -56,13 +48,11 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    listeners: AudioListenerSelection {
-                        mask: 0x81,
-                        blend: AudioListenerBlend::Weighted,
-                    },
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default().with_listeners(
+                    AudioListenerSelection::default()
+                        .with_mask(0x81)
+                        .with_blend(AudioListenerBlend::Weighted),
+                ),
             )
             .unwrap();
         mixer.apply_command(rx.recv().unwrap()).unwrap();
@@ -127,13 +117,7 @@ fn geometry_occlusion_queries_each_path_and_respects_the_update_interval() {
     assert_eq!(h.state().blocked_listeners, 0);
     close(h.render(), [0.5, 0.5]);
     h.audio
-        .set_voice_listeners(
-            h.voice,
-            AudioListenerSelection {
-                mask: 0x80,
-                ..Default::default()
-            },
-        )
+        .set_voice_listeners(h.voice, AudioListenerSelection::default().with_mask(0x80))
         .unwrap();
     h.audio.update_geometry_occlusion(0.0, |ray| {
         assert_eq!(ray.listener_index, 7);
@@ -231,25 +215,10 @@ fn geometry_occlusion_uses_accepted_positions_and_recovers_from_missing_worlds()
 fn geometry_occlusion_validation_preserves_the_existing_configuration() {
     let mut h = Harness::new(16);
     for invalid in [
-        AudioGeometryOcclusion {
-            query_interval_seconds: f32::NAN,
-            ..options()
-        },
-        AudioGeometryOcclusion {
-            query_interval_seconds: -1.0,
-            ..options()
-        },
-        AudioGeometryOcclusion {
-            query_interval_seconds: 61.0,
-            ..options()
-        },
-        AudioGeometryOcclusion {
-            blocked: AudioOcclusion {
-                occlusion: 1.1,
-                obstruction: 0.0,
-            },
-            ..options()
-        },
+        options().with_query_interval_seconds(f32::NAN),
+        options().with_query_interval_seconds(-1.0),
+        options().with_query_interval_seconds(61.0),
+        options().with_blocked(AudioOcclusion::default().with_occlusion(1.1).with_obstruction(0.0)),
     ] {
         assert!(h.audio.set_geometry_occlusion(h.voice, Some(invalid)).is_err());
         assert_eq!(h.state().options, options());

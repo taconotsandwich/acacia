@@ -24,6 +24,7 @@ impl From<AudioAttenuationPoint> for (f32, f32) {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum AudioAttenuationMode {
     Linear,
     Inverse,
@@ -37,10 +38,31 @@ pub enum AudioAttenuationMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AudioAttenuation {
     pub min_distance: f32,
     pub max_distance: f32,
     pub model: AudioAttenuationMode,
+}
+
+impl AudioAttenuation {
+    /// Replaces [`Self::min_distance`].
+    pub fn with_min_distance(mut self, min_distance: f32) -> Self {
+        self.min_distance = min_distance;
+        self
+    }
+
+    /// Replaces [`Self::max_distance`].
+    pub fn with_max_distance(mut self, max_distance: f32) -> Self {
+        self.max_distance = max_distance;
+        self
+    }
+
+    /// Replaces [`Self::model`].
+    pub fn with_model(mut self, model: AudioAttenuationMode) -> Self {
+        self.model = model;
+        self
+    }
 }
 
 impl Default for AudioAttenuation {

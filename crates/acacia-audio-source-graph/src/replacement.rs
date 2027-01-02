@@ -2,6 +2,7 @@
 /// the previous graph active; an ordinary voice stop can end an active change.
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum AudioGraphReplacementState {
     #[default]
     Idle = 0,

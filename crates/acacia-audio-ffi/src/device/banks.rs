@@ -261,11 +261,7 @@ fn options(codec: u8, load_type: u8, max_frames: u64) -> Result<AudioBankLoadOpt
         1 => AudioClipLoadType::Streaming,
         _ => return Err(value::invalid("unknown audio load type")),
     };
-    Ok(AudioBankLoadOptions {
-        codec,
-        load_type,
-        max_frames,
-    })
+    Ok(AudioBankLoadOptions::new(codec, load_type, max_frames))
 }
 
 /// # Safety

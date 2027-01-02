@@ -31,32 +31,22 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     rig.audio
         .configure_concurrency(
             "live",
-            acacia_audio_mixer::event::concurrency::AudioConcurrencySettings {
-                rule: acacia_audio_mixer::event::concurrency::AudioConcurrencyRule::StopOldest,
-                ..Default::default()
-            },
+            acacia_audio_mixer::event::concurrency::AudioConcurrencySettings::default()
+                .with_rule(acacia_audio_mixer::event::concurrency::AudioConcurrencyRule::StopOldest),
         )
         .unwrap();
-    let concurrency = acacia_audio_core::AudioConcurrencyOptions {
-        groups: vec!["live".into()],
-        protected: true,
-        ..Default::default()
-    };
-    let options = AudioInputMonitorOptions {
-        concurrency: concurrency.clone(),
-        ..Default::default()
-    };
+    let concurrency = acacia_audio_core::AudioConcurrencyOptions::default()
+        .with_groups(vec!["live".into()])
+        .with_protected(true);
+    let options = AudioInputMonitorOptions::default().with_concurrency(concurrency.clone());
     let first = monitor_input(&mut rig.input, &mut rig.audio, &options).unwrap();
     rig.apply_commands();
     assert!(
         rig.audio
-            .play_pcm_stream(acacia_audio_pcm::push::AudioPcmStreamOptions {
-                concurrency: acacia_audio_core::AudioConcurrencyOptions {
-                    protected: false,
-                    ..concurrency.clone()
-                },
-                ..Default::default()
-            })
+            .play_pcm_stream(
+                acacia_audio_pcm::push::AudioPcmStreamOptions::default()
+                    .with_concurrency(concurrency.clone().with_protected(false))
+            )
             .is_err()
     );
     assert_eq!(monitor_voice(&rig.input), Some(first));
@@ -68,10 +58,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     rig.apply_commands();
     let stream = rig
         .audio
-        .play_pcm_stream(acacia_audio_pcm::push::AudioPcmStreamOptions {
-            concurrency,
-            ..Default::default()
-        })
+        .play_pcm_stream(acacia_audio_pcm::push::AudioPcmStreamOptions::default().with_concurrency(concurrency))
         .unwrap();
     assert_ne!(pcm_stream_voice(&stream), second);
     assert!(rig.input.is_capturing());
@@ -87,11 +74,9 @@ pub(super) struct Rig {
 }
 
 pub(super) fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(device_channels).unwrap()),
-        buffer_size: BLOCK as u32,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::for_channels(device_channels).unwrap())
+        .with_buffer_size(BLOCK as u32);
     let (sender, commands) = crossbeam_channel::bounded(8);
     let (writer, reader) = ring(RING_FRAMES, usize::from(device_channels), &clock(RATE));
     let input = AudioInputSession::with_capture(reader, format(device_sample_rate, device_channels, RATE, 1)).unwrap();
@@ -106,10 +91,7 @@ pub(super) fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
 
 impl Rig {
     fn monitor(&mut self, latency_ms: u32) -> AudioVoiceId {
-        let options = AudioInputMonitorOptions {
-            latency_ms,
-            ..AudioInputMonitorOptions::default()
-        };
+        let options = AudioInputMonitorOptions::default().with_latency_ms(latency_ms);
         let voice = monitor_input(&mut self.input, &mut self.audio, &options).unwrap();
         self.apply_commands();
         voice
@@ -285,14 +267,7 @@ fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
     let (_writer, reader) = ring(RING_FRAMES, 1, &clock(RATE));
     let mut input = AudioInputSession::with_capture(reader, format(RATE, 1, RATE, 1)).unwrap();
     assert!(matches!(
-        monitor_input(
-            &mut input,
-            &mut audio,
-            &AudioInputMonitorOptions {
-                latency_ms: 0,
-                ..options.clone()
-            }
-        ),
+        monitor_input(&mut input, &mut audio, &options.clone().with_latency_ms(0)),
         Err(AudioError::InvalidParameter { name: "latency_ms", .. })
     ));
 
@@ -391,10 +366,7 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
             > 0
     );
     memory.set_limit(None, bytes).unwrap();
-    let options = AudioInputMonitorOptions {
-        latency_ms: LATENCY_MS,
-        ..Default::default()
-    };
+    let options = AudioInputMonitorOptions::default().with_latency_ms(LATENCY_MS);
     assert!(matches!(
         monitor_input(&mut rig.input, &mut rig.audio, &options),
         Err(AudioError::MemoryBudget { .. })

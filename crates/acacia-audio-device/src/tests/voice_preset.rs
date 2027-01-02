@@ -37,11 +37,9 @@ fn clip() -> AudioClip {
 
 #[test]
 fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomically() {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        sample_rate: 1000,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_sample_rate(1000);
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
@@ -62,10 +60,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
         .play(
             &clip(),
             &PresetPlayOptions {
-                options: AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                },
+                options: AudioPlayOptions::default().with_looping(true),
                 preset: Some(preset.clone()),
             },
         )
@@ -150,11 +145,9 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
 
 #[test]
 fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically() {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        sample_rate: 1_000,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_sample_rate(1_000);
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
@@ -162,10 +155,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
         .play(
             &clip(),
             &PresetPlayOptions {
-                options: AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                },
+                options: AudioPlayOptions::default().with_looping(true),
                 preset: Some(preset(-6.0206)),
             },
         )
@@ -293,19 +283,14 @@ mod loading;
 fn serialized_presets_create_independently_controlled_effect_chains() {
     let serialized = serde_json::to_string(&preset(-6.0206)).unwrap();
     let restored: AudioPreset = serde_json::from_str(&serialized).unwrap();
-    let config = AudioMixerSettings {
-        sample_rate: 1_000,
-        mix_layout: Some(AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_sample_rate(1_000)
+        .with_mix_layout(AudioSpeakerLayout::mono());
     let (sender, commands) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
     let options = PresetPlayOptions {
-        options: AudioPlayOptions {
-            looping: true,
-            ..Default::default()
-        },
+        options: AudioPlayOptions::default().with_looping(true),
         preset: Some(restored),
     };
     let first = audio.play(&clip(), &options).unwrap();

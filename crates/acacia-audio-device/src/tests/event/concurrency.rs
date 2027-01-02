@@ -55,10 +55,7 @@ fn an_event_member_is_named_by_its_definition_and_a_voice_member_is_unnamed() {
 fn a_voice_member_reserves_its_group_names_until_it_drops() {
     let memory = acacia_audio_core::AudioMemory::default();
     let dsp = Some(acacia_audio_core::AudioMemoryCategory::Dsp);
-    let options = AudioConcurrencyOptions {
-        groups: vec!["ab".into(), "cde".into()],
-        ..Default::default()
-    };
+    let options = AudioConcurrencyOptions::default().with_groups(vec!["ab".into(), "cde".into()]);
 
     let source = MemberSource::voice(&options, &memory).unwrap();
 
@@ -69,10 +66,7 @@ fn a_voice_member_reserves_its_group_names_until_it_drops() {
 
 #[test]
 fn a_retrigger_window_rounds_its_seconds_up_to_whole_frames() {
-    let settings = |retrigger_seconds| AudioConcurrencySettings {
-        retrigger_seconds,
-        ..Default::default()
-    };
+    let settings = |retrigger_seconds| AudioConcurrencySettings::default().with_retrigger_seconds(retrigger_seconds);
     assert_eq!(retrigger_frames(settings(0.25), 48_000), 12_000);
     assert_eq!(retrigger_frames(settings(0.5), 3), 2);
     assert_eq!(retrigger_frames(settings(0.0), 48_000), 0);

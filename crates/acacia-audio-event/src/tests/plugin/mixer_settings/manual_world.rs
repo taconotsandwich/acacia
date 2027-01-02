@@ -16,9 +16,9 @@ fn settings_reach_controls_in_a_world_without_the_audio_plugin() {
     world.insert_resource(state.into_audio());
     world.insert_resource(control);
     let mut changed = initial;
-    changed.buses[0].hdr = Some(WINDOW);
+    changed.buses[0].hdr = Some(window());
     changed.prepare_apply(&world).unwrap()(&mut world);
-    assert_eq!(world.resource::<AudioMixerSettings>().buses[0].hdr, Some(WINDOW));
+    assert_eq!(world.resource::<AudioMixerSettings>().buses[0].hdr, Some(window()));
     assert!(receiver.try_iter().any(|command| matches!(command,
-        acacia_audio_mixer::command::AudioCommand::Mix(acacia_audio_mixer::command::MixCommand::SetBusHdr { bus, config }) if bus == music && config == Some(WINDOW))));
+        acacia_audio_mixer::command::AudioCommand::Mix(acacia_audio_mixer::command::MixCommand::SetBusHdr { bus, config }) if bus == music && config == Some(window()))));
 }

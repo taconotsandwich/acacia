@@ -2,13 +2,11 @@ use super::*;
 use acacia_audio_clock::DspClock;
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        buffer_size: 8,
-        physical_voices: 2,
-        virtual_voices: 4,
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_buffer_size(8)
+        .with_physical_voices(2)
+        .with_virtual_voices(4)
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
 }
 
 #[test]

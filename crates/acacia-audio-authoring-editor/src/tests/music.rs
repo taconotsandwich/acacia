@@ -96,10 +96,7 @@ pub(super) struct Stage {
 
 impl Stage {
     pub(super) fn new() -> Self {
-        let app = PreviewOutput::Manual.engine(AudioMixerSettings {
-            sample_rate: 48_000,
-            ..Default::default()
-        });
+        let app = PreviewOutput::Manual.engine(AudioMixerSettings::default().with_sample_rate(48_000));
         let bank = AudioState::of(&app.world.resource::<Audio>())
             .banks()
             .create("authoring")
@@ -123,11 +120,7 @@ impl Stage {
                 self.bank,
                 name,
                 StreamSource::Path(Arc::from(file.as_path())),
-                AudioBankLoadOptions {
-                    codec: AudioCodec::Wav,
-                    load_type: AudioClipLoadType::Buffer,
-                    max_frames: u64::from(frames),
-                },
+                AudioBankLoadOptions::new(AudioCodec::Wav, AudioClipLoadType::Buffer, u64::from(frames)),
             )
             .unwrap();
         format!("bank:{}/{name}", self.bank.raw())

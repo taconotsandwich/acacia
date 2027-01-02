@@ -29,11 +29,9 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
         AudioSpeakerLayout::discrete(64).unwrap(),
     ] {
         let channels = layout.channels();
-        let config = AudioMixerSettings {
-            buffer_size: 8,
-            mix_layout: Some(layout.clone()),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(8)
+            .with_mix_layout(layout.clone());
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(sender, &config);
         let mut control = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -45,7 +43,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
             .with_speaker_layout(layout.clone())
             .unwrap();
         let voice = audio.play(&source, &AudioPlayOptions::default()).unwrap();
-        let options = AudioRecordingOptions { max_frames: 8 };
+        let options = AudioRecordingOptions::default().with_max_frames(8);
         let voice_take = audio.start_voice_recording(voice, options).unwrap();
         let bus_take = control.start_recording(AudioBusId::MASTER, options).unwrap();
         let mut output = vec![0.0; 8 * channels];
@@ -69,11 +67,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
 }
 impl Harness {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            sample_rate: 1000,
-            buffer_size: 4,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_sample_rate(1000).with_buffer_size(4);
         let (sender, receiver) = crossbeam_channel::bounded(32);
         let audio = AudioState::new(sender, &config);
         let mut engine = MixerEngine::new_from_config(&config);
@@ -114,20 +108,10 @@ impl Harness {
 #[test]
 fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points() {
     let mut h = Harness::new();
-    let voice = h.play(
-        4,
-        AudioPlayOptions {
-            pan: 1.0,
-            ..Default::default()
-        },
-    );
-    let config = AudioMixerSettings {
-        sample_rate: 1000,
-        buffer_size: 4,
-        ..Default::default()
-    };
+    let voice = h.play(4, AudioPlayOptions::default().with_pan(1.0));
+    let config = AudioMixerSettings::default().with_sample_rate(1000).with_buffer_size(4);
     let mut mixer = AudioMixer::new(h.audio.mixer_parts(), &config).unwrap();
-    let options = AudioRecordingOptions { max_frames: 8 };
+    let options = AudioRecordingOptions::default().with_max_frames(8);
     let voice_take = h.audio.start_voice_recording(voice, options).unwrap();
     let bus_take = mixer.start_recording(AudioBusId::MASTER, options).unwrap();
     h.engine
@@ -157,22 +141,8 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
 #[test]
 fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
     let mut h = Harness::new();
-    let voice = h.play(
-        16,
-        AudioPlayOptions {
-            pan: 1.0,
-            volume: 0.5,
-            ..Default::default()
-        },
-    );
-    h.play(
-        16,
-        AudioPlayOptions {
-            pan: -1.0,
-            volume: 4.0,
-            ..Default::default()
-        },
-    );
+    let voice = h.play(16, AudioPlayOptions::default().with_pan(1.0).with_volume(0.5));
+    h.play(16, AudioPlayOptions::default().with_pan(-1.0).with_volume(4.0));
     h.audio
         .add_effect(voice, &AudioEffectConfig::Gain { gain_db: -6.0206 })
         .unwrap();
@@ -208,13 +178,7 @@ fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
 #[test]
 fn pause_and_seek_preserve_clock_gaps_and_stop_finishes_immediately() {
     let mut h = Harness::new();
-    let voice = h.play(
-        16,
-        AudioPlayOptions {
-            looping: true,
-            ..Default::default()
-        },
-    );
+    let voice = h.play(16, AudioPlayOptions::default().with_looping(true));
     let mut reader = h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap();
     h.render(4);
     assert_eq!(reader.read(&mut [0.0; 8]).unwrap().dsp_sample, 0);
@@ -240,13 +204,7 @@ fn pause_and_seek_preserve_clock_gaps_and_stop_finishes_immediately() {
 #[test]
 fn scheduled_subscriber_starts_on_the_voice_boundary_and_keeps_the_final_partial_block() {
     let mut h = Harness::new();
-    let voice = h.play(
-        2,
-        AudioPlayOptions {
-            start_at: Some((3).into()),
-            ..Default::default()
-        },
-    );
+    let voice = h.play(2, AudioPlayOptions::default().with_start_at((3).into()));
     let mut reader = h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap();
     h.render(8);
     assert!(reader.status().finished);
@@ -266,7 +224,7 @@ fn voice_subscriber_capacity_and_failed_installations_do_not_replace_live_reader
     );
     assert!(
         h.audio
-            .subscribe_pcm(voice, AudioPcmOptions { capacity_frames: 0 })
+            .subscribe_pcm(voice, AudioPcmOptions::default().with_capacity_frames(0))
             .is_err()
     );
     let readers: Vec<_> = (0..8)

@@ -52,14 +52,16 @@ impl OutputHost for Scripted {
 }
 
 fn devices() -> Vec<AudioDeviceInfo> {
-    let device = |id: &str, name: &str, is_default| AudioDeviceInfo {
-        id: id.to_string(),
-        backend: AudioBackend::CoreAudio,
-        name: name.to_string(),
-        kind: AudioDeviceKind::Output,
-        is_default,
-        channels: Some(2),
-        sample_rate: Some(48_000),
+    let device = |id: &str, name: &str, is_default| {
+        AudioDeviceInfo::new(
+            id.to_string(),
+            AudioBackend::CoreAudio,
+            name.to_string(),
+            AudioDeviceKind::Output,
+            is_default,
+            Some(2),
+            Some(48_000),
+        )
     };
     vec![
         device("coreaudio:speakers", "Speakers", true),
@@ -68,19 +70,17 @@ fn devices() -> Vec<AudioDeviceInfo> {
 }
 
 fn format(id: &str, name: &str) -> AudioOutputFormat {
-    AudioOutputFormat {
-        buffering: AudioStreamBuffering {
-            requested_frames: Some(512),
-            callback_frames: Some(480),
-            device_latency_nanos: Some(5_000_000),
-            ..AudioStreamBuffering::default()
-        },
-        backend: AudioBackend::CoreAudio,
-        device_id: id.to_string(),
-        device_name: name.to_string(),
-        sample_rate: 48_000,
-        channels: 2,
-    }
+    AudioOutputFormat::new(
+        AudioStreamBuffering::default()
+            .with_requested_frames(512)
+            .with_callback_frames(480)
+            .with_device_latency_nanos(5_000_000),
+        AudioBackend::CoreAudio,
+        id.to_string(),
+        name.to_string(),
+        48_000,
+        2,
+    )
 }
 
 fn config() -> AudioMixerSettings {

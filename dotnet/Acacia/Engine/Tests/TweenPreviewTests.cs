@@ -57,7 +57,7 @@ public sealed class TweenPreviewTests
                     preview.Seek(time);
                     Assert.Equal(x, transform.LocalPosition.X);
                 }
-                Assert.Equal(0u, Tween.ActiveCount);
+                Assert.Equal(0, Tween.ActiveCount);
                 Assert.Equal(0, TweenCallbackRegistry.LiveCount);
                 preview.Seek(1.5);
             }

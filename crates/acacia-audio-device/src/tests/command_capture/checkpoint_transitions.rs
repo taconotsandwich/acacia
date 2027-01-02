@@ -59,10 +59,7 @@ fn command_capture_checkpoint_preserves_partly_rendered_transition_fades() {
         let mut run = Run::new();
         let old = transitions::old_voice(&mut run);
         let (mut transition, ready, _) = transitions::waiting(old, 100, false, AudioTransitionLatePolicy::WaitForReady);
-        transition.fade = AudioFade {
-            seconds: 80.5 / 48000.0,
-            shape,
-        };
+        transition.fade = AudioFade::new(80.5 / 48000.0, shape);
         ready.store(true, Ordering::Release);
         run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         run.render(43);

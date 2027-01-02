@@ -17,11 +17,10 @@ pub(super) fn options(echo: u8, noise: u8, gain: u8) -> Result<AudioInputProcess
             _ => Err(value::invalid("input processing mode must be in 0..=3")),
         }
     }
-    Ok(AudioInputProcessingOptions {
-        echo_cancellation: mode(echo)?,
-        noise_suppression: mode(noise)?,
-        automatic_gain_control: mode(gain)?,
-    })
+    Ok(AudioInputProcessingOptions::default()
+        .with_echo_cancellation(mode(echo)?)
+        .with_noise_suppression(mode(noise)?)
+        .with_automatic_gain_control(mode(gain)?))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

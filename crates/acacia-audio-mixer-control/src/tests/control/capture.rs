@@ -12,10 +12,7 @@ use std::path::PathBuf;
 const RATE: u32 = 48_000;
 
 fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        sample_rate: RATE,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_sample_rate(RATE);
     let (sender, receiver) = crossbeam_channel::bounded(capacity);
     let fixture = MixerFixture::new(sender, &config);
     (AudioMixer::new(fixture.parts(), &config).unwrap(), receiver)

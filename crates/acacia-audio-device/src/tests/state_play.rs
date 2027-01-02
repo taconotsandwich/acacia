@@ -16,35 +16,31 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         let mut audio = AudioState::new(sender, &config);
         let mut mixer = crate::MixerEngine::new_from_config(&config);
         let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-        let cone = acacia_audio_spatial::spatial::cone::AudioCone {
-            inner_angle: 30.0_f32.to_radians(),
-            outer_angle: 90.0_f32.to_radians(),
-            outer_gain: 0.2,
-            ..Default::default()
-        };
-        let occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-            occlusion: 0.7,
-            obstruction: 0.3,
-        };
-        let attenuation = acacia_audio_spatial::spatial::attenuation::AudioAttenuation {
-            min_distance: 2.0,
-            max_distance: 20.0,
-            model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Custom {
-                curve: vec![(0.0, 1.0).into(), (1.0, 0.0).into()],
-            },
-        };
-        let voice = audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
-                    cone: Some(cone),
-                    occlusion,
-                    attenuation: Some(attenuation.clone()),
-                    start_at: start_at.map(Into::into),
-                    ..Default::default()
+        let cone = acacia_audio_spatial::spatial::cone::AudioCone::default()
+            .with_inner_angle(30.0_f32.to_radians())
+            .with_outer_angle(90.0_f32.to_radians())
+            .with_outer_gain(0.2);
+        let occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+            .with_occlusion(0.7)
+            .with_obstruction(0.3);
+        let attenuation = acacia_audio_spatial::spatial::attenuation::AudioAttenuation::default()
+            .with_min_distance(2.0)
+            .with_max_distance(20.0)
+            .with_model(
+                acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Custom {
+                    curve: vec![(0.0, 1.0).into(), (1.0, 0.0).into()],
                 },
-            )
+            );
+        let voice = audio
+            .play(&clip, &{
+                let mut options = AudioPlayOptions::default()
+                    .with_placement(AudioPlacement::At3D(Vector3::UNIT_Z))
+                    .with_cone(cone)
+                    .with_occlusion(occlusion)
+                    .with_attenuation(attenuation.clone());
+                options.start_at = start_at.map(Into::into);
+                options
+            })
             .unwrap();
         mixer.apply_command(receiver.recv().unwrap()).unwrap();
         audio
@@ -66,14 +62,10 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         assert_eq!(spatial.max_distance, attenuation.max_distance);
         assert_eq!(spatial.attenuation_model, attenuation.model);
 
-        let changed_cone = acacia_audio_spatial::spatial::cone::AudioCone {
-            outer_gain: 0.5,
-            ..cone
-        };
-        let changed_occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-            occlusion: 0.2,
-            obstruction: 0.8,
-        };
+        let changed_cone = cone.with_outer_gain(0.5);
+        let changed_occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+            .with_occlusion(0.2)
+            .with_obstruction(0.8);
         audio.set_cone(voice, Some(changed_cone)).unwrap();
         audio.set_occlusion(voice, changed_occlusion).unwrap();
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -117,10 +109,9 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
         audio
             .set_cone(
                 voice,
-                Some(acacia_audio_spatial::spatial::cone::AudioCone {
-                    inner_angle: 361.0_f32.to_radians(),
-                    ..Default::default()
-                })
+                Some(
+                    acacia_audio_spatial::spatial::cone::AudioCone::default().with_inner_angle(361.0_f32.to_radians())
+                )
             )
             .is_err()
     );
@@ -128,10 +119,9 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
         audio
             .set_occlusion(
                 voice,
-                acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-                    occlusion: f32::NAN,
-                    obstruction: 0.0
-                }
+                acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+                    .with_occlusion(f32::NAN)
+                    .with_obstruction(0.0)
             )
             .is_err()
     );

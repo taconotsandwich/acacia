@@ -11,6 +11,7 @@ pub use processor::PreparedTimeStretch;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AudioTimeStretchQuality {
     #[default]
     Balanced,
@@ -38,10 +39,31 @@ impl TryFrom<u8> for AudioTimeStretchQuality {
 /// pitch without changing source duration; one octave is twelve semitones.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioTimeStretchOptions {
     pub tempo: f32,
     pub transpose_semitones: f32,
     pub quality: AudioTimeStretchQuality,
+}
+
+impl AudioTimeStretchOptions {
+    /// Replaces [`Self::tempo`].
+    pub fn with_tempo(mut self, tempo: f32) -> Self {
+        self.tempo = tempo;
+        self
+    }
+
+    /// Replaces [`Self::transpose_semitones`].
+    pub fn with_transpose_semitones(mut self, transpose_semitones: f32) -> Self {
+        self.transpose_semitones = transpose_semitones;
+        self
+    }
+
+    /// Replaces [`Self::quality`].
+    pub fn with_quality(mut self, quality: AudioTimeStretchQuality) -> Self {
+        self.quality = quality;
+        self
+    }
 }
 
 impl Default for AudioTimeStretchOptions {

@@ -52,13 +52,11 @@ struct Engine {
 impl Engine {
     /// `default` renders every voice that names no spatializer.
     fn new(default: Option<&str>) -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 128,
-            mix_layout: Some(AudioSpeakerLayout::stereo()),
-            physical_voices: 8,
-            virtual_voices: 16,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(128)
+            .with_mix_layout(AudioSpeakerLayout::stereo())
+            .with_physical_voices(8)
+            .with_virtual_voices(16);
         let (sender, commands) = crossbeam_channel::bounded(64);
         let mut audio = AudioState::new(sender, &config);
         audio
@@ -96,16 +94,14 @@ impl Engine {
 
     fn play(&mut self, voice: &TestVoice, spatializer: Option<&str>) -> AudioVoiceId {
         self.audio
-            .play(
-                &voice.clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    priority: acacia_audio_core::AudioPriority::new(voice.priority),
-                    spatializer: spatializer.map(acacia_audio_spatial::AudioSpatializer::new),
-                    placement: Some(AudioPlacement::At3D(voice.position.to_script())),
-                    ..Default::default()
-                },
-            )
+            .play(&voice.clip, &{
+                let mut options = AudioPlayOptions::default()
+                    .with_looping(true)
+                    .with_priority(acacia_audio_core::AudioPriority::new(voice.priority))
+                    .with_placement(AudioPlacement::At3D(voice.position.to_script()));
+                options.spatializer = spatializer.map(acacia_audio_spatial::AudioSpatializer::new);
+                options
+            })
             .unwrap()
     }
 
@@ -297,11 +293,9 @@ fn only_positioned_voices_on_the_exact_bus_count() {
         .audio
         .play(
             &voices[0].clip,
-            &AudioPlayOptions {
-                looping: true,
-                priority: acacia_audio_core::AudioPriority::new(255),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_looping(true)
+                .with_priority(acacia_audio_core::AudioPriority::new(255)),
         )
         .unwrap();
     // Another bus entirely.
@@ -310,13 +304,11 @@ fn only_positioned_voices_on_the_exact_bus_count() {
         .audio
         .play(
             &voices[2].clip,
-            &AudioPlayOptions {
-                looping: true,
-                priority: acacia_audio_core::AudioPriority::new(255),
-                bus: music,
-                placement: Some(AudioPlacement::At3D(Vector3::UNIT_X)),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_looping(true)
+                .with_priority(acacia_audio_core::AudioPriority::new(255))
+                .with_bus(music)
+                .with_placement(AudioPlacement::At3D(Vector3::UNIT_X)),
         )
         .unwrap();
     engine.objects(1);
@@ -480,13 +472,11 @@ fn place(app: &mut App, tone: f32, priority: u8) -> AudioVoiceId {
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                looping: true,
-                priority: acacia_audio_core::AudioPriority::new(priority),
-                bus,
-                placement: Some(AudioPlacement::At3D(Vector3::new(1.0, 0.0, 1.0))),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_looping(true)
+                .with_priority(acacia_audio_core::AudioPriority::new(priority))
+                .with_bus(bus)
+                .with_placement(AudioPlacement::At3D(Vector3::new(1.0, 0.0, 1.0))),
         )
         .unwrap()
 }

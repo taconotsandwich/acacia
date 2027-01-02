@@ -15,14 +15,14 @@ fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {
         let mut h = Harness::gain(true);
         let handle = h.schedule(0, &[point(0, -3.0)]).unwrap();
         h.mixer
-            .register_snapshot(&AudioSnapshot {
-                name: "quiet".into(),
-                priority: 1,
-                bus_volumes: vec![],
-                effect_params: vec![("Master".into(), h.effect.slot() as u8, 0, -12.0)],
-                fade_in_seconds: 0.0,
-                fade_out_seconds: 0.0,
-            })
+            .register_snapshot(
+                &AudioSnapshot::new("quiet")
+                    .with_priority(1)
+                    .with_bus_volumes(vec![])
+                    .with_effect_params(vec![("Master".into(), h.effect.slot() as u8, 0, -12.0)])
+                    .with_fade_in_seconds(0.0)
+                    .with_fade_out_seconds(0.0),
+            )
             .unwrap();
         h.mixer.activate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
         h.mixer.update_snapshots().unwrap();
@@ -107,14 +107,14 @@ impl Custom {
             acacia_audio_effects::engine::integer_parameter("mode", 0, 4, 0),
         ];
         for index in 0..12 {
-            params.push(AudioEffectParameterInfo {
-                name: format!("gain{index}").into(),
-                shape: acacia_audio_effects::effects::AudioEffectParameterShape::Float {
+            params.push(AudioEffectParameterInfo::from_shape(
+                format!("gain{index}"),
+                acacia_audio_effects::effects::AudioEffectParameterShape::Float {
                     min: 0.0,
                     max: 2.0,
                     default: 1.0,
                 },
-            });
+            ));
         }
         Self {
             params,

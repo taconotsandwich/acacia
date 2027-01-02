@@ -26,7 +26,7 @@ pub fn code(model: &AudioAttenuationMode) -> u8 {
         AudioAttenuationMode::Inverse => 1,
         AudioAttenuationMode::InverseSquared => 2,
         AudioAttenuationMode::Logarithmic => 3,
-        AudioAttenuationMode::Custom { .. } => CUSTOM,
+        _ => CUSTOM,
     }
 }
 
@@ -115,11 +115,10 @@ fn inherited(
     model.validate()?;
     let storage = reserve(model.copy_storage_bytes(), memory)?;
     Ok((
-        AudioAttenuation {
-            min_distance,
-            max_distance,
-            model: model.into_owned(),
-        },
+        AudioAttenuation::default()
+            .with_min_distance(min_distance)
+            .with_max_distance(max_distance)
+            .with_model(model.into_owned()),
         storage,
     ))
 }
@@ -148,11 +147,10 @@ pub fn explicit(
             .map(|&FfiAudioAttenuationPoint { distance, gain }| AudioAttenuationPoint { distance, gain })
             .collect()
     })?;
-    let attenuation = AudioAttenuation {
-        min_distance,
-        max_distance,
-        model,
-    };
+    let attenuation = AudioAttenuation::default()
+        .with_min_distance(min_distance)
+        .with_max_distance(max_distance)
+        .with_model(model);
     Ok((attenuation, storage))
 }
 

@@ -114,11 +114,7 @@ fn settled(scene: &Scene) -> (f32, f32) {
 
 #[test]
 fn a_voice_that_loses_its_slot_and_comes_back_still_has_its_taps() {
-    let voices = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 2,
-        ..config()
-    };
+    let voices = config().with_physical_voices(1).with_virtual_voices(2);
     let direct = {
         let mut scene = Scene::with_config(voices.clone(), AudioReflectSettings::default(), 0.0);
         scene.play(&steady(), SOURCE, true);
@@ -138,13 +134,11 @@ fn a_voice_that_loses_its_slot_and_comes_back_still_has_its_taps() {
         .audio
         .play(
             &steady(),
-            &AudioPlayOptions {
-                looping: true,
-                priority: acacia_audio_core::AudioPriority::new(255),
-                placement: Some(AudioPlacement::At3D(SOURCE.to_script())),
-                attenuation: Some(ATTENUATION),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_looping(true)
+                .with_priority(acacia_audio_core::AudioPriority::new(255))
+                .with_placement(AudioPlacement::At3D(SOURCE.to_script()))
+                .with_attenuation(attenuation()),
         )
         .unwrap();
     scene.run.render(512);
@@ -166,10 +160,7 @@ fn heard_by_two(listeners: AudioListenerSelection) -> (Vec<f32>, Vec<VoiceTap>) 
         .audio
         .set_listener(
             1,
-            Some(AudioListener {
-                position: SECOND_LISTENER.to_script(),
-                ..Default::default()
-            }),
+            Some(AudioListener::default().with_position(SECOND_LISTENER.to_script())),
         )
         .unwrap();
     let voice = scene
@@ -177,12 +168,10 @@ fn heard_by_two(listeners: AudioListenerSelection) -> (Vec<f32>, Vec<VoiceTap>) 
         .audio
         .play(
             &impulse(),
-            &AudioPlayOptions {
-                placement: Some(AudioPlacement::At3D(SOURCE.to_script())),
-                attenuation: Some(ATTENUATION),
-                listeners,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_placement(AudioPlacement::At3D(SOURCE.to_script()))
+                .with_attenuation(attenuation())
+                .with_listeners(listeners),
         )
         .unwrap();
     scene.update();
@@ -196,10 +185,11 @@ fn each_listener_hears_the_reflections_of_its_own_place() {
     let images = mirrored(Vec3::ZERO, HALF, Quat::IDENTITY, SOURCE, 1);
 
     // The second listener alone: every tap is its own and arrives on its clock.
-    let (samples, taps) = heard_by_two(AudioListenerSelection {
-        mask: 0b10,
-        blend: AudioListenerBlend::Nearest,
-    });
+    let (samples, taps) = heard_by_two(
+        AudioListenerSelection::default()
+            .with_mask(0b10)
+            .with_blend(AudioListenerBlend::Nearest),
+    );
     assert_eq!(taps.len(), 6);
     assert!(taps.iter().all(|tap| tap.listener == 1));
     let unit = magnitude(at(&samples, 0)) * SOURCE.distance(SECOND_LISTENER);
@@ -212,10 +202,11 @@ fn each_listener_hears_the_reflections_of_its_own_place() {
 
     // Both, weighted: each listener's reflections at half their level. Where two
     // arrive together their sum would need their pans, so only lone ones count.
-    let (samples, taps) = heard_by_two(AudioListenerSelection {
-        mask: 0b11,
-        blend: AudioListenerBlend::Weighted,
-    });
+    let (samples, taps) = heard_by_two(
+        AudioListenerSelection::default()
+            .with_mask(0b11)
+            .with_blend(AudioListenerBlend::Weighted),
+    );
     assert_eq!(taps.len(), 12);
     assert_eq!(taps.iter().filter(|tap| tap.listener == 1).count(), 6);
     let arrivals: Vec<_> = [LISTENER, SECOND_LISTENER]
@@ -242,14 +233,12 @@ fn each_listener_hears_the_reflections_of_its_own_place() {
 fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
     let layout = AudioSpeakerLayout::surround_7_1_4();
     let channels = layout.channels();
-    let config = AudioMixerSettings {
-        mix_layout: Some(layout),
-        buffer_size: 64,
-        physical_voices: 1,
-        virtual_voices: 1,
-        spatializer: BuiltInSpatializer::Panning.into(),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(layout)
+        .with_buffer_size(64)
+        .with_physical_voices(1)
+        .with_virtual_voices(1)
+        .with_spatializer(BuiltInSpatializer::Panning.into());
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
@@ -258,11 +247,9 @@ fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
     let voice = audio
         .play(
             &impulse(),
-            &AudioPlayOptions {
-                placement: Some(AudioPlacement::At3D(source.to_script())),
-                attenuation: Some(ATTENUATION),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_placement(AudioPlacement::At3D(source.to_script()))
+                .with_attenuation(attenuation()),
         )
         .unwrap();
     // A mirrored source three times as far along the same ray: the same pan.

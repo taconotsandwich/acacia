@@ -68,7 +68,7 @@ pub extern "C" fn acacia_audio_mixer_start_recording(bus: u32, max_frames: u32, 
             |source| {
                 source.start_recording(
                     acacia_audio_core::AudioBusId::from_raw(bus),
-                    AudioRecordingOptions { max_frames },
+                    AudioRecordingOptions::default().with_max_frames(max_frames),
                 )
             },
             ManagedSubscriptions::insert_recording,
@@ -85,7 +85,7 @@ pub extern "C" fn acacia_audio_voice_start_recording(voice: u32, max_frames: u32
             |source| {
                 acacia_audio_device::AudioState::of_mut(source).start_voice_recording(
                     acacia_audio_core::AudioVoiceId::from_raw(voice),
-                    AudioRecordingOptions { max_frames },
+                    AudioRecordingOptions::default().with_max_frames(max_frames),
                 )
             },
             ManagedSubscriptions::insert_recording,
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_audio_input_start_recording(session: u64, max_frames: u
             out,
             |source| {
                 acacia_audio_io::engine::managed_input(source, acacia_audio_io::AudioInputSessionId::from_raw(session))?
-                    .start_recording(AudioRecordingOptions { max_frames })
+                    .start_recording(AudioRecordingOptions::default().with_max_frames(max_frames))
             },
             ManagedSubscriptions::insert_recording,
         )

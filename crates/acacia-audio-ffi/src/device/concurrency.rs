@@ -38,11 +38,10 @@ pub unsafe fn resolve_options(
         let name = std::str::from_utf8(bytes).map_err(|_| refused("concurrency name is not UTF-8"))?;
         names.push(name.to_owned());
     }
-    let resolved = acacia_audio_core::AudioConcurrencyOptions {
-        groups: names,
-        owner: acacia_audio_core::engine::owner_from_code(options.owner),
-        protected: options.protect_from_stealing != 0,
-    };
+    let mut resolved = acacia_audio_core::AudioConcurrencyOptions::default()
+        .with_groups(names)
+        .with_protected(options.protect_from_stealing != 0);
+    resolved.owner = acacia_audio_core::engine::owner_from_code(options.owner);
     resolved.validate()?;
     Ok(resolved)
 }

@@ -20,31 +20,28 @@ pub fn voice_status(bypass: Option<u32>, gain: Option<u32>) -> Status {
         Some(_) => State::Disabled,
         None => State::Unknown,
     };
-    Status {
-        echo_cancellation: processing,
-        noise_suppression: processing,
-        automatic_gain_control: match (bypass, gain) {
+    Status::default()
+        .with_echo_cancellation(processing)
+        .with_noise_suppression(processing)
+        .with_automatic_gain_control(match (bypass, gain) {
             (Some(0), Some(0)) => State::Disabled,
             (Some(0), Some(_)) => State::Enabled,
             (Some(0) | None, _) => State::Unknown,
             (Some(_), _) => State::Disabled,
-        },
-    }
+        })
 }
 
 impl Processor {
     pub fn status(self, hardware_echo: State) -> Status {
         match self {
-            Self::Remote => Status {
-                echo_cancellation: hardware_echo,
-                noise_suppression: State::Disabled,
-                automatic_gain_control: State::Disabled,
-            },
-            Self::Voice { gain } => Status {
-                echo_cancellation: State::Enabled,
-                noise_suppression: State::Enabled,
-                automatic_gain_control: if gain { State::Enabled } else { State::Disabled },
-            },
+            Self::Remote => Status::default()
+                .with_echo_cancellation(hardware_echo)
+                .with_noise_suppression(State::Disabled)
+                .with_automatic_gain_control(State::Disabled),
+            Self::Voice { gain } => Status::default()
+                .with_echo_cancellation(State::Enabled)
+                .with_noise_suppression(State::Enabled)
+                .with_automatic_gain_control(if gain { State::Enabled } else { State::Disabled }),
         }
     }
 }

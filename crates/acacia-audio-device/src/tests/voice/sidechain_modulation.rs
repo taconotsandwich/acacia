@@ -41,25 +41,17 @@ struct Harness {
 
 impl Harness {
     fn new(mut options: acacia_audio_mixer_control::preset::PresetPlayOptions, signal: &[f32]) -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-            sample_rate: 1000,
-            buffer_size: 64,
-            buses: vec![
-                AudioBusConfig {
-                    name: "Silent".into(),
-                    id: Some(41),
-                    volume_db: -80.0,
-                    ..Default::default()
-                },
-                AudioBusConfig {
-                    name: "Silent/Key".into(),
-                    id: Some(9),
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+            .with_sample_rate(1000)
+            .with_buffer_size(64)
+            .with_buses(vec![
+                AudioBusConfig::default()
+                    .with_name("Silent")
+                    .with_id(41)
+                    .with_volume_db(-80.0),
+                AudioBusConfig::default().with_name("Silent/Key").with_id(9),
+            ]);
         let (sender, receiver) = crossbeam_channel::bounded(32);
         let mut audio = AudioState::new(sender, &config);
         let engine = MixerEngine::new_from_config(&config);
@@ -79,11 +71,9 @@ impl Harness {
         let key = audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    bus: AudioBusId::from_raw(9),
-                    looping: true,
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_bus(AudioBusId::from_raw(9))
+                    .with_looping(true),
             )
             .unwrap();
         Self {

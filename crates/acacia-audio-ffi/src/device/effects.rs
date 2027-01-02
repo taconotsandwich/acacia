@@ -195,7 +195,7 @@ pub extern "C" fn acacia_audio_effect_get_load_state(effect: FfiAudioEffectHandl
                 acacia_audio_mixer_control::control::AudioEffectLoadState::Ready => 0,
                 acacia_audio_mixer_control::control::AudioEffectLoadState::NeedsImpulse => 1,
                 acacia_audio_mixer_control::control::AudioEffectLoadState::Loading => 2,
-                acacia_audio_mixer_control::control::AudioEffectLoadState::Failed(_) => 3,
+                _ => 3,
             })
         })
         .unwrap_or(-1)

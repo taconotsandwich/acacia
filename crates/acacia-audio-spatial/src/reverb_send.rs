@@ -13,6 +13,7 @@ pub const MAX_LISTENER_MASK: u32 = (1 << crate::MAX_LISTENERS) - 1;
 /// Zone override describing a normalized audio reverb send contribution.
 #[derive(Debug, Clone, PartialEq, ZoneOverride)]
 #[zone_override(type_name = "acacia.audio.ReverbSend", resolve_mode = Normalized)]
+#[non_exhaustive]
 pub struct AudioReverbSend {
     #[zone_field(blend = Step, name_scope = "audio.bus")]
     pub bus: SettingOverride<String>,
@@ -22,6 +23,32 @@ pub struct AudioReverbSend {
     pub listener_mask: SettingOverride<u32>,
     #[zone_field(blend = Lerp, units = "seconds", range = SettingRange { min: Some(0.0), max: Some(60.0) })]
     pub fade_seconds: SettingOverride<f32>,
+}
+
+impl AudioReverbSend {
+    /// Replaces [`Self::bus`].
+    pub fn with_bus(mut self, bus: SettingOverride<String>) -> Self {
+        self.bus = bus;
+        self
+    }
+
+    /// Replaces [`Self::level`].
+    pub fn with_level(mut self, level: SettingOverride<f32>) -> Self {
+        self.level = level;
+        self
+    }
+
+    /// Replaces [`Self::listener_mask`].
+    pub fn with_listener_mask(mut self, listener_mask: SettingOverride<u32>) -> Self {
+        self.listener_mask = listener_mask;
+        self
+    }
+
+    /// Replaces [`Self::fade_seconds`].
+    pub fn with_fade_seconds(mut self, fade_seconds: SettingOverride<f32>) -> Self {
+        self.fade_seconds = fade_seconds;
+        self
+    }
 }
 
 impl Default for AudioReverbSend {

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 /// A source-frame cue. WAV labels and notes are decoded as UTF-8 with replacement
 /// for invalid bytes; arbitrary legacy code pages are not inferred.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AudioCue {
     pub id: u32,
     pub frame: u64,
@@ -11,8 +12,35 @@ pub struct AudioCue {
     pub note: String,
 }
 
+impl AudioCue {
+    /// Replaces [`Self::id`].
+    pub fn with_id(mut self, id: u32) -> Self {
+        self.id = id;
+        self
+    }
+
+    /// Replaces [`Self::frame`].
+    pub fn with_frame(mut self, frame: u64) -> Self {
+        self.frame = frame;
+        self
+    }
+
+    /// Replaces [`Self::label`].
+    pub fn with_label(mut self, label: impl Into<String>) -> Self {
+        self.label = label.into();
+        self
+    }
+
+    /// Replaces [`Self::note`].
+    pub fn with_note(mut self, note: impl Into<String>) -> Self {
+        self.note = note.into();
+        self
+    }
+}
+
 /// Sampler metadata. Importing a loop does not enable looping during playback.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AudioSampleLoop {
     pub id: u32,
     /// WAV loop type: 0 forward, 1 alternating, 2 backward; other values are
@@ -25,6 +53,44 @@ pub struct AudioSampleLoop {
     pub fraction: u32,
     /// Zero denotes infinite sustain; otherwise the requested repetition count.
     pub play_count: u32,
+}
+
+impl AudioSampleLoop {
+    /// Replaces [`Self::id`].
+    pub fn with_id(mut self, id: u32) -> Self {
+        self.id = id;
+        self
+    }
+
+    /// Replaces [`Self::kind`].
+    pub fn with_kind(mut self, kind: u32) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// Replaces [`Self::start`].
+    pub fn with_start(mut self, start: u64) -> Self {
+        self.start = start;
+        self
+    }
+
+    /// Replaces [`Self::end`].
+    pub fn with_end(mut self, end: u64) -> Self {
+        self.end = end;
+        self
+    }
+
+    /// Replaces [`Self::fraction`].
+    pub fn with_fraction(mut self, fraction: u32) -> Self {
+        self.fraction = fraction;
+        self
+    }
+
+    /// Replaces [`Self::play_count`].
+    pub fn with_play_count(mut self, play_count: u32) -> Self {
+        self.play_count = play_count;
+        self
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

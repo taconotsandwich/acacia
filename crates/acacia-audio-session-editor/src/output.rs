@@ -50,9 +50,10 @@ impl PreviewOutput {
         });
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(AudioMixerSettings {
-            output_backend,
-            ..config
+        app.add_resource({
+            let mut settings = config;
+            settings.output_backend = output_backend;
+            settings
         });
         app.add_plugin(AudioPlugin::without_output());
         app
@@ -127,11 +128,7 @@ pub fn load_clip_into_bank(
         bank,
         asset,
         StreamSource::Path(Arc::from(file)),
-        AudioBankLoadOptions {
-            codec,
-            load_type,
-            max_frames,
-        },
+        AudioBankLoadOptions::new(codec, load_type, max_frames),
     )?;
     banks
         .asset::<AudioClip>(bank, asset)?

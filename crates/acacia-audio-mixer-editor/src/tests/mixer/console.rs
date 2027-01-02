@@ -56,12 +56,10 @@ impl Game {
         let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
         let frames = samples.len();
         let clip = AudioClip::buffered(samples.into(), 1_000, 1, frames as u64, frames as f64 / 1_000.0);
-        let options = AudioPlayOptions {
-            bus: AudioBusId::from_raw(1),
-            volume: 1.0,
-            looping: true,
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default()
+            .with_bus(AudioBusId::from_raw(1))
+            .with_volume(1.0)
+            .with_looping(true);
         let mut state = state;
         state.play(&clip, &options).unwrap();
         Self {

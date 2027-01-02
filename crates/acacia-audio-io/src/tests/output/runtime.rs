@@ -6,14 +6,12 @@ use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_voice::voice::source::VoiceSource;
 
 fn config(frames: u32, channels: u16) -> AudioMixerSettings {
-    AudioMixerSettings {
-        output_mode: AudioOutputMode::Manual,
-        buffer_size: frames,
-        physical_voices: 2,
-        virtual_voices: 4,
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(channels).unwrap()),
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_output_mode(AudioOutputMode::Manual)
+        .with_buffer_size(frames)
+        .with_physical_voices(2)
+        .with_virtual_voices(4)
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::for_channels(channels).unwrap())
 }
 
 #[test]

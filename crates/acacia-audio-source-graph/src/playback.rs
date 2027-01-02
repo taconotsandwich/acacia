@@ -10,6 +10,7 @@ use acacia_audio_core::{AudioClip, AudioError, AudioMemory};
 
 /// Construction limits for each graph voice.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioSourceGraphOptions {
     /// Render this many seconds after `finished` or key-off. Audible generators
     /// stop, granular voices release, and DSP/delays continue. This explicit
@@ -18,6 +19,20 @@ pub struct AudioSourceGraphOptions {
     /// Maximum accepted controls, including future controls already read by
     /// the render thread. A full queue rejects a write without changing audio.
     pub control_capacity: u32,
+}
+
+impl AudioSourceGraphOptions {
+    /// Replaces [`Self::tail_seconds`].
+    pub fn with_tail_seconds(mut self, tail_seconds: f32) -> Self {
+        self.tail_seconds = tail_seconds;
+        self
+    }
+
+    /// Replaces [`Self::control_capacity`].
+    pub fn with_control_capacity(mut self, control_capacity: u32) -> Self {
+        self.control_capacity = control_capacity;
+        self
+    }
 }
 
 impl Default for AudioSourceGraphOptions {

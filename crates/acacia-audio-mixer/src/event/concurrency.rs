@@ -7,6 +7,7 @@ pub const MAX_CONCURRENCY_GROUPS: usize = 64;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioConcurrencyRule {
     PreventNew,
     StopOldest,
@@ -20,6 +21,7 @@ pub enum AudioConcurrencyRule {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioConcurrencySettings {
     pub max_count: u32,
     pub rule: AudioConcurrencyRule,
@@ -27,6 +29,44 @@ pub struct AudioConcurrencySettings {
     pub retrigger_seconds: f32,
     pub steal_fade: AudioFade,
     pub ducking: super::AudioConcurrencyDucking,
+}
+
+impl AudioConcurrencySettings {
+    /// Replaces [`Self::max_count`].
+    pub fn with_max_count(mut self, max_count: u32) -> Self {
+        self.max_count = max_count;
+        self
+    }
+
+    /// Replaces [`Self::rule`].
+    pub fn with_rule(mut self, rule: AudioConcurrencyRule) -> Self {
+        self.rule = rule;
+        self
+    }
+
+    /// Replaces [`Self::limit_to_owner`].
+    pub fn with_limit_to_owner(mut self, limit_to_owner: bool) -> Self {
+        self.limit_to_owner = limit_to_owner;
+        self
+    }
+
+    /// Replaces [`Self::retrigger_seconds`].
+    pub fn with_retrigger_seconds(mut self, retrigger_seconds: f32) -> Self {
+        self.retrigger_seconds = retrigger_seconds;
+        self
+    }
+
+    /// Replaces [`Self::steal_fade`].
+    pub fn with_steal_fade(mut self, steal_fade: AudioFade) -> Self {
+        self.steal_fade = steal_fade;
+        self
+    }
+
+    /// Replaces [`Self::ducking`].
+    pub fn with_ducking(mut self, ducking: super::AudioConcurrencyDucking) -> Self {
+        self.ducking = ducking;
+        self
+    }
 }
 
 impl Validate for AudioConcurrencySettings {

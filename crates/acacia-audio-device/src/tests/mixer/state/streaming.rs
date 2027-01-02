@@ -85,10 +85,10 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
     let monitor = consumer.monitor();
     assert_eq!(
         monitor.cursor(),
-        Some(acacia_audio_capture_api::AudioStreamCursor {
-            generation: producer.generation(),
-            consumed_frames: 0,
-        })
+        Some(acacia_audio_capture_api::AudioStreamCursor::new(
+            producer.generation(),
+            0
+        ))
     );
 
     assert!(!monitor.is_claimed());
@@ -136,10 +136,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
     assert_eq!(monitor.ended_generation(), None);
     assert_eq!(
         monitor.cursor(),
-        Some(acacia_audio_capture_api::AudioStreamCursor {
-            generation,
-            consumed_frames: 0,
-        })
+        Some(acacia_audio_capture_api::AudioStreamCursor::new(generation, 0))
     );
 
     let ended_generation = producer.generation();
@@ -509,7 +506,9 @@ fn loop_regions_past_two_to_the_thirty_second_frames_loop_and_release_like_regio
         for callback in 0..CALLBACKS {
             if callback == KEY_OFF_CALLBACK {
                 mixer
-                    .apply_command(AudioCommand::KeyOffVoice { voice_id: AudioVoiceId::from_raw(60) })
+                    .apply_command(AudioCommand::KeyOffVoice {
+                        voice_id: AudioVoiceId::from_raw(60),
+                    })
                     .unwrap();
             }
             let samples: Vec<f32> = (written..written + body.writable_frames() as u64)

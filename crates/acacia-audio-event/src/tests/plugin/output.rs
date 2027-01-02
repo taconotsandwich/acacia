@@ -44,10 +44,7 @@ fn an_uncompiled_startup_backend_reports_the_failure_without_opening_a_default()
         .unwrap();
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        output_backend: Some(backend),
-        ..Default::default()
-    });
+    app.add_resource(AudioMixerSettings::default().with_output_backend(backend));
     app.add_plugin(AudioPlugin);
     let state_audio = app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);
@@ -164,14 +161,14 @@ fn a_queued_request_fails_between_frames_with_a_notice() {
 #[test]
 fn asking_for_the_open_device_changes_nothing() {
     let (mut app, control, generation, _rx) = app_with_dead_runtime();
-    let format = AudioOutputFormat {
-        buffering: Default::default(),
-        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
-        device_id: "acacia-test:open".into(),
-        device_name: "Open".into(),
-        sample_rate: 48_000,
-        channels: 2,
-    };
+    let format = AudioOutputFormat::new(
+        Default::default(),
+        acacia_audio_mixer::backend::AudioBackend::CoreAudio,
+        "acacia-test:open",
+        "Open",
+        48_000,
+        2,
+    );
     {
         let mut audio = app.world.resource_mut::<Audio>();
         let state = AudioState::of_mut(&mut audio);
@@ -198,14 +195,14 @@ fn selecting_a_server_moved_device_must_apply_the_new_request() {
             Some("acacia-test:original".into()),
             acacia_audio_mixer::backend::AudioBackend::CoreAudio,
         );
-        state.set_output_format(Some(AudioOutputFormat {
-            buffering: Default::default(),
-            backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
-            device_id: "acacia-test:moved".into(),
-            device_name: "Moved".into(),
-            sample_rate: 48_000,
-            channels: 2,
-        }));
+        state.set_output_format(Some(AudioOutputFormat::new(
+            Default::default(),
+            acacia_audio_mixer::backend::AudioBackend::CoreAudio,
+            "acacia-test:moved",
+            "Moved",
+            48_000,
+            2,
+        )));
     }
     // The fake device cannot open. Returning success would mean that merely
     // matching the server's current route silently ignored the new request.

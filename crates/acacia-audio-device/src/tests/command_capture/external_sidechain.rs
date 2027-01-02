@@ -53,29 +53,21 @@ fn setup_latencies(
     key_frames: usize,
     prefix_frames: usize,
 ) -> (Run, AudioMixer, AudioEffect) {
-    let mut config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        buses: vec![
-            AudioBusConfig {
-                name: "Program".into(),
-                id: Some(41),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Key".into(),
-                id: Some(9),
-                effects: if key_frames == 0 {
+    let mut config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4)
+        .with_buses(vec![
+            AudioBusConfig::default().with_name("Program").with_id(41),
+            AudioBusConfig::default()
+                .with_name("Key")
+                .with_id(9)
+                .with_effects(if key_frames == 0 {
                     vec![]
                 } else {
                     vec![delay(key_frames)]
-                },
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    };
+                }),
+        ]);
     if reverse {
         config.buses.reverse();
     }
@@ -94,12 +86,10 @@ fn setup_latencies(
             .audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    bus,
-                    looping: true,
-                    mix_matrix: Some(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_bus(bus)
+                    .with_looping(true)
+                    .with_mix_matrix(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
             )
             .unwrap();
         if bus == AudioBusId::from_raw(41) {
@@ -296,11 +286,9 @@ fn external_sidechain_compensation_preserves_shared_key_history_and_checkpoint_a
         .audio
         .play(
             &silence,
-            &AudioPlayOptions {
-                bus: AudioBusId::from_raw(41),
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_bus(AudioBusId::from_raw(41))
+                .with_looping(true),
         )
         .unwrap();
     run.audio

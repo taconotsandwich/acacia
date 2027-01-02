@@ -3,14 +3,14 @@ use std::sync::mpsc::sync_channel;
 
 fn output() -> RecoveredOutput {
     RecoveredOutput {
-        format: acacia_audio_io::AudioOutputFormat {
-            buffering: Default::default(),
-            backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
-            device_id: "test:restored".into(),
-            device_name: "Restored".into(),
-            sample_rate: 44_100,
-            channels: 6,
-        },
+        format: acacia_audio_io::AudioOutputFormat::new(
+            Default::default(),
+            acacia_audio_mixer::backend::AudioBackend::CoreAudio,
+            "test:restored",
+            "Restored",
+            44_100,
+            6,
+        ),
         device: None,
     }
 }

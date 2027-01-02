@@ -95,10 +95,9 @@ fn clip(data: &[f32], channels: u16, rate: u32) -> Arc<AudioClip> {
 }
 
 fn options() -> AudioSourceGraphOptions {
-    AudioSourceGraphOptions {
-        tail_seconds: 0.0,
-        control_capacity: 8,
-    }
+    AudioSourceGraphOptions::default()
+        .with_tail_seconds(0.0)
+        .with_control_capacity(8)
 }
 
 fn apply(mixer: &mut MixerEngine, commands: &crossbeam_channel::Receiver<AudioCommand>) {
@@ -164,10 +163,7 @@ pub(super) fn prepare(configuration: Configuration) -> Workload {
             .node(
                 6,
                 SourceGraphNodeKind::Oscillator {
-                    options: AudioOscillatorOptions {
-                        frequency: 5.0,
-                        ..Default::default()
-                    },
+                    options: AudioOscillatorOptions::default().with_frequency(5.0),
                 },
             )
             .node(
@@ -198,13 +194,11 @@ pub(super) fn prepare(configuration: Configuration) -> Workload {
             |_| Some(clip(&source, channels, clip_rate)),
         )
         .unwrap();
-    let config = AudioMixerSettings {
-        mix_layout: Some(AudioSpeakerLayout::for_channels(channels).unwrap()),
-        buffer_size: FRAMES as u32,
-        physical_voices: voices,
-        virtual_voices: voices,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(AudioSpeakerLayout::for_channels(channels).unwrap())
+        .with_buffer_size(FRAMES as u32)
+        .with_physical_voices(voices)
+        .with_virtual_voices(voices);
     let (tx, rx) = crossbeam_channel::bounded(128);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);

@@ -34,24 +34,23 @@ pub(crate) fn resolve(
     if options.looping > 1 {
         return Err(value::invalid("granular looping must be 0 or 1"));
     }
-    let resolved = AudioGranularOptions {
-        grains_per_second: options.grains_per_second,
-        grain_seconds: options.grain_seconds,
-        duration_spread: options.duration_spread,
-        position_spread_seconds: options.position_spread_seconds,
-        grain_pitch: options.grain_pitch,
-        pitch_spread_semitones: options.pitch_spread_semitones,
-        pan: options.pan,
-        pan_spread: options.pan_spread,
-        volume: options.volume,
-        volume_spread: options.volume_spread,
-        probability: options.probability,
-        playback_rate: options.playback_rate,
-        seed: options.seed,
-        max_grains: options.max_grains,
-        envelope,
-        looping: options.looping != 0,
-    };
+    let resolved = AudioGranularOptions::default()
+        .with_grains_per_second(options.grains_per_second)
+        .with_grain_seconds(options.grain_seconds)
+        .with_duration_spread(options.duration_spread)
+        .with_position_spread_seconds(options.position_spread_seconds)
+        .with_grain_pitch(options.grain_pitch)
+        .with_pitch_spread_semitones(options.pitch_spread_semitones)
+        .with_pan(options.pan)
+        .with_pan_spread(options.pan_spread)
+        .with_volume(options.volume)
+        .with_volume_spread(options.volume_spread)
+        .with_probability(options.probability)
+        .with_playback_rate(options.playback_rate)
+        .with_seed(options.seed)
+        .with_max_grains(options.max_grains)
+        .with_envelope(envelope)
+        .with_looping(options.looping != 0);
     resolved.validate().map_err(status_from_audio_error)?;
     Ok(resolved)
 }

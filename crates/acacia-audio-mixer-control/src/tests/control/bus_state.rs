@@ -13,13 +13,7 @@ fn controls(
     crossbeam_channel::Receiver<AudioCommand>,
     AudioBusId,
 ) {
-    let config = AudioMixerSettings {
-        buses: vec![AudioBusConfig {
-            name: "Music".into(),
-            ..Default::default()
-        }],
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buses(vec![AudioBusConfig::default().with_name("Music")]);
     let (sender, receiver) = crossbeam_channel::bounded(capacity);
     let fixture = MixerFixture::new(sender, &config);
     let mixer = AudioMixer::new(fixture.parts(), &config).unwrap();

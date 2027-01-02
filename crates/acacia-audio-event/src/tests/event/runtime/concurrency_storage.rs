@@ -51,10 +51,7 @@ fn refused_admission_preserves_victims_history_and_memory_at_each_growth_step() 
         h.audio
             .configure_concurrency(
                 "shared",
-                AudioConcurrencySettings {
-                    retrigger_seconds: 1.0,
-                    ..settings(AudioConcurrencyRule::StopOldest)
-                },
+                settings(AudioConcurrencyRule::StopOldest).with_retrigger_seconds(1.0),
             )
             .unwrap();
         let first = create(&mut h, "first", &["shared"]);
@@ -96,14 +93,9 @@ fn ducking_updates_reuse_admitted_rank_storage_for_all_eight_groups() {
         h.audio
             .configure_concurrency(
                 name,
-                AudioConcurrencySettings {
-                    max_count: 8,
-                    ducking: AudioConcurrencyDucking {
-                        volume_scale: 0.9,
-                        ..Default::default()
-                    },
-                    ..Default::default()
-                },
+                AudioConcurrencySettings::default()
+                    .with_max_count(8)
+                    .with_ducking(AudioConcurrencyDucking::default().with_volume_scale(0.9)),
             )
             .unwrap();
     }

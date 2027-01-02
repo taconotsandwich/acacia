@@ -18,11 +18,11 @@ fn validating_analyzer_recipes_does_not_allocate_processing_or_result_buffers() 
         },
         RecordedAnalyzerDefinition::Pcm {
             format,
-            options: acacia_audio_pcm::AudioPcmOptions { capacity_frames: 16 },
+            options: acacia_audio_pcm::AudioPcmOptions::default().with_capacity_frames(16),
         },
         RecordedAnalyzerDefinition::Recording {
             format,
-            options: acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 16 },
+            options: acacia_audio_pcm::recording::AudioRecordingOptions::default().with_max_frames(16),
             layout,
         },
         #[cfg(feature = "wav")]
@@ -67,52 +67,37 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
             sample_rate: 0,
         },
         RecordedAnalyzerDefinition::Envelope {
-            options: acacia_audio_analysis::AudioEnvelopeOptions {
-                attack_ms: f32::NAN,
-                ..Default::default()
-            },
+            options: acacia_audio_analysis::AudioEnvelopeOptions::default().with_attack_ms(f32::NAN),
             sample_rate: 48_000,
         },
         RecordedAnalyzerDefinition::Pcm {
             format,
-            options: acacia_audio_pcm::AudioPcmOptions { capacity_frames: 0 },
+            options: acacia_audio_pcm::AudioPcmOptions::default().with_capacity_frames(0),
         },
         RecordedAnalyzerDefinition::Recording {
             format,
-            options: acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 16 },
+            options: acacia_audio_pcm::recording::AudioRecordingOptions::default().with_max_frames(16),
             layout: acacia_audio_core::AudioSpeakerLayout::for_channels(1).unwrap(),
         },
         #[cfg(feature = "wav")]
         RecordedAnalyzerDefinition::FileCapture {
             layout: acacia_audio_core::AudioSpeakerLayout::for_channels(2).unwrap(),
             sample_rate: 48_000,
-            options: acacia_audio_mixer::AudioCaptureOptions {
-                buffer_ms: 0,
-                ..Default::default()
-            },
+            options: acacia_audio_mixer::AudioCaptureOptions::default().with_buffer_ms(0),
         },
         #[cfg(feature = "analysis")]
         RecordedAnalyzerDefinition::Spectrum {
-            options: acacia_audio_analysis::AudioSpectrumOptions {
-                window_size: 129,
-                ..Default::default()
-            },
+            options: acacia_audio_analysis::AudioSpectrumOptions::default().with_window_size(129),
             sample_rate: 48_000,
         },
         #[cfg(feature = "analysis")]
         RecordedAnalyzerDefinition::ConstantQ {
-            options: acacia_audio_analysis::AudioConstantQOptions {
-                min_hz: 0.0,
-                ..Default::default()
-            },
+            options: acacia_audio_analysis::AudioConstantQOptions::default().with_min_hz(0.0),
             sample_rate: 48_000,
         },
         #[cfg(feature = "analysis")]
         RecordedAnalyzerDefinition::Onset {
-            options: acacia_audio_analysis::AudioOnsetOptions {
-                hop_size: 0,
-                ..Default::default()
-            },
+            options: acacia_audio_analysis::AudioOnsetOptions::default().with_hop_size(0),
             sample_rate: 48_000,
         },
     ];

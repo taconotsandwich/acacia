@@ -70,7 +70,7 @@ impl Update for GraphBinder {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
         if let Some(animator) = Animator3D::of(cx, node) {
-            animator.set_speed(2.0);
+            animator.set_speed(2.0).unwrap();
         }
         let bound = Animator3D::set_graph_instance(cx, node, self.graph);
         let queued = Animator3D::capture_checkpoint(cx, node).and_then(|checkpoint| checkpoint.is_ready());
@@ -87,7 +87,7 @@ impl Update for ReadOnlySpeedWriter {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
         if let Some(animator) = Animator3D::of(cx, node) {
-            animator.set_speed(2.0);
+            animator.set_speed(2.0).unwrap();
         }
     }
 }

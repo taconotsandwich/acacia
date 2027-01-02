@@ -14,13 +14,14 @@ use acacia_audio_mixer::{
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 /// A full-scale voice sits 12 dB over this window, so it holds 9 dB.
-const WINDOW: AudioHdrConfig = AudioHdrConfig {
-    threshold_db: -12.0,
-    ratio: 4.0,
-    attack_seconds: 0.0,
-    release_seconds: 0.0,
-    release_mode: AudioHdrReleaseMode::Exponential,
-};
+fn window() -> AudioHdrConfig {
+    AudioHdrConfig::default()
+        .with_threshold_db(-12.0)
+        .with_ratio(4.0)
+        .with_attack_seconds(0.0)
+        .with_release_seconds(0.0)
+        .with_release_mode(AudioHdrReleaseMode::Exponential)
+}
 const FULL_SCALE_REDUCTION_DB: f32 = 9.0;
 const MASTER: AudioBusId = AudioBusId::MASTER;
 const MUSIC: AudioBusId = AudioBusId::MUSIC;
@@ -38,10 +39,7 @@ impl Mix {
     }
 
     fn configured(config: AudioMixerSettings) -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 1024,
-            ..config
-        };
+        let config = config.with_buffer_size(1024);
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let mut mixer = MixerEngine::new_from_config(&config);
         let audio = AudioState::new(sender, &config);
@@ -52,15 +50,8 @@ impl Mix {
     fn tone(&mut self, frequency: f64, volume: f32, bus: AudioBusId) -> AudioVoiceId {
         self.audio
             .play_oscillator(
-                AudioOscillatorOptions {
-                    frequency,
-                    ..Default::default()
-                },
-                &AudioPlayOptions {
-                    volume,
-                    bus,
-                    ..Default::default()
-                },
+                AudioOscillatorOptions::default().with_frequency(frequency),
+                &AudioPlayOptions::default().with_volume(volume).with_bus(bus),
             )
             .unwrap()
     }
@@ -119,8 +110,8 @@ fn hdr_loud_voice_lowers_a_quiet_voice_by_the_window() {
         let output = mix.render(1_024, 64);
         (output, mix.reduction(MASTER))
     };
-    let (both, reduction) = render(true, true, Some(WINDOW));
-    let (loud, _) = render(true, false, Some(WINDOW));
+    let (both, reduction) = render(true, true, Some(window()));
+    let (loud, _) = render(true, false, Some(window()));
     let (quiet, _) = render(false, true, None);
     assert_eq!(reduction, FULL_SCALE_REDUCTION_DB);
     assert!(quiet.iter().any(|sample| sample.abs() > 0.01));
@@ -136,7 +127,7 @@ fn hdr_loud_voice_lowers_a_quiet_voice_by_the_window() {
 #[test]
 fn hdr_window_reads_the_loudest_voice_and_not_the_sum() {
     let mut mix = Mix::new();
-    mix.audio.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    mix.audio.set_bus_hdr(MASTER, Some(window())).unwrap();
     for frequency in [200.0, 300.0, 500.0, 700.0] {
         mix.tone(frequency, 1.0, MASTER);
     }
@@ -156,14 +147,14 @@ fn hdr_window_below_threshold_or_absent_leaves_output_bit_identical() {
     };
     let untouched = render(None, false);
     assert_eq!(render(None, true), untouched);
-    assert_eq!(render(Some(WINDOW), true), untouched);
+    assert_eq!(render(Some(window()), true), untouched);
 }
 
 #[test]
 fn hdr_window_leaves_a_sibling_bus_alone() {
     let render = |music: bool, sfx: bool| {
         let mut mix = Mix::new();
-        mix.audio.set_bus_hdr(MUSIC, Some(WINDOW)).unwrap();
+        mix.audio.set_bus_hdr(MUSIC, Some(window())).unwrap();
         if music {
             mix.tone(1_000.0, 1.0, MUSIC);
         }
@@ -182,16 +173,9 @@ fn hdr_window_leaves_a_sibling_bus_alone() {
 #[test]
 fn hdr_nested_window_reads_the_reduction_held_below_it() {
     let mut mix = Mix::new();
-    mix.audio.set_bus_hdr(SFX, Some(WINDOW)).unwrap();
+    mix.audio.set_bus_hdr(SFX, Some(window())).unwrap();
     mix.audio
-        .set_bus_hdr(
-            MASTER,
-            Some(AudioHdrConfig {
-                threshold_db: -18.0,
-                ratio: 2.0,
-                ..WINDOW
-            }),
-        )
+        .set_bus_hdr(MASTER, Some(window().with_threshold_db(-18.0).with_ratio(2.0)))
         .unwrap();
     mix.tone(1_000.0, 1.0, SFX);
     mix.render(256, 64);
@@ -203,7 +187,7 @@ fn hdr_nested_window_reads_the_reduction_held_below_it() {
 #[test]
 fn hdr_muted_bus_does_not_move_the_window_above_it() {
     let mut mix = Mix::new();
-    mix.audio.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    mix.audio.set_bus_hdr(MASTER, Some(window())).unwrap();
     mix.tone(1_000.0, 1.0, MUSIC);
     let music = mix.mixer.graph.layout.index(MUSIC).unwrap();
     mix.mixer.graph.buses[music].muted = true;
@@ -213,11 +197,7 @@ fn hdr_muted_bus_does_not_move_the_window_above_it() {
 
 #[test]
 fn hdr_attack_and_release_follow_their_time_constants_at_any_block_size() {
-    let config = AudioHdrConfig {
-        attack_seconds: 0.01,
-        release_seconds: 0.05,
-        ..WINDOW
-    };
+    let config = window().with_attack_seconds(0.01).with_release_seconds(0.05);
     for block in [16, 64, 256] {
         let mut mix = Mix::new();
         mix.audio.set_bus_hdr(MASTER, Some(config)).unwrap();
@@ -252,11 +232,11 @@ fn hdr_linear_release_falls_at_a_fixed_rate() {
     mix.audio
         .set_bus_hdr(
             MASTER,
-            Some(AudioHdrConfig {
-                release_seconds: 0.1,
-                release_mode: AudioHdrReleaseMode::Linear,
-                ..WINDOW
-            }),
+            Some(
+                window()
+                    .with_release_seconds(0.1)
+                    .with_release_mode(AudioHdrReleaseMode::Linear),
+            ),
         )
         .unwrap();
     let voice = mix.tone(1_000.0, 1.0, MASTER);
@@ -284,10 +264,7 @@ fn hdr_output_returns_to_bit_identical_once_the_window_has_released() {
         mix.render(4_800, 64);
         mix.render(1_024, 64)
     };
-    let released = AudioHdrConfig {
-        release_seconds: 0.001,
-        ..WINDOW
-    };
+    let released = window().with_release_seconds(0.001);
     assert_eq!(render(Some(released)), render(None));
 }
 
@@ -295,13 +272,7 @@ fn hdr_output_returns_to_bit_identical_once_the_window_has_released() {
 fn hdr_clearing_a_window_lets_go_within_one_hop() {
     let mut mix = Mix::new();
     mix.audio
-        .set_bus_hdr(
-            MASTER,
-            Some(AudioHdrConfig {
-                release_seconds: 100.0,
-                ..WINDOW
-            }),
-        )
+        .set_bus_hdr(MASTER, Some(window().with_release_seconds(100.0)))
         .unwrap();
     mix.tone(1_000.0, 1.0, MASTER);
     mix.render(256, 64);
@@ -330,13 +301,7 @@ fn hdr_clearing_a_window_lets_go_within_one_hop() {
 fn hdr_paused_bus_holds_its_window() {
     let mut mix = Mix::new();
     mix.audio
-        .set_bus_hdr(
-            MUSIC,
-            Some(AudioHdrConfig {
-                release_seconds: 0.001,
-                ..WINDOW
-            }),
-        )
+        .set_bus_hdr(MUSIC, Some(window().with_release_seconds(0.001)))
         .unwrap();
     mix.tone(1_000.0, 1.0, MUSIC);
     mix.render(256, 64);
@@ -354,21 +319,15 @@ fn hdr_paused_bus_holds_its_window() {
 fn hdr_window_reaches_every_route_of_the_voice() {
     for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         let render = |window: Option<AudioHdrConfig>| {
-            let mut mix = Mix::configured(AudioMixerSettings {
-                sends: vec![AudioSendConfig {
-                    source: "Music".into(),
-                    target: "SFX".into(),
-                    level: 1.0,
-                    tap,
-                }],
-                ..Default::default()
-            });
+            let mut mix = Mix::configured(
+                AudioMixerSettings::default().with_sends(vec![AudioSendConfig::new("Music", "SFX", 1.0, tap)]),
+            );
             mix.audio.set_bus_hdr(MUSIC, window).unwrap();
             mix.tone(1_000.0, 1.0, MUSIC);
             mix.render(1_024, 64)
         };
         let dry = render(None);
-        let windowed = render(Some(WINDOW));
+        let windowed = render(Some(window()));
         let settled: Vec<_> = dry[64..]
             .iter()
             .map(|sample| sample * gain(FULL_SCALE_REDUCTION_DB))
@@ -380,7 +339,7 @@ fn hdr_window_reaches_every_route_of_the_voice() {
 #[test]
 fn hdr_graph_reset_clears_every_window() {
     let mut mix = Mix::new();
-    mix.audio.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    mix.audio.set_bus_hdr(MASTER, Some(window())).unwrap();
     mix.tone(1_000.0, 1.0, MASTER);
     mix.render(256, 64);
     assert_eq!(mix.reduction(MASTER), FULL_SCALE_REDUCTION_DB);
@@ -394,13 +353,9 @@ fn hdr_graph_reset_clears_every_window() {
 fn hdr_api_refuses_unknown_buses_and_invalid_windows() {
     let mut mix = Mix::new();
     assert!(matches!(
-        mix.audio.set_bus_hdr(AudioBusId::from_raw(999), Some(WINDOW)),
+        mix.audio.set_bus_hdr(AudioBusId::from_raw(999), Some(window())),
         Err(AudioError::InvalidBus(_))
     ));
-    assert!(
-        mix.audio
-            .set_bus_hdr(MASTER, Some(AudioHdrConfig { ratio: 0.5, ..WINDOW }))
-            .is_err()
-    );
+    assert!(mix.audio.set_bus_hdr(MASTER, Some(window().with_ratio(0.5))).is_err());
     assert!(mix.receiver.try_recv().is_err());
 }

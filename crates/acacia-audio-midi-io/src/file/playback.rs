@@ -7,6 +7,7 @@ use acacia_audio_midi::file::cursor::Cursor;
 use acacia_audio_midi::file::invalid;
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct MidiFileDispatch<'a> {
     pub scheduled_sample: u64,
     pub actual_sample: u64,
@@ -15,6 +16,7 @@ pub struct MidiFileDispatch<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MidiFilePlaybackStatus {
     pub position_frame: u64,
     pub iteration: u64,

@@ -33,19 +33,16 @@ struct Harness {
 
 impl Harness {
     fn new(capacity: usize) -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 64,
-            sample_rate: 48_000,
-            mix_layout: Some(AudioSpeakerLayout::mono()),
-            buses: ["dry", "wet", "other"]
-                .into_iter()
-                .map(|name| acacia_audio_mixer::config::AudioBusConfig {
-                    name: name.into(),
-                    ..Default::default()
-                })
-                .collect(),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_sample_rate(48_000)
+            .with_mix_layout(AudioSpeakerLayout::mono())
+            .with_buses(
+                ["dry", "wet", "other"]
+                    .into_iter()
+                    .map(|name| acacia_audio_mixer::config::AudioBusConfig::default().with_name(name))
+                    .collect(),
+            );
         let (tx, queue) = crossbeam_channel::bounded(capacity);
         let mut audio = AudioState::new(tx, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -55,14 +52,7 @@ impl Harness {
         engine.prepare_render(RenderLimits::new(64, 1), 48_000).unwrap();
         let clip = AudioClip::buffered(std::sync::Arc::from([1.0; 64]), 48_000, 1, 64, 64.0 / 48_000.0);
         audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    bus: dry,
-                    looping: true,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &AudioPlayOptions::default().with_bus(dry).with_looping(true))
             .unwrap();
         let mut result = Self {
             audio,
@@ -190,11 +180,7 @@ fn bus_presets_preserve_matching_send_automation_and_retire_replaced_targets() {
                 destination: h.wet,
                 tap: AudioSendTap::PostFader,
             },
-            &[AudioAutomationPoint {
-                dsp_sample: 0,
-                value: 0.5,
-                shape: CurveShape::Linear,
-            }],
+            &[AudioAutomationPoint::new(0, 0.5, CurveShape::Linear)],
         )
         .unwrap();
     h.drain();
@@ -328,14 +314,14 @@ fn bus_preset_uses_snapshot_values_at_installation_and_restores_its_own_base() {
     preset.effects[0] = AudioEffectConfig::Gain { gain_db: 0.0 }.into();
     h.mixer.apply_preset(h.dry, &preset).unwrap();
     h.mixer
-        .register_snapshot(&AudioSnapshot {
-            name: "quiet".into(),
-            priority: 1,
-            bus_volumes: Vec::new(),
-            effect_params: vec![("dry".into(), 0, 0, -12.0)],
-            fade_in_seconds: 0.0,
-            fade_out_seconds: 0.0,
-        })
+        .register_snapshot(
+            &AudioSnapshot::new("quiet")
+                .with_priority(1)
+                .with_bus_volumes(Vec::new())
+                .with_effect_params(vec![("dry".into(), 0, 0, -12.0)])
+                .with_fade_in_seconds(0.0)
+                .with_fade_out_seconds(0.0),
+        )
         .unwrap();
     h.mixer.activate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();

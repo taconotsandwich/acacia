@@ -21,12 +21,12 @@ public sealed class AudioBankTests
                 RejectedAllocations = 2,
             }
         );
-        Assert.Equal(192UL, memory.ResidentBytes);
-        Assert.Equal(1024UL, memory.LimitBytes);
-        Assert.Equal(256UL, memory.PeakBytes);
+        Assert.Equal(192, memory.ResidentBytes);
+        Assert.Equal(1024, memory.LimitBytes);
+        Assert.Equal(256, memory.PeakBytes);
         Assert.Equal(2UL, memory.RejectedAllocations);
         using var handle = RuntimeAudioClip.Buffered([0.25f, -0.25f], 48_000, 1);
-        Assert.Equal(8UL, handle.Asset.SampleBytes);
+        Assert.Equal(8, handle.Asset.SampleBytes);
         Assert.Equal(2UL, handle.Asset.Frames);
         var clip = handle.Asset;
         handle.Dispose();
@@ -90,6 +90,7 @@ public sealed class AudioBankTests
         Assert.Throws<InvalidOperationException>(() => AudioMemory.FromRuntime());
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Create("music"));
         Assert.Throws<InvalidOperationException>(() => AudioBanks.List());
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioBanks.Trim(-1));
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Trim(0));
         using var clip = RuntimeAudioClip.Buffered([0.25f], 48_000, 1);
         Assert.Throws<ArgumentNullException>(() => new AudioClipAnalysis(null!));
@@ -130,7 +131,7 @@ public sealed class AudioBankTests
         using var separate = AudioMemory.Create();
         Assert.Throws<ArgumentOutOfRangeException>(() => memory.Usage((AudioMemoryCategory)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => memory.SetLimit(1, (AudioMemoryCategory)255));
-        Assert.Equal(0UL, memory.Samples.ResidentBytes);
+        Assert.Equal(0, memory.Samples.ResidentBytes);
         await Task.Run(
             () =>
             {
@@ -139,9 +140,9 @@ public sealed class AudioBankTests
             },
             TestContext.Current.CancellationToken
         );
-        Assert.Equal(1024UL, memory.Usage().LimitBytes);
-        Assert.Equal(512UL, memory.Usage(AudioMemoryCategory.Analysis).LimitBytes);
-        Assert.Equal(ulong.MaxValue, separate.Usage().LimitBytes);
+        Assert.Equal(1024, memory.Usage().LimitBytes);
+        Assert.Equal(512, memory.Usage(AudioMemoryCategory.Analysis).LimitBytes);
+        Assert.Equal(long.MaxValue, separate.Usage().LimitBytes);
         memory.Dispose();
         Assert.Throws<ObjectDisposedException>(() => memory.Usage());
         Assert.Throws<ObjectDisposedException>(() => memory.Samples);

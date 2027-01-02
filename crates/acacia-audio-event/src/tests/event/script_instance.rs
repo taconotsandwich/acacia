@@ -281,14 +281,12 @@ impl ScriptEventRig {
         acacia_loader::engine::handle_set_loading(&handle);
         acacia_loader::engine::handle_set_loaded(
             &handle,
-            AudioSnapshot {
-                name: name.to_owned(),
-                priority: 1,
-                bus_volumes: Vec::new(),
-                effect_params: Vec::new(),
-                fade_in_seconds: 0.0,
-                fade_out_seconds: 0.0,
-            },
+            AudioSnapshot::new(name.to_owned())
+                .with_priority(1)
+                .with_bus_volumes(Vec::new())
+                .with_effect_params(Vec::new())
+                .with_fade_in_seconds(0.0)
+                .with_fade_out_seconds(0.0),
         );
         self.snapshots_by_path.insert(key.to_owned(), handle);
     }
@@ -823,11 +821,10 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         target: AudioModulationTarget::Volume,
         combination: AudioModulationCombination::Multiply,
     }];
-    prog_def.time_stretch = AudioTimeStretchOptions {
-        tempo: 1.0,
-        transpose_semitones: 0.0,
-        quality: AudioTimeStretchQuality::Balanced,
-    };
+    prog_def.time_stretch = AudioTimeStretchOptions::default()
+        .with_tempo(1.0)
+        .with_transpose_semitones(0.0)
+        .with_quality(AudioTimeStretchQuality::Balanced);
     let prog_ref = rig.register_event("events/dialogue", prog_def);
 
     let snap_def = base_event(
@@ -898,10 +895,9 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         assert!(modulation.release(ctx).is_err());
 
         // Listeners.
-        let sel = AudioListenerSelection {
-            mask: 0b11,
-            blend: AudioListenerBlend::Weighted,
-        };
+        let sel = AudioListenerSelection::default()
+            .with_mask(0b11)
+            .with_blend(AudioListenerBlend::Weighted);
         assert_eq!(inst.listeners(ctx).unwrap(), None);
         inst.set_listeners(ctx, Some(sel)).unwrap();
         assert_eq!(inst.listeners(ctx).unwrap(), Some(sel));
@@ -910,11 +906,10 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         // Time stretch.
         inst.set_time_stretch(
             ctx,
-            AudioTimeStretchOptions {
-                tempo: 1.5,
-                transpose_semitones: 2.0,
-                quality: AudioTimeStretchQuality::HighQuality,
-            },
+            AudioTimeStretchOptions::default()
+                .with_tempo(1.5)
+                .with_transpose_semitones(2.0)
+                .with_quality(AudioTimeStretchQuality::HighQuality),
         )
         .unwrap();
         assert_eq!(inst.tempo(ctx).unwrap(), 1.5);

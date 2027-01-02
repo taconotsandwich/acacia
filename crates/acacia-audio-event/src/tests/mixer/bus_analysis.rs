@@ -38,10 +38,7 @@ struct Game {
 
 impl Game {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 1024,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_buffer_size(1024);
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -151,10 +148,7 @@ impl Game {
             frames as u64,
             frames as f64 / RATE as f64,
         );
-        let options = AudioPlayOptions {
-            looping: true,
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default().with_looping(true);
         AudioState::of_mut(&mut self.world.resource_mut::<Audio>())
             .play(&clip, &options)
             .unwrap()
@@ -272,10 +266,7 @@ mod spectrum {
         let mut game = Game::new();
         start(
             &mut game,
-            AudioSpectrumOptions {
-                window: AudioSpectrumWindow::Rectangular,
-                ..Default::default()
-            },
+            AudioSpectrumOptions::default().with_window(AudioSpectrumWindow::Rectangular),
         );
         let waiting = game.reading(MASTER);
         assert!(waiting.spectrum_running);
@@ -300,12 +291,10 @@ mod spectrum {
         let mut game = Game::new();
         start(
             &mut game,
-            AudioSpectrumOptions {
-                window: AudioSpectrumWindow::Rectangular,
-                min_hz: 1000.0,
-                max_hz: Some(2000.0),
-                ..Default::default()
-            },
+            AudioSpectrumOptions::default()
+                .with_window(AudioSpectrumWindow::Rectangular)
+                .with_min_hz(1000.0)
+                .with_max_hz(2000.0),
         );
         game.tone(TONE_HZ, 0.5);
         game.render(8192);
@@ -321,11 +310,9 @@ mod spectrum {
         let mut game = Game::new();
         start(
             &mut game,
-            AudioSpectrumOptions {
-                window_size: 16_384,
-                window: AudioSpectrumWindow::Rectangular,
-                ..Default::default()
-            },
+            AudioSpectrumOptions::default()
+                .with_window_size(16_384)
+                .with_window(AudioSpectrumWindow::Rectangular),
         );
         game.tone(TONE_HZ, 0.5);
         game.render(32_768);
@@ -343,13 +330,11 @@ mod spectrum {
 
     #[test]
     fn a_broken_reading_cannot_break_the_snapshot() {
-        let snapshot = AudioSpectrumSnapshot {
-            magnitudes: vec![0.25, f32::NAN, f32::INFINITY],
-            rms: f32::NAN,
-            window_size: 4,
-            sample_rate: 48_000,
-            ..Default::default()
-        };
+        let snapshot = AudioSpectrumSnapshot::default()
+            .with_magnitudes(vec![0.25, f32::NAN, f32::INFINITY])
+            .with_rms(f32::NAN)
+            .with_window_size(4)
+            .with_sample_rate(48_000);
         let reading = SpectrumInspection::from(&snapshot);
         assert_eq!(reading.bands, [0.25, 0.0, 0.0]);
         assert_eq!(reading.rms, 0.0);

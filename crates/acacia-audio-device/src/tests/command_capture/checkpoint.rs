@@ -25,15 +25,11 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn voice(run: &mut Run, volume: f32, at: Option<AudioScheduledTime>) -> AudioVoiceId {
     run.audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                volume,
-                looping: true,
-                start_at: at,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &{
+            let mut options = AudioPlayOptions::default().with_volume(volume).with_looping(true);
+            options.start_at = at;
+            options
+        })
         .unwrap()
 }
 
@@ -124,12 +120,12 @@ fn command_capture_checkpoint_preserves_idle_rendering_and_no_render_captures() 
 
 #[test]
 fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_table() {
-    let mut run = Run::configured(AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 2,
-        virtual_voices: 4,
-        ..Default::default()
-    });
+    let mut run = Run::configured(
+        AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_physical_voices(2)
+            .with_virtual_voices(4),
+    );
     let first = voice(&mut run, 0.1, None);
     let second = voice(&mut run, 0.2, None);
     voice(&mut run, 0.3, None);
@@ -163,28 +159,26 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
     }
     for kind in kinds {
         for named in [false, true] {
-            let mut config = AudioMixerSettings {
-                buffer_size: 64,
-                physical_voices: 4,
-                virtual_voices: 4,
-                spatializer: kind.into(),
-                ..Default::default()
-            };
+            let mut config = AudioMixerSettings::default()
+                .with_buffer_size(64)
+                .with_physical_voices(4)
+                .with_virtual_voices(4)
+                .with_spatializer(kind.into());
             config.master.effects.push(AudioEffectConfig::Delay {
                 time_ms: 0.7,
                 feedback: 0.37,
                 mix: 0.4,
             });
-            config.buses.push(AudioBusConfig {
-                name: "Room".into(),
-                id: Some(9),
-                effects: vec![AudioEffectConfig::Delay {
-                    time_ms: 0.3,
-                    feedback: 0.2,
-                    mix: 1.0,
-                }],
-                ..Default::default()
-            });
+            config.buses.push(
+                AudioBusConfig::default()
+                    .with_name("Room")
+                    .with_id(9)
+                    .with_effects(vec![AudioEffectConfig::Delay {
+                        time_ms: 0.3,
+                        feedback: 0.2,
+                        mix: 1.0,
+                    }]),
+            );
             let mut run = Run::configured(config);
             let mut buses = [None; MAX_REVERB_BUSES];
             buses[0] = Some(AudioBusId::from_raw(9));
@@ -205,7 +199,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                     },
                     send: Some(RecordedAudioSendPayload {
                         bus: AudioBusId::from_raw(9),
-                        layers: ZoneLayerMask::ALL,
+                        layers: ZoneLayerMask::ALL.0,
                         listener_mask: 0xFF,
                         weight: 1.0,
                         blend_distance: 0.0,
@@ -220,32 +214,28 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
             run.audio
                 .set_listener_zone_filter(
                     2,
-                    ListenerZoneFilter {
-                        dimension: AudioGeometryDimension::ThreeD,
-                        layers: 0x0F,
-                    },
+                    ListenerZoneFilter::default()
+                        .with_dimension(AudioGeometryDimension::ThreeD)
+                        .with_layers(ZoneLayerMask(0x0F)),
                 )
                 .unwrap();
             run.audio
                 .set_listener(
                     2,
-                    Some(AudioListener {
-                        position: Vector3::new(-0.2, 0.3, 0.1),
-                        weight: 0.71,
-                        ..Default::default()
-                    }),
+                    Some(
+                        AudioListener::default()
+                            .with_position(Vector3::new(-0.2, 0.3, 0.1))
+                            .with_weight(0.71),
+                    ),
                 )
                 .unwrap();
             let id = run
                 .audio
-                .play(
-                    &clip(),
-                    &AudioPlayOptions {
-                        looping: true,
-                        spatializer: named.then(|| kind.into()),
-                        ..Default::default()
-                    },
-                )
+                .play(&clip(), &{
+                    let mut options = AudioPlayOptions::default().with_looping(true);
+                    options.spatializer = named.then(|| kind.into());
+                    options
+                })
                 .unwrap();
             run.audio
                 .try_send(AudioCommand::SetVoicePosition {
@@ -257,20 +247,16 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
             run.audio
                 .set_voice_listeners(
                     id,
-                    AudioListenerSelection {
-                        mask: 255,
-                        blend: AudioListenerBlend::Weighted,
-                    },
+                    AudioListenerSelection::default()
+                        .with_mask(255)
+                        .with_blend(AudioListenerBlend::Weighted),
                 )
                 .unwrap();
             run.audio
                 .try_send(AudioCommand::SetVoiceListenerOcclusion {
                     voice_id: id,
                     listener: 2,
-                    occlusion: Some(AudioOcclusion {
-                        occlusion: 0.73,
-                        obstruction: 0.29,
-                    }),
+                    occlusion: Some(AudioOcclusion::default().with_occlusion(0.73).with_obstruction(0.29)),
                 })
                 .unwrap();
             run.render(179);

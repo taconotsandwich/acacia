@@ -19,6 +19,7 @@ const MAX_WINDOW: usize = 65_536;
 const MAX_COEFFICIENTS: usize = 1_048_576;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioConstantQOptions {
     pub min_hz: f32,
     pub bands: usize,
@@ -26,6 +27,38 @@ pub struct AudioConstantQOptions {
     /// Frames between publications. The first hop uses zero-padded history.
     pub hop_size: usize,
     pub window: AudioSpectrumWindow,
+}
+
+impl AudioConstantQOptions {
+    /// Replaces [`Self::min_hz`].
+    pub fn with_min_hz(mut self, min_hz: f32) -> Self {
+        self.min_hz = min_hz;
+        self
+    }
+
+    /// Replaces [`Self::bands`].
+    pub fn with_bands(mut self, bands: usize) -> Self {
+        self.bands = bands;
+        self
+    }
+
+    /// Replaces [`Self::bands_per_octave`].
+    pub fn with_bands_per_octave(mut self, bands_per_octave: usize) -> Self {
+        self.bands_per_octave = bands_per_octave;
+        self
+    }
+
+    /// Replaces [`Self::hop_size`].
+    pub fn with_hop_size(mut self, hop_size: usize) -> Self {
+        self.hop_size = hop_size;
+        self
+    }
+
+    /// Replaces [`Self::window`].
+    pub fn with_window(mut self, window: AudioSpectrumWindow) -> Self {
+        self.window = window;
+        self
+    }
 }
 
 impl Default for AudioConstantQOptions {
@@ -41,6 +74,7 @@ impl Default for AudioConstantQOptions {
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
 pub struct AudioConstantQSnapshot {
     /// Sine amplitudes, normalized by each band's window gain.
     pub magnitudes: Vec<f32>,

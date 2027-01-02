@@ -35,22 +35,19 @@ pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
     let mut expected: Option<Vec<f32>> = None;
     for clip in clips {
         let mut app = App::new();
-        app.add_resource(AudioMixerSettings {
-            sample_rate: 48_000,
-            buffer_size: 256,
-            stream_ring_ms: 1,
-            stream_decode_frames: 128,
-            ..Default::default()
-        });
+        app.add_resource(
+            AudioMixerSettings::default()
+                .with_sample_rate(48_000)
+                .with_buffer_size(256)
+                .with_stream_ring_ms(1)
+                .with_stream_decode_frames(128),
+        );
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
         AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    playback_rate: 1.3,
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default().with_playback_rate(1.3),
             )
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
         let state_audio = app.world.resource::<Audio>();

@@ -23,10 +23,7 @@ fn mixer_layout_round_trips_and_rejects_invalid_speaker_definitions() {
         ])
         .unwrap(),
     ] {
-        let config = AudioMixerSettings {
-            mix_layout: Some(layout.clone()),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_mix_layout(layout.clone());
         let table = config.to_value_table().unwrap();
         assert_eq!(
             AudioMixerSettings::from_value_table(&table).unwrap().mix_layout,
@@ -86,26 +83,20 @@ fn default_command_queue_capacity_is_4096() {
 
 #[test]
 fn serde_round_trip() {
-    let config = AudioMixerSettings {
-        sample_rate: 44100,
-        buffer_size: 256,
-        physical_voices: 32,
-        virtual_voices: 256,
-        command_queue_capacity: 128,
-        stream_ring_ms: 750,
-        stream_decode_frames: 2048,
-        stream_read_chunk_bytes: 512,
-        stream_refill_percent: 73,
-        stream_prebuffer_percent: 51,
-        max_stream_voices: 8,
-        speed_of_sound: 340.0,
-        buses: vec![AudioBusConfig {
-            name: "Master".into(),
-            volume_db: -3.0,
-            ..AudioBusConfig::default()
-        }],
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_sample_rate(44100)
+        .with_buffer_size(256)
+        .with_physical_voices(32)
+        .with_virtual_voices(256)
+        .with_command_queue_capacity(128)
+        .with_stream_ring_ms(750)
+        .with_stream_decode_frames(2048)
+        .with_stream_read_chunk_bytes(512)
+        .with_stream_refill_percent(73)
+        .with_stream_prebuffer_percent(51)
+        .with_max_stream_voices(8)
+        .with_speed_of_sound(340.0)
+        .with_buses(vec![AudioBusConfig::default().with_name("Master").with_volume_db(-3.0)]);
     let json = serde_json::to_string(&config).unwrap();
     let deserialized: AudioMixerSettings = serde_json::from_str(&json).unwrap();
     assert_eq!(config, deserialized);
@@ -175,11 +166,7 @@ volume_db = -2.5
 
     assert_eq!(
         config.buses,
-        vec![AudioBusConfig {
-            name: "Ambience".to_string(),
-            volume_db: -2.5,
-            ..AudioBusConfig::default()
-        }]
+        vec![AudioBusConfig::default().with_name("Ambience").with_volume_db(-2.5)]
     );
 
     let serialized = config.to_value_table().unwrap();
@@ -195,36 +182,23 @@ fn settings_round_trip_routing_effects_and_sidechains() {
     config.buses[0]
         .effects
         .push(acacia_audio_effects::effects::AudioEffectConfig::Gain { gain_db: -3.0 });
-    config.buses[0].sidechain = Some(AudioSidechainConfig {
-        key_bus: "Voice".into(),
-        ..Default::default()
-    });
-    config.vcas.push(AudioVcaConfig {
-        name: "Game".into(),
-        volume_db: -6.0,
-    });
-    config.sends.push(AudioSendConfig {
-        source: "SFX".into(),
-        target: "Music".into(),
-        level: 0.2,
-        tap: AudioSendTap::PreFader,
-    });
+    config.buses[0].sidechain = Some(AudioSidechainConfig::default().with_key_bus("Voice"));
+    config
+        .vcas
+        .push(AudioVcaConfig::default().with_name("Game").with_volume_db(-6.0));
+    config
+        .sends
+        .push(AudioSendConfig::new("SFX", "Music", 0.2, AudioSendTap::PreFader));
     config.master.volume_db = -1.0;
     let table = config.to_value_table().unwrap();
     assert_eq!(AudioMixerSettings::from_value_table(&table).unwrap(), config);
-    config.buses[2].sidechain = Some(AudioSidechainConfig {
-        key_bus: "Music".into(),
-        ..Default::default()
-    });
+    config.buses[2].sidechain = Some(AudioSidechainConfig::default().with_key_bus("Music"));
     assert!(config.to_value_table().is_err());
 }
 
 #[test]
 fn programmatic_invalid_config_is_rejected_before_world_mutation() {
-    let invalid = AudioMixerSettings {
-        sample_rate: 0,
-        ..AudioMixerSettings::default()
-    };
+    let invalid = AudioMixerSettings::default().with_sample_rate(0);
     let original = AudioMixerSettings::default();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(original.clone());
@@ -267,10 +241,7 @@ fn output_device_defaults_to_the_host_default() {
 
 #[test]
 fn output_device_round_trips_through_serde_and_settings() {
-    let config = AudioMixerSettings {
-        output_device: Some("host:dev".into()),
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default().with_output_device("host:dev");
     let json = serde_json::to_string(&config).unwrap();
     let deserialized: AudioMixerSettings = serde_json::from_str(&json).unwrap();
     assert_eq!(deserialized.output_device.as_deref(), Some("host:dev"));
@@ -299,10 +270,7 @@ fn an_empty_output_device_in_settings_means_the_host_default() {
 
 #[test]
 fn validation_rejects_a_blank_output_device() {
-    let config = AudioMixerSettings {
-        output_device: Some(String::new()),
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default().with_output_device(String::new());
     assert!(matches!(
         config.validate(),
         Err(SettingsError::InvalidValue { field, .. }) if field == "output_device"

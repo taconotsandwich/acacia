@@ -41,15 +41,13 @@ fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback()
             .audio
             .play(
                 &*clip,
-                &AudioPlayOptions {
-                    priority: acacia_audio_core::AudioPriority::new(200),
-                    concurrency: AudioConcurrencyOptions {
-                        groups: vec!["shared".into()],
-                        protected,
-                        ..Default::default()
-                    },
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_priority(acacia_audio_core::AudioPriority::new(200))
+                    .with_concurrency(
+                        AudioConcurrencyOptions::default()
+                            .with_groups(vec!["shared".into()])
+                            .with_protected(protected),
+                    ),
             )
             .unwrap();
         h.engine.advance_clock(123);
@@ -61,17 +59,19 @@ fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback()
         let notices: Vec<_> = h.audio.drain_concurrency_notices().collect();
         assert_eq!(
             notices,
-            [AudioConcurrencyDecision {
-                kind: AudioConcurrencyDecisionKind::Rejected,
-                playback: AudioConcurrencyPlayback::Event(event),
-                replacement: None,
-                owner: acacia_audio_core::engine::owner_from_code(u64::MAX),
-                scope: AudioConcurrencyScope::Group,
-                name: "shared".into(),
-                reason,
-                rule: Some(rule),
-                dsp_sample: 123,
-                sample_rate: 48_000,
+            [{
+                let mut value = AudioConcurrencyDecision::new(
+                    AudioConcurrencyDecisionKind::Rejected,
+                    AudioConcurrencyPlayback::Event(event),
+                    AudioConcurrencyScope::Group,
+                    "shared",
+                    reason,
+                    123,
+                    48_000,
+                )
+                .with_rule(rule);
+                value.owner = acacia_audio_core::engine::owner_from_code(u64::MAX);
+                value
             }]
         );
         assert_eq!(h.audio.concurrency_diagnostics().rejected, 1);
@@ -97,14 +97,11 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
         .unwrap();
     start(&mut h, first);
     let clip = h.clips["tone"].get().unwrap();
-    let options = AudioPlayOptions {
-        concurrency: AudioConcurrencyOptions {
-            groups: vec!["shared".into()],
-            owner: acacia_audio_core::engine::owner_from_code(99),
-            ..Default::default()
-        },
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default().with_concurrency({
+        let mut options = AudioConcurrencyOptions::default().with_groups(vec!["shared".into()]);
+        options.owner = acacia_audio_core::engine::owner_from_code(99);
+        options
+    });
     h.audio.set_master_volume(1.0).unwrap();
     assert!(matches!(
         h.audio.play(&*clip, &options),

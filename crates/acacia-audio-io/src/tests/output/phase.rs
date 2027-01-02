@@ -136,16 +136,15 @@ fn retired_busy_and_malformed_planar_callbacks_do_not_advance_the_clock() {
 
 #[test]
 fn phase_selection_reports_system_routing_and_preserves_the_mixer_format() {
-    let config = AudioMixerSettings {
-        output_backend: Some(acacia_audio_mixer::backend::AudioBackend::Phase),
-        output_device: Some("phase:not-a-hal-device".into()),
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::surround_5_1()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_output_backend(acacia_audio_mixer::backend::AudioBackend::Phase)
+        .with_output_device("phase:not-a-hal-device")
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::surround_5_1());
     assert!(DeviceSpec::select(&config, None).is_err());
-    let config = AudioMixerSettings {
-        output_device: None,
-        ..config
+    let config = {
+        let mut settings = config;
+        settings.output_device = None;
+        settings
     };
     if !crate::output::phase::available() {
         assert!(DeviceSpec::select(&config, None).is_err());
@@ -176,12 +175,10 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         .default_output_config()
         .unwrap()
         .sample_rate();
-    let config = AudioMixerSettings {
-        output_backend: Some(acacia_audio_mixer::backend::AudioBackend::Phase),
-        sample_rate,
-        buffer_size: 256,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_output_backend(acacia_audio_mixer::backend::AudioBackend::Phase)
+        .with_sample_rate(sample_rate)
+        .with_buffer_size(256);
     let diagnostics = AudioDiagnostics::default();
     let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
@@ -228,10 +225,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         assert_eq!(resources.clock.current_samples(), before + 512);
         let played = monitor.played_seconds();
         let selected = stream
-            .switch_device(&AudioMixerSettings {
-                output_backend: Some(backend),
-                ..config.clone()
-            })
+            .switch_device(&config.clone().with_output_backend(backend))
             .unwrap();
         assert_eq!(selected.backend, backend);
         wait(&mut || resources.clock.current_samples() >= before + 1024);

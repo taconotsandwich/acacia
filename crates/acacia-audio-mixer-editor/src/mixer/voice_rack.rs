@@ -167,7 +167,7 @@ fn dsp_value_toml(value: &AudioEffectParameterValue<'_>) -> Result<toml::Value, 
         AudioEffectParameterValue::Boolean(on) => {
             row.insert("Boolean".to_string(), toml::Value::Boolean(*on));
         }
-        AudioEffectParameterValue::Data(_) => return Err(MixerDocumentError::DataNotNumeric),
+        _ => return Err(MixerDocumentError::DataNotNumeric),
     }
     Ok(toml::Value::Table(row))
 }

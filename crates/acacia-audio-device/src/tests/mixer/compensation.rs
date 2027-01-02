@@ -36,18 +36,13 @@ use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
 #[test]
 fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
-    let installed = AudioMixerSettings {
-        sample_rate: 1_000,
-        buffer_size: 16,
-        physical_voices: 4,
-        virtual_voices: 8,
-        mix_layout: Some(AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
-    let requested = AudioMixerSettings {
-        physical_voices: 2,
-        ..installed.clone()
-    };
+    let installed = AudioMixerSettings::default()
+        .with_sample_rate(1_000)
+        .with_buffer_size(16)
+        .with_physical_voices(4)
+        .with_virtual_voices(8)
+        .with_mix_layout(AudioSpeakerLayout::mono());
+    let requested = installed.clone().with_physical_voices(2);
     let mut engine = MixerEngine::new_from_config(&installed);
     let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
     control.set_render_resources(engine.render_resources().unwrap());
@@ -102,26 +97,18 @@ impl Harness {
     }
 
     fn with_layout(layout: AudioSpeakerLayout) -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(layout.clone()),
-            sample_rate: 1_000,
-            buffer_size: 4,
-            physical_voices: 4,
-            buses: vec![
-                AudioBusConfig {
-                    name: "Dry".into(),
-                    id: Some(11),
-                    ..Default::default()
-                },
-                AudioBusConfig {
-                    name: "Wet".into(),
-                    id: Some(29),
-                    effects: vec![limiter(3.0)],
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(layout.clone())
+            .with_sample_rate(1_000)
+            .with_buffer_size(4)
+            .with_physical_voices(4)
+            .with_buses(vec![
+                AudioBusConfig::default().with_name("Dry").with_id(11),
+                AudioBusConfig::default()
+                    .with_name("Wet")
+                    .with_id(29)
+                    .with_effects(vec![limiter(3.0)]),
+            ]);
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -150,11 +137,9 @@ impl Harness {
         self.audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    bus: AudioBusId::from_raw(bus),
-                    looping,
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_bus(AudioBusId::from_raw(bus))
+                    .with_looping(looping),
             )
             .unwrap()
     }
@@ -199,7 +184,7 @@ fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
             },
             send: Some(RecordedAudioSendPayload {
                 bus: AudioBusId::from_raw(29),
-                layers: ZoneLayerMask::ALL,
+                layers: ZoneLayerMask::ALL.0,
                 listener_mask: 0xFF,
                 weight: 1.0,
                 blend_distance: 0.0,
@@ -271,13 +256,7 @@ fn compensation_keeps_short_voice_alive_until_its_delay_drains() {
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.render::<3>(), [0.25, 0.0, 0.0]);
-    assert_eq!(
-        monitor.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Finished,
-            dsp_sample: 9
-        }
-    );
+    assert_eq!(monitor.read(), AudioVoiceStatus::new(AudioRenderState::Finished, 9));
 }
 
 #[test]
@@ -292,11 +271,9 @@ fn compensation_tracks_physical_slots_when_retained_voice_indices_exceed_the_bud
             h.audio
                 .play(
                     &clip,
-                    &AudioPlayOptions {
-                        priority: acacia_audio_core::AudioPriority::new(255),
-                        looping: true,
-                        ..Default::default()
-                    },
+                    &AudioPlayOptions::default()
+                        .with_priority(acacia_audio_core::AudioPriority::new(255))
+                        .with_looping(true),
                 )
                 .unwrap(),
         );
@@ -493,11 +470,9 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
             h.audio
                 .play(
                     &clip,
-                    &AudioPlayOptions {
-                        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(spatializer)),
-                        placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
-                        ..Default::default()
-                    },
+                    &AudioPlayOptions::default()
+                        .with_spatializer(acacia_audio_spatial::AudioSpatializer::new(spatializer))
+                        .with_placement(AudioPlacement::At3D(Vector3::UNIT_Z)),
                 )
                 .unwrap();
         }
@@ -554,12 +529,10 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
             .audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    bus: AudioBusId::from_raw(11),
-                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(name)),
-                    placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_bus(AudioBusId::from_raw(11))
+                    .with_spatializer(acacia_audio_spatial::AudioSpatializer::new(name))
+                    .with_placement(AudioPlacement::At3D(Vector3::UNIT_Z)),
             )
             .unwrap();
         if name == "native delay" {

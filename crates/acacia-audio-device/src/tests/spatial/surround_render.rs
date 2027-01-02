@@ -26,26 +26,22 @@ struct Harness {
 
 impl Harness {
     fn new(layout: &AudioSpeakerLayout, kind: BuiltInSpatializer, named: bool, samples: Vec<f32>) -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(layout.clone()),
-            buffer_size: 16,
-            physical_voices: 1,
-            virtual_voices: 1,
-            spatializer: kind.into(),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(layout.clone())
+            .with_buffer_size(16)
+            .with_physical_voices(1)
+            .with_virtual_voices(1)
+            .with_spatializer(kind.into());
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(sender.clone(), &config);
         let frames = samples.len();
         let clip = AudioClip::buffered(samples.into(), 48_000, 1, frames as u64, frames as f64 / 48_000.0);
         let voice = audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    spatializer: named.then_some(acacia_audio_spatial::AudioSpatializer::PANNING),
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &{
+                let mut options = AudioPlayOptions::default();
+                options.spatializer = named.then_some(acacia_audio_spatial::AudioSpatializer::PANNING);
+                options
+            })
             .unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
@@ -214,21 +210,20 @@ fn weighted_listeners_match_independent_surround_renders() {
             h.sender
                 .send(AudioCommand::SetListener {
                     index,
-                    listener: Some(AudioListener {
-                        position: position.to_script(),
-                        weight,
-                        ..Default::default()
-                    }),
+                    listener: Some(
+                        AudioListener::default()
+                            .with_position(position.to_script())
+                            .with_weight(weight),
+                    ),
                 })
                 .unwrap();
         }
         h.sender
             .send(AudioCommand::SetVoiceListeners {
                 voice_id: h.voice,
-                selection: AudioListenerSelection {
-                    mask,
-                    blend: AudioListenerBlend::Weighted,
-                },
+                selection: AudioListenerSelection::default()
+                    .with_mask(mask)
+                    .with_blend(AudioListenerBlend::Weighted),
             })
             .unwrap();
         h.point(Vec3::Z);

@@ -280,10 +280,7 @@ mod streamed {
 
     #[test]
     fn a_second_seek_before_the_swap_runs_out_of_stream_slots() {
-        let config = AudioMixerSettings {
-            max_stream_voices: 1,
-            ..AudioMixerSettings::default()
-        };
+        let config = AudioMixerSettings::default().with_max_stream_voices(1);
         let (mut audio, receiver, voice, _play) = streaming_voice(config);
 
         audio.seek(voice, 0.25).unwrap();

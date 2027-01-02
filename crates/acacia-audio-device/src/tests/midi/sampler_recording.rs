@@ -43,10 +43,7 @@ fn sampler_recording_preserves_fractional_playheads_and_future_audio_exactly() {
             bank.clone(),
             None,
             48000,
-            MidiSamplerOptions {
-                max_voices: 2,
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(2),
         )
         .unwrap();
         sampler.message(&[0x90, key, 93]);

@@ -1,13 +1,12 @@
 use super::*;
 
 fn options(ring_ms: u32) -> acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-    acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-        ring_ms,
-        decode_frames: 128,
-        read_chunk_bytes: acacia_audio_codec::stream::buffers::default_read_chunk_bytes(),
-        refill_percent: 100,
-        prebuffer_percent: 100,
-    }
+    acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+        .with_ring_ms(ring_ms)
+        .with_decode_frames(128)
+        .with_read_chunk_bytes(acacia_audio_codec::stream::buffers::default_read_chunk_bytes())
+        .with_refill_percent(100)
+        .with_prebuffer_percent(100)
 }
 
 fn read_exact(source: &mut crate::voice::stream::StreamingVoiceSource, start: usize, count: usize) {
@@ -128,13 +127,7 @@ fn invalid_live_policy_leaves_all_decoders_and_their_pcm_unchanged() {
     let second = super::configured_stream(&mut set, &count, 256, 1000);
     set.pump_round(false);
     let before = diagnostics.stream_buffers();
-    assert!(
-        set.configure_buffers(acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-            prebuffer_percent: 101,
-            ..options(5)
-        })
-        .is_err()
-    );
+    assert!(set.configure_buffers(options(5).with_prebuffer_percent(101)).is_err());
     assert_eq!(diagnostics.stream_buffers(), before);
     assert_eq!(first.monitor().buffered_frames(), 128);
     assert_eq!(second.monitor().buffered_frames(), 256);
@@ -179,12 +172,8 @@ fn live_file_read_policy_reaches_active_decoders_without_changing_pcm() {
     let mut stream = consumer.claim();
     let mut position = 0;
     for cap in [256, 1024, 512] {
-        set.configure_buffers(acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-            read_chunk_bytes: cap,
-            prebuffer_percent: 0,
-            ..options(100)
-        })
-        .unwrap();
+        set.configure_buffers(options(100).with_read_chunk_bytes(cap).with_prebuffer_percent(0))
+            .unwrap();
         let mut peak = 0;
         for _ in 0..100 {
             let scope = acacia_audio_codec::stream::io::IOMeasure::start();

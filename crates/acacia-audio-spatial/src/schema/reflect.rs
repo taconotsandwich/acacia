@@ -11,6 +11,7 @@ const MAX_EMITTER_POSITIONS: usize = 64;
 /// Image-source early reflections from declared geometry.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioReflectSettings {
     pub enabled: bool,
     /// Bounces followed from the source, from one to four.
@@ -18,6 +19,38 @@ pub struct AudioReflectSettings {
     pub max_reflections: u16,
     pub max_distance: f32,
     pub level_db: f32,
+}
+
+impl AudioReflectSettings {
+    /// Replaces [`Self::enabled`].
+    pub fn with_enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// Replaces [`Self::max_order`].
+    pub fn with_max_order(mut self, max_order: u8) -> Self {
+        self.max_order = max_order;
+        self
+    }
+
+    /// Replaces [`Self::max_reflections`].
+    pub fn with_max_reflections(mut self, max_reflections: u16) -> Self {
+        self.max_reflections = max_reflections;
+        self
+    }
+
+    /// Replaces [`Self::max_distance`].
+    pub fn with_max_distance(mut self, max_distance: f32) -> Self {
+        self.max_distance = max_distance;
+        self
+    }
+
+    /// Replaces [`Self::level_db`].
+    pub fn with_level_db(mut self, level_db: f32) -> Self {
+        self.level_db = level_db;
+        self
+    }
 }
 
 impl Default for AudioReflectSettings {

@@ -13,13 +13,7 @@ use glam::Vec3;
 fn spatial_voice(run: &mut Run) -> AudioVoiceId {
     let voice = run
         .audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.audio
         .try_send(AudioCommand::SetVoicePosition {
@@ -45,10 +39,7 @@ fn bent() -> VoicePaths {
     let mut paths = paths(0.75);
     paths.0[0] = paths.0[0].map(|path| VoicePath {
         offset: Vec3::new(-3.0, 4.0, -2.0),
-        occlusion: AudioOcclusion {
-            occlusion: 0.0,
-            obstruction: 0.5,
-        },
+        occlusion: AudioOcclusion::default().with_occlusion(0.0).with_obstruction(0.5),
         ..path
     });
     paths
@@ -216,10 +207,7 @@ fn applying_and_rendering_a_voice_path_does_not_allocate() {
     run.audio
         .set_listener(
             1,
-            Some(AudioListener {
-                position: Vector3::new(4.0, 0.0, 0.0),
-                ..Default::default()
-            }),
+            Some(AudioListener::default().with_position(Vector3::new(4.0, 0.0, 0.0))),
         )
         .unwrap();
     run.render(64);

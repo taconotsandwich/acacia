@@ -7,32 +7,30 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 #[test]
 fn engine_event_batch_embeds_distinct_device_observations_inline() {
-    let device = AudioDeviceInfo {
-        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
-        id: "core:duplex".into(),
-        name: "Mikrofon ü".into(),
-        kind: AudioDeviceKind::Input,
-        is_default: true,
-        channels: Some(1),
-        sample_rate: Some(48_000),
-    };
-    let change = AudioDeviceListChange {
-        previous_generation: 3,
-        generation: 7,
-        previous: vec![device.clone()].into(),
-        current: Vec::new().into(),
-    };
+    let device = AudioDeviceInfo::new(
+        "core:duplex",
+        acacia_audio_mixer::backend::AudioBackend::CoreAudio,
+        "Mikrofon ü",
+        AudioDeviceKind::Input,
+        true,
+        Some(1),
+        Some(48_000),
+    );
+    let change = AudioDeviceListChange::default()
+        .with_previous_generation(3)
+        .with_generation(7)
+        .with_previous(vec![device.clone()].into())
+        .with_current(Vec::new().into());
     let mut world = World::new();
     let mut queue = EngineEventQueue::new();
     assert!(change.publish(&mut queue));
     assert!(
-        AudioDeviceListChange {
-            previous_generation: 7,
-            generation: 8,
-            previous: Vec::new().into(),
-            current: vec![device].into(),
-        }
-        .publish(&mut queue)
+        AudioDeviceListChange::default()
+            .with_previous_generation(7)
+            .with_generation(8)
+            .with_previous(Vec::new().into())
+            .with_current(vec![device].into())
+            .publish(&mut queue)
     );
     world.insert_resource(queue);
     enter_world(&mut world, |_| {

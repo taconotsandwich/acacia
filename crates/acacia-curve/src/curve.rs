@@ -959,7 +959,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Curve<T> {
             if let Some(index) = shared {
                 let time = curve.storage.time(index);
                 return Err(de::Error::custom(alloc::format!(
-                    "two curve keys share the time {time}"
+                    "{}: {time}",
+                    CurveError::DuplicateTime
                 )));
             }
             curve.pre_extrapolation = pre_extrapolation;

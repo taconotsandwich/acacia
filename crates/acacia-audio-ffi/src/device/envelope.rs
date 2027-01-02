@@ -19,12 +19,11 @@ pub(crate) fn options(
         1 => AudioEnvelopeMode::Rms,
         _ => return Err(value::invalid("envelope mode must be Peak (0) or Rms (1)")),
     };
-    Ok(AudioEnvelopeOptions {
-        attack_ms,
-        release_ms,
-        hop_size: hop_size as usize,
-        mode,
-    })
+    Ok(AudioEnvelopeOptions::default()
+        .with_attack_ms(attack_ms)
+        .with_release_ms(release_ms)
+        .with_hop_size(hop_size as usize)
+        .with_mode(mode))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

@@ -44,10 +44,7 @@ impl Mix {
     }
 
     fn configured(config: AudioMixerSettings) -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 1024,
-            ..config
-        };
+        let config = config.with_buffer_size(1024);
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -84,15 +81,7 @@ impl Mix {
             BLOCK as u64,
             BLOCK as f64 / 48_000.0,
         );
-        self.audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    ..options
-                },
-            )
-            .unwrap()
+        self.audio.play(&clip, &options.with_looping(true)).unwrap()
     }
 
     fn section(&self) -> Option<MixInspection> {
@@ -151,10 +140,7 @@ fn a_sine_reads_its_peak_and_rms() {
     let voice = mix
         .audio
         .play_oscillator(
-            AudioOscillatorOptions {
-                frequency: 1_000.0,
-                ..Default::default()
-            },
+            AudioOscillatorOptions::default().with_frequency(1_000.0),
             &AudioPlayOptions::default(),
         )
         .unwrap();
@@ -171,13 +157,7 @@ fn a_sine_reads_its_peak_and_rms() {
 #[test]
 fn volume_moves_the_gain_and_the_meter_together() {
     let mut mix = Mix::new();
-    let voice = mix.hold(
-        0.5,
-        AudioPlayOptions {
-            volume: 0.25,
-            ..Default::default()
-        },
-    );
+    let voice = mix.hold(0.5, AudioPlayOptions::default().with_volume(0.25));
     mix.render(BLOCK);
     let quiet = 0.25 * FRAC_1_SQRT_2;
     assert_reads(&mix.reading(voice), quiet, 0.5 * quiet, 0.5 * quiet);
@@ -191,13 +171,7 @@ fn volume_moves_the_gain_and_the_meter_together() {
 #[test]
 fn a_hard_pan_keeps_the_gain_and_the_rms_and_raises_the_peak() {
     let mut mix = Mix::new();
-    let voice = mix.hold(
-        0.5,
-        AudioPlayOptions {
-            pan: -1.0,
-            ..Default::default()
-        },
-    );
+    let voice = mix.hold(0.5, AudioPlayOptions::default().with_pan(-1.0));
     let output = mix.render(BLOCK);
     let rms = 0.5 * FRAC_1_SQRT_2;
     assert_reads(&mix.reading(voice), FRAC_1_SQRT_2, 0.5, rms);
@@ -232,13 +206,7 @@ fn a_lone_voice_reads_what_its_bus_reads_at_any_block_size() {
         let mut mix = Mix::new();
         let voice = mix
             .audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &AudioPlayOptions::default().with_looping(true))
             .unwrap();
         for _ in 0..1_024 / block {
             mix.render(block);
@@ -263,13 +231,12 @@ fn a_voice_that_has_only_played_silence_has_no_section() {
 #[test]
 fn an_hdr_window_lands_in_the_gain_and_the_meter() {
     // Full-scale controls sit 12 dB over this window, so it holds 9 dB.
-    let window = AudioHdrConfig {
-        threshold_db: -12.0,
-        ratio: 4.0,
-        attack_seconds: 0.0,
-        release_seconds: 0.0,
-        release_mode: AudioHdrReleaseMode::Exponential,
-    };
+    let window = AudioHdrConfig::default()
+        .with_threshold_db(-12.0)
+        .with_ratio(4.0)
+        .with_attack_seconds(0.0)
+        .with_release_seconds(0.0)
+        .with_release_mode(AudioHdrReleaseMode::Exponential);
     let mut mix = Mix::new();
     mix.audio.set_bus_hdr(MASTER, Some(window)).unwrap();
     let voice = mix.hold(0.5, Default::default());
@@ -307,10 +274,7 @@ fn a_spatial_voice_reads_what_the_listener_path_rendered() {
         mix.engine
             .apply_command(AudioCommand::SetListener {
                 index: 0,
-                listener: Some(AudioListener {
-                    volume,
-                    ..Default::default()
-                }),
+                listener: Some(AudioListener::default().with_volume(volume)),
             })
             .unwrap();
         let monitor = AudioVoiceMonitor::default();
@@ -346,17 +310,14 @@ fn a_spatial_voice_reads_what_the_listener_path_rendered() {
 
 #[test]
 fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
-    let mut mix = Mix::configured(AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 4,
-        ..Default::default()
-    });
+    let mut mix = Mix::configured(
+        AudioMixerSettings::default()
+            .with_physical_voices(1)
+            .with_virtual_voices(4),
+    );
     let low = mix.hold(
         0.5,
-        AudioPlayOptions {
-            priority: acacia_audio_core::AudioPriority::new(1),
-            ..Default::default()
-        },
+        AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(1)),
     );
     mix.render(BLOCK);
     let level = 0.5 * FRAC_1_SQRT_2;
@@ -364,10 +325,7 @@ fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
 
     let high = mix.hold(
         0.25,
-        AudioPlayOptions {
-            priority: acacia_audio_core::AudioPriority::new(255),
-            ..Default::default()
-        },
+        AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255)),
     );
     mix.render(BLOCK);
     assert_silent(&mix.reading(low));
@@ -402,21 +360,10 @@ fn a_paused_voice_reads_zero_until_it_resumes() {
 
 #[test]
 fn a_voice_on_a_paused_bus_reads_zero() {
-    let mut mix = Mix::configured(AudioMixerSettings {
-        buses: vec![AudioBusConfig {
-            name: "Sfx".into(),
-            ..Default::default()
-        }],
-        ..Default::default()
-    });
+    let mut mix =
+        Mix::configured(AudioMixerSettings::default().with_buses(vec![AudioBusConfig::default().with_name("Sfx")]));
     let sfx = mix.mixer.find_bus("Sfx").unwrap();
-    let held = mix.hold(
-        0.5,
-        AudioPlayOptions {
-            bus: sfx,
-            ..Default::default()
-        },
-    );
+    let held = mix.hold(0.5, AudioPlayOptions::default().with_bus(sfx));
     let free = mix.hold(0.25, Default::default());
     mix.render(BLOCK);
     assert!(mix.reading(held).rms > 0.0);
@@ -433,30 +380,14 @@ fn a_voice_on_a_paused_bus_reads_zero() {
 
 #[test]
 fn the_bus_path_climbs_from_the_voice_bus_to_master() {
-    let mut mix = Mix::configured(AudioMixerSettings {
-        buses: vec![
-            AudioBusConfig {
-                name: "Music".into(),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Music/Stems".into(),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Duck".into(),
-                parent: Some("Music".into()),
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    });
+    let mut mix = Mix::configured(AudioMixerSettings::default().with_buses(vec![
+        AudioBusConfig::default().with_name("Music"),
+        AudioBusConfig::default().with_name("Music/Stems"),
+        AudioBusConfig::default().with_name("Duck").with_parent("Music"),
+    ]));
     let stems = mix.mixer.find_bus("Music/Stems").unwrap();
     let duck = mix.mixer.find_bus("Duck").unwrap();
-    let on = |bus| AudioPlayOptions {
-        bus,
-        ..Default::default()
-    };
+    let on = |bus| AudioPlayOptions::default().with_bus(bus);
     let stem_voice = mix.hold(0.5, on(stems));
     let duck_voice = mix.hold(0.5, on(duck));
     mix.render(BLOCK);
@@ -526,31 +457,29 @@ fn a_bad_sample_neither_pins_the_meter_nor_reaches_the_json() {
 
 #[test]
 fn metering_allocates_nothing_on_the_render_path() {
-    let mut mix = Mix::configured(AudioMixerSettings {
-        physical_voices: 4,
-        virtual_voices: 8,
-        ..Default::default()
-    });
+    let mut mix = Mix::configured(
+        AudioMixerSettings::default()
+            .with_physical_voices(4)
+            .with_virtual_voices(8),
+    );
     mix.audio
         .set_bus_hdr(
             MASTER,
-            Some(AudioHdrConfig {
-                threshold_db: -12.0,
-                ratio: 4.0,
-                attack_seconds: 0.0,
-                release_seconds: 0.1,
-                release_mode: AudioHdrReleaseMode::Exponential,
-            }),
+            Some(
+                AudioHdrConfig::default()
+                    .with_threshold_db(-12.0)
+                    .with_ratio(4.0)
+                    .with_attack_seconds(0.0)
+                    .with_release_seconds(0.1)
+                    .with_release_mode(AudioHdrReleaseMode::Exponential),
+            ),
         )
         .unwrap();
     let voices: Vec<_> = (0..6)
         .map(|priority| {
             mix.hold(
                 0.5,
-                AudioPlayOptions {
-                    priority: acacia_audio_core::AudioPriority::new(priority),
-                    ..Default::default()
-                },
+                AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(priority)),
             )
         })
         .collect();

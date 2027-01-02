@@ -304,6 +304,7 @@ impl AudioPortal {
 /// How the angle around a portal's edge becomes obstruction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioDiffractionSettings {
     /// The longest chain of portals sound follows. Zero turns diffraction off.
     pub max_portals: u8,
@@ -311,6 +312,26 @@ pub struct AudioDiffractionSettings {
     /// 0 to pi and obstruction from 0 to 1.
     pub points: Vec<(f32, f32)>,
     pub shape: CurveShape,
+}
+
+impl AudioDiffractionSettings {
+    /// Replaces [`Self::max_portals`].
+    pub fn with_max_portals(mut self, max_portals: u8) -> Self {
+        self.max_portals = max_portals;
+        self
+    }
+
+    /// Replaces [`Self::points`].
+    pub fn with_points(mut self, points: Vec<(f32, f32)>) -> Self {
+        self.points = points;
+        self
+    }
+
+    /// Replaces [`Self::shape`].
+    pub fn with_shape(mut self, shape: CurveShape) -> Self {
+        self.shape = shape;
+        self
+    }
 }
 
 impl Default for AudioDiffractionSettings {

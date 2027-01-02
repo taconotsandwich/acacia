@@ -89,11 +89,7 @@ fn dc(level: f32) -> AudioClip {
 
 /// Follows the signal exactly, so a level is known at every block.
 fn instant() -> AudioEnvelopeOptions {
-    AudioEnvelopeOptions {
-        attack_ms: 0.0,
-        release_ms: 0.0,
-        ..Default::default()
-    }
+    AudioEnvelopeOptions::default().with_attack_ms(0.0).with_release_ms(0.0)
 }
 
 fn bus(app: &App, name: &str) -> AudioBusId {
@@ -116,12 +112,10 @@ fn play(app: &mut App, name: &str, level: f32, volume: f32) -> acacia_audio_core
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &dc(level),
-            &AudioPlayOptions {
-                bus,
-                volume,
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_bus(bus)
+                .with_volume(volume)
+                .with_looping(true),
         )
         .unwrap()
 }
@@ -348,12 +342,11 @@ fn inspection_and_live_edits_reach_a_haptic_bus() {
     assert!((row.level - 0.5 * CENTER).abs() < 1e-4, "{}", row.level);
     assert!(!provider.take().is_empty());
     // Undo: a row read back starts again exactly as it was, envelope included.
-    let saved = AudioEnvelopeOptions {
-        attack_ms: 0.0,
-        release_ms: 0.0,
-        hop_size: 256,
-        mode: row.envelope.mode,
-    };
+    let saved = AudioEnvelopeOptions::default()
+        .with_attack_ms(0.0)
+        .with_release_ms(0.0)
+        .with_hop_size(256)
+        .with_mode(row.envelope.mode);
     assert_eq!(row.envelope, saved);
     apply(&mut app, r#"{"operation":"stop_haptic","bus":"Music"}"#).unwrap();
     assert!(inspect(&app).output.is_none());

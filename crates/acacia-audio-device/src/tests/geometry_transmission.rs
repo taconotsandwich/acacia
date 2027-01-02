@@ -19,14 +19,12 @@ use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::Quat;
 use glam::Vec3;
 
-const THIN: AudioOcclusion = AudioOcclusion {
-    occlusion: 0.2,
-    obstruction: 0.0,
-};
-const THICK: AudioOcclusion = AudioOcclusion {
-    occlusion: 0.9,
-    obstruction: 0.1,
-};
+fn thin() -> AudioOcclusion {
+    AudioOcclusion::default().with_occlusion(0.2).with_obstruction(0.0)
+}
+fn thick() -> AudioOcclusion {
+    AudioOcclusion::default().with_occlusion(0.9).with_obstruction(0.1)
+}
 const FRAMES: usize = 16_384;
 
 struct Harness {
@@ -37,25 +35,20 @@ struct Harness {
 }
 
 fn options() -> AudioGeometryOcclusion {
-    AudioGeometryOcclusion {
-        dimension: if cfg!(feature = "physics-3d") {
+    AudioGeometryOcclusion::default()
+        .with_dimension(if cfg!(feature = "physics-3d") {
             AudioGeometryDimension::ThreeD
         } else {
             AudioGeometryDimension::TwoD
-        },
-        query_interval_seconds: 0.0,
-        surface_materials: true,
-        ..Default::default()
-    }
+        })
+        .with_query_interval_seconds(0.0)
+        .with_surface_materials(true)
 }
 
 impl Harness {
     /// A voice between two listeners, off their axis so neither pan is exact.
     fn new(samples: Vec<f32>) -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 32,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_buffer_size(32);
         let (tx, rx) = crossbeam_channel::bounded(64);
         let mut audio = AudioState::new(tx, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -64,10 +57,7 @@ impl Harness {
             audio
                 .set_listener(
                     index,
-                    Some(AudioListener {
-                        position: (Vec3::X * x).to_script(),
-                        ..Default::default()
-                    }),
+                    Some(AudioListener::default().with_position((Vec3::X * x).to_script())),
                 )
                 .unwrap();
             mixer.apply_command(rx.recv().unwrap()).unwrap();
@@ -76,13 +66,11 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    listeners: AudioListenerSelection {
-                        mask: 0x81,
-                        blend: AudioListenerBlend::Weighted,
-                    },
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default().with_listeners(
+                    AudioListenerSelection::default()
+                        .with_mask(0x81)
+                        .with_blend(AudioListenerBlend::Weighted),
+                ),
             )
             .unwrap();
         mixer.apply_command(rx.recv().unwrap()).unwrap();
@@ -148,13 +136,13 @@ fn level_through(samples: Vec<f32>, loss: AudioOcclusion) -> f32 {
 
 #[test]
 fn two_materials_differ_in_filter() {
-    let thin = level_through(nyquist(), THIN) / level_through(dc(), THIN);
-    let thick = level_through(nyquist(), THICK) / level_through(dc(), THICK);
+    let thin_level = level_through(nyquist(), thin()) / level_through(dc(), thin());
+    let thick_level = level_through(nyquist(), thick()) / level_through(dc(), thick());
     assert!(
-        thick * 3.0 < thin,
-        "the thick material should keep far less of the highs: {thick} against {thin}"
+        thick_level * 3.0 < thin_level,
+        "the thick material should keep far less of the highs: {thick_level} against {thin_level}"
     );
-    assert!(level_through(dc(), THICK) < level_through(dc(), THIN));
+    assert!(level_through(dc(), thick()) < level_through(dc(), thin()));
 }
 
 #[test]
@@ -169,7 +157,7 @@ fn a_material_equal_to_blocked_matches_the_binary_result() {
 #[test]
 fn a_clear_ray_clears_the_path_and_an_unavailable_world_is_reported() {
     let mut h = Harness::new(dc());
-    h.audio.update_geometry_transmission(0.0, |_| Some(Some(THIN)));
+    h.audio.update_geometry_transmission(0.0, |_| Some(Some(thin())));
     h.audio.update_geometry_transmission(0.0, |_| Some(None));
     assert_eq!(h.state().status, AudioGeometryOcclusionStatus::Ready);
     assert_eq!(h.state().checked_listeners, 0x81);
@@ -177,7 +165,7 @@ fn a_clear_ray_clears_the_path_and_an_unavailable_world_is_reported() {
     assert_eq!(h.occlusion(0), None);
     assert_eq!(h.occlusion(7), None);
 
-    h.audio.update_geometry_transmission(0.0, |_| Some(Some(THIN)));
+    h.audio.update_geometry_transmission(0.0, |_| Some(Some(thin())));
     h.audio.update_geometry_transmission(0.0, |_| None);
     assert_eq!(h.state().status, AudioGeometryOcclusionStatus::WorldUnavailable);
     assert_eq!(h.state().blocked_listeners, 0);
@@ -208,13 +196,13 @@ fn a_listener_with_a_room_route_casts_no_ray() {
     let mut asked = Vec::new();
     h.audio.update_geometry_transmission(0.0, |ray| {
         asked.push(ray.listener_index);
-        Some(Some(THIN))
+        Some(Some(thin()))
     });
     assert_eq!(asked, [7]);
     assert_eq!(h.state().checked_listeners, 0x81);
     assert_eq!(h.state().blocked_listeners, 0x80);
     assert_eq!(h.occlusion(0), None);
-    assert_eq!(h.occlusion(7), Some(THIN));
+    assert_eq!(h.occlusion(7), Some(thin()));
 }
 
 #[test]

@@ -29,6 +29,7 @@ use crate::{AudioSpectrumOptions, AudioSpectrumWindow, SpectrumAnalyzer};
 use acacia_audio_core::AudioError;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioOnsetOptions {
     pub window_size: usize,
     pub hop_size: usize,
@@ -41,6 +42,50 @@ pub struct AudioOnsetOptions {
     pub silence_db: f32,
     /// Bounded event queue. Overflow drops new events and increments a counter.
     pub event_capacity: usize,
+}
+
+impl AudioOnsetOptions {
+    /// Replaces [`Self::window_size`].
+    pub fn with_window_size(mut self, window_size: usize) -> Self {
+        self.window_size = window_size;
+        self
+    }
+
+    /// Replaces [`Self::hop_size`].
+    pub fn with_hop_size(mut self, hop_size: usize) -> Self {
+        self.hop_size = hop_size;
+        self
+    }
+
+    /// Replaces [`Self::sensitivity`].
+    pub fn with_sensitivity(mut self, sensitivity: f32) -> Self {
+        self.sensitivity = sensitivity;
+        self
+    }
+
+    /// Replaces [`Self::history_ms`].
+    pub fn with_history_ms(mut self, history_ms: f32) -> Self {
+        self.history_ms = history_ms;
+        self
+    }
+
+    /// Replaces [`Self::min_interval_ms`].
+    pub fn with_min_interval_ms(mut self, min_interval_ms: f32) -> Self {
+        self.min_interval_ms = min_interval_ms;
+        self
+    }
+
+    /// Replaces [`Self::silence_db`].
+    pub fn with_silence_db(mut self, silence_db: f32) -> Self {
+        self.silence_db = silence_db;
+        self
+    }
+
+    /// Replaces [`Self::event_capacity`].
+    pub fn with_event_capacity(mut self, event_capacity: usize) -> Self {
+        self.event_capacity = event_capacity;
+        self
+    }
 }
 
 impl Default for AudioOnsetOptions {
@@ -58,6 +103,7 @@ impl Default for AudioOnsetOptions {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[non_exhaustive]
 pub struct AudioOnsetEvent {
     /// Center of the detected window, clamped to the analysis start.
     pub dsp_sample: u64,
@@ -67,6 +113,7 @@ pub struct AudioOnsetEvent {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[non_exhaustive]
 pub struct AudioOnsetSnapshot {
     pub flux: f32,
     pub threshold: f32,

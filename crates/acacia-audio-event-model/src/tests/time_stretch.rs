@@ -3,11 +3,9 @@ use crate::{EventCommand, SwitchCase, SwitchContainer};
 use acacia_audio_clock::AudioFade;
 
 fn options(tempo: f32, quality: AudioTimeStretchQuality) -> AudioTimeStretchOptions {
-    AudioTimeStretchOptions {
-        tempo,
-        quality,
-        ..AudioTimeStretchOptions::default()
-    }
+    AudioTimeStretchOptions::default()
+        .with_tempo(tempo)
+        .with_quality(quality)
 }
 
 fn single() -> Instrument {

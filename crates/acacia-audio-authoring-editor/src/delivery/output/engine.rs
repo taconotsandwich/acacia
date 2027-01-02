@@ -9,20 +9,15 @@ use acacia_loader::AssetLoaderPlugin;
 /// An engine with the file's buses. What a bus does to the sound stays out, as
 /// no row reads it and it can name what the stage has not loaded.
 pub(super) fn stage(config: &AudioMixerSettings) -> App {
-    let buses = config.buses.iter().cloned().map(|bus| AudioBusConfig {
-        vca: None,
-        effects: Vec::new(),
-        sidechain: None,
-        ..bus
-    });
+    let buses = config.buses.iter().cloned().map(|bus| bus.with_effects(Vec::new()));
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        sample_rate: config.sample_rate,
-        buffer_size: config.buffer_size,
-        buses: buses.collect(),
-        ..AudioMixerSettings::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_sample_rate(config.sample_rate)
+            .with_buffer_size(config.buffer_size)
+            .with_buses(buses.collect()),
+    );
     app.add_plugin(AudioPlugin::without_output());
     app
 }

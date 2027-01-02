@@ -110,12 +110,10 @@ struct Session {
 
 impl Session {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 64,
-            physical_voices: 16,
-            virtual_voices: 16,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_physical_voices(16)
+            .with_virtual_voices(16);
         let run = Run::configured(config.clone());
         let mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         let beat = BeatClock::new(run.mixer.clock_handle());

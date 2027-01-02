@@ -193,7 +193,7 @@ public class SpritePlaybackTests
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
         var animator = new SpriteAnimator(entity);
-        Assert.Throws<InvalidOperationException>(() => animator.Play(clip, SpriteReplacement.Interrupt));
+        Assert.Throws<SpritePlayException>(() => animator.Play(clip, SpriteReplacement.Interrupt));
 
         animator.Play(clip);
         var playback = animator.Play(clip, SpriteReplacement.Interrupt);
@@ -203,7 +203,7 @@ public class SpritePlaybackTests
         playback.Stop();
         playback.Release();
         animator.ReleaseOwner(Owner);
-        Assert.Throws<InvalidOperationException>(() => animator.Play(clip, SpriteReplacement.Interrupt));
+        Assert.Throws<SpritePlayException>(() => animator.Play(clip, SpriteReplacement.Interrupt));
     }
 
     [Fact]

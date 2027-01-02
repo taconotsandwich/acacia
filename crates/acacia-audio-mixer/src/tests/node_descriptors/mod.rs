@@ -94,10 +94,9 @@ fn assert_full_round_trip<T>(
     assert_eq!(settings.sound_id, Some(sound_id));
     assert_eq!(
         settings.listeners,
-        acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
-            mask: 129,
-            blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted
-        }
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default()
+            .with_mask(129)
+            .with_blend(acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted)
     );
     assert_eq!(settings.sound.as_ref().map(|sound| sound.id()), Some(sound_id));
     assert!(settings.instances.is_empty());
@@ -106,11 +105,10 @@ fn assert_full_round_trip<T>(
     assert_eq!(settings.playback_rate, 1.25);
     assert_eq!(
         settings.time_stretch,
-        acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
-            tempo: 0.75,
-            transpose_semitones: 7.0,
-            quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency,
-        }
+        acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions::default()
+            .with_tempo(0.75)
+            .with_transpose_semitones(7.0)
+            .with_quality(acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency)
     );
     assert_eq!(settings.pan, -0.5);
     assert_eq!(settings.min_distance, 2.0);

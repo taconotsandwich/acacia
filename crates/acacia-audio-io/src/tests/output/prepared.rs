@@ -35,11 +35,9 @@ fn bridge_with_callback(
     RuntimeSender<RuntimeAudioCommand>,
     AudioRuntimeControl,
 ) {
-    let config = AudioMixerSettings {
-        buffer_size: frames as u32,
-        physical_voices: 2,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(frames as u32)
+        .with_physical_voices(2);
     let (sender, receiver) = runtime_channel(32);
     let control = AudioRuntimeControl::new(Default::default());
     let (reclaim_tx, reclaim_rx) = reclaim_channel(2, &control.memory).unwrap();

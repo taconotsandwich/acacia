@@ -43,11 +43,9 @@ impl Harness {
     }
 
     fn with_layout(capacity: usize, layout: AudioSpeakerLayout) -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(layout),
-            sample_rate: 1_000,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(layout)
+            .with_sample_rate(1_000);
         let (sender, receiver) = crossbeam_channel::bounded(capacity);
         let audio = AudioState::new(sender, &config);
         let mut engine = MixerEngine::new_from_config(&config);
@@ -61,13 +59,7 @@ impl Harness {
 
     fn play(&mut self, samples: &[f32], looping: bool) -> AudioVoiceId {
         self.audio
-            .play(
-                &clip(samples),
-                &AudioPlayOptions {
-                    looping,
-                    ..Default::default()
-                },
-            )
+            .play(&clip(samples), &AudioPlayOptions::default().with_looping(looping))
             .unwrap()
     }
 
@@ -126,13 +118,7 @@ fn serial_effect_tails_finish_at_the_exact_output_frame() {
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(monitor.position_seconds(), 0.001);
     assert_eq!(h.render::<4>(), [0.0, 0.0, 0.0, 1.0]);
-    assert_eq!(
-        monitor.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Finished,
-            dsp_sample: 8
-        }
-    );
+    assert_eq!(monitor.read(), AudioVoiceStatus::new(AudioRenderState::Finished, 8));
     assert_eq!(monitor.position_seconds(), 0.001);
     assert!(h.audio.effect(handle).is_none());
     h.audio.reconcile_voices();
@@ -164,13 +150,7 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
     assert_eq!(h.render::<3>(), [0.0; 3]);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.render::<3>(), [0.0, 1.0, 0.0]);
-    assert_eq!(
-        monitor.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Finished,
-            dsp_sample: 5
-        }
-    );
+    assert_eq!(monitor.read(), AudioVoiceStatus::new(AudioRenderState::Finished, 5));
 }
 
 #[test]
@@ -210,13 +190,7 @@ fn pause_freezes_an_effect_tail_and_stop_cuts_it() {
     h.render::<2>();
     h.audio.stop_at(voice, (19).into(), AudioFade::IMMEDIATE).unwrap();
     assert_eq!(h.render::<8>(), [0.0; 8]);
-    assert_eq!(
-        monitor.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Stopped,
-            dsp_sample: 19
-        }
-    );
+    assert_eq!(monitor.read(), AudioVoiceStatus::new(AudioRenderState::Stopped, 19));
 }
 
 #[test]
@@ -224,13 +198,7 @@ fn scheduled_voices_accept_effects_before_their_first_sample() {
     let mut h = Harness::new(32);
     let voice = h
         .audio
-        .play(
-            &clip(&[1.0]),
-            &AudioPlayOptions {
-                start_at: Some((3).into()),
-                ..Default::default()
-            },
-        )
+        .play(&clip(&[1.0]), &AudioPlayOptions::default().with_start_at((3).into()))
         .unwrap();
     h.audio.add_effect(voice, &delay(2.0)).unwrap();
     assert_eq!(h.render::<8>(), [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]);

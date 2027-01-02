@@ -9,10 +9,7 @@ fn an_existing_capture_follows_manual_mode_and_retains_pause_semantics() {
         &file.0,
         &acacia_audio_core::AudioSpeakerLayout::stereo(),
         clock.clone(),
-        &AudioCaptureOptions {
-            buffer_ms: 1,
-            ..float_options()
-        },
+        &float_options().with_buffer_ms(1),
         None,
     )
     .unwrap();

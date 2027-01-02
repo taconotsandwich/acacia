@@ -16,10 +16,31 @@ mod tables;
 /// Nyquist. Noise ignores frequency.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct AudioOscillatorOptions {
     pub waveform: AudioWaveform,
     pub frequency: f64,
     pub noise_seed: u32,
+}
+
+impl AudioOscillatorOptions {
+    /// Replaces [`Self::waveform`].
+    pub fn with_waveform(mut self, waveform: AudioWaveform) -> Self {
+        self.waveform = waveform;
+        self
+    }
+
+    /// Replaces [`Self::frequency`].
+    pub fn with_frequency(mut self, frequency: f64) -> Self {
+        self.frequency = frequency;
+        self
+    }
+
+    /// Replaces [`Self::noise_seed`].
+    pub fn with_noise_seed(mut self, noise_seed: u32) -> Self {
+        self.noise_seed = noise_seed;
+        self
+    }
 }
 
 impl Default for AudioOscillatorOptions {

@@ -62,7 +62,7 @@ fn oscillator_properties() -> Vec<PropertyDescriptor> {
         AudioWaveform::Square => WAVEFORMS[1].0,
         AudioWaveform::Sawtooth => WAVEFORMS[2].0,
         AudioWaveform::Triangle => WAVEFORMS[3].0,
-        AudioWaveform::Noise => WAVEFORMS[4].0,
+        _ => WAVEFORMS[4].0,
     };
     vec![
         choice("options.waveform", "Waveform", &WAVEFORMS, waveform),

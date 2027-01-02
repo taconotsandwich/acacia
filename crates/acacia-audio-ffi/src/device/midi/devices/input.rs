@@ -28,10 +28,9 @@ pub unsafe extern "C" fn acacia_audio_midi_input_open(
                 MidiInput::open(
                     audio,
                     port,
-                    MidiInputOptions {
-                        capacity,
-                        max_message_bytes,
-                    },
+                    MidiInputOptions::default()
+                        .with_capacity(capacity)
+                        .with_max_message_bytes(max_message_bytes),
                 )
                 .map(|input| Device::Input(input, None))
             })

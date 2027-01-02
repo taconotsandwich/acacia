@@ -272,12 +272,10 @@ fn every_document_bakes_for_its_runtime_loader() {
     let reflections = load(AudioReflectSettingsLoader, &reflections);
     assert_eq!(
         reflections,
-        AudioReflectSettings {
-            enabled: true,
-            max_order: 2,
-            level_db: -6.0,
-            ..Default::default()
-        }
+        AudioReflectSettings::default()
+            .with_enabled(true)
+            .with_max_order(2)
+            .with_level_db(-6.0)
     );
 }
 
@@ -361,13 +359,8 @@ fn converted_snapshot_fixture_applies_to_the_mix() {
     assert_eq!(snapshot.name, "managed-processor-snapshot");
     assert_eq!(snapshot.effect_params, vec![("Master".to_string(), 0, 0, 0.25)]);
 
-    let config = AudioMixerSettings {
-        master: AudioMasterConfig {
-            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
-            ..Default::default()
-        },
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_master(AudioMasterConfig::default().with_effects(vec![AudioEffectConfig::Gain { gain_db: 0.0 }]));
     let (sender, receiver) = crossbeam_channel::bounded(config.command_queue_capacity);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

@@ -73,10 +73,7 @@ fn graph_on(flow: &Flow, on: &str) -> Vec<f32> {
             )
             .unwrap()
     };
-    let options = AudioPlayOptions {
-        bus,
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default().with_bus(bus);
     let mut audio = stage.app.world.resource_mut::<Audio>();
     let state = AudioState::of_mut(&mut audio);
     state.play(&graph, &options).unwrap();

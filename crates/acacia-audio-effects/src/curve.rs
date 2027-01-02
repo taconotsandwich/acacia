@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 /// How a fade, an automation curve or a layer crossfade moves between two values.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum CurveShape {
     #[default]
     Linear,

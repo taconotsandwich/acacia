@@ -91,20 +91,19 @@ fn loudness(bus: u32) -> Option<FfiAudioLoudnessSnapshot> {
 }
 
 fn from_ffi(reading: FfiAudioLoudnessSnapshot) -> AudioLoudnessSnapshot {
-    AudioLoudnessSnapshot {
-        momentary_lufs: reading.momentary_lufs,
-        short_term_lufs: reading.short_term_lufs,
-        integrated_lufs: reading.integrated_lufs,
-        max_momentary_lufs: reading.max_momentary_lufs,
-        max_short_term_lufs: reading.max_short_term_lufs,
-        true_peak_dbtp: reading.true_peak_dbtp,
-        loudness_range_lu: reading.loudness_range_lu,
-        percentile_10_lufs: reading.percentile_10_lufs,
-        percentile_95_lufs: reading.percentile_95_lufs,
-        sample_rate: reading.sample_rate,
-        dsp_sample: reading.dsp_sample,
-        sequence: reading.sequence,
-    }
+    AudioLoudnessSnapshot::default()
+        .with_momentary_lufs(reading.momentary_lufs)
+        .with_short_term_lufs(reading.short_term_lufs)
+        .with_integrated_lufs(reading.integrated_lufs)
+        .with_max_momentary_lufs(reading.max_momentary_lufs)
+        .with_max_short_term_lufs(reading.max_short_term_lufs)
+        .with_true_peak_dbtp(reading.true_peak_dbtp)
+        .with_loudness_range_lu(reading.loudness_range_lu)
+        .with_percentile_10_lufs(reading.percentile_10_lufs)
+        .with_percentile_95_lufs(reading.percentile_95_lufs)
+        .with_sample_rate(reading.sample_rate)
+        .with_dsp_sample(reading.dsp_sample)
+        .with_sequence(reading.sequence)
 }
 
 /// A snapshot no read writes, to tell a written one apart.

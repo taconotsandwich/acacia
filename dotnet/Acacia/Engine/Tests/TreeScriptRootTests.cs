@@ -73,7 +73,7 @@ public class TreeScriptRootTests
             Assert.True(Assets.TryGetLoaded(catalogOnlyRef, out AssetHandle<CatalogOnlyStubAsset>? catalogHandle));
             using (catalogHandle)
             {
-                Assert.Throws<InvalidOperationException>(() => catalogHandle.Asset);
+                Assert.Throws<AssetException>(() => catalogHandle.Asset);
             }
             Assert.Equal(1, catalogOnlyLoader.TryGetLoadedCalls);
 

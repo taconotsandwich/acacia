@@ -29,6 +29,7 @@ pub(super) fn unknown_or_released() -> AudioError {
 /// A marker an event instance crossed on its timeline, as
 /// [`AudioEventInstance::on_marker`] hands it to a script.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct AudioMarker {
     /// The marker's authored name.
     pub name: String,
@@ -39,6 +40,7 @@ pub struct AudioMarker {
 /// An event instance stopped and plays no more, as
 /// [`AudioEventInstance::on_stopped`] hands it to a script.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioEventStopped {
     /// The instance that stopped. When the engine released it with the stop,
     /// the handle names no live instance.

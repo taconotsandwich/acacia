@@ -46,10 +46,7 @@ fn state_group() -> AudioStateGroup {
 fn material() -> AudioSurfaceMaterialDefinition {
     AudioSurfaceMaterialDefinition {
         name: "concrete".into(),
-        transmission: AudioOcclusion {
-            occlusion: 0.8,
-            obstruction: 0.4,
-        },
+        transmission: AudioOcclusion::default().with_occlusion(0.8).with_obstruction(0.4),
         absorption: [0.1, 0.2, 0.3],
     }
 }

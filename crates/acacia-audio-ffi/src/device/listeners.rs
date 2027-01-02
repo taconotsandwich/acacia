@@ -33,9 +33,9 @@ const EMPTY: FfiAudioListener = FfiAudioListener {
 };
 
 pub fn selection(mask: u8, blend: u8) -> Result<AudioListenerSelection, AudioError> {
-    Ok(AudioListenerSelection {
-        mask,
-        blend: match blend {
+    Ok(AudioListenerSelection::default()
+        .with_mask(mask)
+        .with_blend(match blend {
             0 => AudioListenerBlend::Nearest,
             1 => AudioListenerBlend::Weighted,
             _ => {
@@ -44,8 +44,7 @@ pub fn selection(mask: u8, blend: u8) -> Result<AudioListenerSelection, AudioErr
                     reason: "must be nearest (0) or weighted (1)",
                 });
             }
-        },
-    })
+        }))
 }
 
 /// Sets listener slot `index`; a null `listener` removes it.
@@ -138,10 +137,9 @@ pub extern "C" fn acacia_audio_set_listener_zone_filter(index: u32, dimension: u
             let dimension = AudioGeometryDimension::try_from(dimension)?;
             audio.set_listener_zone_filter(
                 index as usize,
-                ListenerZoneFilter {
-                    dimension,
-                    layers: layers.into(),
-                },
+                ListenerZoneFilter::default()
+                    .with_dimension(dimension)
+                    .with_layers(layers.into()),
             )
         })
     })

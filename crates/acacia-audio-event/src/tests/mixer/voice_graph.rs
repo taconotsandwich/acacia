@@ -30,13 +30,14 @@ use crate::*;
 const MASTER: AudioBusId = AudioBusId::MASTER;
 const BLOCK: usize = 480;
 /// Full-scale controls sit 12 dB over this window, so it holds 9 dB.
-const WINDOW: AudioHdrConfig = AudioHdrConfig {
-    threshold_db: -12.0,
-    ratio: 4.0,
-    attack_seconds: 0.0,
-    release_seconds: 0.0,
-    release_mode: AudioHdrReleaseMode::Exponential,
-};
+fn window() -> AudioHdrConfig {
+    AudioHdrConfig::default()
+        .with_threshold_db(-12.0)
+        .with_ratio(4.0)
+        .with_attack_seconds(0.0)
+        .with_release_seconds(0.0)
+        .with_release_mode(AudioHdrReleaseMode::Exponential)
+}
 
 struct Mix {
     audio: AudioState,
@@ -48,10 +49,7 @@ struct Mix {
 
 impl Mix {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 1024,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_buffer_size(1024);
         let engine = MixerEngine::new_from_config(&config);
         let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
         control.set_render_resources(engine.render_resources().unwrap());
@@ -97,15 +95,7 @@ impl Mix {
             BLOCK as u64,
             BLOCK as f64 / 48_000.0,
         );
-        self.audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    ..options
-                },
-            )
-            .unwrap()
+        self.audio.play(&clip, &options.with_looping(true)).unwrap()
     }
 
     fn section(&self) -> Option<MixInspection> {
@@ -120,7 +110,7 @@ fn close(actual: f32, expected: f32) {
 #[test]
 fn the_reduction_reads_what_the_window_is_doing() {
     let mut mix = Mix::new();
-    mix.audio.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    mix.audio.set_bus_hdr(MASTER, Some(window())).unwrap();
     mix.hold(Default::default());
     mix.render();
     mix.render();
@@ -138,7 +128,7 @@ fn a_window_with_nothing_under_it_is_listed_and_lowers_nothing() {
     let mut mix = Mix::new();
     assert_eq!(mix.mixer.bus_hdr(MASTER), None, "no window yet");
     assert!(mix.section().is_none());
-    mix.audio.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    mix.audio.set_bus_hdr(MASTER, Some(window())).unwrap();
     mix.render();
     let section = mix.section().expect("a window is enough for a section");
     assert_eq!(section.hdr.len(), 1);
@@ -148,7 +138,7 @@ fn a_window_with_nothing_under_it_is_listed_and_lowers_nothing() {
 #[test]
 fn a_cleared_window_reads_nothing() {
     let mut mix = Mix::new();
-    mix.audio.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    mix.audio.set_bus_hdr(MASTER, Some(window())).unwrap();
     let voice = mix.hold(Default::default());
     mix.render();
     mix.audio.set_bus_hdr(MASTER, None).unwrap();
@@ -220,18 +210,9 @@ fn a_voice_heard_through_a_door_reads_its_route() {
     );
 
     let mut mix = Mix::new();
-    let voice = mix.hold(AudioPlayOptions {
-        placement: Some(AudioPlacement::At3D(Vector3::ZERO)),
-        ..Default::default()
-    });
+    let voice = mix.hold(AudioPlayOptions::default().with_placement(AudioPlacement::At3D(Vector3::ZERO)));
     mix.audio
-        .set_listener(
-            0,
-            Some(AudioListener {
-                position: kitchen_at.to_script(),
-                ..Default::default()
-            }),
-        )
+        .set_listener(0, Some(AudioListener::default().with_position(kitchen_at.to_script())))
         .unwrap();
     mix.audio.update_room_paths(
         #[cfg(feature = "dimension-2d")]

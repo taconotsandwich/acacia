@@ -83,7 +83,7 @@ fn wait_for_output_and_input_loss(app: &mut acacia_app::App, session: acacia_aud
         lost |= app
             .world
             .read_events::<AudioInputDeviceLost>()
-            .is_some_and(|losses| losses.contains(&AudioInputDeviceLost { session }));
+            .is_some_and(|losses| losses.contains(&AudioInputDeviceLost::new(session)));
         failed && lost
     });
 }
@@ -129,13 +129,11 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
         .world
         .resource_mut::<AudioInput>()
         .open(
-            &AudioInputOptions {
-                device: Some(device.into()),
-                channels: 2,
-                sample_rate: Some(48000),
-                buffer_size: 256,
-                ..Default::default()
-            },
+            &AudioInputOptions::default()
+                .with_device(device)
+                .with_channels(2)
+                .with_sample_rate(48000)
+                .with_buffer_size(256),
             &clock,
             &memory,
         )

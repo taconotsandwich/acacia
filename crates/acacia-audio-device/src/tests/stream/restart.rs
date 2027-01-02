@@ -33,10 +33,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
     let context = GraphStreamContext {
         driver: &driver,
         memory: &memory,
-        buffers: AudioStreamBufferOptions {
-            ring_ms: 100,
-            ..Default::default()
-        },
+        buffers: AudioStreamBufferOptions::default().with_ring_ms(100),
     };
     let (mut clip, _) = clip(32, 1000);
     let file = tempfile::NamedTempFile::new().unwrap();
@@ -134,11 +131,9 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
     let context = GraphStreamContext {
         memory: &acacia_audio_core::AudioMemory::default(),
         driver: &driver,
-        buffers: AudioStreamBufferOptions {
-            ring_ms: 100,
-            decode_frames: 128,
-            ..Default::default()
-        },
+        buffers: AudioStreamBufferOptions::default()
+            .with_ring_ms(100)
+            .with_decode_frames(128),
     };
     let (clip, expected) = clip(500, 1000);
     let mut source = MixerGraphClip::new(&clip, 1000, false, true, Some(context), context.memory).unwrap();
@@ -200,11 +195,9 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
     let context = GraphStreamContext {
         memory: &acacia_audio_core::AudioMemory::default(),
         driver: &driver,
-        buffers: AudioStreamBufferOptions {
-            ring_ms: 100,
-            decode_frames: 128,
-            ..Default::default()
-        },
+        buffers: AudioStreamBufferOptions::default()
+            .with_ring_ms(100)
+            .with_decode_frames(128),
     };
     for frames in [0, 7, 100, 213] {
         let (clip, expected) = clip(frames, 1000);
@@ -256,12 +249,10 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
             |_| Some(Arc::new(clip.clone())),
         )
         .unwrap();
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        max_stream_voices: 1,
-        stream_ring_ms: 100,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_max_stream_voices(1)
+        .with_stream_ring_ms(100);
     let (tx, rx) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
@@ -337,11 +328,9 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
     let context = GraphStreamContext {
         memory: &acacia_audio_core::AudioMemory::default(),
         driver: &driver,
-        buffers: AudioStreamBufferOptions {
-            ring_ms: 20,
-            decode_frames: 128,
-            ..Default::default()
-        },
+        buffers: AudioStreamBufferOptions::default()
+            .with_ring_ms(20)
+            .with_decode_frames(128),
     };
     let (streamed, samples) = clip(2000, 44_100);
     let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 2000, 2000.0 / 44_100.0);
@@ -409,12 +398,10 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
             |_| Some(Arc::new(clip.clone())),
         )
         .unwrap();
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        max_stream_voices: 1,
-        stream_ring_ms: 100,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_max_stream_voices(1)
+        .with_stream_ring_ms(100);
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
@@ -449,10 +436,7 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
     let context = GraphStreamContext {
         driver: &driver,
         memory: &memory,
-        buffers: AudioStreamBufferOptions {
-            ring_ms: 100,
-            ..Default::default()
-        },
+        buffers: AudioStreamBufferOptions::default().with_ring_ms(100),
     };
     let (short, expected) = clip(7, 1000);
     memory

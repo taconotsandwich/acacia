@@ -4,9 +4,28 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioFade {
     pub seconds: f32,
     pub shape: CurveShape,
+}
+
+impl AudioFade {
+    pub const fn new(seconds: f32, shape: CurveShape) -> Self {
+        Self { seconds, shape }
+    }
+
+    /// Replaces [`Self::seconds`].
+    pub const fn with_seconds(mut self, seconds: f32) -> Self {
+        self.seconds = seconds;
+        self
+    }
+
+    /// Replaces [`Self::shape`].
+    pub const fn with_shape(mut self, shape: CurveShape) -> Self {
+        self.shape = shape;
+        self
+    }
 }
 
 impl AudioFade {

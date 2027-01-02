@@ -102,10 +102,7 @@ fn bad_pointers_and_sizes_do_not_consume_pcm_or_write_outputs() {
             panic!("missing tap")
         };
         tap.analyze(&[0.5; 8], 2, 48_000, 20);
-        let mut read = encode_read(AudioPcmRead {
-            frames: 99,
-            ..Default::default()
-        });
+        let mut read = encode_read(AudioPcmRead::default().with_frames(99));
         let sentinel = read;
         let mut samples = [-1.0; 8];
         for len in [-1, 3] {

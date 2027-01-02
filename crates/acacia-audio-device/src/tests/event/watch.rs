@@ -27,17 +27,16 @@ fn ring(capacity_frames: usize, channels: usize, clock: &Arc<DspClock>) -> (Capt
     .unwrap()
 }
 fn format(device_sample_rate: u32, device_channels: u16, sample_rate: u32, channels: u16) -> AudioInputFormat {
-    AudioInputFormat {
-        buffering: Default::default(),
-        device_id: "test:mic".into(),
-        device_name: "Test Microphone".into(),
-        device_sample_rate,
-        device_channels,
-        capture_sample_rate: device_sample_rate,
-        capture_channels: device_channels,
-        sample_rate,
-        channels,
-    }
+    AudioInputFormat::default()
+        .with_buffering(Default::default())
+        .with_device_id("test:mic")
+        .with_device_name("Test Microphone")
+        .with_device_sample_rate(device_sample_rate)
+        .with_device_channels(device_channels)
+        .with_capture_sample_rate(device_sample_rate)
+        .with_capture_channels(device_channels)
+        .with_sample_rate(sample_rate)
+        .with_channels(channels)
 }
 fn watched(input: AudioInput) -> App {
     let mut app = App::new();
@@ -57,15 +56,15 @@ fn attach(input: &mut AudioInput) -> (CaptureWriter, AudioInputSession) {
     (writer, session)
 }
 fn entry(id: &str, kind: AudioDeviceKind, is_default: bool) -> AudioDeviceInfo {
-    AudioDeviceInfo {
-        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
-        id: id.to_owned(),
-        name: id.to_uppercase(),
+    AudioDeviceInfo::new(
+        id.to_owned(),
+        acacia_audio_mixer::backend::AudioBackend::CoreAudio,
+        id.to_uppercase(),
         kind,
         is_default,
-        channels: Some(2),
-        sample_rate: Some(48_000),
-    }
+        Some(2),
+        Some(48_000),
+    )
 }
 
 #[test]
@@ -111,10 +110,7 @@ fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
     let mut input = AudioInput::default();
     let (mut writer, mut session) = attach(&mut input);
     let (sender, receiver) = crossbeam_channel::bounded(4);
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
     let mut audio = AudioState::new(sender, &config).into_audio();
     let mut engine = MixerEngine::new_from_config(&config);
     monitor_input(&mut session, &mut audio, &AudioInputMonitorOptions::default()).unwrap();

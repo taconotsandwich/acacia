@@ -38,12 +38,27 @@ const WRITER_NAP: Duration = Duration::from_millis(5);
 
 /// How to capture a bus.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioCaptureOptions {
     pub format: AudioCaptureFormat,
     /// How much audio the ring holds before frames drop. The writer thread
     /// drains it every few milliseconds, so this only has to cover a stall
     /// of the disk.
     pub buffer_ms: u32,
+}
+
+impl AudioCaptureOptions {
+    /// Replaces [`Self::format`].
+    pub fn with_format(mut self, format: AudioCaptureFormat) -> Self {
+        self.format = format;
+        self
+    }
+
+    /// Replaces [`Self::buffer_ms`].
+    pub fn with_buffer_ms(mut self, buffer_ms: u32) -> Self {
+        self.buffer_ms = buffer_ms;
+        self
+    }
 }
 
 impl Default for AudioCaptureOptions {
@@ -57,6 +72,7 @@ impl Default for AudioCaptureOptions {
 
 /// Where a capture stands.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioCaptureStatus {
     /// Frames written to the file.
     pub frames: u64,
@@ -68,6 +84,38 @@ pub struct AudioCaptureStatus {
     pub finished: bool,
     /// The error that ended the writing early, if one did.
     pub error: Option<String>,
+}
+
+impl AudioCaptureStatus {
+    /// Replaces [`Self::frames`].
+    pub fn with_frames(mut self, frames: u64) -> Self {
+        self.frames = frames;
+        self
+    }
+
+    /// Replaces [`Self::dropped_frames`].
+    pub fn with_dropped_frames(mut self, dropped_frames: u64) -> Self {
+        self.dropped_frames = dropped_frames;
+        self
+    }
+
+    /// Replaces [`Self::paused`].
+    pub fn with_paused(mut self, paused: bool) -> Self {
+        self.paused = paused;
+        self
+    }
+
+    /// Replaces [`Self::finished`].
+    pub fn with_finished(mut self, finished: bool) -> Self {
+        self.finished = finished;
+        self
+    }
+
+    /// Replaces [`Self::error`].
+    pub fn with_error(mut self, error: impl Into<String>) -> Self {
+        self.error = Some(error.into());
+        self
+    }
 }
 
 /// What the tap, the writer thread and the game all see.

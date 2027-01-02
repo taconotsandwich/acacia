@@ -10,11 +10,7 @@ use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_voice::voice::modulation::{AudioModulationTarget, AudioModulator};
 
 fn point(value: f32) -> [AudioAutomationPoint; 1] {
-    [AudioAutomationPoint {
-        dsp_sample: 0,
-        value,
-        shape: CurveShape::Linear,
-    }]
+    [AudioAutomationPoint::new(0, value, CurveShape::Linear)]
 }
 
 #[test]

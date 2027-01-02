@@ -105,10 +105,9 @@ fn prepared(graph: &AudioSourceGraphDefinition, tail_seconds: f32) -> AudioSourc
             &AudioMemory::default(),
             None,
             SAMPLE_RATE,
-            AudioSourceGraphOptions {
-                tail_seconds,
-                control_capacity: 16,
-            },
+            AudioSourceGraphOptions::default()
+                .with_tail_seconds(tail_seconds)
+                .with_control_capacity(16),
             |_| None,
         )
         .unwrap()
@@ -260,11 +259,9 @@ fn every_material_rings_at_the_modes_it_promises() {
 }
 
 fn engine() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        mix_layout: Some(AudioSpeakerLayout::for_channels(1).unwrap()),
-        buffer_size: 1024,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(AudioSpeakerLayout::for_channels(1).unwrap())
+        .with_buffer_size(1024);
     let (tx, rx) = crossbeam_channel::bounded(64);
     (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }

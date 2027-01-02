@@ -119,11 +119,7 @@ fn command_pipeline_pause_resume_dsp_clock() {
 
 #[test]
 fn voice_scoring_and_stealing_8_voices_4_slots() {
-    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings {
-        physical_voices: 4,
-        virtual_voices: 8,
-        ..default_config()
-    });
+    let mut mixer = MixerEngine::new_from_config(&default_config().with_physical_voices(4).with_virtual_voices(8));
     let voices = [
         (1.0, 200, 1.0),
         (2.0, 180, 1.0),
@@ -157,13 +153,11 @@ fn voice_scoring_and_stealing_8_voices_4_slots() {
 
 #[test]
 fn spatial_attenuation_and_pan_end_to_end() {
-    let listener = acacia_audio_spatial::AudioListener {
-        position: Vector3::ZERO,
-        forward: -Vector3::UNIT_Z,
-        up: Vector3::UNIT_Y,
-        velocity: Vector3::ZERO,
-        ..Default::default()
-    };
+    let listener = acacia_audio_spatial::AudioListener::default()
+        .with_position(Vector3::ZERO)
+        .with_forward(-Vector3::UNIT_Z)
+        .with_up(Vector3::UNIT_Y)
+        .with_velocity(Vector3::ZERO);
 
     // Source to the right of listener
     let source_pos = Vec3::new(10.0, 0.0, 0.0);
@@ -240,11 +234,7 @@ fn dsp_clock_seconds_accuracy() {
 
 #[test]
 fn voice_stealing_promotes_new_high_priority() {
-    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings {
-        physical_voices: 2,
-        virtual_voices: 3,
-        ..default_config()
-    });
+    let mut mixer = MixerEngine::new_from_config(&default_config().with_physical_voices(2).with_virtual_voices(3));
     let near = start_spatial_voice(&mut mixer, 0, Vec3::X, 10, 1.0);
     let farther = start_spatial_voice(&mut mixer, 1, Vec3::X * 2.0, 10, 1.0);
     mixer.render(&mut [0.0; 16], 8, 2, 48_000);
@@ -340,11 +330,7 @@ fn spatial_commands_emitted_on_transform_change() {
 
 #[test]
 fn two_hundred_play_voice_one_shots() {
-    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings {
-        physical_voices: 64,
-        virtual_voices: 200,
-        ..default_config()
-    });
+    let mut mixer = MixerEngine::new_from_config(&default_config().with_physical_voices(64).with_virtual_voices(200));
     let monitors: Vec<_> = (0..200)
         .map(|id| start_spatial_voice(&mut mixer, id, Vec3::X * id as f32, 128, 1.0))
         .collect();

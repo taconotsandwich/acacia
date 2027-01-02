@@ -129,14 +129,14 @@ fn the_output_format_reads_back_what_the_open_output_reported() {
     let (tx, _rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
     assert_eq!(state.output_format(), None);
-    let format = acacia_audio_io::output::AudioOutputFormat {
-        buffering: Default::default(),
-        backend: acacia_audio_mixer::backend::AudioBackend::Alsa,
-        device_id: "hw:1".into(),
-        device_name: "Speakers".into(),
-        sample_rate: 44_100,
-        channels: 6,
-    };
+    let format = acacia_audio_io::output::AudioOutputFormat::new(
+        Default::default(),
+        acacia_audio_mixer::backend::AudioBackend::Alsa,
+        "hw:1",
+        "Speakers",
+        44_100,
+        6,
+    );
 
     AudioStateInternal::set_output_format(&mut state, Some(format.clone()));
 
@@ -193,12 +193,10 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
         )
         .unwrap();
 
-    let replacement_config = AudioMixerSettings {
-        physical_voices: 4,
-        virtual_voices: 7,
-        speed_of_sound: 330.0,
-        ..AudioMixerSettings::default()
-    };
+    let replacement_config = AudioMixerSettings::default()
+        .with_physical_voices(4)
+        .with_virtual_voices(7)
+        .with_speed_of_sound(330.0);
     let (new_tx, _new_rx) = acacia_audio_clock::transport::runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(
         replacement_config.physical_voices as usize,
@@ -245,28 +243,20 @@ fn play_rejects_a_buffer_with_a_partial_interleaved_frame() {
 
 #[test]
 fn queue_full_play_restores_the_voice_selected_for_eviction() {
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 1,
-        command_queue_capacity: 1,
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(1)
+        .with_command_queue_capacity(1);
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
-    let low_priority = AudioPlayOptions {
-        priority: acacia_audio_core::AudioPriority::new(10),
-        ..AudioPlayOptions::default()
-    };
+    let low_priority = AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(10));
     let original = state.play(&clip, &low_priority).expect("first voice");
     rx.try_recv().expect("drain the first play command");
     state
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("fill the queue");
-    let high_priority = AudioPlayOptions {
-        priority: acacia_audio_core::AudioPriority::new(20),
-        ..AudioPlayOptions::default()
-    };
+    let high_priority = AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(20));
 
     let error = state.play(&clip, &high_priority).unwrap_err();
 

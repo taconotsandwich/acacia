@@ -21,11 +21,7 @@ fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioComman
 }
 
 fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
-    AudioAutomationPoint {
-        dsp_sample,
-        value,
-        shape: CurveShape::Linear,
-    }
+    AudioAutomationPoint::new(dsp_sample, value, CurveShape::Linear)
 }
 
 const LOOKAHEAD_REFUSAL: &str = "latency-changing lookahead requires a prepared routing update";

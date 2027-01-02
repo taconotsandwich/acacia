@@ -116,11 +116,7 @@ fn assert_moved(calls: &[Call], low: f32, high: f32) {
 #[test]
 fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
     let (mut app, pad) = boot();
-    let instant = AudioEnvelopeOptions {
-        attack_ms: 0.0,
-        release_ms: 0.0,
-        ..Default::default()
-    };
+    let instant = AudioEnvelopeOptions::default().with_attack_ms(0.0).with_release_ms(0.0);
     {
         let resources = app.world.resources();
         let mut audio = resources.borrow_mut::<Audio>().unwrap();
@@ -133,14 +129,7 @@ fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
     let frames = 48_000;
     let clip = AudioClip::buffered(vec![0.5; frames].into(), 48_000, 1, frames as u64, 1.0);
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                bus,
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_bus(bus).with_looping(true))
         .unwrap();
     app.run_once();
     assert_eq!(pad.take(), [], "nothing rendered yet");

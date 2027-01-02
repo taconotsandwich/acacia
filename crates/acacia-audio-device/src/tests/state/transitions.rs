@@ -5,11 +5,9 @@ use acacia_audio_core::{AudioClip, AudioError};
 
 #[test]
 fn cancelling_a_transition_refuses_while_the_pool_cannot_take_its_sources_back() {
-    let config = AudioMixerSettings {
-        physical_voices: 2,
-        virtual_voices: 2,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(2)
+        .with_virtual_voices(2);
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(tx, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);

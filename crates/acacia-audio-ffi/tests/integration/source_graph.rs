@@ -104,11 +104,9 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
     use acacia_core::AssetId;
     use acacia_loader::{Handle, UntypedHandle};
     use acacia_scripting_core::assets::alloc_asset_handle;
-    let config = acacia_audio::AudioMixerSettings {
-        mix_layout: Some(acacia_audio::AudioSpeakerLayout::mono()),
-        command_queue_capacity: 16,
-        ..Default::default()
-    };
+    let config = acacia_audio::AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio::AudioSpeakerLayout::mono())
+        .with_command_queue_capacity(16);
     let (mut world, rx) = super::support::audio_world_with_config(config.clone());
     rx.try_iter().for_each(drop);
     let asset = Handle::<AudioClip>::new(AssetId::new());
@@ -263,11 +261,9 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
         .connect(AudioGraphPin::new(3, "out"), AudioGraphPin::new(4, "gain"))
         .output("audio", AudioGraphPin::new(4, "audio"));
     let bytes = definition.to_runtime_bytes().unwrap();
-    let config = acacia_audio::AudioMixerSettings {
-        mix_layout: Some(acacia_audio::AudioSpeakerLayout::mono()),
-        command_queue_capacity: 8,
-        ..Default::default()
-    };
+    let config = acacia_audio::AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio::AudioSpeakerLayout::mono())
+        .with_command_queue_capacity(8);
     let (mut world, rx) = super::support::audio_world_with_config(config.clone());
     rx.try_iter().for_each(drop);
     let (mut id, mut clip, mut graph, mut voice) = ([0; 16], 0, 0, 0);

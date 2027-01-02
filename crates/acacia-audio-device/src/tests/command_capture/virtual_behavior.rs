@@ -51,12 +51,10 @@ fn at_frame(frame: usize) -> f32 {
 }
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        buffer_size: 1_024,
-        physical_voices: 1,
-        virtual_voices: 4,
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_buffer_size(1_024)
+        .with_physical_voices(1)
+        .with_virtual_voices(4)
 }
 
 fn low(run: &mut Run, settings: VirtualSettings) -> AudioVoiceId {
@@ -64,10 +62,7 @@ fn low(run: &mut Run, settings: VirtualSettings) -> AudioVoiceId {
         .play_event_voice(
             &ramp(),
             &WithVirtual(
-                AudioPlayOptions {
-                    priority: acacia_audio_core::AudioPriority::new(1),
-                    ..Default::default()
-                },
+                AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(1)),
                 settings,
             ),
             false,
@@ -80,11 +75,9 @@ fn high(run: &mut Run) -> AudioVoiceId {
     run.audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_priority(acacia_audio_core::AudioPriority::new(255))
+                .with_looping(true),
         )
         .unwrap()
 }
@@ -270,14 +263,7 @@ fn threshold_fade(block: usize) -> Vec<f32> {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.samples.clear();
     run.audio
-        .set_volume(
-            voice,
-            0.0,
-            AudioFade {
-                seconds: 0.05,
-                ..AudioFade::IMMEDIATE
-            },
-        )
+        .set_volume(voice, 0.0, AudioFade::IMMEDIATE.with_seconds(0.05))
         .unwrap();
     render_cut(&mut run, COMMON_FRAMES, block);
     capture.stop();

@@ -17,9 +17,24 @@ mod queue;
 pub(super) use queue::Producer;
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct MidiInputOptions {
     pub capacity: u32,
     pub max_message_bytes: u32,
+}
+
+impl MidiInputOptions {
+    /// Replaces [`Self::capacity`].
+    pub fn with_capacity(mut self, capacity: u32) -> Self {
+        self.capacity = capacity;
+        self
+    }
+
+    /// Replaces [`Self::max_message_bytes`].
+    pub fn with_max_message_bytes(mut self, max_message_bytes: u32) -> Self {
+        self.max_message_bytes = max_message_bytes;
+        self
+    }
 }
 
 impl Default for MidiInputOptions {
@@ -46,6 +61,7 @@ impl Validate for MidiInputOptions {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MidiInputEventInfo {
     pub timestamp_micros: u64,
     /// DSP clock observed when the complete message arrived, at render-block
@@ -56,12 +72,14 @@ pub struct MidiInputEventInfo {
 }
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct MidiInputEvent {
     pub info: MidiInputEventInfo,
     pub message: MidiMessage,
 }
 
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct MidiInputStatus {
     pub decoder: MidiDecoderStatus,
     pub dropped: u64,

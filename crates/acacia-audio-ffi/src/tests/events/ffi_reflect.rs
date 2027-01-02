@@ -21,13 +21,12 @@ fn the_settings_cross_the_abi_and_bad_ones_stay_out() {
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
         settings,
-        AudioReflectSettings {
-            enabled: true,
-            max_order: 3,
-            max_reflections: 40,
-            max_distance: 80.0,
-            level_db: -6.0,
-        }
+        AudioReflectSettings::default()
+            .with_enabled(true)
+            .with_max_order(3)
+            .with_max_reflections(40)
+            .with_max_distance(80.0)
+            .with_level_db(-6.0)
     );
     assert_ne!(refused, StatusCode::Ok);
     assert_eq!(kept, settings);

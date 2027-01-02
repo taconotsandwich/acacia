@@ -857,6 +857,7 @@
     <Compile Include="AudioVcaInspection.cs" />
     <Compile Include="AudioVoiceInspection.cs" />
     <Compile Include="AudioInspectionJsonContext.cs" />
+    <Compile Include="AudioInspectionLimitConverter.cs" />
     <Compile Include="AudioInspectionReader.cs" />
     <Compile Include="AudioInspectionVoiceIdConverter.cs" />
     <Compile Include="AudioInspectionVcaIdConverter.cs" />

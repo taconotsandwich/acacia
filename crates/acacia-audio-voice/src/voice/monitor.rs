@@ -15,9 +15,16 @@ use timeline::PlaybackTimeline;
 pub use timeline::RenderProgress;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioVoiceStatus {
     pub state: AudioRenderState,
     pub dsp_sample: u64,
+}
+
+impl AudioVoiceStatus {
+    pub const fn new(state: AudioRenderState, dsp_sample: u64) -> Self {
+        Self { state, dsp_sample }
+    }
 }
 
 impl AudioVoiceStatus {

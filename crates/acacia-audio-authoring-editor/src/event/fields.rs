@@ -65,7 +65,7 @@ pub(crate) fn parse_fade(field: &str, text: &str) -> Result<AudioFade, Diagnosti
     if words.next().is_some() {
         return Err(error(field, "A fade is its seconds, then its shape."));
     }
-    Ok(AudioFade { seconds, shape })
+    Ok(AudioFade::new(seconds, shape))
 }
 
 pub(crate) fn fade_text(fade: AudioFade) -> String {
@@ -76,7 +76,7 @@ pub(crate) fn fade_text(fade: AudioFade) -> String {
         CurveShape::SCurve => "s_curve",
         CurveShape::Log => "log",
         CurveShape::Exponential => "exponential",
-        CurveShape::Constant => "constant",
+        _ => "constant",
     };
     format!("{} {shape}", fade.seconds)
 }

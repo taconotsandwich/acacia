@@ -34,23 +34,22 @@ const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = 
 
 const NONE: &str = "No concurrency groups.";
 const SHOWN: &str = "Steps: at most 2, stop_oldest, per owner, retrigger 0.25 s, steal fade 0.5 s s_curve, ducks by 0.5 on priority, attack 0.125 s, recovery 0.75 s";
-const SETTINGS: AudioConcurrencySettings = AudioConcurrencySettings {
-    max_count: 2,
-    rule: AudioConcurrencyRule::StopOldest,
-    limit_to_owner: true,
-    retrigger_seconds: 0.25,
-    steal_fade: AudioFade {
-        seconds: 0.5,
-        shape: CurveShape::SCurve,
-    },
-    ducking: AudioConcurrencyDucking {
-        volume_scale: 0.5,
-        mode: AudioDuckingMode::Priority,
-        attack_seconds: 0.125,
-        recovery_seconds: 0.75,
-        can_recover: true,
-    },
-};
+fn settings() -> AudioConcurrencySettings {
+    AudioConcurrencySettings::default()
+        .with_max_count(2)
+        .with_rule(AudioConcurrencyRule::StopOldest)
+        .with_limit_to_owner(true)
+        .with_retrigger_seconds(0.25)
+        .with_steal_fade(AudioFade::new(0.5, CurveShape::SCurve))
+        .with_ducking(
+            AudioConcurrencyDucking::default()
+                .with_volume_scale(0.5)
+                .with_mode(AudioDuckingMode::Priority)
+                .with_attack_seconds(0.125)
+                .with_recovery_seconds(0.75)
+                .with_can_recover(true),
+        )
+}
 
 fn concurrency_page() -> Documents {
     let write = move |session: &mut acacia_editor::session::EditorSession| {
@@ -101,7 +100,7 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     type_group(&mut editor);
     editor.click(SET);
     editor.settle("the group shows", |editor| editor.shown(GROUPS) == SHOWN);
-    assert_eq!(on_disk(&editor), vec![("Steps".to_string(), SETTINGS)]);
+    assert_eq!(on_disk(&editor), vec![("Steps".to_string(), settings())]);
     let written = editor.disk(MIXER_PATH);
     assert!(written.contains("future_key = \"kept\""), "{written}");
 
@@ -134,10 +133,7 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     editor.type_into(RETRIGGER, "");
     editor.click(SET);
     editor.settle("the count moves", |editor| editor.shown(GROUPS).contains("at most 4"));
-    let expected = AudioConcurrencySettings {
-        max_count: 4,
-        ..SETTINGS
-    };
+    let expected = settings().with_max_count(4);
     assert_eq!(on_disk(&editor), vec![("Steps".to_string(), expected)]);
 
     editor.click(REMOVE);

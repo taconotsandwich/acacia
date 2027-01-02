@@ -651,8 +651,8 @@ public class AudioEventDispatcherTests : IDisposable
         buf[0] = (byte)info.Kind;
         buf[1] = info.IsDefault ? (byte)1 : (byte)0;
         buf[2] = (byte)info.Backend;
-        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(3, 2), info.Channels ?? 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(5, 4), info.SampleRate ?? 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(3, 2), (ushort)(info.Channels ?? 0));
+        BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(5, 4), (uint)(info.SampleRate ?? 0));
         BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(9, 4), (uint)id.Length);
         id.CopyTo(buf, 13);
         int nameOff = 13 + id.Length;

@@ -30,35 +30,31 @@ mod seek;
 mod voice;
 
 fn region() -> MidiRegion {
-    MidiRegion {
-        keys: MidiKeyRange::default(),
-        velocities: MidiKeyRange::default(),
-        sample: 0,
-        sample_options: MidiSampleOptions {
-            loop_region: Some(MidiSampleLoop {
-                start_frame: 0,
-                length_frames: 1,
-            }),
-            ..Default::default()
-        },
-        key_group: 0,
-        self_non_exclusive: false,
-        articulation: None,
-    }
+    MidiRegion::default()
+        .with_keys(MidiKeyRange::default())
+        .with_velocities(MidiKeyRange::default())
+        .with_sample(0)
+        .with_sample_options(MidiSampleOptions::default().with_loop_region(MidiSampleLoop {
+            start_frame: 0,
+            length_frames: 1,
+        }))
+        .with_key_group(0)
+        .with_self_non_exclusive(false)
 }
 
 fn bank(regions: Vec<MidiRegion>, art: MidiArticulation) -> MidiSampleBank {
     MidiSampleBank::new(
         &acacia_audio_core::AudioMemory::default(),
         vec![AudioClip::buffered(vec![1.0].into(), 100, 1, 1, 0.01)],
-        vec![MidiInstrument {
-            bank: 0,
-            program: 0,
-            drums: false,
-            name: "tone".into(),
-            regions,
-            articulation: art,
-        }],
+        vec![
+            MidiInstrument::default()
+                .with_bank(0)
+                .with_program(0)
+                .with_drums(false)
+                .with_name("tone")
+                .with_regions(regions)
+                .with_articulation(art),
+        ],
         MidiBankOptions::default(),
     )
     .unwrap()
@@ -70,11 +66,7 @@ fn sampler(art: MidiArticulation) -> Box<Sampler> {
         bank(vec![region()], art),
         None,
         100,
-        MidiSamplerOptions {
-            max_voices: 8,
-            device_id: 0,
-            ..Default::default()
-        },
+        MidiSamplerOptions::default().with_max_voices(8).with_device_id(0),
     )
     .unwrap();
     value.message(&[0xb0, 7, 127]);
@@ -102,16 +94,15 @@ fn close(actual: f32, expected: f32) {
 
 #[test]
 fn envelope_attack_is_linear_decay_and_release_are_decibels() {
-    let mut value = sampler(MidiArticulation {
-        amplitude: MidiEnvelope {
-            attack_seconds: 0.1,
-            decay_seconds: 0.2,
-            sustain: 0.5,
-            release_seconds: 0.2,
-            ..Default::default()
-        },
-        ..Default::default()
-    });
+    let mut value = sampler(
+        MidiArticulation::default().with_amplitude(
+            MidiEnvelope::default()
+                .with_attack_seconds(0.1)
+                .with_decay_seconds(0.2)
+                .with_sustain(0.5)
+                .with_release_seconds(0.2),
+        ),
+    );
     value.message(&[0x90, 60, 127]);
     for frame in 0..=10 {
         close(value.sample(0, 1.0)[0], frame as f32 / 10.0);
@@ -130,13 +121,7 @@ fn envelope_attack_is_linear_decay_and_release_are_decibels() {
 
 #[test]
 fn immediate_attack_preserves_first_transient_and_keyoff_releases_during_attack() {
-    let mut value = sampler(MidiArticulation {
-        amplitude: MidiEnvelope {
-            sustain: 0.5,
-            ..Default::default()
-        },
-        ..Default::default()
-    });
+    let mut value = sampler(MidiArticulation::default().with_amplitude(MidiEnvelope::default().with_sustain(0.5)));
     value.message(&[0x90, 60, 127]);
     close(value.sample(0, 1.0)[0], 1.0);
     close(value.sample(0, 1.0)[0], 10.0_f32.powf(-2.4));
@@ -146,14 +131,13 @@ fn immediate_attack_preserves_first_transient_and_keyoff_releases_during_attack(
     value.message(&[0x90, 60, 127]);
     assert_eq!(value.sample(0, 1.0), [0.0; 2]);
 
-    let mut value = sampler(MidiArticulation {
-        amplitude: MidiEnvelope {
-            attack_seconds: 1.0,
-            release_seconds: 1.0,
-            ..Default::default()
-        },
-        ..Default::default()
-    });
+    let mut value = sampler(
+        MidiArticulation::default().with_amplitude(
+            MidiEnvelope::default()
+                .with_attack_seconds(1.0)
+                .with_release_seconds(1.0),
+        ),
+    );
     value.message(&[0x90, 60, 127]);
     for _ in 0..50 {
         value.sample(0, 1.0);
@@ -167,14 +151,12 @@ fn immediate_attack_preserves_first_transient_and_keyoff_releases_during_attack(
 fn velocity_and_key_scale_envelope_times_in_time_cents() {
     use acacia_audio_midi::sampler::envelope::{Envelope, EnvelopeKind};
     let mut env = Envelope::new(
-        MidiEnvelope {
-            attack_seconds: 1.0,
-            velocity_attack_cents: -2400.0,
-            decay_seconds: 1.0,
-            key_decay_cents: 2400.0,
-            sustain: 0.0,
-            ..Default::default()
-        },
+        MidiEnvelope::default()
+            .with_attack_seconds(1.0)
+            .with_velocity_attack_cents(-2400.0)
+            .with_decay_seconds(1.0)
+            .with_key_decay_cents(2400.0)
+            .with_sustain(0.0),
         EnvelopeKind::Pitch,
         64,
         64,
@@ -207,12 +189,12 @@ fn volume_expression_velocity_pan_and_signed_lfo_gain_match_signal_levels() {
     let output = value.sample(0, 1.0);
     close(output[0].powi(2) + output[1].powi(2), (64.0_f32 / 127.0).powi(4));
 
-    let mut value = sampler(MidiArticulation {
-        lfo_hz: 25.0,
-        lfo_delay_seconds: 0.0,
-        lfo_gain_db: -6.0,
-        ..Default::default()
-    });
+    let mut value = sampler(
+        MidiArticulation::default()
+            .with_lfo_hz(25.0)
+            .with_lfo_delay_seconds(0.0)
+            .with_lfo_gain_db(-6.0),
+    );
     value.message(&[0x90, 60, 127]);
     close(value.sample(0, 1.0)[0], 1.0);
     close(value.sample(0, 1.0)[0], 10.0_f32.powf(-3.0 / 20.0));
@@ -232,11 +214,7 @@ fn midi_file_notes_and_escaped_packets_render_on_exact_frames_and_loop_without_s
         bank(vec![region()], MidiArticulation::default()),
         Some(file),
         100,
-        MidiSamplerOptions {
-            max_voices: 4,
-            device_id: 0,
-            ..Default::default()
-        },
+        MidiSamplerOptions::default().with_max_voices(4).with_device_id(0),
     )
     .unwrap();
     value.set_looping(true).unwrap();
@@ -264,11 +242,7 @@ fn midi_file_notes_and_escaped_packets_render_on_exact_frames_and_loop_without_s
         bank(vec![region()], MidiArticulation::default()),
         Some(escaped),
         100,
-        MidiSamplerOptions {
-            max_voices: 4,
-            device_id: 0,
-            ..Default::default()
-        },
+        MidiSamplerOptions::default().with_max_voices(4).with_device_id(0),
     )
     .unwrap();
     for frame in 0..31 {

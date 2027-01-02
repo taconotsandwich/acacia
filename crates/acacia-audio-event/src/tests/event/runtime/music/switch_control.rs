@@ -485,14 +485,7 @@ fn the_controls_of_the_switch_reach_what_waits_and_what_landed() {
 #[test]
 fn child_options_reach_each_segment() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            buses: vec![AudioBusConfig {
-                name: "Music".into(),
-                id: Some(1),
-                ..Default::default()
-            }],
-            ..Default::default()
-        },
+        AudioMixerSettings::default().with_buses(vec![AudioBusConfig::default().with_name("Music").with_id(1)]),
         256,
     );
     h.clip("grass", 8 * SECOND);

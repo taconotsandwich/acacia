@@ -84,10 +84,7 @@ fn plugin_without_output_keeps_command_sink_open() {
 fn plugin_without_output_drains_its_bounded_command_queue() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        command_queue_capacity: 1,
-        ..AudioMixerSettings::default()
-    });
+    app.add_resource(AudioMixerSettings::default().with_command_queue_capacity(1));
     app.add_plugin(AudioPlugin::without_output());
 
     AudioState::of(&app.world.resource::<Audio>())
@@ -128,11 +125,11 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
 fn plugin_without_output_shares_mixer_diagnostics_with_audio_state() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 1,
-        ..AudioMixerSettings::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_physical_voices(1)
+            .with_virtual_voices(1),
+    );
     app.add_plugin(AudioPlugin::without_output());
 
     for voice_id in [AudioVoiceId::from_raw(1), AudioVoiceId::from_raw(2)] {
@@ -232,16 +229,15 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             min_distance: 2.0,
             max_distance: 30.0,
             attenuation_model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic,
-            cone: Some(acacia_audio_spatial::spatial::cone::AudioCone {
-                inner_angle: 60.0_f32.to_radians(),
-                outer_angle: 120.0_f32.to_radians(),
-                outer_gain: 0.2,
-                ..Default::default()
-            }),
-            occlusion: acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-                occlusion: 0.5,
-                obstruction: 0.25,
-            },
+            cone: Some(
+                acacia_audio_spatial::spatial::cone::AudioCone::default()
+                    .with_inner_angle(60.0_f32.to_radians())
+                    .with_outer_angle(120.0_f32.to_radians())
+                    .with_outer_gain(0.2),
+            ),
+            occlusion: acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+                .with_occlusion(0.5)
+                .with_obstruction(0.25),
             looping: true,
             play_on_start: true,
         }),
@@ -277,10 +273,9 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(component.settings().cone.unwrap().outer_gain, 0.2);
     assert_eq!(
         component.settings().occlusion,
-        acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-            occlusion: 0.5,
-            obstruction: 0.25
-        }
+        acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+            .with_occlusion(0.5)
+            .with_obstruction(0.25)
     );
     assert_eq!(component.settings().min_distance, 2.0);
     assert_eq!(component.settings().max_distance, 30.0);

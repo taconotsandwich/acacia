@@ -337,10 +337,7 @@ fn a_live_edit_holds_until_the_file_next_changes() {
     let id = mount(&mut app, &file(-6.0));
     wait_heard_at(&mut app, voice, -6.0);
 
-    let live = AudioReflectSettings {
-        level_db: -3.0,
-        ..*AudioState::of(&app.world.resource::<Audio>()).reflection_settings()
-    };
+    let live = (*AudioState::of(&app.world.resource::<Audio>()).reflection_settings()).with_level_db(-3.0);
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_reflection_settings(live)
         .unwrap();

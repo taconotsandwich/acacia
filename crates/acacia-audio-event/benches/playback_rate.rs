@@ -16,11 +16,9 @@ const FRAMES: usize = 512;
 const CALLBACKS: usize = 128;
 
 fn fixture(voices: u32) -> (MixerEngine, [f32; FRAMES]) {
-    let config = AudioMixerSettings {
-        physical_voices: voices,
-        buffer_size: FRAMES as u32,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(voices)
+        .with_buffer_size(FRAMES as u32);
     let mut mixer = MixerEngine::new_from_config(&config);
     let data: Arc<[f32]> = (0..RATE).map(|frame| (frame as f32 * 0.03).sin()).collect();
     for id in 1..=voices {

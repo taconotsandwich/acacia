@@ -35,13 +35,11 @@ fn open(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                decode_frames: 1024,
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                .with_decode_frames(1024)
                 // The synchronous fixture refills between 64-frame callbacks; its
                 // 100-frame ring must target enough PCM to cover the whole callback.
-                refill_percent: 100,
-                ..Default::default()
-            },
+                .with_refill_percent(100),
             source: source(FRAMES, RATE),
             codec: AudioCodec::Wav,
             source_rate: RATE,
@@ -139,14 +137,8 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
     let mut engine = engine();
     let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::from_cues(
         &[
-            acacia_audio_core::AudioCue {
-                frame: 2000,
-                ..Default::default()
-            },
-            acacia_audio_core::AudioCue {
-                frame: 2010,
-                ..Default::default()
-            },
+            acacia_audio_core::AudioCue::default().with_frame(2000),
+            acacia_audio_core::AudioCue::default().with_frame(2010),
         ],
         RATE,
         0.0,
@@ -175,17 +167,11 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
     assert!((monitor.position_seconds() - 2.062).abs() < 1e-9);
     assert_eq!(
         monitor.read_marker(),
-        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index: 0,
-            dsp_sample: 66
-        })
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(0, 66))
     );
     assert_eq!(
         monitor.read_marker(),
-        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index: 1,
-            dsp_sample: 76
-        })
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(1, 76))
     );
     assert_eq!(monitor.read_marker(), None);
     assert_eq!(engine.drain_reclaims(), 1);

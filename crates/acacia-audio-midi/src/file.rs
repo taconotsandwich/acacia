@@ -41,10 +41,31 @@ pub enum MidiFileDivision {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct MidiFileOptions {
     pub max_bytes: u32,
     pub max_events: u32,
     pub max_tracks: u16,
+}
+
+impl MidiFileOptions {
+    /// Replaces [`Self::max_bytes`].
+    pub fn with_max_bytes(mut self, max_bytes: u32) -> Self {
+        self.max_bytes = max_bytes;
+        self
+    }
+
+    /// Replaces [`Self::max_events`].
+    pub fn with_max_events(mut self, max_events: u32) -> Self {
+        self.max_events = max_events;
+        self
+    }
+
+    /// Replaces [`Self::max_tracks`].
+    pub fn with_max_tracks(mut self, max_tracks: u16) -> Self {
+        self.max_tracks = max_tracks;
+        self
+    }
 }
 
 impl Default for MidiFileOptions {
@@ -89,6 +110,7 @@ pub enum MidiFileEventKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct MidiFileEvent {
     /// Ticks from the start of the track.
     pub tick: u64,
@@ -97,6 +119,7 @@ pub struct MidiFileEvent {
 
 /// What a MIDI file holds, without its events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MidiFileInfo {
     pub format: MidiFileFormat,
     pub division: MidiFileDivision,
@@ -106,6 +129,7 @@ pub struct MidiFileInfo {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MidiFileTrackInfo {
     /// Includes silence preceding the mandatory end-of-track event.
     pub duration_ticks: u64,

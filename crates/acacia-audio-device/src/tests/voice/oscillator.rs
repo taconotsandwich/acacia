@@ -10,18 +10,12 @@ use acacia_audio_voice::{voice::oscillator::AudioOscillatorOptions, voice::oscil
 
 #[test]
 fn live_retuning_preserves_phase_and_every_waveform_stays_finite() {
-    let mut oscillator = Oscillator::new(AudioOscillatorOptions {
-        frequency: 1000.0,
-        ..Default::default()
-    });
+    let mut oscillator = Oscillator::new(AudioOscillatorOptions::default().with_frequency(1000.0));
     for index in 0..12 {
         let expected = (std::f64::consts::TAU * f64::from(index) / 48.0).sin() * 0.5;
         assert!((f64::from(oscillator.sample(48_000, 1.0)) - expected).abs() < 1e-6);
     }
-    oscillator.set_options(AudioOscillatorOptions {
-        frequency: 2000.0,
-        ..Default::default()
-    });
+    oscillator.set_options(AudioOscillatorOptions::default().with_frequency(2000.0));
     assert!((oscillator.sample(48_000, 1.0) - 0.5).abs() < 1e-6);
     for waveform in [
         AudioWaveform::Sine,
@@ -31,11 +25,12 @@ fn live_retuning_preserves_phase_and_every_waveform_stays_finite() {
         AudioWaveform::Noise,
     ] {
         for frequency in [0.01, 440.0, 23_999.0] {
-            let mut oscillator = Oscillator::new(AudioOscillatorOptions {
-                waveform,
-                frequency,
-                noise_seed: 0,
-            });
+            let mut oscillator = Oscillator::new(
+                AudioOscillatorOptions::default()
+                    .with_waveform(waveform)
+                    .with_frequency(frequency)
+                    .with_noise_seed(0),
+            );
             for _ in 0..1024 {
                 let sample = oscillator.sample(48_000, 4.0);
                 assert!(sample.is_finite() && sample.abs() <= 2.0 / std::f32::consts::PI + 1e-6);
@@ -51,19 +46,16 @@ mod quality;
 #[test]
 fn retuning_across_harmonic_boundaries_preserves_the_waveform() {
     for waveform in [AudioWaveform::Sawtooth, AudioWaveform::Square, AudioWaveform::Triangle] {
-        let mut oscillator = Oscillator::new(AudioOscillatorOptions {
-            waveform,
-            ..Default::default()
-        });
+        let mut oscillator = Oscillator::new(AudioOscillatorOptions::default().with_waveform(waveform));
         for level in 1..11 {
             let boundary = 24_000.0 / f64::from(1 << level);
             for phase in [0.0, 0.0001, 0.13, 0.25, 0.4999, 0.5, 0.731, 0.9999] {
                 let mut sample = |frequency| {
-                    oscillator.set_options(AudioOscillatorOptions {
-                        waveform,
-                        frequency,
-                        ..Default::default()
-                    });
+                    oscillator.set_options(
+                        AudioOscillatorOptions::default()
+                            .with_waveform(waveform)
+                            .with_frequency(frequency),
+                    );
                     oscillator.reset_phase(phase);
                     oscillator.sample(48_000, 1.0)
                 };
@@ -83,10 +75,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
         .play_oscillator(
-            AudioOscillatorOptions {
-                waveform: AudioWaveform::Sawtooth,
-                ..Default::default()
-            },
+            AudioOscillatorOptions::default().with_waveform(AudioWaveform::Sawtooth),
             &AudioPlayOptions::default(),
         )
         .unwrap();
@@ -100,11 +89,9 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
         audio
             .set_oscillator(
                 voice,
-                AudioOscillatorOptions {
-                    waveform,
-                    frequency: 9375.0,
-                    ..Default::default()
-                },
+                AudioOscillatorOptions::default()
+                    .with_waveform(waveform)
+                    .with_frequency(9375.0),
             )
             .unwrap();
         let changed = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -117,11 +104,9 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
 }
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        buffer_size: 16,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_buffer_size(16);
     let (tx, rx) = crossbeam_channel::bounded(32);
     (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
@@ -144,14 +129,8 @@ fn oscillator_voice_supports_scheduling_pause_retune_and_stop() {
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
         .play_oscillator(
-            AudioOscillatorOptions {
-                frequency: 1000.0,
-                ..Default::default()
-            },
-            &AudioPlayOptions {
-                start_at: Some((3).into()),
-                ..Default::default()
-            },
+            AudioOscillatorOptions::default().with_frequency(1000.0),
+            &AudioPlayOptions::default().with_start_at((3).into()),
         )
         .unwrap();
     apply(&mut mixer, &rx);
@@ -164,13 +143,7 @@ fn oscillator_voice_supports_scheduling_pause_retune_and_stop() {
     apply(&mut mixer, &rx);
     assert!(render(&mut mixer, 20).iter().all(|sample| *sample == 0.0));
     audio
-        .set_oscillator(
-            voice,
-            AudioOscillatorOptions {
-                frequency: 2000.0,
-                ..Default::default()
-            },
-        )
+        .set_oscillator(voice, AudioOscillatorOptions::default().with_frequency(2000.0))
         .unwrap();
     audio.resume(voice).unwrap();
     apply(&mut mixer, &rx);
@@ -187,14 +160,8 @@ fn oscillator_render_has_no_callback_allocation_and_playback_rate_keeps_elapsed_
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
         .play_oscillator(
-            AudioOscillatorOptions {
-                frequency: 500.0,
-                ..Default::default()
-            },
-            &AudioPlayOptions {
-                playback_rate: 2.0,
-                ..Default::default()
-            },
+            AudioOscillatorOptions::default().with_frequency(500.0),
+            &AudioPlayOptions::default().with_playback_rate(2.0),
         )
         .unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
@@ -217,10 +184,7 @@ fn invalid_oscillator_options_never_start_a_voice() {
         assert!(
             audio
                 .play_oscillator(
-                    AudioOscillatorOptions {
-                        frequency,
-                        ..Default::default()
-                    },
+                    AudioOscillatorOptions::default().with_frequency(frequency),
                     &AudioPlayOptions::default()
                 )
                 .is_err()
@@ -230,10 +194,7 @@ fn invalid_oscillator_options_never_start_a_voice() {
         audio
             .play_oscillator(
                 AudioOscillatorOptions::default(),
-                &AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                }
+                &AudioPlayOptions::default().with_looping(true)
             )
             .is_err()
     );
@@ -250,14 +211,8 @@ fn phase_reset_applies_to_scheduled_paused_and_playing_voices_without_seeking() 
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
         .play_oscillator(
-            AudioOscillatorOptions {
-                frequency: 1000.0,
-                ..Default::default()
-            },
-            &AudioPlayOptions {
-                start_at: Some(3.into()),
-                ..Default::default()
-            },
+            AudioOscillatorOptions::default().with_frequency(1000.0),
+            &AudioPlayOptions::default().with_start_at(3.into()),
         )
         .unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
@@ -289,11 +244,9 @@ fn phase_reset_applies_to_scheduled_paused_and_playing_voices_without_seeking() 
 
 #[test]
 fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_commands() {
-    let options = AudioOscillatorOptions {
-        waveform: AudioWaveform::Noise,
-        noise_seed: 123,
-        ..Default::default()
-    };
+    let options = AudioOscillatorOptions::default()
+        .with_waveform(AudioWaveform::Noise)
+        .with_noise_seed(123);
     let mut actual = Oscillator::new(options);
     let mut expected = Oscillator::new(options);
     for phase in [0.0, 0.5, 0.999] {
@@ -323,10 +276,7 @@ fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_comma
 
 #[test]
 fn oscillator_snapshot_rejects_invalid_state_without_changing_playback() {
-    let options = AudioOscillatorOptions {
-        waveform: AudioWaveform::Noise,
-        ..Default::default()
-    };
+    let options = AudioOscillatorOptions::default().with_waveform(AudioWaveform::Noise);
     let mut oscillator = Oscillator::new(options);
     for _ in 0..117 {
         oscillator.sample(48000, 0.731);

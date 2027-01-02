@@ -55,13 +55,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
         .unwrap();
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
     let voice = audio
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     assert_eq!(
         registry.get(id).unwrap().live_instances(),
@@ -80,10 +74,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
         audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("native")),
-                    ..Default::default()
-                }
+                &AudioPlayOptions::default().with_spatializer(acacia_audio_spatial::AudioSpatializer::new("native"))
             )
             .is_err()
     );

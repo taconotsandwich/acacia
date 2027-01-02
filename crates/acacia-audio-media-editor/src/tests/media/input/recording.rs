@@ -16,13 +16,14 @@ use super::super::rig::InputCommand;
 use super::{Bench, InputForm, bench, lines};
 use crate::media::worker::Rig;
 
-const OPTIONS: AudioFileRecordingOptions = AudioFileRecordingOptions {
-    format: AudioCaptureFormat::Int16,
-    buffer_ms: 500,
-    max_frames: 96_000,
-};
+fn options() -> AudioFileRecordingOptions {
+    AudioFileRecordingOptions::default()
+        .with_format(AudioCaptureFormat::Int16)
+        .with_buffer_ms(500)
+        .with_max_frames(96_000)
+}
 
-/// The samples in the file, by its header. `OPTIONS` writes 16 bits of one channel.
+/// The samples in the file, by its header. `options()` writes 16 bits of one channel.
 fn samples_in(file: &Path) -> u64 {
     let bytes = fs::read(file).unwrap();
     let chunk = bytes.windows(4).position(|name| name == b"data").unwrap();
@@ -48,7 +49,7 @@ impl Booth {
     }
 
     fn record(&mut self) {
-        self.record_with(OPTIONS);
+        self.record_with(options());
     }
 
     fn record_with(&mut self, options: AudioFileRecordingOptions) {
@@ -89,7 +90,7 @@ fn recording_needs_a_capture_to_record() {
     bench.rig.handle(InputCommand::Record {
         file: dir.path().join("take.wav"),
         name: "take".to_owned(),
-        options: OPTIONS,
+        options: options(),
     });
     assert!(bench.rig.status().message.contains("Start the capture first"));
     assert_eq!(bench.rig.status().recording, None);
@@ -228,10 +229,7 @@ fn a_recording_whose_write_failed_says_so_and_keeps_nothing() {
 #[test]
 fn the_frame_limit_ends_the_recording_and_keeps_it() {
     let mut booth = Booth::new();
-    booth.record_with(AudioFileRecordingOptions {
-        max_frames: 960,
-        ..OPTIONS
-    });
+    booth.record_with(options().with_max_frames(960));
     booth.speak(960);
 
     acacia_benchmark_support::wait_until("recording did not complete", None, || {
@@ -269,7 +267,7 @@ fn closing_the_window_gives_up_a_running_recording() {
     rig.handle(InputCommand::Record {
         file: file.clone(),
         name: "voice".to_owned(),
-        options: OPTIONS,
+        options: options(),
     });
     assert!(file.exists());
 

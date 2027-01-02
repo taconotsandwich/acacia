@@ -12,12 +12,10 @@ const WINDOW: usize = 2048;
 const BIN: usize = 43;
 
 fn options(window: AudioSpectrumWindow) -> AudioSpectrumOptions {
-    AudioSpectrumOptions {
-        window_size: WINDOW,
-        window,
-        hop_size: 1024,
-        ..Default::default()
-    }
+    AudioSpectrumOptions::default()
+        .with_window_size(WINDOW)
+        .with_window(window)
+        .with_hop_size(1024)
 }
 
 fn bin_hz(bin: usize) -> f32 {
@@ -121,11 +119,7 @@ fn nothing_is_published_before_the_first_hop_completes() {
 
 #[test]
 fn a_zero_hop_means_half_the_window() {
-    let options = AudioSpectrumOptions {
-        window_size: 256,
-        hop_size: 0,
-        ..Default::default()
-    };
+    let options = AudioSpectrumOptions::default().with_window_size(256).with_hop_size(0);
     let mut analyzer = SpectrumAnalyzer::new(&options, RATE, None).unwrap();
     let shared = analyzer.shared();
     let mut snapshot = AudioSpectrumSnapshot::default();
@@ -155,33 +149,11 @@ fn reset_forgets_the_window_but_keeps_counting() {
 #[test]
 fn options_are_checked_before_anything_is_built() {
     let rejected = [
+        (AudioSpectrumOptions::default().with_window_size(1000), "window_size"),
+        (AudioSpectrumOptions::default().with_window_size(64), "window_size"),
+        (AudioSpectrumOptions::default().with_window_size(32_768), "window_size"),
         (
-            AudioSpectrumOptions {
-                window_size: 1000,
-                ..Default::default()
-            },
-            "window_size",
-        ),
-        (
-            AudioSpectrumOptions {
-                window_size: 64,
-                ..Default::default()
-            },
-            "window_size",
-        ),
-        (
-            AudioSpectrumOptions {
-                window_size: 32_768,
-                ..Default::default()
-            },
-            "window_size",
-        ),
-        (
-            AudioSpectrumOptions {
-                window_size: 256,
-                hop_size: 257,
-                ..Default::default()
-            },
+            AudioSpectrumOptions::default().with_window_size(256).with_hop_size(257),
             "hop_size",
         ),
     ];
@@ -269,12 +241,10 @@ fn an_empty_snapshot_reads_as_silence() {
     assert_eq!(snapshot.bin_width_hz(), 0.0);
     assert_eq!(snapshot.magnitude_at(440.0), 0.0);
     assert_eq!(snapshot.centroid_hz(), 0.0);
-    let snapshot = AudioSpectrumSnapshot {
-        magnitudes: vec![0.0, 1.0, 0.0],
-        sample_rate: 8,
-        window_size: 4,
-        ..Default::default()
-    };
+    let snapshot = AudioSpectrumSnapshot::default()
+        .with_magnitudes(vec![0.0, 1.0, 0.0])
+        .with_sample_rate(8)
+        .with_window_size(4);
     assert_eq!(snapshot.bin_width_hz(), 2.0);
     assert_eq!(snapshot.peak(), Some((2.0, 1.0)));
     assert_eq!(snapshot.magnitude_at(-1.0), 0.0);
@@ -286,13 +256,12 @@ fn an_empty_snapshot_reads_as_silence() {
 
 #[test]
 fn selected_bins_keep_frequency_phase_and_weighted_centroid() {
-    let options = AudioSpectrumOptions {
-        window: AudioSpectrumWindow::Rectangular,
-        window_size: WINDOW,
-        hop_size: WINDOW,
-        min_hz: bin_hz(7),
-        max_hz: Some(bin_hz(25)),
-    };
+    let options = AudioSpectrumOptions::default()
+        .with_window(AudioSpectrumWindow::Rectangular)
+        .with_window_size(WINDOW)
+        .with_hop_size(WINDOW)
+        .with_min_hz(bin_hz(7))
+        .with_max_hz(bin_hz(25));
     let mut analyzer = SpectrumAnalyzer::new(&options, RATE, None).unwrap();
     let samples: Vec<_> = (0..WINDOW)
         .map(|frame| {
@@ -319,13 +288,12 @@ fn selected_bins_keep_frequency_phase_and_weighted_centroid() {
 #[test]
 fn single_dc_and_nyquist_bins_keep_edge_scaling() {
     for bin in [0, WINDOW / 2] {
-        let options = AudioSpectrumOptions {
-            window: AudioSpectrumWindow::Rectangular,
-            window_size: WINDOW,
-            hop_size: WINDOW,
-            min_hz: bin_hz(bin),
-            max_hz: Some(bin_hz(bin)),
-        };
+        let options = AudioSpectrumOptions::default()
+            .with_window(AudioSpectrumWindow::Rectangular)
+            .with_window_size(WINDOW)
+            .with_hop_size(WINDOW)
+            .with_min_hz(bin_hz(bin))
+            .with_max_hz(bin_hz(bin));
         let mut analyzer = SpectrumAnalyzer::new(&options, RATE, None).unwrap();
         let samples: Vec<_> = (0..WINDOW)
             .map(|frame| if bin == 0 || frame % 2 == 0 { 0.25 } else { -0.25 })
@@ -352,10 +320,10 @@ fn invalid_or_unresolvable_frequency_ranges_are_rejected() {
         (1.0, Some(2.0)),
         (24_001.0, None),
     ] {
-        let options = AudioSpectrumOptions {
-            min_hz,
-            max_hz,
-            ..Default::default()
+        let options = {
+            let mut options = AudioSpectrumOptions::default().with_min_hz(min_hz);
+            options.max_hz = max_hz;
+            options
         };
         assert!(matches!(
             SpectrumAnalyzer::new(&options, RATE, None),

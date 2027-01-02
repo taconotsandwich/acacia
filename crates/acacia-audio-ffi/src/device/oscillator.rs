@@ -16,11 +16,10 @@ use acacia_audio_core::AudioVoiceId;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 pub(crate) fn resolve(options: In<'_, FfiAudioOscillatorOptions>) -> Result<AudioOscillatorOptions, StatusCode> {
     let options = abi::required(options).map_err(|err| report("oscillator", err))?;
-    Ok(AudioOscillatorOptions {
-        waveform: super::clip::resolve_waveform(options.waveform)?,
-        frequency: options.frequency,
-        noise_seed: options.noise_seed,
-    })
+    Ok(AudioOscillatorOptions::default()
+        .with_waveform(super::clip::resolve_waveform(options.waveform)?)
+        .with_frequency(options.frequency)
+        .with_noise_seed(options.noise_seed))
 }
 
 /// Start a live oscillator with optional spatial placement in `options` and return its voice id.

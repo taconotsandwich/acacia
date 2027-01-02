@@ -58,14 +58,12 @@ pub unsafe extern "C" fn audio_probe_voice_processing(
     let clock = AudioClock::from_dsp(probe.app.world.resource::<AudioClock>().dsp().clone());
     let memory = acacia_audio::engine::AudioState::of(&probe.app.world.resource::<acacia_audio::Audio>()).memory();
     match probe.app.world.resource_mut::<AudioInput>().open(
-        &AudioInputOptions {
-            processing: AudioInputProcessingOptions {
-                echo_cancellation: mode(echo),
-                noise_suppression: mode(noise),
-                automatic_gain_control: mode(gain),
-            },
-            ..Default::default()
-        },
+        &AudioInputOptions::default().with_processing(
+            AudioInputProcessingOptions::default()
+                .with_echo_cancellation(mode(echo))
+                .with_noise_suppression(mode(noise))
+                .with_automatic_gain_control(mode(gain)),
+        ),
         &clock,
         &memory,
     ) {
@@ -101,13 +99,8 @@ pub unsafe extern "C" fn audio_probe_processing(probe: *mut Probe, mode: i32) ->
         _ => Mode::Disabled,
     };
     match probe.app.world.resource_mut::<AudioInput>().open(
-        &AudioInputOptions {
-            processing: AudioInputProcessingOptions {
-                echo_cancellation: mode,
-                ..Default::default()
-            },
-            ..Default::default()
-        },
+        &AudioInputOptions::default()
+            .with_processing(AudioInputProcessingOptions::default().with_echo_cancellation(mode)),
         &clock,
         &memory,
     ) {
@@ -135,10 +128,7 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
     };
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        output_backend: Some(backend),
-        ..Default::default()
-    });
+    app.add_resource(AudioMixerSettings::default().with_output_backend(backend));
     app.add_plugin(AudioPlugin);
     {
         let state_audio = app.world.resource::<Audio>();
@@ -154,10 +144,7 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
         .world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_looping(true),
         )
         .unwrap();
     let clock = AudioClock::from_dsp(app.world.resource::<AudioClock>().dsp().clone());
@@ -195,11 +182,7 @@ pub unsafe extern "C" fn audio_probe_secondary(probe: *mut Probe, rate: i32) -> 
         let clock = AudioClock::from_dsp(probe.app.world.resource::<AudioClock>().dsp().clone());
         let memory = acacia_audio::engine::AudioState::of(&probe.app.world.resource::<acacia_audio::Audio>()).memory();
         match probe.app.world.resource_mut::<AudioInput>().open(
-            &AudioInputOptions {
-                sample_rate: Some(rate as u32),
-                channels: 1,
-                ..Default::default()
-            },
+            &AudioInputOptions::default().with_sample_rate(rate as u32).with_channels(1),
             &clock,
             &memory,
         ) {

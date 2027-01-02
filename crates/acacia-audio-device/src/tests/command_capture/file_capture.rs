@@ -86,13 +86,11 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
             AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
         ] {
             let scratch = Scratch::new();
-            let config = AudioMixerSettings {
-                buffer_size: 64,
-                physical_voices: 4,
-                virtual_voices: 4,
-                mix_layout: Some(layout),
-                ..Default::default()
-            };
+            let config = AudioMixerSettings::default()
+                .with_buffer_size(64)
+                .with_physical_voices(4)
+                .with_virtual_voices(4)
+                .with_mix_layout(layout);
             let mut run = Run::configured(config.clone());
             let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
             let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -100,18 +98,16 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
                 .start_capture(
                     AudioBusId::MASTER,
                     scratch.path("original.wav"),
-                    &AudioCaptureOptions { format, buffer_ms: 1 },
+                    &AudioCaptureOptions::default().with_format(format).with_buffer_ms(1),
                 )
                 .unwrap();
             run.audio
                 .play(
                     &clip(),
-                    &AudioPlayOptions {
-                        pan: 0.6,
-                        volume: 3.0,
-                        looping: true,
-                        ..Default::default()
-                    },
+                    &AudioPlayOptions::default()
+                        .with_pan(0.6)
+                        .with_volume(3.0)
+                        .with_looping(true),
                 )
                 .unwrap();
             for frames in [257, 113, 91] {
@@ -304,10 +300,7 @@ fn command_capture_file_observation_exhaustion_preserves_native_writing() {
         &scratch.path("original.wav"),
         &AudioSpeakerLayout::stereo(),
         run.audio.clock_handle(),
-        &AudioCaptureOptions {
-            buffer_ms: 1,
-            ..Default::default()
-        },
+        &AudioCaptureOptions::default().with_buffer_ms(1),
         None,
     )
     .unwrap();
@@ -339,10 +332,9 @@ fn command_capture_file_start_validates_wave_rate_before_allocating_the_ring() {
                 &scratch.path("invalid.wav"),
                 &AudioSpeakerLayout::stereo(),
                 std::sync::Arc::new(acacia_audio_clock::DspClock::new(u32::MAX)),
-                &AudioCaptureOptions {
-                    format,
-                    buffer_ms: u32::MAX
-                },
+                &AudioCaptureOptions::default()
+                    .with_format(format)
+                    .with_buffer_ms(u32::MAX),
                 None,
             ),
             Err(AudioError::InvalidParameter {
@@ -358,31 +350,22 @@ fn command_capture_file_start_validates_wave_rate_before_allocating_the_ring() {
 fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_pcm() {
     for format in [AudioCaptureFormat::Int16, AudioCaptureFormat::Float32] {
         let scratch = Scratch::new();
-        let config = AudioMixerSettings {
-            buffer_size: 64,
-            physical_voices: 4,
-            virtual_voices: 4,
-            mix_layout: Some(AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap()),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_physical_voices(4)
+            .with_virtual_voices(4)
+            .with_mix_layout(AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap());
         let mut run = Run::configured(config.clone());
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         mixer
             .start_capture(
                 AudioBusId::MASTER,
                 scratch.path("original.wav"),
-                &AudioCaptureOptions { format, buffer_ms: 1 },
+                &AudioCaptureOptions::default().with_format(format).with_buffer_ms(1),
             )
             .unwrap();
         run.audio
-            .play(
-                &clip(),
-                &AudioPlayOptions {
-                    looping: true,
-                    pan: 0.6,
-                    ..Default::default()
-                },
-            )
+            .play(&clip(), &AudioPlayOptions::default().with_looping(true).with_pan(0.6))
             .unwrap();
         run.render(137);
         let prior = 137 - mixer.capture_status(AudioBusId::MASTER).unwrap().dropped_frames;
@@ -425,7 +408,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
                         .unwrap(),
                     replayed.samples::<i16>().collect::<Result<Vec<_>, _>>().unwrap(),
                 ),
-                AudioCaptureFormat::Float32 => assert_eq!(
+                _ => assert_eq!(
                     original
                         .samples::<f32>()
                         .skip(prior as usize * 2)

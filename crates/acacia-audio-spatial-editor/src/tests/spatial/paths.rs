@@ -90,10 +90,7 @@ fn no_material(_: &str) -> Option<AudioOcclusion> {
 
 /// Walls that let half through.
 fn thin(_: &str) -> Option<AudioOcclusion> {
-    Some(AudioOcclusion {
-        occlusion: 0.5,
-        obstruction: 0.0,
-    })
+    Some(AudioOcclusion::default().with_occlusion(0.5).with_obstruction(0.0))
 }
 
 #[test]

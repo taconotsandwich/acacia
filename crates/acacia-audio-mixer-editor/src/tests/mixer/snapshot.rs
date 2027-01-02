@@ -24,22 +24,18 @@ fn read(text: &str) -> AudioSnapshot {
 }
 
 fn volumes(name: &str, priority: u8, db: f32) -> AudioSnapshot {
-    AudioSnapshot {
-        name: name.to_string(),
-        priority,
-        bus_volumes: vec![("Music".to_string(), db)],
-        effect_params: Vec::new(),
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    }
+    AudioSnapshot::new(name.to_string())
+        .with_priority(priority)
+        .with_bus_volumes(vec![("Music".to_string(), db)])
+        .with_effect_params(Vec::new())
+        .with_fade_in_seconds(0.0)
+        .with_fade_out_seconds(0.0)
 }
 
 fn gains(name: &str, priority: u8, db: f32) -> AudioSnapshot {
-    AudioSnapshot {
-        bus_volumes: Vec::new(),
-        effect_params: vec![("Music".to_string(), 0, 0, db)],
-        ..volumes(name, priority, 0.0)
-    }
+    (volumes(name, priority, 0.0))
+        .with_bus_volumes(Vec::new())
+        .with_effect_params(vec![("Music".to_string(), 0, 0, db)])
 }
 
 fn layer(snapshot: AudioSnapshot, weight: f32) -> Layer {

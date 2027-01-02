@@ -146,6 +146,7 @@ fn source_summary(modulator: &AudioModulator, buses: &[AudioBusEntry]) -> String
         AudioModulator::Sidechain { key_bus, min, max, .. } => {
             format!("sidechain from {}, {min} to {max}", bus_text(key_bus, buses))
         }
+        _ => "another source".into(),
     }
 }
 

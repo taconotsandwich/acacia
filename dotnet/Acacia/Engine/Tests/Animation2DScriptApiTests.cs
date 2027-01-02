@@ -178,7 +178,7 @@ public sealed class Animation2DScriptApiTests
 
         // Cross-world isolation: staleSkin from dropped firstWorld fails with WorldDropped and never aliases harness.
         using var liveWorldSkin = new RuntimeSkin2D(SkeletonRef);
-        Assert.Throws<InvalidOperationException>(() => staleSkin.Clear());
+        Assert.Throws<RuntimeSkin2DException>(() => staleSkin.Clear());
         liveWorldSkin.Clear();
         staleSkin.Dispose();
 
@@ -214,7 +214,7 @@ public sealed class Animation2DScriptApiTests
         }
         animator.ClearSkin();
 
-        Assert.Throws<InvalidOperationException>(() => animator.SetTrackAlpha(0, 0.5f));
+        Assert.Throws<Animator2DException>(() => animator.SetTrackAlpha(0, 0.5f));
 
         AnimationPlayback2D p1 = animator.PlayTrack(0, ClipA, looped: false, TrackMixBlend.Replace, speed: 1.25f);
         Assert.True(p1.Handle.IsValid);
@@ -296,5 +296,13 @@ public sealed class Animation2DScriptApiTests
     {
         var transient = new RuntimeSkin2D(SkeletonRef);
         animator.SetRuntimeSkin(transient);
+    }
+
+    [Fact]
+    public void UnsetRowsReadAsTheirDefaults()
+    {
+        Assert.Equal(Mathematics.Color.White, default(SlotTintOverride2D).Color);
+        Assert.Equal(string.Empty, default(RagdollBoneEntry2D).BoneName);
+        Assert.Equal(1f, default(RagdollBoneEntry2D).PhysicsWeight);
     }
 }

@@ -129,13 +129,7 @@ fn retargeting_a_rendered_future_jump_waits_for_the_output_clock() {
 #[test]
 fn repeated_requests_coalesce_while_the_renderer_is_stalled() {
     for layered in [false, true] {
-        let mut h = Harness::with_config(
-            AudioMixerSettings {
-                virtual_voices: 2,
-                ..Default::default()
-            },
-            16,
-        );
+        let mut h = Harness::with_config(AudioMixerSettings::default().with_virtual_voices(2), 16);
         let id = begin(&mut h, retargetable(layered));
         for _ in 0..128 {
             h.events.trigger_transition(id, "to-chorus", None).unwrap();

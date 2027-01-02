@@ -40,10 +40,7 @@ fn enqueue(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                decode_frames: 1024,
-                ..Default::default()
-            },
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default().with_decode_frames(1024),
             source: source(frames, rate),
             codec: AudioCodec::Wav,
             source_rate: rate,
@@ -70,10 +67,8 @@ fn configured_stream(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                decode_frames: decode_frames as u32,
-                ..Default::default()
-            },
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                .with_decode_frames(decode_frames as u32),
             source: source(48_000, rate),
             codec: AudioCodec::Wav,
             source_rate: rate,

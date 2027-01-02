@@ -5,11 +5,9 @@ use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemoryCategory};
 
 fn setup() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, AudioClip) {
-    let config = AudioMixerSettings {
-        physical_voices: 2,
-        virtual_voices: 8,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(2)
+        .with_virtual_voices(8);
     let (tx, rx) = crossbeam_channel::bounded(4);
     let state = AudioState::new(tx, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 64]), 48_000, 1, 64, 64.0 / 48_000.0);

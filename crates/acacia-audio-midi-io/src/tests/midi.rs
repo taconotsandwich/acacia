@@ -119,10 +119,7 @@ fn wire_decoding_preserves_running_status_sysex_and_realtime_across_all_chunk_si
         assert_eq!(actual, expected, "chunk size {width}");
         assert_eq!(
             decoder.status(),
-            MidiDecoderStatus {
-                messages: expected.len() as u64,
-                ..Default::default()
-            }
+            MidiDecoderStatus::default().with_messages(expected.len() as u64)
         );
     }
 }

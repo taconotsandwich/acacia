@@ -39,46 +39,30 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.control
-        .start_envelope(
-            AudioBusId::MASTER,
-            &AudioEnvelopeOptions {
-                hop_size: 17,
-                ..Default::default()
-            },
-        )
+        .start_envelope(AudioBusId::MASTER, &AudioEnvelopeOptions::default().with_hop_size(17))
         .unwrap();
     run.control.start_loudness(AudioBusId::MASTER).unwrap();
     run.control
         .start_spectrum(
             AudioBusId::MASTER,
-            &AudioSpectrumOptions {
-                window_size: 256,
-                hop_size: 31,
-                min_hz: 1125.0,
-                max_hz: Some(1875.0),
-                ..Default::default()
-            },
+            &AudioSpectrumOptions::default()
+                .with_window_size(256)
+                .with_hop_size(31)
+                .with_min_hz(1125.0)
+                .with_max_hz(1875.0),
         )
         .unwrap();
     run.control
         .start_constant_q(
             AudioBusId::MASTER,
-            &AudioConstantQOptions {
-                min_hz: 1500.0,
-                bands: 1,
-                hop_size: 47,
-                ..Default::default()
-            },
+            &AudioConstantQOptions::default()
+                .with_min_hz(1500.0)
+                .with_bands(1)
+                .with_hop_size(47),
         )
         .unwrap();
     run.control
-        .start_onset(
-            AudioBusId::MASTER,
-            &AudioOnsetOptions {
-                event_capacity: 1,
-                ..Default::default()
-            },
-        )
+        .start_onset(AudioBusId::MASTER, &AudioOnsetOptions::default().with_event_capacity(1))
         .unwrap();
     let voice = run.play();
     for block in 0..36 {

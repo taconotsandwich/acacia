@@ -23,18 +23,20 @@ const CENTRE: f32 = std::f32::consts::FRAC_1_SQRT_2;
 /// How far one sine period's ripple may move a settled reading.
 const TOLERANCE_DB: f32 = 0.05;
 
-const PEAK: AudioEnvelopeOptions = AudioEnvelopeOptions {
-    attack_ms: 0.0,
-    release_ms: 1000.0,
-    hop_size: 256,
-    mode: AudioEnvelopeMode::Peak,
-};
-const RMS: AudioEnvelopeOptions = AudioEnvelopeOptions {
-    attack_ms: 50.0,
-    release_ms: 50.0,
-    hop_size: 256,
-    mode: AudioEnvelopeMode::Rms,
-};
+fn peak() -> AudioEnvelopeOptions {
+    AudioEnvelopeOptions::default()
+        .with_attack_ms(0.0)
+        .with_release_ms(1000.0)
+        .with_hop_size(256)
+        .with_mode(AudioEnvelopeMode::Peak)
+}
+fn rms() -> AudioEnvelopeOptions {
+    AudioEnvelopeOptions::default()
+        .with_attack_ms(50.0)
+        .with_release_ms(50.0)
+        .with_hop_size(256)
+        .with_mode(AudioEnvelopeMode::Rms)
+}
 
 fn loudness(flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
     AudioEventParameterInfo {
@@ -76,14 +78,7 @@ fn sine(amplitude: f32) -> AudioClip {
 fn play(h: &mut Harness, clip: &AudioClip, bus: &str) {
     let bus = h.mixer.find_bus(bus).unwrap();
     h.audio
-        .play(
-            clip,
-            &AudioPlayOptions {
-                bus,
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(clip, &AudioPlayOptions::default().with_bus(bus).with_looping(true))
         .unwrap();
 }
 
@@ -106,9 +101,9 @@ fn near(left: f32, right: f32) {
 #[test]
 fn a_known_tone_drives_the_expected_value() {
     for (clip, envelope, amplitude, expected_db) in [
-        (constant_audio(48_000), PEAK, 0.5 * CENTRE, -9.03),
-        (sine(0.25), PEAK, 0.25 * CENTRE, -15.05),
-        (sine(0.25), RMS, 0.25 * CENTRE, -18.06),
+        (constant_audio(48_000), peak(), 0.5 * CENTRE, -9.03),
+        (sine(0.25), peak(), 0.25 * CENTRE, -15.05),
+        (sine(0.25), rms(), 0.25 * CENTRE, -18.06),
     ] {
         let mut h = Harness::new();
         play(&mut h, &clip, "SFX");
@@ -157,13 +152,7 @@ fn the_reading_falls_after_the_voice_stops() {
     let mut h = Harness::new();
     let bus = h.mixer.find_bus("SFX").unwrap();
     h.audio
-        .play(
-            &constant_audio(4_800),
-            &AudioPlayOptions {
-                bus,
-                ..Default::default()
-            },
-        )
+        .play(&constant_audio(4_800), &AudioPlayOptions::default().with_bus(bus))
         .unwrap();
     h.events
         .set_audio_bus_bindings(metered("SFX", AudioEnvelopeOptions::default()))
@@ -223,12 +212,9 @@ fn a_running_envelope_is_read_and_left_running() {
     let mut h = Harness::new();
     play_on(&mut h, "SFX");
     let bus = h.mixer.find_bus("SFX").unwrap();
-    let theirs = AudioEnvelopeOptions {
-        attack_ms: 0.0,
-        ..Default::default()
-    };
+    let theirs = AudioEnvelopeOptions::default().with_attack_ms(0.0);
     h.mixer.start_envelope(bus, &theirs).unwrap();
-    h.events.set_audio_bus_bindings(metered("SFX", RMS)).unwrap();
+    h.events.set_audio_bus_bindings(metered("SFX", rms())).unwrap();
     assert_eq!(sent_by_tick(&mut h), 0);
     h.render(1024);
     h.tick();
@@ -251,7 +237,7 @@ fn a_replaced_table_stops_the_envelope_it_started() {
     assert!(h.mixer.envelope_running(bus));
 
     // Still metering this bus, with other ballistics, swaps the analyzer.
-    h.events.set_audio_bus_bindings(metered("SFX", PEAK)).unwrap();
+    h.events.set_audio_bus_bindings(metered("SFX", peak())).unwrap();
     assert_eq!(sent_by_tick(&mut h), 2);
     assert!(h.mixer.envelope_running(bus));
 
@@ -297,10 +283,7 @@ fn bad_meters_are_rejected_by_name() {
         ..meter(bus, AudioEnvelopeOptions::default())
     };
     let bad_hop = AudioBusMeter {
-        envelope: AudioEnvelopeOptions {
-            hop_size: 0,
-            ..Default::default()
-        },
+        envelope: AudioEnvelopeOptions::default().with_hop_size(0),
         ..meter("SFX", AudioEnvelopeOptions::default())
     };
     let mut h = Harness::new();
@@ -367,7 +350,7 @@ fn a_binding_follows_the_meter_in_the_same_frame() {
     h.events
         .set_audio_bus_bindings(AudioBusBindings {
             bindings: vec![duck],
-            ..metered("SFX", PEAK)
+            ..metered("SFX", peak())
         })
         .unwrap();
     h.tick();
@@ -392,7 +375,7 @@ fn a_read_only_parameter_takes_the_meter_and_still_refuses_the_game() {
             parameters: vec![loudness(
                 AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::READ_ONLY,
             )],
-            ..metered("SFX", PEAK)
+            ..metered("SFX", peak())
         })
         .unwrap();
     h.tick();
@@ -411,7 +394,7 @@ fn a_velocity_parameter_moves_at_its_velocity() {
             parameters: vec![loudness(
                 AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::VELOCITY,
             )],
-            ..metered("SFX", PEAK)
+            ..metered("SFX", peak())
         })
         .unwrap();
     h.events.set_global_parameter_velocity("loudness", 10.0).unwrap();
@@ -491,7 +474,7 @@ fn a_table_without_meters_still_loads_and_meters_round_trip() {
     let row: AudioBusMeter = serde_json::from_str(r#"{"bus":"SFX","parameter":"loudness"}"#).unwrap();
     assert_eq!(row.envelope, AudioEnvelopeOptions::default());
 
-    let table = metered("SFX", RMS);
+    let table = metered("SFX", rms());
     let text = serde_json::to_string(&table).unwrap();
     assert_eq!(serde_json::from_str::<AudioBusBindings>(&text).unwrap(), table);
 }

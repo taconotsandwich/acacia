@@ -98,7 +98,7 @@ impl Game {
             .map(|index| {
                 let mut animator = engine::animator_new(clip.clone());
                 animator.resume();
-                animator.seek((index % 40) as f32 * DT);
+                animator.seek((index % 40) as f32 * DT).unwrap();
                 let entity = app.world.spawn();
                 app.world.insert(
                     entity,

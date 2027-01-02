@@ -42,13 +42,7 @@ fn place_listener(scene: &Scene, position: Vec3) {
     scene
         .run
         .audio
-        .set_listener(
-            0,
-            Some(AudioListener {
-                position: position.to_script(),
-                ..Default::default()
-            }),
-        )
+        .set_listener(0, Some(AudioListener::default().with_position(position.to_script())))
         .unwrap();
 }
 
@@ -351,11 +345,7 @@ fn slots_in_use(scene: &Scene) -> usize {
 
 #[test]
 fn every_position_costs_one_voice() {
-    let one_slot = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 4,
-        ..config()
-    };
+    let one_slot = config().with_physical_voices(1).with_virtual_voices(4);
 
     let mut plain = Scene::with_config(one_slot.clone(), off(), 0.0);
     let before = reserved(&plain);

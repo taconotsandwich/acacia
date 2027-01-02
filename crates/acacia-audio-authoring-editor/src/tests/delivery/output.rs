@@ -42,12 +42,11 @@ fn haptic(bus: &str, device: u32) -> HapticBusRow {
         device,
         low_gain: 0.5,
         high_gain: 1.5,
-        envelope: AudioEnvelopeOptions {
-            attack_ms: 5.0,
-            release_ms: 50.0,
-            hop_size: 128,
-            mode: AudioEnvelopeMode::Rms,
-        },
+        envelope: AudioEnvelopeOptions::default()
+            .with_attack_ms(5.0)
+            .with_release_ms(50.0)
+            .with_hop_size(128)
+            .with_mode(AudioEnvelopeMode::Rms),
     }
 }
 
@@ -56,20 +55,18 @@ fn mixer() -> AudioMixerSettings {
 }
 
 fn with_rows() -> AudioMixerSettings {
-    AudioMixerSettings {
-        secondary_outputs: vec![
+    mixer()
+        .with_secondary_outputs(vec![
             secondary("Monitor", "Music"),
             SecondaryOutputRow {
                 device: String::new(),
                 backend: String::new(),
                 ..secondary("Stream", "Stems")
             },
-        ],
-        ambisonic_order: AmbisonicOrder::new(3).unwrap(),
-        audio_objects: vec![objects("Stems")],
-        haptic_buses: vec![haptic("Music", 1), haptic("Stems", 2)],
-        ..mixer()
-    }
+        ])
+        .with_ambisonic_order(AmbisonicOrder::new(3).unwrap())
+        .with_audio_objects(vec![objects("Stems")])
+        .with_haptic_buses(vec![haptic("Music", 1), haptic("Stems", 2)])
 }
 
 fn set(edit: &FieldEdit) -> (&str, &str) {
@@ -162,65 +159,41 @@ fn the_engine_reads_back_what_the_rows_say() {
 fn the_engine_refuses_rows_it_cannot_open() {
     for (config, why) in [
         (
-            AudioMixerSettings {
-                secondary_outputs: vec![secondary("Monitor", "Nowhere")],
-                ..mixer()
-            },
+            mixer().with_secondary_outputs(vec![secondary("Monitor", "Nowhere")]),
             "Secondary output 'Monitor'",
         ),
         (
-            AudioMixerSettings {
-                secondary_outputs: vec![secondary("Monitor", "Music"), secondary("Monitor", "Stems")],
-                ..mixer()
-            },
+            mixer().with_secondary_outputs(vec![secondary("Monitor", "Music"), secondary("Monitor", "Stems")]),
             "already open",
         ),
         (
-            AudioMixerSettings {
-                secondary_outputs: vec![SecondaryOutputRow {
-                    backend: "nothing".to_owned(),
-                    ..secondary("Monitor", "Music")
-                }],
-                ..mixer()
-            },
+            mixer().with_secondary_outputs(vec![SecondaryOutputRow {
+                backend: "nothing".to_owned(),
+                ..secondary("Monitor", "Music")
+            }]),
             "'nothing' is not an audio backend",
         ),
         (
-            AudioMixerSettings {
-                secondary_outputs: vec![SecondaryOutputRow {
-                    backend: "wasapi".to_owned(),
-                    ..secondary("Monitor", "Music")
-                }],
-                ..mixer()
-            },
+            mixer().with_secondary_outputs(vec![SecondaryOutputRow {
+                backend: "wasapi".to_owned(),
+                ..secondary("Monitor", "Music")
+            }]),
             "device identity must belong",
         ),
         (
-            AudioMixerSettings {
-                audio_objects: vec![objects("Nowhere")],
-                ..mixer()
-            },
+            mixer().with_audio_objects(vec![objects("Nowhere")]),
             "Audio objects on 'Nowhere'",
         ),
         (
-            AudioMixerSettings {
-                audio_objects: vec![objects("Music"), objects("Stems")],
-                ..mixer()
-            },
+            mixer().with_audio_objects(vec![objects("Music"), objects("Stems")]),
             "takes one audio objects row",
         ),
         (
-            AudioMixerSettings {
-                haptic_buses: vec![haptic("Nowhere", 1)],
-                ..mixer()
-            },
+            mixer().with_haptic_buses(vec![haptic("Nowhere", 1)]),
             "Haptic bus 'Nowhere'",
         ),
         (
-            AudioMixerSettings {
-                haptic_buses: vec![haptic("Music", 1), haptic("Stems", 1)],
-                ..mixer()
-            },
+            mixer().with_haptic_buses(vec![haptic("Music", 1), haptic("Stems", 1)]),
             "device",
         ),
     ] {
@@ -343,10 +316,7 @@ fn a_row_the_engine_now_refuses_can_still_be_taken_out() {
 
 #[test]
 fn a_file_of_two_objects_rows_clears_from_the_last() {
-    let config = AudioMixerSettings {
-        audio_objects: vec![objects("Music"), objects("Stems")],
-        ..mixer()
-    };
+    let config = mixer().with_audio_objects(vec![objects("Music"), objects("Stems")]);
     let clear = plan_clear_objects(&config).unwrap();
     assert!(matches!(
         &clear.edits[..],

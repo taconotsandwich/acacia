@@ -73,16 +73,18 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
         };
-        let options = AudioPcmStreamOptions {
-            ambisonic,
-            concurrency,
-            sample_rate: options.sample_rate,
-            channels: options.channels,
-            latency_ms: options.latency_ms,
-            bus: AudioBusId::from_raw(options.bus),
-            volume: options.volume,
-            priority: acacia_audio_core::AudioPriority::new(options.priority),
-            fade_in,
+        let options = {
+            let mut options = AudioPcmStreamOptions::default()
+                .with_concurrency(concurrency)
+                .with_sample_rate(options.sample_rate)
+                .with_channels(options.channels)
+                .with_latency_ms(options.latency_ms)
+                .with_bus(AudioBusId::from_raw(options.bus))
+                .with_volume(options.volume)
+                .with_priority(acacia_audio_core::AudioPriority::new(options.priority))
+                .with_fade_in(fade_in);
+            options.ambisonic = ambisonic;
+            options
         };
         let mut voice_id = 0;
         let result = super::pcm::register::<acacia_audio_device::Audio, _>(

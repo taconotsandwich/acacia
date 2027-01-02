@@ -193,11 +193,12 @@ impl AudioState {
                 .tracked_audio_sources
                 .iter()
                 .find_map(|(source, voices)| voices.contains(&voice).then_some(source.entity));
-            let mut state = AudioGeometryOcclusionState {
-                status: AudioGeometryOcclusionStatus::Ready,
-                checked_listeners: 0,
-                blocked_listeners: 0,
-                ..geometry.state
+            let mut state = {
+                let mut value = geometry.state;
+                value.status = AudioGeometryOcclusionStatus::Ready;
+                value.checked_listeners = 0;
+                value.blocked_listeners = 0;
+                value
             };
             let mut values = [None; MAX_LISTENERS];
             if let Some(source) = position {

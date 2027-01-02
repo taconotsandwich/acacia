@@ -89,19 +89,17 @@ fn sync(
             listener.index(),
             Candidate {
                 owner: Owner { dimension: 0, entity },
-                listener: AudioListener {
-                    position: transform.position(),
-                    forward: (transform.rotation().to_glam() * glam::Vec3::Z).to_script(),
-                    up: (transform.rotation().to_glam() * glam::Vec3::Y).to_script(),
-                    velocity: Vector3::ZERO,
-                    volume: listener.volume(),
-                    weight: listener.weight(),
-                    enabled: true,
-                },
-                zone_filter: ListenerZoneFilter {
-                    dimension: AudioGeometryDimension::ThreeD,
-                    layers: listener.zone_layers(),
-                },
+                listener: AudioListener::default()
+                    .with_position(transform.position())
+                    .with_forward((transform.rotation().to_glam() * glam::Vec3::Z).to_script())
+                    .with_up((transform.rotation().to_glam() * glam::Vec3::Y).to_script())
+                    .with_velocity(Vector3::ZERO)
+                    .with_volume(listener.volume())
+                    .with_weight(listener.weight())
+                    .with_enabled(true),
+                zone_filter: ListenerZoneFilter::default()
+                    .with_dimension(AudioGeometryDimension::ThreeD)
+                    .with_layers(listener.zone_layers()),
             },
         );
     }
@@ -112,19 +110,17 @@ fn sync(
             listener.index(),
             Candidate {
                 owner: Owner { dimension: 1, entity },
-                listener: AudioListener {
-                    position: transform.position().to_glam().extend(0.0).to_script(),
-                    forward: -Vector3::UNIT_Z,
-                    up: Vector3::UNIT_Y,
-                    velocity: Vector3::ZERO,
-                    volume: listener.volume(),
-                    weight: listener.weight(),
-                    enabled: true,
-                },
-                zone_filter: ListenerZoneFilter {
-                    dimension: AudioGeometryDimension::TwoD,
-                    layers: listener.zone_layers(),
-                },
+                listener: AudioListener::default()
+                    .with_position(transform.position().to_glam().extend(0.0).to_script())
+                    .with_forward(-Vector3::UNIT_Z)
+                    .with_up(Vector3::UNIT_Y)
+                    .with_velocity(Vector3::ZERO)
+                    .with_volume(listener.volume())
+                    .with_weight(listener.weight())
+                    .with_enabled(true),
+                zone_filter: ListenerZoneFilter::default()
+                    .with_dimension(AudioGeometryDimension::TwoD)
+                    .with_layers(listener.zone_layers()),
             },
         );
     }

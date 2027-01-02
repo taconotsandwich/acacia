@@ -18,16 +18,12 @@ struct Controls {
 }
 
 fn controls() -> Controls {
-    let config = AudioMixerSettings {
-        buses: ["Music", "Reverb"]
+    let config = AudioMixerSettings::default().with_buses(
+        ["Music", "Reverb"]
             .into_iter()
-            .map(|name| AudioBusConfig {
-                name: name.into(),
-                ..Default::default()
-            })
+            .map(|name| AudioBusConfig::default().with_name(name))
             .collect(),
-        ..Default::default()
-    };
+    );
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(sender, &config);
     let mixer = AudioMixer::new(fixture.parts(), &config).unwrap();

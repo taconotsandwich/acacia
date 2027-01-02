@@ -234,10 +234,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
         AudioLiveEdit::BusVolume {
             bus: AudioBusId::MASTER,
             volume: 0.5,
-            fade: AudioFade {
-                seconds: -1.0,
-                shape: CurveShape::Linear
-            }
+            fade: AudioFade::new(-1.0, CurveShape::Linear)
         }
         .apply(&mut context)
         .is_err()

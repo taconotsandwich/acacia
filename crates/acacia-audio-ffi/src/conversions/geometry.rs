@@ -32,17 +32,17 @@ impl FromFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
                 "surface_materials must be zero or one",
             ));
         }
-        let result = Self {
-            dimension,
-            layer_mask: value.layer_mask.into(),
-            include_triggers: value.include_triggers != 0,
-            blocked: acacia_audio_spatial::AudioOcclusion {
-                occlusion: value.occlusion,
-                obstruction: value.obstruction,
-            },
-            query_interval_seconds: value.query_interval_seconds,
-            surface_materials: value.surface_materials != 0,
-        };
+        let result = Self::default()
+            .with_dimension(dimension)
+            .with_layer_mask(value.layer_mask.into())
+            .with_include_triggers(value.include_triggers != 0)
+            .with_blocked(
+                acacia_audio_spatial::AudioOcclusion::default()
+                    .with_occlusion(value.occlusion)
+                    .with_obstruction(value.obstruction),
+            )
+            .with_query_interval_seconds(value.query_interval_seconds)
+            .with_surface_materials(value.surface_materials != 0);
         result.validate()?;
         Ok(result)
     }

@@ -168,10 +168,7 @@ fn a_tap_is_one_of_two_names_and_blank_is_the_default() {
 
 #[test]
 fn a_sidechain_gets_its_table_first_and_clears_by_a_blank() {
-    let sidechain = AudioSidechainConfig {
-        key_bus: "Return".to_string(),
-        ..Default::default()
-    };
+    let sidechain = AudioSidechainConfig::default().with_key_bus("Return");
     let edits = plan_set_sidechain(MIXER, "Music", &sidechain).unwrap();
     assert_eq!(edits[0], set("buses[0].sidechain", "{}"));
     assert!(edits.contains(&set("buses[0].sidechain.key_bus", "Return")));
@@ -183,10 +180,7 @@ fn a_sidechain_gets_its_table_first_and_clears_by_a_blank() {
         plan_set_sidechain(
             &keyed,
             "Return",
-            &AudioSidechainConfig {
-                key_bus: "Nowhere".to_string(),
-                ..Default::default()
-            }
+            &AudioSidechainConfig::default().with_key_bus("Nowhere")
         )
         .unwrap_err()
         .to_string()

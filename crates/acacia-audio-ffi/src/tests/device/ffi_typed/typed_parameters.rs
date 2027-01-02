@@ -52,13 +52,7 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
         let effect = if on_voice {
             let clip = AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
             let voice = audio
-                .play(
-                    &clip,
-                    &AudioPlayOptions {
-                        looping: true,
-                        ..Default::default()
-                    },
-                )
+                .play(&clip, &AudioPlayOptions::default().with_looping(true))
                 .unwrap();
             audio
                 .add_custom_effect(voice, |_, _, _| Box::new(TypedEffect::new()))

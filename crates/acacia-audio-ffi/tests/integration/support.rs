@@ -88,10 +88,7 @@ pub fn audio_world() -> (World, Receiver<AudioCommand>) {
 }
 
 pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
-    audio_world_with_config(AudioMixerSettings {
-        command_queue_capacity: capacity,
-        ..AudioMixerSettings::default()
-    })
+    audio_world_with_config(AudioMixerSettings::default().with_command_queue_capacity(capacity))
 }
 
 pub fn audio_world_with_config(config: AudioMixerSettings) -> (World, Receiver<AudioCommand>) {
@@ -111,10 +108,7 @@ pub fn source_world() -> (World, Receiver<AudioCommand>) {
 }
 
 pub fn source_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        command_queue_capacity: capacity,
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default().with_command_queue_capacity(capacity);
     let (mut world, rx) = world_with_audio_state(&config);
     world.register_component::<AudioSource3D>("AudioSource3D");
     world.register_component::<AudioSource2D>("AudioSource2D");

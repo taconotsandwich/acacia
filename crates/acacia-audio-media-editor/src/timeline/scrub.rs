@@ -390,10 +390,7 @@ impl OpenSound {
         if let Some(voice) = self.voice.take() {
             state.stop(voice, CUT).map_err(|error| error.to_string())?;
         }
-        let options = AudioPlayOptions {
-            start_time: at,
-            ..AudioPlayOptions::default()
-        };
+        let options = AudioPlayOptions::default().with_start_time(at);
         let voice = state.play(&self.clip, &options).map_err(|error| error.to_string())?;
         let now = Instant::now();
         self.voice = Some(voice);

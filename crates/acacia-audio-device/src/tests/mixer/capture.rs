@@ -36,10 +36,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
     for layout in layouts {
         for format in [AudioCaptureFormat::Int16, AudioCaptureFormat::Float32] {
             let channels = layout.channels();
-            let config = AudioMixerSettings {
-                mix_layout: Some(layout.clone()),
-                ..config()
-            };
+            let config = config().with_mix_layout(layout.clone());
             let (sender, receiver) = crossbeam_channel::bounded(4);
             let audio = AudioState::new(sender, &config);
             let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -47,10 +44,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
                 .start_capture(
                     AudioBusId::MASTER,
                     &file.0,
-                    &AudioCaptureOptions {
-                        format,
-                        ..Default::default()
-                    },
+                    &AudioCaptureOptions::default().with_format(format),
                 )
                 .unwrap();
             let mut tap = take_analyzer(&receiver, AudioBusId::MASTER).unwrap();
@@ -90,15 +84,10 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
 }
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        sample_rate: RATE,
-        buffer_size: BLOCK as u32,
-        buses: vec![AudioBusConfig {
-            name: "Voice".into(),
-            ..Default::default()
-        }],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_sample_rate(RATE)
+        .with_buffer_size(BLOCK as u32)
+        .with_buses(vec![AudioBusConfig::default().with_name("Voice")])
 }
 
 fn controls() -> (AudioMixer, crossbeam_channel::Receiver<AudioCommand>) {
@@ -151,10 +140,7 @@ impl Drop for Scratch {
 }
 
 fn float_options() -> AudioCaptureOptions {
-    AudioCaptureOptions {
-        format: AudioCaptureFormat::Float32,
-        ..Default::default()
-    }
+    AudioCaptureOptions::default().with_format(AudioCaptureFormat::Float32)
 }
 
 /// A stereo clip: a ramp on the left, its mirror on the right.
@@ -229,13 +215,11 @@ fn a_capture_writes_what_the_bus_played() {
     let status = mixer.stop_capture(bus).unwrap().expect("a capture to stop");
     assert_eq!(
         status,
-        AudioCaptureStatus {
-            frames: BLOCK as u64 * 4,
-            dropped_frames: 0,
-            paused: false,
-            finished: true,
-            error: None,
-        }
+        AudioCaptureStatus::default()
+            .with_frames(BLOCK as u64 * 4)
+            .with_dropped_frames(0)
+            .with_paused(false)
+            .with_finished(true)
     );
     assert!(take_analyzer(&receiver, bus).is_none());
     assert!(!mixer.capture_running(bus));
@@ -357,10 +341,7 @@ fn a_full_ring_drops_frames_and_counts_them() {
     let (mut mixer, receiver) = controls();
     let bus = mixer.find_bus("Voice").unwrap();
     let file = Scratch::new("full");
-    let options = AudioCaptureOptions {
-        buffer_ms: 1,
-        ..float_options()
-    };
+    let options = float_options().with_buffer_ms(1);
     mixer.start_capture(bus, &file.0, &options).unwrap();
 
     let mut engine = MixerEngine::new_from_config(&config());
@@ -380,10 +361,7 @@ fn a_full_ring_drops_frames_and_counts_them() {
 #[test]
 fn the_tap_never_allocates_on_the_callback() {
     let file = Scratch::new("callback");
-    let options = AudioCaptureOptions {
-        buffer_ms: 10,
-        ..float_options()
-    };
+    let options = float_options().with_buffer_ms(10);
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
         &acacia_audio_core::AudioSpeakerLayout::stereo(),
@@ -449,10 +427,7 @@ fn unknown_buses_and_bad_options_are_refused_before_the_file_exists() {
         mixer.stop_capture(AudioBusId::from_raw(99)),
         Err(AudioError::InvalidBus(_))
     ));
-    let options = AudioCaptureOptions {
-        buffer_ms: 0,
-        ..Default::default()
-    };
+    let options = AudioCaptureOptions::default().with_buffer_ms(0);
     assert!(matches!(
         mixer.start_capture(bus, &file.0, &options),
         Err(AudioError::InvalidParameter { name: "buffer_ms", .. })

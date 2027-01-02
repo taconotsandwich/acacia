@@ -6,12 +6,39 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioCone {
     pub forward: Vector3,
     /// Full cone angles in radians, up to a whole turn.
     pub inner_angle: f32,
     pub outer_angle: f32,
     pub outer_gain: f32,
+}
+
+impl AudioCone {
+    /// Replaces [`Self::forward`].
+    pub fn with_forward(mut self, forward: Vector3) -> Self {
+        self.forward = forward;
+        self
+    }
+
+    /// Replaces [`Self::inner_angle`].
+    pub fn with_inner_angle(mut self, inner_angle: f32) -> Self {
+        self.inner_angle = inner_angle;
+        self
+    }
+
+    /// Replaces [`Self::outer_angle`].
+    pub fn with_outer_angle(mut self, outer_angle: f32) -> Self {
+        self.outer_angle = outer_angle;
+        self
+    }
+
+    /// Replaces [`Self::outer_gain`].
+    pub fn with_outer_gain(mut self, outer_gain: f32) -> Self {
+        self.outer_gain = outer_gain;
+        self
+    }
 }
 
 impl Default for AudioCone {

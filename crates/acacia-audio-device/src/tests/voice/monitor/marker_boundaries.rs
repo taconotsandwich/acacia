@@ -12,10 +12,7 @@ fn render_markers(
     streamed: bool,
     imported: bool,
 ) -> Vec<acacia_audio_voice::voice::monitor::AudioVoiceMarker> {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -23,10 +20,7 @@ fn render_markers(
     if imported {
         *acacia_audio_core::engine::clip_metadata_mut(&mut clip) = Arc::new(acacia_audio_core::AudioClipMetadata {
             cues: [0, 7, 9, 18]
-                .map(|frame| acacia_audio_core::AudioCue {
-                    frame,
-                    ..Default::default()
-                })
+                .map(|frame| acacia_audio_core::AudioCue::default().with_frame(frame))
                 .to_vec(),
             ..Default::default()
         });
@@ -34,16 +28,14 @@ fn render_markers(
     let voice = audio
         .play(
             &clip,
-            &AudioPlayOptions {
-                playback_rate,
-                loop_region: Some(7..19),
-                marker_positions: if imported {
+            &AudioPlayOptions::default()
+                .with_playback_rate(playback_rate)
+                .with_loop_region(7..19)
+                .with_marker_positions(if imported {
                     Vec::new()
                 } else {
                     [0, 7, 9, 18].map(|frame| frame as f32 / source_rate as f32).to_vec()
-                },
-                ..Default::default()
-            },
+                }),
         )
         .unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
@@ -91,9 +83,8 @@ fn expected_markers(rate: u32, playback_rate: f32) -> Vec<acacia_audio_voice::vo
     occurrences.sort_unstable();
     occurrences
         .into_iter()
-        .map(|(frame, index)| acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index,
-            dsp_sample: (frame * 48_000).div_ceil(effective_rate),
+        .map(|(frame, index)| {
+            acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(index, (frame * 48_000).div_ceil(effective_rate))
         })
         .collect()
 }

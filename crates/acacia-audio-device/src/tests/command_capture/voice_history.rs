@@ -98,11 +98,10 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                 .unwrap(),
                 time_stretch: stretch.then(|| {
                     acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                        AudioTimeStretchOptions {
-                            tempo: 0.73,
-                            transpose_semitones: 3.7,
-                            quality: AudioTimeStretchQuality::LowLatency,
-                        },
+                        AudioTimeStretchOptions::default()
+                            .with_tempo(0.73)
+                            .with_transpose_semitones(3.7)
+                            .with_quality(AudioTimeStretchQuality::LowLatency),
                         usize::from(channels),
                         44100,
                         &acacia_audio_core::AudioMemory::default(),

@@ -37,13 +37,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
     let mut audio = AudioState::new(tx, &config);
     let clip = AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
     let voice = audio
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     let mut world = World::new();
     world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());

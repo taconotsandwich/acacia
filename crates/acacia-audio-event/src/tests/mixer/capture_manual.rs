@@ -23,14 +23,7 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
     app.add_plugin(AudioPlugin::without_output());
     app.world
         .resource_mut::<AudioMixer>()
-        .start_capture(
-            AudioBusId::MASTER,
-            &file.0,
-            &AudioCaptureOptions {
-                buffer_ms: 1,
-                ..float_options()
-            },
-        )
+        .start_capture(AudioBusId::MASTER, &file.0, &float_options().with_buffer_ms(1))
         .unwrap();
     let source = AudioClip::buffered(clip(RATE as usize), RATE, 2, u64::from(RATE), 1.0);
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
@@ -54,15 +47,10 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
 }
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        sample_rate: RATE,
-        buffer_size: BLOCK as u32,
-        buses: vec![AudioBusConfig {
-            name: "Voice".into(),
-            ..Default::default()
-        }],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_sample_rate(RATE)
+        .with_buffer_size(BLOCK as u32)
+        .with_buses(vec![AudioBusConfig::default().with_name("Voice")])
 }
 
 /// A file of its own for `name`, gone after the test.
@@ -82,10 +70,7 @@ impl Drop for Scratch {
 }
 
 fn float_options() -> AudioCaptureOptions {
-    AudioCaptureOptions {
-        format: AudioCaptureFormat::Float32,
-        ..Default::default()
-    }
+    AudioCaptureOptions::default().with_format(AudioCaptureFormat::Float32)
 }
 
 /// A stereo clip: a ramp on the left, its mirror on the right.

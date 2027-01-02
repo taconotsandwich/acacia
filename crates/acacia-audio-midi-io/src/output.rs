@@ -44,6 +44,7 @@ mod web;
 use web::Worker;
 
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct MidiOutputStatus {
     pub queue: MidiQueueStatus,
     pub sent: u64,

@@ -17,13 +17,8 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     let _guard = super::fixtures::lock_fixtures();
     let mut app = super::fixture_app();
     script_fixture::script_audio_plugin_reset();
-    let config = AudioMixerSettings {
-        master: AudioMasterConfig {
-            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
-            ..Default::default()
-        },
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_master(AudioMasterConfig::default().with_effects(vec![AudioEffectConfig::Gain { gain_db: 0.0 }]));
     let mut engine = MixerEngine::new_from_config(&config);
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let state = AudioState::new(sender, &config);
@@ -50,12 +45,7 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     );
     app.world.add_component(entity, pending);
     run_native_boot_attach(&mut app).unwrap();
-    app.world.send_event(AudioBeatEvent {
-        beat: 26.0,
-        bar: 7,
-        beat_in_bar: 2,
-        dsp_sample: 624_000,
-    });
+    app.world.send_event(AudioBeatEvent::new(26.0, 7, 2, 624_000));
     app.run_once();
     assert_eq!(script_fixture::script_audio_plugin_starts(), 1);
     assert_eq!(script_fixture::script_audio_plugin_beats(), 1);

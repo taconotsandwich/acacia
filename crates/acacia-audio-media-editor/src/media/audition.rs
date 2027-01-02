@@ -264,18 +264,19 @@ impl ClipAuditionWindow {
         self.quality = match self.quality {
             AudioTimeStretchQuality::LowLatency => AudioTimeStretchQuality::Balanced,
             AudioTimeStretchQuality::Balanced => AudioTimeStretchQuality::HighQuality,
-            AudioTimeStretchQuality::HighQuality => AudioTimeStretchQuality::LowLatency,
+            _ => AudioTimeStretchQuality::LowLatency,
         };
     }
 
     fn set_stretch(&mut self) {
         match (self.tempo.trim().parse(), self.transpose.trim().parse()) {
             (Ok(tempo), Ok(transpose_semitones)) => {
-                self.ask(Audition::Stretch(AudioTimeStretchOptions {
-                    tempo,
-                    transpose_semitones,
-                    quality: self.quality,
-                }));
+                self.ask(Audition::Stretch(
+                    AudioTimeStretchOptions::default()
+                        .with_tempo(tempo)
+                        .with_transpose_semitones(transpose_semitones)
+                        .with_quality(self.quality),
+                ));
             }
             _ => {
                 self.note = format!(

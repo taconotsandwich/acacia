@@ -144,10 +144,7 @@ fn starting_needs_the_permission() {
         assert!(input.sessions.is_empty());
     }
     // Bad options are refused before the permission is looked at.
-    let bad = AudioInputOptions {
-        channels: 65,
-        ..AudioInputOptions::default()
-    };
+    let bad = AudioInputOptions::default().with_channels(65);
     assert!(matches!(
         input.open(&bad, &clock, &acacia_audio_core::AudioMemory::default()),
         Err(AudioError::InvalidParameter { name: "channels", .. })

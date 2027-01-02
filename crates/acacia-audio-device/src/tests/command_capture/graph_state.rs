@@ -42,10 +42,7 @@ fn prepare(definition: &AudioSourceGraphDefinition) -> AudioSourceGraph {
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            AudioSourceGraphOptions {
-                tail_seconds: 0.01,
-                ..Default::default()
-            },
+            AudioSourceGraphOptions::default().with_tail_seconds(0.01),
             |name| Some(Arc::clone(if name == "tone" { &clip } else { &impulse })),
         )
         .unwrap()
@@ -61,10 +58,7 @@ fn oscillator(waveform: AudioWaveform) -> AudioSourceGraphDefinition {
         .node(
             1,
             SourceGraphNodeKind::Oscillator {
-                options: AudioOscillatorOptions {
-                    waveform,
-                    ..Default::default()
-                },
+                options: AudioOscillatorOptions::default().with_waveform(waveform),
             },
         )
         .node(
@@ -252,14 +246,12 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
                 SourceGraphNodeKind::Granular {
                     clip: "tone".into(),
                     autoplay: true,
-                    options: AudioGranularOptions {
-                        grains_per_second: 713.0,
-                        grain_seconds: 0.013,
-                        pitch_spread_semitones: 7.0,
-                        position_spread_seconds: 0.002,
-                        seed: 719,
-                        ..Default::default()
-                    },
+                    options: AudioGranularOptions::default()
+                        .with_grains_per_second(713.0)
+                        .with_grain_seconds(0.013)
+                        .with_pitch_spread_semitones(7.0)
+                        .with_position_spread_seconds(0.002)
+                        .with_seed(719),
                 }
             } else {
                 SourceGraphNodeKind::Clip {

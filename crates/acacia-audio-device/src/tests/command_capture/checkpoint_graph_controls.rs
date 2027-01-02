@@ -80,13 +80,11 @@ fn command_capture_checkpoint_merges_existing_and_recorded_graph_controls_in_app
             let source = graphs::graph(0.5, "gain", 12);
             let voice = run
                 .audio
-                .play(
-                    &source,
-                    &AudioPlayOptions {
-                        start_at: scheduled.then_some(100.into()),
-                        ..Default::default()
-                    },
-                )
+                .play(&source, &{
+                    let mut options = AudioPlayOptions::default();
+                    options.start_at = scheduled.then_some(100.into());
+                    options
+                })
                 .unwrap();
             // This event is already in the renderer's sorted future queue.
             run.audio

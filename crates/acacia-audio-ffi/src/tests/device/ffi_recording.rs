@@ -34,10 +34,7 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
         acacia_audio_core::AudioSpeaker::SideLeft,
     ])
     .unwrap();
-    let (mut world, receiver) = setup(AudioMixerSettings {
-        mix_layout: Some(layout.clone()),
-        ..Default::default()
-    });
+    let (mut world, receiver) = setup(AudioMixerSettings::default().with_mix_layout(layout.clone()));
     let mut uuid = [0u8; 16];
     let mut handle = 0;
     let mut status = UNWRITTEN;

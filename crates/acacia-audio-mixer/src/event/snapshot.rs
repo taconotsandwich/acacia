@@ -10,6 +10,7 @@ use acacia_audio_core::{SnapshotCover, error::AudioError};
 /// offsets keyed by bus path; effect parameters are absolute values keyed by
 /// bus path, effect slot and parameter index.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AudioSnapshot {
     pub name: String,
     pub priority: u8,
@@ -21,6 +22,49 @@ pub struct AudioSnapshot {
     pub fade_in_seconds: f32,
     #[serde(default)]
     pub fade_out_seconds: f32,
+}
+
+impl AudioSnapshot {
+    pub fn new(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            priority: 0,
+            bus_volumes: Vec::new(),
+            effect_params: Vec::new(),
+            fade_in_seconds: 0.0,
+            fade_out_seconds: 0.0,
+        }
+    }
+
+    /// Replaces [`Self::priority`].
+    pub fn with_priority(mut self, priority: u8) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    /// Replaces [`Self::bus_volumes`].
+    pub fn with_bus_volumes(mut self, bus_volumes: Vec<(String, f32)>) -> Self {
+        self.bus_volumes = bus_volumes;
+        self
+    }
+
+    /// Replaces [`Self::effect_params`].
+    pub fn with_effect_params(mut self, effect_params: Vec<(String, u8, u8, f32)>) -> Self {
+        self.effect_params = effect_params;
+        self
+    }
+
+    /// Replaces [`Self::fade_in_seconds`].
+    pub fn with_fade_in_seconds(mut self, fade_in_seconds: f32) -> Self {
+        self.fade_in_seconds = fade_in_seconds;
+        self
+    }
+
+    /// Replaces [`Self::fade_out_seconds`].
+    pub fn with_fade_out_seconds(mut self, fade_out_seconds: f32) -> Self {
+        self.fade_out_seconds = fade_out_seconds;
+        self
+    }
 }
 
 impl Resource for AudioSnapshot {}

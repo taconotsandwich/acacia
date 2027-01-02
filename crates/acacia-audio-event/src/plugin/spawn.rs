@@ -21,11 +21,38 @@ use acacia_core::Entity;
 
 /// Options for spawning an audio source through [`spawn_2d`] or [`spawn_3d`].
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct AudioSpawnOptions {
     pub placement: Option<AudioPlacement>,
     pub auto_play: bool,
     pub auto_destroy: bool,
     pub playback: AudioPlayOptions,
+}
+
+impl AudioSpawnOptions {
+    /// Replaces [`Self::placement`].
+    pub fn with_placement(mut self, placement: AudioPlacement) -> Self {
+        self.placement = Some(placement);
+        self
+    }
+
+    /// Replaces [`Self::auto_play`].
+    pub fn with_auto_play(mut self, auto_play: bool) -> Self {
+        self.auto_play = auto_play;
+        self
+    }
+
+    /// Replaces [`Self::auto_destroy`].
+    pub fn with_auto_destroy(mut self, auto_destroy: bool) -> Self {
+        self.auto_destroy = auto_destroy;
+        self
+    }
+
+    /// Replaces [`Self::playback`].
+    pub fn with_playback(mut self, playback: AudioPlayOptions) -> Self {
+        self.playback = playback;
+        self
+    }
 }
 
 impl Default for AudioSpawnOptions {

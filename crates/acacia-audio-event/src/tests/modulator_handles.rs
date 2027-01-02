@@ -30,10 +30,7 @@ fn clip() -> AudioClip {
 #[test]
 fn modulator_handles_reject_presets_and_retired_voices() {
     let (sender, receiver) = crossbeam_channel::bounded(16);
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
     let mut audio = AudioState::new(sender, &config);
     let preset = AudioPreset {
         modulators: vec![Some(definition())],

@@ -16,15 +16,10 @@ const RATE: u32 = 48_000;
 const SLOT: usize = 1;
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        sample_rate: RATE,
-        buffer_size: 512,
-        buses: vec![AudioBusConfig {
-            name: "Voice".into(),
-            ..Default::default()
-        }],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_sample_rate(RATE)
+        .with_buffer_size(512)
+        .with_buses(vec![AudioBusConfig::default().with_name("Voice")])
 }
 
 fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {

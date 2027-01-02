@@ -25,26 +25,12 @@ fn bus_info(bus: u32) -> FfiAudioBusInfo {
 
 #[test]
 fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
-    let config = AudioMixerSettings {
-        buses: vec![
-            AudioBusConfig {
-                name: "音楽".into(),
-                id: Some(42),
-                vca: Some("全体".into()),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "音楽/Ambient".into(),
-                id: Some(701),
-                ..Default::default()
-            },
-        ],
-        vcas: vec![AudioVcaConfig {
-            name: "全体".into(),
-            volume_db: 0.0,
-        }],
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buses(vec![
+            AudioBusConfig::default().with_name("音楽").with_id(42).with_vca("全体"),
+            AudioBusConfig::default().with_name("音楽/Ambient").with_id(701),
+        ])
+        .with_vcas(vec![AudioVcaConfig::default().with_name("全体").with_volume_db(0.0)]);
     let (tx, rx) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();

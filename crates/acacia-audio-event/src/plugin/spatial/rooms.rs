@@ -47,10 +47,7 @@ use glam::{Quat, Vec3};
 use super::surfaces::SurfaceMaterials;
 use crate::{AudioEvents, EventState};
 
-const TONE_FADE_OUT: AudioFade = AudioFade {
-    seconds: 0.25,
-    ..AudioFade::IMMEDIATE
-};
+const TONE_FADE_OUT: AudioFade = AudioFade::IMMEDIATE.with_seconds(0.25);
 
 #[derive(Default)]
 struct ReverbSendRevision {

@@ -48,10 +48,7 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
                 let clip_data: Arc<[f32]> = vec![0.25; source_frames.max(1) * usize::from(channels)].into();
 
                 for callback_frames in callback_sizes {
-                    let config = AudioMixerSettings {
-                        physical_voices: MATRIX_PHYSICAL_VOICES,
-                        ..AudioMixerSettings::default()
-                    };
+                    let config = AudioMixerSettings::default().with_physical_voices(MATRIX_PHYSICAL_VOICES);
                     let mut mixer = MixerEngine::new_from_config(&config);
                     mixer
                         .prepare_render(
@@ -88,11 +85,9 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
 
 #[test]
 fn configured_maximum_physical_voices_render_without_memory_operations() {
-    let config = AudioMixerSettings {
-        physical_voices: 256,
-        virtual_voices: 256,
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(256)
+        .with_virtual_voices(256);
     let physical_voices = config.physical_voices;
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer

@@ -65,11 +65,9 @@ fn graph(clip_rate: u32, looping: bool) -> acacia_audio_source_graph::AudioSourc
 /// Plays the graph with its pins written on exact samples, `callback` frames
 /// at a time.
 fn play(graph: &acacia_audio_source_graph::AudioSourceGraph, callback: usize) -> Vec<f32> {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        buffer_size: 1_024,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_buffer_size(1_024);
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);

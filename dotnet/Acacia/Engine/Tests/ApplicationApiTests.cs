@@ -177,9 +177,7 @@ public class ApplicationApiTests
     [Fact]
     public void OpenUrl_ThrowsForRelativeUrl()
     {
-        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-            Application.OpenUrl("relative/path")
-        );
+        OpenUrlException ex = Assert.Throws<OpenUrlException>(() => Application.OpenUrl("relative/path"));
         Assert.Equal("URL must be absolute.", ex.Message);
     }
 

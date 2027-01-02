@@ -24,15 +24,14 @@ fn ring(capacity_frames: usize, channels: usize, clock: &Arc<DspClock>) -> (Capt
     .unwrap()
 }
 fn format(device_sample_rate: u32, device_channels: u16, sample_rate: u32, channels: u16) -> AudioInputFormat {
-    AudioInputFormat {
-        buffering: Default::default(),
-        device_id: "test:mic".into(),
-        device_name: "Test Microphone".into(),
-        device_sample_rate,
-        device_channels,
-        capture_sample_rate: device_sample_rate,
-        capture_channels: device_channels,
-        sample_rate,
-        channels,
-    }
+    AudioInputFormat::default()
+        .with_buffering(Default::default())
+        .with_device_id("test:mic")
+        .with_device_name("Test Microphone")
+        .with_device_sample_rate(device_sample_rate)
+        .with_device_channels(device_channels)
+        .with_capture_sample_rate(device_sample_rate)
+        .with_capture_channels(device_channels)
+        .with_sample_rate(sample_rate)
+        .with_channels(channels)
 }

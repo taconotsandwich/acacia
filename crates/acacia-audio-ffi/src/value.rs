@@ -121,7 +121,7 @@ pub(crate) fn code(error: &AudioError) -> u8 {
         AudioError::InvalidGraph(_) => 13,
         AudioError::Device(_) => 14,
         AudioError::DeviceLost(_) => 15,
-        AudioError::InputPermission(_) => 16,
+        _ => 16,
     }
 }
 
@@ -133,20 +133,7 @@ pub fn status_from_audio_error(error: AudioError) -> StatusCode {
         AudioError::CommandQueueFull | AudioError::NoVoiceSlot | AudioError::MemoryBudget { .. } => {
             StatusCode::PoolFull
         }
-        AudioError::IO(_)
-        | AudioError::UnsupportedFormat(_)
-        | AudioError::Decode(_)
-        | AudioError::SeekOutOfRange { .. }
-        | AudioError::InvalidBus(_)
-        | AudioError::InvalidEvent(_)
-        | AudioError::InvalidGraph(_)
-        | AudioError::InvalidClipMetadata
-        | AudioError::TooManyChannels { .. }
-        | AudioError::SampleRateRatioExceeded { .. }
-        | AudioError::InvalidParameter { .. }
-        | AudioError::Device(_)
-        | AudioError::DeviceLost(_)
-        | AudioError::InputPermission(_) => StatusCode::InvalidArgument,
+        _ => StatusCode::InvalidArgument,
     };
     let message = error.to_string();
     set_last_error(&message);

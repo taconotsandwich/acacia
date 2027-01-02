@@ -9,31 +9,23 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::sync::Arc;
 
 fn spectrum_options() -> AudioSpectrumOptions {
-    AudioSpectrumOptions {
-        window_size: 256,
-        hop_size: 64,
-        ..Default::default()
-    }
+    AudioSpectrumOptions::default().with_window_size(256).with_hop_size(64)
 }
 
 fn constant_q_options() -> AudioConstantQOptions {
-    AudioConstantQOptions {
-        min_hz: 500.0,
-        bands: 12,
-        hop_size: 64,
-        ..Default::default()
-    }
+    AudioConstantQOptions::default()
+        .with_min_hz(500.0)
+        .with_bands(12)
+        .with_hop_size(64)
 }
 
 #[test]
 fn spectrum_plan_storage_covers_preparation_allocations_and_releases_with_the_analyzer() {
     for window_size in [128, 256, 2048, 16384] {
         let memory = AudioMemory::default();
-        let options = AudioSpectrumOptions {
-            window_size,
-            hop_size: window_size / 4,
-            ..Default::default()
-        };
+        let options = AudioSpectrumOptions::default()
+            .with_window_size(window_size)
+            .with_hop_size(window_size / 4);
         let mut analyzer = None;
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             analyzer = Some(SpectrumAnalyzer::new(&options, 48_000, Some(&memory)).unwrap());

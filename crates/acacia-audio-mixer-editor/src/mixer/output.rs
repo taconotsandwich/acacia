@@ -83,13 +83,15 @@ impl OutputChoice {
                 backend: acacia_audio_mixer::engine::backend_id(backend),
             });
         }
-        let applied = AudioMixerSettings {
-            output_device: self.device.clone(),
-            output_backend: self.backend,
-            output_fallback_backend: self.fallback,
-            sample_rate: self.sample_rate,
-            buffer_size: self.buffer_size,
-            ..config.clone()
+        let applied = {
+            let mut settings = config
+                .clone()
+                .with_sample_rate(self.sample_rate)
+                .with_buffer_size(self.buffer_size);
+            settings.output_device = self.device.clone();
+            settings.output_backend = self.backend;
+            settings.output_fallback_backend = self.fallback;
+            settings
         };
         applied.to_value_table()?;
         Ok(applied)

@@ -43,7 +43,7 @@ public class MidiTests
         Assert.Equal(new byte[] { 0xfa }, messages[3]);
         Assert.Equal(new byte[] { 0xf0, 1, 2, 3, 0xf7 }, messages[4]);
         decoder.Push(new byte[] { 0xf0, 1, 2, 3, 4, 5, 6, 7, 8, 0xf7 }, Emit);
-        Assert.Equal(1ul, decoder.Status.Oversized);
+        Assert.Equal(1, decoder.Status.Oversized);
         decoder.Push(new byte[] { 0x90, 60 }, Emit);
         decoder.Reset();
         Assert.Equal(new MidiDecoderStatus(5, 1, 1, 0), decoder.Status);

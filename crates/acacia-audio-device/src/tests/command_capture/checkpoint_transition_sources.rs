@@ -37,12 +37,10 @@ fn command_capture_checkpoint_retimes_and_freezes_shared_transition_deadlines() 
     run.audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                start_at: Some(start.offset_frames(400)),
-                looping: true,
-                volume: 0.1,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_start_at(start.offset_frames(400))
+                .with_looping(true)
+                .with_volume(0.1),
         )
         .unwrap();
     run.render(31);
@@ -206,12 +204,12 @@ fn command_capture_checkpoint_retains_pending_assets_and_charges_the_budget() {
 #[test]
 fn command_capture_checkpoint_preserves_superseding_transitions_and_capacity_rejection() {
     for overlap in [false, true] {
-        let mut run = Run::configured(AudioMixerSettings {
-            buffer_size: 64,
-            physical_voices: 2,
-            virtual_voices: 2,
-            ..Default::default()
-        });
+        let mut run = Run::configured(
+            AudioMixerSettings::default()
+                .with_buffer_size(64)
+                .with_physical_voices(2)
+                .with_virtual_voices(2),
+        );
         let old = transitions::old_voice(&mut run);
         let (transition, _, _) = transitions::waiting(old, 80, overlap, AudioTransitionLatePolicy::WaitForReady);
         run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();

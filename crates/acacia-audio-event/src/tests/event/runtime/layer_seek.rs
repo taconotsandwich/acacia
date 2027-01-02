@@ -57,11 +57,9 @@ pub(super) fn level(value: f32, voices: f32) {
 #[test]
 fn layered_seek_restarts_finished_layers_at_full_voice_capacity_and_rearms_markers() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 2,
-            virtual_voices: 2,
-            ..Default::default()
-        },
+        AudioMixerSettings::default()
+            .with_physical_voices(2)
+            .with_virtual_voices(2),
         1,
     );
     h.clip("short", 128);
@@ -100,11 +98,9 @@ fn layered_seek_restarts_finished_layers_at_full_voice_capacity_and_rearms_marke
 #[test]
 fn failed_seek_submission_preserves_old_voices_then_retries_as_one_transition() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 2,
-            virtual_voices: 2,
-            ..Default::default()
-        },
+        AudioMixerSettings::default()
+            .with_physical_voices(2)
+            .with_virtual_voices(2),
         1,
     );
     h.clip("short", 4096);
@@ -195,11 +191,9 @@ fn queued_seek_can_be_superseded_paused_edited_and_stopped() {
 #[test]
 fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 4,
-            virtual_voices: 8,
-            ..Default::default()
-        },
+        AudioMixerSettings::default()
+            .with_physical_voices(4)
+            .with_virtual_voices(8),
         16,
     );
     h.clip("short", 256);
@@ -218,10 +212,7 @@ fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full(
         h.audio
             .play(
                 &h.clips["short"].get().unwrap(),
-                &AudioPlayOptions {
-                    start_at: Some((144).into()),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default().with_start_at((144).into()),
             )
             .unwrap();
     }

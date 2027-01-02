@@ -31,11 +31,11 @@ fn read(handle: u64) -> FfiAudioVoiceStatus {
 fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 3,
-        ..Default::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_physical_voices(1)
+            .with_virtual_voices(3),
+    );
     app.add_plugin(AudioPlugin::without_output());
     let clip = RuntimeAudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48_000).unwrap();
     let mut audio = app.world.resource_mut::<Audio>();
@@ -43,19 +43,13 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
     let low = audio
         .play(
             &clip,
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(1),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(1)),
         )
         .unwrap();
     let high = audio
         .play(
             &clip,
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255)),
         )
         .unwrap();
     let handle = enter_world(&mut app.world, |scope| {
@@ -89,10 +83,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
     let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                marker_positions: vec![0.0, 0.001],
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_marker_positions(vec![0.0, 0.001]),
         )
         .unwrap();
     let (first, second) = enter_world(&mut app.world, |scope| {

@@ -1,10 +1,8 @@
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 fn fixed_capacity_config(physical_voices: u32) -> AudioMixerSettings {
-    AudioMixerSettings {
-        physical_voices,
-        virtual_voices: physical_voices,
-        ..AudioMixerSettings::default()
-    }
+    AudioMixerSettings::default()
+        .with_physical_voices(physical_voices)
+        .with_virtual_voices(physical_voices)
 }
 
 fn fixed_capacity_voice(

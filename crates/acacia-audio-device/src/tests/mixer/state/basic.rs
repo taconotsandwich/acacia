@@ -1,7 +1,7 @@
-use acacia_core::Vector3;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
+use acacia_core::Vector3;
 use glam::Vec3;
 
 fn apply_test_voice(
@@ -94,7 +94,12 @@ fn master_bus_children_match_sub_buses() {
     let mixer = MixerEngine::new_from_config(&config);
     assert_eq!(
         &*mixer.graph.buses[0].children,
-        &[AudioBusId::from_raw(1), AudioBusId::from_raw(2), AudioBusId::from_raw(3), AudioBusId::from_raw(4)]
+        &[
+            AudioBusId::from_raw(1),
+            AudioBusId::from_raw(2),
+            AudioBusId::from_raw(3),
+            AudioBusId::from_raw(4)
+        ]
     );
 }
 
@@ -133,7 +138,12 @@ fn apply_bus_volume() {
             fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
-    let bus = mixer.graph.buses.iter().find(|b| b.id == AudioBusId::from_raw(1)).unwrap();
+    let bus = mixer
+        .graph
+        .buses
+        .iter()
+        .find(|b| b.id == AudioBusId::from_raw(1))
+        .unwrap();
     assert!((bus.volume - 0.5).abs() < 1e-6);
 }
 
@@ -144,20 +154,17 @@ fn apply_listener_state() {
     mixer
         .apply_command(AudioCommand::SetListener {
             index: 0,
-            listener: Some(acacia_audio_spatial::spatial::listeners::AudioListener {
-                position: Vector3::new(1.0, 2.0, 3.0),
-                    forward: -Vector3::UNIT_Z,
-                    up: Vector3::UNIT_Y,
-                    velocity: Vector3::new(0.0, 0.0, -5.0),
-                ..Default::default()
-            }),
+            listener: Some(
+                acacia_audio_spatial::spatial::listeners::AudioListener::default()
+                    .with_position(Vector3::new(1.0, 2.0, 3.0))
+                    .with_forward(-Vector3::UNIT_Z)
+                    .with_up(Vector3::UNIT_Y)
+                    .with_velocity(Vector3::new(0.0, 0.0, -5.0)),
+            ),
         })
         .unwrap();
     assert_eq!(mixer.listeners.get(0).unwrap().position, Vector3::new(1.0, 2.0, 3.0));
-    assert_eq!(
-        mixer.listeners.get(0).unwrap().velocity,
-        Vector3::new(0.0, 0.0, -5.0)
-    );
+    assert_eq!(mixer.listeners.get(0).unwrap().velocity, Vector3::new(0.0, 0.0, -5.0));
 }
 
 #[test]
@@ -299,7 +306,13 @@ fn source_frames_consumed_for_velocity(velocity: Vec3) -> u64 {
     let frames = 64usize;
     // Clip long enough that consumption is bounded by `frames`, not length.
     let clip: Arc<[f32]> = vec![0.5f32; frames * 8].into();
-    apply_test_voice(&mut mixer, 1, AudioBusId::MASTER, clip, Some(spatial_with_velocity(velocity)));
+    apply_test_voice(
+        &mut mixer,
+        1,
+        AudioBusId::MASTER,
+        clip,
+        Some(spatial_with_velocity(velocity)),
+    );
 
     let mut output = vec![0.0f32; frames * 2];
     mixer.render(&mut output, frames, 2, 48_000);

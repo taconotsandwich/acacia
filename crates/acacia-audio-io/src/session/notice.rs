@@ -3,6 +3,7 @@ use acacia_audio_clock::AudioSessionState;
 /// The platform event responsible for a session transition and its recovery.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioSessionReason {
     #[default]
     Unknown = 0,
@@ -22,6 +23,7 @@ pub enum AudioSessionReason {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioSessionRecovery {
     #[default]
     NotAttempted = 0,
@@ -33,6 +35,7 @@ pub enum AudioSessionRecovery {
 /// A retained transition; its reason and recovery result do not change when
 /// later platform events arrive before the application drains its notices.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioSessionChange {
     pub state: AudioSessionState,
     pub reason: AudioSessionReason,

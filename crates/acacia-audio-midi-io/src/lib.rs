@@ -60,6 +60,7 @@ pub enum MidiDirection {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MidiPortInfo {
     /// Backend identity, interpreted together with direction, not a list index.
     pub id: String,
@@ -67,9 +68,20 @@ pub struct MidiPortInfo {
     pub direction: MidiDirection,
 }
 
+impl MidiPortInfo {
+    pub fn new(id: impl Into<String>, name: impl Into<String>, direction: MidiDirection) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            direction,
+        }
+    }
+}
+
 pub struct MidiDevices;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MidiAccessState {
     Unsupported,
     Undetermined,
@@ -80,6 +92,7 @@ pub enum MidiAccessState {
 }
 
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct MidiAccessStatus {
     pub state: MidiAccessState,
     pub sys_ex_enabled: bool,

@@ -16,13 +16,11 @@ fn field() -> AmbisonicOrder {
 const FRAMES: usize = 16 * BLOCK;
 
 fn stereo(order: u8) -> AudioMixerSettings {
-    AudioMixerSettings {
-        mix_layout: Some(AudioSpeakerLayout::stereo()),
-        sample_rate: 48_000,
-        buffer_size: BLOCK as u32,
-        ambisonic_order: AmbisonicOrder::new(order).unwrap(),
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_mix_layout(AudioSpeakerLayout::stereo())
+        .with_sample_rate(48_000)
+        .with_buffer_size(BLOCK as u32)
+        .with_ambisonic_order(AmbisonicOrder::new(order).unwrap())
 }
 
 fn direction() -> Vec3 {

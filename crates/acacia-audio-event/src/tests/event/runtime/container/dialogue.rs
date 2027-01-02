@@ -560,14 +560,7 @@ fn a_playing_line_costs_what_a_nested_parent_costs() {
 #[test]
 fn a_line_inherits_the_bus_and_parameters_it_is_told_to() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            buses: vec![AudioBusConfig {
-                name: "Voices".into(),
-                id: Some(1),
-                ..Default::default()
-            }],
-            ..Default::default()
-        },
+        AudioMixerSettings::default().with_buses(vec![AudioBusConfig::default().with_name("Voices").with_id(1)]),
         256,
     );
     leaf(&mut h, "hero_calm", 0.5);

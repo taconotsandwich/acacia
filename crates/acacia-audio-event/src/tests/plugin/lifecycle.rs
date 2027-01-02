@@ -98,26 +98,16 @@ fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
 
 #[test]
 fn mixer_refresh_prefers_the_installed_runtime_config() {
-    let runtime_config = AudioMixerSettings {
-        sample_rate: 22_050,
-        physical_voices: 3,
-        speed_of_sound: 111.0,
-        master: acacia_audio_mixer::config::AudioMasterConfig {
-            volume_db: -6.0,
-            ..Default::default()
-        },
-        ..AudioMixerSettings::default()
-    };
-    let mutable_config = AudioMixerSettings {
-        sample_rate: 48_000,
-        physical_voices: 9,
-        speed_of_sound: 222.0,
-        master: acacia_audio_mixer::config::AudioMasterConfig {
-            volume_db: -12.0,
-            ..Default::default()
-        },
-        ..AudioMixerSettings::default()
-    };
+    let runtime_config = AudioMixerSettings::default()
+        .with_sample_rate(22_050)
+        .with_physical_voices(3)
+        .with_speed_of_sound(111.0)
+        .with_master(acacia_audio_mixer::config::AudioMasterConfig::default().with_volume_db(-6.0));
+    let mutable_config = AudioMixerSettings::default()
+        .with_sample_rate(48_000)
+        .with_physical_voices(9)
+        .with_speed_of_sound(222.0)
+        .with_master(acacia_audio_mixer::config::AudioMasterConfig::default().with_volume_db(-12.0));
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, _command_rx) = runtime_channel(1);
@@ -153,19 +143,11 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
 
 #[test]
 fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
-    let initial_config = AudioMixerSettings {
-        physical_voices: 3,
-        ..AudioMixerSettings::default()
-    };
-    let mutable_config = AudioMixerSettings {
-        physical_voices: 9,
-        speed_of_sound: 222.0,
-        master: acacia_audio_mixer::config::AudioMasterConfig {
-            volume_db: -12.0,
-            ..Default::default()
-        },
-        ..AudioMixerSettings::default()
-    };
+    let initial_config = AudioMixerSettings::default().with_physical_voices(3);
+    let mutable_config = AudioMixerSettings::default()
+        .with_physical_voices(9)
+        .with_speed_of_sound(222.0)
+        .with_master(acacia_audio_mixer::config::AudioMasterConfig::default().with_volume_db(-12.0));
     let (command_tx, _command_rx) = crossbeam_channel::bounded(1);
     let mut app = App::new();
     app.add_resource(mutable_config.clone());

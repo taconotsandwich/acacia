@@ -152,14 +152,16 @@ pub unsafe extern "C" fn acacia_audio_input_open(
                 Ok(options) => options,
                 Err(status) => return status,
             };
-        let options = AudioInputOptions {
-            device: device.map(str::to_owned),
-            channels,
-            source_channel: u16::try_from(source_channel).ok(),
-            sample_rate: (sample_rate != 0).then_some(sample_rate),
-            latency_ms,
-            buffer_size,
-            processing,
+        let options = {
+            let mut options = AudioInputOptions::default()
+                .with_channels(channels)
+                .with_latency_ms(latency_ms)
+                .with_buffer_size(buffer_size)
+                .with_processing(processing);
+            options.device = device.map(str::to_owned);
+            options.source_channel = u16::try_from(source_channel).ok();
+            options.sample_rate = (sample_rate != 0).then_some(sample_rate);
+            options
         };
         let memory = match super::memory::resolve(memory) {
             Ok(memory) => memory,
@@ -389,21 +391,24 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
         };
-        let options = AudioInputMonitorOptions {
-            concurrency,
-            bus: AudioBusId::from_raw(bus),
-            volume,
-            priority: acacia_audio_core::AudioPriority::new(priority),
-            fade_in,
-            latency_ms,
-            drift: if drift_max_ppm == 0.0 && drift_response_seconds == 0.0 {
+        let options = {
+            let mut options = AudioInputMonitorOptions::default()
+                .with_concurrency(concurrency)
+                .with_bus(AudioBusId::from_raw(bus))
+                .with_volume(volume)
+                .with_priority(acacia_audio_core::AudioPriority::new(priority))
+                .with_fade_in(fade_in)
+                .with_latency_ms(latency_ms);
+            options.drift = if drift_max_ppm == 0.0 && drift_response_seconds == 0.0 {
                 None
             } else {
-                Some(AudioInputDriftOptions {
-                    max_correction_ppm: drift_max_ppm,
-                    response_seconds: drift_response_seconds,
-                })
-            },
+                Some(
+                    AudioInputDriftOptions::default()
+                        .with_max_correction_ppm(drift_max_ppm)
+                        .with_response_seconds(drift_response_seconds),
+                )
+            };
+            options
         };
         let voice = change_with::<Audio, _>(WITH_STATE, |input, audio| {
             monitor_input(

@@ -40,13 +40,11 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
         (AudioSpeakerLayout::discrete(64).unwrap(), discrete, [0.1, 0.2]),
     ] {
         for device_rate in [48_000, 44_100] {
-            let config = AudioMixerSettings {
-                mix_layout: Some(layout.clone()),
-                buffer_size: 128,
-                physical_voices: 1,
-                virtual_voices: 1,
-                ..Default::default()
-            };
+            let config = AudioMixerSettings::default()
+                .with_mix_layout(layout.clone())
+                .with_buffer_size(128)
+                .with_physical_voices(1)
+                .with_virtual_voices(1);
             let (sender, receiver) = acacia_audio_clock::transport::runtime_channel(8);
             let control = AudioRuntimeControl::new(Default::default());
             let (reclaim_tx, reclaim_rx) =
@@ -138,12 +136,10 @@ fn bridge(
     AudioVoiceMonitor,
     AudioRuntimeControl,
 ) {
-    let config = AudioMixerSettings {
-        sample_rate: rate,
-        buffer_size: 128,
-        physical_voices: 2,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_sample_rate(rate)
+        .with_buffer_size(128)
+        .with_physical_voices(2);
     let (sender, receiver) = acacia_audio_clock::transport::runtime_channel(32);
     let control = AudioRuntimeControl::new(Default::default());
     let (reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(2, &control.memory).unwrap();

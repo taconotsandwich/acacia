@@ -11,10 +11,7 @@ fn packet(memory: &AudioMemory, bytes: &[u8], at: u64) -> acacia_audio_midi::sam
 fn sampler_message_budget_survives_dispatch_clear_and_deferred_retirement() {
     let memory = AudioMemory::default();
     let mut queue = acacia_audio_midi::sampler::queue::Queue::new(
-        MidiQueueOptions {
-            capacity: 1,
-            max_bytes: 32,
-        },
+        MidiQueueOptions::default().with_capacity(1).with_max_bytes(32),
         &memory,
     )
     .unwrap();
@@ -51,10 +48,7 @@ fn sampler_message_budget_survives_dispatch_clear_and_deferred_retirement() {
 fn sampler_rejected_packet_keeps_its_reservation_until_control_thread_drop() {
     let memory = AudioMemory::default();
     let mut queue = acacia_audio_midi::sampler::queue::Queue::new(
-        MidiQueueOptions {
-            capacity: 1,
-            max_bytes: 3,
-        },
+        MidiQueueOptions::default().with_capacity(1).with_max_bytes(3),
         &memory,
     )
     .unwrap();
@@ -78,15 +72,10 @@ fn sampler_rejected_packet_keeps_its_reservation_until_control_thread_drop() {
 
 #[test]
 fn sampler_replay_queue_admits_each_payload_and_releases_partial_failure() {
-    let options = MidiSamplerOptions {
-        max_voices: 1,
-        queue: MidiQueueOptions {
-            capacity: 2,
-            max_bytes: 6,
-        },
-        max_message_bytes: 3,
-        ..Default::default()
-    };
+    let options = MidiSamplerOptions::default()
+        .with_max_voices(1)
+        .with_queue(MidiQueueOptions::default().with_capacity(2).with_max_bytes(6))
+        .with_max_message_bytes(3);
     let source_memory = AudioMemory::default();
     let mut source = acacia_audio_midi::sampler::queue::Queue::new(options.queue, &source_memory).unwrap();
     assert!(

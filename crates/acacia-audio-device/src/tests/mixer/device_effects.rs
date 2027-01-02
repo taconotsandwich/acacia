@@ -20,18 +20,12 @@ mod typed_parameters;
 /// A mixer on `layout` whose master bus plays a looped clip of ones at 1 kHz
 /// from the returned state. Dropping the state stops the clip.
 fn harness(layout: AudioSpeakerLayout) -> (Harness<DeviceHost>, AudioState) {
-    let config = AudioMixerSettings {
-        mix_layout: Some(layout),
-        ..config()
-    };
+    let config = config().with_mix_layout(layout);
     let (sender, receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
     let mut harness = Harness::from_parts(audio.mixer_parts(), receiver, &config);
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
-    let looping = AudioPlayOptions {
-        looping: true,
-        ..Default::default()
-    };
+    let looping = AudioPlayOptions::default().with_looping(true);
     audio.play(&clip, &looping).unwrap();
     harness.drain();
     (harness, audio)

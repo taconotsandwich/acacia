@@ -37,9 +37,10 @@ pub(super) fn encode(
             u32::try_from(frames).map_err(|_| "QOA holds fewer than 2^32 frames".to_string())?;
             Ok(super::qoa::encode_qoa(pcm, usize::from(channels), sample_rate))
         }
+        AudioCodec::Opus => encode_opus(pcm, channels, sample_rate, quality),
         AudioCodec::Vorbis => Err("Vorbis has no encoder".to_string()),
         AudioCodec::Mp3 => Err("MP3 has no reproducible encoder".to_string()),
-        AudioCodec::Opus => encode_opus(pcm, channels, sample_rate, quality),
+        _ => Err("the codec has no encoder".to_string()),
     }
 }
 
