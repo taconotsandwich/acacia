@@ -249,20 +249,20 @@ public partial class SourceGeneratorTests
 
             namespace MyGame
             {
-                public sealed class WorldTransform3D : Component {}
-                public sealed class WorldTransform2D : Component {}
-                public sealed class RenderLayers : Component {}
-                public sealed class Parent : Component {}
-                public sealed class Children : Component {}
-                public sealed class Name : Component {}
-                public sealed class Tags : Component {}
-                public sealed class Disabled : Component {}
-                public sealed class Tilemap2D : Component {}
-                public sealed class ColliderProps3D : Component {}
-                public sealed class ColliderProps2D : Component {}
-                public sealed class NavMeshAgent : Component {}
-                public sealed class NavMeshSurface : Component {}
-                public sealed class NavMeshObstacle : Component {}
+                public sealed partial class WorldTransform3D : AcaciaScript {}
+                public sealed partial class WorldTransform2D : AcaciaScript {}
+                public sealed partial class RenderLayers : AcaciaScript {}
+                public sealed partial class Parent : AcaciaScript {}
+                public sealed partial class Children : AcaciaScript {}
+                public sealed partial class Name : AcaciaScript {}
+                public sealed partial class Tags : AcaciaScript {}
+                public sealed partial class Disabled : AcaciaScript {}
+                public sealed partial class Tilemap2D : AcaciaScript {}
+                public sealed partial class ColliderProps3D : AcaciaScript {}
+                public sealed partial class ColliderProps2D : AcaciaScript {}
+                public sealed partial class NavMeshAgent : AcaciaScript {}
+                public sealed partial class NavMeshSurface : AcaciaScript {}
+                public sealed partial class NavMeshObstacle : AcaciaScript {}
 
                 [RequireComponent(typeof(WorldTransform3D))]
                 [RequireComponent(typeof(WorldTransform2D))]
@@ -333,7 +333,10 @@ public partial class SourceGeneratorTests
         };
 
         foreach (string name in customNames)
-            Assert.Contains($"acacia.component.{name}", source);
+        {
+            Assert.Contains($"script://GameAssembly/MyGame.{name}", source);
+            Assert.DoesNotContain($"acacia.component.{name}", source);
+        }
 
         string[] removedMappings =
         {

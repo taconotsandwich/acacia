@@ -107,9 +107,9 @@ public partial class ProjectSettingsTests
     [Fact]
     public void RenderAndCollisionSettings_HaveIndependentDefaults()
     {
-        var render = new RenderLayerSettingsAsset();
+        var render = new RenderLayerSettingsAsset { LayerNames = "Default,UI" };
         var collision = new CollisionSettingsAsset();
-        render.LayerNames = "Default,UI";
+        Assert.Equal("Default,UI", render.LayerNames);
         Assert.StartsWith("Default,", collision.LayerNames);
         Assert.Empty(collision.Presets);
         Assert.Equal(1u, CollisionFilter.Default.Membership.Value);
@@ -150,19 +150,24 @@ public partial class ProjectSettingsTests
         Assert.Equal(ExposureMode.Fixed, s.DefaultCamera3DExposureMode);
 
         var renderer3DId = AssetId.New();
-        s.DefaultCameraRenderer3D = AssetRef<AcaciaRenderer3DAsset>.From(renderer3DId);
-        Assert.Equal(renderer3DId, s.DefaultCameraRenderer3D.Id);
-        Assert.Equal(renderer3DId, s.DefaultRendererFor(CameraSourceKind.Camera3D).Id);
-
         var renderer2DId = AssetId.New();
-        s.DefaultCameraRenderer2D = AssetRef<AcaciaRenderer2DAsset>.From(renderer2DId);
-        Assert.Equal(renderer2DId, s.DefaultCameraRenderer2D.Id);
-        Assert.Equal(renderer2DId, s.DefaultRendererFor(CameraSourceKind.Camera2D).Id);
+        var chosen = new AcaciaRenderPipelineAsset
+        {
+            DefaultCameraRenderer3D = AssetRef<AcaciaRenderer3DAsset>.From(renderer3DId),
+            DefaultCameraRenderer2D = AssetRef<AcaciaRenderer2DAsset>.From(renderer2DId),
+        };
+        Assert.Equal(renderer3DId, chosen.DefaultCameraRenderer3D.Id);
+        Assert.Equal(renderer3DId, chosen.DefaultRendererFor(CameraSourceKind.Camera3D).Id);
+        Assert.Equal(renderer2DId, chosen.DefaultCameraRenderer2D.Id);
+        Assert.Equal(renderer2DId, chosen.DefaultRendererFor(CameraSourceKind.Camera2D).Id);
 
-        s.DefaultCameraRenderer3D = AssetRef<AcaciaRenderer3DAsset>.Empty;
-        s.DefaultCameraRenderer2D = AssetRef<AcaciaRenderer2DAsset>.Empty;
-        Assert.True(s.DefaultCameraRenderer3D.IsEmpty);
-        Assert.True(s.DefaultCameraRenderer2D.IsEmpty);
+        var cleared = new AcaciaRenderPipelineAsset
+        {
+            DefaultCameraRenderer3D = AssetRef<AcaciaRenderer3DAsset>.Empty,
+            DefaultCameraRenderer2D = AssetRef<AcaciaRenderer2DAsset>.Empty,
+        };
+        Assert.True(cleared.DefaultCameraRenderer3D.IsEmpty);
+        Assert.True(cleared.DefaultCameraRenderer2D.IsEmpty);
     }
 
     [Fact]

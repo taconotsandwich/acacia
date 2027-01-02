@@ -219,15 +219,24 @@ public class RenderingApiValidationTests
     public void AcaciaRendererAsset_RejectsInvalidTypedValues()
     {
         var renderer = new AcaciaRenderer3DAsset();
-        var pipeline = new AcaciaRenderPipelineAsset();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.RenderingPath = (RenderingPath)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.HdrFormat = (HdrRenderTargetFormat)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.LdrFormat = (LdrRenderTargetFormat)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.DepthFormat = (DepthRenderTargetFormat)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.SampleCount = 3);
-        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.MsaaSampleCount = (MsaaSampleCount)16);
-        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.DefaultCamera3DExposureMode = (ExposureMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AcaciaRenderPipelineAsset { HdrFormat = (HdrRenderTargetFormat)255 }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AcaciaRenderPipelineAsset { LdrFormat = (LdrRenderTargetFormat)255 }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AcaciaRenderPipelineAsset { DepthFormat = (DepthRenderTargetFormat)255 }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AcaciaRenderPipelineAsset { SampleCount = 3 });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AcaciaRenderPipelineAsset { MsaaSampleCount = (MsaaSampleCount)16 }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AcaciaRenderPipelineAsset { DefaultCamera3DExposureMode = (ExposureMode)255 }
+        );
     }
 
     [Fact]
