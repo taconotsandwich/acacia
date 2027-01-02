@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 /// </summary>
 /// <remarks>
 /// When a script callback throws <see cref="EngineAccessException"/>,
-/// <see cref="ScriptBridge.Guard"/> reports it here instead of swallowing it. The
+/// <see cref="CompilerServices.ScriptBridge.Guard"/> reports it here instead of swallowing it. The
 /// native runtime records the report and halts the world loudly on the next
 /// dispatch step (editor play mode stops; a standalone runtime aborts). Reporting
 /// never throws and never rethrows, so no managed exception unwinds across the FFI
@@ -15,7 +15,7 @@ internal static class EngineAccessFatal
 {
     /// <summary>
     /// Test seam. When non-null, reports are routed here instead of to the native
-    /// FFI, so <see cref="ScriptBridge.Guard"/>'s classification can be verified in
+    /// FFI, so <see cref="CompilerServices.ScriptBridge.Guard"/>'s classification can be verified in
     /// unit tests without a live native runtime. Never set in production.
     /// </summary>
     internal static Action<EngineAccessException>? TestSink;

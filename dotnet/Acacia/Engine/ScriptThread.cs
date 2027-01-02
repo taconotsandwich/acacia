@@ -6,7 +6,7 @@ namespace Acacia.Engine;
 /// <remarks>
 /// Script dispatch is single-threaded: the native runtime serializes every
 /// managed lifecycle callback onto one thread so a single <c>World</c> pointer is
-/// never exposed to two threads at once. <see cref="ScriptBridge.Guard"/> marks
+/// never exposed to two threads at once. <see cref="CompilerServices.ScriptBridge.Guard"/> marks
 /// that thread on entry to every callback; the woven field accessors compare
 /// against the marker before touching ECS-backed storage, so a field touched from
 /// a user-spawned <c>Thread</c> or <c>Task</c> fails loudly with an
@@ -26,7 +26,7 @@ internal static class ScriptThread
 
     /// <summary>
     /// Mark the calling thread as an engine script-dispatch thread. Called by
-    /// <see cref="ScriptBridge.Guard"/> at each managed callback entry; idempotent
+    /// <see cref="CompilerServices.ScriptBridge.Guard"/> at each managed callback entry; idempotent
     /// and cheap (a single thread-local write).
     /// </summary>
     internal static void MarkCurrent() => _isScriptThread = true;
