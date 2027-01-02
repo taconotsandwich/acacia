@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_script_fields::dynamic_script_fields::DynamicFieldValue;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use {acacia_script_fields::PendingScriptFieldOrigin, acacia_scripting_core::ManagedScriptEntry};

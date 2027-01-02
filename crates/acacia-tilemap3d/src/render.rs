@@ -8,6 +8,8 @@
 //! them all. A chunk whose tileset or meshes are still loading keeps what it
 //! drew and retries next frame.
 
+use crate::engine::Tilemap3DHandles;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -162,7 +164,7 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
         return;
     };
     let server = world.get_resource::<AssetServer>();
-    let Some(tileset) = loaded_tileset(server.as_deref(), tilemap.tileset()) else {
+    let Some(tileset) = loaded_tileset(server.as_deref(), tilemap.tileset_handle()) else {
         return;
     };
     let transform = world

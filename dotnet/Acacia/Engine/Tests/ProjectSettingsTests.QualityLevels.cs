@@ -133,8 +133,8 @@ public partial class ProjectSettingsTests
                 new Dictionary<string, object>(StringComparer.Ordinal)
                 {
                     ["name"] = "intensity",
-                    ["value_kind"] = "F32",
-                    ["default_value"] = new Dictionary<string, object>(StringComparer.Ordinal) { ["F32"] = 0.5 },
+                    ["value_kind"] = "Float",
+                    ["default_value"] = new Dictionary<string, object>(StringComparer.Ordinal) { ["Float"] = 0.5 },
                     ["blend"] = "Lerp",
                     ["label"] = "Intensity",
                     ["units"] = "",
@@ -148,9 +148,9 @@ public partial class ProjectSettingsTests
         Assert.Equal("acacia::bloom", schema.TypeName);
         Assert.Single(schema.Fields);
         Assert.Equal("intensity", schema.Fields[0].Name);
-        Assert.Equal(SettingValueKind.F32, schema.Fields[0].ValueKind);
+        Assert.Equal(SettingValueKind.Float, schema.Fields[0].ValueKind);
         Assert.Equal(SettingBlend.Lerp, schema.Fields[0].Blend);
-        Assert.Equal(new SettingValue.F32(0.5f), schema.Fields[0].DefaultValue);
+        Assert.Equal(new SettingValue.Float(0.5f), schema.Fields[0].DefaultValue);
         Assert.Equal(0.0, schema.Fields[0].Range?.Min);
         Assert.Equal(4.0, schema.Fields[0].Range?.Max);
     }

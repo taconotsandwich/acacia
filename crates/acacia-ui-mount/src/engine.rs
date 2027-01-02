@@ -1,6 +1,8 @@
 //! Engine-internal DOM constructors, shell helpers and media preference
 //! state excluded from `script`.
 
+use acacia_loader::Handle;
+use acacia_node::NodeAsset;
 use std::time::Duration;
 
 use acacia_core::Entity;
@@ -13,6 +15,30 @@ use crate::dom::api::{Document, Element, PushDomOp};
 use crate::dom::ops::{get_bounding_client_rect, show_modal, show_popover};
 use crate::media_preferences::{UIMediaPreferences, UIMediaPreferencesError, positive_finite};
 use crate::presentation::{check, presentation_number, set_presentation_number};
+
+/// The loaded asset a canvas holds, for the engine code that loads and reads
+/// it. Scripts name assets by reference.
+pub trait UICanvasDocumentHandle: Sized {
+    fn document_id_handle(&self) -> &Handle<NodeAsset>;
+
+    fn set_document_id_handle(&mut self, document_id: Handle<NodeAsset>);
+
+    #[must_use]
+    fn with_document_id_handle(mut self, document_id: Handle<NodeAsset>) -> Self {
+        self.set_document_id_handle(document_id);
+        self
+    }
+}
+
+impl UICanvasDocumentHandle for crate::UICanvas {
+    fn document_id_handle(&self) -> &Handle<NodeAsset> {
+        &self.document_id
+    }
+
+    fn set_document_id_handle(&mut self, document_id: Handle<NodeAsset>) {
+        self.document_id = document_id;
+    }
+}
 
 /// Set `canvas`'s target camera by raw entity for engine tests and hydration
 /// paths that already hold a validated or fixture camera entity.

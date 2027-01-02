@@ -3,7 +3,6 @@ using Acacia.Testing;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using Acacia.Engine.Input;
-using EngineClock = Acacia.Engine.Acacia;
 
 public sealed class ManagedCases
 {
@@ -24,8 +23,8 @@ public sealed class ManagedCases
         transientId = transient.NodeId;
         int previous = GameplayCounter.Updates;
         // NextFrame resumes in EarlyUpdate, before this frame's gameplay Update.
-        await EngineClock.NextFrame();
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
+        await Wait.NextFrame();
         Expect.IsTrue(GameplayCounter.Updates > previous, "The test and gameplay script must share the loaded assembly and frame loop.");
         counter.Name = "Prepared";
     }
@@ -46,10 +45,10 @@ public sealed class ManagedCases
         var events = test.WatchEvents<GameplayPulse>();
         test.Input.BeginRecord();
         test.Input.PressMouse(MouseButton.Left);
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
         Expect.IsTrue(Mouse.Current.IsPressed(MouseButton.Left));
         test.Input.ReleaseMouse(MouseButton.Left);
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
         Expect.IsFalse(Mouse.Current.IsPressed(MouseButton.Left));
         var recording = test.Input.EndRecord();
         test.Artifacts.AttachText("input.json", recording.ToJson());
@@ -83,7 +82,7 @@ public sealed class ManagedCases
     [AcaciaTest(Fixture = "assets/worlds/counter.acacia", MaxFrames = 30, TimeoutMilliseconds = 120000, Tags = new[] { "managed", "failure" })]
     public async Task ReportsFailureAfterAwait(TestContext test)
     {
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
         Expect.Equal(42, 41, "Expected managed assertion after a real engine frame.");
     }
 

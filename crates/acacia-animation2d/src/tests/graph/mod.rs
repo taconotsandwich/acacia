@@ -540,7 +540,7 @@ fn state_channel_follow_ons_masked_montage_hot_reload_and_checkpoint() {
     app.add_resource(AssetServer::new());
     app.add_plugin(AnimationPlugin2D);
     acacia_animation_core::engine::checkpoints::install(&mut app);
-    app.add_resource(Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let skel_id = id(400);
     let clip_a_id = id(401);

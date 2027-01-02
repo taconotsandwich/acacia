@@ -47,7 +47,7 @@
 //!   [`DebugSeam`] to the log path managed `Debug.Log` reaches.
 //!
 //! The time types match the engine's authoritative [`acacia_app::Time`]
-//! resource: `delta_time` and `fixed_delta_time` are `f32` seconds, `elapsed`
+//! resource: `delta_time` and `fixed_delta_time` are `f32` seconds, `elapsed_time`
 //! is `f64` seconds.
 
 mod application;
@@ -57,6 +57,7 @@ mod commands;
 mod components;
 mod debug;
 mod declared_view;
+mod error;
 mod events;
 mod hierarchy;
 mod persistence;
@@ -86,11 +87,12 @@ use violation::INSTANTIATE_GUIDANCE;
 
 pub use application::{Application, ApplicationSeam, OpenUrlError};
 pub use assets::{
-    AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, AssetSeam, Assets, DataError, NodeAsset, SpawnOptions,
+    AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, AssetSeam, Assets, DataError, SpawnOptions,
     SpawnPlacement,
 };
 pub use commands::{CommandSeam, ReparentMode};
 pub use debug::{Debug, DebugSeam};
+pub use error::{ApplicationError, SpawnError, TeleportError};
 pub use events::{EventStream, Events};
 pub use persistence::{
     AutoSaveConfig, Options, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,
@@ -326,7 +328,7 @@ impl<'w> ScriptCtx<'w> {
     }
 
     /// Seconds elapsed since startup.
-    pub fn elapsed(&self) -> f64 {
+    pub fn elapsed_time(&self) -> f64 {
         self.elapsed
     }
 
@@ -336,7 +338,7 @@ impl<'w> ScriptCtx<'w> {
     }
 
     /// Unscaled seconds elapsed since startup (`"real"` clock).
-    pub fn unscaled_elapsed(&self) -> f64 {
+    pub fn unscaled_elapsed_time(&self) -> f64 {
         self.unscaled_elapsed
     }
 

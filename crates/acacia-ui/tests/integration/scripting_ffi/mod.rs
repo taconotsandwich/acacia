@@ -15,6 +15,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_ffi::{FfiUICanvas, acacia_ui_canvas_add};
 use acacia_ui_mount::action_events::{UIActionQueueExt, UIDecodedAction, decode_ui_engine_record};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::{Arc, Mutex};
 
 mod direct;
@@ -59,7 +60,8 @@ fn compiled_document(markup: &str) -> Vec<u8> {
         acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     let asset = acacia_ui_compiler::compile_ui_document("tests/ui.html", markup, &manifest)
         .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"));
-    acacia_node::binary::write::write_binary(&asset.0).expect("UI NodeAsset encodes")
+    acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&asset))
+        .expect("UI NodeAsset encodes")
 }
 
 /// The canvas a test document is built for: an overlay on the primary
@@ -138,7 +140,7 @@ fn canvas_add_loads_document_through_asset_server() {
                 .get_component::<acacia_ui_mount::UICanvas>(canvas_entity)
                 .expect("canvas should be added");
             assert!(
-                canvas.document_id().get().is_some(),
+                canvas.document_id_handle().get().is_some(),
                 "managed UICanvas document handles should use the AssetServer handle"
             );
         });

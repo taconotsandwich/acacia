@@ -1,10 +1,11 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity, Vector2};
 use acacia_loader::Handle;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: SortOrder) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas::default()
-        .with_document_id(Handle::<acacia_node::NodeAsset>::new(AssetId::new()))
+        .with_document_id_handle(Handle::<acacia_node::NodeAsset>::new(AssetId::new()))
         .with_mode(acacia_ui_mount::RenderMode::WorldSpace)
         .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
         .with_target_window(acacia_core::WindowId::PRIMARY)
@@ -24,7 +25,7 @@ pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: S
 
 pub fn screen_space_canvas(document: Handle<acacia_node::NodeAsset>) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas::default()
-        .with_document_id(document)
+        .with_document_id_handle(document)
         .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize)
         .with_target_window(acacia_core::WindowId::PRIMARY)
@@ -52,7 +53,7 @@ pub fn screen_camera_canvas(
     camera: acacia_core::Entity,
 ) -> acacia_ui_mount::UICanvas {
     let mut canvas = acacia_ui_mount::UICanvas::default()
-        .with_document_id(document)
+        .with_document_id_handle(document)
         .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceCamera)
         .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize)
         .with_target_window(acacia_core::WindowId::PRIMARY)

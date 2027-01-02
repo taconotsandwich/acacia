@@ -111,7 +111,7 @@ fn position_after_one_frame_move(frame_delta: f32, game_scale: f32, paused: bool
     app.update();
 
     let mut time = app.world.resource_mut::<acacia_app::Time>();
-    time.set_scale(game_scale).unwrap();
+    time.set_time_scale(game_scale).unwrap();
     time.set_paused(paused);
     app.world
         .get_component_mut::<Transform3D>(entity)

@@ -80,7 +80,7 @@ public sealed partial class WeaverTests
                 Assert.Equal((long)value, BitConverter.ToInt64(fixedBlob, 0));
             Assert.Equal(tail, BitConverter.ToInt32(fixedBlob, tailOffset));
 
-            var attached = (Acacia.Engine.IAcaciaReferenceObject)instance;
+            var attached = (Acacia.Engine.CompilerServices.IAcaciaReferenceObject)instance;
             attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             Assert.Equal(
@@ -243,7 +243,7 @@ public sealed partial class WeaverTests
             Assert.Equal(1UL, BitConverter.ToUInt64(payloads["BaseLinks"], 12));
             Assert.Contains("BaseTitle", payloads.Keys);
 
-            var attached = (Acacia.Engine.IAcaciaReferenceObject)root;
+            var attached = (Acacia.Engine.CompilerServices.IAcaciaReferenceObject)root;
             attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             Type inheritedBase = typeA.BaseType!;
@@ -573,7 +573,8 @@ public sealed partial class WeaverTests
             Assert.Equal(42, BitConverter.ToInt32(payloads["ByKey"], 2 * sizeof(int)));
             Assert.Equal(2UL, BitConverter.ToUInt64(payloads["ByKey"], 3 * sizeof(int)));
 
-            Acacia.Engine.IAcaciaReferenceObject attached = (Acacia.Engine.IAcaciaReferenceObject)root;
+            Acacia.Engine.CompilerServices.IAcaciaReferenceObject attached =
+                (Acacia.Engine.CompilerServices.IAcaciaReferenceObject)root;
             attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             foreach (string memberName in new[] { "Links", "Items", "Unique", "Named", "ByKey" })
@@ -598,7 +599,10 @@ public sealed partial class WeaverTests
                 collectedLength.InnerException
             );
             Assert.NotEmpty(collected.Message);
-            Assert.Equal(Acacia.Engine.ReferenceAttachmentState.Collected, attached.AcaciaReferenceAttachment.State);
+            Assert.Equal(
+                Acacia.Engine.CompilerServices.ReferenceAttachmentState.Collected,
+                attached.AcaciaReferenceAttachment.State
+            );
         }
         finally
         {

@@ -42,7 +42,7 @@ Package: `acacia-core`. Zone: runtime.
 | `policy`, `name`, `error`, `instance` | `NodeLoadPolicy` and `UnloadedComponent`, what a game that runs from authored files leaves out or refuses because of its role; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
 | `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing, which leaves out entities without an id and every subtree under an entity `World::is_left_out_of_copies` names, since the system that made it makes it again; `NodeWatch`, which follows a running world by its change stamps and saves again only the nodes whose id, name, dimension, transform, place in the tree, instance source, or component and script keys and enable bits may have changed, and those the caller names; the three-way merge, which writes the files' own text and marks every disagreement; descriptor-id form; skeleton reads |
 | `reference_persistence` (`managed-scripting`) | Script reference tables |
-| `engine`, `src/script.rs` | Cross-crate `NodeDimension` wire/serialized conversions; opt-in script API re-exports |
+| `engine`, `src/script.rs` | Cross-crate `NodeDimension` wire/serialized conversions, and `node_asset` and `node_asset_file`, which make and open a `NodeAsset`; opt-in script API re-exports |
 
 ## Key types
 

@@ -2,7 +2,7 @@ using System.Text.Json;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
 using Acacia.Engine.Input;
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
 using Acacia.Engine.Window;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
@@ -13,7 +13,14 @@ namespace Acacia.Testing;
 
 public sealed partial class TestInput
 {
-    public ulong Window { get; set; }
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>The window the keys, text and pointer that follow go to.</summary>
+    public WindowId Window { get; set; }
+
+    private ulong TargetWindow => Window.Value;
+#else
+    private const ulong TargetWindow = 0;
+#endif
     private readonly Action<JsonElement> _enqueue;
 
     internal TestInput(
@@ -44,7 +51,7 @@ public sealed partial class TestInput
     {
         if (!Enum.IsDefined(key))
             throw new ArgumentOutOfRangeException(nameof(key));
-        RecordAndEnqueue(TestCommandJson.Create(operation, ("window", Window), ("key", key.ToString())));
+        RecordAndEnqueue(TestCommandJson.Create(operation, ("window", TargetWindow), ("key", key.ToString())));
     }
 
     private void MouseCommand(string operation, MouseButton button)
@@ -58,18 +65,18 @@ public sealed partial class TestInput
             MouseButton.Forward => "Button5",
             _ => throw new ArgumentOutOfRangeException(nameof(button)),
         };
-        RecordAndEnqueue(TestCommandJson.Create(operation, ("window", Window), ("button", control)));
+        RecordAndEnqueue(TestCommandJson.Create(operation, ("window", TargetWindow), ("button", control)));
     }
 #endif
 
     public void TypeText(string text) =>
-        RecordAndEnqueue(TestCommandJson.Create("type_text", ("window", Window), ("text", text)));
+        RecordAndEnqueue(TestCommandJson.Create("type_text", ("window", TargetWindow), ("text", text)));
 
     public void MovePointer(float x, float y) =>
-        RecordAndEnqueue(TestCommandJson.Create("move_pointer", ("window", Window), ("x", x), ("y", y)));
+        RecordAndEnqueue(TestCommandJson.Create("move_pointer", ("window", TargetWindow), ("x", x), ("y", y)));
 
     public void Scroll(float x, float y) =>
-        RecordAndEnqueue(TestCommandJson.Create("scroll", ("window", Window), ("x", x), ("y", y)));
+        RecordAndEnqueue(TestCommandJson.Create("scroll", ("window", TargetWindow), ("x", x), ("y", y)));
 
     public void ReleaseAll() => RecordAndEnqueue(TestCommandJson.Create("release_all"));
 

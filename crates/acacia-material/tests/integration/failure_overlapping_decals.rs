@@ -17,6 +17,7 @@
 //!      identical world state.
 //!   3. The order matches spawn (registration) order.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_render3d::{Decal, DecalChannels};

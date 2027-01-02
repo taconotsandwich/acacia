@@ -2,6 +2,7 @@ use super::*;
 use crate::fallback::with_dom_fallback;
 use crate::ffi_types::FfiUIImage;
 use crate::helpers::{no_world_status, require_out, resolve_canvas_arg, resolve_canvas_in_world};
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{asset_id_as_bytes, asset_id_from_bytes};
 use acacia_core::{AssetId, Entity, TextureRef};
 use acacia_scripting_core::conversions::texture_ref;

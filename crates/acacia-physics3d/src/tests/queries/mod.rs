@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn raycast_hit_construction() {

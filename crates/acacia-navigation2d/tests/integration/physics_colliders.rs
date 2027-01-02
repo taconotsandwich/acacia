@@ -1,4 +1,4 @@
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_core::engine::{ToGlam, ToScript, script_slice};
 use acacia_core::{BodyType, Entity, Vector2};
 use acacia_ecs::{Children, CollisionFilter, FixedTimestep, Parent, PhysicsLayerMask, WorldTransform2D};
@@ -23,7 +23,7 @@ fn room() -> Vec<Vec2> {
 
 fn app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep::default());
     app.add_plugin(NavigationPlugin2D);
     app.world.register_component::<Collider2D>("Collider2D");

@@ -224,7 +224,7 @@ public sealed partial class ImportSafetyTests
             requireAttribute.ConstructorArguments.Add(
                 new CustomAttributeArgument(
                     module.ImportReference(typeof(Type)),
-                    module.GetType("Acacia.Weaver.TestFixtures.SampleRequiredComponent")
+                    module.ImportReference(typeof(string))
                 )
             );
             script.CustomAttributes.Add(requireAttribute);

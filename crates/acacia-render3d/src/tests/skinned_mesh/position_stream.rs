@@ -1,5 +1,6 @@
 use super::super::tests::triangle_mesh;
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_mesh::MeshVertexAttributes;
 
 #[test]

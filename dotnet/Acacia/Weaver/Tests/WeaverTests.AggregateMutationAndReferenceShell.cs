@@ -411,7 +411,7 @@ public sealed partial class WeaverTests
 
         TypeDefinition reference = woven.MainModule.GetType(ReferenceImplementationType);
         Assert.Contains(reference.Interfaces, implementation =>
-            implementation.InterfaceType.FullName == "Acacia.Engine.IAcaciaReferenceObject"
+            implementation.InterfaceType.FullName == "Acacia.Engine.CompilerServices.IAcaciaReferenceObject"
         );
         Assert.Contains(reference.Fields, field => field.Name == "<AcaciaReferenceAttachment>k__AcaciaWeaver");
         MethodDefinition capture = reference.Methods.Single(method => method.Name == "CaptureAcaciaReferencePayload");

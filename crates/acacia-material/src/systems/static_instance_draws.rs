@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Frustum;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_render::sort_key::bias_order;
 use acacia_render3d::{RuntimeMeshRegistry, StaticInstanceBatches};

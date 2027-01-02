@@ -136,11 +136,9 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
             WorldAccess::from_shared(scope.world()),
             &seams,
         );
-        let asset = acacia_script_host::ctx::Assets::load(
-            &ctx,
-            acacia_core::AssetRef::<acacia_script_host::ctx::NodeAsset>::new(asset_id),
-        )
-        .unwrap();
+        let asset =
+            acacia_script_host::ctx::Assets::load(&ctx, acacia_core::AssetRef::<acacia_node::NodeAsset>::new(asset_id))
+                .unwrap();
         let root =
             acacia_script_host::ctx::World::spawn(&mut ctx, &asset, acacia_script_host::ctx::SpawnOptions::default())
                 .unwrap();

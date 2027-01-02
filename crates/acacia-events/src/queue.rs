@@ -1,5 +1,6 @@
 //! Single unified per-frame event queue, Update coalescing, and ECS bridge.
 
+use acacia_core::engine::EntityBits;
 use alloc::{collections::VecDeque, vec::Vec};
 
 use acacia_core::Entity;

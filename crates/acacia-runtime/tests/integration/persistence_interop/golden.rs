@@ -2,13 +2,17 @@
 
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{AssetRef, Resource};
+use acacia_core::{Asset, AssetRef, Resource};
 use acacia_script_rs::{script::options, script::serializable};
 use uuid::Uuid;
 
 /// The texture marker the save's portrait reference names.
 pub struct GoldenTexture;
 impl Resource for GoldenTexture {}
+
+impl Asset for GoldenTexture {
+    const TYPE_NAME: &'static str = "test.texture";
+}
 
 /// The managed `[Options] GoldenOptions`.
 #[options]

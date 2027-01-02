@@ -1,7 +1,7 @@
 //! Mirrors of the managed persistence test types in `SerializationGoldenTests.Persistence.cs`,
 //! shared by the tree interop suite and the persistence interop suite.
 
-use acacia_core::{AssetRef, Quaternion, Resource};
+use acacia_core::{Asset, AssetRef, Quaternion, Resource};
 use acacia_script_rs::script::serializable;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
@@ -9,6 +9,10 @@ use uuid::Uuid;
 /// The texture marker the save's portrait reference names.
 pub struct GoldenTexture;
 impl Resource for GoldenTexture {}
+
+impl Asset for GoldenTexture {
+    const TYPE_NAME: &'static str = "test.texture";
+}
 
 /// The managed `[Options] GoldenOptions`.
 #[serializable(name = "Acacia.Engine.Tests.GoldenOptions")]

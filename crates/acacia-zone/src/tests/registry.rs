@@ -116,7 +116,7 @@ fn profile_replacement_copy_and_atomic_field_edits() {
     let before = block.clone();
     assert_eq!(
         block
-            .set("density", SettingOverride::set(SettingValue::F32(f32::NAN)))
+            .set("density", SettingOverride::set(SettingValue::Float(f32::NAN)))
             .unwrap_err()
             .code,
         SettingErrorCode::InvalidValue

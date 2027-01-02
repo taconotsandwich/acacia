@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::engine::script_slice;
 use acacia_core::{AssetId, Color, Rect, Vector2, Vector2Int};
 use acacia_loader::Handle;
@@ -16,8 +17,8 @@ use crate::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapProjection, Til
 
 fn make_map(projection: TilemapProjection) -> Tilemap2D {
     Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_projection(projection)
 }
 

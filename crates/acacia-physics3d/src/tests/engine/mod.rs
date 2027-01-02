@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::PhysicsLayerMask;
 
 /// A filter whose fields besides the trigger mode are all set, so a test sees

@@ -38,10 +38,16 @@ public readonly record struct TweenClock : IEquatable<TweenClock>
     }
 
     public bool IsManual => _kind == 2;
-    public string? ClockId =>
-        _kind == 0 ? Time.GameClock
-        : _kind == 1 ? Time.RealClock
-        : _name;
+
+    /// <summary>The <see cref="Time"/> clock that drives the tween, or <c>null</c> for <see cref="Manual"/>.</summary>
+    public ClockId? ClockId =>
+        _kind switch
+        {
+            0 => Engine.ClockId.Game,
+            1 => Engine.ClockId.Real,
+            _ => _name is null ? null : new ClockId(_name),
+        };
+
     internal byte NativeKind => _kind;
 
     public bool Equals(TweenClock other) =>

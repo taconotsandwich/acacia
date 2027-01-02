@@ -5,8 +5,8 @@ mod clock_table;
 #[test]
 fn new_starts_at_zero() {
     let time = Time::new();
-    assert_eq!(time.delta_secs(), 0.0);
-    assert_eq!(time.total_secs(), 0.0);
+    assert_eq!(time.delta_time(), 0.0);
+    assert_eq!(time.elapsed_time(), 0.0);
     assert_eq!(time.frame_count(), 0);
 }
 
@@ -26,7 +26,7 @@ fn update_sets_nonnegative_delta() {
     let mut time = Time::new();
     std::thread::sleep(core::time::Duration::from_millis(1));
     time.state.update();
-    assert!(time.delta_secs() >= 0.0);
+    assert!(time.delta_time() >= 0.0);
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn total_secs_advances() {
     let mut time = Time::new();
     std::thread::sleep(core::time::Duration::from_millis(1));
     time.state.update();
-    assert!(time.total_secs() > 0.0);
+    assert!(time.elapsed_time() > 0.0);
 }
 
 /// Each update reads the wall time since the one before, so the real clock
@@ -53,9 +53,9 @@ fn updates_advance_by_the_wall_time_between_them() {
     assert_eq!(time.frame_count(), 1_000);
     // A microsecond covers the rounding of a thousand f64 sums.
     assert!(
-        time.unscaled_total_secs() <= measured + 1e-6,
+        time.unscaled_elapsed_time() <= measured + 1e-6,
         "{} s of updates inside {measured} s",
-        time.unscaled_total_secs()
+        time.unscaled_elapsed_time()
     );
 }
 
@@ -65,15 +65,15 @@ fn schedule_update_consumes_host_update_without_resampling() {
     let mut time = Time::new();
     std::thread::sleep(core::time::Duration::from_millis(1));
     time.state.update_before_schedule();
-    let delta = time.delta_secs();
-    let total = time.total_secs();
+    let delta = time.delta_time();
+    let total = time.elapsed_time();
     let frame = time.frame_count();
 
     std::thread::sleep(core::time::Duration::from_millis(1));
     time.state.update_for_schedule();
 
-    assert_eq!(time.delta_secs(), delta);
-    assert_eq!(time.total_secs(), total);
+    assert_eq!(time.delta_time(), delta);
+    assert_eq!(time.elapsed_time(), total);
     assert_eq!(time.frame_count(), frame);
 }
 
@@ -84,7 +84,7 @@ fn schedule_update_advances_when_host_did_not_update() {
     std::thread::sleep(core::time::Duration::from_millis(1));
     time.state.update_for_schedule();
     assert_eq!(time.frame_count(), 1);
-    assert!(time.delta_secs() > 0.0);
+    assert!(time.delta_time() > 0.0);
 }
 
 #[test]
@@ -95,8 +95,8 @@ fn explicit_advance_is_consumed_without_resampling() {
     time.state.advance_before_schedule(delta);
     time.state.update_for_schedule();
 
-    assert_eq!(time.delta_secs(), delta.as_secs_f32());
-    assert_eq!(time.total_secs(), delta.as_secs_f64());
+    assert_eq!(time.delta_time(), delta.as_secs_f32());
+    assert_eq!(time.elapsed_time(), delta.as_secs_f64());
     assert_eq!(time.frame_count(), 1);
 }
 
@@ -109,8 +109,8 @@ fn explicit_seconds_advance_preserves_the_canonical_f32_value() {
     time.state.advance_seconds_before_schedule(delta_secs);
     time.state.update_for_schedule();
 
-    assert_eq!(time.delta_secs(), delta_secs);
-    assert_eq!(time.total_secs(), f64::from(delta_secs));
+    assert_eq!(time.delta_time(), delta_secs);
+    assert_eq!(time.elapsed_time(), f64::from(delta_secs));
     assert_eq!(time.frame_count(), 1);
 }
 
@@ -121,13 +121,13 @@ fn explicit_advances_are_consumed_before_schedule_fallback() {
         .advance_before_schedule(core::time::Duration::from_millis(10));
     time.state.advance_seconds_before_schedule(0.25);
 
-    assert_eq!(time.delta_secs(), 0.25);
-    assert_eq!(time.total_secs(), 0.26);
+    assert_eq!(time.delta_time(), 0.25);
+    assert_eq!(time.elapsed_time(), 0.26);
     assert_eq!(time.frame_count(), 2);
 
     time.state.update_for_schedule();
-    assert_eq!(time.delta_secs(), 0.25);
-    assert_eq!(time.total_secs(), 0.26);
+    assert_eq!(time.delta_time(), 0.25);
+    assert_eq!(time.elapsed_time(), 0.26);
     assert_eq!(time.frame_count(), 2);
 
     time.state.update_for_schedule();
@@ -136,13 +136,13 @@ fn explicit_advances_are_consumed_before_schedule_fallback() {
 
 #[cfg(feature = "std")]
 fn assert_schedule_fallback(time: &Time) {
-    assert!(time.delta_secs() >= 0.0);
+    assert!(time.delta_time() >= 0.0);
     assert_eq!(time.frame_count(), 3);
 }
 
 #[cfg(not(feature = "std"))]
 fn assert_schedule_fallback(time: &Time) {
-    assert_eq!(time.delta_secs(), 0.0);
-    assert_eq!(time.total_secs(), 0.26);
+    assert_eq!(time.delta_time(), 0.0);
+    assert_eq!(time.elapsed_time(), 0.26);
     assert_eq!(time.frame_count(), 2);
 }

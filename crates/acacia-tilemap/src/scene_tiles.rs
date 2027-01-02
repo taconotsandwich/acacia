@@ -6,6 +6,7 @@
 //! cell's flips. It stays while the cell's tile and flips stay, goes when
 //! they change, and is not brought back once something else destroyed it.
 
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -165,7 +166,7 @@ fn sync_one(world: &mut World, entity: Entity, ppu: f32) -> bool {
         remove_all(world, entity);
         return false;
     };
-    let Some(tileset) = tilemap.tileset().get().filter(|_| ppu.is_finite() && ppu > 0.0) else {
+    let Some(tileset) = tilemap.tileset_handle().get().filter(|_| ppu.is_finite() && ppu > 0.0) else {
         return false;
     };
     let layout = SceneTileLayout {
@@ -242,7 +243,7 @@ fn sync_one(world: &mut World, entity: Entity, ppu: f32) -> bool {
                 world,
                 entity,
                 key.scene,
-                &scene.0,
+                acacia_node::engine::node_asset_file(&scene),
                 Some(NodeRootPlacement::D2(placement(layout.grid.center(cell), key))),
             ),
             Err(error) => Err(error),

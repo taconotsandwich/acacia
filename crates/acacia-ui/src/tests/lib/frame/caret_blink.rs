@@ -76,7 +76,7 @@ impl Ran {
 /// The canvas on a clock that starts at zero, with the field's node.
 fn field_canvas() -> (World, acacia_core::Entity, acacia_core::Entity) {
     let (mut world, entity) = input_canvas(FIELD_DOC, 200, 200);
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     let input = node_index(&world, entity, "#f");
     (world, entity, input)
 }

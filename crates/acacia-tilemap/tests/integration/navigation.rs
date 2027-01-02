@@ -7,6 +7,7 @@ use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{NavMeshSource2D, NavigationPlugin2D, NavigationWorld2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, Tilemap2D,
     TilemapPlugin2D, Tileset2D,
@@ -23,7 +24,7 @@ fn tick(app: &mut App) {
 #[test]
 fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         max_iterations: 1,
         ..Default::default()
@@ -54,8 +55,8 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         ),
     );
     let map = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, IVec2::splat(32).to_script()),

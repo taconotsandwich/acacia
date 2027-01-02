@@ -1,3 +1,4 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
@@ -208,7 +209,7 @@ public partial class ProjectSettingsTests
         Assert.Equal(
             "mode: 2 is not a declared ColorGradingMode value.",
             Assert
-                .Throws<TreeValueException>(() =>
+                .Throws<TreeException>(() =>
                     LoadDataAsset(AssetId.New().ToString(), "type = \"acacia.post.colorgradingfeature\"\nmode = 2")
                 )
                 .Message
@@ -216,7 +217,7 @@ public partial class ProjectSettingsTests
         Assert.Equal(
             "mode: 3 is not a declared AntiAliasingMode value.",
             Assert
-                .Throws<TreeValueException>(() =>
+                .Throws<TreeException>(() =>
                     LoadDataAsset(AssetId.New().ToString(), "type = \"acacia.post.antialiasingfeature\"\nmode = 3")
                 )
                 .Message

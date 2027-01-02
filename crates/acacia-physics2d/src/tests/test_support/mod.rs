@@ -4,6 +4,7 @@
 //! and the world registry that mints its worlds on it: what the engine
 //! gravity tests and the script tests hand a world.
 
+use acacia_core::engine::EntityBits;
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

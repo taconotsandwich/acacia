@@ -7,6 +7,7 @@ use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, slice};
 use acacia_loader::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiZone3D, FfiZoneShape3D, StatusCode, report};
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::{Zone3D, ZoneError, ZoneLayerMask, ZoneShape3D};
 
 use super::{
@@ -120,7 +121,7 @@ fn encode(world: &World, entity: Entity, zone: &Zone3D) -> FfiZone3D {
         shape => unreachable!("{shape:?} has no C ABI form"),
     };
     FfiZone3D {
-        profile: profile_bytes(zone.profile()),
+        profile: profile_bytes(zone.profile_handle()),
         revision: revision_of(world, entity, zone),
         size,
         radius,
@@ -223,7 +224,7 @@ impl ZoneFfiComponent for Zone3D {
         zone.set_weight(d.weight)?;
         zone.set_layers(ZoneLayerMask::new(d.layers));
         if let Some(profile) = profile {
-            zone.set_profile(profile);
+            zone.set_profile_handle(profile);
         }
         Ok(())
     }

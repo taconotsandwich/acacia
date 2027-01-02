@@ -458,7 +458,7 @@ fn runtime_plugin_can_evaluate_a_tool_app_without_a_host_clock() {
     let mut app = App::new();
     app.add_plugin(AnimationRuntimePlugin);
     app.schedule.run_frame(&mut app.world, FrameExecution::UpdateOnly);
-    close(app.world.resource::<Time>().delta_secs(), 0.0);
+    close(app.world.resource::<Time>().delta_time(), 0.0);
 }
 
 #[test]
@@ -570,7 +570,7 @@ fn animators_on_three_clocks(mode: AnimationUpdateMode) -> (App, [Entity; 3], ac
 #[test]
 fn frame_animators_respect_game_real_and_custom_clocks() {
     let (mut app, [game_e, real_e, cutscene_e], cutscene) = animators_on_three_clocks(AnimationUpdateMode::Frame);
-    app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
+    app.world.resource_mut::<Time>().set_time_scale(0.0).unwrap();
 
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
 
@@ -592,7 +592,7 @@ fn frame_animators_respect_game_real_and_custom_clocks() {
 #[test]
 fn fixed_animators_respect_game_real_and_custom_clocks() {
     let (mut app, [game_e, real_e, cutscene_e], cutscene) = animators_on_three_clocks(AnimationUpdateMode::Fixed);
-    app.world.resource_mut::<Time>().set_scale(0.5).unwrap();
+    app.world.resource_mut::<Time>().set_time_scale(0.5).unwrap();
 
     // Half a second at half speed is a quarter second of game time: two
     // fixed steps of a tenth, each of which stands for a fifth of real time.

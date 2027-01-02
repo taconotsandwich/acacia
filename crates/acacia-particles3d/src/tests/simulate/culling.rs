@@ -50,7 +50,7 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
 }
 
 fn time_with_delta(delta_secs: f32) -> Time {
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(delta_secs);
     time
 }

@@ -1,5 +1,6 @@
 use super::*;
 use crate::rvo::RvoAgentParams;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn releasing_undriven_agents_leaves_driven_and_foreign_agents() {

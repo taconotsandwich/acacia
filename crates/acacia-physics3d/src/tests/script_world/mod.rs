@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{CombineMode, Entity, Quaternion, Vector3};
 use acacia_ecs::PhysicsLayerMask;
 use acacia_physics_core::{JointMotor, PhysicsError};

@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::world::World;
 
 use crate::managed_dispatch::{

@@ -347,7 +347,7 @@ impl GraphEvalWorkload {
     fn new() -> Self {
         let mut app = App::new();
         app.add_resource(AssetServer::new());
-        app.add_resource(Time::default());
+        app.add_resource(acacia_app::engine::TimeState::new().into_time());
         app.add_plugin(AnimationPlugin2D);
 
         let skeleton = Arc::new(build_rig(32));

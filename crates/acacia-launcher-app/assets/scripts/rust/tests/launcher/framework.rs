@@ -15,7 +15,7 @@ struct CreateProject {
 impl ScriptTest for CreateProject {
     fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let state = cx.resource::<LauncherState>().unwrap();
-        let window = test.ui_window(0);
+        let window = test.ui_window(acacia_core::WindowId::PRIMARY);
         match self.step {
             0 => window.element("new-project").click(),
             1 => window.element("project-name").click(),

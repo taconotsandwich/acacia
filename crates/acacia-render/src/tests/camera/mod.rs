@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 const LEFT_HALF: CameraViewport = CameraViewport {
     x: 0.0,

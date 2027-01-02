@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 use acacia_app::Time;

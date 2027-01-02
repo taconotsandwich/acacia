@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn priority_share_equal_priorities_returns_half() {

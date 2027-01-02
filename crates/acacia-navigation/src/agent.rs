@@ -157,7 +157,7 @@ pub fn navigation_delta_secs(time: &Time, fixed_timestep: Option<&FixedTimestep>
     fixed_timestep
         .map(|timestep| timestep.fixed_delta_secs)
         .filter(|delta| *delta > 0.0)
-        .unwrap_or_else(|| time.delta_secs())
+        .unwrap_or_else(|| time.delta_time())
         .max(0.0)
 }
 

@@ -1,5 +1,6 @@
 use super::test_support::*;
 use super::*;
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
@@ -318,8 +319,8 @@ fn empty_tilemap_emits_no_children() {
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     // Empty bounds ⇒ tilemap.is_empty() == true.
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()));
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()));
     let e = world.spawn();
     world.add_component(e, tilemap);
     world.add_component(e, make_static_body());

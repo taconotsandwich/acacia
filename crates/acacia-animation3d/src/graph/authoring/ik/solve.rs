@@ -2,6 +2,7 @@
 //! the runtime's own lowering and evaluation. It runs outside any world, so it
 //! can fire nothing a game would see.
 
+use acacia_core::engine::EntityBits;
 use std::collections::BTreeMap;
 
 use acacia_core::Entity;

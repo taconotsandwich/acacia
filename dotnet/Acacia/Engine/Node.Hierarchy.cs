@@ -160,8 +160,7 @@ public partial class Node
                 (byte)(hasRequested3DPose ? 1 : 0),
                 (IntPtr)(&clonedBits)
             );
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Node clone failed", status));
+            InstantiateException.ThrowIfFailed(status, "Node clone failed");
 
             var clone = FromEntity(new Entity(clonedBits));
             if (hasRequested3DPose)

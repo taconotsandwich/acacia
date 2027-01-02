@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_ecs::Transform2D;
 use acacia_navigation::agent_type::NavAgentTypeId;

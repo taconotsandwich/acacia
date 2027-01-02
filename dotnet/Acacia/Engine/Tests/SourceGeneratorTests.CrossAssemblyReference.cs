@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
+using Acacia.Engine.CompilerServices;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -20,6 +21,7 @@ public partial class SourceGeneratorTests
     private const string AbilityLibrary = """
         using System;
         using Acacia.Engine;
+        using Acacia.Engine.CompilerServices;
 
         namespace Library
         {

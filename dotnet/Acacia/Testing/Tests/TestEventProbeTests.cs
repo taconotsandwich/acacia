@@ -66,9 +66,9 @@ public sealed class TestEventProbeTests
                     async test =>
                     {
                         probe = test.WatchEvents<Delivered>();
-                        await Engine.Acacia.NextFrame();
+                        await Wait.NextFrame();
                         probe.ExpectValues([new Delivered(1)]);
-                        await Engine.Acacia.NextFrame();
+                        await Wait.NextFrame();
                         bodyMutations++;
                     },
                     [],

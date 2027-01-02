@@ -32,6 +32,7 @@ std = [
     "acacia-scripting-core/std", "acacia-script-fields/std",
     "acacia-script-time/std",
     "acacia-loader?/std",
+    "acacia-node/std",
     "acacia-tree/std",
     "glam/std",
     # The JSON manifest renderers. `serde_json` has no bare-target build, so the
@@ -76,16 +77,16 @@ assets = [
 # node component registry, and a member of a component group satisfies a
 # requirement on the group. Without it the attach can only find an engine
 # component by its exact name and fails a script whose requirement is missing.
-node-components = ["dep:acacia-node"]
+node-components = []
 dimension-2d = [
     "acacia-ecs/dimension-2d",
-    "acacia-node?/dimension-2d",
+    "acacia-node/dimension-2d",
     "acacia-scripting-ffi?/dimension-2d",
     "acacia-scripting-core/dimension-2d", "acacia-script-fields/dimension-2d",
 ]
 dimension-3d = [
     "acacia-ecs/dimension-3d",
-    "acacia-node?/dimension-3d",
+    "acacia-node/dimension-3d",
     "acacia-scripting-ffi?/dimension-3d",
     "acacia-scripting-core/dimension-3d", "acacia-script-fields/dimension-3d",
 ]
@@ -94,7 +95,7 @@ dimension-3d = [
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
 acacia-app = { path = "../acacia-app", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }
-acacia-node = { path = "../acacia-node", default-features = false, optional = true }
+acacia-node = { path = "../acacia-node", default-features = false }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }

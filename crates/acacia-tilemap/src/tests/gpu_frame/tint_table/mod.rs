@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_loader::Handle;
 
@@ -7,8 +8,8 @@ use crate::tileset::Tileset2D;
 
 fn tilemap() -> Tilemap2D {
     Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),

@@ -18,7 +18,8 @@ struct FocusHerald {
 impl Update for FocusHerald {
     fn update(&mut self, ctx: &mut ScriptCtx) {
         if !self.sent {
-            self.sent = Events::send(ctx, ApplicationFocusEvent { focused: false });
+            Events::send(ctx, ApplicationFocusEvent { focused: false });
+            self.sent = true;
         }
     }
 }

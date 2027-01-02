@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_core::{Aabb3D, Matrix4x4};
 use acacia_ecs::Active;

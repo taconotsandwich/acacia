@@ -3,6 +3,7 @@ use super::*;
 use crate::authority::NetworkOwner;
 use crate::replication::NetworkEntityId;
 use crate::rpc::{ScriptRpcCall, ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod, queue_script_rpc};
+use acacia_core::engine::EntityBits;
 
 fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
     use acacia_script_fields::field_map::{
@@ -212,7 +213,8 @@ pub(super) fn at_fixed_step(app: &mut App, step: u64) {
         return;
     }
     if app.world.get_resource::<Time>().is_none() {
-        app.world.insert_resource(Time::new());
+        app.world
+            .insert_resource(acacia_app::engine::TimeState::new().into_time());
     }
     TimeState::of_mut(&mut app.world.resource_mut::<Time>()).set_fixed_tick_count(step);
 }

@@ -124,7 +124,7 @@ pub(super) fn audio_source_spatial_update(
     let Some(mut velocity_cache) = velocity_cache else {
         return;
     };
-    let dt = time.map_or(0.0, |t| t.delta_secs());
+    let dt = time.map_or(0.0, |t| t.delta_time());
 
     #[cfg(feature = "dimension-3d")]
     {

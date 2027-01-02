@@ -18,14 +18,14 @@ public sealed class SettingSchema
     {
         if (string.IsNullOrWhiteSpace(TypeName))
         {
-            throw new SettingError(SettingErrorCode.InvalidSchema, "Invalid type identity.", typeName: TypeName);
+            throw new SettingException(SettingErrorCode.InvalidSchema, "Invalid type identity.", typeName: TypeName);
         }
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (SettingField field in Fields)
         {
             if (!names.Add(field.Name))
             {
-                throw new SettingError(
+                throw new SettingException(
                     SettingErrorCode.InvalidSchema,
                     "Duplicate field.",
                     typeName: TypeName,
@@ -41,7 +41,7 @@ public sealed class SettingSchema
             {
                 if (names.Contains(name) || !former.Add(name))
                 {
-                    throw new SettingError(
+                    throw new SettingException(
                         SettingErrorCode.InvalidSchema,
                         "A former name clashes with another field name.",
                         typeName: TypeName,
@@ -136,21 +136,19 @@ public sealed class SettingSchema
                 var entry = (IReadOnlyDictionary<string, object>)entryItem;
                 return new SettingEnumValue((string)entry["name"], checked((int)(long)entry["value"]));
             });
-            return new SettingField(
-                (string)field["name"],
-                kind,
-                @default,
-                Enum.Parse<SettingBlend>((string)field["blend"]),
-                (string)field["label"],
-                (string)field["units"],
-                range,
-                enums,
-                field.TryGetValue("asset_type", out var assetType) ? (string)assetType : null,
-                field.TryGetValue("name_scope", out var scope) ? (string)scope : null,
-                field.TryGetValue("former_names", out var former)
-                    ? ((IReadOnlyList<object>)former).Select(name => (string)name)
-                    : null
-            );
+            return new SettingField((string)field["name"], @default)
+            {
+                Blend = Enum.Parse<SettingBlend>((string)field["blend"]),
+                Label = (string)field["label"],
+                Units = (string)field["units"],
+                Range = range,
+                EnumValues = enums.ToArray(),
+                AssetType = field.TryGetValue("asset_type", out var assetType) ? (string)assetType : null,
+                NameScope = field.TryGetValue("name_scope", out var scope) ? (string)scope : null,
+                FormerNames = field.TryGetValue("former_names", out var former)
+                    ? ((IReadOnlyList<object>)former).Select(name => (string)name).ToArray()
+                    : [],
+            };
         });
     }
 }

@@ -135,7 +135,7 @@ impl Update for Ticker {
         );
         // The declared resource read, through the host's name-keyed accessor.
         let bits = match cx.resource::<Time>() {
-            Some(time) => time.delta_secs().to_bits(),
+            Some(time) => time.delta_time().to_bits(),
             None => MISSING_DELTA_BITS,
         };
         LAST_DELTA_BITS.store(bits, Ordering::SeqCst);

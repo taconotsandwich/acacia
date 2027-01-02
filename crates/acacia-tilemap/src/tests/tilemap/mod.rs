@@ -16,8 +16,8 @@ fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
     Tilemap2D::default()
-        .with_tileset(tileset_handle())
-        .with_tile_data(tile_data_handle())
+        .with_tileset_handle(tileset_handle())
+        .with_tile_data_handle(tile_data_handle())
         .with_cell_bounds(bounds)
         .unwrap()
 }
@@ -267,8 +267,8 @@ fn apply_tile_data_replaces_bounds_and_tiles() {
 fn selecting_an_animation_frame_replaces_the_handle_and_clears_the_cells() {
     let first = tile_data_handle();
     let mut m = Tilemap2D::default()
-        .with_tileset(tileset_handle())
-        .with_tile_data(first)
+        .with_tileset_handle(tileset_handle())
+        .with_tile_data_handle(first)
         .with_cells(TileData2D::new(rect(0, 0, 2, 2), vec![TileCell2D::new(4); 4]).unwrap());
     let next = tile_data_handle();
     let next_id = next.id();

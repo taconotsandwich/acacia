@@ -1,4 +1,5 @@
 using Acacia.Engine;
+using Acacia.Engine.Zones;
 
 namespace Acacia.Weaver.TestFixtures;
 
@@ -35,7 +36,7 @@ public sealed class StatefulReferencePayload : IReferencePayload
 
     public List<Node>? Nodes = new() { null! };
 
-    public List<SampleRequiredComponent>? Components = new() { null! };
+    public List<Zone3D>? Components = new() { null! };
 
     public List<ReferenceMapKey>? AggregateList = new() { new ReferenceMapKey { Id = 3 } };
 

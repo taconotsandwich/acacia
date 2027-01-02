@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_ffi_abi::In;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_commands, end_script_overlay, flush_core_commands,

@@ -188,6 +188,7 @@
     <Compile Include="SourceGeneratorTests.CrossAssemblyReference.cs" />
     <Compile Include="SourceGeneratorTests.CrossAssemblyReferenceStorage.cs" />
     <Compile Include="SourceGeneratorTests.DataAssetDiagnostics.cs" />
+    <Compile Include="SourceGeneratorTests.SettingsWrites.cs" />
     <Compile Include="SourceGeneratorTests.DataAssetReferences.cs" />
     <Compile Include="SourceGeneratorTests.DiagnosticCatalog.cs" />
     <Compile Include="SourceGeneratorTests.EditorDeclarations.cs" />

@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_physics_core::CollisionFlags;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;

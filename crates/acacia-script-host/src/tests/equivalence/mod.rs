@@ -28,6 +28,7 @@
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
+use acacia_core::engine::EntityBits;
 use alloc::sync::Arc;
 
 use acacia_app::Time;
@@ -170,7 +171,7 @@ fn prepare_world(registry: &mut NativeScriptRegistry) -> World {
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     crate::test_support::register_node_marker(&mut world);
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     let time_state = TimeState::of_mut(&mut time);
     time_state.set_delta_secs(0.5);
     time_state.set_fixed_delta_secs(0.5);

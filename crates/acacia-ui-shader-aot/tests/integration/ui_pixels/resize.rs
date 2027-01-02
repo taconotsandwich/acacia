@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_render::ScreenSize;
 use acacia_rhi::TextureFormat;
 use acacia_ui_paint::{ClipId, ClipShape, UIColorMatrix, UIDrawEntryId, UIEffect, UILayerId, UIOverlayDrawList};

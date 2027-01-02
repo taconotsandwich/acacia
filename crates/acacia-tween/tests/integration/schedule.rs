@@ -11,8 +11,8 @@ use std::sync::{
 fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
     let mut app = App::new();
     app.world.register_component::<Transform3D>("Transform3D");
-    let mut time = Time::new();
-    time.set_scale(0.5).unwrap();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
+    time.set_time_scale(0.5).unwrap();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.25);
     app.add_resource(time);
     app.add_resource(FixedTimestep {
@@ -68,7 +68,7 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
 #[test]
 fn early_update_finishes_before_the_early_callback_pump() {
     let mut app = App::new();
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0);
     app.add_resource(time);
     TweenPlugin::default().build(&mut app);
@@ -101,7 +101,7 @@ fn early_update_finishes_before_the_early_callback_pump() {
 #[test]
 fn scheduled_callbacks_dispatch_in_the_next_frame_epoch() {
     let mut app = App::new();
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0);
     app.add_resource(time);
     TweenPlugin::default().build(&mut app);
@@ -127,7 +127,7 @@ fn scheduled_callbacks_dispatch_in_the_next_frame_epoch() {
 fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
     use acacia_tween::{TweenCapacity, TweenRepeat};
     let mut app = App::new();
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(2.);
     app.add_resource(time);
     TweenPlugin {
@@ -268,12 +268,12 @@ fn the_clock_named_manual_is_the_manual_clock() {
 #[test]
 fn custom_clocks_advance_independently_when_game_clock_is_frozen() {
     let mut app = App::new();
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     let cutscene_clock = TweenClock::named("cutscene").unwrap();
     let cutscene_id = cutscene_clock.clock_id().unwrap();
     time.add_clock(cutscene_id).unwrap();
     time.set_clock_scale(cutscene_id, 2.0).unwrap();
-    time.set_scale(0.0).unwrap();
+    time.set_time_scale(0.0).unwrap();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.25);
     app.add_resource(time);
     TweenPlugin::default().build(&mut app);

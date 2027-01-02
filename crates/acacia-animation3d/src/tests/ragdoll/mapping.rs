@@ -4,6 +4,7 @@
 use acacia_app::{App, MinimalPlugins};
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::{NodeComponent, NodeComponentRegistry};

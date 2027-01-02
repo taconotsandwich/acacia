@@ -7,6 +7,7 @@ use acacia_render2d::sprite_asset::StoredTextureAtlas;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
 use acacia_rendering_editor::viewport::test_support::import_catalog::sprite_bytes;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use uuid::Uuid;
 
 #[test]
@@ -102,7 +103,7 @@ FaceCamera = false
         .world
         .get_component::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()
-        .document_id()
+        .document_id_handle()
         .clone();
     assert_eq!(document.state(), AssetState::Loaded);
     assert!(acacia_loader::engine::handle_error(&document).is_none());
@@ -133,7 +134,8 @@ FaceCamera = false
         .unwrap();
     capture(&mut renderer);
     assert_eq!(
-        acacia_node::binary::write::write_binary(&document.get().unwrap().0).unwrap(),
+        acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&document.get().unwrap()))
+            .unwrap(),
         revised
     );
     assert_eq!(
@@ -183,7 +185,8 @@ FaceCamera = false
         .unwrap();
     capture(&mut renderer);
     assert_eq!(
-        acacia_node::binary::write::write_binary(&document.get().unwrap().0).unwrap(),
+        acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&document.get().unwrap()))
+            .unwrap(),
         original
     );
 }

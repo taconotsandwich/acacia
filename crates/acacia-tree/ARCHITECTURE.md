@@ -79,7 +79,7 @@ after-load hook, in the managed order.
    so a by-value cycle fails instead of recursing.
 6. A data asset reads Strict. Reference objects (`$id`, `$type`, `$ref`)
    are a C# feature: a Rust Strict read fails on those keys as unknown.
-7. Error text matches the C# `TreeValueException` for the same tree.
+7. Error text matches the C# `TreeException` for the same tree.
 8. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`
    without `std`, which drops the `HashMap` and `HashSet` codecs.
 

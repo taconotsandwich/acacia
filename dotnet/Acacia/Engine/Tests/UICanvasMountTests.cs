@@ -42,7 +42,7 @@ public class UICanvasMountTests
         var dead = new UICanvas(default);
         Assert.Throws<InvalidEntityException>(() => dead.Clock);
         Assert.Throws<InvalidEntityException>(() => dead.EffectiveClock);
-        Assert.Throws<InvalidEntityException>(() => dead.Clock = "ui");
+        Assert.Throws<InvalidEntityException>(() => dead.Clock = new ClockId("ui"));
         Assert.Throws<InvalidEntityException>(() => dead.Clock = null);
     }
 

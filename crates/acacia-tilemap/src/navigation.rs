@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::engine::ToGlam;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -47,7 +48,7 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
         return;
     };
     let map = query.get();
-    let tileset = map.tileset().get();
+    let tileset = map.tileset_handle().get();
     let Some(tileset) =
         tileset.filter(|tileset| ppu.is_finite() && ppu > 0.0 && tileset.tile_size().to_glam().min_element() > 0)
     else {

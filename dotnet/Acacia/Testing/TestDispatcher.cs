@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text.Json;
 using Acacia.Engine;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Testing;
 
@@ -254,7 +255,7 @@ public sealed partial class TestDispatcher
         else
             writer.WriteNull("fixed_delta");
         writer.WriteNumber("max_frames", options.MaxFrames);
-        writer.WriteNumber("timeout_ms", options.TimeoutMilliseconds);
+        writer.WriteNumber("timeout_milliseconds", options.TimeoutMilliseconds);
         writer.WriteNumber("max_instances", options.MaxInstances);
         writer.WriteEndObject();
     }

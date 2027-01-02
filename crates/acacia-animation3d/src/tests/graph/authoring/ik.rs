@@ -4,6 +4,7 @@
 
 use acacia_core::Entity;
 use acacia_core::PortCapacity;
+use acacia_core::engine::EntityBits;
 use acacia_graph::{GraphElementId, GraphValue, VariableId};
 use glam::{EulerRot, Mat4, Quat, Vec3};
 

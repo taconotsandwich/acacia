@@ -125,8 +125,8 @@ Package: `acacia-core`. Zone: runtime.
   tests through `acacia-test`'s `native` and for the unit tests;
   `authoring` (adds it), editor-only, compiles `ScriptHarness::add_component`.
 - `assets` (adds `acacia-loader`, `acacia-scripting-ffi`): the local asset
-  and debug seam arms, from `acacia-runtime`'s `scripting-rs`. `node-components` (adds
-  `acacia-node`): attach adds required engine components, for `acacia-boot`.
+  and debug seam arms, from `acacia-runtime`'s `scripting-rs`. `node-components`:
+  attach adds required engine components, for `acacia-boot`.
 - `replication` (for `acacia-net`) compiles `replication`; `profiler`
   makes `Profiler` record through `acacia-profiler`; `ui`: Rust script UI
   listeners, from the player's UI package.

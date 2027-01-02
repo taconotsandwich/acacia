@@ -114,17 +114,17 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
             .test_session(TestSessionRequest::Start {
                 project_root: project.path().into(),
                 id: descriptor.id,
-                options: Box::new(TestOptions {
-                    host: TestHost::Editor,
-                    fixture: "fixture".into(),
-                    presentation: TestPresentation::Offscreen,
-                    gpu_adapter: match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
+                options: Box::new(acacia_test::engine::with_test_gpu_adapter(
+                    TestOptions::default()
+                        .with_host(TestHost::Editor)
+                        .with_fixture("fixture")
+                        .with_presentation(TestPresentation::Offscreen),
+                    match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
                         acacia_core::SoftwareAdapterPolicy::Forbid => Some(acacia_test::TestGpuAdapter::Hardware),
                         acacia_core::SoftwareAdapterPolicy::Require => Some(acacia_test::TestGpuAdapter::Software),
                         acacia_core::SoftwareAdapterPolicy::Allow => None,
                     },
-                    ..Default::default()
-                }),
+                )),
                 artifact_root: project.path().join("results"),
                 user_root: project.path().join("user"),
                 update_baselines: false,

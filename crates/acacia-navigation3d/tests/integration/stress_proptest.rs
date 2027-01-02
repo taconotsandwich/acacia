@@ -2,6 +2,7 @@
 //! default. Counterexamples that reveal regressions land in
 //! `proptest-regressions/` and become deterministic replay seeds.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_core::{Entity, Vector3};
 use std::sync::Arc;

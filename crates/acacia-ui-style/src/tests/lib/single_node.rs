@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use super::*;
 use crate::selector::DomAccess;
 use crate::specified::Declaration;

@@ -3,6 +3,7 @@
 //! and the calls apply the managed rules for metadata, missing options, and
 //! field resets.
 
+use acacia_core::engine::EntityBits;
 use std::collections::BTreeMap;
 
 use acacia_ecs::{Entity, World, WorldAccess};

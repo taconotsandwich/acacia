@@ -1,6 +1,7 @@
 #[cfg(feature = "dimension-3d")]
 use super::outcomes::reported_outcome;
 use acacia_core::Vector3;
+use acacia_core::engine::EntityBits;
 use acacia_tween::{TweenClip, TweenError, TweenSettings, TweenTarget};
 
 const FIXTURE: &[u8] = include_bytes!("../fixtures/clip.json");

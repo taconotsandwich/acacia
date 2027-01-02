@@ -1,6 +1,7 @@
 //! PreRender synchronization from [`InstancedMeshRenderer`] components into
 //! [`StaticInstanceBatches`].
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;

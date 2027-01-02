@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{MeshRefParts, ToGlam, mesh_ref_from_parts};
 use acacia_core::{MeshKind, MeshRef};
 use std::collections::HashSet;

@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 #[test]
 fn round_trip_registers_and_thunks_work() {
     let records = [mover_record("test_game::Mover")];

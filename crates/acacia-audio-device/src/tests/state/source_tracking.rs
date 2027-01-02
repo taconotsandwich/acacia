@@ -10,6 +10,7 @@ use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioVoiceId};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
+use acacia_core::engine::EntityBits;
 
 fn key(index: u32) -> AudioSourceKey {
     AudioSourceKey {

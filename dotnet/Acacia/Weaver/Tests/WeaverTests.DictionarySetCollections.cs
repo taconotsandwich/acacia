@@ -130,21 +130,24 @@ public sealed partial class WeaverTests
         );
 
         Assert.Contains(exercise.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptDictionary`2/Enumerator"
+            variable.VariableType.Resolve()?.FullName
+            == "Acacia.Engine.CompilerServices.AcaciaScriptDictionary`2/Enumerator"
         );
         Assert.Contains(exercise.Body.Variables, variable =>
             variable.VariableType.Resolve()?.FullName
-            == "Acacia.Engine.AcaciaScriptDictionary`2/KeyCollection/Enumerator"
+            == "Acacia.Engine.CompilerServices.AcaciaScriptDictionary`2/KeyCollection/Enumerator"
         );
         Assert.Contains(exercise.Body.Variables, variable =>
             variable.VariableType.Resolve()?.FullName
-            == "Acacia.Engine.AcaciaScriptDictionary`2/ValueCollection/Enumerator"
+            == "Acacia.Engine.CompilerServices.AcaciaScriptDictionary`2/ValueCollection/Enumerator"
         );
         Assert.Contains(exercise.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptDictionary`2/KeyCollection"
+            variable.VariableType.Resolve()?.FullName
+            == "Acacia.Engine.CompilerServices.AcaciaScriptDictionary`2/KeyCollection"
         );
         Assert.Contains(exercise.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptHashSet`1/Enumerator"
+            variable.VariableType.Resolve()?.FullName
+            == "Acacia.Engine.CompilerServices.AcaciaScriptHashSet`1/Enumerator"
         );
 
         var table = Assert.Single(type.CustomAttributes, a =>
@@ -166,7 +169,7 @@ public sealed partial class WeaverTests
         var type = woven.MainModule.GetType(CollectionScriptFqn);
         var spilled = type.Methods.Single(m => m.Name == "DictionaryCompoundSpill");
         Assert.Contains(spilled.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptDictionary`2"
+            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.CompilerServices.AcaciaScriptDictionary`2"
         );
 
         foreach (

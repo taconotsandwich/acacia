@@ -3,6 +3,7 @@
 //! again into the textures the UI is done with.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::Presentation;
 use acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS;

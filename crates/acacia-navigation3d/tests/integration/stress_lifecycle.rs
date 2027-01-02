@@ -9,7 +9,7 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -110,7 +110,7 @@ fn flat_quad_surface() -> BakeSurface {
 
 fn make_app_with_grid() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         fixed_delta_secs: FIXED_DT,
         max_iterations: 1,
@@ -339,7 +339,7 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
     // an agent on a flat mesh, ticking once, and checking the velocity
     // matches a single-tick step.
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         fixed_delta_secs: FIXED_DT,
         max_iterations: 1,
@@ -382,7 +382,7 @@ fn app_without_node_plugin_still_runs_navigation_plugin_with_warning() {
     // NavigationPlugin3D must lazily create NodeComponentRegistry when it is
     // absent. Ticking must not panic.
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         fixed_delta_secs: FIXED_DT,
         max_iterations: 1,

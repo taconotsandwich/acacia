@@ -3,6 +3,7 @@
 //! the graph keeps for the view's next frame, which nothing in the graph
 //! reads.
 
+use acacia_core::engine::EntityBits;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 

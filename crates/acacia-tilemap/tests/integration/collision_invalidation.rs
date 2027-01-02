@@ -1,4 +1,5 @@
 use acacia_core::engine::ToScript;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt, Vector2, Vector2Int};
@@ -64,8 +65,8 @@ fn grid(size: UVec2) -> RectInt {
 
 fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: UVec2, tiles: Vec<TileCell2D>) -> Entity {
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_cells(TileData2D::new(grid(size), tiles).unwrap());
     let entity = world.spawn();
     world.add_component(entity, tilemap);

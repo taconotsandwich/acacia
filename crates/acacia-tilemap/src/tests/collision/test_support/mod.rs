@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::World;
@@ -110,8 +111,8 @@ pub(super) fn tilemap_at_origin(size: UVec2, tiles: Vec<TileCell2D>, tileset: Ha
 
 pub(super) fn tilemap_in(bounds: RectInt, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {
     Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(bounds, tiles).expect("one cell per bounds cell"))
 }
 

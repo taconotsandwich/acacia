@@ -1,5 +1,6 @@
 use crate::backend::RapierBackend3D;
 use crate::backend::builders::build_rapier_joint;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_physics_core::JointMotor;

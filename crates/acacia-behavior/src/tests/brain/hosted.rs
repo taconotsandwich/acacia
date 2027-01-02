@@ -1,6 +1,7 @@
 //! A Rust brain in a world that runs behavior: the engine tasks of its graph,
 //! the set that holds its instance, and either side going first.
 
+use acacia_core::engine::EntityBits;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};

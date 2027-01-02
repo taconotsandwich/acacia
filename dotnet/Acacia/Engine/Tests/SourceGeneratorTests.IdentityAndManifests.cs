@@ -74,7 +74,7 @@ public partial class SourceGeneratorTests
                 public sealed class Contract : IContract { }
 
                 [AssetCatalogType("spoof-catalog")]
-                public sealed class CatalogAsset : Asset { }
+                public sealed class CatalogAsset : AcaciaDataAsset { }
 
                 [ExecutionOrder(99)]
                 [RequireComponent(typeof(Transform3D))]

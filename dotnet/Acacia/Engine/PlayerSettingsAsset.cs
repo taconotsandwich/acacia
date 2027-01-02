@@ -10,7 +10,7 @@ namespace Acacia.Engine;
 [IgnoreUnknownKeys]
 [ProjectSettings("player")]
 [AssetCatalogType("acacia.app.playersettings")]
-public class PlayerSettingsAsset : AcaciaDataAsset
+public sealed class PlayerSettingsAsset : AcaciaDataAsset
 {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Default window width in pixels.</summary>

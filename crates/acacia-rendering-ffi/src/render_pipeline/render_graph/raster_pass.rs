@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToScript, mesh_ref_from_wire};
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ffi_abi::{slice, utf8};

@@ -92,6 +92,7 @@
 
 mod install;
 
+use acacia_core::engine::EntityBits;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;

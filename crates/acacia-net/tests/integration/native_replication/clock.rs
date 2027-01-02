@@ -12,7 +12,7 @@ fn rust_scripts_read_the_authority_clock_through_registered_resources() {
     let entity = fixture.world.spawn();
     let bridge = bridge();
     fixture.world.insert_resource(bridge.clone());
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     let state = TimeState::of_mut(&mut time);
     state.set_fixed_tick_count(u64::MAX);
     state.set_fixed_elapsed_secs(300.0);

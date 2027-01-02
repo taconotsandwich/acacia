@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector3};
 
 use super::{ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D};

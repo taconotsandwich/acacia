@@ -1,5 +1,6 @@
 use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider, SettingsPageState, ViewportOverlayState};
+use acacia_core::engine::EntityBits;
 use serde_json::{Value, json};
 use std::rc::Rc;
 

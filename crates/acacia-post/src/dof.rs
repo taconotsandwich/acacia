@@ -151,7 +151,7 @@ pub(crate) fn current_lens_params(world: &World, max_blur_radius: f32) -> Option
         .and_then(|o| o.feature_enabled("acacia::depth_of_field"))
         .unwrap_or(false);
     let mut base = DepthOfFieldConfig { max_blur_radius };
-    if let Some(SettingValue::F32(radius)) = overrides
+    if let Some(SettingValue::Float(radius)) = overrides
         .as_ref()
         .and_then(|o| o.feature_setting("acacia::depth_of_field", "max_blur_radius"))
         && radius.is_finite()

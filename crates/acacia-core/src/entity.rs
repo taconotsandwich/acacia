@@ -9,28 +9,41 @@ pub type EntityId = uuid::Uuid;
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Entity(u64);
 
-impl Entity {
+/// The parts an [`Entity`] packs, for the engine code that allocates entities,
+/// stores them by index or carries them over a wire. Scripts only receive
+/// entities.
+pub trait EntityBits: Copy {
+    /// A guaranteed-invalid sentinel value. `index = u32::MAX`, `generation = 0`.
+    /// No live entity will ever carry generation 0.
+    const PLACEHOLDER: Self;
+
     /// Construct an entity from a raw index and generation.
+    fn new(index: u32, generation: u32) -> Self;
+
+    /// Return the lower-32-bit index portion.
+    fn index(self) -> u32;
+
+    /// Return the upper-32-bit generation portion.
+    fn generation(self) -> u32;
+}
+
+impl EntityBits for Entity {
+    const PLACEHOLDER: Self = Self(0x0000_0000_FFFF_FFFF);
+
     #[inline]
-    pub fn new(index: u32, generation: u32) -> Self {
+    fn new(index: u32, generation: u32) -> Self {
         Self((generation as u64) << 32 | index as u64)
     }
 
-    /// Return the lower-32-bit index portion.
     #[inline]
-    pub fn index(self) -> u32 {
+    fn index(self) -> u32 {
         self.0 as u32
     }
 
-    /// Return the upper-32-bit generation portion.
     #[inline]
-    pub fn generation(self) -> u32 {
+    fn generation(self) -> u32 {
         (self.0 >> 32) as u32
     }
-
-    /// A guaranteed-invalid sentinel value. `index = u32::MAX`, `generation = 0`.
-    /// No live entity will ever carry generation 0.
-    pub const PLACEHOLDER: Entity = Entity(0x0000_0000_FFFF_FFFF);
 }
 
 /// Opaque identifier for an archetype slot inside the ECS storage tables.

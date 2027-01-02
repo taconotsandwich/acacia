@@ -9,7 +9,7 @@ use acacia_node::NodeComponentRegistry;
 
 fn make_app() -> App {
     let mut app = App::new();
-    app.add_resource(acacia_app::Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(NavigationPlugin2D);
     app
 }

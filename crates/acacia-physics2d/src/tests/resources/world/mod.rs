@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn physics_worlds_cleanup_alive_set_reuses_capacity() {

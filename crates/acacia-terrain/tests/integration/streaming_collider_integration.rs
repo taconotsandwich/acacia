@@ -14,6 +14,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderShape3D};
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use acacia_terrain::engine::terrain3d::{
     TerrainDataFields, TerrainTileDataFields, new_terrain_data, new_terrain_tile_data,
 };
@@ -55,7 +56,7 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, data);
     Terrain3D::default()
-        .with_terrain_data(handle)
+        .with_terrain_data_handle(handle)
         .with_world_origin_xz(Vector2::ZERO)
         .unwrap()
         .with_streaming_config(
@@ -92,7 +93,7 @@ fn register_components(world: &mut World) {
 fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
     let resolution = world
         .get_component::<Terrain3D>(terrain_entity)
-        .and_then(|terrain| terrain.terrain_data().get())
+        .and_then(|terrain| terrain.terrain_data_handle().get())
         .map_or(513, |data| {
             acacia_terrain::engine::terrain3d::terrain_data_heightmap_resolution(&data)
         });

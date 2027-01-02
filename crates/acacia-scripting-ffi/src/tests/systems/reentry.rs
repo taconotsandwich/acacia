@@ -1,5 +1,6 @@
 use super::fixtures::*;
 use super::*;
+use acacia_core::engine::EntityBits;
 
 thread_local! {
     static WORLD_MUT_COUNT: Cell<u32> = const { Cell::new(0) };

@@ -8,6 +8,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{AudioAmbisonicOptions, AudioAmbisonicSpace};
 use acacia_core::Vector3;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use glam::{Quat, Vec3};
 

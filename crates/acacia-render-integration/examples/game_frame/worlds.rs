@@ -138,7 +138,7 @@ fn look_color(look: u32) -> [u8; 3] {
 /// Turn `entities` by one radian a second of game time.
 fn turn<T: acacia_ecs::Component>(app: &mut App, entities: Vec<Entity>, set: fn(&mut T, f32)) {
     app.add_exclusive_system(Phase::Update, move |world| {
-        let angle = world.resource::<Time>().total_secs() as f32;
+        let angle = world.resource::<Time>().elapsed_time() as f32;
         for &entity in &entities {
             set(
                 &mut *world

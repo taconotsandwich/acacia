@@ -87,14 +87,14 @@ fn an_output_draws_with_its_cameras_shadow_overrides() {
     draw_with_camera_shadow_overrides(
         &mut world,
         &[
-            ("max_distance", SettingValue::F32(25.0)),
-            ("depth_bias", SettingValue::F32(0.25)),
-            ("normal_bias", SettingValue::F32(0.5)),
+            ("max_distance", SettingValue::Float(25.0)),
+            ("depth_bias", SettingValue::Float(0.25)),
+            ("normal_bias", SettingValue::Float(0.5)),
             ("filter", SettingValue::Enum(1)),
-            ("cascade_split_lambda", SettingValue::F32(0.75)),
-            ("atlas_size", SettingValue::U32(4096)),
-            ("cascade_count", SettingValue::U32(2)),
-            ("slope_bias", SettingValue::F32(3.0)),
+            ("cascade_split_lambda", SettingValue::Float(0.75)),
+            ("atlas_size", SettingValue::UInt(4096)),
+            ("cascade_count", SettingValue::UInt(2)),
+            ("slope_bias", SettingValue::Float(3.0)),
         ],
     );
 
@@ -139,8 +139,8 @@ fn an_output_without_valid_camera_shadow_overrides_draws_the_worlds_shadows() {
     draw_with_camera_shadow_overrides(
         &mut world,
         &[
-            ("max_distance", SettingValue::F32(25.0)),
-            ("cascade_split_lambda", SettingValue::F32(2.0)),
+            ("max_distance", SettingValue::Float(25.0)),
+            ("cascade_split_lambda", SettingValue::Float(2.0)),
         ],
     );
     assert_eq!(
@@ -159,7 +159,7 @@ fn a_refused_camera_override_is_logged_once_for_each_camera() {
             .get_resource::<LoggedShadowOverrides>()
             .map_or(0, |logged| logged.0.len())
     };
-    draw_with_camera_shadow_overrides(&mut world, &[("cascade_split_lambda", SettingValue::F32(2.0))]);
+    draw_with_camera_shadow_overrides(&mut world, &[("cascade_split_lambda", SettingValue::Float(2.0))]);
     for _ in 0..3 {
         output_shadow_config(&mut world);
     }
@@ -182,7 +182,7 @@ fn a_refused_camera_override_is_logged_once_for_each_camera() {
     }
     assert_eq!(logged(&world), 2, "another camera's refusal is logged once more");
 
-    draw_with_camera_shadow_overrides(&mut world, &[("max_distance", SettingValue::F32(0.0))]);
+    draw_with_camera_shadow_overrides(&mut world, &[("max_distance", SettingValue::Float(0.0))]);
     output_shadow_config(&mut world);
     output_shadow_config(&mut world);
     assert_eq!(logged(&world), 3, "another refusal of the camera is logged once");
@@ -296,7 +296,7 @@ fn a_cameras_shadow_overrides_lie_over_the_options() {
     let mut world = World::new();
     world.insert_resource(shadow_options(|shadows| shadows.set_filter(Some(ShadowFilter::Pcss))));
     apply_shadow_settings(&mut world, &shadow_renderer(&[("filter", Value::Integer(0))]));
-    draw_with_camera_shadow_overrides(&mut world, &[("max_distance", SettingValue::F32(25.0))]);
+    draw_with_camera_shadow_overrides(&mut world, &[("max_distance", SettingValue::Float(25.0))]);
     let output = output_shadow_config(&mut world).expect("the world draws shadows");
     assert_eq!(output.filter, ShadowFilter::Pcss);
     assert_eq!(output.max_distance, 25.0);

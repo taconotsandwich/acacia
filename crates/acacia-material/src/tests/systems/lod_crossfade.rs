@@ -1,5 +1,6 @@
 use super::*;
 use crate::{LitMaterial, PbrMaterial, StylizedMaterial, UnlitMaterial};
+use acacia_core::engine::EntityBits;
 use acacia_core::{Aabb3D, AssetId, Vector3};
 use acacia_ecs::{IntoSystem, System};
 use acacia_render3d::{

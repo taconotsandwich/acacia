@@ -30,7 +30,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 | `scene_tiles` | `sync_tilemap_2d_scene_tiles_system`, `TilemapSceneTileChild2D`, `TilemapSceneTileState2D` over `acacia-tilemap-core`'s `SceneTileInstances` |
 | `collision`, `occluder`, `tile_merge`, `tile_geometry`, `navigation` | 2D colliders (`generate_tilemap_2d_colliders_system`), 2D shadow occluders (`generate_tilemap_2d_occluders_system`), greedy solid merge, shared tile outlines, `tilemap_navigation_sources_system` |
 | `src/shaders/` | `tilemap.wgsl`; `build.rs` minifies it and the shared `shaders/common` modules into `OUT_DIR` |
-| `src/script.rs`, `src/engine.rs` | Opt-in `Acacia.Engine.Tilemap2D` script surface; `engine::tilemap2d` internal accessors, byte codecs, cell outlines and validated check/apply hooks |
+| `src/script.rs`, `src/engine.rs` | Opt-in `Acacia.Engine.Tilemap2D` script surface; `engine::tilemap2d` the loaded assets of a tilemap (`Tilemap2DHandles`), internal accessors, byte codecs, cell outlines and validated check/apply hooks |
 
 ## Key types
 
@@ -90,7 +90,7 @@ Package: `acacia-tilemap`. Zone: runtime.
    disable; cloning skips generated children and state so the clone builds
    its own.
 6. Tile animation rewrites only UV and geometry lookup tables, keyed by
-   `animation_step` on `Time::total_secs`; cell grids and colliders skip it.
+   `animation_step` on `Time::elapsed_time`; cell grids and colliders skip it.
 7. Resident grids write in full on first upload, changed bounds (all rows
    marked) or a different `DirtyHistory`, else only dirty row runs. Grids over
    the storage binding limit warn once and skip drawing. The shader draws

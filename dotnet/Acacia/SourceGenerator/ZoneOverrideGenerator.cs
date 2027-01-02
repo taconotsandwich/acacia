@@ -79,7 +79,7 @@ namespace Acacia.SourceGenerator
                         + "internal static class AcaciaZoneDeclarations {\n"
                         + "[global::System.Runtime.CompilerServices.ModuleInitializer] "
                         + "internal static void Register() {\n"
-                        + "if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext) "
+                        + "if (!global::Acacia.Engine.CompilerServices.ScriptRuntime.IsInEditorPluginContext) "
                         + "global::Acacia.Engine.CompilerServices.ZoneDeclarations.Declare("
                         + GeneratorStrings.Quote(owner)
                         + ", new ("
@@ -230,28 +230,24 @@ namespace Acacia.SourceGenerator
                     .Append("SettingField(")
                     .Append(GeneratorStrings.Quote(field.WireName))
                     .Append(", ")
-                    .Append(EngineNamespace)
-                    .Append("SettingValueKind.")
-                    .Append(field.Kind)
-                    .Append(", ")
                     .Append(Value(field, "defaults.@" + field.Name + ".Value"))
-                    .Append(", ")
+                    .Append(") { Blend = ")
                     .Append(EngineNamespace)
                     .Append("SettingBlend.")
                     .Append(field.Blend)
-                    .Append(", ")
+                    .Append(", Label = ")
                     .Append(GeneratorStrings.Quote(field.Label))
-                    .Append(", ")
+                    .Append(", Units = ")
                     .Append(GeneratorStrings.Quote(field.Units))
-                    .Append(", ")
+                    .Append(", Range = ")
                     .Append(field.Range)
-                    .Append(", ")
+                    .Append(", EnumValues = ")
                     .Append(field.Enums)
-                    .Append(", ")
+                    .Append(", AssetType = ")
                     .Append(field.AssetType)
-                    .Append(", ")
+                    .Append(", NameScope = ")
                     .Append(field.NameScope)
-                    .Append("),\n");
+                    .Append(" },\n");
             }
             source.Append("}); } }\n");
             source
@@ -454,13 +450,13 @@ namespace Acacia.SourceGenerator
                     kind = "Bool";
                     break;
                 case SpecialType.System_Int32:
-                    kind = "I32";
+                    kind = "Int";
                     break;
                 case SpecialType.System_UInt32:
-                    kind = "U32";
+                    kind = "UInt";
                     break;
                 case SpecialType.System_Single:
-                    kind = "F32";
+                    kind = "Float";
                     break;
                 case SpecialType.System_String:
                     kind = "NameReference";
@@ -469,13 +465,13 @@ namespace Acacia.SourceGenerator
                     switch (type.ToDisplayString())
                     {
                         case "System.Numerics.Vector2":
-                            kind = "Vec2";
+                            kind = "Vector2";
                             break;
                         case "System.Numerics.Vector3":
-                            kind = "Vec3";
+                            kind = "Vector3";
                             break;
                         case "System.Numerics.Vector4":
-                            kind = "Vec4";
+                            kind = "Vector4";
                             break;
                         case "Acacia.Engine.Mathematics.Color":
                             kind = "Color";
@@ -497,7 +493,8 @@ namespace Acacia.SourceGenerator
                     break;
             }
             int blend = Number(metadata, "Blend");
-            bool isFloatKind = kind == "F32" || kind == "Vec2" || kind == "Vec3" || kind == "Vec4" || kind == "Color";
+            bool isFloatKind =
+                kind == "Float" || kind == "Vector2" || kind == "Vector3" || kind == "Vector4" || kind == "Color";
             if (blend < 0 || blend > 1 || blend == 0 && !isFloatKind)
             {
                 throw new InvalidOperationException(

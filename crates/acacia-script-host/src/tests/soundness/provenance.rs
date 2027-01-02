@@ -11,6 +11,7 @@
 //! second pins the constructor's shape, so a unique world borrow cannot creep
 //! back into `ScriptCtx::new`.
 
+use acacia_core::engine::EntityBits;
 use acacia_ecs::{ActivityPolicy, Component, ComponentTypeId, Entity, Name, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 

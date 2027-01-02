@@ -169,19 +169,19 @@ fn config_in_view(world: &World, config: MotionBlurConfig) -> Option<MotionBlurC
         .unwrap_or(false);
     let mut base = config;
     if let Some(overrides) = overrides.as_ref() {
-        if let Some(SettingValue::F32(amount)) = overrides.feature_setting("acacia::motion_blur", "amount")
+        if let Some(SettingValue::Float(amount)) = overrides.feature_setting("acacia::motion_blur", "amount")
             && amount.is_finite()
             && (0.0..=1.0).contains(amount)
         {
             base.amount = *amount;
         }
-        if let Some(SettingValue::F32(radius)) = overrides.feature_setting("acacia::motion_blur", "max_blur_radius")
+        if let Some(SettingValue::Float(radius)) = overrides.feature_setting("acacia::motion_blur", "max_blur_radius")
             && radius.is_finite()
             && (0.0..=0.1).contains(radius)
         {
             base.max_blur_radius = *radius;
         }
-        if let Some(SettingValue::U32(samples)) = overrides.feature_setting("acacia::motion_blur", "sample_count")
+        if let Some(SettingValue::UInt(samples)) = overrides.feature_setting("acacia::motion_blur", "sample_count")
             && (4..=64).contains(samples)
         {
             base.sample_count = *samples;

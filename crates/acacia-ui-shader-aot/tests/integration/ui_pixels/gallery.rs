@@ -1,6 +1,7 @@
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_configured, render_prepared};
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Vector4;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_text::GlyphAtlas;
 use acacia_ui_mount::{

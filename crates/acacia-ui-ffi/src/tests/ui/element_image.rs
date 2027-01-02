@@ -1,5 +1,6 @@
 use super::*;
 use crate::ffi_types::FfiUIImage;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{TextureRefParts, asset_id_as_bytes, asset_id_from_bytes, texture_ref_from_parts};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::WorldScope;

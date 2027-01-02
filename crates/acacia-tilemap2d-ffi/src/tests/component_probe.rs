@@ -2,6 +2,7 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_scripting_ffi::ffi::component_probe::managed_component_exists;
 use acacia_tilemap::Tilemap2D;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 
 const TILEMAP_2D_KIND: u32 = 61;
 
@@ -14,8 +15,8 @@ fn registered_probe_exposes_the_2d_tilemap() {
     world.add_component(
         tilemap,
         Tilemap2D::default()
-            .with_tileset(Handle::new(AssetId::new()))
-            .with_tile_data(Handle::new(AssetId::new())),
+            .with_tileset_handle(Handle::new(AssetId::new()))
+            .with_tile_data_handle(Handle::new(AssetId::new())),
     );
     let bare = world.spawn();
 

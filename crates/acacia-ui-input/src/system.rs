@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_input::Input;
 use acacia_input::engine::InputState;
 use acacia_input::ui_bridge::UIWindowContextClaim;

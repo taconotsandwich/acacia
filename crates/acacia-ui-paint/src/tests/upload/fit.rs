@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_ui_api::{UIBackgroundRepeatStyle, UIObjectFit};
 
 use crate::instance::{

@@ -9,7 +9,7 @@ namespace Acacia.Engine.Generated
         [ModuleInitializer]
         internal static void Initialize()
         {
-            if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)
+            if (!global::Acacia.Engine.CompilerServices.ScriptRuntime.IsInEditorPluginContext)
                 Register();
         }
 

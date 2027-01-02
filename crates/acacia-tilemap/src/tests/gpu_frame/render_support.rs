@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -365,8 +366,8 @@ fn render_ysort_scene(gpu: &GpuDevice, projection: TilemapProjection, origin: Ve
 
     let tilemap_entity = world.spawn();
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)), cells).expect("2x2 tilemap"))
         .with_projection(projection);
     world.add_component(tilemap_entity, tilemap);
@@ -566,8 +567,8 @@ pub(super) fn render_filter_mode_comparison_scene(gpu: &GpuDevice) -> Vec<u8> {
     for (x_origin, filter_mode) in [(-3.0, FilterMode::Linear), (1.0, FilterMode::Nearest)] {
         let entity = world.spawn();
         let tilemap = Tilemap2D::default()
-            .with_tileset(make_tileset(filter_mode))
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(make_tileset(filter_mode))
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
@@ -703,8 +704,8 @@ pub(super) fn render_lit_normals_scene(
 
     let tilemap_entity = world.spawn();
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(RectInt::new(Vector2Int::ZERO, Vector2Int::new(cell_count, 1)), cells)
                 .expect("row tilemap"),

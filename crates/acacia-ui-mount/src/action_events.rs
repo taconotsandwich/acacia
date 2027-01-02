@@ -6,6 +6,7 @@
 
 pub mod dispatch;
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2, WindowId};
 use dispatch::PendingEvent;
 

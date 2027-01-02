@@ -8,6 +8,7 @@ mod glam_bridge;
 mod mesh_ref;
 mod shapes;
 
+pub use crate::entity::EntityBits;
 pub use glam_bridge::{SameLayout, ToGlam, ToScript, glam_slice, script_size, script_slice, unsigned_size};
 pub use mesh_ref::{
     MeshAssetType, MeshRefParts, MeshRefWireError, mesh_ref_from_parts, mesh_ref_from_wire, mesh_ref_parts,
@@ -269,4 +270,10 @@ pub const fn playback_stop_from_raw(raw: u8) -> Option<PlaybackStop> {
 /// Wrap a backend [`TaskHandle`] in a pollable [`Task`].
 pub fn task_from_handle<T: Send + 'static, E: Send + 'static>(handle: impl TaskHandle<T, E> + 'static) -> Task<T, E> {
     Task::from_handle(handle)
+}
+
+/// The values of `block` in schema field order, for evaluation that writes
+/// values already checked against the schema.
+pub fn setting_block_values_mut(block: &mut crate::SettingBlock) -> &mut [crate::SettingOverride<crate::SettingValue>] {
+    block.values_mut()
 }

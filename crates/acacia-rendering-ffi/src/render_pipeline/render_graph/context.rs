@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_ffi_abi::Out;
 use acacia_render::{CameraClearMode, CameraSourceKind};
 use acacia_scripting_core::StatusCode;

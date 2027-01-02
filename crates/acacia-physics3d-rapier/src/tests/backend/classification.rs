@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 
 #[test]

@@ -38,6 +38,7 @@
 //!
 use ::alloc::string::String;
 use ::alloc::vec::Vec;
+use acacia_core::engine::EntityBits;
 
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use {

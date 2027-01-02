@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn a_cut_resolves_the_next_output_at_its_final_pose_without_jitter_or_previous_state() {

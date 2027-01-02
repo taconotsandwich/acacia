@@ -8,6 +8,7 @@
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Entity};
 use acacia_loader::Handle;
 use acacia_node::node_component::{field_error, group_key, with_entity_ref_rows};

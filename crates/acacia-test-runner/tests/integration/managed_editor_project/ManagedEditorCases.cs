@@ -1,8 +1,8 @@
 using Acacia.Editor;
 using Acacia.Editor.Undo;
 using Acacia.Editor.World;
+using Acacia.Engine;
 using Acacia.Testing;
-using EngineClock = Acacia.Engine.Acacia;
 
 public sealed class ManagedEditorCases
 {
@@ -22,7 +22,7 @@ public sealed class ManagedEditorCases
         Expect.Equal("Authoring root", root.Name);
         WorldNodes.Rename(root.Node, "Edited through CSharp");
         Expect.IsTrue(EditorUndo.CanUndo);
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
         Expect.Equal(project, EditorApplication.Session.ProjectPath);
         Expect.Equal("Edited through CSharp", WorldNodes.GetNode(root.Node).Name);
         EditorUndo.Undo();
@@ -34,7 +34,7 @@ public sealed class ManagedEditorCases
     [AfterEach]
     public async Task Teardown(TestContext test)
     {
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
         Expect.IsFalse(EditorApplication.IsPlaying);
         Expect.Equal("Authoring root", WorldNodes.GetRootNodes()[0].Name);
         EditorApplication.SaveAll();
@@ -74,7 +74,7 @@ public sealed class ManagedStartupCleanupCases
     [AfterEach]
     public async Task Teardown()
     {
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
         if (_editor)
         {
             Expect.IsFalse(EditorApplication.IsPlaying);

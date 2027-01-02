@@ -1,6 +1,7 @@
 use super::*;
 use acacia_core::WindowId;
 use acacia_editor_ui::dock::{DockAction, EditorDock};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_window::WindowInputFrames;
 
 fn tab_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
@@ -47,7 +48,7 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
                     .world
                     .get_component::<UICanvas>(entity)
                     .unwrap()
-                    .document_id()
+                    .document_id_handle()
                     .clone();
                 assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
                 app.world

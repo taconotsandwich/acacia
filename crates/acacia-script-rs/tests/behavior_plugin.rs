@@ -1,7 +1,7 @@
 use acacia_ecs::{Component, Schedule, World, WorldAccess};
 use acacia_script_host::{access::ResourceAccessRegistry, registry::NativeScriptRegistry};
 use acacia_script_host::{behavior::BehaviorStatus, behavior::Behaviors, behavior::install_behavior_systems};
-use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Time, script};
+use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Time, Wait, script};
 use acacia_scripting_core::ScriptTypeId;
 use std::sync::Arc;
 
@@ -15,7 +15,7 @@ impl Behavior for Sequence {
     fn resume(&mut self, _: &mut ScriptCtx<'_>, _: BehaviorInput) -> BehaviorStep {
         self.stage += 1;
         if self.stage == 1 {
-            BehaviorStep::next_frame()
+            Wait::next_frame()
         } else {
             BehaviorStep::COMPLETE
         }
@@ -30,7 +30,7 @@ fn the_script_macro_registers_and_executes_typed_behavior_state() {
     assert!(registry.get(id).unwrap().behavior().is_some());
     let mut world = World::new();
     acacia_script_host::storage::register_script_components(&mut world, &mut registry).unwrap();
-    world.insert_resource(Time::default());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<Time>();
     registry.set_resource_access(resources);

@@ -1,5 +1,6 @@
 use super::*;
 use crate::morph::{MorphTarget, MorphTargetData, MorphTargetRef, MorphWeights};
+use acacia_core::engine::EntityBits;
 use acacia_core::{Aabb3D, Vector3};
 use acacia_ecs::{FrameExecution, Phase};
 use acacia_loader::Handle;

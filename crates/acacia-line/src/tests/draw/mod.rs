@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::script_slice;
 use acacia_ecs::{System, World};
 use glam::Vec3;

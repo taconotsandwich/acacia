@@ -1,3 +1,4 @@
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, SortLayer, SortOrder};
@@ -90,7 +91,7 @@ fn shell_canvas(document: acacia_node::NodeAsset) -> UICanvas {
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
     UICanvas::default()
-        .with_document_id(handle)
+        .with_document_id_handle(handle)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(acacia_window::PRIMARY_WINDOW_ID)

@@ -4,6 +4,7 @@ use crate::parser::parse_stylesheet_with_diagnostics;
 use crate::pseudo::PseudoState;
 use crate::selector::DomAccess;
 use crate::specified::Declaration;
+use acacia_core::engine::EntityBits;
 use acacia_core::{Color, Entity};
 
 struct SingleDivDom {

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn native_cut_restarts_both_targets_and_preserves_other_cameras() {

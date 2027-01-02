@@ -270,7 +270,7 @@ fn startup_enable_forwards_to_later_providers_without_false_warning() {
         // PendingInputProviders drained on the first input_poll also receives
         // startup enablement without logging a false unavailability warning.
         let mut app = acacia_app::App::new();
-        app.add_resource(acacia_app::Time::new());
+        app.add_resource(acacia_app::engine::TimeState::new().into_time());
         let mut startup_input = Input::new();
         startup_input.set_motion_sensors_enabled(true);
         app.add_resource(startup_input);

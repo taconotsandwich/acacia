@@ -1,4 +1,5 @@
 use acacia_app::{App, SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_core::{Color, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;

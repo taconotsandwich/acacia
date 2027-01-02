@@ -352,7 +352,7 @@ fn a_canceled_run_ends_the_games_of_its_test_and_builds_none_for_the_next() {
 fn a_test_that_hangs_leaves_no_game_behind() {
     let journal = Journal::new();
     let mut test = planned("duel");
-    test.options.timeout_ms = 200;
+    test.options.timeout_milliseconds = 200;
     let hangs = format!(
         "touch running\n{}read -r request\nsleep 60\n",
         progress(1, TestStatus::Running, 0, vec![])

@@ -12,8 +12,8 @@ enum Driver {
 fn moved_in_one_fixed_step(game_scale: f32, game_paused: bool, driver: Driver) -> f32 {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
-    let mut time = Time::new();
-    time.set_scale(game_scale).unwrap();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
+    time.set_time_scale(game_scale).unwrap();
     time.set_paused(game_paused);
     let clock = match driver {
         Driver::Game => TweenClock::GAME,

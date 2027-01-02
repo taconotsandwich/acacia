@@ -4,6 +4,7 @@ use super::{
     StaticInstanceBatches, StaticInstanceOwner, TextureStore, Vec3, Zeroable, build_app,
 };
 use acacia_core::Vector3;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 
 pub(super) fn check(gpu: GpuDevice) {

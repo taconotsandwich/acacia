@@ -6,6 +6,7 @@
 //! strings.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ui_api::UIStateId;
 
 use crate::custom_state::{custom_state_id, custom_state_name, intern_custom_state};

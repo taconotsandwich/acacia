@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 
 pub(super) type CollectDrawGpuResources<'a> = (

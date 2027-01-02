@@ -1,5 +1,6 @@
 //! Surface identity and the resource that holds every live playback.
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 use std::sync::Arc;
 

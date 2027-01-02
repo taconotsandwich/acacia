@@ -107,7 +107,7 @@ pub(crate) fn world_with_page(html: &str) -> (World, acacia_core::Entity) {
     world.insert_resource(UIOverlayDrawList::new());
     world.insert_resource(UIScreenCameraDrawList::new());
     world.insert_resource(UIWorldSpaceDrawList::new());
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     let canvas = mount_routed_canvas(&mut world, html, PRIMARY_WINDOW_ID, 0);
     settle(&mut world);
     (world, canvas)

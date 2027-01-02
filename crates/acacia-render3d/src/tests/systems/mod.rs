@@ -1,4 +1,5 @@
 use acacia_app::RenderLayerMask;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Aabb3D, AssetId, AssetState, Vector3};
 use acacia_ecs::{RenderLayers, WorldTransform3D};

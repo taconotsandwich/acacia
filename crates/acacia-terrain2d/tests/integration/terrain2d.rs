@@ -6,6 +6,7 @@ use acacia_node::NodeComponent as _;
 use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::{NodeComponentRegistry, NodeDimension, create_node, load_node, save_node, to_toml_string};
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
+use acacia_terrain2d::engine::Terrain2DProfileHandle;
 use acacia_terrain2d::{ShapePointStyle, Terrain2D, register_terrain_2d_descriptor};
 use uuid::Uuid;
 
@@ -18,7 +19,7 @@ fn setup_world() -> World {
 
 fn terrain(open: bool) -> Terrain2D {
     let mut terrain = Terrain2D::default();
-    terrain.set_profile(Handle::new(AssetId::new()));
+    terrain.set_profile_handle(Handle::new(AssetId::new()));
     terrain.set_spline_detail(23).unwrap();
     terrain.set_corner_angle_threshold(0.75).unwrap();
     terrain.set_fill_pixels_per_unit(64.0).unwrap();

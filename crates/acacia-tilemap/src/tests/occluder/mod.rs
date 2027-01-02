@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -88,8 +89,8 @@ fn spawn_tilemap_in(world: &mut World, tilemap: Tilemap2D) -> Entity {
 
 fn spawn_tilemap(world: &mut World, tiles: Vec<TileCell2D>, size: UVec2, tileset: Handle<Tileset2D>) -> Entity {
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()), tiles)
                 .expect("one cell per bounds cell"),
@@ -263,8 +264,8 @@ fn isometric_staggered_and_hexagonal_projections_emit_exact_outlines() {
     let iso = spawn_tilemap_in(
         &mut world,
         Tilemap2D::default()
-            .with_tileset(tileset.clone())
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(tileset.clone())
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::ZERO, IVec2::splat(2).to_script()),
@@ -277,8 +278,8 @@ fn isometric_staggered_and_hexagonal_projections_emit_exact_outlines() {
     let staggered = spawn_tilemap_in(
         &mut world,
         Tilemap2D::default()
-            .with_tileset(tileset)
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(tileset)
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::ZERO, Vector2Int::new(3, 1)),
@@ -293,8 +294,8 @@ fn isometric_staggered_and_hexagonal_projections_emit_exact_outlines() {
     let hex = spawn_tilemap_in(
         &mut world,
         Tilemap2D::default()
-            .with_tileset(hex_tileset)
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(hex_tileset)
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::new(-1, 0), Vector2Int::new(2, 2)),
@@ -534,7 +535,9 @@ fn plugin_pre_render_order_hydrates_generates_propagates_and_prepares_shadows_in
         let tilemap_entity = app.world.spawn();
         app.world.add_component(
             tilemap_entity,
-            Tilemap2D::default().with_tileset(tileset).with_tile_data(tile_data),
+            Tilemap2D::default()
+                .with_tileset_handle(tileset)
+                .with_tile_data_handle(tile_data),
         );
         app.world.add_component(
             tilemap_entity,
@@ -581,8 +584,8 @@ fn shifted_bounds_idempotence_and_dependency_rebuilds_keep_occluders_accurate() 
     let entity = spawn_tilemap_in(
         &mut world,
         Tilemap2D::default()
-            .with_tileset(tileset.clone())
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(tileset.clone())
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::new(-3, 2), Vector2Int::ONE),
@@ -645,7 +648,7 @@ fn shifted_bounds_idempotence_and_dependency_rebuilds_keep_occluders_accurate() 
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tileset(Handle::new(AssetId::new()));
+        .set_tileset_handle(Handle::new(AssetId::new()));
     generate_tilemap_2d_occluders_system(&mut world);
     assert!(occluder_children(&world, entity).is_empty());
     assert!(world.get_component::<TilemapOccluderState>(entity).is_none());

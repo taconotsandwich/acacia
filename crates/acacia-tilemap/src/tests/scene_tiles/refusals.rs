@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::Vector2Int;
 use std::sync::{Arc, Mutex};
 
@@ -110,8 +111,8 @@ fn a_scene_that_holds_its_own_tilemap_is_refused_and_not_followed() {
     let root = instance_at(&app.world, outer, IVec2::ZERO).unwrap();
     let knob = app.world.collect_descendants(root)[0];
     let inner = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)),

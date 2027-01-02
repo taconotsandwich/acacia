@@ -9,6 +9,7 @@
 use super::AdapterTarget;
 use crate::{TweenError, TweenOutcome, TweenTarget, value_ops};
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_render::material::{MaterialLayoutError, MaterialPropertyKind as Kind};
 use acacia_render3d::engine::{self, MaterialBindingLayouts, MaterialOverrideValue, PropertyCheck};

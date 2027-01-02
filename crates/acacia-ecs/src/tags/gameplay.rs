@@ -218,7 +218,9 @@ pub enum TagQueryMode {
     None,
 }
 
+/// Which entities to match by their tags.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct TagQuery {
     pub tags: Tags,
     pub mode: TagQueryMode,
@@ -226,17 +228,29 @@ pub struct TagQuery {
 }
 
 impl TagQuery {
+    /// Matches the entities that have `mode` of `tags`, each by its exact tag.
+    pub const fn new(tags: Tags, mode: TagQueryMode) -> Self {
+        Self {
+            tags,
+            mode,
+            matching: TagMatch::Exact,
+        }
+    }
+
+    /// Whether a descendant of a tag counts as the tag.
+    #[must_use]
+    pub const fn with_matching(mut self, matching: TagMatch) -> Self {
+        self.matching = matching;
+        self
+    }
+
     pub fn from_names(
         registry: &TagRegistry,
         names: impl IntoIterator<Item = impl AsRef<str>>,
         mode: TagQueryMode,
         matching: TagMatch,
     ) -> Result<Self, TagError> {
-        Ok(Self {
-            tags: Tags::from_names(registry, names)?,
-            mode,
-            matching,
-        })
+        Ok(Self::new(Tags::from_names(registry, names)?, mode).with_matching(matching))
     }
 
     pub fn matches(&self, tags: &Tags, registry: &TagRegistry) -> bool {

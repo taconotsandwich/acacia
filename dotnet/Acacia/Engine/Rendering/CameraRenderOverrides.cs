@@ -224,14 +224,14 @@ public sealed partial class CameraRenderOverrides : Component
     {
         switch (value)
         {
-            case SettingValue.F32 f when !float.IsFinite(f.Value):
+            case SettingValue.Float f when !float.IsFinite(f.Value):
                 throw new ArgumentOutOfRangeException(nameof(value), "F32 setting value must be finite.");
-            case SettingValue.Vec2 v when !float.IsFinite(v.Value.X) || !float.IsFinite(v.Value.Y):
+            case SettingValue.Vector2 v when !float.IsFinite(v.Value.X) || !float.IsFinite(v.Value.Y):
                 throw new ArgumentOutOfRangeException(nameof(value), "Vec2 setting value must be finite.");
-            case SettingValue.Vec3 v
+            case SettingValue.Vector3 v
                 when !float.IsFinite(v.Value.X) || !float.IsFinite(v.Value.Y) || !float.IsFinite(v.Value.Z):
                 throw new ArgumentOutOfRangeException(nameof(value), "Vec3 setting value must be finite.");
-            case SettingValue.Vec4 v
+            case SettingValue.Vector4 v
                 when !float.IsFinite(v.Value.X)
                     || !float.IsFinite(v.Value.Y)
                     || !float.IsFinite(v.Value.Z)

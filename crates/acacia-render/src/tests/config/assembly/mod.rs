@@ -452,20 +452,9 @@ fn probe_registry(log: &BuildLog) -> RenderFeatureConstructorRegistry {
     for id in ["acacia::bloom", "acacia::tonemap"] {
         let log = Arc::clone(log);
         let serials = Arc::clone(&serials);
-        let intensity = acacia_core::SettingField::new(
-            "intensity".to_owned(),
-            acacia_core::SettingValueKind::F32,
-            acacia_core::SettingValue::F32(1.0),
-            acacia_core::SettingBlend::Lerp,
-            "Intensity".to_owned(),
-            String::new(),
-            None,
-            Vec::new(),
-            None,
-            None,
-            Vec::new(),
-        )
-        .unwrap();
+        let intensity = acacia_core::SettingField::new("intensity", acacia_core::SettingValue::Float(1.0))
+            .with_blend(acacia_core::SettingBlend::Lerp)
+            .with_label("Intensity");
         let schema = acacia_core::SettingSchema::new(id.to_owned(), vec![intensity]).unwrap();
         let descriptor = RenderFeatureDescriptor::new(id, "ProbeFeatureAsset").with_settings(schema);
         registry.register(descriptor, move |_kind| {

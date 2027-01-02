@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn every_query_matches_membership_independently_of_contact_mask() {

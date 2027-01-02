@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn angular_velocity_reports_body_spin_and_none_for_missing_entity() {

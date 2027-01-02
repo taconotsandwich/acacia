@@ -35,7 +35,7 @@ public sealed class PersistenceException : InvalidOperationException
     }
 
     /// <summary>A stored value that <paramref name="error"/> says does not fit its type.</summary>
-    internal static PersistenceException Serialization(TreeValueException error) =>
+    internal static PersistenceException Serialization(TreeException error) =>
         new(PersistenceError.Serialization, error.Message, error);
 
     /// <summary>What the store handed back does not read as the data it should be.</summary>

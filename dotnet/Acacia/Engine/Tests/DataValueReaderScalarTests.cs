@@ -59,7 +59,7 @@ public class DataValueReaderScalarTests
         DataBridge.ClearCache();
         var toml = "type = \"TestDataAsset\"\n" + line + "\n";
 
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml))
         );
 

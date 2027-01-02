@@ -177,7 +177,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             ..uniform.clone()
         },
     );
-    let mut time = acacia_app::Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.0);
     app.world.insert_resource(time);
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
@@ -193,7 +193,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         .fold(0.0, f32::max);
     eprintln!("cloud capture wind change {change}");
     assert!(change > 1.0, "wind must update captured density");
-    let mut time = acacia_app::Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.0);
     app.world.insert_resource(time);
     assert_eq!(render(&mut app, gpu), [CAPTURE]);

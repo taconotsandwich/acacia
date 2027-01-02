@@ -1,6 +1,5 @@
 using System.Threading.Tasks;
 using Acacia.Engine;
-using Engine = Acacia.Engine.Acacia;
 
 namespace ScriptTestAssembly;
 
@@ -36,7 +35,7 @@ public partial class FrameWaitScript : AcaciaScript, IAwake, IUpdate, IFixedUpda
     {
         while (true)
         {
-            await Engine.EndOfFrame();
+            await Wait.EndOfFrame();
             OnEndOfFrame();
         }
     }
@@ -45,7 +44,7 @@ public partial class FrameWaitScript : AcaciaScript, IAwake, IUpdate, IFixedUpda
     {
         while (true)
         {
-            await Engine.NextFixedUpdate();
+            await Wait.NextFixedUpdate();
             OnFixedStep();
         }
     }

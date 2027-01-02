@@ -14,6 +14,7 @@ use acacia_core::engine::ToScript;
 use acacia_core::{SettingOverride, Vector2};
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::AssetLoaderPlugin;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone2D, Zone3D, ZoneGeometry3D, ZoneProfile, ZoneShape2D, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
@@ -118,7 +119,7 @@ fn spawn_room_at(
             .unwrap()
             .with_priority(priority)
             .with_layers(ZoneLayerMask::ALL)
-            .with_profile(profile.unwrap_or_else(|| Handle::new(AssetId::NIL))),
+            .with_profile_handle(profile.unwrap_or_else(|| Handle::new(AssetId::NIL))),
     );
     entity
 }
@@ -149,7 +150,7 @@ fn spawn_room_2d(
             .unwrap()
             .with_priority(priority)
             .with_layers(ZoneLayerMask::ALL)
-            .with_profile(profile.unwrap_or_else(|| Handle::new(AssetId::NIL))),
+            .with_profile_handle(profile.unwrap_or_else(|| Handle::new(AssetId::NIL))),
     );
     entity
 }
@@ -473,7 +474,7 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
     app.world
         .get_component_mut::<Zone3D>(entity)
         .unwrap()
-        .set_profile(updated_profile);
+        .set_profile_handle(updated_profile);
     app.run_once();
     {
         let audio_audio = app.world.resource::<Audio>();
@@ -832,7 +833,7 @@ fn room_and_soft_region_compose_without_double_counting_the_room_entity() {
             .unwrap()
             .with_priority(0)
             .with_layers(ZoneLayerMask::ALL)
-            .with_profile(soft_profile),
+            .with_profile_handle(soft_profile),
     );
 
     app.run_once();

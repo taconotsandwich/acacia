@@ -1,7 +1,8 @@
 using System.Collections;
+using System.ComponentModel;
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// A live <see cref="IList{T}"/> view over a woven <c>List&lt;T&gt;</c> script
@@ -44,6 +45,7 @@ namespace Acacia.Engine;
 /// The element type: a fixed-width unmanaged scalar or <see cref="string"/>.
 /// </typeparam>
 [NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
+[EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList, IScriptCollectionView
 {
     private readonly IScriptCollectionStorageBackend _storage;

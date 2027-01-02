@@ -2,6 +2,7 @@
 //! `with_entity_ref_list` and `with_entity_ref_rows`: authored node ids that
 //! resolve to live entities when the component loads.
 
+use acacia_core::engine::EntityBits;
 use alloc::sync::Arc;
 
 use acacia_binary::{Table, Value};

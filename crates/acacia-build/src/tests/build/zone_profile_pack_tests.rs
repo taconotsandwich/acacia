@@ -51,36 +51,17 @@ fn zone_profile_bytes(toml_source: &str) -> Vec<u8> {
 
 #[cfg(feature = "acacia-rendering")]
 fn zone_test_schema(type_name: &str, asset_type: Option<&str>) -> acacia_core::SettingSchema {
-    let mut fields = vec![acacia_core::SettingField::new(
-        "density".into(),
-        acacia_core::SettingValueKind::F32,
-        acacia_core::SettingValue::F32(0.0),
-        acacia_core::SettingBlend::Lerp,
-        "Density".into(),
-        String::new(),
-        Some(acacia_core::SettingRange::new(Some(0.0), Some(10.0)).unwrap()),
-        Vec::new(),
-        None,
-        None,
-        Vec::new(),
-    )
-    .unwrap()];
+    let mut fields = vec![
+        acacia_core::SettingField::new("density", acacia_core::SettingValue::Float(0.0))
+            .with_blend(acacia_core::SettingBlend::Lerp)
+            .with_label("Density")
+            .with_range(acacia_core::SettingRange::new(Some(0.0), Some(10.0)).unwrap()),
+    ];
     if let Some(asset_type) = asset_type {
         fields.push(
-            acacia_core::SettingField::new(
-                "lut".into(),
-                acacia_core::SettingValueKind::AssetReference,
-                acacia_core::SettingValue::AssetReference(AssetId::NIL),
-                acacia_core::SettingBlend::Step,
-                "LUT".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                Some(asset_type.into()),
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
+            acacia_core::SettingField::new("lut", acacia_core::SettingValue::AssetReference(AssetId::NIL))
+                .with_label("LUT")
+                .with_asset_type(asset_type),
         );
     }
     acacia_core::SettingSchema::new(type_name.into(), fields).unwrap()
@@ -260,7 +241,7 @@ fn pack_validates_native_and_managed_zone_schemas_and_asset_references() {
                 "fields": [
                     {
                         "name": "weight",
-                        "valueKind": "F32",
+                        "valueKind": "Float",
                         "blend": "Lerp",
                         "label": "Weight",
                         "units": "",
@@ -559,7 +540,7 @@ fn build_zone_registry_loads_default_managed_manifest_for_native_and_web() {
                     "resolveMode": "Ordered",
                     "fields": [{
                         "name": "intensity",
-                        "valueKind": "F32",
+                        "valueKind": "Float",
                         "blend": "Lerp",
                         "label": "Intensity",
                         "units": "",

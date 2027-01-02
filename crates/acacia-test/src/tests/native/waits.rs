@@ -70,7 +70,7 @@ fn waits_resume_only_in_the_requested_live_phase_with_a_fresh_world_borrow() {
         resources.register::<Time>();
         resources.register::<FixedTimestep>();
         registry.set_resource_access(resources);
-        world.insert_resource(Time::default());
+        world.insert_resource(acacia_app::engine::TimeState::new().into_time());
         world.insert_resource(FixedTimestep::with_fixed_delta(0.02));
     });
     clocks(&mut world, 10, 20);
@@ -121,10 +121,7 @@ fn invalid_waits_and_effective_frame_budget_fail_without_resuming_the_body() {
     begin(
         "wait::normal",
         Default::default(),
-        TestOptions {
-            max_frames: 1,
-            ..TestOptions::default()
-        },
+        TestOptions::default().with_max_frames(1),
     )
     .unwrap();
     run_native_update(&mut world, &registry);

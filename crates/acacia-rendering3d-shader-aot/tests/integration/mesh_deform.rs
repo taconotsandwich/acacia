@@ -5,6 +5,7 @@
 
 pub(crate) mod reference;
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use std::sync::Arc;
 

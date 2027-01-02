@@ -1,6 +1,7 @@
 //! The checks and writes behind every material override call, the binding
 //! layouts they are checked against, and the system that judges held writes.
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 use std::sync::Arc;
 

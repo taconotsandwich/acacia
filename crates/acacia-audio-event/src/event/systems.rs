@@ -78,7 +78,7 @@ pub(crate) fn audio_event_update(
     >,
 ) {
     events.update_spatial(
-        time.map_or(0.0, |time| time.delta_secs()),
+        time.map_or(0.0, |time| time.delta_time()),
         |placement| match placement {
             #[cfg(feature = "dimension-3d")]
             acacia_audio_mixer::state::options::AudioPlacement::At3D(position) => Some(position.to_glam()),

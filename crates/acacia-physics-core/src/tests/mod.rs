@@ -1,5 +1,6 @@
 use crate::engine::{CheckJointKind, CheckShape, kind_field, shape_field};
 use crate::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::{CombineMode, Entity, Vector2, Vector3};
 use acacia_ecs::component::Component;
 use acacia_ecs::{FixedTimestep, PhysicsLayerMask};

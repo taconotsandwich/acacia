@@ -54,6 +54,16 @@ public readonly struct ClockId : IEquatable<ClockId>
 
     public override int GetHashCode() => _name is null ? 0 : StringComparer.Ordinal.GetHashCode(_name);
 
+    /// <summary>
+    /// Write the clock name to <paramref name="destination"/>, which holds <see cref="ClockNameCodec.MaxUtf8Bytes"/>.
+    /// </summary>
+    /// <returns>How many bytes the name takes.</returns>
+    internal unsafe int EncodeUtf8(byte* destination) =>
+        System.Text.Encoding.UTF8.GetBytes(
+            _name ?? Time.GameClock,
+            new Span<byte>(destination, ClockNameCodec.MaxUtf8Bytes)
+        );
+
     /// <summary>The canonical clock name.</summary>
     public override string ToString() => _name ?? Time.GameClock;
 

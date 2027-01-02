@@ -66,7 +66,7 @@ pub fn animator_2d_evaluate_system<const FIXED: bool>(
         } else {
             time.as_deref()
                 .and_then(|t| t.clock(animator.clock))
-                .map_or(0.0, |state| state.delta_secs)
+                .map_or(0.0, |state| state.delta_time)
         };
 
         evaluate_entity(

@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_scripting_core::error_buffer::{acacia_error_clear, acacia_error_get_last, peek_last_error};
 
 use super::*;

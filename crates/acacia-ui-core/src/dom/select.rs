@@ -1,5 +1,6 @@
 use super::DomTree;
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ui_style::{DomAccess, PseudoState};
 
 fn node_entity(index: u32) -> Entity {

@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::{Arc, OnceLock};
 
 use acacia_app::{SortLayer, SortOrder};

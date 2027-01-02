@@ -88,7 +88,7 @@ fn same_authored_id_in_two_windows_routes_using_the_destination_scale() {
     resolve(
         &world,
         &aliases,
-        &UITestTarget::window(0, "choice"),
+        &UITestTarget::window(window_id_from_raw(0), "choice"),
         UITestAction::ExpectChecked { value: false },
     )
     .unwrap();
@@ -108,10 +108,15 @@ fn same_authored_id_in_two_windows_routes_using_the_destination_scale() {
 #[test]
 fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
     let (mut world, aliases) = two_windows();
-    let target = UITestTarget::window(7, "choice");
+    let target = UITestTarget::window(window_id_from_raw(7), "choice");
     let mut pending = PendingInput::default();
     perform(&mut world, &aliases, &target, UITestAction::PointerDown, &mut pending);
-    window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: false });
+    window_action(
+        &mut world,
+        &mut pending,
+        window_id_from_raw(7),
+        WindowTestAction::Focus { focused: false },
+    );
     frame(&mut world, &mut pending);
     let frames = world.resource::<WindowInputFrames>();
     assert!(frames.get(window_id_from_raw(7)).unwrap().focus_lost());
@@ -123,7 +128,12 @@ fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
             .contains(acacia_window::PointerButton::Left)
     );
     drop(frames);
-    window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: true });
+    window_action(
+        &mut world,
+        &mut pending,
+        window_id_from_raw(7),
+        WindowTestAction::Focus { focused: true },
+    );
     frame(&mut world, &mut pending);
     resolve(&world, &aliases, &target, UITestAction::ExpectChecked { value: false }).unwrap();
     perform(&mut world, &aliases, &target, UITestAction::Click, &mut pending);
@@ -168,7 +178,7 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
         resolve(
             &world,
             &aliases,
-            &UITestTarget::window(0, "choice"),
+            &UITestTarget::window(window_id_from_raw(0), "choice"),
             UITestAction::Click
         )
         .unwrap_err()
@@ -238,8 +248,18 @@ fn input_before_and_after_focus_change_keeps_its_order_in_one_frame() {
         },
     )
     .unwrap();
-    window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: false });
-    window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: true });
+    window_action(
+        &mut world,
+        &mut pending,
+        window_id_from_raw(7),
+        WindowTestAction::Focus { focused: false },
+    );
+    window_action(
+        &mut world,
+        &mut pending,
+        window_id_from_raw(7),
+        WindowTestAction::Focus { focused: true },
+    );
     crate::input::queue(
         &mut world,
         &mut pending,
@@ -321,7 +341,12 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
         UITestAction::ExpectText { value: "tes".into() },
     )
     .unwrap();
-    window_action(&mut world, &mut pending, 0, WindowTestAction::Focus { focused: false });
+    window_action(
+        &mut world,
+        &mut pending,
+        window_id_from_raw(0),
+        WindowTestAction::Focus { focused: false },
+    );
     frame(&mut world, &mut pending);
     assert!(
         resolve(

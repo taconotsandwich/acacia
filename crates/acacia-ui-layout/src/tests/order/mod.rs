@@ -1,6 +1,7 @@
 use super::*;
 use crate::{LayoutTree, computed_to_taffy};
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ui_style::{ComputedStyle, Display, FlexDirection, LengthPercentageAuto};
 
 fn ent(index: u32) -> Entity {

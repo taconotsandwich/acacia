@@ -5,6 +5,7 @@ use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaMotionBlurFeature, MotionBlurConfig};
 use acacia_render::{AcaciaRenderer, CameraRenderOverrides, FrameTarget};
 use acacia_render3d::{Camera3D, MeshFilter, MeshRenderer};
+use acacia_zone::engine::ZoneProfileHandle;
 use glam::Vec2;
 
 use crate::motion_vectors::{covering, spawn_cube, unlit_blue};
@@ -185,7 +186,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
         };
         view.app
             .world
-            .add_component(zone, Zone3D::default().with_profile(loaded(profile(1.0, 0.1))));
+            .add_component(zone, Zone3D::default().with_profile_handle(loaded(profile(1.0, 0.1))));
         view.app.world.add_component(zone, WorldTransform3D::default());
         view.frame(&gpu);
         view.move_cube(16.0);
@@ -196,7 +197,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
                 .world
                 .get_component_mut::<Zone3D>(zone)
                 .unwrap()
-                .set_profile(loaded(profile(amount, radius)));
+                .set_profile_handle(loaded(profile(amount, radius)));
             view.move_cube(x);
             let sharp = view.frame(&gpu);
             assert!(Pixel::Reddish.matches(pixel(&sharp, x as u32 - 1)));

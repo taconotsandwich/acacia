@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_loader::Handle;
@@ -23,8 +24,8 @@ fn make_loaded_tile_data_handle(bounds: RectInt, tiles: Vec<TileCell2D>) -> Hand
 /// A tilemap as a node file loads it: no bounds until hydration.
 fn unhydrated_tilemap(tile_data: Handle<TileData2D>) -> Tilemap2D {
     Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(tile_data)
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(tile_data)
 }
 
 fn register_components(world: &mut World) {
@@ -59,8 +60,8 @@ fn hydration_replaces_placeholder_bounds() {
     world.add_component(
         entity,
         Tilemap2D::default()
-            .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-            .with_tile_data(handle)
+            .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+            .with_tile_data_handle(handle)
             .with_cell_bounds(rect(0, 0, 2, 2))
             .unwrap(),
     );
@@ -155,7 +156,7 @@ fn hydration_marker_invalidates_when_tile_data_handle_changes() {
     hydrate_tilemap_2d_tiles_system(&mut world);
 
     let mut changed = world.get_component::<Tilemap2D>(entity).unwrap().clone();
-    changed.set_tile_data(second.clone());
+    changed.set_tile_data_handle(second.clone());
     world.add_component(entity, changed);
 
     hydrate_tilemap_2d_tiles_system(&mut world);
@@ -174,14 +175,14 @@ fn matches_tile_data_requires_matching_bounds_and_tiles() {
     let tiles = (0..4).map(TileCell2D::new).collect::<Vec<_>>();
     let data = tile_data(rect(0, 0, 2, 2), tiles.clone());
     let matching = Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(rect(0, 0, 2, 2), tiles).unwrap());
     assert!(matching.matches_tile_data(&data));
 
     let different_tiles = Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 rect(0, 0, 2, 2),

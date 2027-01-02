@@ -6,7 +6,7 @@ fn montage_reimport_with_more_sections_crosses_into_added_section_without_stale_
     let mut app = App::new();
     app.add_resource(AssetServer::new());
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let skel_id = id(700);
     let base_clip_id = id(701);
@@ -147,7 +147,7 @@ fn montage_reimport_with_fewer_sections_terminates_stale_link_as_target_lost() {
     let mut app = App::new();
     app.add_resource(AssetServer::new());
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let skel_id = id(710);
     let clip_id = id(711);
@@ -309,7 +309,7 @@ fn setup_graph_animator_for_skeleton_reload(base: &StoredSkeleton2D) -> (App, ac
     let mut app = App::new();
     app.add_resource(AssetServer::new());
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
 
     let skel_id = id(750);
     let clip_a_id = id(751);

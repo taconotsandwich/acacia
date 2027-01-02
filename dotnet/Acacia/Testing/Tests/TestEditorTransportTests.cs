@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Acacia.Editor;
+using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Testing.Tests;
@@ -79,7 +80,7 @@ public sealed class TestEditorTransportTests
 
     private static async Task SaveOnNextFrame()
     {
-        await Engine.Acacia.NextFrame();
+        await Wait.NextFrame();
         EditorApplication.SaveAll();
     }
 

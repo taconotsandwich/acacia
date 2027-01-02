@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::PhysicsEventPhase;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn collision_event_with_contacts() {

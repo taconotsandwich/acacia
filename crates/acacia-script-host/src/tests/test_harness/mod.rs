@@ -236,8 +236,8 @@ fn update_starts_once_then_updates_on_an_advancing_clock() {
         let time = cx.resource::<Time>().unwrap();
         (
             time.frame_count(),
-            time.total_secs(),
-            time.unscaled_total_secs(),
+            time.elapsed_time(),
+            time.unscaled_elapsed_time(),
             time.fixed_tick_count(),
         )
     });
@@ -264,9 +264,9 @@ fn a_written_clock_sets_the_next_frames() {
         (
             cx.delta_time(),
             cx.fixed_delta_time(),
-            cx.elapsed(),
+            cx.elapsed_time(),
             cx.unscaled_delta_time(),
-            cx.unscaled_elapsed(),
+            cx.unscaled_elapsed_time(),
         )
     });
     assert_eq!(seen, (0.5, 0.125, 0.5, 0.25, 0.25));

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 pub(super) fn rect(
     app: &App,
@@ -260,7 +261,7 @@ fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
         .world
         .get_component::<UICanvas>(entity)
         .unwrap()
-        .document_id()
+        .document_id_handle()
         .clone();
     assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
     app.world
@@ -442,7 +443,7 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
         .world
         .get_component::<UICanvas>(entity)
         .unwrap()
-        .document_id()
+        .document_id_handle()
         .clone();
     assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
     app.world

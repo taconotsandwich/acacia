@@ -89,7 +89,7 @@ public partial class TreeSerializerTests
     [Fact]
     public void FormerNames_AnUnknownEnumNameIsStillAnError()
     {
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             Read<TreeRenamed>(new Dictionary<string, object> { ["weather"] = "Hail" }, TreeLoadMode.Strict)
         );
 

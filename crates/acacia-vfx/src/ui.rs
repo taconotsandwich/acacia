@@ -6,6 +6,7 @@
 //! [`UIElementImages`](acacia_ui_mount::UIElementImages) pipeline. CSS
 //! `object-fit` and `object-position` apply automatically like any dynamic image.
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 
 use acacia_app::App;

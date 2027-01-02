@@ -1,4 +1,5 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
+using Acacia.Engine.CompilerServices;
 using System.Buffers;
 using System.Net;
 using System.Net.Sockets;

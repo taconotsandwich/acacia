@@ -1,27 +1,18 @@
 use acacia_binary::{Table, Value};
-use acacia_core::{SettingBlend, SettingField, SettingRange};
+use acacia_core::{SettingField, SettingRange};
 
 use super::*;
 
-fn field(name: &str, kind: SettingValueKind, default: SettingValue, range: Option<SettingRange>) -> SettingField {
-    SettingField::new(
-        name.to_owned(),
-        kind,
-        default,
-        SettingBlend::Step,
-        name.to_owned(),
-        String::new(),
-        range,
-        Vec::new(),
-        (kind == SettingValueKind::AssetReference).then(|| "acacia.image.texture".to_owned()),
-        None,
-        if name == "count" {
-            vec!["amount".to_owned()]
-        } else {
-            Vec::new()
-        },
-    )
-    .unwrap()
+fn field(name: &str, default: SettingValue, range: Option<SettingRange>) -> SettingField {
+    let mut field = SettingField::new(name, default).with_label(name);
+    field.range = range;
+    if field.value_kind == SettingValueKind::AssetReference {
+        field = field.with_asset_type("acacia.image.texture");
+    }
+    if name == "count" {
+        field = field.with_former_names(vec!["amount".to_owned()]);
+    }
+    field
 }
 
 fn schema() -> Arc<SettingSchema> {
@@ -29,27 +20,20 @@ fn schema() -> Arc<SettingSchema> {
         SettingSchema::new(
             "test::feature".to_owned(),
             vec![
-                field("on", SettingValueKind::Bool, SettingValue::Bool(true), None),
+                field("on", SettingValue::Bool(true), None),
                 field(
                     "count",
-                    SettingValueKind::U32,
-                    SettingValue::U32(4),
+                    SettingValue::UInt(4),
                     Some(SettingRange::new(Some(2.0), Some(8.0)).unwrap()),
                 ),
-                field("offset", SettingValueKind::I32, SettingValue::I32(-1), None),
+                field("offset", SettingValue::Int(-1), None),
                 field(
                     "radius",
-                    SettingValueKind::F32,
-                    SettingValue::F32(0.5),
+                    SettingValue::Float(0.5),
                     Some(SettingRange::new(Some(0.0), None).unwrap()),
                 ),
-                field(
-                    "lut",
-                    SettingValueKind::AssetReference,
-                    SettingValue::AssetReference(AssetId::NIL),
-                    None,
-                ),
-                field("tint", SettingValueKind::Color, SettingValue::Color(Color::WHITE), None),
+                field("lut", SettingValue::AssetReference(AssetId::NIL), None),
+                field("tint", SettingValue::Color(Color::WHITE), None),
             ],
         )
         .unwrap(),

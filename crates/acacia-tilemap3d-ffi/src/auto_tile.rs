@@ -4,6 +4,7 @@
 //! queues one live-world command on flush.
 
 use acacia_core::engine::{ToScript, glam_slice};
+use acacia_tilemap3d::engine::Tilemap3DHandles;
 use std::sync::Arc;
 
 use acacia_core::{Entity, Vector3Int};
@@ -28,7 +29,7 @@ fn loaded_auto_tile_tileset(
     tilemap: &Tilemap3D,
 ) -> Result<Arc<Tileset3D>, (StatusCode, AutoTileFfiError)> {
     let server = world.get_resource::<AssetServer>();
-    loaded(server.as_deref(), tilemap.tileset()).ok_or_else(|| {
+    loaded(server.as_deref(), tilemap.tileset_handle()).ok_or_else(|| {
         set_last_error("tileset asset is not loaded");
         (StatusCode::NotReady, AutoTileFfiError::TilesetNotLoaded)
     })
@@ -106,7 +107,7 @@ fn run_auto_tiles(
                     return;
                 };
                 let server = world.get_resource::<AssetServer>();
-                loaded(server.as_deref(), tilemap.tileset())
+                loaded(server.as_deref(), tilemap.tileset_handle())
             };
             let Some(tileset) = tileset else {
                 return;

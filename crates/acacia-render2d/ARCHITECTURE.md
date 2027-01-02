@@ -83,7 +83,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
    walk. Grouped sprites use `w1[7:0] = 0xFE`, `w2 = group_rank`,
    `w3 = intra_rank`, so groups sort atomically across atlases; a
    `RenderDraw2D` with an entity takes the rank of the grouped sprite it
-   paints before, and `engine::effective_sort_layer` is the layer it lights on.
+   paints before, and `engine::effective_sort_layer` is the layer it lights on. `engine::sprite_atlas_handle` is the loaded atlas of a sprite.
 3. Stencil activates on `Camera2D` views only when an active `SpriteMask`
    or masked draw is visible (detaching interleaved world UI/text so
    depth-stencil states stay compatible); mask `fs_mask` discards below

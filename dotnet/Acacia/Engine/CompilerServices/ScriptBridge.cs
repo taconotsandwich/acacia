@@ -1,8 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using Acacia.Engine.CompilerServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Bridge between the Rust dispatcher and managed script instances.
@@ -76,12 +75,12 @@ public static partial class ScriptBridge
         }
     }
 
-    public static void InvokeBeginScriptFrame()
+    internal static void InvokeBeginScriptFrame()
     {
         EntityFrameCache.Begin();
     }
 
-    public static void InvokeEndScriptFrame()
+    internal static void InvokeEndScriptFrame()
     {
         EntityFrameCache.End();
         FlushFrameCallbacks();
@@ -89,7 +88,7 @@ public static partial class ScriptBridge
 
     // Test/runtime integrations need the resolved clock even when no managed
     // Update or FixedUpdate script exists to populate callback-local Time fields.
-    public static (float FrameDelta, float FixedDelta) ReadRuntimeClock() =>
+    internal static (float FrameDelta, float FixedDelta) ReadRuntimeClock() =>
         (NativeMethods.acacia_time_get_delta_time(), NativeMethods.acacia_time_get_fixed_delta_time());
 
     /// <summary>
@@ -104,7 +103,7 @@ public static partial class ScriptBridge
     /// native caller.
     /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static void Guard(string operation, ulong gcHandle, Action body)
+    internal static void Guard(string operation, ulong gcHandle, Action body)
     {
         GuardWithFatalSignal(operation, gcHandle, body);
     }
@@ -376,7 +375,7 @@ public static partial class ScriptBridge
         public void Invoke() => _body(_state);
     }
 
-    public static bool IsDispatchFatal(Exception error) =>
+    internal static bool IsDispatchFatal(Exception error) =>
         error is EngineAccessException or IScriptDispatchFatal || error is ScriptPacketException { Fatal: true };
 
     private static AcaciaScript RequireBehaviour(ulong gcHandle, string operation)
@@ -444,7 +443,7 @@ public static partial class ScriptBridge
         }
     }
 
-    public static void InvokeAwake(ulong gcHandle, ulong entityBits)
+    internal static void InvokeAwake(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeAwake));
 
@@ -452,7 +451,7 @@ public static partial class ScriptBridge
         InvokeAsCurrent(behaviour, behaviour, static script => ((IAwake)script).Awake());
     }
 
-    public static void InvokeEnable(ulong gcHandle, ulong entityBits)
+    internal static void InvokeEnable(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeEnable));
 
@@ -461,7 +460,7 @@ public static partial class ScriptBridge
             InvokeAsCurrent(behaviour, enable, static script => script.OnEnable());
     }
 
-    public static void InvokeDisable(ulong gcHandle, ulong entityBits)
+    internal static void InvokeDisable(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeDisable));
 
@@ -470,7 +469,7 @@ public static partial class ScriptBridge
             InvokeAsCurrent(behaviour, disable, static script => script.OnDisable());
     }
 
-    public static void InvokeStart(ulong gcHandle, ulong entityBits)
+    internal static void InvokeStart(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeStart));
 
@@ -513,7 +512,7 @@ public static partial class ScriptBridge
         InvokeAsCurrent(behaviour, behaviour, static script => ((ILateUpdate)script).LateUpdate());
     }
 
-    public static void InvokeApplicationQuit(ulong gcHandle, ulong entityBits)
+    internal static void InvokeApplicationQuit(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationQuit));
 
@@ -521,7 +520,7 @@ public static partial class ScriptBridge
         InvokeAsCurrent(behaviour, behaviour, static script => ((IOnApplicationQuit)script).OnApplicationQuit());
     }
 
-    public static void InvokeApplicationFocusGained(ulong gcHandle, ulong entityBits)
+    internal static void InvokeApplicationFocusGained(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationFocusGained));
 
@@ -531,7 +530,7 @@ public static partial class ScriptBridge
         );
     }
 
-    public static void InvokeApplicationFocusLost(ulong gcHandle, ulong entityBits)
+    internal static void InvokeApplicationFocusLost(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationFocusLost));
 
@@ -541,7 +540,7 @@ public static partial class ScriptBridge
         );
     }
 
-    public static void InvokeApplicationSuspended(ulong gcHandle, ulong entityBits)
+    internal static void InvokeApplicationSuspended(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationSuspended));
 
@@ -551,7 +550,7 @@ public static partial class ScriptBridge
         );
     }
 
-    public static void InvokeApplicationResumed(ulong gcHandle, ulong entityBits)
+    internal static void InvokeApplicationResumed(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationResumed));
 
@@ -559,7 +558,7 @@ public static partial class ScriptBridge
         InvokeAsCurrent(behaviour, behaviour, static script => ((IOnApplicationResumed)script).OnApplicationResumed());
     }
 
-    public static void InvokeLowMemory(ulong gcHandle, ulong entityBits)
+    internal static void InvokeLowMemory(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeLowMemory));
 
@@ -567,7 +566,7 @@ public static partial class ScriptBridge
         InvokeAsCurrent(behaviour, behaviour, static script => ((IOnLowMemory)script).OnLowMemory());
     }
 
-    public static void InvokeDestroy(ulong gcHandle, ulong entityBits)
+    internal static void InvokeDestroy(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript? behaviour = null;
         try
@@ -677,6 +676,6 @@ public static partial class ScriptBridge
 
     // ExecutionContext carries this ownership through async methods. Registering
     // an engine awaiter captures the scope token without changing its scheduler.
-    public static IDisposable BeginContinuationScope(CancellationToken cancellationToken) =>
+    internal static IDisposable BeginContinuationScope(CancellationToken cancellationToken) =>
         ScriptContinuationScope.Enter(cancellationToken);
 }

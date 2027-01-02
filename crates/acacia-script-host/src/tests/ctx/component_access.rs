@@ -25,9 +25,9 @@ fn identity_and_time_accessors_round_trip() {
     assert_eq!(ctx.entity(), entity);
     assert_eq!(ctx.delta_time(), 0.016);
     assert_eq!(ctx.fixed_delta_time(), 0.02);
-    assert_eq!(ctx.elapsed(), 42.5);
+    assert_eq!(ctx.elapsed_time(), 42.5);
     assert_eq!(ctx.unscaled_delta_time(), 0.032);
-    assert_eq!(ctx.unscaled_elapsed(), 85.0);
+    assert_eq!(ctx.unscaled_elapsed_time(), 85.0);
 }
 
 // ---- Components: script struct + engine component, one path ----------------

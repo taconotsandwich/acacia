@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Color, Matrix4x4};
 use std::sync::{Arc, Mutex};
 

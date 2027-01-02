@@ -6,6 +6,7 @@
 //! text, an inline-block's label) reports the size its words take at the
 //! width it is offered.
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 use std::hint::black_box;
 

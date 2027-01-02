@@ -2,6 +2,7 @@
 //! device: keeping the meshes of 2D shapes through `TerrainPlugin2D`.
 
 use acacia_core::engine::ToScript;
+use acacia_terrain2d::engine::Terrain2DProfileHandle;
 use std::time::Duration;
 
 use acacia_app::{App, DefaultPlugins, Time};
@@ -92,7 +93,7 @@ fn shapes() -> (App, Vec<Entity>) {
     ));
     let points = (0..SHAPE_POINTS).map(|index| shape_point(index, 0.0)).collect();
     let spline = Spline2D::default().with_points(points).expect("valid points");
-    let mut terrain = Terrain2D::default().with_profile(profile);
+    let mut terrain = Terrain2D::default().with_profile_handle(profile);
     terrain
         .set_spline(
             spline.with_closed(true),

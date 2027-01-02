@@ -24,7 +24,7 @@ public class AsyncTests : IDisposable
 
         RunAsync(async () =>
         {
-            await global::Acacia.Engine.Acacia.NextFrame();
+            await Wait.NextFrame();
             resumed = true;
         });
 
@@ -41,7 +41,7 @@ public class AsyncTests : IDisposable
 
         RunAsync(async () =>
         {
-            await global::Acacia.Engine.Acacia.Seconds(0.5f);
+            await Wait.Seconds(0.5f);
             resumed = true;
         });
 
@@ -62,7 +62,7 @@ public class AsyncTests : IDisposable
 
         RunAsync(async () =>
         {
-            await global::Acacia.Engine.Acacia.Seconds(0f);
+            await Wait.Seconds(0f);
             resumed = true;
         });
 
@@ -74,11 +74,9 @@ public class AsyncTests : IDisposable
     [Fact]
     public void Seconds_Rejects_Invalid_Durations()
     {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Wait.Seconds(-0.01f, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            global::Acacia.Engine.Acacia.Seconds(-0.01f, TestContext.Current.CancellationToken)
-        );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            global::Acacia.Engine.Acacia.Seconds(float.NaN, TestContext.Current.CancellationToken)
+            Wait.Seconds(float.NaN, TestContext.Current.CancellationToken)
         );
     }
 
@@ -90,7 +88,7 @@ public class AsyncTests : IDisposable
 
         RunAsync(async () =>
         {
-            await global::Acacia.Engine.Acacia.Until(() => condition);
+            await Wait.Until(() => condition);
             resumed = true;
         });
 
@@ -110,7 +108,7 @@ public class AsyncTests : IDisposable
 
         RunAsync(async () =>
         {
-            await global::Acacia.Engine.Acacia.During(() => running);
+            await Wait.During(() => running);
             resumed = true;
         });
 
@@ -125,12 +123,8 @@ public class AsyncTests : IDisposable
     [Fact]
     public void Predicate_Awaitables_Reject_Null_Predicates()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            global::Acacia.Engine.Acacia.Until(null!, TestContext.Current.CancellationToken)
-        );
-        Assert.Throws<ArgumentNullException>(() =>
-            global::Acacia.Engine.Acacia.During(null!, TestContext.Current.CancellationToken)
-        );
+        Assert.Throws<ArgumentNullException>(() => Wait.Until(null!, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => Wait.During(null!, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -140,9 +134,9 @@ public class AsyncTests : IDisposable
 
         RunAsync(async () =>
         {
-            await global::Acacia.Engine.Acacia.NextFrame();
+            await Wait.NextFrame();
             step = 1;
-            await global::Acacia.Engine.Acacia.NextFrame();
+            await Wait.NextFrame();
             step = 2;
         });
 
@@ -164,11 +158,7 @@ public class AsyncTests : IDisposable
         {
             while (true)
             {
-                await (
-                    phase == Phase.FixedUpdate
-                        ? global::Acacia.Engine.Acacia.NextFixedUpdate()
-                        : global::Acacia.Engine.Acacia.EndOfFrame()
-                );
+                await (phase == Phase.FixedUpdate ? Wait.NextFixedUpdate() : Wait.EndOfFrame());
                 resumed++;
             }
         });

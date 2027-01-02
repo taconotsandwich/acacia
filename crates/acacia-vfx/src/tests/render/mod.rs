@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 use std::sync::Arc;
 

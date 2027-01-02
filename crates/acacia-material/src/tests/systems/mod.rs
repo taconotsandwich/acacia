@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::{Matrix4x4, Vector2};
 mod fixtures;
 use acacia_app::RenderLayerMask;

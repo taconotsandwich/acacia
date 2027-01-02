@@ -7,6 +7,7 @@
 //! cache resource, while optional companion normal maps upload as linear
 //! textures into [`SpriteNormalMapBindings`](acacia_render2d::SpriteNormalMapBindings).
 
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use std::sync::Arc;
 
 use acacia_app::{App, Plugin};
@@ -46,7 +47,7 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
                 continue;
             };
             let server = world.get_resource::<AssetServer>();
-            let tileset_handle = AssetServer::canonical_handle(server.as_deref(), tilemap.tileset());
+            let tileset_handle = AssetServer::canonical_handle(server.as_deref(), tilemap.tileset_handle());
             let Some(tileset) = tileset_handle.get() else {
                 continue;
             };

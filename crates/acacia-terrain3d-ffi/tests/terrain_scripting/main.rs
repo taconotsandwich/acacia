@@ -4,6 +4,7 @@
 //! terrain FFI: the managed wrapper must report the Rust component's samples
 //! and configuration, not values of its own.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, OnceLock};
 
@@ -124,7 +125,7 @@ fn spawn_terrain_root(
 fn spawn_terrain_node(world: &mut World) -> Entity {
     let terrain = spawn_terrain_root(world, terrain_data(), |terrain_data| {
         Terrain3D::default()
-            .with_terrain_data(terrain_data)
+            .with_terrain_data_handle(terrain_data)
             .with_world_origin_xz(Vector2::ZERO)
             .unwrap()
             .with_streaming_config(StreamingConfig::default())

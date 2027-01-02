@@ -28,7 +28,7 @@ pub(crate) fn find(world: &World, selector: &TestWindow) -> Result<Option<Window
     let matches = |state: &WindowState| {
         !state.close_requested
             && match selector {
-                TestWindow::Id(id) => state.id.value() == *id,
+                TestWindow::Id(id) => state.id == *id,
                 TestWindow::Title(title) => state.title == *title,
             }
     };

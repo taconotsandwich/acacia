@@ -11,6 +11,7 @@ use acacia_scripting_core::script_commands::{
 use acacia_scripting_ffi::test_support::Slot;
 use acacia_tilemap_core::engine::AutoTileFfiError;
 use acacia_tilemap_core::{AutoTile, AutoTileMode, AutoTileSet, AutoTileTerrain, AutoTileTransforms};
+use acacia_tilemap3d::engine::Tilemap3DHandles;
 use acacia_tilemap3d::{CellOrientation, TileCell3D, TileCollision3D, TileDef3D, Tilemap3D, Tileset3D};
 use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_erase_auto_tile, acacia_tilemap3d_erase_auto_tiles, acacia_tilemap3d_get_auto_tile_seed,
@@ -127,7 +128,7 @@ fn ffi_auto_tile_immediate_vertical_and_rotation_matches_rust_api() {
         let entity = spawn_tilemap(tileset_handle.clone(), &[]);
 
         let mut rust_map = Tilemap3D::new();
-        rust_map.set_tileset(tileset_handle);
+        rust_map.set_tileset_handle(tileset_handle);
 
         // Place plain prop at (3, 0, 0).
         assert_eq!(set_tile(entity, Vector3Int::new(3, 0, 0), 5, 0), StatusCode::Ok);

@@ -50,7 +50,7 @@ fn fixture_expecting(
     status: TestStatus,
     start_fragment: &str,
 ) -> (tempfile::TempDir, crate::TestRunner) {
-    let adapter = serde_json::to_string(&result_descriptor.options.gpu_adapter).unwrap();
+    let adapter = serde_json::to_string(&acacia_test::engine::test_gpu_adapter(&result_descriptor.options)).unwrap();
     let stopped = |id| frame(id, WorkerResponse::Stopped(Ok(())));
     let discovered = frame(
         1,
@@ -111,13 +111,16 @@ fn adapter_override_reaches_the_worker_request_and_case_report() {
         acacia_test::TestGpuAdapter::Software,
     ] {
         let mut selected = descriptor();
-        selected.options.gpu_adapter = Some(adapter);
+        selected.options = acacia_test::engine::with_test_gpu_adapter(selected.options, Some(adapter));
         let (project, runner) = fixture_result(0, selected, TestStatus::Passed);
         let mut request = TestRunRequest::new(project.path());
         request.gpu_adapter = Some(adapter);
         let report = runner.run(&request, |_| {}).unwrap();
         assert!(report.passed(), "{report:?}");
-        assert_eq!(report.results[0].descriptor.options.gpu_adapter, Some(adapter));
+        assert_eq!(
+            acacia_test::engine::test_gpu_adapter(&report.results[0].descriptor.options),
+            Some(adapter)
+        );
     }
 }
 
@@ -355,10 +358,10 @@ fn editor_test_image_is_built_lazily_once_and_only_when_an_editor_case_is_select
     assert_eq!(worker_of(&editor_two.id), serde_json::json!("editor"));
 }
 
-/// A worker for one case with `timeout_ms`, which runs `case` once the start request is in.
-fn timed_worker(timeout_ms: u64, case: &str) -> (tempfile::TempDir, crate::TestRunner) {
+/// A worker for one case with a time budget of `timeout` milliseconds, which runs `case` once the start request is in.
+fn timed_worker(timeout: u32, case: &str) -> (tempfile::TempDir, crate::TestRunner) {
     let mut selected = descriptor();
-    selected.options.timeout_ms = timeout_ms;
+    selected.options.timeout_milliseconds = timeout;
     let discovered = frame(
         1,
         WorkerResponse::Session(Ok(TestSessionResponse::Discovered { tests: vec![selected] })),

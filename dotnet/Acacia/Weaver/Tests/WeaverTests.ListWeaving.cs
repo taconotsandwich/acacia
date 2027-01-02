@@ -545,7 +545,7 @@ public sealed partial class WeaverTests
         Assert.DoesNotContain(loop.Body.Instructions, CallTargetsList);
         Assert.Equal(1, CountCalls(loop.Body.Instructions, "<Values>k__ListShim"));
         Assert.Contains(loop.Body.Variables, v =>
-            v.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptList`1/Enumerator"
+            v.VariableType.Resolve()?.FullName == "Acacia.Engine.CompilerServices.AcaciaScriptList`1/Enumerator"
         );
 
         // A whole-list assignment (`Values = new List<int>()`) and a null assignment
@@ -615,7 +615,7 @@ public sealed partial class WeaverTests
         var type = woven.MainModule.GetType(ListScriptFqn);
         var spilled = type.Methods.Single(m => m.Name == "CompoundSpill");
         Assert.Contains(spilled.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptList`1"
+            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.CompilerServices.AcaciaScriptList`1"
         );
 
         foreach (string methodName in new[] { "CompoundSpill", "PrefixIncrement", "PostfixIncrement" })

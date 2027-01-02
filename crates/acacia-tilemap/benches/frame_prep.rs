@@ -3,6 +3,7 @@
 //! in maps of the same size and content.
 
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use std::hint::black_box;
 use std::sync::OnceLock;
 
@@ -127,8 +128,8 @@ fn fixture(side: u32, layers: u32, projection: TilemapProjection) -> Fixture {
             })
             .collect();
         let mut tilemap = Tilemap2D::default()
-            .with_tileset(tileset.clone())
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(tileset.clone())
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::ZERO, IVec2::splat(side as i32).to_script()),

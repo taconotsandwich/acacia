@@ -65,7 +65,7 @@ impl Update for Counter {
     fn update(&mut self, ctx: &mut ScriptCtx) {
         self.ticks += 1;
         self.last_delta = ctx.delta_time();
-        self.elapsed = ctx.elapsed();
+        self.elapsed = ctx.elapsed_time();
     }
 }
 

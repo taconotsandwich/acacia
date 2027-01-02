@@ -3,6 +3,7 @@
 //! rapier floor built in a `RapierBackend2D`, so they belong to the backend
 //! crate. The pure buffer / shape-mapping tests stay in the API crate.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2};
 
 use acacia_physics_core::CollisionFlags;

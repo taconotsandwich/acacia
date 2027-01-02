@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 #[test]
 fn insert_and_get() {
     let mut cache = GeometryCache::new();

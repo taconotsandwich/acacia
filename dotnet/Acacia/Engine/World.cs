@@ -114,7 +114,7 @@ public static class World
 
         Entity entity = NativeMethods.acacia_node_create_with_dimension((byte)dimension);
         if (entity.Bits == 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Node creation failed."));
+            throw new SpawnException(SpawnError.InvalidPlacement, NativeErrors.Describe("Node creation failed."));
 
         var node = Node.FromEntity(entity);
         ApplySpawnOptions(node, options);
@@ -263,7 +263,7 @@ public static class World
 
     /// <summary>Find live nodes for several tags into fixed-stride output slots.</summary>
     internal static void FindTagsBatch(
-        ReadOnlySpan<string> tags,
+        ReadOnlySpan<TagId> tags,
         ActivityPolicy activity,
         Span<int> counts,
         Span<Node?> nodes,
@@ -327,11 +327,13 @@ public static class World
         if (options.Parent != null)
             node.Reparent(
                 options.Parent,
-                options.KeepWorldPose || options.HasPlacement ? ReparentMode.KeepWorldPose : ReparentMode.KeepLocalPose
+                options.KeepWorldPose || options.Placement is not null
+                    ? ReparentMode.KeepWorldPose
+                    : ReparentMode.KeepLocalPose
             );
     }
 
-    private static (byte[] Bytes, int[] Offsets, int[] Lengths) EncodeTagBatch(ReadOnlySpan<string> tags)
+    private static (byte[] Bytes, int[] Offsets, int[] Lengths) EncodeTagBatch(ReadOnlySpan<TagId> tags)
     {
         int count = tags.Length;
         var encodedTags = new byte[count][];
@@ -341,8 +343,7 @@ public static class World
 
         for (int i = 0; i < count; i++)
         {
-            string tag = tags[i];
-            TagQuery.ValidateName(tag);
+            string tag = tags[i].RequireName(nameof(tags));
             byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(tag, $"{nameof(tags)}[{i}]");
             if (totalLength > int.MaxValue - bytes.Length)
                 throw new ArgumentException("Encoded tag batch is too large.", nameof(tags));

@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::{Arc, Mutex};
 
 use super::super::{NO_EXTRA, bare_mixed_app, pixel, render, world_space_app};

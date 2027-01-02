@@ -8,6 +8,7 @@
 //! construct/drop thunks, per-callback dispatch, declared-access lists, and
 //! zero-callback scripts.
 
+use acacia_core::engine::EntityBits;
 use std::mem::{align_of, size_of};
 use std::sync::atomic::{AtomicUsize, Ordering};
 

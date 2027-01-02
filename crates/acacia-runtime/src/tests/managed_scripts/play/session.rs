@@ -423,7 +423,7 @@ mod ui_listeners {
             source_document: "reset.html".into(),
         };
         let compiled = ui_doc.to_node_asset().unwrap();
-        let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
+        let bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&compiled)).unwrap();
         let id = acacia_core::AssetId::new();
         let document = acacia_node::NodeAssetLoader
             .load(&bytes, &mut LoadContext::new(id))

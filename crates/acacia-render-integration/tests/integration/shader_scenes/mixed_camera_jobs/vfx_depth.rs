@@ -23,7 +23,7 @@ fn assert_scaled_depth(on_gpu: bool) {
                     Pixel::Bluish.matches(reference),
                     "want the reference blue mesh, got {reference:?}"
                 );
-                app.add_resource(acacia_app::Time::new());
+                app.add_resource(acacia_app::engine::TimeState::new().into_time());
                 app.add_plugin(acacia_particles3d::ParticlePlugin3D);
                 app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
                 let mut effect = ParticleEffect::default();

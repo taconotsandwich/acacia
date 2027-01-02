@@ -1,4 +1,6 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, RectInt, Vector2, Vector2Int};
 use acacia_loader::Handle;
@@ -113,8 +115,8 @@ fn prepare_collected_tilemap(
         ..Default::default()
     });
     let tilemap = Tilemap2D::default()
-        .with_tileset(Handle::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, grid_size.to_script()),
@@ -303,8 +305,8 @@ fn upload_keeps_a_slot_per_tilemap_entity_while_it_holds_a_tilemap() {
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
     Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_cell_bounds(bounds)
         .unwrap()
 }
@@ -581,8 +583,8 @@ fn cell_grid_uploads_a_grid_larger_than_one_write_chunk() {
     let height = WRITE_CHUNK_CELLS / 1024 + 1;
     let cells = (0..width * height).map(|cell| TileCell2D::new(cell as u32)).collect();
     let map = Tilemap2D::default()
-        .with_tileset(Handle::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(rect(0, 0, width as i32, height as i32), cells).unwrap());
     assert!(map.tiles().len() > WRITE_CHUNK_CELLS);
     let mut grid = TilemapCellGrid::new();

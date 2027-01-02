@@ -5,6 +5,7 @@
 //! `scroll_offset`), records typed [`EditorDomOp`] writes for replay on the
 //! main thread, and buffers forwarded UI events per canvas.
 
+use acacia_core::engine::EntityBits;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;

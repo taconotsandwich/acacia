@@ -27,12 +27,9 @@ impl BehaviorInput {
     }
 
     /// The input that carries how the clone of a prototype ended.
-    pub(super) fn of_instantiation(cloned: Result<Entity, StatusCode>) -> Self {
+    pub(super) fn of_instantiation(cloned: Result<Entity, InstantiateError>) -> Self {
         Self {
-            instantiated: Some(cloned.map_err(|status| match status {
-                StatusCode::EntityDead => InstantiateError::PrototypeDead,
-                _ => InstantiateError::PrototypeNotCloneable,
-            })),
+            instantiated: Some(cloned),
         }
     }
 }
@@ -45,6 +42,16 @@ pub enum InstantiateError {
     PrototypeDead,
     /// The prototype, or a node under it, holds a component that cannot be copied.
     PrototypeNotCloneable,
+}
+
+impl InstantiateError {
+    /// Why the clone check answered `status`, which is not `Ok`.
+    pub(crate) fn of_status(status: StatusCode) -> Self {
+        match status {
+            StatusCode::EntityDead => Self::PrototypeDead,
+            _ => Self::PrototypeNotCloneable,
+        }
+    }
 }
 
 impl fmt::Display for InstantiateError {
@@ -60,8 +67,8 @@ impl core::error::Error for InstantiateError {}
 
 type PredicateFn = dyn FnMut(&dyn Any, &ScriptCtx<'_>) -> Result<bool, BehaviorFault> + Send;
 
-/// Type-erased predicate checked each frame for [`BehaviorStep::until`] and
-/// [`BehaviorStep::during`].
+/// Type-erased predicate checked each frame for [`Wait::until`] and
+/// [`Wait::during`].
 #[derive(Clone)]
 pub struct BehaviorPredicate {
     check: Arc<Mutex<Box<PredicateFn>>>,
@@ -121,50 +128,56 @@ impl BehaviorStep {
     pub fn instantiate(prototype: Entity) -> Self {
         Self(StepKind::Instantiate(prototype))
     }
+}
 
+/// The steps a behavior waits with, the twin of C# `Wait`.
+#[derive(Debug)]
+pub struct Wait;
+
+impl Wait {
     /// Resume once `seconds` of game time have passed, in the next frame at
     /// the earliest.
     ///
-    /// # Panics
-    ///
-    /// When `seconds` is negative or not finite.
-    pub fn seconds(seconds: f32) -> Self {
-        assert!(
-            seconds.is_finite() && seconds >= 0.0,
-            "behavior duration must be finite and non-negative"
-        );
-        Self(StepKind::Wait(WaitCondition::Seconds(f64::from(seconds))))
+    /// A negative or non-finite `seconds` is refused: the behavior ends with
+    /// [`BehaviorFault::InvalidWait`], as the C# call throws.
+    pub fn seconds(seconds: f32) -> BehaviorStep {
+        BehaviorStep(StepKind::Wait(WaitCondition::Seconds(f64::from(seconds))))
     }
+
     /// Resume in the next frame.
-    pub fn next_frame() -> Self {
-        Self(StepKind::Wait(WaitCondition::Phase(BehaviorPhase::Update)))
+    pub fn next_frame() -> BehaviorStep {
+        BehaviorStep(StepKind::Wait(WaitCondition::Phase(BehaviorPhase::Update)))
     }
+
     /// Resume in the next fixed update.
-    pub fn next_fixed_update() -> Self {
-        Self(StepKind::Wait(WaitCondition::Phase(BehaviorPhase::FixedUpdate)))
+    pub fn next_fixed_update() -> BehaviorStep {
+        BehaviorStep(StepKind::Wait(WaitCondition::Phase(BehaviorPhase::FixedUpdate)))
     }
+
     /// Resume at the end of the frame, after every `LateUpdate`.
-    pub fn end_of_frame() -> Self {
-        Self(StepKind::Wait(WaitCondition::Phase(BehaviorPhase::EndOfFrame)))
+    pub fn end_of_frame() -> BehaviorStep {
+        BehaviorStep(StepKind::Wait(WaitCondition::Phase(BehaviorPhase::EndOfFrame)))
     }
+
     /// Wait until `predicate` returns `true` for this behavior's state and
     /// script context. Resumes immediately when already `true`.
-    pub fn until<T: 'static>(mut predicate: impl FnMut(&T, &ScriptCtx<'_>) -> bool + Send + 'static) -> Self {
-        Self(StepKind::Wait(WaitCondition::Predicate(BehaviorPredicate::new(
+    pub fn until<T: 'static>(mut predicate: impl FnMut(&T, &ScriptCtx<'_>) -> bool + Send + 'static) -> BehaviorStep {
+        BehaviorStep(StepKind::Wait(WaitCondition::Predicate(BehaviorPredicate::new(
             move |state, ctx| {
                 let state = state.downcast_ref::<T>().ok_or(BehaviorFault::InvalidWait)?;
                 super::containment::guard(|| predicate(state, ctx)).map_err(|()| BehaviorFault::Panicked)
             },
         ))))
     }
+
     /// Wait while `predicate` returns `true` for this behavior's state and
     /// script context. Resumes immediately when already `false`.
-    pub fn during<T: 'static>(mut predicate: impl FnMut(&T, &ScriptCtx<'_>) -> bool + Send + 'static) -> Self {
+    pub fn during<T: 'static>(mut predicate: impl FnMut(&T, &ScriptCtx<'_>) -> bool + Send + 'static) -> BehaviorStep {
         Self::until(move |state: &T, ctx: &ScriptCtx<'_>| !predicate(state, ctx))
     }
 
-    pub(crate) fn until_condition(mut predicate: impl FnMut() -> bool + Send + 'static) -> Self {
-        Self(StepKind::Wait(WaitCondition::Predicate(BehaviorPredicate::new(
+    pub(crate) fn until_condition(mut predicate: impl FnMut() -> bool + Send + 'static) -> BehaviorStep {
+        BehaviorStep(StepKind::Wait(WaitCondition::Predicate(BehaviorPredicate::new(
             move |_, _| super::containment::guard(&mut predicate).map_err(|()| BehaviorFault::Panicked),
         ))))
     }

@@ -34,7 +34,7 @@ impl LineScene {
     pub fn new(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, lines: usize, trails: usize) -> Self {
         let mut app = App::new();
         // Time moves only by the frame steps, never by the wall clock.
-        app.add_resource(Time::new());
+        app.add_resource(acacia_app::engine::TimeState::new().into_time());
         app.add_resource(gpu.clone());
         app.add_resource(ShaderVariantCache::new(shaders));
         app.add_plugin(LinePlugin);

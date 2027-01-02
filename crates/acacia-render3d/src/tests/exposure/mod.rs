@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 mod zone;
 
@@ -181,7 +182,7 @@ fn physical_exposure_cuts_the_shutter_to_the_world_frame() {
     let at_50 = (2.8f32 * 2.8 * 50.0).log2();
     assert!(close(camera_3d_exposure(&world, entity, &physical).ev100, at_50));
 
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0 / 60.0);
     world.insert_resource(time);
     let at_60 = (2.8f32 * 2.8 * 60.0).log2();
@@ -220,7 +221,7 @@ fn automatic_cameras_adapt_to_what_their_views_metered() {
     }
 
     // With one it follows the view at the speed of the direction.
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0 / 60.0);
     world.insert_resource(time);
     adapt_automatic_exposure(&mut world, |_, _| Some(-1.0));

@@ -16,7 +16,7 @@ public sealed partial class ZoneOverrideRuntimeTests
         Assert.Equal("acacia.tests.ParityOverride", schema.TypeName);
         Assert.Equal(ZoneResolveMode.Normalized, ParityZoneOverride.ResolveMode);
         Assert.Equal(5, schema.Fields.Count);
-        Assert.Equal(SettingValueKind.F32, schema.Fields[0].ValueKind);
+        Assert.Equal(SettingValueKind.Float, schema.Fields[0].ValueKind);
         Assert.Equal(SettingValueKind.Color, schema.Fields[1].ValueKind);
         Assert.Equal(SettingValueKind.Enum, schema.Fields[2].ValueKind);
         Assert.Equal(2, schema.Fields[2].EnumValues.Count);
@@ -85,13 +85,13 @@ public sealed partial class ZoneOverrideRuntimeTests
 
             using var dynamicBinding = ZoneDeclarations.Bind("acacia.tests.ParityOverride");
             var dynamicBlock = Assert.IsType<SettingBlock>(profile.Get(dynamicBinding));
-            Assert.Equal(new SettingValue.F32(4.5f), dynamicBlock.Get("distance").Value);
+            Assert.Equal(new SettingValue.Float(4.5f), dynamicBlock.Get("distance").Value);
             var block = new SettingBlock(dynamicBinding.Schema);
             var before = block.Clone();
-            var badEnum = Assert.Throws<SettingError>(() =>
+            var badEnum = Assert.Throws<SettingException>(() =>
                 block.Set("mode", SettingOverride<SettingValue>.Set(new SettingValue.Enum(99)))
             );
-            Assert.Equal(SettingErrorCode.InvalidValue, badEnum.Code);
+            Assert.Equal(SettingErrorCode.InvalidValue, badEnum.Error);
             Assert.Equal(before.Get("mode"), block.Get("mode"));
 
             Assert.Equal(AssetId.Empty, ZoneProfileAsset.Load(AssetId.Empty).Id);
@@ -132,18 +132,11 @@ public sealed partial class ZoneOverrideRuntimeTests
                             "acacia.tests.DeclaredOnly",
                             new[]
                             {
-                                new SettingField(
-                                    "intensity",
-                                    SettingValueKind.F32,
-                                    new SettingValue.F32(1.0f),
-                                    SettingBlend.Lerp,
-                                    "Intensity",
-                                    "",
-                                    null,
-                                    Array.Empty<SettingEnumValue>(),
-                                    null,
-                                    null
-                                ),
+                                new SettingField("intensity", new SettingValue.Float(1.0f))
+                                {
+                                    Blend = SettingBlend.Lerp,
+                                    Label = "Intensity",
+                                },
                             }
                         ),
                         ZoneResolveMode.Ordered
@@ -171,16 +164,16 @@ public sealed partial class ZoneOverrideRuntimeTests
         Assert.Equal("audio.bus", schema.Fields[0].NameScope);
         Assert.Equal(SettingBlend.Step, schema.Fields[0].Blend);
         Assert.Equal("level", schema.Fields[1].Name);
-        Assert.Equal(SettingValueKind.F32, schema.Fields[1].ValueKind);
+        Assert.Equal(SettingValueKind.Float, schema.Fields[1].ValueKind);
         Assert.Equal(SettingBlend.Lerp, schema.Fields[1].Blend);
         Assert.Equal(0.0, schema.Fields[1].Range!.Value.Min);
         Assert.Null(schema.Fields[1].Range!.Value.Max);
         Assert.Equal("listener_mask", schema.Fields[2].Name);
-        Assert.Equal(SettingValueKind.U32, schema.Fields[2].ValueKind);
+        Assert.Equal(SettingValueKind.UInt, schema.Fields[2].ValueKind);
         Assert.Equal(0.0, schema.Fields[2].Range!.Value.Min);
         Assert.Equal(255.0, schema.Fields[2].Range!.Value.Max);
         Assert.Equal("fade_seconds", schema.Fields[3].Name);
-        Assert.Equal(SettingValueKind.F32, schema.Fields[3].ValueKind);
+        Assert.Equal(SettingValueKind.Float, schema.Fields[3].ValueKind);
         Assert.Equal(0.0, schema.Fields[3].Range!.Value.Min);
         Assert.Equal(60.0, schema.Fields[3].Range!.Value.Max);
 

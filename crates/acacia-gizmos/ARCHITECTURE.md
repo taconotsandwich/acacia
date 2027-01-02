@@ -64,7 +64,7 @@ Package: `acacia-rendering`. Zone: runtime.
 3. Render: `acacia-render` draws the frame's segments, triangles, markers
    and labels per camera, by layer mask and depth mode.
 4. `PostRender`: `advance_gizmos_system` (`ADVANCE_GIZMOS_SET`) clears
-   immediate batches, counts timed buckets down by `Time::delta_secs`
+   immediate batches, counts timed buckets down by `Time::delta_time`
    and drops expired ones, and clears the frame.
 
 ## Invariants and decisions

@@ -46,7 +46,7 @@ fn tracked(world: &World) -> usize {
 
 thread_local! {
     static BLOCKING_PROTOTYPE: Cell<Option<Entity>> = const { Cell::new(None) };
-    static INSTANTIATE_FAILURE: Cell<Option<StatusCode>> = const { Cell::new(None) };
+    static INSTANTIATE_FAILURE: Cell<Option<crate::behavior::InstantiateError>> = const { Cell::new(None) };
 }
 
 // ---- Fixture: OnDisable -> OnDestroy -> Drop, on a live instance ------------
@@ -265,7 +265,10 @@ fn node_destroy_reports_teardown_instantiate_preflight_failure() {
     .expect("no world is bound");
 
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(INSTANTIATE_FAILURE.with(Cell::get), Some(StatusCode::InvalidArgument));
+    assert_eq!(
+        INSTANTIATE_FAILURE.with(Cell::get),
+        Some(crate::behavior::InstantiateError::PrototypeNotCloneable)
+    );
     let error = acacia_scripting_core::error_buffer::peek_last_error();
     assert!(error.contains("UnclonablePrototypeComponent"));
     assert!(error.contains("refuses to be copied"), "{error}");

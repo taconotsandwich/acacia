@@ -35,9 +35,9 @@ impl NodeInstanceSource {
     }
 }
 
-/// Wrapper type for loading node files through the asset system.
+/// A node hierarchy in the asset catalog, which a script spawns into its world.
 #[derive(Clone, Debug)]
-pub struct NodeAsset(pub NodeFile);
+pub struct NodeAsset(pub(crate) NodeFile);
 impl acacia_core::Resource for NodeAsset {}
 impl acacia_core::Asset for NodeAsset {
     const TYPE_NAME: &'static str = "acacia.node.nodeasset";

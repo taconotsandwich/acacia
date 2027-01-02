@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::{Arc, LazyLock, Mutex};
 
 use acacia_core::{ClockId, Color, Entity};

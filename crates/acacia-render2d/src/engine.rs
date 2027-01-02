@@ -609,3 +609,9 @@ pub fn apply_set_clock(target: &mut ParallaxLayer, clock: ClockId) {
 pub const fn parallax_layer_clock_id(layer: &ParallaxLayer) -> ClockId {
     layer.clock
 }
+
+/// The loaded atlas `sprite` is cut from, for the engine code that reads its
+/// pixels.
+pub fn sprite_atlas_handle(sprite: &crate::Sprite) -> &Handle<crate::TextureAtlas> {
+    &sprite.atlas
+}

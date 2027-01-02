@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -85,8 +86,8 @@ fn loaded_tileset(defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
 
 fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: IVec2, tiles: Vec<TileCell2D>) -> Entity {
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(RectInt::new(Vector2Int::ZERO, size.to_script()), tiles).expect("one cell per bounds cell"),
         );

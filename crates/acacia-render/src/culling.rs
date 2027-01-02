@@ -1,5 +1,6 @@
 //! Script-facing scene culling parameters and visible entity results.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Matrix4x4};
 use std::collections::HashSet;
 

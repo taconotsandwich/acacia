@@ -264,7 +264,7 @@ fn smooth_programmatic_scroll_animates_across_motion_frames_and_settles() {
         "<div id='tall' style='width: 100px; height: 400px;'></div>",
     );
     crate::systems::tests::wheel::install_test_scroll_motion_host(&mut world);
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     let demand = acacia_app::FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,
         acacia_app::FrameRenderMode::OnDemand,

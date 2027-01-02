@@ -37,6 +37,7 @@ use acacia_loader::{
 };
 use acacia_runtime::NativeScriptHost;
 use acacia_script_fields::PendingScriptFields;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_window::{
     PRIMARY_WINDOW_ID, TextInputClaims, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames, WindowMenus,
     WindowState, WindowTextEvent, Windows,
@@ -118,7 +119,7 @@ impl Fixture {
         app.world.add_component(
             canvas,
             UICanvas::default()
-                .with_document_id(handle)
+                .with_document_id_handle(handle)
                 .with_mode(RenderMode::ScreenSpaceOverlay)
                 .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
                 .with_target_window(PRIMARY_WINDOW_ID)
@@ -165,7 +166,7 @@ impl Fixture {
         let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/launcher.html");
         let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
         let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
-        let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
+        let bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&compiled)).unwrap();
         NodeAssetLoader
             .load(&bytes, &mut LoadContext::new(acacia_core::AssetId::new()))
             .unwrap()
@@ -183,7 +184,7 @@ impl Fixture {
             .world
             .get_component::<UICanvas>(self.canvas)
             .unwrap()
-            .document_id()
+            .document_id_handle()
             .clone();
         assert!(acacia_loader::engine::handle_reload_with(&handle, Self::document()));
         self.app

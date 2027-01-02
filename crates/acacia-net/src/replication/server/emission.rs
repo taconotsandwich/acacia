@@ -118,7 +118,9 @@ pub(super) fn emit_peer(
     let time = world
         .get_resource::<acacia_app::Time>()
         .map(|time| super::super::wire::SnapshotTime::from_time(&time))
-        .unwrap_or_else(|| super::super::wire::SnapshotTime::from_time(&acacia_app::Time::default()))?;
+        .unwrap_or_else(|| {
+            super::super::wire::SnapshotTime::from_time(&acacia_app::engine::TimeState::new().into_time())
+        })?;
     let mut pending = PendingChunk::new(time);
     let owner_updates = baseline
         .missing_owners(current)

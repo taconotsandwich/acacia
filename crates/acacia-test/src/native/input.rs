@@ -177,8 +177,9 @@ impl TestInput {
         self.commands.push(command);
     }
 
-    pub fn set_window(&mut self, window: u64) {
-        self.window = window;
+    /// Send the keys, text and pointer that follow to `window`.
+    pub fn set_window(&mut self, window: acacia_core::WindowId) {
+        self.window = window.value();
     }
 
     pub fn press(&mut self, key: impl Into<String>) {

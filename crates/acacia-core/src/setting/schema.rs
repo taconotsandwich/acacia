@@ -65,6 +65,7 @@ fn is_canonical_name(name: &str) -> bool {
 /// `name`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SettingField {
     pub name: String,
     pub value_kind: SettingValueKind,
@@ -81,41 +82,83 @@ pub struct SettingField {
 }
 
 impl SettingField {
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "matches the approved schema constructor in both languages"
-    )]
-    pub fn new(
-        name: String,
-        value_kind: SettingValueKind,
-        default_value: SettingValue,
-        blend: SettingBlend,
-        label: String,
-        units: String,
-        range: Option<SettingRange>,
-        enum_values: Vec<SettingEnumValue>,
-        asset_type: Option<String>,
-        name_scope: Option<String>,
-        former_names: Vec<String>,
-    ) -> Result<Self, SettingError> {
-        let field = Self {
-            name,
-            value_kind,
+    /// The setting called `name`, which holds `default_value` and values of
+    /// its kind. [`SettingSchema::new`] checks it with the rest of its schema.
+    pub fn new(name: impl Into<String>, default_value: impl Into<SettingValue>) -> Self {
+        let default_value = default_value.into();
+        Self {
+            name: name.into(),
+            value_kind: default_value.kind(),
             default_value,
-            blend,
-            label,
-            units,
-            range,
-            enum_values,
-            asset_type,
-            name_scope,
-            former_names,
-        };
-        field.validate()?;
-        Ok(field)
+            blend: SettingBlend::Step,
+            label: String::new(),
+            units: String::new(),
+            range: None,
+            enum_values: Vec::new(),
+            asset_type: None,
+            name_scope: None,
+            former_names: Vec::new(),
+        }
     }
 
-    fn validate(&self) -> Result<(), SettingError> {
+    /// How an override moves the setting; [`SettingBlend::Step`] when not given.
+    #[must_use]
+    pub fn with_blend(mut self, blend: SettingBlend) -> Self {
+        self.blend = blend;
+        self
+    }
+
+    /// The name an editor shows.
+    #[must_use]
+    pub fn with_label(mut self, label: impl Into<String>) -> Self {
+        self.label = label.into();
+        self
+    }
+
+    /// The unit an editor shows beside the value.
+    #[must_use]
+    pub fn with_units(mut self, units: impl Into<String>) -> Self {
+        self.units = units.into();
+        self
+    }
+
+    /// The values a numeric setting takes.
+    #[must_use]
+    pub fn with_range(mut self, range: SettingRange) -> Self {
+        self.range = Some(range);
+        self
+    }
+
+    /// The domain of an `Enum` setting.
+    #[must_use]
+    pub fn with_enum_values(mut self, enum_values: Vec<SettingEnumValue>) -> Self {
+        self.enum_values = enum_values;
+        self
+    }
+
+    /// The asset type an `AssetReference` setting names.
+    #[must_use]
+    pub fn with_asset_type(mut self, asset_type: impl Into<String>) -> Self {
+        self.asset_type = Some(asset_type.into());
+        self
+    }
+
+    /// The scope a `NameReference` setting names a member of.
+    #[must_use]
+    pub fn with_name_scope(mut self, name_scope: impl Into<String>) -> Self {
+        self.name_scope = Some(name_scope.into());
+        self
+    }
+
+    /// The names the setting had before.
+    #[must_use]
+    pub fn with_former_names(mut self, former_names: Vec<String>) -> Self {
+        self.former_names = former_names;
+        self
+    }
+
+    /// Checks the setting against the rules of its kind.
+    pub fn validate(&self) -> Result<(), SettingError> {
         let invalid = |message| SettingError::new(SettingErrorCode::InvalidSchema, message);
         if !is_canonical_name(&self.name) {
             return Err(invalid("field name must be nonempty canonical snake case"));
@@ -132,10 +175,10 @@ impl SettingField {
         if self.blend == SettingBlend::Lerp
             && !matches!(
                 self.value_kind,
-                SettingValueKind::F32
-                    | SettingValueKind::Vec2
-                    | SettingValueKind::Vec3
-                    | SettingValueKind::Vec4
+                SettingValueKind::Float
+                    | SettingValueKind::Vector2
+                    | SettingValueKind::Vector3
+                    | SettingValueKind::Vector4
                     | SettingValueKind::Color
             )
         {

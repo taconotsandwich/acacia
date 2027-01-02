@@ -171,6 +171,13 @@ impl NodePath {
     }
 }
 
+impl Default for NodePath {
+    /// [`NodePath::THIS`], as an unset C# `NodePath` is.
+    fn default() -> Self {
+        Self::THIS
+    }
+}
+
 impl AsRef<str> for NodePath {
     fn as_ref(&self) -> &str {
         self.value()

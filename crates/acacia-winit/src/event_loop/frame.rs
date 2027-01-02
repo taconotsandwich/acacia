@@ -93,7 +93,7 @@ impl AcaciaApp {
         let frame_delta = if execution.updates() {
             self.app.world.get_resource_mut::<Time>().map(|mut time| {
                 acacia_app::engine::TimeState::of_mut(&mut time).update_before_schedule();
-                time.delta_secs()
+                time.delta_time()
             })
         } else {
             None

@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 #[test]
 fn logical_size_and_box_shorthands_expand_for_horizontal_tb() {
     assert_eq!(

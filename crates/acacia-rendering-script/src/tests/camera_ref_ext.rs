@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::Resource;
 use acacia_render::{CameraRef, CameraViewportProviders};
 use acacia_script_host::test_harness::ScriptHarness;

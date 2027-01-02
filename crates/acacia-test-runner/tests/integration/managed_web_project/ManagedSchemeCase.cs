@@ -3,7 +3,6 @@ using Acacia.Testing;
 using System.Runtime.InteropServices;
 using System.Text;
 using Acacia.Engine.Input;
-using EngineClock = Acacia.Engine.Acacia;
 
 public sealed class ManagedSchemeCase
 {
@@ -19,16 +18,16 @@ public sealed class ManagedSchemeCase
             delivered.Add(((long)Time.FrameCount, change.Current.Name));
         Input.PrimaryUser.SchemeChanged += record;
         // Startup detection already selected the default scheme, one change on its own.
-        await EngineClock.NextFrame();
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
+        await Wait.NextFrame();
         Expect.Equal("KeyboardMouse", Input.PrimaryUser.Scheme.Name);
         delivered.Clear();
 
         Select("Gamepad");
         Select("Touch");
         Select("KeyboardMouse");
-        await EngineClock.NextFrame();
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
+        await Wait.NextFrame();
 
         Input.PrimaryUser.SchemeChanged -= record;
         Expect.Equal("Gamepad,Touch,KeyboardMouse", string.Join(",", delivered.Select(item => item.Scheme)));

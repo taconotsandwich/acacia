@@ -1,6 +1,7 @@
 //! Semantic action event table and payload rules.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_events::entity_to_u64;
 
 use crate::action::{

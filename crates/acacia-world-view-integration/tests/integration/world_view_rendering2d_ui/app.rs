@@ -2,6 +2,7 @@ use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Vector2};
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport_world::app::build_editor_viewport_app;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 #[test]
 fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
@@ -15,7 +16,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
     app.world.add_component(
         entity,
         acacia_ui_mount::UICanvas::default()
-            .with_document_id(Handle::new(document_id))
+            .with_document_id_handle(Handle::new(document_id))
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceCamera)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
@@ -56,7 +57,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
     app.world
         .get_component_mut::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()
-        .set_document_id(document);
+        .set_document_id_handle(document);
 
     app.update();
 

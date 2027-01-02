@@ -10,6 +10,7 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_ffi::test_support::Slot;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, Tileset2D};
 use acacia_tilemap_core::engine::AutoTileFfiError;
 use acacia_tilemap_core::{AutoTile, AutoTileMode, AutoTileSet, AutoTileTerrain, AutoTileTransforms};
@@ -147,8 +148,8 @@ fn auto_tile_immediate_paint_batch_erase_matches_rust_api_and_preserves_tint() {
         let e = acacia_core::Entity::from(entity);
 
         let mut rust_map = Tilemap2D::default()
-            .with_tileset(tileset_handle)
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(tileset_handle)
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(
                     RectInt::new(Vector2Int::ZERO, Vector2Int::new(4, 2)),

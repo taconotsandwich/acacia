@@ -1,12 +1,13 @@
-use core::f32::consts::PI;
-
+use crate::engine::Terrain2DProfileHandle;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::AssetRef;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Color, Rect, Vector2};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use acacia_spline::engine::spline_segment_at;
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
+use core::f32::consts::PI;
 
 use super::point_style::ShapeSpline;
 use super::{
@@ -77,16 +78,18 @@ impl Default for Terrain2D {
 }
 
 impl Terrain2D {
-    pub fn profile(&self) -> &Handle<ShapeProfile> {
-        &self.profile
+    pub fn profile(&self) -> AssetRef<ShapeProfile> {
+        AssetRef::new(self.profile.id())
     }
 
-    pub fn set_profile(&mut self, profile: Handle<ShapeProfile>) {
-        self.profile = profile;
+    pub fn set_profile(&mut self, profile: AssetRef<ShapeProfile>) {
+        if self.profile.id() != profile.id() {
+            self.set_profile_handle(Handle::new(profile.id()));
+        }
     }
 
-    pub fn with_profile(mut self, profile: Handle<ShapeProfile>) -> Self {
-        self.profile = profile;
+    pub fn with_profile(mut self, profile: AssetRef<ShapeProfile>) -> Self {
+        self.set_profile(profile);
         self
     }
 

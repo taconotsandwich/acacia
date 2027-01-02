@@ -5,6 +5,7 @@
 //! compiler's source tree. The editor keeps no DOM of its own.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ui_compiler::UISourceDocument;
 use acacia_ui_style::{Declaration, DomAccess, PseudoState, parse_inline_style};
 

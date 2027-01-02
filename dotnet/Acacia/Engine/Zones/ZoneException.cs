@@ -29,9 +29,9 @@ public sealed class ZoneException : InvalidOperationException
         Field = field;
     }
 
-    internal static ZoneException From(SettingError error) =>
+    internal static ZoneException From(SettingException error) =>
         new(
-            error.Code switch
+            error.Error switch
             {
                 SettingErrorCode.InvalidSchema => ZoneErrorCode.InvalidSchema,
                 SettingErrorCode.InvalidValue => ZoneErrorCode.InvalidValue,
@@ -48,7 +48,7 @@ public sealed class ZoneException : InvalidOperationException
         {
             return action();
         }
-        catch (SettingError error)
+        catch (SettingException error)
         {
             throw From(error);
         }

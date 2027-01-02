@@ -176,7 +176,7 @@ pub(super) fn tick_app(app: &mut App, delta_secs: f32, execution: FrameExecution
 fn setup_test_app() -> App {
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep::with_fixed_delta(0.05));
     app.world.register_component::<Transform2D>("Transform2D");
     app.world.register_component::<Parent>("Parent");

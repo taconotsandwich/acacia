@@ -146,7 +146,8 @@ impl Fixture {
         if injected_noise {
             super::clouds::noise(&mut app, gpu, [255; 2]);
         }
-        app.world.insert_resource(Time::new());
+        app.world
+            .insert_resource(acacia_app::engine::TimeState::new().into_time());
         Self {
             scene: super::cloud_depth::Fixture::with_app(gpu, app, camera, cloud),
             history: ViewHistoryStore::default(),

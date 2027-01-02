@@ -148,7 +148,7 @@ public partial class TreeSerializerTests
     {
         var holder = new TreeHolder { child = new TreeHolder { ratio = new TreeRange<float> { max = float.NaN } } };
 
-        var error = Assert.Throws<TreeValueException>(() => TreeSerializer.Write(holder));
+        var error = Assert.Throws<TreeException>(() => TreeSerializer.Write(holder));
 
         Assert.Equal("child.ratio.max", error.Path);
         Assert.Contains("is not a finite number", error.Detail, StringComparison.Ordinal);
@@ -161,7 +161,7 @@ public partial class TreeSerializerTests
             Quaternion rotation in new[] { new Quaternion(float.NaN, 0f, 0f, 1f), new Quaternion(0f, 0f, 0f, 1e-4f) }
         )
         {
-            var error = Assert.Throws<TreeValueException>(() =>
+            var error = Assert.Throws<TreeException>(() =>
                 TreeSerializer.Write(new TreeLeafSet { rotation = rotation })
             );
 
@@ -177,7 +177,7 @@ public partial class TreeSerializerTests
     [Fact]
     public void Write_RejectsAnEnumValueThatIsNotDeclared()
     {
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             TreeSerializer.Write(new TreeLeafSet { damage = (TreeDamage)2 })
         );
 
@@ -190,7 +190,7 @@ public partial class TreeSerializerTests
         var holder = new TreeHolder();
         holder.child = holder;
 
-        var error = Assert.Throws<TreeValueException>(() => TreeSerializer.Write(holder));
+        var error = Assert.Throws<TreeException>(() => TreeSerializer.Write(holder));
 
         Assert.Contains("deeper than 64 levels", error.Detail, StringComparison.Ordinal);
         Assert.StartsWith("child.child.child", error.Path, StringComparison.Ordinal);
@@ -204,7 +204,7 @@ public partial class TreeSerializerTests
             ["secret"] = new Dictionary<string, object> { ["hidden"] = 4L, ["bogus"] = 1L },
         };
 
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeHolder>(table, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => Read<TreeHolder>(table, TreeLoadMode.Strict));
 
         Assert.Equal("secret.bogus", error.Path);
         Assert.Equal("secret.bogus: unknown key.", error.Message);
@@ -227,7 +227,7 @@ public partial class TreeSerializerTests
     [Fact]
     public void Strict_AnUnknownEnumInsideAListNamesItsPath()
     {
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             Read<TreeCollections>(ActionsWithBadEnum(), TreeLoadMode.Strict)
         );
 
@@ -248,7 +248,7 @@ public partial class TreeSerializerTests
     [Fact]
     public void Strict_AWrongValueTypeNamesItsPath()
     {
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             Read<TreeLeafSet>(new Dictionary<string, object> { ["count"] = "seven" }, TreeLoadMode.Strict)
         );
 
@@ -281,7 +281,7 @@ public partial class TreeSerializerTests
             ["v2"] = new List<object> { 1.0, 1e39 },
         };
 
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeLeafSet>(table, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => Read<TreeLeafSet>(table, TreeLoadMode.Strict));
         TreeLeafSet leaves = Read<TreeLeafSet>(table, TreeLoadMode.Lenient);
 
         Assert.Equal("v2", error.Path);

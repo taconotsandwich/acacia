@@ -17,6 +17,7 @@ use acacia_rhi::TextureUsages;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_test_support::{loaded, shader_backend};
 use acacia_ui::{CanvasFrameMode, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIPlugin};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::systems::window_hit::{UICanvasTarget, hit_test_window};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -146,7 +147,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
     app.world.add_component(
         underlay_canvas,
         UICanvas::default()
-            .with_document_id(underlay_doc)
+            .with_document_id_handle(underlay_doc)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_frame_mode(CanvasFrameMode::Window)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
@@ -169,7 +170,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
     app.world.add_component(
         hud_canvas,
         UICanvas::default()
-            .with_document_id(hud_doc)
+            .with_document_id_handle(hud_doc)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_frame_mode(CanvasFrameMode::CameraFrame)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)

@@ -4,6 +4,7 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
 use acacia_core::{AssetId, Vector2};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
@@ -31,7 +32,8 @@ pub(super) fn compiled_ui_document(markup: &str) -> Vec<u8> {
         acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     let asset = acacia_ui_compiler::compile_ui_document(HUD_PATH, markup, &manifest)
         .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"));
-    acacia_node::binary::write::write_binary(&asset.0).expect("UI NodeAsset encodes")
+    acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&asset))
+        .expect("UI NodeAsset encodes")
 }
 
 /// Put `markup` on disk and publish it as the import of document `id` that
@@ -187,7 +189,7 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
     app.world.add_component(
         entity,
         acacia_ui_mount::UICanvas::default()
-            .with_document_id(acacia_loader::Handle::<acacia_node::NodeAsset>::new(document))
+            .with_document_id_handle(acacia_loader::Handle::<acacia_node::NodeAsset>::new(document))
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)

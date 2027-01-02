@@ -1,6 +1,7 @@
 use super::*;
 use crate::error::VideoPlaybackError;
 use crate::instance::VideoSurfaceId;
+use acacia_core::engine::EntityBits;
 
 fn event(dom_index: u32, kind: VideoEventKind) -> VideoEvent {
     surface_event(VideoSurfaceId::positional(Entity::new(1, 0), dom_index), kind)

@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::cell::RefCell;
 use std::mem::{align_of, offset_of, size_of};
 use std::rc::Rc;

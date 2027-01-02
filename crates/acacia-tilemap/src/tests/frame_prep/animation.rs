@@ -1,3 +1,5 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
@@ -34,8 +36,8 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
         ..Default::default()
     });
     let tilemap = Tilemap2D::default()
-        .with_tileset(Handle::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
@@ -91,8 +93,8 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
         ..Default::default()
     });
     let tilemap = Tilemap2D::default()
-        .with_tileset(Handle::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
@@ -158,8 +160,8 @@ fn a_tile_that_does_not_draw_stays_without_area_while_its_animation_plays() {
         ..Default::default()
     });
     let tilemap = Tilemap2D::default()
-        .with_tileset(Handle::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),

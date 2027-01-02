@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{RectInt, Vector2Int};
 use acacia_ecs::World;
@@ -14,8 +15,8 @@ fn descriptor_round_trips() {
     let tile_data_id = AssetId::new();
     let e = world.spawn();
     let m = Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(tileset_id))
-        .with_tile_data(Handle::<TileData2D>::new(tile_data_id))
+        .with_tileset_handle(Handle::<Tileset2D>::new(tileset_id))
+        .with_tile_data_handle(Handle::<TileData2D>::new(tile_data_id))
         .with_cell_bounds(RectInt::new(Vector2Int::new(-4, 2), Vector2Int::new(64, 32)))
         .unwrap()
         .with_sort_layer(SortLayer::new(2))
@@ -64,8 +65,8 @@ fn projection_and_stagger_round_trip_under_their_canonical_names() {
 
         let e = world.spawn();
         let m = Tilemap2D::default()
-            .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-            .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+            .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+            .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
             .with_cell_bounds(RectInt::new(Vector2Int::ZERO, Vector2Int::new(8, 8)))
             .unwrap()
             .with_projection(projection)
@@ -355,8 +356,8 @@ fn a_hexagonal_tilemap_keeps_its_tint_through_a_round_trip() {
     let color = Color::new(0.5, 0.25, 1.0, 0.75);
     let palette = [Color::WHITE, Color::new(1.0, 0.0, 0.0, 1.0)];
     let mut m = Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_projection(TilemapProjection::Hexagonal)
         .with_stagger_axis(TilemapStaggerAxis::X)
         .with_stagger_index(TilemapStaggerIndex::Even)
@@ -417,8 +418,8 @@ fn color_and_tint_palette_round_trip() {
         Color::new(0.0, 0.5, 0.0, 0.5),
     ];
     let mut m = Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()));
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()));
     m.set_color(color);
     m.set_tint_palette(&palette).unwrap();
     let e = world.spawn();
@@ -526,8 +527,8 @@ fn auto_tile_seed_defaults_to_zero_when_absent_and_round_trips() {
 
     let e1 = world.spawn();
     let seeded = Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::NIL))
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::NIL))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::NIL))
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::NIL))
         .with_auto_tile_seed(0xDEAD_BEEF_CAFE_BABE);
     world.add_component(e1, seeded);
     let encoded = (d.serialize_fn.as_ref().unwrap())(&world, e1).unwrap().unwrap();

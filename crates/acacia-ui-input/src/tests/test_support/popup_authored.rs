@@ -147,7 +147,7 @@ pub(crate) fn settle(world: &mut World) {
 
 pub(crate) fn page() -> (World, acacia_core::Entity) {
     let (mut world, canvas) = navigation_world(PAGE);
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     settle(&mut world);
     (world, canvas)
 }

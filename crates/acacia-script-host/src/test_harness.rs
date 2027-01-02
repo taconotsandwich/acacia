@@ -127,7 +127,7 @@ impl ScriptHarness {
         resources.register::<Time>();
         registry.set_resource_access(resources);
         world.insert_resource(HarnessScripts(Arc::new(registry)));
-        let mut time = Time::new();
+        let mut time = acacia_app::engine::TimeState::new().into_time();
         {
             let state = TimeState::of_mut(&mut time);
             state.set_delta_secs(DEFAULT_FIXED_DELTA_SECS);
@@ -272,8 +272,8 @@ impl ScriptHarness {
     pub fn update(&mut self) {
         let mut time = self.world.resource_mut::<Time>();
         let frame_count = time.frame_count() + 1;
-        let elapsed = time.total_secs() + f64::from(time.delta_secs());
-        let unscaled_elapsed = time.unscaled_total_secs() + f64::from(time.unscaled_delta_secs());
+        let elapsed = time.elapsed_time() + f64::from(time.delta_time());
+        let unscaled_elapsed = time.unscaled_elapsed_time() + f64::from(time.unscaled_delta_time());
         let state = TimeState::of_mut(&mut time);
         state.set_frame_count(frame_count);
         state.set_total_secs(elapsed);

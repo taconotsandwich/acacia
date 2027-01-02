@@ -20,6 +20,7 @@ use crate::test_assets::load;
 use acacia_animation_core::LoopMode;
 use acacia_animation_core::{AnimationParameters, ParameterLayout};
 use acacia_core::Vector3;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_ecs::Entity;

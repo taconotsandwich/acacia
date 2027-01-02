@@ -1,5 +1,6 @@
 use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::{

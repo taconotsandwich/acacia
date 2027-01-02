@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// The managed half of the native handshake. The ABI version occupies the low
@@ -12,14 +12,14 @@ namespace Acacia.Engine;
 public static class ManagedAbi
 {
     /// <summary>Version of the managed ABI this build speaks.</summary>
-    public const int Version = 0;
+    public static int Version => 0;
 
     /// <summary>
     /// Set by a build compiled with <c>-p:AcaciaEditor=true</c>, which carries
     /// the editor-only surface (<c>ReloadBridge</c> and the gameplay assembly
     /// hot-plug entry points) that editor play drives.
     /// </summary>
-    public const int EditorCapability = 1 << 16;
+    public static int EditorCapability => 1 << 16;
 
     /// <summary>
     /// The handshake value this build reports to the native host. It is a

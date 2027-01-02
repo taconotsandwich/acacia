@@ -3,6 +3,7 @@
 //! material the renderer drew before go, and a set left with no renderer
 //! goes. A frame that changes no set marks nothing.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Entity, MaterialPipelineKind};
 use acacia_ecs::{IntoSystem, Res, ResMut, Resource, System, World};
 

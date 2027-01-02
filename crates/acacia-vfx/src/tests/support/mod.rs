@@ -13,6 +13,7 @@ use crate::mesh_source::SurfaceSamples;
 use crate::simulate::core::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
 use crate::value::ParticleValue;
+use acacia_core::engine::EntityBits;
 
 /// A `Point` effect emitting `rate` particles per second, each living
 /// `lifetime` seconds without moving, capped at 1000 particles.

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_graph_editor::graph_surface::GraphSurfaceState;
 use acacia_graph_editor::snapshot::GraphSnapshot;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_window::WindowInputFrames;
 
 fn canvas(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
@@ -167,7 +168,7 @@ fn graph_pan_cancels_on_escape_hide_and_reload() {
                     .world
                     .get_component::<UICanvas>(entity)
                     .unwrap()
-                    .document_id()
+                    .document_id_handle()
                     .clone();
                 assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
                 app.world

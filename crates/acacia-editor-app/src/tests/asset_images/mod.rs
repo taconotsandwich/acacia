@@ -1,3 +1,4 @@
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,7 +61,7 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
     world.add_component(
         canvas,
         UICanvas::default()
-            .with_document_id(Handle::new(AssetId::new()))
+            .with_document_id_handle(Handle::new(AssetId::new()))
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)

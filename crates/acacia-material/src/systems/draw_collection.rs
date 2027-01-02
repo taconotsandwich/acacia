@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 /// Runs in PreRender. Selects the highest-priority enabled camera an
 /// [`ExclusiveCamera3D`] admits and uploads its view/projection matrices and

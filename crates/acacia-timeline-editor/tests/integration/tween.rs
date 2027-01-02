@@ -149,7 +149,8 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     let snapshot = thread.handle().read().snapshot;
     let nested = &snapshot.timeline_panel.as_ref().unwrap().tracks[1].id;
     let point = menus::point(&app, entity, "timeline-lanes", None);
-    app.world.insert_resource(acacia_app::Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &[]);

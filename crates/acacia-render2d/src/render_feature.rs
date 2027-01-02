@@ -7,6 +7,7 @@
 //! on-demand CPU reader for editor stats, picking tests, and GPU readback
 //! reference comparisons.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 mod contributor;
 pub(crate) mod cull_pass;

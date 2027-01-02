@@ -1,4 +1,6 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Entity, RectInt, Vector2Int};
 use acacia_loader::Handle;
@@ -46,8 +48,8 @@ pub(super) fn make_tilemap(size: UVec2, tiles: Vec<TileCell2D>, sort_layer: u8, 
 
 pub(super) fn make_tilemap_in(bounds: RectInt, tiles: Vec<TileCell2D>, sort_layer: u8, sort_order: i16) -> Tilemap2D {
     Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(bounds, tiles).unwrap())
         .with_sort_layer(SortLayer::new(sort_layer))
         .with_sort_order(SortOrder::new(sort_order))

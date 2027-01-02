@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_tilemap::{TileNavigation2D, TileNavigationShape2D};
 use acacia_tilemap2d_ffi::{acacia_tilemap2d_cell_has_navigation, acacia_tilemap2d_tile_has_navigation};
 

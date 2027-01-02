@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 fn id(window: u64, slot: u32, generation: u32) -> UIDynamicSourceId {
     UIDynamicSourceId::new(
         acacia_core::engine::window_id_from_raw(window),

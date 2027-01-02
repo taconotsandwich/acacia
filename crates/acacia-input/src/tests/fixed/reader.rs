@@ -17,7 +17,7 @@ fn frame(input: Input, keys: &[&str]) -> Input {
 }
 
 fn time_at(tick: u64) -> Time {
-    let mut time = Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     acacia_app::engine::TimeState::of_mut(&mut time).set_fixed_tick_count(tick);
     time
 }

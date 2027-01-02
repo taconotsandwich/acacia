@@ -152,7 +152,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #btn { width: 100px; height: 60px; }
 </style></head><body><button id="btn">Hit</button></body></html>"#;
     let (mut world, _entity) = input_canvas(doc, 200, 100);
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
 
     let mut run_click = |dt_ms: u64, pos: [f32; 2]| -> u32 {
         for buttons in [&["LeftButton"][..], &[]] {

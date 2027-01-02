@@ -1,4 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
 use acacia_ui_api::{UIAngle, UIImageSampler, UIRadialGradientShape};

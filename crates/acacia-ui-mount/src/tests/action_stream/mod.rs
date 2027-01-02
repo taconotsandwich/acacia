@@ -1,6 +1,7 @@
 use crate::action_events::UIActionQueueExt;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_events::{EngineEventQueue, entity_to_u64};
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEvent, UIEventId, UIEventKey,

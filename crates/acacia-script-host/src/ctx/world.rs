@@ -10,6 +10,7 @@
 //! that seam too, so no query touches `ComponentTypeId::of`. Roots are the
 //! nodes without a `Parent`, lowest entity index first.
 
+use acacia_core::engine::EntityBits;
 use alloc::vec::Vec;
 
 use acacia_core::ComponentTypeId;

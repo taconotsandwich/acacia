@@ -21,10 +21,10 @@ fn overrides_api_round_trips_enabled_and_settings_and_clears_cleanly() {
     assert!(!overrides.is_empty());
     assert_eq!(overrides.feature_enabled("acacia::bloom"), Some(false));
 
-    overrides.set_feature_setting("acacia::bloom", "intensity", SettingValue::F32(1.75));
+    overrides.set_feature_setting("acacia::bloom", "intensity", SettingValue::Float(1.75));
     assert_eq!(
         overrides.feature_setting("acacia::bloom", "intensity"),
-        Some(&SettingValue::F32(1.75))
+        Some(&SettingValue::Float(1.75))
     );
 
     assert!(overrides.clear_feature_enabled("acacia::bloom"));
@@ -37,7 +37,7 @@ fn overrides_api_round_trips_enabled_and_settings_and_clears_cleanly() {
     assert!(overrides.is_empty());
 
     overrides.set_feature_enabled("acacia::depth_of_field", true);
-    overrides.set_feature_setting("acacia::tonemap", "contrast", SettingValue::F32(1.2));
+    overrides.set_feature_setting("acacia::tonemap", "contrast", SettingValue::Float(1.2));
     overrides.clear_all();
     assert!(overrides.is_empty());
 }
@@ -55,12 +55,12 @@ fn node_component_and_serde_round_trip_all_setting_value_kinds() {
     overrides.set_feature_enabled("acacia::bloom", false);
     let cases = [
         ("bool_k", SettingValue::Bool(true)),
-        ("i32_k", SettingValue::I32(-42)),
-        ("u32_k", SettingValue::U32(99)),
-        ("f32_k", SettingValue::F32(0.75)),
-        ("vec2_k", SettingValue::Vec2(Vector2::new(1.5, -2.5))),
-        ("vec3_k", SettingValue::Vec3(Vector3::new(1.0, 2.0, 3.0))),
-        ("vec4_k", SettingValue::Vec4(Vector4::new(0.5, 1.5, 2.5, 3.5))),
+        ("i32_k", SettingValue::Int(-42)),
+        ("u32_k", SettingValue::UInt(99)),
+        ("f32_k", SettingValue::Float(0.75)),
+        ("vec2_k", SettingValue::Vector2(Vector2::new(1.5, -2.5))),
+        ("vec3_k", SettingValue::Vector3(Vector3::new(1.0, 2.0, 3.0))),
+        ("vec4_k", SettingValue::Vector4(Vector4::new(0.5, 1.5, 2.5, 3.5))),
         ("color_k", SettingValue::Color(Color::new(0.25, 0.5, 0.75, 1.0))),
         ("enum_k", SettingValue::Enum(2)),
         ("asset_k", SettingValue::AssetReference(asset_id)),
@@ -94,12 +94,12 @@ fn node_component_and_serde_round_trip_all_setting_value_kinds() {
 fn setting_value_binary_wire_round_trip_and_validation() {
     let valid_values = [
         SettingValue::Bool(false),
-        SettingValue::I32(-7),
-        SettingValue::U32(12),
-        SettingValue::F32(2.25),
-        SettingValue::Vec2(Vector2::new(-1.0, 4.0)),
-        SettingValue::Vec3(Vector3::new(1.0, 2.0, 3.0)),
-        SettingValue::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0)),
+        SettingValue::Int(-7),
+        SettingValue::UInt(12),
+        SettingValue::Float(2.25),
+        SettingValue::Vector2(Vector2::new(-1.0, 4.0)),
+        SettingValue::Vector3(Vector3::new(1.0, 2.0, 3.0)),
+        SettingValue::Vector4(Vector4::new(1.0, 2.0, 3.0, 4.0)),
         SettingValue::Color(Color::new(0.1, 0.2, 0.3, 0.4)),
         SettingValue::Enum(3),
         SettingValue::AssetReference(AssetId::NIL),
@@ -119,19 +119,19 @@ fn setting_value_binary_wire_round_trip_and_validation() {
 
     assert!(check_feature_id("  ").is_err());
     assert!(check_setting_key("").is_err());
-    assert!(check_setting_value(&SettingValue::F32(f32::NAN)).is_err());
-    assert!(check_setting_value(&SettingValue::Vec2(Vector2::new(f32::INFINITY, 0.0))).is_err());
+    assert!(check_setting_value(&SettingValue::Float(f32::NAN)).is_err());
+    assert!(check_setting_value(&SettingValue::Vector2(Vector2::new(f32::INFINITY, 0.0))).is_err());
     assert_eq!(setting_value_kind_from_u8(255), None);
 }
 
 #[test]
 fn bit_eq_converges_for_nan_values() {
     let mut a = CameraRenderOverrides::default();
-    a.set_feature_setting("acacia::bloom", "threshold", SettingValue::F32(f32::NAN));
+    a.set_feature_setting("acacia::bloom", "threshold", SettingValue::Float(f32::NAN));
     let mut b = CameraRenderOverrides::default();
-    b.set_feature_setting("acacia::bloom", "threshold", SettingValue::F32(f32::NAN));
+    b.set_feature_setting("acacia::bloom", "threshold", SettingValue::Float(f32::NAN));
     assert!(camera_render_overrides_bit_eq(&a, &b));
-    b.set_feature_setting("acacia::bloom", "threshold", SettingValue::F32(1.0));
+    b.set_feature_setting("acacia::bloom", "threshold", SettingValue::Float(1.0));
     assert!(!camera_render_overrides_bit_eq(&a, &b));
 }
 
@@ -191,7 +191,7 @@ fn resolve_output_pipeline_applies_overrides_and_caches_reconstructed_features()
     let camera = world.spawn();
     let mut overrides = CameraRenderOverrides::default();
     overrides.set_feature_enabled("test::configurable", true);
-    overrides.set_feature_setting("test::configurable", "gain", SettingValue::F32(2.5));
+    overrides.set_feature_setting("test::configurable", "gain", SettingValue::Float(2.5));
     world.add_component(camera, overrides);
 
     let output = RenderOutputDescriptor::new(Some(camera), None).with_kind(Some(CameraSourceKind::Camera3D));
@@ -241,7 +241,7 @@ fn counting_override_world() -> (World, std::sync::Arc<AtomicUsize>) {
 fn camera_with_gain(world: &mut World, gain: f32) -> acacia_core::Entity {
     let camera = world.spawn();
     let mut overrides = CameraRenderOverrides::default();
-    overrides.set_feature_setting("test::configurable", "gain", SettingValue::F32(gain));
+    overrides.set_feature_setting("test::configurable", "gain", SettingValue::Float(gain));
     world.add_component(camera, overrides);
     camera
 }
@@ -267,7 +267,7 @@ fn an_override_that_changes_each_frame_keeps_only_the_instance_in_use() {
         world
             .get_component_mut::<CameraRenderOverrides>(camera)
             .unwrap()
-            .set_feature_setting("test::configurable", "gain", SettingValue::F32(f32::from(frame)));
+            .set_feature_setting("test::configurable", "gain", SettingValue::Float(f32::from(frame)));
         render_camera(&mut world, camera);
         end_camera_override_frame(&mut world);
         assert_eq!(cached_features(&world), 1, "frame {frame}");

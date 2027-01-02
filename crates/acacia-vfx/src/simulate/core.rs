@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector4};
 
 use crate::budget::{VfxBudget, should_simulate_while_culled};
@@ -20,7 +21,7 @@ use super::execute::{OpContext, integrate, kill_expired_in, run_ops};
 
 /// Upper bound (seconds) on a single simulation step's delta time.
 ///
-/// `Time::delta_secs()` is not upper-bounded, so a hitch or a resumed window
+/// `Time::delta_time()` is not upper-bounded, so a hitch or a resumed window
 /// can hand the simulation one enormous `dt`; clamping keeps a recovered
 /// hitch to at most one second of catch-up.
 pub(crate) const MAX_DELTA_SECS: f32 = 1.0;

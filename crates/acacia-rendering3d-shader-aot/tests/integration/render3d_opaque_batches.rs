@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::collections::BTreeSet;
 use std::f32::consts::PI;
 use std::sync::Arc;

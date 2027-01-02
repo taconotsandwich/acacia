@@ -27,6 +27,31 @@ pub mod tilemap2d {
     #[cfg(feature = "tilemap2d")]
     use acacia_tilemap_core::{AutoTileError, AutoTileSet, AutoTileValidationError};
 
+    /// The loaded assets a tilemap holds, for the engine code that loads and reads
+    /// them. Scripts name assets by reference.
+    #[cfg(feature = "tilemap2d")]
+    pub trait Tilemap2DHandles: Sized {
+        fn tileset_handle(&self) -> &Handle<Tileset2D>;
+
+        fn set_tileset_handle(&mut self, tileset: Handle<Tileset2D>);
+
+        fn tile_data_handle(&self) -> &Handle<TileData2D>;
+
+        fn set_tile_data_handle(&mut self, tile_data: Handle<TileData2D>);
+
+        #[must_use]
+        fn with_tileset_handle(mut self, tileset: Handle<Tileset2D>) -> Self {
+            self.set_tileset_handle(tileset);
+            self
+        }
+
+        #[must_use]
+        fn with_tile_data_handle(mut self, tile_data: Handle<TileData2D>) -> Self {
+            self.set_tile_data_handle(tile_data);
+            self
+        }
+    }
+
     pub fn tile_data_2d_to_bytes(data: &TileData2D) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         data.encode_bytes()
     }

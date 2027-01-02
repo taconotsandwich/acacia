@@ -340,7 +340,8 @@ fn compiled_ui_document(markup: &str) -> Vec<u8> {
         .expect("the engine's own authoring surface merges");
     let asset = acacia_ui_compiler::compile_ui_document("assets/ui/view.html", markup, &manifest)
         .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"));
-    acacia_node::binary::write::write_binary(&asset.0).expect("UI NodeAsset encodes")
+    acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&asset))
+        .expect("UI NodeAsset encodes")
 }
 
 #[test]

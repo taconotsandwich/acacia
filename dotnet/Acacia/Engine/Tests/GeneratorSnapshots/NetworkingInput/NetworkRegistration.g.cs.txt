@@ -171,7 +171,7 @@ namespace Acacia.Engine.Generated
 
         internal static void RegisterRpcMethods()
         {
-            global::Acacia.Engine.ScriptRuntime.RegisterRpcMethods<global::Game.Pilot>(
+            global::Acacia.Engine.CompilerServices.ScriptRuntime.RegisterRpcMethods<global::Game.Pilot>(
                 new global::Acacia.Engine.Networking.ScriptRpcMethod[] {
                     new(0x2DE4BE2B316D9C11UL, 0x875769AE3F812D1BUL, true, true, true),
                     new(0x25F69CA6E4BEC4ACUL, 0x87C03FCB76FEB34CUL, true, true, false),
@@ -195,7 +195,7 @@ namespace Acacia.Engine.Generated
         internal static void Initialize()
         {
             NetworkRegistration.RegisterRpcMethods();
-            if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)
+            if (!global::Acacia.Engine.CompilerServices.ScriptRuntime.IsInEditorPluginContext)
                 NetworkRegistration.RegisterAll();
         }
     }

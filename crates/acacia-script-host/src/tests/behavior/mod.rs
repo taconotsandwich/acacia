@@ -62,16 +62,16 @@ impl State {
             }
             Mode::Timer(seconds) => {
                 if step == 0 {
-                    BehaviorStep::seconds(seconds)
+                    Wait::seconds(seconds)
                 } else {
                     self.value += 1;
                     BehaviorStep::COMPLETE
                 }
             }
             Mode::Phases => match step {
-                0 | 1 => BehaviorStep::next_fixed_update(),
-                2 | 3 => BehaviorStep::end_of_frame(),
-                4 => BehaviorStep::next_frame(),
+                0 | 1 => Wait::next_fixed_update(),
+                2 | 3 => Wait::end_of_frame(),
+                4 => Wait::next_frame(),
                 _ => BehaviorStep::COMPLETE,
             },
             Mode::Busy => BehaviorStep::CONTINUE,
@@ -138,9 +138,9 @@ impl State {
                 }
                 if step.is_multiple_of(2) {
                     self.value += step;
-                    BehaviorStep::seconds(0.0)
+                    Wait::seconds(0.0)
                 } else {
-                    BehaviorStep::next_frame()
+                    Wait::next_frame()
                 }
             }
             Mode::Parallel(probe) => {
@@ -154,7 +154,7 @@ impl State {
             }
             Mode::UntilReady { target } => {
                 if step == 0 {
-                    BehaviorStep::until(move |this: &Left, cx| this.0.value >= 2 && !cx.is_alive(target))
+                    Wait::until(move |this: &Left, cx| this.0.value >= 2 && !cx.is_alive(target))
                 } else {
                     self.value += 10;
                     BehaviorStep::COMPLETE
@@ -163,7 +163,7 @@ impl State {
             Mode::UntilAlreadyTrue => {
                 if step == 0 {
                     self.value = 5;
-                    BehaviorStep::until(|this: &Left, cx| this.0.value == 5 && cx.is_alive(cx.entity()))
+                    Wait::until(|this: &Left, cx| this.0.value == 5 && cx.is_alive(cx.entity()))
                 } else {
                     self.value += 1;
                     BehaviorStep::COMPLETE
@@ -171,7 +171,7 @@ impl State {
             }
             Mode::DuringAlive { target } => {
                 if step == 0 {
-                    BehaviorStep::during(move |this: &Left, cx| this.0.value == 0 || cx.is_alive(target))
+                    Wait::during(move |this: &Left, cx| this.0.value == 0 || cx.is_alive(target))
                 } else {
                     self.value += 20;
                     BehaviorStep::COMPLETE
@@ -179,14 +179,14 @@ impl State {
             }
             Mode::DuringAlreadyFalse => {
                 if step == 0 {
-                    BehaviorStep::during(|this: &Left, cx| this.0.value > 0 && cx.is_alive(cx.entity()))
+                    Wait::during(|this: &Left, cx| this.0.value > 0 && cx.is_alive(cx.entity()))
                 } else {
                     self.value += 1;
                     BehaviorStep::COMPLETE
                 }
             }
-            Mode::PredicatePanic => BehaviorStep::until(|_: &Left, _| panic!("predicate boom")),
-            Mode::PredicateWrongType => BehaviorStep::until(|_: &Right, _| true),
+            Mode::PredicatePanic => Wait::until(|_: &Left, _| panic!("predicate boom")),
+            Mode::PredicateWrongType => Wait::until(|_: &Right, _| true),
             #[cfg(feature = "assets")]
             Mode::AssetReady(handle) => {
                 if step == 0 {
@@ -283,7 +283,7 @@ impl Fixture {
         let mut registry = crate::test_support::registry_of(&records);
         let mut world = crate::test_support::world_with_columns(&mut registry);
         world.register_component::<Secret>(Secret::name());
-        let mut time = Time::new();
+        let mut time = acacia_app::engine::TimeState::new().into_time();
         TimeState::of_mut(&mut time).set_delta_secs(0.25);
         world.insert_resource(time);
         world.insert_resource(Counter::default());
@@ -445,7 +445,7 @@ fn undeclared_access_and_unbounded_steps_are_contained() {
         (Mode::Violate, BehaviorFault::Panicked),
         (Mode::Busy, BehaviorFault::StepBudgetExceeded),
         (Mode::Duplicate, BehaviorFault::Panicked),
-        (Mode::Timer(f32::NAN), BehaviorFault::Panicked),
+        (Mode::Timer(f32::NAN), BehaviorFault::InvalidWait),
     ] {
         let mut f = Fixture::new(true, false);
         let bad = f.start(0, mode);

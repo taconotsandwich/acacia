@@ -69,8 +69,8 @@ fn scene() -> (World, HashMap<Entity, String>) {
     );
     let bounds = RectInt::new(Vector2Int::ZERO, Vector2Int::new(3, 2));
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(bounds, vec![TileCell2D::EMPTY; 6]).expect("one cell per bounds cell"))
         .with_projection(TilemapProjection::Hexagonal)
         .with_hex_side_length(16);

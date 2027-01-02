@@ -1,5 +1,6 @@
 //! `NetWire` types name the layout the C# generator names for the matching
 //! C# types and encode to the bytes the C# codec writes.
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Entity, Quaternion, Rect, RectInt, Vector2, Vector2Int, Vector3, Vector3Int, Vector4};
 use acacia_net::core::wire::{
     Color, Color32, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, RpcWire, WireShape, read_payload, rpc_signature_id,

@@ -1,10 +1,10 @@
 namespace Acacia.Engine;
 
 /// <summary>
-/// Static factory methods for gameplay coroutine awaitables.
-/// Usage: <c>await Acacia.Seconds(2f);</c> or <c>await Acacia.NextFrame();</c>
+/// What a gameplay coroutine waits for.
+/// Usage: <c>await Wait.Seconds(2f);</c> or <c>await Wait.NextFrame();</c>
 /// </summary>
-public static class Acacia
+public static class Wait
 {
     /// <summary>
     /// Wait for a specified duration in seconds (using Time.DeltaTime accumulation). The wait ends in the

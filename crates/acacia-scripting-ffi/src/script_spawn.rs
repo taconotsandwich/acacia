@@ -41,7 +41,7 @@ pub fn loaded_node_asset(handle: u64) -> Result<(AssetId, NodeFile), StatusCode>
     }
     typed
         .get()
-        .map(|asset| (typed.id(), asset.0.clone()))
+        .map(|asset| (typed.id(), acacia_node::engine::node_asset_file(&asset).clone()))
         .ok_or_else(|| failure(StatusCode::NotReady, "node asset data is missing"))
 }
 

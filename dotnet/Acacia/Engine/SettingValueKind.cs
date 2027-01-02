@@ -3,12 +3,12 @@ namespace Acacia.Engine;
 public enum SettingValueKind
 {
     Bool,
-    I32,
-    U32,
-    F32,
-    Vec2,
-    Vec3,
-    Vec4,
+    Int,
+    UInt,
+    Float,
+    Vector2,
+    Vector3,
+    Vector4,
     Color,
     Enum,
     AssetReference,

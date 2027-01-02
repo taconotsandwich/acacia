@@ -27,7 +27,7 @@ impl Parse for Options {
                     | "frame_delta"
                     | "fixed_delta"
                     | "max_frames"
-                    | "timeout_ms"
+                    | "timeout_milliseconds"
                     | "max_instances"
                     | "tags"
             ) {

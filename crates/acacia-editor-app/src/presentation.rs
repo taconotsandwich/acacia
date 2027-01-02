@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::{any::Any, collections::BTreeMap, rc::Rc};
 
 use acacia_core::Entity;

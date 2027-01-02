@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 // ---------------------------------------------------------------------------
 // UICanvasMount: a canvas drawn inside another canvas at one of its elements
 // ---------------------------------------------------------------------------

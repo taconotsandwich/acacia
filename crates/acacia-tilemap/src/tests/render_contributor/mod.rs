@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Entity, Rect, Vector2, Vector2Int};
 use acacia_ecs::{RenderLayers, WorldTransform2D};
@@ -51,8 +52,8 @@ fn world_with_tilemap() -> (World, Entity) {
         ),
     );
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 acacia_core::RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),

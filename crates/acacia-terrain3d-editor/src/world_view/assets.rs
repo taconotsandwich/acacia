@@ -2,6 +2,7 @@
 //! and targeted live refresh of changed or removed terrain assets.
 
 use acacia_core::engine::ToGlam;
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -84,7 +85,7 @@ impl WorldViewExtension for Terrain3dAssets {
         let gpu_uploads_active = world.get_resource::<TerrainRenderResources>().is_some();
 
         world.for_each_instance::<Terrain3D>(Active, |terrain_entity, terrain| {
-            let Some(data) = terrain.terrain_data().get() else {
+            let Some(data) = terrain.terrain_data_handle().get() else {
                 return;
             };
             let load_distance = terrain.streaming_config().load_distance;
@@ -221,7 +222,7 @@ fn refresh_terrain_data_handles(
     world.for_each_instance::<Terrain3D>(IncludeInactive, |entity, terrain| {
         let id = terrain.terrain_data().id();
         if id != AssetId::NIL && (changed.contains(&id) || removed.contains(&id)) {
-            affected.push((entity, id, terrain.terrain_data().clone()));
+            affected.push((entity, id, terrain.terrain_data_handle().clone()));
         }
     });
     for (entity, id, handle) in affected {
@@ -244,7 +245,7 @@ fn refresh_terrain_data_handles(
         if !reload_handle_in_place(&handle, decoded.clone())
             && let Some(mut terrain) = world.get_component_mut::<Terrain3D>(entity)
         {
-            terrain.set_terrain_data(Handle::from_loaded(id, Arc::new(decoded)));
+            terrain.set_terrain_data_handle(Handle::from_loaded(id, Arc::new(decoded)));
         }
     }
 }

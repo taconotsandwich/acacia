@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_script_fields::dynamic_script_fields::DynamicFieldValue;
 use {crate::script_host::CallbackMask, acacia_script_fields::reference_table::GCHandle};
 

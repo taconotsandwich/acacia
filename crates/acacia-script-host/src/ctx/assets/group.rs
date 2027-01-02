@@ -7,7 +7,7 @@ use core::fmt;
 use acacia_core::AssetId;
 
 use super::AssetSeam;
-use crate::behavior::BehaviorStep;
+use crate::behavior::{BehaviorStep, Wait};
 
 /// Why one asset of an [`AssetGroupHandle`] failed to load, the twin of the
 /// managed `AssetLoadError`.
@@ -94,7 +94,7 @@ impl AssetGroupHandle {
     /// group dropped meanwhile ends it.
     pub fn ready(&self) -> BehaviorStep {
         let (seam, raw) = (self.seam, self.raw);
-        BehaviorStep::until_condition(move || is_done(seam, raw))
+        Wait::until_condition(move || is_done(seam, raw))
     }
 }
 

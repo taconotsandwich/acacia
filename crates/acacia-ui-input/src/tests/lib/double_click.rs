@@ -22,7 +22,7 @@ const ON_FAR: [f32; 2] = [110.0, 10.0];
 
 fn page() -> (World, acacia_core::Entity) {
     let (mut world, entity) = input_canvas(DOC, 200, 100);
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     (world, entity)
 }
 

@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::Entity;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::transform2d::Transform2D;
@@ -20,7 +21,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         clear_if_generated(world, tilemap_entity);
         return;
     }
-    let Some(tileset) = tilemap.tileset().get() else {
+    let Some(tileset) = tilemap.tileset_handle().get() else {
         drop(tilemap);
         clear_if_generated(world, tilemap_entity);
         return;

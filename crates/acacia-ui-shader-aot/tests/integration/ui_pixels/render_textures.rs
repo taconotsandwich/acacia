@@ -1,6 +1,7 @@
 //! Canvases drawn into a render texture, and render textures and runtime
 //! textures shown in an element of a canvas.
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 use std::sync::{Mutex, mpsc};
 

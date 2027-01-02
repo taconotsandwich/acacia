@@ -285,7 +285,7 @@ fn atlas_texture(
         .sprites
         .values()
         .find(|sprite| sprite.atlas().id() == id)
-        .and_then(|sprite| canonical(server, sprite.atlas()).get())
+        .and_then(|sprite| canonical(server, acacia_render2d::engine::sprite_atlas_handle(sprite)).get())
         .or_else(|| canonical(server, &Handle::<TextureAtlas>::new(id)).get());
     let Some(atlas) = atlas else {
         return (None, false);

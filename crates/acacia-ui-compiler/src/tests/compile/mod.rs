@@ -455,7 +455,10 @@ fn a_compiled_document_survives_a_byte_round_trip() {
     let bytes = document.to_node_bytes().expect("node binary encodes");
     let (asset, decoded) = UINodeDocument::from_node_bytes(&bytes).expect("the bytes decode");
 
-    assert_eq!(asset.0.header.format_version, acacia_node::NODE_FILE_FORMAT);
+    assert_eq!(
+        acacia_node::engine::node_asset_file(&asset).header.format_version,
+        acacia_node::NODE_FILE_FORMAT
+    );
     assert_eq!(decoded, document);
     assert_eq!(decoded.manifest_digest, manifest().digest());
 }

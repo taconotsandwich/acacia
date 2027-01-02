@@ -4,6 +4,7 @@ use acacia_core::{AssetId, Entity, SettingOverride};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_render::CurrentRenderZones;
+use acacia_zone::engine::ZoneProfileHandle;
 #[cfg(feature = "authoring")]
 use acacia_zone::engine::encode_zone_profile;
 use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_3d};
@@ -39,7 +40,7 @@ fn zone(world: &mut World, value: VolumetricCloudsOverride, mut zone: Zone3D, ce
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
     assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
-    zone.set_profile(profile);
+    zone.set_profile_handle(profile);
     let entity = world.spawn();
     world.insert(entity, zone);
     world.insert(

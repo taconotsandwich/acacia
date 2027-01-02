@@ -1,5 +1,6 @@
 use super::*;
 use crate::managed_editor::ExtensionProvider;
+use acacia_core::engine::EntityBits;
 use acacia_editor_protocol::{EditorHostError, EditorHostValue};
 use acacia_editor_rs::native::{GuiTarget, HostRequest, PresentationOperation};
 

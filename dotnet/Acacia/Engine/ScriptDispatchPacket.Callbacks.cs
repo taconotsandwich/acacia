@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Acacia.Engine.CompilerServices;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 using static System.Buffers.Binary.BinaryPrimitives;
 #endif

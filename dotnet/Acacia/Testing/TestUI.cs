@@ -1,4 +1,7 @@
 using System.Text.Json;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+using Acacia.Engine.Window;
+#endif
 
 namespace Acacia.Testing;
 
@@ -23,7 +26,9 @@ public sealed class TestUI
         );
     }
 
-    public TestUIWindow Window(ulong id) => new(_enqueue, id);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    public TestUIWindow Window(WindowId id) => new(_enqueue, id.Value);
+#endif
 
     public TestUIWindow Window(string title)
     {

@@ -6,10 +6,12 @@
 
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, Vector2};
 use acacia_loader::Handle;
 use acacia_node::NodeAsset;
 use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 /// A host with one bordered, padded panel sized as a fraction of the window
 /// and holding a menu it can open as a popup, a box drawn over part of the
@@ -51,7 +53,7 @@ fn loaded(markup: &str) -> Handle<NodeAsset> {
 
 fn overlay(document: Handle<NodeAsset>, window: acacia_core::WindowId) -> UICanvas {
     UICanvas::default()
-        .with_document_id(document)
+        .with_document_id_handle(document)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(window)

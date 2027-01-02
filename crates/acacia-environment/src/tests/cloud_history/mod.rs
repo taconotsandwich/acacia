@@ -1,6 +1,7 @@
 use super::*;
 use crate::atmosphere_luts::GpuSkyLight;
 use acacia_core::Color;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_render::{CameraSourceKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
 

@@ -4,10 +4,12 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// Base class for components authored on a Node. Managed components can be queried at runtime,
-/// but runtime add/remove is intentionally not exposed.
+/// but runtime add/remove is intentionally not exposed. Scripts derive from <see cref="AcaciaScript"/>.
 /// </summary>
 public abstract class Component
 {
+    private protected Component() { }
+
     /// <summary>The advanced ECS reference for the entity this component is attached to.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public Entity Entity { get; internal set; }

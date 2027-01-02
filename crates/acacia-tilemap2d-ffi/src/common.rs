@@ -1,4 +1,5 @@
 use acacia_core::{Entity, RectInt, Vector2Int};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use std::sync::Arc;
 
 use crate::overlays::overlay_get_tilemap_tile;
@@ -59,7 +60,7 @@ pub(super) fn update_tilemap(
 
 pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap2D) -> Result<Arc<Tileset2D>, StatusCode> {
     let server = world.get_resource::<AssetServer>();
-    match AssetServer::canonical_handle(server.as_deref(), tilemap.tileset()).get() {
+    match AssetServer::canonical_handle(server.as_deref(), tilemap.tileset_handle()).get() {
         Some(tileset) => Ok(tileset),
         None => {
             set_last_error("tileset asset is not loaded");

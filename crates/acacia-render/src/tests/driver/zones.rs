@@ -1,4 +1,5 @@
 use acacia_core::{SettingOverride, Vector3};
+use acacia_zone::engine::ZoneProfileHandle;
 use std::sync::Mutex;
 
 use super::*;
@@ -102,7 +103,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
             .with_shape(ZoneShape3D::cuboid(Vector3::splat(2.0)))
             .unwrap()
             .with_layers(acacia_zone::ZoneLayerMask::new(1))
-            .with_profile(profile(&world, 10.0)),
+            .with_profile_handle(profile(&world, 10.0)),
     );
     world.add_component(local, WorldTransform3D::identity());
     let local = world.spawn();
@@ -112,7 +113,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
             .with_shape(ZoneShape2D::circle(1.0))
             .unwrap()
             .with_layers(acacia_zone::ZoneLayerMask::new(2))
-            .with_profile(profile(&world, 20.0)),
+            .with_profile_handle(profile(&world, 20.0)),
     );
     world.add_component(local, WorldTransform2D::default());
     let global = world.spawn();
@@ -120,7 +121,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
         global,
         Zone3D::default()
             .with_layers(acacia_zone::ZoneLayerMask::new(4))
-            .with_profile(profile(&world, 30.0)),
+            .with_profile_handle(profile(&world, 30.0)),
     );
 
     acacia_zone::engine::prepare_zones(&mut world);

@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::{SortLayer, SortOrder, Time};
 use acacia_core::RectInt;
 
@@ -242,7 +243,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         .map(|ppu| *ppu)
         .unwrap_or_default()
         .value();
-    let clock_secs = world.get_resource::<Time>().map_or(0.0, |time| time.total_secs());
+    let clock_secs = world.get_resource::<Time>().map_or(0.0, |time| time.elapsed_time());
 
     // Collect every (entity, world_origin) candidate first, so we can release
     // archetype borrows before we look up assets and mutate the prepared
@@ -278,7 +279,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         if let Some(atlas_id) = (|| {
             let tilemap = world.get_component_with_id(*entity, tilemap_tid)?;
             let server = world.get_resource::<AssetServer>();
-            let tileset_handle = AssetServer::canonical_handle(server.as_deref(), tilemap.tileset());
+            let tileset_handle = AssetServer::canonical_handle(server.as_deref(), tilemap.tileset_handle());
             let tileset = tileset_handle.get()?;
             let atlas_id = tileset.atlas.id();
             if atlas_id == AssetId::NIL {
@@ -309,7 +310,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         };
         let tileset_asset = tilemap.tileset().id();
         let server = world.get_resource::<AssetServer>();
-        let tileset_handle = AssetServer::canonical_handle(server.as_deref(), tilemap.tileset());
+        let tileset_handle = AssetServer::canonical_handle(server.as_deref(), tilemap.tileset_handle());
         let Some(tileset) = tileset_handle.get() else {
             continue;
         };

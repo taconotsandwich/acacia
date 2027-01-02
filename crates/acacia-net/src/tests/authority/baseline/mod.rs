@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 
 #[derive(Debug, Clone, PartialEq)]
 struct DummyA(u32);

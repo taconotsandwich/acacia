@@ -1,6 +1,7 @@
 mod provenance;
 
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_gpu::TexturePool;
 use acacia_render::debug::pass_names;

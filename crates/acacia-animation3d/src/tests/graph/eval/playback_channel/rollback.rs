@@ -3,6 +3,7 @@ use crate::components::{Animator3D, AnimatorState, PoseOutput};
 use crate::skinning::SkinningData;
 use crate::systems::evaluation::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
 use acacia_animation_core::StateTarget;
+use acacia_core::engine::EntityBits;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStatus, PlaybackStop};
 use acacia_loader::Handle;
 

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn delayed_placeholder_adoption_keeps_store_order_after_rebuild() {

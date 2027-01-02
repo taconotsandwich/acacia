@@ -1,5 +1,6 @@
 //! Unit and fixed-step coupling tests for [`RagdollMapping2D`].
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::any::Any;
 use std::collections::HashMap;
@@ -223,7 +224,7 @@ impl PhysicsBackend2D for MockPhysicsBackend2D {
 fn setup_ragdoll_app() -> (App, Arc<Mutex<MockState>>) {
     let mut app = App::new();
     app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep::with_fixed_delta(0.1));
     app.world.register_component::<Transform2D>("Transform2D");
     app.world.register_component::<acacia_ecs::Parent>("Parent");

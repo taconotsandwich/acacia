@@ -205,7 +205,7 @@ impl Update for EditorShell {
             changed |= self.assets.observe(&doc, &frames, &session);
             changed |= self.tree_drag.observe(&doc, &frames, &session);
             changed |= self.asset_drag.observe(&doc, &frames, &session);
-            changed |= self.observe_package_panels(&doc, &frames, dock_frame.as_ref(), &session, cx.elapsed());
+            changed |= self.observe_package_panels(&doc, &frames, dock_frame.as_ref(), &session, cx.elapsed_time());
         }
         if cancel_dock && let Some(mut dock) = cx.resource_mut::<EditorDock>() {
             changed |= self.dock.cancel(&mut dock);
@@ -217,9 +217,9 @@ impl Update for EditorShell {
         } else {
             Vec::new()
         };
-        changed |= self.notifications.update(cx.elapsed(), incoming);
+        changed |= self.notifications.update(cx.elapsed_time(), incoming);
         for result in session.take_submitted() {
-            self.notifications.report(cx.elapsed(), actions::result(result));
+            self.notifications.report(cx.elapsed_time(), actions::result(result));
             changed = true;
         }
         if let Some(authoring) = cx.resource::<EditorAuthoring>() {
@@ -248,7 +248,7 @@ impl Update for EditorShell {
         changed |= self.observe_panel_focus(cx, window);
         let (menu_changed, claimed) = self.menu_actions(cx, &session, window, text_focused, metrics);
         changed |= menu_changed;
-        let now = cx.elapsed();
+        let now = cx.elapsed_time();
         let events = std::mem::take(&mut self.pending_events);
         self.dock.begin_frame();
         self.menus.begin_events(&doc, &events);
@@ -291,13 +291,13 @@ impl Update for EditorShell {
                 self.tree_drag.cancel(&session);
                 self.asset_drag.cancel();
                 self.assets.cancel(&session);
-                self.cancel_panels(cx.elapsed(), &session);
-                self.notifications.report(cx.elapsed(), result);
+                self.cancel_panels(cx.elapsed_time(), &session);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.asset_drag.handle(event, &doc, &session) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
@@ -305,7 +305,7 @@ impl Update for EditorShell {
                 self.viewport
                     .handle(event, dock_frame.as_ref().map(|frame| &frame.owner), &doc, &session);
             if let Some(result) = viewport_result.or_else(|| viewport::toolbar::handle(event, &session)) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
@@ -324,12 +324,12 @@ impl Update for EditorShell {
                 .iter_mut()
                 .find_map(|panel| panel.handle_early(event, owner, &doc, &session, now))
             {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.asset_actions.handle(event, &session, &doc) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
@@ -352,12 +352,12 @@ impl Update for EditorShell {
             if let Some(command) = event.as_command()
                 && let Some(result) = self.command(command.command, cx, &session, metrics)
             {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.hierarchy.handle(event, &session, &doc) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
@@ -365,7 +365,7 @@ impl Update for EditorShell {
                 .resource_mut::<EditorPlatform>()
                 .and_then(|mut platform| self.profiler.handle(event, &session, &mut platform))
             {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
@@ -377,12 +377,12 @@ impl Update for EditorShell {
                 continue;
             }
             if let Some(result) = self.structure_authoring.handle(event, &session, &doc) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.tree_drag.handle(event, &doc, &session) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
@@ -398,7 +398,7 @@ impl Update for EditorShell {
                 .or_else(|| self.assets.handle(event, &session, &doc))
                 .or_else(|| asset_structure::handle(event, &session))
             {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
@@ -409,17 +409,17 @@ impl Update for EditorShell {
                     .find_map(|panel| panel.handle_preview_with_surfaces(event, bounds, &mut surfaces, &session))
             });
             if let Some(result) = preview_result {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.asset_preview.handle(event, &session) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.activity.handle(event, &session) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
@@ -427,17 +427,17 @@ impl Update for EditorShell {
                 .resource::<EditorWorkflow>()
                 .and_then(|workflow| self.build.handle(event, &session, &workflow, Some(&doc)));
             if let Some(result) = build.or_else(|| self.plans.handle(event, &session, &doc)) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.panels.iter_mut().find_map(|panel| panel.handle(event, &session)) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = self.inspector.handle(event, &session, &doc) {
-                self.notifications.report(cx.elapsed(), result);
+                self.notifications.report(cx.elapsed_time(), result);
                 changed = true;
                 continue;
             }
@@ -471,7 +471,7 @@ impl Update for EditorShell {
             if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                 changed |= self.dock.cancel(&mut dock);
             }
-            changed |= self.cancel_panels(cx.elapsed(), &session);
+            changed |= self.cancel_panels(cx.elapsed_time(), &session);
             self.viewport.release(&session);
             self.asset_preview.cancel();
             changed |= self.tree_drag.cancel(&session);

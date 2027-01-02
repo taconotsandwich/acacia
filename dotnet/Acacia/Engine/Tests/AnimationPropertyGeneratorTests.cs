@@ -89,7 +89,7 @@ public class AnimationPropertyGeneratorTests
             + "global::Acacia.Engine.CompilerServices.TimelineKeyReader.ForEnum<global::Game.Lamp.Mode>());"
     )]
     [InlineData(
-        "public sealed class Glow : Asset { } public AssetRef<Glow> Halo { get; set; }",
+        "public sealed class Glow : AcaciaDataAsset { } public AssetRef<Glow> Halo { get; set; }",
         "Halo",
         "global::Acacia.Engine.AssetRef<global::Game.Lamp.Glow>>(AcaciaTrackTypeName, AcaciaTrackTypeId, "
             + "global::Acacia.Engine.CompilerServices.TimelineKeyReader.ForAsset<global::Game.Lamp.Glow>());"
@@ -186,7 +186,7 @@ public class AnimationPropertyGeneratorTests
             source
         );
         Assert.Contains("[global::System.Runtime.CompilerServices.ModuleInitializer]", source);
-        Assert.Contains("if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)", source);
+        Assert.Contains("if (!global::Acacia.Engine.CompilerServices.ScriptRuntime.IsInEditorPluginContext)", source);
         Assert.Contains(
             "global::Acacia.Engine.Timeline.TimelineRegistry.RegisterPropertyTrack<global::Game.LampTrack, float>"
                 + "(AcaciaTrackTypeName, AcaciaTrackTypeId);",

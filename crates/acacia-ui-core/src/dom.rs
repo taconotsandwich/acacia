@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_ui_style::Declaration;
 mod select;
 

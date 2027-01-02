@@ -115,17 +115,19 @@ public sealed partial class SpriteAnimator : Component2D
         }
     }
 
-    /// <summary>Clock domain name driving this animator (<c>"game"</c> by default).</summary>
-    public unsafe string Clock
+    /// <summary>The clock that drives this animator, <see cref="ClockId.Game"/> by default.</summary>
+    public unsafe ClockId Clock
     {
         get =>
-            ClockNameCodec.ReadClockName(
-                (ptr, cap, len) => NativeMethods.acacia_sprite_animator_get_clock(Entity, ptr, cap, len),
-                ThrowIfFailed
+            new(
+                ClockNameCodec.ReadClockName(
+                    (ptr, cap, len) => NativeMethods.acacia_sprite_animator_get_clock(Entity, ptr, cap, len),
+                    ThrowIfFailed
+                )
             );
         set =>
             ClockNameCodec.WriteClockName(
-                value,
+                value.ToString(),
                 allowEmpty: false,
                 (ptr, len) => NativeMethods.acacia_sprite_animator_set_clock(Entity, ptr, len),
                 ThrowIfFailed

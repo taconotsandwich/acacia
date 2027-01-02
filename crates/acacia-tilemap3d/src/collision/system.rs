@@ -1,3 +1,4 @@
+use crate::engine::Tilemap3DHandles;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -121,7 +122,7 @@ struct Plan {
 fn plan(world: &World, entity: Entity) -> Option<Plan> {
     let tilemap = world.get_component::<Tilemap3D>(entity)?;
     let server = world.get_resource::<AssetServer>();
-    let tileset = loaded_tileset(server.as_deref(), tilemap.tileset())?;
+    let tileset = loaded_tileset(server.as_deref(), tilemap.tileset_handle())?;
     let transform = world
         .get_component::<WorldTransform3D>(entity)
         .map(|transform| *transform)

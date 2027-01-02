@@ -6,6 +6,7 @@
 //!
 //! Pure-CPU test: the LOD selection system runs on the `World` without any GPU.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Aabb3D, AssetId, Entity, Vector3};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};

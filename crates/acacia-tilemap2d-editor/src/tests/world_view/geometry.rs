@@ -1,6 +1,7 @@
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_loader::Handle;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use acacia_tilemap::engine::tilemap2d::new_tileset_2d;
 use acacia_tilemap::{TileCell2D, TileData2D, TilemapProjection};
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
@@ -28,8 +29,8 @@ fn tiles(tile_px: UVec2) -> Tileset2D {
 fn layer(bounds: RectInt, projection: TilemapProjection) -> Tilemap2D {
     let cells = vec![TileCell2D::EMPTY; bounds.cell_count()];
     Tilemap2D::default()
-        .with_tileset(Handle::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(bounds, cells).expect("one cell per bounds cell"))
         .with_projection(projection)
 }

@@ -9,6 +9,7 @@
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
+use acacia_core::engine::EntityBits;
 use alloc::sync::Arc;
 use alloc::vec;
 use core::any::TypeId;
@@ -272,8 +273,8 @@ fn a_send_lands_in_the_ecs_queue_after_the_next_swap() {
 
     {
         let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        assert!(Events::send(&mut ctx, Bumped(20)));
-        assert!(Events::send(&mut ctx, Bumped(21)));
+        Events::send(&mut ctx, Bumped(20));
+        Events::send(&mut ctx, Bumped(21));
         let seen: Vec<u32> = Events::read::<Bumped>(&ctx).iter().map(|e| e.0).collect();
         assert_eq!(seen, vec![1], "a send is not readable in the frame it was made");
     }
@@ -299,7 +300,7 @@ fn a_send_of_an_unexposed_event_is_refused() {
 
     {
         let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        assert!(!Events::send(&mut ctx, UnexposedEvent(3)));
+        Events::send(&mut ctx, UnexposedEvent(3));
     }
 
     world.swap_events();
@@ -318,7 +319,8 @@ fn a_send_with_no_queue_in_the_world_is_refused() {
     let seams = seams_exposing_bumped();
 
     let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-    assert!(!Events::send(&mut ctx, AbsentEvent));
+    Events::send(&mut ctx, AbsentEvent);
+    assert!(Events::read::<AbsentEvent>(&ctx).is_empty());
 }
 
 /// A declared script's parallel callback has no event-write clause to
@@ -332,7 +334,7 @@ fn a_declared_send_raises_the_structural_violation() {
     let mut access = Access::new();
     access.add_event_read(TypeId::of::<Bumped>());
     let mut ctx = declared_ctx(&mut world, &access, &seams);
-    let _ = Events::send(&mut ctx, Bumped(1));
+    Events::send(&mut ctx, Bumped(1));
 }
 
 // ---- Targeted events (send_to / read_for) ---------------------------------
@@ -348,8 +350,8 @@ fn send_to_is_readable_for_target_only_after_swap_and_does_not_consume() {
 
     {
         let mut ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        assert_eq!(Events::send_to(&mut ctx, target, Bumped(10)), Ok(()));
-        assert_eq!(Events::send_to(&mut ctx, target, Bumped(11)), Ok(()));
+        Events::send_to(&mut ctx, target, Bumped(10));
+        Events::send_to(&mut ctx, target, Bumped(11));
         assert!(Events::read_for::<Bumped>(&ctx, target).is_empty());
     }
 
@@ -379,21 +381,18 @@ fn send_to_refuses_dead_target_and_reused_index_sees_no_old_events() {
 
     {
         let mut ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        assert_eq!(Events::send_to(&mut ctx, target, Bumped(7)), Ok(()));
+        Events::send_to(&mut ctx, target, Bumped(7));
     }
     world.swap_events();
     {
         let mut ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        assert_eq!(Events::send_to(&mut ctx, target, Bumped(8)), Ok(()));
+        Events::send_to(&mut ctx, target, Bumped(8));
     }
 
     assert!(world.despawn(target));
     {
         let mut ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        assert_eq!(
-            Events::send_to(&mut ctx, target, Bumped(9)),
-            Err(acacia_scripting_core::StatusCode::EntityDead)
-        );
+        Events::send_to(&mut ctx, target, Bumped(9));
         assert!(Events::read_for::<Bumped>(&ctx, target).is_empty());
     }
 
@@ -417,14 +416,15 @@ fn send_to_refuses_unexposed_and_unregistered_events() {
     let seams = seams_exposing_bumped();
     let mut ctx = ScriptCtx::new(target, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
-    assert_eq!(
-        Events::send_to(&mut ctx, target, UnexposedEvent(1)),
-        Err(acacia_scripting_core::StatusCode::NotReady)
-    );
-    assert_eq!(
-        Events::send_to(&mut ctx, target, AbsentEvent),
-        Err(acacia_scripting_core::StatusCode::NotReady)
-    );
+    Events::send_to(&mut ctx, target, UnexposedEvent(1));
+    Events::send_to(&mut ctx, target, AbsentEvent);
+    drop(ctx);
+
+    world.swap_events();
+    assert!(world.read_events::<UnexposedEvent>().expect("queue exists").is_empty());
+    let ctx = ScriptCtx::new(target, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+    assert!(Events::read_for::<UnexposedEvent>(&ctx, target).is_empty());
+    assert!(Events::read_for::<AbsentEvent>(&ctx, target).is_empty());
 }
 
 #[test]
@@ -463,5 +463,5 @@ fn a_declared_send_to_raises_the_structural_violation() {
     let mut access = Access::new();
     access.add_event_read(TypeId::of::<Bumped>());
     let mut ctx = declared_ctx(&mut world, &access, &seams);
-    let _ = Events::send_to(&mut ctx, target, Bumped(1));
+    Events::send_to(&mut ctx, target, Bumped(1));
 }

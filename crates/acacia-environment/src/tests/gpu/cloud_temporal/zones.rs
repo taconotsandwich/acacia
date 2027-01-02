@@ -2,6 +2,7 @@ use super::*;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, SettingOverride};
 use acacia_loader::Handle;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 
@@ -33,7 +34,7 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
             .with_weight(weight)
             .unwrap()
             .with_layers(acacia_zone::ZoneLayerMask::new(2))
-            .with_profile(profile),
+            .with_profile_handle(profile),
     );
     fixture.scene.app.world.insert(
         entity,

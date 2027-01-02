@@ -1,4 +1,5 @@
 use acacia_core::Vector2;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::script_slice;
 use glam::{Vec2, Vec3};
 

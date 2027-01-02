@@ -1,3 +1,4 @@
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -152,7 +153,7 @@ fn spawn_canvas(app: &mut acacia_app::App, markup: &str) -> Entity {
     app.world.insert(
         entity,
         UICanvas::default()
-            .with_document_id(handle)
+            .with_document_id_handle(handle)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::canvas::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)

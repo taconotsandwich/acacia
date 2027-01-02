@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetState, Entity, Frustum};
 use acacia_ecs::system::param::{Query, Res, ResMut};

@@ -489,7 +489,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        internal static void Initialize()");
             sb.AppendLine("        {");
             sb.AppendLine("            NetworkRegistration.RegisterRpcMethods();");
-            sb.AppendLine("            if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)");
+            sb.AppendLine(
+                "            if (!global::Acacia.Engine.CompilerServices.ScriptRuntime.IsInEditorPluginContext)"
+            );
             sb.AppendLine("                NetworkRegistration.RegisterAll();");
             sb.AppendLine("        }");
             sb.AppendLine("    }");

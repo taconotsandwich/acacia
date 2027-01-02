@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::{ChangeRead, ComponentTypeId, World};
 use acacia_render3d::engine::{

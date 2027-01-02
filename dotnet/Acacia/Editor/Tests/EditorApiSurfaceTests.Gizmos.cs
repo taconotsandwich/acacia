@@ -111,6 +111,7 @@ public sealed partial class EditorApiSurfaceTests
                 new NodePose3D(center, Quaternion.Identity, new Vector3(1, 2, 1)),
                 new Vector3(1, 1, 3)
             );
+            EditorGizmos.WireBox(default(NodePose3D), Vector3.One);
             EditorGizmos.Circle(center, Vector3.UnitZ, 0.5f);
         });
         var request = new
@@ -135,6 +136,8 @@ public sealed partial class EditorApiSurfaceTests
             "["
                 + $$"""{"kind":"wireBox","color":{{ThemeTextRgba}},"center":[1,2,3]"""
                 + ""","size":[1,2,3],"rotation":[0,0,0,1]},"""
+                + $$"""{"kind":"wireBox","color":{{ThemeTextRgba}},"center":[0,0,0]"""
+                + ""","size":[1,1,1],"rotation":[0,0,0,1]},"""
                 + $$"""{"kind":"wireDisc","color":{{ThemeTextRgba}},"center":[1,2,3],"radius":0.5,"normal":[0,0,1]}"""
                 + "]",
             result.RootElement.GetProperty("shapes").GetRawText()
@@ -143,10 +146,6 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(
             "normal",
             Assert.Throws<ArgumentException>(() => EditorGizmos.Circle(Vector3.Zero, Vector3.Zero, 1)).ParamName
-        );
-        Assert.Equal(
-            "pose",
-            Assert.Throws<ArgumentException>(() => EditorGizmos.WireBox(default(NodePose3D), Vector3.One)).ParamName
         );
     }
 

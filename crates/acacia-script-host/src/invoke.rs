@@ -62,11 +62,11 @@ impl FrameTiming {
 
     fn from_time(time: &Time) -> Self {
         Self {
-            delta_time: time.delta_secs(),
+            delta_time: time.delta_time(),
             fixed_delta_time: time.fixed_delta_time(),
-            elapsed: time.total_secs(),
-            unscaled_delta_time: time.unscaled_delta_secs(),
-            unscaled_elapsed: time.unscaled_total_secs(),
+            elapsed: time.elapsed_time(),
+            unscaled_delta_time: time.unscaled_delta_time(),
+            unscaled_elapsed: time.unscaled_elapsed_time(),
         }
     }
 }

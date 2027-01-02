@@ -1,5 +1,7 @@
 //! The `Tilemap3D` component.
 
+use crate::engine::Tilemap3DHandles;
+use acacia_core::AssetRef;
 use acacia_core::engine::{ToGlam, ToScript, glam_slice};
 use acacia_core::{AssetId, BoundsInt, Entity, Vector3, Vector3Int};
 use acacia_ecs::Component;
@@ -79,6 +81,25 @@ impl Default for Tilemap3D {
     }
 }
 
+impl crate::engine::Tilemap3DHandles for Tilemap3D {
+    fn tileset_handle(&self) -> &Handle<Tileset3D> {
+        &self.tileset
+    }
+
+    fn set_tileset_handle(&mut self, tileset: Handle<Tileset3D>) {
+        self.tileset = tileset;
+        self.cells.touch_all();
+    }
+
+    fn tile_data_handle(&self) -> &Handle<TileData3D> {
+        &self.tile_data
+    }
+
+    fn set_tile_data_handle(&mut self, tile_data: Handle<TileData3D>) {
+        self.tile_data = tile_data;
+    }
+}
+
 impl Tilemap3D {
     /// No tileset, no tile data, no cells, square cells of size one, tiles
     /// anchored at the cell centre, and shadows on.
@@ -100,26 +121,29 @@ impl Tilemap3D {
         }
     }
 
-    pub fn tileset(&self) -> &Handle<Tileset3D> {
-        &self.tileset
+    pub fn tileset(&self) -> AssetRef<Tileset3D> {
+        AssetRef::new(self.tileset.id())
     }
 
     /// Use another tileset; every cell redraws with its tiles.
-    pub fn set_tileset(&mut self, tileset: Handle<Tileset3D>) {
-        self.tileset = tileset;
-        self.cells.touch_all();
+    pub fn set_tileset(&mut self, tileset: AssetRef<Tileset3D>) {
+        if self.tileset.id() != tileset.id() {
+            self.set_tileset_handle(Handle::new(tileset.id()));
+        }
     }
 
     /// The asset the cells load from. The cells are this tilemap's own once
     /// loaded: edits change them, not the asset.
-    pub fn tile_data(&self) -> &Handle<TileData3D> {
-        &self.tile_data
+    pub fn tile_data(&self) -> AssetRef<TileData3D> {
+        AssetRef::new(self.tile_data.id())
     }
 
     /// Load the cells from another asset once it is ready; until then the
     /// current cells stay.
-    pub fn set_tile_data(&mut self, tile_data: Handle<TileData3D>) {
-        self.tile_data = tile_data;
+    pub fn set_tile_data(&mut self, tile_data: AssetRef<TileData3D>) {
+        if self.tile_data.id() != tile_data.id() {
+            self.set_tile_data_handle(Handle::new(tile_data.id()));
+        }
     }
 
     /// Replace the bounds and cells with `data`'s, as hydration does.

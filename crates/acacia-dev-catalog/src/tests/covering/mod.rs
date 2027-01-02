@@ -337,10 +337,7 @@ fn the_tracked_projects_parse_and_hold_the_engine_and_shared_sources() {
     let members = members(&root, &metadata).unwrap();
     let projects = managed::projects(&root, &members).unwrap();
     let held = |path: &str| managed::holders(&projects, path);
-    assert_eq!(
-        held("dotnet/Acacia/Engine/Acacia.cs"),
-        BTreeSet::from(["Acacia.Engine"])
-    );
+    assert_eq!(held("dotnet/Acacia/Engine/Wait.cs"), BTreeSet::from(["Acacia.Engine"]));
     assert_eq!(
         held("dotnet/Acacia/Shared/AcaciaNaming.cs"),
         BTreeSet::from(["Acacia.Engine", "Acacia.SourceGenerator", "Acacia.Weaver"])

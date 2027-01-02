@@ -288,16 +288,13 @@ impl SpriteAnimator {
         self.speed
     }
 
-    /// Clock domain name driving this animator (`"game"` by default).
-    pub fn clock(&self) -> &str {
-        self.clock.as_str()
+    /// The clock that drives this animator, [`ClockId::GAME`] by default.
+    pub fn clock(&self) -> ClockId {
+        self.clock
     }
 
-    /// Assign which clock domain advances this animator. Invalid clock names are ignored.
-    pub fn set_clock(&mut self, clock: &str) {
-        if let Ok(clock_id) = ClockId::new(clock) {
-            self.clock = clock_id;
-        }
+    pub fn set_clock(&mut self, clock: ClockId) {
+        self.clock = clock;
     }
 
     pub(crate) fn clock_id(&self) -> ClockId {
@@ -419,7 +416,7 @@ pub fn sprite_animator_tick_system(
         let dt = time
             .as_ref()
             .and_then(|t| t.clock(player.clock_id()))
-            .map_or(0.0, |c| c.delta_secs);
+            .map_or(0.0, |c| c.delta_time);
         if player.tick_step(dt) {
             let clip = player.animation().id();
             finished_events.send(SpriteAnimatorFinishedEvent { entity, clip });

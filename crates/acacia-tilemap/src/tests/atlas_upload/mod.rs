@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_gpu::TextureStore;
@@ -54,8 +55,8 @@ fn uploads_tilemap_tileset_atlas_texture_into_sprite_cache() {
 
     let entity = world.spawn();
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset_handle)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset_handle)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
@@ -121,8 +122,8 @@ fn uploads_tilemap_companion_normal_atlas_as_linear_texture() {
 
     let entity = world.spawn();
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset_handle)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset_handle)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),

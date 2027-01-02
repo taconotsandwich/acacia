@@ -3,7 +3,7 @@ use acacia_animation_core::{
     playback_frame_at, playback_repeat_duration,
 };
 use acacia_app::Time;
-use acacia_core::{Asset, Resource};
+use acacia_core::{Asset, AssetRef, Resource};
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Component, ComponentClone};
 use acacia_loader::Handle;
@@ -18,12 +18,14 @@ pub struct TilemapAnimationFrame {
 }
 
 impl TilemapAnimationFrame {
-    pub fn new(tile_data: Handle<TileData2D>) -> Self {
-        Self { tile_data }
+    pub fn new(tile_data: AssetRef<TileData2D>) -> Self {
+        Self {
+            tile_data: Handle::new(tile_data.id()),
+        }
     }
 
-    pub fn tile_data(&self) -> &Handle<TileData2D> {
-        &self.tile_data
+    pub fn tile_data(&self) -> AssetRef<TileData2D> {
+        AssetRef::new(self.tile_data.id())
     }
 }
 
@@ -233,7 +235,7 @@ pub fn tilemap_animator_tick_system(
     mut animated: Query<'_, (&'static mut TilemapAnimator, &'static mut Tilemap2D), Active>,
     time: Option<Res<'_, Time>>,
 ) {
-    let dt = time.map_or(0.0, |time| time.delta_secs());
+    let dt = time.map_or(0.0, |time| time.delta_time());
     for (mut animator, mut tilemap) in animated.iter_mut() {
         let clip_handle = animator.clip.clone();
         let Some(clip) = clip_handle.get() else {

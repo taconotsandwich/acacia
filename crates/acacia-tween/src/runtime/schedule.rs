@@ -69,7 +69,7 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
         world
             .get_resource::<FixedTimestep>()
             .map(|time| time.fixed_delta_secs)
-            .unwrap_or_else(|| world.get_resource::<Time>().map_or(0.0, |time| time.delta_secs()))
+            .unwrap_or_else(|| world.get_resource::<Time>().map_or(0.0, |time| time.delta_time()))
     });
     let (game_delta, real_delta) = match fixed_step {
         Some(step) => {
@@ -77,7 +77,7 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
             (fixed, fixed_step_secs(world, ClockId::REAL, step).unwrap_or(fixed))
         }
         None => world.get_resource::<Time>().map_or((0.0, 0.0), |time| {
-            (f64::from(time.delta_secs()), f64::from(time.unscaled_delta_secs()))
+            (f64::from(time.delta_time()), f64::from(time.unscaled_delta_time()))
         }),
     };
     for (index, clock, delta) in [(0, TweenClock::GAME, game_delta), (1, TweenClock::REAL, real_delta)] {
@@ -116,7 +116,7 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
             None => world
                 .get_resource::<Time>()
                 .and_then(|time| time.clock(custom_id))
-                .map_or(0.0, |clock| f64::from(clock.delta_secs)),
+                .map_or(0.0, |clock| f64::from(clock.delta_time)),
         };
         let clock = TweenClock::Clock(custom_id);
         if let Err(error) = super::advance(world, custom_delta, clock, phase) {

@@ -90,7 +90,7 @@ impl Host for Backend {
     }
 }
 
-fn session(max_frames: u64) -> (tempfile::TempDir, TestSession) {
+fn session(max_frames: u32) -> (tempfile::TempDir, TestSession) {
     let directory = tempfile::tempdir().unwrap();
     let evidence = Evidence::new(directory.path().join("run"), directory.path(), "case", false).unwrap();
     let descriptor = TestDescriptor {
@@ -101,10 +101,7 @@ fn session(max_frames: u64) -> (tempfile::TempDir, TestSession) {
             file: "Cases.cs".into(),
             line: 10,
         },
-        options: TestOptions {
-            max_frames,
-            ..TestOptions::default()
-        },
+        options: TestOptions::default().with_max_frames(max_frames),
         covers: Vec::new(),
         parameters: Vec::new(),
     };
@@ -144,7 +141,7 @@ fn frame_timeout_finishes_async_cleanup_before_releasing_the_host() {
 #[test]
 fn the_time_limit_counts_from_the_first_frame() {
     let (_directory, mut session) = session(1000);
-    session.descriptor.options.timeout_ms = 50;
+    session.descriptor.options.timeout_milliseconds = 50;
     let mut host = Backend::default();
     std::thread::sleep(Duration::from_millis(100));
     pollster::block_on(session.start_managed(&mut host, None)).unwrap();
@@ -231,7 +228,7 @@ fn what_a_test_asks_of_its_instances_goes_to_the_runner_once_and_its_events_come
 #[test]
 fn the_time_limit_does_not_count_what_the_runner_paused_for() {
     let (_directory, mut session) = session(1000);
-    session.descriptor.options.timeout_ms = 50;
+    session.descriptor.options.timeout_milliseconds = 50;
     let mut host = Backend::default();
     pollster::block_on(session.start_managed(&mut host, None)).unwrap();
     let paused = Duration::from_secs(3600);

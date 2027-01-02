@@ -3,13 +3,14 @@
 
 use acacia_core::{
     AssetId, Quaternion, SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema, SettingValue,
-    SettingValueKind, Vector3,
+    Vector3,
 };
 use acacia_ecs::{Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::project::open_project_into_state;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_node::TransformData2D;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones, query_zones_3d};
 use acacia_zone::{
     Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode, ZoneShape2D, ZoneShape3D,
@@ -26,34 +27,16 @@ fn register_weather_schema(registry: &ZoneOverrideRegistry) -> ZoneType<SettingB
     let schema = SettingSchema {
         type_name: "Test.Weather".to_string(),
         fields: vec![
+            SettingField::new("density", SettingValue::Float(0.1))
+                .with_blend(SettingBlend::Lerp)
+                .with_label("Fog Density")
+                .with_units("1/m"),
             SettingField::new(
-                "density".into(),
-                SettingValueKind::F32,
-                SettingValue::F32(0.1),
-                SettingBlend::Lerp,
-                "Fog Density".into(),
-                "1/m".into(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
+                "sky_tint",
+                SettingValue::Vector3(acacia_core::Vector3::new(0.2, 0.2, 0.2)),
             )
-            .unwrap(),
-            SettingField::new(
-                "sky_tint".into(),
-                SettingValueKind::Vec3,
-                SettingValue::Vec3(acacia_core::Vector3::new(0.2, 0.2, 0.2)),
-                SettingBlend::Lerp,
-                "Sky Tint".into(),
-                String::new(),
-                None,
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .unwrap(),
+            .with_blend(SettingBlend::Lerp)
+            .with_label("Sky Tint"),
         ],
     };
     let reg = acacia_zone::engine::begin_zone_registration(registry, "test-weather").unwrap();
@@ -79,12 +62,12 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     let global_id: AssetId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa".parse().unwrap();
     let mut global_block = SettingBlock::try_from(&binding).unwrap();
     global_block
-        .set("density", SettingOverride::set(SettingValue::F32(0.3)))
+        .set("density", SettingOverride::set(SettingValue::Float(0.3)))
         .unwrap();
     global_block
         .set(
             "sky_tint",
-            SettingOverride::set(SettingValue::Vec3(acacia_core::Vector3::new(0.4, 0.5, 0.6))),
+            SettingOverride::set(SettingValue::Vector3(acacia_core::Vector3::new(0.4, 0.5, 0.6))),
         )
         .unwrap();
     let mut global_profile = ZoneProfile::default();
@@ -94,7 +77,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     let local_id: AssetId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb".parse().unwrap();
     let mut local_block = SettingBlock::try_from(&binding).unwrap();
     local_block
-        .set("density", SettingOverride::set(SettingValue::F32(0.9)))
+        .set("density", SettingOverride::set(SettingValue::Float(0.9)))
         .unwrap();
     let mut local_profile = ZoneProfile::default();
     insert_zone_override(&mut local_profile, &binding, local_block).unwrap();
@@ -115,7 +98,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
             .with_weight(1.0)
             .unwrap()
             .with_layers(ZoneLayerMask::ALL)
-            .with_profile(global_handle),
+            .with_profile_handle(global_handle),
     );
 
     // Local box on layer bit 1 (0x2), half-contained at origin (priority 10, weight 1.0).
@@ -140,7 +123,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
             .with_weight(1.0)
             .unwrap()
             .with_layers(acacia_zone::ZoneLayerMask::new(1 << 1))
-            .with_profile(local_handle.clone()),
+            .with_profile_handle(local_handle.clone()),
     );
 
     // Build Zones snapshots from World.
@@ -193,7 +176,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
         .resolve(&binding, SettingBlock::try_from(&binding).unwrap(), None)
         .unwrap();
     let expected_density = match resolved_direct.get("density").unwrap().value {
-        SettingValue::F32(v) => v,
+        SettingValue::Float(v) => v,
         other => panic!("expected f32 density, got {other:?}"),
     };
     let reported_density = weather.resolved_fields.iter().find(|f| f.name == "density").unwrap();
@@ -236,7 +219,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
             .with_weight(1.0)
             .unwrap()
             .with_layers(acacia_zone::ZoneLayerMask::new(1))
-            .with_profile(local_handle),
+            .with_profile_handle(local_handle),
     );
     prepare_zones(&mut world);
     let _ = acacia_zone::engine::snapshot_2d(&world);
@@ -273,7 +256,7 @@ fn session_fallback_evaluates_authored_editor_state_and_acaciadata_profiles() {
                 "resolveMode": "Normalized",
                 "fields": [{
                     "name": "intensity",
-                    "valueKind": "F32",
+                    "valueKind": "Float",
                     "blend": "Lerp",
                     "label": "Intensity",
                     "units": "",
@@ -431,7 +414,7 @@ fn discover_world_anchors_and_session_fallback_refuse_a_three_element_rect_size(
                 "resolveMode": "Normalized",
                 "fields": [{
                     "name": "density",
-                    "valueKind": "F32",
+                    "valueKind": "Float",
                     "blend": "Lerp",
                     "label": "Density",
                     "units": "",
@@ -562,7 +545,7 @@ fn negative_zero_blend_distance_is_a_hard_edge() {
                 "resolveMode": "Normalized",
                 "fields": [{
                     "name": "density",
-                    "valueKind": "F32",
+                    "valueKind": "Float",
                     "blend": "Lerp",
                     "label": "Density",
                     "units": "",

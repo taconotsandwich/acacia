@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Serialization;

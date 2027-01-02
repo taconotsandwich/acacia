@@ -2,6 +2,7 @@ use super::*;
 use acacia_graph_editor::frame::GraphSessionHandle;
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::snapshot::GraphSnapshot;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_window::WindowInputFrames;
 
 const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
@@ -96,7 +97,7 @@ fn graph_slider_cancels_escape_hide_and_document_reload() {
                     .world
                     .get_component::<UICanvas>(entity)
                     .unwrap()
-                    .document_id()
+                    .document_id_handle()
                     .clone();
                 assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
                 app.world

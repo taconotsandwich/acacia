@@ -3,6 +3,7 @@
 //! of cubes that stop and cubes that teleport.
 
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Children, Parent, Transform3D};
 use acacia_material::DrawCommand;

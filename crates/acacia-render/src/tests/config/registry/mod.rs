@@ -1,7 +1,7 @@
 use std::sync::{Arc as SharedArc, Mutex};
 
 use acacia_binary::Value;
-use acacia_core::{SettingBlend, SettingBlock, SettingField, SettingValue, SettingValueKind};
+use acacia_core::{SettingBlock, SettingField, SettingValue};
 
 use super::*;
 use crate::AcaciaRenderFeature;
@@ -213,20 +213,9 @@ fn sampled_schema() -> SettingSchema {
     SettingSchema::new(
         "package::sampled".to_owned(),
         vec![
-            SettingField::new(
-                "samples".to_owned(),
-                SettingValueKind::U32,
-                SettingValue::U32(8),
-                SettingBlend::Step,
-                "Samples".to_owned(),
-                String::new(),
-                Some(acacia_core::SettingRange::new(Some(1.0), Some(64.0)).expect("range")),
-                Vec::new(),
-                None,
-                None,
-                Vec::new(),
-            )
-            .expect("field"),
+            SettingField::new("samples", SettingValue::UInt(8))
+                .with_label("Samples")
+                .with_range(acacia_core::SettingRange::new(Some(1.0), Some(64.0)).expect("range")),
         ],
     )
     .expect("schema")

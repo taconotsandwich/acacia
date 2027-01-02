@@ -1,4 +1,5 @@
 using System.Reflection;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Physics2D;
 using Acacia.Engine.Physics3D;
 using Acacia.Engine.Rendering;
@@ -62,7 +63,7 @@ public partial class ProjectSettingsTests
             $"type = \"acacia.physics2d.physicssettings2d\"\nsimulation_mode = {value}"
         );
 
-        TreeValueException error = Assert.Throws<TreeValueException>(() =>
+        TreeException error = Assert.Throws<TreeException>(() =>
             DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics2d"), payload)
         );
         Assert.Equal("simulation_mode", error.Path);
@@ -77,7 +78,7 @@ public partial class ProjectSettingsTests
         Assert.Equal(
             "simulation_mode: 300 is not a declared SimulationMode value.",
             Assert
-                .Throws<TreeValueException>(() =>
+                .Throws<TreeException>(() =>
                     DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics2d"), payload)
                 )
                 .Message

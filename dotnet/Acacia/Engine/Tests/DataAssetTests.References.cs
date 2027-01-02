@@ -151,7 +151,7 @@ public partial class DataAssetTests
     {
         DataBridge.ClearCache();
 
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode("type = \"AbilityData\"\n" + body))
         );
 

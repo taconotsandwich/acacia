@@ -10,12 +10,12 @@ public static partial class ShippedMetadataCompiler
     private static readonly HashSet<string> ZoneValueKinds = new(StringComparer.Ordinal)
     {
         "Bool",
-        "I32",
-        "U32",
-        "F32",
-        "Vec2",
-        "Vec3",
-        "Vec4",
+        "Int",
+        "UInt",
+        "Float",
+        "Vector2",
+        "Vector3",
+        "Vector4",
         "Color",
         "Enum",
         "AssetReference",
@@ -24,10 +24,10 @@ public static partial class ShippedMetadataCompiler
 
     private static readonly HashSet<string> ZoneFloatingKinds = new(StringComparer.Ordinal)
     {
-        "F32",
-        "Vec2",
-        "Vec3",
-        "Vec4",
+        "Float",
+        "Vector2",
+        "Vector3",
+        "Vector4",
         "Color",
     };
 

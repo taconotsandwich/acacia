@@ -1,6 +1,6 @@
 //! 2D agents on the 2D world's navmeshes and in its RVO simulation.
 
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_core::engine::ToScript;
 use acacia_core::{Entity, Vector2};
 use acacia_ecs::{FixedTimestep, Transform2D};
@@ -12,7 +12,7 @@ const FIXED_DT: f32 = 1.0 / 60.0;
 
 fn make_app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         fixed_delta_secs: FIXED_DT,
         max_iterations: 1,

@@ -135,7 +135,7 @@ fn prepare_view(world: &mut World, state: &mut CloudRender) -> Result<Option<Pre
         .unwrap_or(history::CloudSkyKey::Empty);
     let (time, delta) = world
         .get_resource::<acacia_app::Time>()
-        .map_or((0.0, 0.0), |time| (time.total_secs(), time.delta_secs()));
+        .map_or((0.0, 0.0), |time| (time.elapsed_time(), time.delta_time()));
     Ok(Some(PreparedCloudView {
         attempt: Arc::new(history::CloudAttempt::default()),
         inputs,

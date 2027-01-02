@@ -1,9 +1,10 @@
+use crate::engine::Tilemap3DHandles;
 use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::time::{Duration, Instant};
 
-use acacia_app::{App, Time};
+use acacia_app::App;
 use acacia_core::{AssetId, Entity, Quaternion, Vector3, Vector3Int};
 use acacia_ecs::FixedTimestep;
 use acacia_ecs::transform3d::WorldTransform3D;
@@ -27,7 +28,7 @@ const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {
 
 fn app() -> App {
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         max_iterations: 1,
         ..Default::default()
@@ -93,7 +94,7 @@ fn spawn_tilemap(world: &mut World, position: Vec3, tiles: Vec<TileDef3D>, cells
     acacia_loader::engine::handle_set_loading(&tileset);
     acacia_loader::engine::handle_set_loaded(&tileset, Tileset3D::new(tiles).unwrap());
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(tileset);
+    tilemap.set_tileset_handle(tileset);
     for &(cell, id) in cells {
         tilemap
             .set_tile(cell.to_script(), TileCell3D::new(id, CellOrientation::IDENTITY))
@@ -310,7 +311,7 @@ fn mesh_tiles_wait_for_loading_assets_and_bake_into_their_area_once_loaded() {
     let tileset_handle = Handle::<Tileset3D>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&tileset_handle);
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(tileset_handle.clone());
+    tilemap.set_tileset_handle(tileset_handle.clone());
     for (cell, id) in floor(-2..=2, -2..=2, 0) {
         tilemap
             .set_tile(cell.to_script(), TileCell3D::new(id, CellOrientation::IDENTITY))

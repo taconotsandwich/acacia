@@ -128,12 +128,12 @@ fn mutate_read_and_clear_round_trip() {
 
         let values = [
             ("b", SettingValue::Bool(true)),
-            ("i", SettingValue::I32(-5)),
-            ("u", SettingValue::U32(8)),
-            ("f", SettingValue::F32(1.5)),
-            ("v2", SettingValue::Vec2(Vector2::new(1.0, 2.0))),
-            ("v3", SettingValue::Vec3(Vector3::new(1.0, 2.0, 3.0))),
-            ("v4", SettingValue::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0))),
+            ("i", SettingValue::Int(-5)),
+            ("u", SettingValue::UInt(8)),
+            ("f", SettingValue::Float(1.5)),
+            ("v2", SettingValue::Vector2(Vector2::new(1.0, 2.0))),
+            ("v3", SettingValue::Vector3(Vector3::new(1.0, 2.0, 3.0))),
+            ("v4", SettingValue::Vector4(Vector4::new(1.0, 2.0, 3.0, 4.0))),
             ("c", SettingValue::Color(Color::new(0.2, 0.4, 0.6, 0.8))),
             ("e", SettingValue::Enum(1)),
             ("a", SettingValue::AssetReference(AssetId::from_stable_name("ffi-test"))),
@@ -187,7 +187,7 @@ fn every_export_requires_authored_overrides() {
         };
         assert_eq!(status, StatusCode::ComponentNotFound);
         assert_eq!(
-            write_setting(entity, feature, "threshold", &SettingValue::F32(1.0)),
+            write_setting(entity, feature, "threshold", &SettingValue::Float(1.0)),
             StatusCode::ComponentNotFound
         );
         assert_eq!(
@@ -229,12 +229,12 @@ fn deferred_commands_read_through_overlay_and_commit_on_flush() {
             };
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(
-                write_setting(ffi_entity, feature, "max_blur_radius", &SettingValue::F32(0.05)),
+                write_setting(ffi_entity, feature, "max_blur_radius", &SettingValue::Float(0.05)),
                 StatusCode::Ok
             );
             assert_eq!(
                 read_setting(ffi_entity, feature, "max_blur_radius"),
-                Ok(Some(SettingValue::F32(0.05)))
+                Ok(Some(SettingValue::Float(0.05)))
             );
             deferred.commit();
             end_script_overlay();
@@ -255,7 +255,7 @@ fn deferred_commands_read_through_overlay_and_commit_on_flush() {
             assert_eq!(stored.feature_enabled("acacia::depth_of_field"), Some(true));
             assert_eq!(
                 stored.feature_setting("acacia::depth_of_field", "max_blur_radius"),
-                Some(&SettingValue::F32(0.05))
+                Some(&SettingValue::Float(0.05))
             );
         });
     })
@@ -324,7 +324,7 @@ fn invalid_arguments_are_rejected_without_mutating() {
                 "acacia::bloom".len() as i32,
                 b"intensity".as_ptr(),
                 "intensity".len() as i32,
-                acacia_render::engine::setting_value_kind_to_u8(SettingValueKind::F32),
+                acacia_render::engine::setting_value_kind_to_u8(SettingValueKind::Float),
                 bytes.as_ptr(),
                 bytes.len() as i32,
             )

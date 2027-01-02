@@ -1,5 +1,6 @@
 //! DOM-style UI event types exposed to Rust and C# scripts.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2, WindowId};
 use acacia_events::{PropagationOutcome, u64_to_entity};
 

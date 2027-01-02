@@ -15,8 +15,8 @@ fn default_values() {
 
 #[test]
 fn a_snapshot_carries_the_game_clock_scale_and_pause() {
-    let mut time = Time::new();
-    time.set_scale(0.25).unwrap();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
+    time.set_time_scale(0.25).unwrap();
     time.set_paused(true);
     let snapshot = TimeSnapshot::from_time(&time);
     assert_eq!((snapshot.scale, snapshot.paused), (0.25, true));

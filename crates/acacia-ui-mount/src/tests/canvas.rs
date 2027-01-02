@@ -1,5 +1,7 @@
 use super::*;
+use crate::engine::UICanvasDocumentHandle;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::window_id_from_raw;
 
 #[test]
@@ -29,7 +31,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     let clock = ClockId::new("ui").expect("valid clock id");
 
     let built = UICanvas::default()
-        .with_document_id(Handle::new(doc_id))
+        .with_document_id_handle(Handle::new(doc_id))
         .with_mode(RenderMode::WorldSpace)
         .with_frame_mode(CanvasFrameMode::CameraFrame)
         .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
@@ -67,7 +69,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
 
     let doc_id_2 = AssetId::new();
     let mut mutated = built;
-    mutated.set_document_id(Handle::new(doc_id_2));
+    mutated.set_document_id_handle(Handle::new(doc_id_2));
     mutated.set_mode(RenderMode::ScreenSpaceCamera);
     mutated.set_frame_mode(CanvasFrameMode::Window);
     mutated.set_scale_mode(CanvasScaleMode::ConstantPhysicalSize);

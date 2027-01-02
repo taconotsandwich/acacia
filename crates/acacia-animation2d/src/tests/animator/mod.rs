@@ -231,7 +231,7 @@ fn sprite_animator_tick_system_isolates_game_real_and_custom_clocks() {
         let mut time = app.world.resource_mut::<Time>();
         time.add_clock(cutscene).unwrap();
         time.set_clock_scale(cutscene, 2.0).unwrap();
-        time.set_scale(0.0).unwrap();
+        time.set_time_scale(0.0).unwrap();
         acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.25);
     }
 

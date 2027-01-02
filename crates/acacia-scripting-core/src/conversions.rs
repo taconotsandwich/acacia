@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{asset_id_as_bytes, asset_id_from_bytes, texture_ref_from_wire, texture_ref_to_wire};
 use acacia_core::{ComponentTypeId, Entity, Quaternion, TextureRef, Vector2, Vector3};
 use acacia_ffi_abi::In;

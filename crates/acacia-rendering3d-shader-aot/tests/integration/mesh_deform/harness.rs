@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 #[cfg(feature = "acacia-animation3d")]
 use std::sync::Arc;
 

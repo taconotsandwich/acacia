@@ -26,6 +26,8 @@ namespace Acacia.SourceGenerator
                 )
                 .Where(static info => info != null);
 
+            ReportSettingsWrites(context);
+
             IncrementalValueProvider<ImmutableArray<DataAssetInfo?>> collected = dataProvider.Collect();
 
             context.RegisterSourceOutput(collected, static (spc, items) =>
@@ -292,6 +294,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using System.Collections.Generic;");
             sb.AppendLine("using System.Runtime.CompilerServices;");
             sb.AppendLine("using Acacia.Engine;");
+            sb.AppendLine("using Acacia.Engine.CompilerServices;");
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Engine");
             sb.AppendLine("{");

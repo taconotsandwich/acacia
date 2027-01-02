@@ -4,6 +4,7 @@ use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::WorldTransform3D;
 use acacia_light3d::{AtmosphereLight, AtmosphereTransmittance, DirectionalLight3D};
 use acacia_render::CurrentRenderCamera;
+use acacia_zone::engine::ZoneProfileHandle;
 use glam::{Quat, Vec3};
 
 fn scene() -> (World, Entity, Entity) {
@@ -121,7 +122,7 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
             .with_weight(0.5)
             .unwrap()
             .with_layers(acacia_zone::ZoneLayerMask::new(1))
-            .with_profile(profile),
+            .with_profile_handle(profile),
     );
     world.insert(zone, WorldTransform3D::default());
     let set_zones = |world: &mut World, layers: u32| {

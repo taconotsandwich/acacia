@@ -77,7 +77,7 @@ public partial class TreeSerializerTests
     [Fact]
     public void References_AWriteRejectsATypeTheModelDoesNotList()
     {
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             TreeSerializer.Write(new TreeAbilityBook { second = new TreeBlink() })
         );
 
@@ -97,7 +97,7 @@ public partial class TreeSerializerTests
             ["all"] = new List<object> { Object(1, DashType), Object(2, "Game.Missing") },
         };
 
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
 
         Assert.Equal("all[1]", error.Path);
         Assert.Equal(
@@ -135,7 +135,7 @@ public partial class TreeSerializerTests
             ["second"] = Ref(7),
         };
 
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
 
         Assert.Equal(path, error.Path);
         Assert.Equal(detail, error.Detail);
@@ -150,7 +150,7 @@ public partial class TreeSerializerTests
             ["second"] = Object(1, DashType),
         };
 
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
 
         Assert.Equal("second", error.Path);
         Assert.Equal("'$id' 1 appears twice.", error.Detail);
@@ -166,7 +166,7 @@ public partial class TreeSerializerTests
             ["second"] = Object(1, DashType),
         };
 
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
 
         Assert.Equal("all[0]", error.Path);
         Assert.Equal("'$id' 1 appears twice.", error.Detail);
@@ -278,7 +278,7 @@ public partial class TreeSerializerTests
         var shared = new TreeFlameBolt { power = 7 };
         AcaciaDataAsset baseTyped = new TreeSpellBook { backup = shared, spell = shared };
 
-        var error = Assert.Throws<TreeValueException>(() => TreeSerializer.WriteDataAsset(baseTyped));
+        var error = Assert.Throws<TreeException>(() => TreeSerializer.WriteDataAsset(baseTyped));
 
         // Fields write in key order (`backup`, then `spell`), so `spell` is the shared occurrence.
         Assert.Equal("spell", error.Path);

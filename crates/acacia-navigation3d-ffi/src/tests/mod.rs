@@ -1,6 +1,7 @@
 mod components;
 
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Transform3D, World};
 use acacia_ffi_abi::Out;

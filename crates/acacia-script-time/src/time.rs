@@ -45,10 +45,10 @@ impl Default for TimeSnapshot {
 impl TimeSnapshot {
     pub fn from_time(time: &Time) -> Self {
         Self {
-            elapsed: time.total_secs(),
-            delta_time: time.delta_secs(),
-            unscaled_elapsed: time.unscaled_total_secs(),
-            unscaled_delta_time: time.unscaled_delta_secs(),
+            elapsed: time.elapsed_time(),
+            delta_time: time.delta_time(),
+            unscaled_elapsed: time.unscaled_elapsed_time(),
+            unscaled_delta_time: time.unscaled_delta_time(),
             fixed_delta_time: time.fixed_delta_time(),
             frame_count: time.frame_count(),
             fixed_tick_count: time.fixed_tick_count(),
@@ -73,7 +73,7 @@ impl TimeSnapshot {
         let mut time = state.into_time();
         time.set_paused(self.paused);
         // A refused scale changes nothing, so the new clock keeps normal speed.
-        let _ = time.set_scale(self.scale);
+        let _ = time.set_time_scale(self.scale);
         time
     }
 }
@@ -123,7 +123,7 @@ mod driver {
     /// and [`script_fixed_time_key`].
     pub fn install_script_time(app: &mut App) {
         if app.world.get_resource::<Time>().is_none() {
-            app.add_resource(Time::default());
+            app.add_resource(acacia_app::engine::TimeState::new().into_time());
         }
         app.schedule.upsert_exclusive_system(
             Phase::EarlyUpdate,

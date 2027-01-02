@@ -178,6 +178,7 @@ public sealed partial class Transform2D : Component2D
         {
             var transform = ToFfiTransform(position, rotation, scale);
             var status = NativeMethods.acacia_transform2d_teleport(Entity, (IntPtr)(&transform));
+            TeleportException.ThrowIfRefused(status, "Failed to teleport local transform");
             ThrowIfFailed(status, "Failed to teleport local transform");
             TransformFrameCache.RecordTeleport2D(Entity, transform);
         }

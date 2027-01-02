@@ -153,7 +153,7 @@ impl Plugin for AuthorityPlugin {
             let max_velocity = self.max_velocity;
             let max_health = self.max_health;
             app.add_exclusive_system_to_set(Phase::LateUpdate, NET_VALIDATE_SET, move |world: &mut World| {
-                let dt = world.get_resource::<Time>().map_or(dt, |time| time.delta_secs());
+                let dt = world.get_resource::<Time>().map_or(dt, |time| time.delta_time());
                 run_validation(world, dt, max_speed, max_velocity, max_health);
             });
             // Per-connection cleanup on disconnect: when a client

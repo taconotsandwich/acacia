@@ -134,7 +134,7 @@ impl Update for Ticker {
         // resolves the resource by name. Record what came back so the host test can
         // assert it saw the real, host-inserted value.
         let bits = match cx.resource::<Time>() {
-            Some(time) => time.delta_secs().to_bits(),
+            Some(time) => time.delta_time().to_bits(),
             None => MISSING_DELTA_BITS,
         };
         LAST_DELTA_BITS.store(bits, Ordering::SeqCst);

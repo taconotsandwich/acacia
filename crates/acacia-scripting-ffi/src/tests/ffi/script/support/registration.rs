@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 pub(crate) fn fixed_i32_field_map_entry(name: &str, field_name: &str) -> FieldBlobEntry {
     acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_graph_editor::frame::GraphSessionHandle;
 use acacia_graph_editor::session::GraphEditing;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 const SOURCE: &str = "22222222-2222-4222-8222-222222222222";
 const RICH: &[u8] = include_bytes!(concat!(
@@ -224,7 +225,7 @@ fn graph_controls_rebind_after_document_reload() {
         .world
         .get_component::<UICanvas>(entity)
         .unwrap()
-        .document_id()
+        .document_id_handle()
         .clone();
     assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
     app.world

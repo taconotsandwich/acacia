@@ -1,5 +1,6 @@
 use super::*;
 use crate::{TestCommand, TestStatus};
+use acacia_core::engine::EntityBits;
 use acacia_ecs::{Entity, World};
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_host::{

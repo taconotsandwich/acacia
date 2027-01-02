@@ -135,14 +135,7 @@ fn a_file_the_game_does_not_load_is_refused_at_the_call() {
 fn queued_spawn_can_parent_a_later_spawn_in_the_same_callback() {
     let mut world = world();
     let parent = enqueue(&mut world, file(), SpawnOptions::default());
-    let child = enqueue(
-        &mut world,
-        file(),
-        SpawnOptions {
-            parent: Some(parent),
-            ..Default::default()
-        },
-    );
+    let child = enqueue(&mut world, file(), SpawnOptions::default().with_parent(parent));
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     assert_eq!(world.get_component::<acacia_ecs::Parent>(child).unwrap().0, parent);
     assert_eq!(world.alive_count(), 4);
@@ -180,14 +173,7 @@ fn delayed_destroy_of_a_pending_root_covers_the_spawned_children() {
 fn dead_parent_rejects_at_flush_and_releases_the_entire_spawn() {
     let mut world = world();
     let parent = acacia_node::create_node(&mut world, NodeDimension::General);
-    let root = enqueue(
-        &mut world,
-        file(),
-        SpawnOptions {
-            parent: Some(parent),
-            ..Default::default()
-        },
-    );
+    let root = enqueue(&mut world, file(), SpawnOptions::default().with_parent(parent));
     world.despawn(parent);
     assert_eq!(flush_core_commands(&mut world), StatusCode::EntityDead);
     assert!(!world.is_alive(root));
@@ -243,7 +229,7 @@ fn materialization_panic_retires_components_and_restores_the_registry() {
 fn two_dimensional_world_placement_survives_parenting() {
     use acacia_core::NodePose2D;
     use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
-    use acacia_scripting_core::spawn::SpawnPlacement;
+
     let mut world = world();
     let parent = acacia_node::create_node(&mut world, NodeDimension::D2);
     world.add_component(
@@ -261,15 +247,9 @@ fn two_dimensional_world_placement_survives_parenting() {
     let root = enqueue(
         &mut world,
         file,
-        SpawnOptions {
-            parent: Some(parent),
-            placement: Some(SpawnPlacement::D2(NodePose2D::new(
-                Vector2::new(120.0, 70.0),
-                0.0,
-                Vector2::ONE,
-            ))),
-            ..Default::default()
-        },
+        SpawnOptions::default()
+            .with_parent(parent)
+            .with_placement(NodePose2D::new(Vector2::new(120.0, 70.0), 0.0, Vector2::ONE)),
     );
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     let local = world.get_component::<Transform2D>(root).unwrap();
@@ -316,15 +296,7 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
             node.dimension = Some("2d".into());
             node.transform_2d = Some(pose.clone());
         }
-        let root = enqueue(
-            &mut world,
-            file,
-            SpawnOptions {
-                parent: Some(parent),
-                placement,
-                keep_world_pose,
-            },
-        );
+        let root = enqueue(&mut world, file, spawn_options(parent, placement, keep_world_pose));
         assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
         let local = *world.get_component::<Transform2D>(root).unwrap();
         assert!(
@@ -373,15 +345,7 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
             node.dimension = Some("2d".into());
             node.transform_2d = Some(pose.clone());
         }
-        let root = enqueue(
-            &mut world,
-            file,
-            SpawnOptions {
-                parent: Some(parent),
-                placement,
-                keep_world_pose,
-            },
-        );
+        let root = enqueue(&mut world, file, spawn_options(parent, placement, keep_world_pose));
         assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
         assert_eq!(world.get_component::<acacia_ecs::Parent>(root).unwrap().0, parent);
         let local = world.get_component::<Transform2D>(root).unwrap();
@@ -395,7 +359,7 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
 #[test]
 fn invalid_3d_placement_is_rejected_before_reserving_entities() {
     use acacia_core::NodePose3D;
-    use acacia_scripting_core::spawn::SpawnPlacement;
+
     for rotation in [[0.0; 4], [f32::MAX; 4], [f32::NAN; 4]] {
         let mut world = world();
         let mut file = file();
@@ -408,14 +372,11 @@ fn invalid_3d_placement_is_rejected_before_reserving_entities() {
             scope.world(),
             AssetId::new(),
             file,
-            SpawnOptions {
-                placement: Some(SpawnPlacement::D3(NodePose3D::new(
-                    Vector3::ZERO,
-                    Quaternion::from_array(rotation),
-                    Vector3::ONE,
-                ))),
-                ..Default::default()
-            },
+            SpawnOptions::default().with_placement(NodePose3D::new(
+                Vector3::ZERO,
+                Quaternion::from_array(rotation),
+                Vector3::ONE,
+            )),
         );
         assert_eq!(result, Err(StatusCode::InvalidArgument));
         assert_eq!(scope.world().alive_count(), 0);
@@ -427,17 +388,13 @@ fn invalid_3d_placement_is_rejected_before_reserving_entities() {
 fn three_dimensional_placement_requires_the_3d_package() {
     use acacia_core::NodePose3D;
     use acacia_scripting_core::error_buffer::peek_last_error;
-    use acacia_scripting_core::spawn::SpawnPlacement;
     let mut world = world();
     let mut scope = DeferredWorldScope::enter(&mut world);
     let result = enqueue_node_file(
         scope.world(),
         AssetId::new(),
         file(),
-        SpawnOptions {
-            placement: Some(SpawnPlacement::D3(NodePose3D::IDENTITY)),
-            ..Default::default()
-        },
+        SpawnOptions::default().with_placement(NodePose3D::IDENTITY),
     );
     assert_eq!(result, Err(StatusCode::DimensionMismatch));
     assert_eq!(scope.world().alive_count(), 0);
@@ -453,7 +410,7 @@ fn three_dimensional_placement_requires_the_3d_package() {
 fn three_dimensional_world_placement_survives_parenting() {
     use acacia_core::NodePose3D;
     use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
-    use acacia_scripting_core::spawn::SpawnPlacement;
+
     let mut world = world();
     let parent = acacia_node::create_node(&mut world, NodeDimension::D3);
     world.add_component(
@@ -471,15 +428,13 @@ fn three_dimensional_world_placement_survives_parenting() {
     let root = enqueue(
         &mut world,
         file,
-        SpawnOptions {
-            parent: Some(parent),
-            placement: Some(SpawnPlacement::D3(NodePose3D::new(
+        SpawnOptions::default()
+            .with_parent(parent)
+            .with_placement(NodePose3D::new(
                 Vector3::splat(20.0),
                 Quaternion::IDENTITY,
                 Vector3::ONE,
-            ))),
-            ..Default::default()
-        },
+            )),
     );
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     let local = world.get_component::<Transform3D>(root).unwrap();
@@ -561,10 +516,7 @@ fn a_created_node_goes_under_its_parent() {
         &mut world,
         None,
         NodeDimension::General,
-        SpawnOptions {
-            parent: Some(parent),
-            ..Default::default()
-        },
+        SpawnOptions::default().with_parent(parent),
     )
     .unwrap();
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
@@ -582,12 +534,7 @@ fn node_creation_refuses_an_unknown_dimension_and_placement_on_a_general_node() 
         enqueue_node(scope.world(), None, 9, SpawnOptions::default()),
         Err(StatusCode::InvalidArgument)
     );
-    let placed = SpawnOptions {
-        placement: Some(acacia_scripting_core::spawn::SpawnPlacement::D2(
-            acacia_core::NodePose2D::IDENTITY,
-        )),
-        ..Default::default()
-    };
+    let placed = SpawnOptions::default().with_placement(acacia_core::NodePose2D::IDENTITY);
     assert_eq!(
         enqueue_node(
             scope.world(),
@@ -609,10 +556,7 @@ fn a_created_node_under_a_dead_parent_is_released_at_the_flush() {
         &mut world,
         None,
         NodeDimension::General,
-        SpawnOptions {
-            parent: Some(parent),
-            ..Default::default()
-        },
+        SpawnOptions::default().with_parent(parent),
     )
     .unwrap();
     world.despawn(parent);
@@ -641,7 +585,7 @@ fn node_creation_outside_a_deferred_scope_is_refused() {
 fn a_placed_three_dimensional_node_keeps_its_world_pose_under_its_parent() {
     use acacia_core::NodePose3D;
     use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
-    use acacia_scripting_core::spawn::SpawnPlacement;
+
     let mut world = world();
     let parent = acacia_node::create_node(&mut world, NodeDimension::D3);
     world.add_component(
@@ -654,15 +598,13 @@ fn a_placed_three_dimensional_node_keeps_its_world_pose_under_its_parent() {
         &mut world,
         None,
         NodeDimension::D3,
-        SpawnOptions {
-            parent: Some(parent),
-            placement: Some(SpawnPlacement::D3(NodePose3D::new(
+        SpawnOptions::default()
+            .with_parent(parent)
+            .with_placement(NodePose3D::new(
                 Vector3::splat(20.0),
                 Quaternion::IDENTITY,
                 Vector3::ONE,
-            ))),
-            ..Default::default()
-        },
+            )),
     )
     .unwrap();
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
@@ -676,14 +618,22 @@ fn a_placed_three_dimensional_node_keeps_its_world_pose_under_its_parent() {
 #[test]
 fn a_three_dimensional_node_under_a_two_dimensional_placement_is_refused() {
     let mut world = world();
-    let placed = SpawnOptions {
-        placement: Some(acacia_scripting_core::spawn::SpawnPlacement::D2(
-            acacia_core::NodePose2D::IDENTITY,
-        )),
-        ..Default::default()
-    };
+    let placed = SpawnOptions::default().with_placement(acacia_core::NodePose2D::IDENTITY);
     assert_eq!(
         create(&mut world, None, NodeDimension::D3, placed),
         Err(StatusCode::DimensionMismatch)
     );
+}
+
+#[cfg(feature = "dimension-2d")]
+fn spawn_options(
+    parent: Entity,
+    placement: Option<acacia_scripting_core::spawn::SpawnPlacement>,
+    keep_world_pose: bool,
+) -> SpawnOptions {
+    let mut options = SpawnOptions::default()
+        .with_parent(parent)
+        .with_keep_world_pose(keep_world_pose);
+    options.placement = placement;
+    options
 }

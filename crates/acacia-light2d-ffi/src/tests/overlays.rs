@@ -1,4 +1,5 @@
 use crate::overlays::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2};
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay};
 

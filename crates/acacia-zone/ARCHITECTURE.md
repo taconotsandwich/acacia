@@ -48,7 +48,7 @@ Package: `acacia-core`. Zone: runtime.
 - `ZoneProfile`: the asset (`TYPE_NAME` `acacia.zone.zoneprofile`): the
   stored field tables by type name, the blocks compiled against the
   inventory, and a revision that advances on each edit. Scripts read it;
-  the editor and engine build it with `engine::insert_zone_override`.
+  the editor and engine build it with `engine::insert_zone_override`. `engine::ZoneProfileHandle` reads and sets a zone's loaded profile.
 - `SettingBlock` (core): one type's values, each a `SettingOverride`
   whose `overrides` flag says whether the zone sets that field.
 - `ZoneSnapshot3D` (and 2D): the prepared zones at a revision, global rows

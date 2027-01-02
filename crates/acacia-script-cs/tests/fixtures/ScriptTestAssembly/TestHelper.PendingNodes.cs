@@ -46,7 +46,7 @@ public static partial class TestHelper
             liveBits,
             spawnedBits,
             (live, root) => live.Clone(
-                new SpawnOptions { Parent = root, Pose3D = NodePose3D.Identity }));
+                new SpawnOptions { Parent = root, Placement = NodePose3D.Identity }));
 
     /// <summary>
     /// Spawns the node asset through the attached spawner and runs <paramref name="act"/>

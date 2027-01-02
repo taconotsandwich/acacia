@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use serde_json::Value;
 
 mod dom_op;

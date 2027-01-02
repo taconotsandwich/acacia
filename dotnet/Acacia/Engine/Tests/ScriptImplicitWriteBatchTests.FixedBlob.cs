@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Acacia.Engine.CompilerServices;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

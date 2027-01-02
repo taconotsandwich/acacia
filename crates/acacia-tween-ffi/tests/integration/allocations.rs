@@ -1,4 +1,5 @@
 use acacia_benchmark_support::allocations_during;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_events::{

@@ -178,24 +178,22 @@ impl ParallaxLayer {
         Ok(self)
     }
 
-    /// Name of the `Time` clock domain driving [`ParallaxLayer::autoscroll`]
-    /// (`"game"` by default).
+    /// The clock that drives [`ParallaxLayer::autoscroll`], [`ClockId::GAME`]
+    /// by default.
     #[inline]
-    pub fn clock(&self) -> &str {
-        self.clock.as_str()
+    pub const fn clock(&self) -> ClockId {
+        self.clock
     }
 
-    /// Set the `Time` clock domain driving [`ParallaxLayer::autoscroll`].
-    pub fn set_clock(&mut self, clock: &str) -> Result<(), ParallaxLayerError> {
-        let valid = crate::engine::check_set_clock(self, clock)?;
-        crate::engine::apply_set_clock(self, valid);
-        Ok(())
+    pub fn set_clock(&mut self, clock: ClockId) {
+        crate::engine::apply_set_clock(self, clock);
     }
 
     /// Builder form of [`ParallaxLayer::set_clock`].
-    pub fn with_clock(mut self, clock: &str) -> Result<Self, ParallaxLayerError> {
-        self.set_clock(clock)?;
-        Ok(self)
+    #[must_use]
+    pub fn with_clock(mut self, clock: ClockId) -> Self {
+        self.set_clock(clock);
+        self
     }
 }
 

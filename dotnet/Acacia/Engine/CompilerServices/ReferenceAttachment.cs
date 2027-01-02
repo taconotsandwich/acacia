@@ -1,12 +1,11 @@
 using System.ComponentModel;
-using Acacia.Engine.CompilerServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
 public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
 {
-    public const ulong MaxReferenceId = long.MaxValue;
+    public static ulong MaxReferenceId => long.MaxValue;
 
     public ReferenceAttachmentState State { get; }
     public Entity Entity { get; }

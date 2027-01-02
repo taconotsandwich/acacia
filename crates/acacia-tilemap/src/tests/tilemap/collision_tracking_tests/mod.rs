@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::{AssetId, Vector2Int};
 use acacia_loader::Handle;
 
@@ -9,8 +10,8 @@ fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
     Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_cell_bounds(bounds)
         .unwrap()
 }
@@ -81,11 +82,11 @@ fn dependency_and_grid_mutators_invalidate_all() {
     let mut map = tilemap(rect(0, 0, 2, 2));
 
     let before_tileset = map.content_revision();
-    map.set_tileset(Handle::<Tileset2D>::new(AssetId::new()));
+    map.set_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()));
     assert_eq!(map.collision_invalidation_since(before_tileset), DirtyInvalidation::All);
 
     let before_tile_data = map.content_revision();
-    map.set_tile_data(Handle::<TileData2D>::new(AssetId::new()));
+    map.set_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()));
     assert_eq!(
         map.collision_invalidation_since(before_tile_data),
         DirtyInvalidation::All

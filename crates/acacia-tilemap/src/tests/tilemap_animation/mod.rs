@@ -1,10 +1,11 @@
 use super::*;
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::{AssetId, RectInt, Vector2Int};
 
 use crate::TileCell2D;
 
 fn frame(id: AssetId) -> TilemapAnimationFrame {
-    TilemapAnimationFrame::new(Handle::new(id))
+    TilemapAnimationFrame::new(acacia_core::AssetRef::new(id))
 }
 
 fn clip(repeat_count: u32, direction: PlaybackDirection) -> (TilemapAnimationClip, [AssetId; 3]) {
@@ -112,8 +113,8 @@ fn selection_replaces_the_tile_data_and_clears_the_cells() {
     let mut animator = TilemapAnimator::new(clip_handle);
     animator.seek(0.15);
     let mut tilemap = Tilemap2D::default()
-        .with_tileset(Handle::new(AssetId::new()))
-        .with_tile_data(Handle::new(ids[0]))
+        .with_tileset_handle(Handle::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(ids[0]))
         .with_cell_bounds(RectInt::new(Vector2Int::new(-2, 3), Vector2Int::new(2, 1)))
         .unwrap();
     tilemap.set_tile(Vector2Int::new(-1, 3), TileCell2D::new(5)).unwrap();

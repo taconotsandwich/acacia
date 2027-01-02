@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::Arc;
 
 use acacia_editor_host::viewport_contract::AuthoringOverlay;

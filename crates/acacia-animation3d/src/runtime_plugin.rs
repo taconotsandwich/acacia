@@ -119,7 +119,9 @@ impl Plugin for AnimationRuntimePlugin {
             app.add_resource(MotionMatchAsyncQueries::default());
         }
         add_default_resource::<SocketAttachmentCache>(app);
-        add_default_resource::<acacia_app::Time>(app);
+        if app.world.get_resource::<acacia_app::Time>().is_none() {
+            app.add_resource(acacia_app::engine::TimeState::new().into_time());
+        }
         add_default_resource::<acacia_app::FrameDemand>(app);
         add_default_resource::<AnimationControllerOutputCache>(app);
         add_default_resource::<AnimationEvaluationCache>(app);

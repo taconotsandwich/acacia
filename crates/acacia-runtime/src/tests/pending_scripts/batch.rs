@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 

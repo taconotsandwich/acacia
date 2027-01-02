@@ -32,10 +32,7 @@ fn packaged_fixture_and_capability_preflight_rejects_unsupported_cases() {
         .unwrap(),
         engine_packages: vec!["acacia-core".into()],
     };
-    let mut options = TestOptions {
-        fixture: "assets/start.acacia".into(),
-        ..Default::default()
-    };
+    let mut options = TestOptions::default().with_fixture("assets/start.acacia");
     boot::preflight(&info, &options, false).unwrap();
     options.fixture = "assets/other.acacia".into();
     assert_eq!(
@@ -48,7 +45,7 @@ fn packaged_fixture_and_capability_preflight_rejects_unsupported_cases() {
     options.requires = vec!["snapshots.image".into()];
     assert!(boot::preflight(&info, &options, true).is_err());
     options.requires.clear();
-    options.gpu_adapter = Some(acacia_test::TestGpuAdapter::Hardware);
+    options = acacia_test::engine::with_test_gpu_adapter(options, Some(acacia_test::TestGpuAdapter::Hardware));
     assert_eq!(
         boot::preflight(&info, &options, true).unwrap_err().kind,
         FailureKind::Capability
@@ -230,18 +227,12 @@ fn preflight_requires_compiled_rendering_and_ui_features() {
         .unwrap(),
         engine_packages: vec!["acacia-rendering".into(), "acacia-ui".into()],
     };
-    let offscreen = TestOptions {
-        presentation: TestPresentation::Offscreen,
-        ..Default::default()
-    };
+    let offscreen = TestOptions::default().with_presentation(TestPresentation::Offscreen);
     assert_eq!(
         boot::preflight(&info, &offscreen, false).is_ok(),
         cfg!(feature = "rendering")
     );
-    let ui_req = TestOptions {
-        requires: vec!["ui".into()],
-        ..Default::default()
-    };
+    let ui_req = TestOptions::default().with_requires(vec!["ui".into()]);
     assert_eq!(boot::preflight(&info, &ui_req, false).is_ok(), cfg!(feature = "ui"));
 }
 
@@ -275,12 +266,10 @@ fn packaged_player_stdio_runs_and_executes_rust_case() {
         .find(|test| test.name == "ApplicationCase")
         .unwrap()
         .id;
-    let options = TestOptions {
-        host: TestHost::Player,
-        presentation: TestPresentation::Headless,
-        max_frames: 8,
-        ..Default::default()
-    };
+    let options = TestOptions::default()
+        .with_host(TestHost::Player)
+        .with_presentation(TestPresentation::Headless)
+        .with_max_frames(8);
     let mut requests = vec![
         WorkerRequestEnvelope {
             id: 1,

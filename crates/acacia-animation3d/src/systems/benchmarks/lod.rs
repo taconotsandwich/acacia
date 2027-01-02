@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::hint::black_box;
 use std::sync::Arc;

@@ -30,8 +30,8 @@ fn loaded_tileset() -> Handle<Tileset2D> {
 fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset2D>, x: f32) -> Entity {
     let entity = world.spawn();
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset.clone())
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset.clone())
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(bounds(0, 0, 1, 1), vec![cell(0)]).unwrap());
     world.add_component(entity, tilemap);
     world.add_component(
@@ -81,8 +81,8 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
     world.add_component(
         tilemap,
         Tilemap2D::default()
-            .with_tileset(loaded_tileset())
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(loaded_tileset())
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(TileData2D::new(bounds(0, 0, 64, 64), vec![cell(0); 64 * 64]).unwrap()),
     );
     world.add_component(tilemap, WorldTransform2D::default());
@@ -122,8 +122,8 @@ fn every_layout_setting_redraws_the_cached_tilemap() {
     world.add_component(
         tilemap,
         Tilemap2D::default()
-            .with_tileset(loaded_tileset())
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(loaded_tileset())
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(TileData2D::new(bounds(0, 0, 4, 4), vec![cell(0); 16]).unwrap())
             .with_projection(TilemapProjection::Hexagonal)
             .with_hex_side_length(8),

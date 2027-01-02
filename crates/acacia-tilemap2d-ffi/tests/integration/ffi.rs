@@ -8,6 +8,7 @@
 
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use std::path::Path;
 
 use acacia_ecs::World;
@@ -155,8 +156,8 @@ fn spawn_tilemap(tileset: Handle<Tileset2D>, size: UVec2, tiles: Vec<TileCell2D>
 fn spawn_tilemap_in(tileset: Handle<Tileset2D>, bounds: RectInt, tiles: Vec<TileCell2D>) -> FfiEntity {
     let entity = acacia_entity_create();
     let tilemap = Tilemap2D::default()
-        .with_tileset(tileset)
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(tileset)
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(bounds, tiles).expect("one cell per bounds cell"));
     with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), tilemap));
     entity

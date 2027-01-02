@@ -7,26 +7,15 @@ fn table(source: &str) -> Table {
     toml::from_str(source).unwrap()
 }
 
-fn field(name: &str, kind: SettingValueKind, default: SettingValue, range: Option<SettingRange>) -> SettingField {
-    let blend = if kind == SettingValueKind::F32 {
+fn field(name: &str, default: SettingValue, range: Option<SettingRange>) -> SettingField {
+    let blend = if default.kind() == SettingValueKind::Float {
         SettingBlend::Lerp
     } else {
         SettingBlend::Step
     };
-    SettingField::new(
-        name.to_owned(),
-        kind,
-        default,
-        blend,
-        name.to_owned(),
-        String::new(),
-        range,
-        Vec::new(),
-        None,
-        None,
-        Vec::new(),
-    )
-    .unwrap()
+    let mut field = SettingField::new(name, default).with_blend(blend).with_label(name);
+    field.range = range;
+    field
 }
 
 fn range(min: Option<f64>, max: Option<f64>) -> Option<SettingRange> {
@@ -62,24 +51,9 @@ fn registry() -> RenderFeatureConstructorRegistry {
     let bloom = SettingSchema::new(
         "acacia::bloom".to_owned(),
         vec![
-            field(
-                "threshold",
-                SettingValueKind::F32,
-                SettingValue::F32(1.0),
-                range(Some(0.0), None),
-            ),
-            field(
-                "scatter",
-                SettingValueKind::F32,
-                SettingValue::F32(0.7),
-                range(Some(0.0), Some(1.0)),
-            ),
-            field(
-                "max_iterations",
-                SettingValueKind::U32,
-                SettingValue::U32(6),
-                range(Some(1.0), None),
-            ),
+            field("threshold", SettingValue::Float(1.0), range(Some(0.0), None)),
+            field("scatter", SettingValue::Float(0.7), range(Some(0.0), Some(1.0))),
+            field("max_iterations", SettingValue::UInt(6), range(Some(1.0), None)),
         ],
     )
     .unwrap();
@@ -91,8 +65,7 @@ fn registry() -> RenderFeatureConstructorRegistry {
         "renderer2d".to_owned(),
         vec![field(
             "isometric_angle",
-            SettingValueKind::F32,
-            SettingValue::F32(45.0),
+            SettingValue::Float(45.0),
             range(Some(0.0), Some(90.0)),
         )],
     )
@@ -585,12 +558,7 @@ fn a_feature_registered_only_through_its_descriptor_compiles_with_its_settings()
     let mut registry = registry();
     let outline = SettingSchema::new(
         "game::outline".to_owned(),
-        vec![field(
-            "width",
-            SettingValueKind::F32,
-            SettingValue::F32(2.0),
-            range(Some(0.0), Some(8.0)),
-        )],
+        vec![field("width", SettingValue::Float(2.0), range(Some(0.0), Some(8.0)))],
     )
     .unwrap();
     registry.register(

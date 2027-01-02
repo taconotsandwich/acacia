@@ -442,18 +442,16 @@ impl Animator2D {
         self
     }
 
-    pub fn clock(&self) -> &str {
-        self.clock.as_str()
+    pub fn clock(&self) -> ClockId {
+        self.clock
     }
 
-    pub fn set_clock(&mut self, clock: &str) {
-        if let Ok(clock_id) = ClockId::new(clock) {
-            self.clock = clock_id;
-        }
+    pub fn set_clock(&mut self, clock: ClockId) {
+        self.clock = clock;
     }
 
     #[must_use]
-    pub fn with_clock(mut self, clock: &str) -> Self {
+    pub fn with_clock(mut self, clock: ClockId) -> Self {
         self.set_clock(clock);
         self
     }

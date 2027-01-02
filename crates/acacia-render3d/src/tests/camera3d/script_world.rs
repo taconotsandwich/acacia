@@ -19,7 +19,7 @@ fn harness_with_camera_resources() -> ScriptHarness {
     harness.insert_resource(acacia_render::settings::AcaciaRenderPipelineAsset::default());
     harness.insert_resource(acacia_gpu::RuntimeRenderTextureRegistry::new());
     harness.insert_resource(acacia_render::render_texture_asset::AssetTargets::default());
-    harness.insert_resource(acacia_app::Time::default());
+    harness.insert_resource(acacia_app::engine::TimeState::new().into_time());
     harness
 }
 

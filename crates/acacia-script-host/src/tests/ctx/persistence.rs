@@ -4,6 +4,7 @@
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
+use acacia_core::engine::EntityBits;
 use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicU64, Ordering};

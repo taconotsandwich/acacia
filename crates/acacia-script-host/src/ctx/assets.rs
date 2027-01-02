@@ -56,14 +56,6 @@ pub use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 #[derive(Debug)]
 pub struct Assets;
 
-/// The catalog marker used to load reusable node assets from a script plugin.
-#[derive(Debug)]
-pub struct NodeAsset;
-impl acacia_core::Resource for NodeAsset {}
-impl acacia_core::Asset for NodeAsset {
-    const TYPE_NAME: &'static str = "acacia.node.nodeasset";
-}
-
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
     AssetOpError, add_asset_ref, alloc_asset_handle, asset_path, binary_asset, dependency_at, dependency_count,
@@ -281,7 +273,7 @@ impl AssetSeam {
     /// rather than a panic or a handle that stands for nothing.
     pub fn unavailable() -> Self {
         Self {
-            spawn_node: |_, _, _| Err(StatusCode::NotReady),
+            spawn_node: |_, _, _| Err(StatusCode::InternalError),
             load_id: |_, _| Err(AssetError::Unavailable),
             get_loaded: |_, _, _| Err(AssetError::Unavailable),
             resolve_key: |_, _| Err(AssetError::Unavailable),
@@ -574,15 +566,17 @@ impl super::World {
     /// children.
     pub fn spawn(
         ctx: &mut super::ScriptCtx<'_>,
-        asset: &AssetHandle<NodeAsset>,
+        asset: &AssetHandle<acacia_node::NodeAsset>,
         options: SpawnOptions,
-    ) -> Result<Entity, StatusCode> {
+    ) -> Result<Entity, super::SpawnError> {
         if let Some(view) = ctx.declared_view() {
             view.structural_violation("World::spawn", super::INSTANTIATE_GUIDANCE);
         }
         if !ctx.seams().commands().is_deferred() {
-            return Err(StatusCode::InvalidArgument);
+            return Err(super::SpawnError::OutsideCallback);
         }
-        asset.spawn_node(ctx.world_ref(), options)
+        asset
+            .spawn_node(ctx.world_ref(), options)
+            .map_err(super::SpawnError::of_status)
     }
 }

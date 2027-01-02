@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 
 use acacia_core::{Entity, WindowId};

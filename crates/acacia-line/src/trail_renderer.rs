@@ -647,7 +647,7 @@ pub fn trail_renderer_update(
     time: Option<Res<'_, Time>>,
     mut commands: Commands<'_>,
 ) {
-    let current_time = time.map_or(0.0, |time| time.total_secs() as f32);
+    let current_time = time.map_or(0.0, |time| time.elapsed_time() as f32);
 
     for (entity, mut trail, transform) in trails.iter_mut() {
         trail.update_points(transform.position().to_glam(), current_time);

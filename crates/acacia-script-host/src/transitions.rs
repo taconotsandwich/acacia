@@ -15,6 +15,7 @@
 //! so a barrier that only knows `(entity, column)` can still dispatch them. A
 //! column it does not list (a plain enableable component) just takes the bit.
 
+use acacia_core::engine::EntityBits;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 

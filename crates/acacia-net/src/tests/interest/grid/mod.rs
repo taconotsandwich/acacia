@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 
 fn entity(n: u32) -> Entity {
     Entity::new(n, 1)

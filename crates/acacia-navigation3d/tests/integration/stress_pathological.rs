@@ -3,6 +3,7 @@
 //! its limits honestly (e.g. RVO global-deadlock-freedom is not
 //! guaranteed).
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector3};
 use std::sync::Arc;
 

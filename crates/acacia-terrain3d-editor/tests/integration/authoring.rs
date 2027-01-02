@@ -2,6 +2,7 @@
 //! ID-preserving undo/redo, plus rename/delete reference warnings and
 //! post-rename loading by UUID.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -176,7 +177,7 @@ fn renaming_or_deleting_referenced_tile_warns_and_renamed_tile_still_loads() {
     app.world.add_component(
         terrain_entity,
         Terrain3D::default()
-            .with_terrain_data(terrain_handle.clone())
+            .with_terrain_data_handle(terrain_handle.clone())
             .with_streaming_config(
                 StreamingConfig::default()
                     .with_load_distance(128.0)

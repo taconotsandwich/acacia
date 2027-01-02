@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_loader::Handle;
 
@@ -7,8 +8,8 @@ use crate::{TileCell2D, TileData2D, Tileset2D};
 fn tilemap(tiles: Vec<TileCell2D>) -> Tilemap2D {
     let width = tiles.len() as i32;
     Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_cells(
             TileData2D::new(RectInt::new(Vector2Int::ZERO, Vector2Int::new(width, 1)), tiles)
                 .expect("one cell per bounds cell"),
@@ -66,8 +67,8 @@ fn set_tint_redraws_only_its_row() {
     use crate::tilemap::dirty_marks::DirtyInvalidation;
 
     let mut map = Tilemap2D::default()
-        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
-        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()))
         .with_cells(
             TileData2D::new(
                 RectInt::new(Vector2Int::new(-3, 7), Vector2Int::new(1, 3)),

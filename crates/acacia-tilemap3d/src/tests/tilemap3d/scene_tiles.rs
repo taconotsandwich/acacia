@@ -1,3 +1,4 @@
+use crate::engine::Tilemap3DHandles;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};
@@ -89,7 +90,7 @@ fn cell_of(id: u32) -> TileCell3D {
 
 fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset3D>, cells: &[(IVec3, TileCell3D)]) -> Entity {
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(tileset);
+    tilemap.set_tileset_handle(tileset);
     for &(cell, tile) in cells {
         tilemap.set_tile(cell.to_script(), tile).unwrap();
     }
@@ -520,7 +521,7 @@ fn each_setting_that_moves_cells_spawns_every_instance_again_at_its_new_place() 
     }
 
     let other = loaded_tileset(vec![tile(0, None)]);
-    edit(&mut app.world, tilemap, |tilemap| tilemap.set_tileset(other));
+    edit(&mut app.world, tilemap, |tilemap| tilemap.set_tileset_handle(other));
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     assert!(
         !app.world.is_alive(current),
@@ -584,7 +585,7 @@ fn a_scene_that_holds_its_own_tilemap_is_refused_and_not_followed() {
     let root = instance_at(&app.world, outer, IVec3::ZERO).unwrap();
     let knob = app.world.collect_descendants(root)[0];
     let mut inner = Tilemap3D::new();
-    inner.set_tileset(tileset);
+    inner.set_tileset_handle(tileset);
     inner.set_tile(Vector3Int::ZERO, cell_of(0)).unwrap();
     inner.set_tile(Vector3Int::RIGHT, cell_of(0)).unwrap();
     app.world.add_component(knob, inner);

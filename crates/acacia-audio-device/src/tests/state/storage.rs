@@ -65,6 +65,7 @@ fn group_receipts_keep_their_admitted_storage_after_playback_owners_drop() {
 #[test]
 fn source_pose_budget_refusal_preserves_updates_and_releases_removed_storage() {
     use crate::state::{AudioSourceDomain, AudioSourceKey};
+    use acacia_core::engine::EntityBits;
     use glam::{Quat, Vec3};
 
     let (mut state, rx, clip) = setup();

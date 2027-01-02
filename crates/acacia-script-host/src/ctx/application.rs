@@ -12,9 +12,8 @@
 use alloc::string::String;
 
 use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerSettings};
-use acacia_scripting_core::StatusCode;
 
-use super::ScriptCtx;
+use super::{ApplicationError, ScriptCtx};
 
 const OPEN_URL_OK: u8 = 0;
 const OPEN_URL_INVALID_URL: u8 = 1;
@@ -127,7 +126,7 @@ impl Default for ApplicationSeam {
 /// A host that exposes no [`AppExit`] is always playing and refuses a quit;
 /// one that exposes no [`FrameDemand`] has no modes to read and refuses every
 /// frame-demand write; one that exposes no [`PlayerSettings`] has no cap to
-/// read and refuses a new one. Each refusal is [`StatusCode::NotReady`].
+/// read and refuses a new one. Each refusal is [`ApplicationError::Unavailable`].
 pub struct Application;
 
 impl Application {
@@ -140,11 +139,11 @@ impl Application {
     /// Request the application to quit with `exit_code`. The first request
     /// sets the code the process exits with; a browser player has no process
     /// to end, so there the request does nothing.
-    pub fn quit(ctx: &ScriptCtx<'_>, exit_code: i32) -> Result<(), StatusCode> {
+    pub fn quit(ctx: &ScriptCtx<'_>, exit_code: i32) -> Result<(), ApplicationError> {
         if cfg!(target_arch = "wasm32") {
             return Ok(());
         }
-        let exit = ctx.resource::<AppExit>().ok_or(StatusCode::NotReady)?;
+        let exit = ctx.resource::<AppExit>().ok_or(ApplicationError::Unavailable)?;
         exit.request_with_code(exit_code);
         Ok(())
     }
@@ -155,7 +154,7 @@ impl Application {
     }
 
     /// Run gameplay updates continuously or on demand.
-    pub fn set_update_mode(ctx: &ScriptCtx<'_>, mode: FrameUpdateMode) -> Result<(), StatusCode> {
+    pub fn set_update_mode(ctx: &ScriptCtx<'_>, mode: FrameUpdateMode) -> Result<(), ApplicationError> {
         frame_demand(ctx, |demand| demand.set_update_mode(mode))
     }
 
@@ -165,22 +164,22 @@ impl Application {
     }
 
     /// Render continuously or on demand.
-    pub fn set_render_mode(ctx: &ScriptCtx<'_>, mode: FrameRenderMode) -> Result<(), StatusCode> {
+    pub fn set_render_mode(ctx: &ScriptCtx<'_>, mode: FrameRenderMode) -> Result<(), ApplicationError> {
         frame_demand(ctx, |demand| demand.set_render_mode(mode))
     }
 
     /// Request one gameplay update when updates are on demand.
-    pub fn request_update(ctx: &ScriptCtx<'_>) -> Result<(), StatusCode> {
+    pub fn request_update(ctx: &ScriptCtx<'_>) -> Result<(), ApplicationError> {
         frame_demand(ctx, FrameDemand::request_update)
     }
 
     /// Request one rendered frame when rendering is on demand.
-    pub fn request_render(ctx: &ScriptCtx<'_>) -> Result<(), StatusCode> {
+    pub fn request_render(ctx: &ScriptCtx<'_>) -> Result<(), ApplicationError> {
         frame_demand(ctx, FrameDemand::request_render)
     }
 
     /// Request one gameplay update and one rendered frame.
-    pub fn request_frame(ctx: &ScriptCtx<'_>) -> Result<(), StatusCode> {
+    pub fn request_frame(ctx: &ScriptCtx<'_>) -> Result<(), ApplicationError> {
         frame_demand(ctx, FrameDemand::request_frame)
     }
 
@@ -195,8 +194,10 @@ impl Application {
     /// Cap the frames the player starts each second at `rate`, from the next
     /// frame on; a rate of zero or below removes the cap. The player
     /// settings saved with the game are not changed.
-    pub fn set_target_frame_rate(ctx: &mut ScriptCtx<'_>, rate: i32) -> Result<(), StatusCode> {
-        let mut settings = ctx.resource_mut::<PlayerSettings>().ok_or(StatusCode::NotReady)?;
+    pub fn set_target_frame_rate(ctx: &mut ScriptCtx<'_>, rate: i32) -> Result<(), ApplicationError> {
+        let mut settings = ctx
+            .resource_mut::<PlayerSettings>()
+            .ok_or(ApplicationError::Unavailable)?;
         settings.target_frame_rate = rate;
         Ok(())
     }
@@ -234,8 +235,8 @@ impl Application {
 }
 
 /// Apply `request` to the host's frame demand, refused when there is none.
-fn frame_demand(ctx: &ScriptCtx<'_>, request: impl FnOnce(&FrameDemand)) -> Result<(), StatusCode> {
-    let demand = ctx.resource::<FrameDemand>().ok_or(StatusCode::NotReady)?;
+fn frame_demand(ctx: &ScriptCtx<'_>, request: impl FnOnce(&FrameDemand)) -> Result<(), ApplicationError> {
+    let demand = ctx.resource::<FrameDemand>().ok_or(ApplicationError::Unavailable)?;
     request(&demand);
     Ok(())
 }

@@ -24,6 +24,7 @@
 //! every `TintPalette` entry are sRGBA arrays the tilemap's tint rules
 //! accept.
 
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
@@ -152,8 +153,8 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
         };
 
         let mut tilemap = Tilemap2D::default()
-            .with_tileset(tileset_handle)
-            .with_tile_data(tile_data_handle)
+            .with_tileset_handle(tileset_handle)
+            .with_tile_data_handle(tile_data_handle)
             .with_sort_layer(sort_layer)
             .with_sort_order(sort_order)
             .with_color(color)

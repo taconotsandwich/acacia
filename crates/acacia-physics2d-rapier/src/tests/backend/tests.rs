@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 #[test]
 fn world_starts_empty() {
     let w = RapierBackend2D::new();

@@ -5,6 +5,7 @@ use acacia_core::AssetId;
 use acacia_core::Entity;
 #[cfg(feature = "render-2d")]
 use acacia_ecs::World;
+use acacia_loader::Handle;
 
 #[cfg(feature = "render-2d")]
 use crate::render::terrain_sort_key;
@@ -12,6 +13,30 @@ use crate::{
     ShapeAngleRange, ShapeCornerSprite, ShapeFill, ShapePointStyle, ShapeProfile, ShapeProfileError,
     StoredShapeProfile, Terrain2D, Terrain2DError,
 };
+
+/// The loaded asset a terrain holds, for the engine code that loads and reads
+/// it. Scripts name assets by reference.
+pub trait Terrain2DProfileHandle: Sized {
+    fn profile_handle(&self) -> &Handle<ShapeProfile>;
+
+    fn set_profile_handle(&mut self, profile: Handle<ShapeProfile>);
+
+    #[must_use]
+    fn with_profile_handle(mut self, profile: Handle<ShapeProfile>) -> Self {
+        self.set_profile_handle(profile);
+        self
+    }
+}
+
+impl Terrain2DProfileHandle for Terrain2D {
+    fn profile_handle(&self) -> &Handle<ShapeProfile> {
+        &self.profile
+    }
+
+    fn set_profile_handle(&mut self, profile: Handle<ShapeProfile>) {
+        self.profile = profile;
+    }
+}
 
 /// The key the 2D pass orders the terrain of `entity` by, and picking its hits:
 /// its sort layer and order, or its place in the sorting group around it.

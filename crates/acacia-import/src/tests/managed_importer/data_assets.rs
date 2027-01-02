@@ -14,6 +14,7 @@ using System;
 using System.IO;
 using System.Text;
 using Acacia.Engine;
+using Acacia.Engine.CompilerServices;
 
 namespace Fixture.GameData;
 

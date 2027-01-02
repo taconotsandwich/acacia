@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use alloc::vec;
 use core::sync::atomic::Ordering;
 

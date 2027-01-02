@@ -7,6 +7,7 @@
 //! `#[unsafe(no_mangle)]` item under `src`.
 
 use acacia_core::{AssetId, BoundsInt, Vector3, Vector3Int};
+use acacia_tilemap3d::engine::Tilemap3DHandles;
 use std::path::Path;
 
 use acacia_ecs::World;
@@ -94,7 +95,7 @@ fn loaded_tileset_of(tiles: Vec<TileDef3D>) -> Handle<Tileset3D> {
 fn spawn_tilemap(tileset: Handle<Tileset3D>, tiles: &[(Vector3Int, TileCell3D)]) -> FfiEntity {
     let entity = acacia_entity_create();
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(tileset);
+    tilemap.set_tileset_handle(tileset);
     for &(cell, tile) in tiles {
         tilemap.set_tile(cell, tile).expect("representable bounds");
     }

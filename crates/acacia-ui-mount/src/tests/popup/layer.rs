@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
 // -----------------------------------------------------------------------
 // The list of what is open.
 //

@@ -3,6 +3,7 @@ use super::store::{BehaviorTask, Behaviors};
 use crate::registry::NativeScriptRegistry;
 use acacia_app::Time;
 use acacia_core::__private::sync::Mutex;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World, WorldAccess};
 use alloc::{collections::BTreeMap, vec::Vec};
 type Tasks = Vec<(Entity, BehaviorTask)>;
@@ -21,7 +22,7 @@ pub(super) fn prepare(world: &mut World, registry: &NativeScriptRegistry, phase:
     }
     let (frame, delta) = world
         .get_resource::<Time>()
-        .map_or((0, 0.0), |time| (time.frame_count(), time.delta_secs()));
+        .map_or((0, 0.0), |time| (time.frame_count(), time.delta_time()));
     let mut batch = world.get_resource_mut::<BehaviorBatch>().unwrap();
     assert!(
         batch.groups.get_mut().is_empty(),

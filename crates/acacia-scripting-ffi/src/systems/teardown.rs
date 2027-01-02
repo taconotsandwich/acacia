@@ -11,6 +11,7 @@
 //!
 //! [`ScriptingPlugin`]: crate::ScriptingPlugin
 
+use acacia_core::engine::EntityBits;
 use std::panic::resume_unwind;
 
 use acacia_core::Entity;

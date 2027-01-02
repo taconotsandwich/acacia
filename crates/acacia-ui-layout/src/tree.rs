@@ -4,6 +4,7 @@ mod nodes;
 mod table;
 mod taffy_view;
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Rect};
 use std::collections::HashSet;
 

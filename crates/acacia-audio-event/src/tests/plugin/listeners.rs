@@ -7,6 +7,7 @@ use acacia_audio_spatial::AudioListener2D;
 use acacia_audio_spatial::AudioListener3D;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 
 fn state(capacity: usize) -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {

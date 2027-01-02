@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.Text;
 #endif
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Why the generated managed bootstrap failed, kept for the managed loader and

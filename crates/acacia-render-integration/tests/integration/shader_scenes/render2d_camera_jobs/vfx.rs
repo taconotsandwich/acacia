@@ -77,7 +77,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
         } else {
             acacia_core::TextureRef::nil()
         };
-        app.add_resource(acacia_app::Time::new());
+        app.add_resource(acacia_app::engine::TimeState::new().into_time());
         app.add_plugin(acacia_particles3d::ParticlePlugin3D);
         app.add_plugin(acacia_particles2d::ParticlePlugin2D);
         app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
@@ -192,7 +192,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
         camera.set_culling_mask(acacia_app::RenderLayerMask::new(1));
         camera.set_clear_color(acacia_core::Color::BLACK);
     }
-    app.add_resource(acacia_app::Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.add_plugin(acacia_particles2d::ParticlePlugin2D);
     app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
@@ -289,7 +289,7 @@ fn assert_particle_order(on_gpu: bool) {
         return;
     };
     let (mut app, output) = particle_app(&gpu, false, 1);
-    app.add_resource(acacia_app::Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.add_plugin(acacia_particles2d::ParticlePlugin2D);
     app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
@@ -440,7 +440,7 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
             )
             .unwrap();
             drop(textures);
-            app.add_resource(acacia_app::Time::new());
+            app.add_resource(acacia_app::engine::TimeState::new().into_time());
             app.add_plugin(acacia_particles3d::ParticlePlugin3D);
             app.add_plugin(acacia_particles2d::ParticlePlugin2D);
             app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);

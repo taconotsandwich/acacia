@@ -333,7 +333,7 @@ namespace Acacia.SourceGenerator
                 code.AppendLine("new global::Acacia.Testing.TestOptions {");
                 foreach (KeyValuePair<string, TypedConstant> option in item.Options.NamedArguments)
                 {
-                    if (option.Key == "FixedDelta" && option.Value.Value is double delta && delta == 0)
+                    if (option.Key == "FixedDelta" && option.Value.Value is float delta && delta == 0)
                         continue;
                     code.Append(option.Key).Append(" = ").Append(Literal(option.Value)).AppendLine(",");
                 }

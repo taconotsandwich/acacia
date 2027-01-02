@@ -95,7 +95,8 @@ public sealed class AssetHandle<T> : IDisposable
         }
     }
 
-    public byte[] Bytes
+    /// <summary>The bytes of the asset.</summary>
+    public ReadOnlyMemory<byte> Bytes
     {
         get
         {

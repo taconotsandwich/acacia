@@ -57,7 +57,7 @@ fn place_sprite(
 ) -> Option<(SpriteQuad, Arc<TextureAtlas>)> {
     let transform = *world.get_component::<WorldTransform2D>(entity)?;
     let sprite = resolve_pick_sprite(world, entity, sprite_renderer)?;
-    let atlas = resolve_world_view_asset(world, sprite.atlas())?;
+    let atlas = resolve_world_view_asset(world, acacia_render2d::engine::sprite_atlas_handle(&sprite))?;
     // Effective pivot follows the render path: the asset's baked pivot for
     // `PivotMode::Asset`, else the renderer's override.
     let pivot = match sprite_renderer.pivot_mode() {

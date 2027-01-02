@@ -60,11 +60,11 @@ EarlyUpdate runs `script_network_pump` and `script_active_transitions`.
 Update runs `acacia::managed::update::prepare`, Start nodes for unstarted
 scripts, `acacia::managed::update::start-checkpoint`, Update nodes, and
 `acacia::managed::update::finish`; FixedUpdate and LateUpdate follow
-prepare, nodes, finish, FixedUpdate after `acacia::managed::fixed::waits`, which resumes `await Acacia.NextFixedUpdate()`. Declared-access nodes (`ManagedDeclaredSystem`) run
+prepare, nodes, finish, FixedUpdate after `acacia::managed::fixed::waits`, which resumes `await Wait.NextFixedUpdate()`. Declared-access nodes (`ManagedDeclaredSystem`) run
 on workers; `WorldExclusive` types run `run_fallback_stage`. Export writes
 defer as script/domain commands flushed by `finish_lifecycle_phase`, which applies declared nodes'
 clock sets first; a `WorldExclusive` node applies them first and its own become the snapshot. Event
-waves keep a `DispatchClock` the same way. `script_application_signals`, then `script_end_of_frame_waits` (`await Acacia.EndOfFrame()`), run as frame-end systems.
+waves keep a `DispatchClock` the same way. `script_application_signals`, then `script_end_of_frame_waits` (`await Wait.EndOfFrame()`), run as frame-end systems.
 A `ScriptHarness` reconciles the same graph into its own phase executors and runs one per test step, on a hand-set clock.
 
 ## Invariants and decisions

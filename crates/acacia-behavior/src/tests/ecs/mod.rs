@@ -1,5 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_scripting_core::ffi::{access, world_ptr};
 
 use acacia_ecs::WorldAccess;

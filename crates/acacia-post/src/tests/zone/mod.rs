@@ -1,6 +1,7 @@
 use acacia_core::{AssetId, SettingBlend, Vector3};
 use acacia_loader::Handle;
 use acacia_render::engine::RhiRenderGraph;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_2d, query_zones_3d};
 use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
@@ -39,7 +40,7 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
             .with_weight(weight)
             .unwrap()
             .with_layers(acacia_zone::ZoneLayerMask::new(1))
-            .with_profile(loaded(profile)),
+            .with_profile_handle(loaded(profile)),
     );
     world.add_component(
         zone,
@@ -170,7 +171,7 @@ fn a_global_2d_zone_tunes_the_views_of_2d_cameras_only() {
         .unwrap();
         profile
     });
-    world.add_component(zone, Zone2D::default().with_profile(profile));
+    world.add_component(zone, Zone2D::default().with_profile_handle(profile));
     let tonemap = AcaciaTonemapFeature::new();
 
     view_at(&mut world, ZonePoint::Point2D(Vec2::new(-40.0, 7.0)), 1);
@@ -396,13 +397,13 @@ fn camera_render_overrides_layer_between_renderer_and_zone_for_shared_post_effec
     let camera = world.spawn();
     let mut overrides = CameraRenderOverrides::default();
     overrides.set_feature_enabled("acacia::bloom", true);
-    overrides.set_feature_setting("acacia::bloom", "threshold", SettingValue::F32(1.4));
-    overrides.set_feature_setting("acacia::bloom", "intensity", SettingValue::F32(0.6));
+    overrides.set_feature_setting("acacia::bloom", "threshold", SettingValue::Float(1.4));
+    overrides.set_feature_setting("acacia::bloom", "intensity", SettingValue::Float(0.6));
     overrides.set_feature_enabled("acacia::color_grading", false);
-    overrides.set_feature_setting("acacia::color_grading", "saturation", SettingValue::F32(0.8));
-    overrides.set_feature_setting("acacia::tonemap", "contrast", SettingValue::F32(1.2));
+    overrides.set_feature_setting("acacia::color_grading", "saturation", SettingValue::Float(0.8));
+    overrides.set_feature_setting("acacia::tonemap", "contrast", SettingValue::Float(1.2));
     overrides.set_feature_enabled("acacia::anti_aliasing", false);
-    overrides.set_feature_setting("acacia::anti_aliasing", "quality", SettingValue::U32(5));
+    overrides.set_feature_setting("acacia::anti_aliasing", "quality", SettingValue::UInt(5));
     world.add_component(camera, overrides);
     world.insert_resource(acacia_render::camera::CurrentRenderCamera {
         entity: Some(camera),

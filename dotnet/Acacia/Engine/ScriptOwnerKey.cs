@@ -1,3 +1,5 @@
+using Acacia.Engine.CompilerServices;
+
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptOwnerKey(

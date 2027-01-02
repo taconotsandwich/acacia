@@ -71,7 +71,7 @@ fn a_delayed_destroy_counts_game_time() {
     );
 
     app.world.resource_mut::<Time>().set_paused(false);
-    app.world.resource_mut::<Time>().set_scale(2.0).unwrap();
+    app.world.resource_mut::<Time>().set_time_scale(2.0).unwrap();
     run_frames(clock, &mut app, 1);
     assert!(
         !app.world.is_alive(entity),

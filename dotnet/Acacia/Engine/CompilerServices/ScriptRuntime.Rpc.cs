@@ -1,8 +1,7 @@
 using System.Runtime.CompilerServices;
-using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 public static partial class ScriptRuntime
 {

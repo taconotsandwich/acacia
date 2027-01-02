@@ -4,6 +4,7 @@ use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::AcaciaRenderer;
 use acacia_rendering_editor::viewport_world::app::build_editor_viewport_app;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 #[test]
 fn editor_viewport_app_registers_ui_preview_path() {
@@ -45,7 +46,7 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
     app.world.add_component(
         entity,
         acacia_ui_mount::UICanvas::default()
-            .with_document_id(Handle::new(document_id))
+            .with_document_id_handle(Handle::new(document_id))
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
@@ -85,7 +86,7 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
     app.world
         .get_component_mut::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()
-        .set_document_id(document);
+        .set_document_id_handle(document);
 
     app.update();
 

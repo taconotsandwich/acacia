@@ -270,15 +270,22 @@ fn the_editor_and_the_import_write_the_same_bytes() {
         compile_ui_source(DOCUMENT_PATH, description.source(), &manifest).expect("the described document compiles");
     let shipped = compile_ui_document(DOCUMENT_PATH, DOCUMENT, &manifest).expect("the document compiles");
 
-    let previewed_bytes = acacia_node::binary::write::write_binary(&previewed.0).expect("node binary encodes");
-    let shipped_bytes = acacia_node::binary::write::write_binary(&shipped.0).expect("node binary encodes");
+    let previewed_bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&previewed))
+        .expect("node binary encodes");
+    let shipped_bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&shipped))
+        .expect("node binary encodes");
     assert_eq!(
         previewed_bytes, shipped_bytes,
         "one parse and one compiler serve the preview and the package"
     );
     let (decoded_asset, decoded_doc) =
         UINodeDocument::from_node_bytes(&shipped_bytes).expect("the bytes are a document");
-    assert_eq!(decoded_asset.0.header.format_version, NODE_FILE_FORMAT);
+    assert_eq!(
+        acacia_node::engine::node_asset_file(&decoded_asset)
+            .header
+            .format_version,
+        NODE_FILE_FORMAT
+    );
     assert_eq!(
         decoded_doc,
         UINodeDocument::from_node_asset(&shipped).expect("shipped asset decodes"),

@@ -1,5 +1,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 
+use acacia_core::engine::EntityBits;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -68,7 +70,7 @@ fn mount(app: &mut App, document: Handle<NodeAsset>, window: WindowId) -> Entity
     app.world.add_component(
         entity,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(window)

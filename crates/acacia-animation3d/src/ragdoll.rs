@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_derive::Component;
 use glam::Mat4;
 #[cfg(any(feature = "physics", test))]

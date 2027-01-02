@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::num::NonZeroU32;
 
 use acacia_core::Entity;

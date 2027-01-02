@@ -53,7 +53,7 @@ public class DataValueReaderAssetRefTests
         DataBridge.ClearCache();
         var toml = "type = \"AssetRefDataAsset\"\nicon = \"Textures/icon.png\"\n";
 
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml))
         );
 

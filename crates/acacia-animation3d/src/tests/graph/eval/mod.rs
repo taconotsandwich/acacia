@@ -2,6 +2,7 @@ use super::*;
 use crate::pose::PoseArena;
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use acacia_animation_core::ParameterLayout;
+use acacia_core::engine::EntityBits;
 use glam::{Mat4, Quat, Vec3};
 
 mod blend_nodes;

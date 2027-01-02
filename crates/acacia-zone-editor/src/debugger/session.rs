@@ -1,6 +1,7 @@
 //! Session fallback zone query evaluator from authored `EditorState` and `.acaciadata` profiles.
 
 use acacia_core::engine::ToGlam;
+use acacia_zone::engine::ZoneProfileHandle;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -89,7 +90,7 @@ fn evaluate_nodes_and_project(
                 &mut diagnostics,
             );
             if let Some(zone) = decode_zone::<Zone2D>(&node.name, table, &mut diagnostics) {
-                world.add_component(entity, zone.with_profile(profile));
+                world.add_component(entity, zone.with_profile_handle(profile));
             }
         }
 
@@ -106,7 +107,7 @@ fn evaluate_nodes_and_project(
                 &mut diagnostics,
             );
             if let Some(zone) = decode_zone::<Zone3D>(&node.name, table, &mut diagnostics) {
-                world.add_component(entity, zone.with_profile(profile));
+                world.add_component(entity, zone.with_profile_handle(profile));
             }
         }
 

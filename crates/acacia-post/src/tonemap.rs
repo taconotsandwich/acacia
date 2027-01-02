@@ -74,7 +74,7 @@ impl AcaciaTonemapFeature {
     pub(crate) fn view_config(&self, world: &World) -> TonemapConfig {
         let mut base = self.config.clone();
         if let Some(overrides) = acacia_render::engine::current_camera_render_overrides(world)
-            && let Some(SettingValue::F32(contrast)) = overrides.feature_setting(self.id(), "contrast")
+            && let Some(SettingValue::Float(contrast)) = overrides.feature_setting(self.id(), "contrast")
             && contrast.is_finite()
             && *contrast >= 0.0
         {

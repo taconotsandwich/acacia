@@ -138,7 +138,7 @@ const TALL: &str = r#"<div id="content" style="top: 0; width: 100px; height: 100
 /// only when asked to.
 fn clocked(world: &mut World) -> acacia_app::FrameDemand {
     install_test_scroll_motion_host(world);
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     let demand = acacia_app::FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,
         acacia_app::FrameRenderMode::OnDemand,

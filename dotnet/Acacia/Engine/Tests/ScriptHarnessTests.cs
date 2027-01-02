@@ -2,6 +2,7 @@ using System.IO.Hashing;
 using System.Text;
 using Acacia.Editor.Testing;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Serialization;
 using Acacia.Engine.Zones;
 using Acacia.Testing;
 using Xunit;
@@ -321,7 +322,7 @@ public sealed partial class ScriptHarnessTests
             $"`{typeof(ScriptHarnessNodeCreatingScript).FullName}` faulted in Update on node {node.Inner.Bits:X}",
             callback.Message
         );
-        var reach = Assert.IsType<InvalidOperationException>(callback.InnerException);
+        var reach = Assert.IsType<SpawnException>(callback.InnerException);
         Assert.Contains("no world pointer set", reach.Message);
         Assert.Equal(0, script.NodesCreated);
     }
@@ -346,7 +347,7 @@ public sealed partial class ScriptHarnessTests
 
         Assert.Throws<ObjectDisposedException>(harness.Update);
         Assert.Throws<ObjectDisposedException>(() => harness.Spawn());
-        var unbound = Assert.Throws<InvalidOperationException>(() => World.CreateNode(NodeDimension.General));
+        var unbound = Assert.Throws<SpawnException>(() => World.CreateNode(NodeDimension.General));
         Assert.Contains("no world pointer set", unbound.Message);
         using var next = new ScriptHarness();
         Assert.True(next.Spawn().IsAlive);
@@ -450,7 +451,7 @@ public sealed partial class ScriptHarnessTests
             harness.InsertResource("harness_custom", new Dictionary<string, object> { ["max_combo"] = 9L });
             Assert.Equal(9, ProjectSettings.Get<ScriptHarnessCustomSettings>().MaxCombo);
 
-            var unknown = Assert.Throws<InvalidOperationException>(() =>
+            var unknown = Assert.Throws<TreeException>(() =>
                 harness.InsertResource(
                     "harness_custom",
                     new Dictionary<string, object> { ["max_combo"] = 9L, ["bogus_field"] = 3L }

@@ -5,6 +5,7 @@
 //! unchanged sprites performs zero ECS entity walks and zero GPU uploads;
 //! moving a subset of sprites updates and uploads only the affected slots.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 pub(crate) mod groups;
 pub(crate) mod masked;

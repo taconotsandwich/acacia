@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_ui_ffi::ffi_types::FfiUIImage;
 use acacia_ui_ffi::{acacia_ui_element_image_get, acacia_ui_element_image_set};

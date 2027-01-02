@@ -11,6 +11,7 @@ mod prepare;
 mod publication;
 mod schema;
 
+use acacia_core::engine::EntityBits;
 use commit::{commit_batch, preflight_commit_batch};
 pub use error::ClientApplyError;
 use plan::{ClientCommit, ClientOwnershipState, ClientReferenceMappingState, ClientReplicationState, ScriptOwnership};

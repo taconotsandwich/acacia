@@ -370,24 +370,21 @@ fn build_managed_schema(path: &Path, entry: ManagedSchema) -> Result<SettingSche
     let mut fields = Vec::with_capacity(entry.fields.len());
     for field in entry.fields {
         let default_value = synthetic_default(field.value_kind, field.range, &field.enum_values);
-        let built = SettingField::new(
-            field.name,
-            field.value_kind,
-            default_value,
-            field.blend,
-            field.label,
-            field.units,
-            field.range,
-            field.enum_values,
-            field.asset_type,
-            field.name_scope,
-            Vec::new(),
-        )
-        .map_err(|source| ZoneBuildError::InvalidManagedSchema {
-            type_name: entry.type_name.clone(),
-            path: path.to_path_buf(),
-            source: source.into(),
-        })?;
+        let mut built = SettingField::new(field.name, default_value)
+            .with_blend(field.blend)
+            .with_label(field.label)
+            .with_units(field.units)
+            .with_enum_values(field.enum_values);
+        built.range = field.range;
+        built.asset_type = field.asset_type;
+        built.name_scope = field.name_scope;
+        built
+            .validate()
+            .map_err(|source| ZoneBuildError::InvalidManagedSchema {
+                type_name: entry.type_name.clone(),
+                path: path.to_path_buf(),
+                source: source.into(),
+            })?;
         fields.push(built);
     }
     SettingSchema::new(entry.type_name.clone(), fields).map_err(|source| {
@@ -412,12 +409,12 @@ fn synthetic_default(
     };
     match kind {
         SettingValueKind::Bool => SettingValue::Bool(false),
-        SettingValueKind::I32 => SettingValue::I32(bounded(0.0).round() as i32),
-        SettingValueKind::U32 => SettingValue::U32(bounded(0.0).max(0.0).round() as u32),
-        SettingValueKind::F32 => SettingValue::F32(bounded(0.0) as f32),
-        SettingValueKind::Vec2 => SettingValue::Vec2(Vector2::splat(bounded(0.0) as f32)),
-        SettingValueKind::Vec3 => SettingValue::Vec3(Vector3::splat(bounded(0.0) as f32)),
-        SettingValueKind::Vec4 => SettingValue::Vec4(Vector4::splat(bounded(0.0) as f32)),
+        SettingValueKind::Int => SettingValue::Int(bounded(0.0).round() as i32),
+        SettingValueKind::UInt => SettingValue::UInt(bounded(0.0).max(0.0).round() as u32),
+        SettingValueKind::Float => SettingValue::Float(bounded(0.0) as f32),
+        SettingValueKind::Vector2 => SettingValue::Vector2(Vector2::splat(bounded(0.0) as f32)),
+        SettingValueKind::Vector3 => SettingValue::Vector3(Vector3::splat(bounded(0.0) as f32)),
+        SettingValueKind::Vector4 => SettingValue::Vector4(Vector4::splat(bounded(0.0) as f32)),
         SettingValueKind::Color => {
             let c = bounded(0.0).clamp(0.0, 1.0) as f32;
             SettingValue::Color(acacia_core::engine::color(c, c, c, c))

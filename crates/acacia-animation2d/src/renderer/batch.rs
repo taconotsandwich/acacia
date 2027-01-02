@@ -1,6 +1,7 @@
 //! CPU slot/attachment batching, two-color tint combination, deformed 2D
 //! tangent-frame computation, and [`SkeletonClipper2D`] polygon clipping.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::{ToGlam, glam_slice};
 use std::sync::Arc;
 
@@ -618,7 +619,7 @@ fn resolve_slot_texture(
     let sprite = resolve_asset_arc(sprite_handle, ctx.server);
     let atlas: Option<Arc<TextureAtlas>> = sprite
         .as_deref()
-        .and_then(|sp| resolve_asset_arc(sp.atlas(), ctx.server));
+        .and_then(|sp| resolve_asset_arc(acacia_render2d::engine::sprite_atlas_handle(sp), ctx.server));
     let region_bounds = match (sprite.as_deref(), atlas.as_deref()) {
         (Some(sp), Some(atl)) => {
             let atlas_w = (atl.width().max(1)) as f32;

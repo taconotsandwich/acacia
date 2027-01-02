@@ -7,6 +7,7 @@ use acacia_animation2d::{
     TransformAnimationTarget2D, engine,
 };
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};

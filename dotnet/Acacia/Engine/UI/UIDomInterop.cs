@@ -18,7 +18,7 @@ internal static class UIDomInterop
         switch (status)
         {
             case StatusCode.EntityDead:
-                throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
+                throw new InvalidEntityException(entity);
             case StatusCode.InvalidArgument:
                 throw new ArgumentException(NativeErrors.Describe(operation, status));
             default:

@@ -459,7 +459,7 @@ pub fn camera_3d_exposure_mode(world: &World, camera: &Camera3D) -> ExposureMode
 /// to, and one that is not Automatic forgets it.
 pub fn adapt_automatic_exposure(world: &mut World, mut metered: impl FnMut(Entity, &ExposureSettings) -> Option<f32>) {
     acacia_zone::engine::prepare_zones(world);
-    let dt = world.get_resource::<Time>().map(|time| time.delta_secs());
+    let dt = world.get_resource::<Time>().map(|time| time.delta_time());
     let project = project_exposure_mode(world);
     let mut cameras = Vec::new();
     world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {

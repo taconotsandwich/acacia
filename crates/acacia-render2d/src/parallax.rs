@@ -241,7 +241,7 @@ fn advance_parallax_phases(world: &mut World) {
             } else {
                 time.as_ref()
                     .and_then(|t| t.clock(layer.clock))
-                    .map_or(0.0, |c| c.delta_secs)
+                    .map_or(0.0, |c| c.delta_time)
             };
             if !dt.is_finite() || dt == 0.0 {
                 if let Some(cur) = current

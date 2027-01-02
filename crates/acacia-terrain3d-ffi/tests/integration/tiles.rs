@@ -635,7 +635,7 @@ fn create_tile_on_asset_listed_cell_is_already_exists() {
     let mut world = World::new();
     register_components(&mut world);
     let terrain_entity = world.spawn();
-    world.add_component(terrain_entity, Terrain3D::default().with_terrain_data(data_handle));
+    world.add_component(terrain_entity, Terrain3D::default().with_terrain_data_handle(data_handle));
 
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
@@ -699,7 +699,7 @@ fn update_tile_on_asset_listed_cell_changes_running_copy_only() {
     let mut world = World::new();
     register_components(&mut world);
     let terrain_entity = world.spawn();
-    world.add_component(terrain_entity, Terrain3D::default().with_terrain_data(data_handle));
+    world.add_component(terrain_entity, Terrain3D::default().with_terrain_data_handle(data_handle));
 
     let mut original_bytes = Vec::with_capacity((res * res * 4) as usize);
     for _ in 0..(res * res) {

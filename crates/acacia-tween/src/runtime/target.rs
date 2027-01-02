@@ -1,6 +1,7 @@
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::target::TransformProperty;
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::Transform2D;
 #[cfg(feature = "dimension-3d")]

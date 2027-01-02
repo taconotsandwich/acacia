@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::{Aabb3D, AssetId, Entity, Vector3};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;

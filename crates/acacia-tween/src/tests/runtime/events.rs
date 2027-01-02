@@ -1,5 +1,6 @@
 use super::*;
 use crate::{TweenClip, TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
+use acacia_core::engine::EntityBits;
 use std::{
     future::Future,
     pin::Pin,

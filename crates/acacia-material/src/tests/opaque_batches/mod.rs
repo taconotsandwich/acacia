@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_render::engine::NativeRenderFeature;
 use std::collections::HashMap;
 use std::sync::Arc;

@@ -366,7 +366,7 @@ impl ScriptTest for AppleOutputLifecycle {
     }
 }
 
-#[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "apple-duplex"], max_frames = 10000, timeout_ms = 90000)]
+#[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "apple-duplex"], max_frames = 10000, timeout_milliseconds = 90000)]
 #[derive(Default)]
 struct AppleDuplexLifecycle(AppleOutputLifecycle);
 

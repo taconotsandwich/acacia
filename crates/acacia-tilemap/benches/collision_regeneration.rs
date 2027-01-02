@@ -2,6 +2,7 @@
 //! hexagonal ones in maps of the same size and content.
 
 use acacia_core::engine::ToScript;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use std::hint::black_box;
 use std::sync::OnceLock;
 
@@ -87,8 +88,8 @@ fn fixture(side: u32, projection: TilemapProjection) -> Fixture {
         *tile = TileCell2D::new(1);
     }
     let mut tilemap = Tilemap2D::default()
-        .with_tileset(loaded_tileset())
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(loaded_tileset())
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(bounds, initial).expect("benchmark tile count matches its dimensions"));
     if projection == HEX {
         tilemap = tilemap.with_projection(HEX).with_hex_side_length(8);

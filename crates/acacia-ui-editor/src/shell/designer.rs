@@ -12,6 +12,7 @@ use acacia_loader::Handle;
 use acacia_node::NodeAsset;
 use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_core::UINodeDocument;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_ui_mount::systems::replace_canvas_state_document;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UICanvas, UICanvasMount, UIDocumentStore,
@@ -286,7 +287,7 @@ fn present_preview_document(
     if let Some(canvas) = existing {
         let mut component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let switched = component.document_id().id() != asset;
-        component.set_document_id(handle.clone());
+        component.set_document_id_handle(handle.clone());
         component.set_reference_resolution(Vector2::from_array(reference_resolution));
         let loaded_doc = handle.get().expect("the handle was loaded above");
         let replaced = world
@@ -305,7 +306,7 @@ fn present_preview_document(
     world.add_component(
         canvas,
         UICanvas::default()
-            .with_document_id(handle)
+            .with_document_id_handle(handle)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)

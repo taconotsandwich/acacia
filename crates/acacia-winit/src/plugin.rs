@@ -18,7 +18,7 @@ impl Plugin for WinitPlugin {
             app.add_resource(PlayerSettings::default());
         }
         if app.world.get_resource::<Time>().is_none() {
-            app.add_resource(Time::new());
+            app.add_resource(acacia_app::engine::TimeState::new().into_time());
         }
         let config = app.world.resource::<PlayerSettings>().clone();
         app.add_resource(crate::pointer::capabilities());

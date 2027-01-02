@@ -7,6 +7,7 @@ pub mod terrain3d {
     use acacia_core::engine::unsigned_size;
     use acacia_core::{AssetId, HeightmapFormat};
     use acacia_ecs::CollisionFilter;
+    use acacia_loader::Handle;
     use glam::UVec2;
 
     use crate::{
@@ -14,6 +15,37 @@ pub mod terrain3d {
         Terrain3DError, TerrainData, TerrainLayer, TerrainTile, TerrainTileContent, TerrainTileData, TerrainTileError,
         TexelRect, TileState, hole_mask::HoleMask, write_heights_region,
     };
+
+    /// The loaded asset a terrain holds, for the engine code that loads and reads
+    /// it. Scripts name assets by reference.
+    pub trait TerrainDataHandle: Sized {
+        fn terrain_data_handle(&self) -> &Handle<TerrainData>;
+
+        fn set_terrain_data_handle(&mut self, terrain_data: Handle<TerrainData>);
+
+        #[must_use]
+        fn with_terrain_data_handle(mut self, terrain_data: Handle<TerrainData>) -> Self {
+            self.set_terrain_data_handle(terrain_data);
+            self
+        }
+    }
+
+    impl TerrainDataHandle for Terrain3D {
+        fn terrain_data_handle(&self) -> &Handle<TerrainData> {
+            &self.terrain_data
+        }
+
+        fn set_terrain_data_handle(&mut self, terrain_data: Handle<TerrainData>) {
+            self.terrain_data = terrain_data;
+            if let Some(data) = self.terrain_data.get() {
+                self.grid_size = data.grid_size;
+                self.tile_world_size = data.tile_world_size;
+            } else {
+                self.grid_size = UVec2::ZERO;
+                self.tile_world_size = 256.0;
+            }
+        }
+    }
 
     /// Smallest explicit collider resolution; `0` selects the automatic default.
     pub const MIN_COLLISION_RESOLUTION: u32 = 8;

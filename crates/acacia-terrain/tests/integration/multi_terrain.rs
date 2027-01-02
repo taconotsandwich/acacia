@@ -11,6 +11,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::Collider3D;
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use acacia_terrain::engine::terrain3d::{
     TerrainDataFields, TerrainTileDataFields, new_terrain_data, new_terrain_tile_data,
 };
@@ -66,7 +67,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
     world.add_component(
         entity,
         Terrain3D::default()
-            .with_terrain_data(handle)
+            .with_terrain_data_handle(handle)
             .with_world_origin_xz(world_origin.to_script())
             .unwrap()
             .with_streaming_config(

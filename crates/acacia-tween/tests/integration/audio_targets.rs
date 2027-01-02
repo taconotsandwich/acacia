@@ -5,6 +5,7 @@ use acacia_audio::{
     Audio, AudioClip, AudioCommand, AudioFade, AudioMixerSettings, AudioPlayOptions, AudioVoice, AudioVoiceId,
     engine::{AudioState, voice_handle},
 };
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_tween::engine::WorldTween;
 use acacia_tween::{

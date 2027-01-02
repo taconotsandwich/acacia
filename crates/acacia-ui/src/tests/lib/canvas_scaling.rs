@@ -1,3 +1,5 @@
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
+
 // -----------------------------------------------------------------------
 // What a canvas is scaled and laid out against
 // -----------------------------------------------------------------------
@@ -483,7 +485,7 @@ fn integer_scale_quantizes_layout_hit_testing_and_preview_to_physical_pixels() {
     world.add_component(
         entity,
         UICanvas::default()
-            .with_document_id(doc_handle.clone())
+            .with_document_id_handle(doc_handle.clone())
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
             .with_reference_resolution(Vector2::new(320.0, 180.0))
@@ -573,7 +575,7 @@ fn integer_scale_quantizes_layout_hit_testing_and_preview_to_physical_pixels() {
     world.add_component(
         child,
         UICanvas::default()
-            .with_document_id(doc_handle)
+            .with_document_id_handle(doc_handle)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
             .with_reference_resolution(Vector2::new(32.0, 18.0))
             .with_integer_scale(true),
@@ -741,7 +743,7 @@ fn camera_frame_overlay_covers_layout_relayout_fallbacks_split_screen_and_bar_pa
     world.add_component(
         underlay,
         UICanvas::default()
-            .with_document_id(underlay_doc)
+            .with_document_id_handle(underlay_doc)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_frame_mode(CanvasFrameMode::Window)
             .with_sort_layer(SortLayer::new(1))
@@ -752,7 +754,7 @@ fn camera_frame_overlay_covers_layout_relayout_fallbacks_split_screen_and_bar_pa
     world.add_component(
         hud,
         UICanvas::default()
-            .with_document_id(hud_doc.clone())
+            .with_document_id_handle(hud_doc.clone())
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_frame_mode(CanvasFrameMode::CameraFrame)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
@@ -898,7 +900,7 @@ fn camera_frame_overlay_covers_layout_relayout_fallbacks_split_screen_and_bar_pa
     world.add_component(
         right_hud,
         UICanvas::default()
-            .with_document_id(hud_doc)
+            .with_document_id_handle(hud_doc)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_frame_mode(CanvasFrameMode::CameraFrame)
             .with_target_camera(Some(acacia_render::engine::camera_ref_from_entity_unchecked(right_cam)))

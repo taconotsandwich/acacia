@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_gpu::{GpuTextureId, TexturePool};
 use acacia_render::debug::{compiled_pass_names, compiled_to_dot, pass_names};
 use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};

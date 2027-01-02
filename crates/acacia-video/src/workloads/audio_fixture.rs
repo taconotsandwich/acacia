@@ -63,7 +63,9 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
             .allow_filesystem_root(std::path::PathBuf::from(&directory));
         let bytes =
             std::fs::read(document_path(std::path::Path::new(&directory), markup)).expect("prepared audio sync UI");
-        acacia_node::NodeAsset(acacia_node::binary::read::read_binary(&bytes).expect("decode prepared audio sync UI"))
+        acacia_node::engine::node_asset(
+            acacia_node::binary::read::read_binary(&bytes).expect("decode prepared audio sync UI"),
+        )
     } else {
         compile_document(markup)
     };
@@ -174,7 +176,7 @@ pub(crate) fn prepare_audio_sync(directory: &std::path::Path) {
         .unwrap();
         let markup = device_markup(&video);
         let compiled = compile_document(&markup);
-        let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
+        let bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&compiled)).unwrap();
         std::fs::write(document_path(directory, &markup), bytes).unwrap();
     }
 }

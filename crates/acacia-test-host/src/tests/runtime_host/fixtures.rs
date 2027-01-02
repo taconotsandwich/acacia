@@ -68,12 +68,10 @@ fn preflight_rendering_capabilities_depend_on_compiled_feature_and_presentation(
     };
 
     for capability in ["offscreen", "render.capture", "snapshots.image"] {
-        let offscreen = TestOptions {
-            fixture: "assets/start.acacia".into(),
-            presentation: TestPresentation::Offscreen,
-            requires: vec![capability.into()],
-            ..Default::default()
-        };
+        let offscreen = TestOptions::default()
+            .with_fixture("assets/start.acacia")
+            .with_presentation(TestPresentation::Offscreen)
+            .with_requires(vec![capability.into()]);
         preflight_with_features(&info, &offscreen, false, rendering_features).unwrap();
         assert_eq!(
             preflight_with_features(&info, &offscreen, false, headless_off_features)
@@ -82,12 +80,10 @@ fn preflight_rendering_capabilities_depend_on_compiled_feature_and_presentation(
             FailureKind::Capability
         );
 
-        let headless = TestOptions {
-            fixture: "assets/start.acacia".into(),
-            presentation: TestPresentation::Headless,
-            requires: vec![capability.into()],
-            ..Default::default()
-        };
+        let headless = TestOptions::default()
+            .with_fixture("assets/start.acacia")
+            .with_presentation(TestPresentation::Headless)
+            .with_requires(vec![capability.into()]);
         assert_eq!(
             preflight_with_features(&info, &headless, false, rendering_features)
                 .unwrap_err()
@@ -102,19 +98,15 @@ fn preflight_rendering_capabilities_depend_on_compiled_feature_and_presentation(
         );
     }
 
-    let extra = TestOptions {
-        fixture: "assets/start.acacia".into(),
-        presentation: TestPresentation::Headless,
-        requires: vec!["rust".into(), "input".into(), "ui".into(), "headless".into()],
-        ..Default::default()
-    };
+    let extra = TestOptions::default()
+        .with_fixture("assets/start.acacia")
+        .with_presentation(TestPresentation::Headless)
+        .with_requires(vec!["rust".into(), "input".into(), "ui".into(), "headless".into()]);
     preflight_with_features(&info, &extra, false, rendering_features).unwrap();
     for requirement in ["rust", "input", "ui"] {
-        let missing = TestOptions {
-            fixture: "assets/start.acacia".into(),
-            requires: vec![requirement.into()],
-            ..Default::default()
-        };
+        let missing = TestOptions::default()
+            .with_fixture("assets/start.acacia")
+            .with_requires(vec![requirement.into()]);
         assert_eq!(
             preflight_with_features(&info, &missing, false, headless_off_features)
                 .unwrap_err()
@@ -134,19 +126,15 @@ fn preflight_grants_host_capabilities_and_refuses_packages_the_image_lacks() {
         ui: true,
     };
     for requirement in ["player", "app", "clock.frame", "clock.fixed", "logs", "snapshots"] {
-        let host = TestOptions {
-            fixture: "assets/start.acacia".into(),
-            requires: vec![requirement.into()],
-            ..Default::default()
-        };
+        let host = TestOptions::default()
+            .with_fixture("assets/start.acacia")
+            .with_requires(vec![requirement.into()]);
         preflight_with_features(&info, &host, false, features).unwrap();
     }
 
-    let offscreen = TestOptions {
-        fixture: "assets/start.acacia".into(),
-        presentation: TestPresentation::Offscreen,
-        ..Default::default()
-    };
+    let offscreen = TestOptions::default()
+        .with_fixture("assets/start.acacia")
+        .with_presentation(TestPresentation::Offscreen);
     assert_eq!(
         preflight_with_features(&info, &offscreen, false, features)
             .unwrap_err()
@@ -154,11 +142,9 @@ fn preflight_grants_host_capabilities_and_refuses_packages_the_image_lacks() {
         FailureKind::Capability
     );
     for requirement in ["input", "ui", "physics2d", "physics3d"] {
-        let missing = TestOptions {
-            fixture: "assets/start.acacia".into(),
-            requires: vec![requirement.into()],
-            ..Default::default()
-        };
+        let missing = TestOptions::default()
+            .with_fixture("assets/start.acacia")
+            .with_requires(vec![requirement.into()]);
         assert_eq!(
             preflight_with_features(&info, &missing, false, features)
                 .unwrap_err()

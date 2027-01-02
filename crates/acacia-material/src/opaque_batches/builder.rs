@@ -1,5 +1,6 @@
 //! Pure host batch planning and main-view mesh pool ingestion for [`OpaqueBatches`].
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 use std::ops::Range;
 

@@ -191,6 +191,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-node"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-derive",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-script-fields",
+ "glam",
+ "serde",
+ "thiserror",
+ "tracing",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
 name = "acacia-paths"
 version = "0.1.0"
 dependencies = [
@@ -235,6 +256,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-node",
  "acacia-script-fields",
  "acacia-script-manifest",
  "acacia-script-time",

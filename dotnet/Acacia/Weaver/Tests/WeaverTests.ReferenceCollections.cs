@@ -181,7 +181,8 @@ public sealed partial class WeaverTests
             Assert.Equal(2, BitConverter.ToInt32(payloads["Weights"], 0));
             Assert.Equal(2, BitConverter.ToInt32(payloads["AggregateSet"], 0));
 
-            Acacia.Engine.IAcaciaReferenceObject attached = (Acacia.Engine.IAcaciaReferenceObject)root;
+            Acacia.Engine.CompilerServices.IAcaciaReferenceObject attached =
+                (Acacia.Engine.CompilerServices.IAcaciaReferenceObject)root;
             attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             foreach (
@@ -346,7 +347,8 @@ public sealed partial class WeaverTests
             Assert.Equal(1, BitConverter.ToInt32(payloads["Nested.Dictionary"], 0));
             Assert.Equal(1, BitConverter.ToInt32(payloads["Nested.Set"], 0));
 
-            Acacia.Engine.IAcaciaReferenceObject attached = (Acacia.Engine.IAcaciaReferenceObject)root;
+            Acacia.Engine.CompilerServices.IAcaciaReferenceObject attached =
+                (Acacia.Engine.CompilerServices.IAcaciaReferenceObject)root;
             attached.BindOneToFive();
             attached.ClearAcaciaReferenceScratch();
             object cleared = referenceType
@@ -365,7 +367,10 @@ public sealed partial class WeaverTests
                     referenceType.GetMethod("ReadNestedCount")!.Invoke(root, null)
                 );
             Assert.IsType<InvalidOperationException>(collectedRead.InnerException);
-            Assert.Equal(Acacia.Engine.ReferenceAttachmentState.Collected, attached.AcaciaReferenceAttachment.State);
+            Assert.Equal(
+                Acacia.Engine.CompilerServices.ReferenceAttachmentState.Collected,
+                attached.AcaciaReferenceAttachment.State
+            );
             Assert.True(contractType.IsAssignableFrom(referenceType));
         }
         finally

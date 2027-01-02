@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Numerics;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 

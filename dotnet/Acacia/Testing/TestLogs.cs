@@ -8,6 +8,9 @@ public sealed class TestLogs
 
     internal TestLogs(Action<JsonElement> enqueue) => _enqueue = enqueue;
 
-    public void Expect(string message, uint count = 1) =>
+    public void Expect(string message, int count = 1)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
         _enqueue(TestCommandJson.Create("expect_log", ("message", message), ("count", count)));
+    }
 }

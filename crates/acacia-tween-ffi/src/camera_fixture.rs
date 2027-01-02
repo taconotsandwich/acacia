@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_ffi_abi::{guard, guard_or};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_render3d::{Camera3D, CameraLens, ProjectionType};

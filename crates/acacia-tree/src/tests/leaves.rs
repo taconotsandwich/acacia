@@ -3,7 +3,8 @@ use crate::error::TreeError;
 use crate::reader::{LoadMode, TreeReader};
 use crate::writer::{TreeWriter, null};
 use acacia_binary::Value;
-use acacia_core::{AssetRef, Entity, Resource};
+use acacia_core::engine::EntityBits;
+use acacia_core::{Asset, AssetRef, Entity, Resource};
 use alloc::string::{String, ToString};
 use uuid::Uuid;
 
@@ -21,6 +22,10 @@ fn text(value: &str) -> Value {
 
 struct Texture;
 impl Resource for Texture {}
+
+impl Asset for Texture {
+    const TYPE_NAME: &'static str = "test.texture";
+}
 
 #[test]
 fn integers_keep_their_managed_range_and_bits() {

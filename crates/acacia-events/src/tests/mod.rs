@@ -3,6 +3,7 @@ mod propagation;
 mod queue;
 mod wire;
 
+use acacia_core::engine::EntityBits;
 use alloc::collections::BTreeSet;
 use alloc::string::String;
 use alloc::vec;

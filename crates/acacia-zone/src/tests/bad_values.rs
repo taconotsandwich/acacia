@@ -253,8 +253,8 @@ fn the_rule_reaches_bindings_by_name_and_filtered_queries() {
     let block = query
         .resolve(&by_name, Span::default().encode_fields().unwrap(), None)
         .unwrap();
-    assert_eq!(block.get("low").unwrap().value, SettingValue::F32(0.0));
-    assert_eq!(block.get("gain").unwrap().value, SettingValue::F32(1.0));
+    assert_eq!(block.get("low").unwrap().value, SettingValue::Float(0.0));
+    assert_eq!(block.get("gain").unwrap().value, SettingValue::Float(1.0));
 }
 
 #[test]

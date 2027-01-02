@@ -1,6 +1,7 @@
 //! Cloth drawn from its simulated positions: the upload system's buffer and
 //! override lifetimes, and the vertices the surface-frame kernel rebuilds.
 
+use acacia_core::engine::EntityBits;
 use std::sync::Arc;
 
 use acacia_cloth::engine::cloth_particles_mut;

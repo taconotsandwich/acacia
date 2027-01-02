@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::Arc;
 #[cfg(feature = "script-bridge")]
 pub mod bindings;

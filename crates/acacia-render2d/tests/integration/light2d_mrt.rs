@@ -7,6 +7,7 @@
 
 use acacia_app::App;
 use acacia_core::AssetId;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
 use acacia_image::Texture;

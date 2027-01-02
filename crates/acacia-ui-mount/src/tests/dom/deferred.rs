@@ -1,6 +1,7 @@
 //! What a document that queues its writes answers at the call, and what it
 //! logs of the ones refused when they run.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector2};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};

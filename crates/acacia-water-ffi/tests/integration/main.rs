@@ -1,5 +1,6 @@
 //! Behavioral FFI tests for validation, deferred writes and query buffers.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_core::{Entity, Vector3};
 use std::mem::MaybeUninit;

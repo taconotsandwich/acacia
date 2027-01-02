@@ -1,6 +1,7 @@
 //! Live UI tree, layout geometry, interaction state, and computed style
 //! inspection snapshot types and extractors.
 
+use acacia_core::engine::EntityBits;
 use std::sync::OnceLock;
 
 use acacia_app::{SortLayer, SortOrder};

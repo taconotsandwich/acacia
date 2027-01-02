@@ -2,6 +2,7 @@
 //! artifact on the skeleton that artifact declares, so what it shows is what the
 //! last successful build produced, and a failed build leaves it running.
 
+use acacia_core::engine::EntityBits;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;

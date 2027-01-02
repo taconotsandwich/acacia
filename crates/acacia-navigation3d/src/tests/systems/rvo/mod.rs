@@ -18,10 +18,10 @@ fn angle_between_opposite_yaw_is_pi() {
 #[test]
 fn integrate_rvo_agents_3d_applies_move_by_even_when_arrived_or_on_link() {
     use crate::NavigationPlugin3D;
-    use acacia_app::{App, Time};
+    use acacia_app::App;
 
     let mut app = App::new();
-    app.add_resource(Time::new());
+    app.add_resource(acacia_app::engine::TimeState::new().into_time());
     app.add_resource(FixedTimestep {
         fixed_delta_secs: 1.0 / 60.0,
         max_iterations: 1,

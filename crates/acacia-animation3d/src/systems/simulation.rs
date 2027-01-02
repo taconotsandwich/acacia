@@ -191,7 +191,7 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
             Some(step) => TimeState::of(&time)
                 .fixed_step_secs(animator.clock, step)
                 .unwrap_or(0.0) as f32,
-            None => time.clock(animator.clock).map_or(0.0, |state| state.delta_secs),
+            None => time.clock(animator.clock).map_or(0.0, |state| state.delta_time),
         };
         let interval = interval.unwrap_or(1);
         if interval > 1

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn clone_during_pending_window_round_trips_fields_to_attach_pass() {

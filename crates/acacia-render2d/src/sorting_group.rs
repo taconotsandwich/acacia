@@ -1,6 +1,7 @@
 //! Hierarchical 2D painter sorting groups ([`SortingGroup`]) and their
 //! resolution into GPU and CPU painter-order keys.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 

@@ -30,7 +30,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `descriptor` | `TestDescriptor`, `TestDescriptorError`, `TestOptions` (with defaults), `TestOptionsError`, `TestHost`, `TestPresentation`, `TestGpuAdapter`, `TestLanguage`, `SourceLocation` |
-| `engine` | Host-side validation (`validate_test_options`, `validate_input_recording*`, `validate_*_tolerance`), `TestFailure` and `RecordedInput` wire accessors, `editor_route`, `observe_value`, `match_snapshot_value`, and `TestValueSeal` |
+| `engine` | Host-side validation (`validate_test_options`, `validate_input_recording*`, `validate_*_tolerance`), `TestFailure` and `RecordedInput` wire accessors, `editor_route`, `observe_value`, `match_snapshot_value`, the GPU adapter a case runs on (`with_test_gpu_adapter`, `test_gpu_adapter`), and `TestValueSeal` |
 | `session`, `worker` | Session requests and responses, `TestProgress`; the `ProjectTestWorker` trait, request and response envelopes, evidence transfer and its size limits |
 | `command`, `ui` | `TestCommand` (capture, UI, snapshot, input and instance commands; `is_for_runner` tells those the runner carries out) and `UITestAction`; UI targets, windows, keys |
 | `instance` | `TestInstanceSpec`, `TestInstanceRole` and `TestInstanceEvent`: a game a test starts beside its own, and what the runner tells the test about it |
@@ -103,7 +103,7 @@ active case is thread-local: one native test per engine thread.
 ## Dependencies
 
 - `serde`, `serde_json`, `thiserror`, `uuid`. `native` adds `acacia-test-derive`,
-  `acacia-script-rs`, `acacia-script-host` (with `test-harness`), `acacia-ecs` and `linkme`.
+  `acacia-script-rs`, `acacia-script-host` (with `test-harness`), `acacia-ecs` and `linkme`; `acacia-core` for `WindowId`.
 - Dependents: `acacia` (`test-harness`), `acacia-test-runner`, `acacia-test-host`,
   `acacia-target-device-runner`, `acacia-cli`, `acacia-editor-runtime`,
   `acacia-input-editor`, `acacia-rendering3d-editor`, and generated

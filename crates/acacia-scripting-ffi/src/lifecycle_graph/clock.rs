@@ -25,7 +25,7 @@ impl ClockSets {
             time.set_paused(paused);
         }
         if let Some(scale) = self.scale
-            && let Err(error) = time.set_scale(scale)
+            && let Err(error) = time.set_time_scale(scale)
         {
             tracing::warn!(%error, "a managed callback's time scale was not applied");
         }

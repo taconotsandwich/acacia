@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using Acacia.Engine.Serialization;
 using static Acacia.Engine.Serialization.ScriptReferenceWireEncoding;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 public static partial class ScriptReferenceRuntime
 {
@@ -130,7 +130,7 @@ public static partial class ScriptReferenceRuntime
     private static string DescribeImplementation(Type type) =>
         $"'{type.FullName}' from assembly '{type.Assembly.GetName().Name}'";
 
-    public static ReferenceFactoryResult Create(ulong typeId, string canonicalTypeName)
+    internal static ReferenceFactoryResult Create(ulong typeId, string canonicalTypeName)
     {
         if (typeId == 0)
             throw new ArgumentOutOfRangeException(

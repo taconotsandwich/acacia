@@ -184,27 +184,27 @@ impl AcaciaColorGradingFeature {
                     ColorGradingMode::Simple
                 };
             }
-            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "post_exposure")
+            if let Some(SettingValue::Float(v)) = overrides.feature_setting(self.id(), "post_exposure")
                 && v.is_finite()
             {
                 base.post_exposure = *v;
             }
-            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "contrast")
+            if let Some(SettingValue::Float(v)) = overrides.feature_setting(self.id(), "contrast")
                 && v.is_finite()
             {
                 base.contrast = *v;
             }
-            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "saturation")
+            if let Some(SettingValue::Float(v)) = overrides.feature_setting(self.id(), "saturation")
                 && v.is_finite()
             {
                 base.saturation = *v;
             }
-            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "temperature")
+            if let Some(SettingValue::Float(v)) = overrides.feature_setting(self.id(), "temperature")
                 && v.is_finite()
             {
                 base.temperature = *v;
             }
-            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "tint")
+            if let Some(SettingValue::Float(v)) = overrides.feature_setting(self.id(), "tint")
                 && v.is_finite()
             {
                 base.tint = *v;

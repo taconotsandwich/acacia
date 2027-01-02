@@ -3,6 +3,7 @@
 //! canvases raise reaches it in the frame they raised it.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_editor_host::presentation::{
     self, EditorDomForwarder, EditorDomOp, PresentationEndpoint, apply_editor_dom_ops,

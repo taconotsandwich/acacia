@@ -9,6 +9,7 @@
 //! write was accepted, and it runs in the same call, so there is no interval in
 //! which a collection holds records the tree is not showing.
 
+use acacia_core::engine::EntityBits;
 use std::sync::Arc;
 
 use acacia_core::Entity;

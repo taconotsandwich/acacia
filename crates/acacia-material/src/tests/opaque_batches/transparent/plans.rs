@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn build_plan_filters_skips_packs_gi_overrides_and_routes_pipeline_specs() {

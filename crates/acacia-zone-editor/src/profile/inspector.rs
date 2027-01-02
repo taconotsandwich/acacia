@@ -209,10 +209,10 @@ fn push_known_field_rows(
     let value_key = format!("{VALUE_PREFIX}{type_name}:{}", field.name);
     let editor_kind = match schema.value_kind {
         SettingValueKind::Bool => "bool",
-        SettingValueKind::I32 | SettingValueKind::U32 | SettingValueKind::F32 => "text",
-        SettingValueKind::Vec2 => "vec2",
-        SettingValueKind::Vec3 => "vec3",
-        SettingValueKind::Vec4 => "vec4",
+        SettingValueKind::Int | SettingValueKind::UInt | SettingValueKind::Float => "text",
+        SettingValueKind::Vector2 => "vec2",
+        SettingValueKind::Vector3 => "vec3",
+        SettingValueKind::Vector4 => "vec4",
         SettingValueKind::Color => "color",
         SettingValueKind::Enum => "enum",
         SettingValueKind::AssetReference => "asset",
@@ -238,7 +238,7 @@ fn push_known_field_rows(
             range: Some(FieldRange {
                 min,
                 max,
-                whole: matches!(schema.value_kind, SettingValueKind::I32 | SettingValueKind::U32),
+                whole: matches!(schema.value_kind, SettingValueKind::Int | SettingValueKind::UInt),
             }),
             ..FieldHints::default()
         };

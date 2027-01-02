@@ -69,7 +69,7 @@ public class DataValueReaderTests
         DataBridge.ClearCache();
         var toml = "type = \"EnumDataAsset\"\nrarity = 5\n";
 
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml))
         );
 

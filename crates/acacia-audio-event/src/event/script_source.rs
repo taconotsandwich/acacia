@@ -265,10 +265,7 @@ fn spawn<S: Source>(
         .transpose()?;
     let (entity, pose, owned) = match target {
         SpawnTarget::Create((placement, position)) => {
-            let options = SpawnOptions {
-                placement: Some(placement),
-                ..Default::default()
-            };
+            let options = SpawnOptions::default().with_placement(placement);
             let entity = World::create_node(ctx, S::DIMENSION, options)
                 .map_err(|_| refused("a node for the source could not be created here"))?;
             (entity, Some((position, Quat::IDENTITY)), true)

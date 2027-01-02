@@ -115,7 +115,8 @@ fn shipped_bytes(markup: &str) -> Vec<u8> {
     register_video_authoring();
     let manifest = authoring_manifest().expect("this build selected the UI package");
     let asset = compile_ui_document(DOCUMENT_PATH, markup, &manifest).expect("the authored document compiles");
-    acacia_node::binary::write::write_binary(&asset.0).expect("encode compiled UI NodeAsset")
+    acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&asset))
+        .expect("encode compiled UI NodeAsset")
 }
 
 /// The document a runtime loads for `markup`: the import's bytes, read back.

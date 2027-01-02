@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind};
 use acacia_rhi::TextureFormat;

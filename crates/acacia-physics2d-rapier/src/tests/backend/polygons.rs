@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn convex_polygons_in_either_winding_keep_a_single_shape() {

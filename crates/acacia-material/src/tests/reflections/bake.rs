@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn requests_have_distinct_tickets_and_cancellation_does_not_publish_data() {

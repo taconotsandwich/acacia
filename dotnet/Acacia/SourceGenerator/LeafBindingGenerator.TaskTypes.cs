@@ -609,7 +609,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        [global::System.Runtime.CompilerServices.ModuleInitializer]");
             sb.AppendLine("        internal static void Register()");
             sb.AppendLine("        {");
-            sb.AppendLine("            if (global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)");
+            sb.AppendLine(
+                "            if (global::Acacia.Engine.CompilerServices.ScriptRuntime.IsInEditorPluginContext)"
+            );
             sb.AppendLine("                return;");
             foreach (TaskTypeInfo task in tasks)
             {

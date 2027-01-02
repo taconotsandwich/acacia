@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::EntityBits;
 
 #[test]
 fn a_cut_restarts_every_output_of_only_its_camera() {

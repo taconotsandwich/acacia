@@ -407,7 +407,8 @@ fn graph_port_tooltip_names_label_and_type_after_its_dwell() {
         .unwrap();
     let expected = format!("{} : {}", projected.label, projected.type_label);
     // The dwell runs on the app's clock.
-    app.world.insert_resource(acacia_app::Time::new());
+    app.world
+        .insert_resource(acacia_app::engine::TimeState::new().into_time());
     let target = center(port(&app, entity, INPUT));
     tooltips::rest(&mut app, target);
     for (seconds, shown) in [(0.3, false), (0.2, true)] {

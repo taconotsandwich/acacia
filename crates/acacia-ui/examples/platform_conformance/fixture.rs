@@ -6,6 +6,7 @@ use acacia_loader::{
     loader::{AssetLoader, LoadContext},
 };
 use acacia_ui_mount::UIActionQueueExt;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
     WindowAccessibilityUpdate, WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames,
@@ -45,10 +46,13 @@ impl Fixture {
     pub fn new(scale: f32) -> Self {
         let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
         let compiled = acacia_ui_compiler::compile_ui_document("conformance/platform.html", MARKUP, &manifest).unwrap();
-        let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
+        let bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&compiled)).unwrap();
         let asset_id = AssetId::new();
         let loaded = NodeAssetLoader.load(&bytes, &mut LoadContext::new(asset_id)).unwrap();
-        assert_eq!(loaded.0.nodes.len(), compiled.0.nodes.len());
+        assert_eq!(
+            acacia_node::engine::node_asset_file(&loaded).nodes.len(),
+            acacia_node::engine::node_asset_file(&compiled).nodes.len()
+        );
         let document = Handle::new(asset_id);
         assert!(acacia_loader::engine::handle_set_loading(&document));
         assert!(acacia_loader::engine::handle_set_loaded(&document, loaded));
@@ -214,7 +218,7 @@ impl Fixture {
 
 fn canvas(document: Handle<NodeAsset>, target_window: WindowId) -> UICanvas {
     UICanvas::default()
-        .with_document_id(document)
+        .with_document_id_handle(document)
         .with_target_window(target_window)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)

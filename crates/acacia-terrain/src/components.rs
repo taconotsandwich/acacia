@@ -17,6 +17,8 @@
 //! - [`TileState`]: per-tile lifecycle enum, driven by
 //!   [`crate::streaming::terrain_streaming_system`].
 
+use crate::engine::terrain3d::TerrainDataHandle;
+use acacia_core::AssetRef;
 use acacia_core::engine::{ToGlam, ToScript, script_size};
 use acacia_core::{Vector2, Vector2Int};
 use acacia_ecs::{CollisionFilter, Component};
@@ -119,22 +121,17 @@ impl Default for Terrain3D {
 }
 
 impl Terrain3D {
-    pub fn terrain_data(&self) -> &Handle<TerrainData> {
-        &self.terrain_data
+    pub fn terrain_data(&self) -> AssetRef<TerrainData> {
+        AssetRef::new(self.terrain_data.id())
     }
 
-    pub fn set_terrain_data(&mut self, terrain_data: Handle<TerrainData>) {
-        self.terrain_data = terrain_data;
-        if let Some(data) = self.terrain_data.get() {
-            self.grid_size = data.grid_size;
-            self.tile_world_size = data.tile_world_size;
-        } else {
-            self.grid_size = UVec2::ZERO;
-            self.tile_world_size = 256.0;
+    pub fn set_terrain_data(&mut self, terrain_data: AssetRef<TerrainData>) {
+        if self.terrain_data.id() != terrain_data.id() {
+            self.set_terrain_data_handle(Handle::new(terrain_data.id()));
         }
     }
 
-    pub fn with_terrain_data(mut self, terrain_data: Handle<TerrainData>) -> Self {
+    pub fn with_terrain_data(mut self, terrain_data: AssetRef<TerrainData>) -> Self {
         self.set_terrain_data(terrain_data);
         self
     }

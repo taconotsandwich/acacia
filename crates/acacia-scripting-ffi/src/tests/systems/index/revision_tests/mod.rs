@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_ecs::Disabled;
 use acacia_script_fields::reference_table::GCHandle;
 use acacia_scripting_core::ManagedScriptEntry;

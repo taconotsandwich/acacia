@@ -7,6 +7,7 @@
 //! cell's tile and orientation stay, goes when they change, and is not
 //! brought back once something else destroyed it.
 
+use crate::engine::Tilemap3DHandles;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -147,7 +148,7 @@ fn sync_one(world: &mut World, entity: Entity) -> bool {
         remove_all(world, entity);
         return false;
     };
-    let Some(tileset) = tilemap.tileset().get() else {
+    let Some(tileset) = tilemap.tileset_handle().get() else {
         return false;
     };
     let layout = SceneTileLayout {
@@ -227,9 +228,13 @@ fn sync_one(world: &mut World, entity: Entity) -> bool {
             .get_component::<Tilemap3D>(entity)
             .map(|tilemap| placement(&tilemap, cell, tilemap.get_tile(cell.to_script())));
         let instance = match (scene, placed) {
-            (Ok(scene), Some(placed)) => {
-                spawn_scene_tile(world, entity, key.scene, &scene.0, Some(NodeRootPlacement::D3(placed)))
-            }
+            (Ok(scene), Some(placed)) => spawn_scene_tile(
+                world,
+                entity,
+                key.scene,
+                acacia_node::engine::node_asset_file(&scene),
+                Some(NodeRootPlacement::D3(placed)),
+            ),
             (Err(error), _) => Err(error),
             (Ok(_), None) => continue,
         };

@@ -11,7 +11,8 @@ use crate::values::{
 };
 use crate::writer::{TreeWriter, is_null, key_of, null};
 use acacia_binary::Value;
-use acacia_core::{AssetRef, Entity, Resource};
+use acacia_core::engine::EntityBits;
+use acacia_core::{Asset, AssetRef, Entity};
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -156,7 +157,7 @@ leaf_codec!(
     }
 );
 
-impl<T: Resource> TreeCodec for AssetRef<T> {
+impl<T: Asset> TreeCodec for AssetRef<T> {
     fn write(&mut self, _: &mut TreeWriter) -> Result<Value, TreeError> {
         Ok(Value::String(if self.is_nil() {
             String::new()

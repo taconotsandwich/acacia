@@ -206,7 +206,7 @@ impl UINodeDocument {
 
     /// Encode this validated document into a [`NodeAsset`].
     pub fn to_node_asset(&self) -> Result<NodeAsset, UINodeDocumentError> {
-        self.to_node_file().map(NodeAsset)
+        self.to_node_file().map(acacia_node::engine::node_asset)
     }
 
     /// Encode this document into packed binary `NodeAsset` bytes.
@@ -227,7 +227,7 @@ impl UINodeDocument {
 
     /// Decode and validate a UI document from a [`NodeAsset`].
     pub fn from_node_asset(asset: &NodeAsset) -> Result<Self, UINodeDocumentError> {
-        Self::from_node_file(&asset.0)
+        Self::from_node_file(acacia_node::engine::node_asset_file(asset))
     }
 
     /// Decode packed binary `NodeAsset` bytes into both the [`NodeAsset`] and
@@ -238,7 +238,7 @@ impl UINodeDocument {
                 detail: error.to_string(),
             })?;
         let doc = Self::from_node_file(&file)?;
-        Ok((NodeAsset(file), doc))
+        Ok((acacia_node::engine::node_asset(file), doc))
     }
 
     /// Find a node by its UUID.

@@ -174,16 +174,19 @@ impl TestSession {
     pub async fn advance(&mut self, host: &mut dyn Host) -> TestProgress {
         if self.status == TestStatus::Running {
             let elapsed = self.started.get_or_insert_with(Instant::now).elapsed();
-            let (max_frames, timeout_ms) = (self.descriptor.options.max_frames, self.descriptor.options.timeout_ms);
-            if self.frames >= max_frames {
+            let (max_frames, timeout) = (
+                self.descriptor.options.max_frames,
+                self.descriptor.options.timeout_milliseconds,
+            );
+            if self.frames >= u64::from(max_frames) {
                 self.fail(TestFailure::new(
                     FailureKind::Timeout,
                     format!("test exceeded its budget of {max_frames} frames"),
                 ));
-            } else if elapsed >= Duration::from_millis(timeout_ms) {
+            } else if elapsed >= Duration::from_millis(u64::from(timeout)) {
                 self.fail(TestFailure::new(
                     FailureKind::Timeout,
-                    format!("test exceeded its time budget of {timeout_ms} ms"),
+                    format!("test exceeded its time budget of {timeout} ms"),
                 ));
             } else {
                 let outcome = self.step_host(host);

@@ -34,13 +34,13 @@ fn real_clock_ignores_and_rejects_scale_pause_and_removal() {
         Err(ClockError::CannotRemoveBuiltin(ClockId::GAME))
     );
 
-    time.set_scale(0.0).unwrap();
+    time.set_time_scale(0.0).unwrap();
     time.state.advance_seconds_before_schedule(0.25);
 
-    assert_eq!(time.delta_secs(), 0.0);
-    assert_eq!(time.total_secs(), 0.0);
-    assert_eq!(time.unscaled_delta_secs(), 0.25);
-    assert_eq!(time.unscaled_total_secs(), 0.25);
+    assert_eq!(time.delta_time(), 0.0);
+    assert_eq!(time.elapsed_time(), 0.0);
+    assert_eq!(time.unscaled_delta_time(), 0.25);
+    assert_eq!(time.unscaled_elapsed_time(), 0.25);
     assert_eq!(time.real().scale, 1.0);
     assert!(!time.real().paused);
 }
@@ -60,27 +60,27 @@ fn custom_clocks_scale_pause_and_reject_invalid_inputs() {
         Err(ClockError::InvalidScale(scale)) if scale.is_nan()
     ));
 
-    time.set_scale(0.0).unwrap();
+    time.set_time_scale(0.0).unwrap();
     time.set_clock_scale(ui, 2.0).unwrap();
     time.set_clock_paused(cutscene, true).unwrap();
 
     time.state.advance_seconds_before_schedule(0.125);
-    assert_eq!(time.delta_secs(), 0.0);
-    assert_eq!(time.unscaled_delta_secs(), 0.125);
-    assert_eq!(time.clock(ui).unwrap().delta_secs, 0.25);
-    assert_eq!(time.clock(ui).unwrap().elapsed_secs, 0.25);
-    assert_eq!(time.clock(cutscene).unwrap().delta_secs, 0.0);
-    assert_eq!(time.clock(cutscene).unwrap().elapsed_secs, 0.0);
+    assert_eq!(time.delta_time(), 0.0);
+    assert_eq!(time.unscaled_delta_time(), 0.125);
+    assert_eq!(time.clock(ui).unwrap().delta_time, 0.25);
+    assert_eq!(time.clock(ui).unwrap().elapsed_time, 0.25);
+    assert_eq!(time.clock(cutscene).unwrap().delta_time, 0.0);
+    assert_eq!(time.clock(cutscene).unwrap().elapsed_time, 0.0);
 
     time.set_clock_paused(cutscene, false).unwrap();
     time.set_clock_scale(cutscene, 0.5).unwrap();
     time.state.advance_seconds_before_schedule(0.25);
-    assert_eq!(time.clock(cutscene).unwrap().delta_secs, 0.125);
-    assert_eq!(time.clock(cutscene).unwrap().elapsed_secs, 0.125);
+    assert_eq!(time.clock(cutscene).unwrap().delta_time, 0.125);
+    assert_eq!(time.clock(cutscene).unwrap().elapsed_time, 0.125);
 
     let removed = time.remove_clock(ui).unwrap();
-    assert_eq!(removed.elapsed_secs, 0.75);
-    assert!(!time.contains_clock(ui));
+    assert_eq!(removed.elapsed_time, 0.75);
+    assert!(!time.has_clock(ui));
 }
 
 #[derive(Default)]
@@ -98,13 +98,13 @@ fn fixed_timestep_and_controlled_clock_obey_game_clock() {
     app.add_resource(FixedTicks::default());
     app.schedule.add_system(Phase::FixedUpdate, count_fixed_ticks);
 
-    app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
+    app.world.resource_mut::<Time>().set_time_scale(0.0).unwrap();
     crate::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.125);
     app.update();
     assert_eq!(app.world.resource::<FixedTicks>().0, 0);
-    assert_eq!(app.world.resource::<Time>().unscaled_total_secs(), 0.125);
+    assert_eq!(app.world.resource::<Time>().unscaled_elapsed_time(), 0.125);
 
-    app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
+    app.world.resource_mut::<Time>().set_time_scale(1.0).unwrap();
     let clock = ControlledClock {
         frame_delta: 0.05,
         fixed_delta: None,
@@ -125,7 +125,7 @@ fn fixed_timestep_and_controlled_clock_obey_game_clock() {
 fn time_with_cutscene_clock(game_scale: f32) -> (Time, ClockId) {
     let cutscene = ClockId::new("cutscene").unwrap();
     let mut time = Time::new();
-    time.set_scale(game_scale).unwrap();
+    time.set_time_scale(game_scale).unwrap();
     time.add_clock(cutscene).unwrap();
     time.set_clock_scale(cutscene, 2.0).unwrap();
     (time, cutscene)
@@ -163,44 +163,10 @@ fn a_fixed_step_stepped_by_hand_while_the_game_clock_stands_is_real_time() {
     assert_eq!(stopped.fixed_step_secs(ClockId::REAL, 0.25), Some(0.25));
     assert_eq!(stopped.fixed_step_secs(cutscene, 0.25), Some(0.5));
 
-    time.set_scale(4.0).unwrap();
+    time.set_time_scale(4.0).unwrap();
     time.set_paused(true);
     let paused = TimeState::of(&time);
     assert_eq!(paused.fixed_step_secs(ClockId::GAME, 0.25), Some(0.0));
     assert_eq!(paused.fixed_step_secs(ClockId::REAL, 0.25), Some(0.25));
     assert_eq!(paused.fixed_step_secs(cutscene, 0.25), Some(0.5));
-}
-
-#[test]
-fn clocks_lists_the_built_in_clocks_then_custom_clocks_in_order() {
-    let mut time = Time::new();
-    let ui = ClockId::from_static("ui");
-    let cutscene = ClockId::from_static("cutscene");
-    time.add_clock(ui).unwrap();
-    time.add_clock(cutscene).unwrap();
-    time.set_clock_scale(ui, 2.0).unwrap();
-    time.set_clock_paused(cutscene, true).unwrap();
-
-    let clocks = time.clocks().collect::<Vec<_>>();
-    assert_eq!(
-        clocks,
-        [
-            (ClockId::GAME, ClockState::default()),
-            (ClockId::REAL, ClockState::default()),
-            (
-                ui,
-                ClockState {
-                    scale: 2.0,
-                    ..ClockState::default()
-                }
-            ),
-            (
-                cutscene,
-                ClockState {
-                    paused: true,
-                    ..ClockState::default()
-                }
-            ),
-        ]
-    );
 }

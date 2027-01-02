@@ -5,6 +5,7 @@
 //! backend is a dev-dependency of this crate only, so acacia-physics2d itself
 //! still never depends on its backend.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::{BodyType, Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;

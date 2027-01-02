@@ -1,5 +1,6 @@
 use crate::ffi_types::{FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEventKind};
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::World;
 use acacia_events::{
     ArenaReader, DRAIN_FLAG_ADVANCE_CURSOR, EngineEventQueue, EventBlock, EventId, EventPhase, FfiEngineEvent,

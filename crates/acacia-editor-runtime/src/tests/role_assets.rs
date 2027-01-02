@@ -164,13 +164,16 @@ fn a_server_session_loads_a_prefab_that_draws_and_its_next_edit() {
     let handle = load(&mut server, post);
     assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
     let prefab = assets(&server).load::<NodeAsset>(post);
-    assert_eq!(node_y(&prefab.get().unwrap().0), 1.0);
+    assert_eq!(
+        node_y(acacia_node::engine::node_asset_file(&prefab.get().unwrap())),
+        1.0
+    );
 
     let edited = prefab_at(2.0, &["assets/block.glb", "assets/stone.acaciadata"]);
     publish(project.path(), &edited);
     server.refresh_imports().unwrap();
     step_until(&mut server, "the reload of the edited prefab", || {
-        node_y(&prefab.get().unwrap().0) == 2.0
+        node_y(acacia_node::engine::node_asset_file(&prefab.get().unwrap())) == 2.0
     });
     assert_eq!(prefab.state(), AssetState::Loaded);
     assert_eq!(assets(&server).dependencies_of(post), []);

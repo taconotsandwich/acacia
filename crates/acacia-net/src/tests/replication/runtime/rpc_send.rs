@@ -2,6 +2,7 @@ use super::rpc::{pair, target};
 use super::*;
 use crate::engine::ManagedScriptRpc;
 use crate::rpc::{ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest};
+use acacia_core::engine::EntityBits;
 use {
     acacia_script_fields::GCHandle,
     acacia_scripting_core::{

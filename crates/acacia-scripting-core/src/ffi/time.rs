@@ -39,21 +39,21 @@ fn map_clock_error(err: ClockError) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_time_get_elapsed() -> f64 {
-    acacia_ffi_abi::guard(|| read_engine_or_snapshot(|time| time.elapsed, |time| time.total_secs()))
+    acacia_ffi_abi::guard(|| read_engine_or_snapshot(|time| time.elapsed, |time| time.elapsed_time()))
 }
 
 /// Get the unscaled elapsed time in seconds since engine start (`"real"` clock).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_time_get_unscaled_elapsed() -> f64 {
-    acacia_ffi_abi::guard(|| read_engine_or_snapshot(|time| time.unscaled_elapsed, |time| time.unscaled_total_secs()))
+    acacia_ffi_abi::guard(|| read_engine_or_snapshot(|time| time.unscaled_elapsed, |time| time.unscaled_elapsed_time()))
 }
 
 /// Get the delta time for the current frame in seconds (`"game"` clock).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_time_get_delta_time() -> f32 {
-    acacia_ffi_abi::guard(|| read_engine_or_snapshot(|time| time.delta_time, |time| time.delta_secs()))
+    acacia_ffi_abi::guard(|| read_engine_or_snapshot(|time| time.delta_time, |time| time.delta_time()))
 }
 
 /// Get the unscaled delta time for the current frame in seconds (`"real"` clock).
@@ -61,7 +61,7 @@ pub extern "C" fn acacia_time_get_delta_time() -> f32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_time_get_unscaled_delta_time() -> f32 {
     acacia_ffi_abi::guard(|| {
-        read_engine_or_snapshot(|time| time.unscaled_delta_time, |time| time.unscaled_delta_secs())
+        read_engine_or_snapshot(|time| time.unscaled_delta_time, |time| time.unscaled_delta_time())
     })
 }
 
@@ -151,7 +151,7 @@ pub extern "C" fn acacia_time_set_scale(scale: f32) -> StatusCode {
             return StatusCode::Ok;
         }
 
-        match access::write_resource::<Time, _>(|time| time.set_scale(scale)) {
+        match access::write_resource::<Time, _>(|time| time.set_time_scale(scale)) {
             Ok(Ok(())) => StatusCode::Ok,
             Ok(Err(err)) => map_clock_error(err),
             Err(_) => {
@@ -269,7 +269,7 @@ pub unsafe extern "C" fn acacia_time_has_clock(
             Ok(id) => id,
             Err(status) => return status,
         };
-        match access::read_resource::<Time, _>(|time| time.contains_clock(id)) {
+        match access::read_resource::<Time, _>(|time| time.has_clock(id)) {
             Ok(exists) => {
                 out_exists.write(u8::from(exists));
                 StatusCode::Ok
@@ -309,8 +309,8 @@ pub unsafe extern "C" fn acacia_time_get_clock(
                 out_state.write(FfiClockState {
                     scale: state.scale,
                     paused: u8::from(state.paused),
-                    delta_secs: state.delta_secs,
-                    elapsed_secs: state.elapsed_secs,
+                    delta_secs: state.delta_time,
+                    elapsed_secs: state.elapsed_time,
                 });
                 StatusCode::Ok
             }

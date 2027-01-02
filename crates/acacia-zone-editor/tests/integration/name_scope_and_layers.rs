@@ -9,7 +9,7 @@ use acacia_api_manifest::DescriptorManifest;
 use acacia_app::{
     SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection, ZoneLayerSettings,
 };
-use acacia_core::{SettingBlend, SettingField, SettingSchema, SettingValue, SettingValueKind};
+use acacia_core::{SettingField, SettingSchema, SettingValue};
 use acacia_editor::project::{create_project_into_state, set_project_setting_journaled};
 use acacia_editor::session::EditorSession;
 use acacia_editor::settings_fields::SettingsCategory;
@@ -35,20 +35,9 @@ const BUS_PROVIDER: ZoneNameScopeProvider = ZoneNameScopeProvider {
 };
 
 fn schema_with_name_scope(scope: &str) -> SettingSchema {
-    let field = SettingField::new(
-        "bus".to_string(),
-        SettingValueKind::NameReference,
-        SettingValue::NameReference("bus.sfx".to_string()),
-        SettingBlend::Step,
-        "Output Bus".to_string(),
-        String::new(),
-        None,
-        Vec::new(),
-        None,
-        Some(scope.to_string()),
-        Vec::new(),
-    )
-    .expect("valid NameReference field schema");
+    let field = SettingField::new("bus", SettingValue::NameReference("bus.sfx".to_string()))
+        .with_label("Output Bus")
+        .with_name_scope(scope.to_string());
     SettingSchema {
         type_name: "Test.ScopedAudio".to_string(),
         fields: vec![field],

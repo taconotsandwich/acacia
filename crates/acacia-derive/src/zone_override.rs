@@ -102,14 +102,14 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
                 if enum_values.is_some() {
                     "Enum"
                 } else {
-                    "I32"
+                    "Int"
                 }
             }
-            "u32" => "U32",
-            "f32" => "F32",
-            "Vector2" => "Vec2",
-            "Vector3" => "Vec3",
-            "Vector4" => "Vec4",
+            "u32" => "UInt",
+            "f32" => "Float",
+            "Vector2" => "Vector2",
+            "Vector3" => "Vector3",
+            "Vector4" => "Vector4",
             "Color" => "Color",
             "String" => "NameReference",
             "AssetId" => "AssetReference",
@@ -130,7 +130,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             ));
         }
         let kind = Ident::new(kind_name, value_type.span());
-        let floating = matches!(kind_name, "F32" | "Vec2" | "Vec3" | "Vec4" | "Color");
+        let floating = matches!(kind_name, "Float" | "Vector2" | "Vector3" | "Vector4" | "Color");
         let blend = blend.ok_or_else(|| syn::Error::new(field.span(), "zone_field requires blend = Lerp or Step"))?;
         if blend != "Lerp" && blend != "Step" || blend == "Lerp" && !floating {
             return Err(syn::Error::new(
@@ -150,14 +150,12 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
                 "AssetReference requires asset_type and Enum requires enum_values",
             ));
         }
-        let range = range.map_or_else(|| quote!(None), |value| quote!(Some(#value)));
-        let enum_values = enum_values.map_or_else(|| quote!(Vec::new()), |value| quote!(#value));
-        let asset_type = asset_type.map_or_else(|| quote!(None), |value| quote!(Some(#value.into())));
-        let name_scope = name_scope.map_or_else(|| quote!(None), |value| quote!(Some(#value.into())));
-        let former_names = former_names.map_or_else(
-            || quote!(#ZONE::Vec::new()),
-            |value| quote!(#value.into_iter().map(::std::string::String::from).collect()),
-        );
+        let range = range.map(|value| quote!(.with_range(#value)));
+        let enum_values = enum_values.map(|value| quote!(.with_enum_values(#value)));
+        let asset_type = asset_type.map(|value| quote!(.with_asset_type(#value)));
+        let name_scope = name_scope.map(|value| quote!(.with_name_scope(#value)));
+        let former_names = former_names
+            .map(|value| quote!(.with_former_names(#value.into_iter().map(::std::string::String::from).collect())));
         let default = match kind_name {
             "AssetReference" => quote!(#ZONE::AssetId::NIL),
             "Enum" => {
@@ -170,19 +168,15 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             }
         };
         schemas.push(quote! {
-            #ZONE::SettingField {
-                name: #name.into(),
-                value_kind: #ZONE::SettingValueKind::#kind,
-                default_value: #ZONE::SettingValue::#kind(#default),
-                blend: #ZONE::SettingBlend::#blend,
-                label: #label.into(),
-                units: #units.into(),
-                range: #range,
-                enum_values: #enum_values,
-                asset_type: #asset_type,
-                name_scope: #name_scope,
-                former_names: #former_names,
-            }
+            #ZONE::SettingField::new(#name, #ZONE::SettingValue::#kind(#default))
+                .with_blend(#ZONE::SettingBlend::#blend)
+                .with_label(#label)
+                .with_units(#units)
+                #range
+                #enum_values
+                #asset_type
+                #name_scope
+                #former_names
         });
         let encoded = match kind_name {
             "Enum" => quote!(self.#ident.value.clone().into()),

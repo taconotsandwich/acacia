@@ -1,4 +1,7 @@
+use crate::engine::UICanvasDocumentHandle;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::AssetRef;
+use acacia_core::engine::EntityBits;
 use acacia_core::{AssetId, ClockId, Entity, RemovalPolicy, Vector2, WindowId};
 use acacia_ecs::{Component, World};
 use acacia_loader::Handle;
@@ -332,17 +335,19 @@ impl Default for UICanvas {
 }
 
 impl UICanvas {
-    pub fn document_id(&self) -> &Handle<NodeAsset> {
-        &self.document_id
+    pub fn document_id(&self) -> AssetRef<NodeAsset> {
+        AssetRef::new(self.document_id.id())
     }
 
-    pub fn set_document_id(&mut self, document_id: Handle<NodeAsset>) {
-        self.document_id = document_id;
+    pub fn set_document_id(&mut self, document_id: AssetRef<NodeAsset>) {
+        if self.document_id.id() != document_id.id() {
+            self.set_document_id_handle(Handle::new(document_id.id()));
+        }
     }
 
     #[must_use]
-    pub fn with_document_id(mut self, document_id: Handle<NodeAsset>) -> Self {
-        self.document_id = document_id;
+    pub fn with_document_id(mut self, document_id: AssetRef<NodeAsset>) -> Self {
+        self.set_document_id(document_id);
         self
     }
 

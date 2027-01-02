@@ -12,7 +12,7 @@ pub const TALL: &str = r#"<div id="content" style="top: 0; width: 100px; height:
 /// when asked to, and answer the viewport.
 pub fn tall() -> (World, acacia_core::Entity, acacia_app::FrameDemand, acacia_core::Entity) {
     let (mut world, entity) = scroll_canvas("", TALL);
-    world.insert_resource(acacia_app::Time::new());
+    world.insert_resource(acacia_app::engine::TimeState::new().into_time());
     let demand = acacia_app::FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,
         acacia_app::FrameRenderMode::OnDemand,

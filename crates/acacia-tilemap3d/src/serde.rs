@@ -22,6 +22,7 @@
 //! split per axis like the other node descriptors. The cells live in the
 //! `TileData` asset, which hydration copies in once it loads.
 
+use crate::engine::Tilemap3DHandles;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
@@ -83,8 +84,8 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         // Start loading through the server when one is wired, so the tileset's
         // meshes and the cells arrive; a bare handle keeps fixtures that fill
         // handles themselves working.
-        tilemap.set_tileset(load_handle::<Tileset3D>(world, tileset_id));
-        tilemap.set_tile_data(load_handle::<TileData3D>(world, tile_data_id));
+        tilemap.set_tileset_handle(load_handle::<Tileset3D>(world, tileset_id));
+        tilemap.set_tile_data_handle(load_handle::<TileData3D>(world, tile_data_id));
         world.add_component(entity, tilemap);
         Ok(())
     });
@@ -182,8 +183,8 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
 #[cfg(any(feature = "authoring", test))]
 fn encode(tilemap: &Tilemap3D) -> Table {
     let mut table = Table::new();
-    table.insert("Tileset".into(), tilemap.tileset().encode_field());
-    table.insert("TileData".into(), tilemap.tile_data().encode_field());
+    table.insert("Tileset".into(), tilemap.tileset_handle().encode_field());
+    table.insert("TileData".into(), tilemap.tile_data_handle().encode_field());
     for (name, value) in [("CellSize", tilemap.cell_size()), ("TileAnchor", tilemap.tile_anchor())] {
         for (axis, component) in AXES.iter().zip(value.to_array()) {
             table.insert(format!("{name}{axis}"), component.encode_field());

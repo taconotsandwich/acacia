@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Vector2;
+use acacia_core::engine::EntityBits;
 
 fn sample_transform_2d(x: f32, y: f32) -> FfiTransform2D {
     FfiTransform2D {

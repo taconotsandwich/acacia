@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, FilterMode, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::World;
@@ -319,8 +320,8 @@ fn frame_prep_cache_refreshes_on_sort_marker_filter_mode_and_normal_binding_chan
     world.add_component(
         tilemap_entity,
         Tilemap2D::default()
-            .with_tileset(tileset_handle)
-            .with_tile_data(Handle::new(AssetId::new()))
+            .with_tileset_handle(tileset_handle)
+            .with_tile_data_handle(Handle::new(AssetId::new()))
             .with_cells(
                 TileData2D::new(RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)), vec![cell(0); 4]).unwrap(),
             ),

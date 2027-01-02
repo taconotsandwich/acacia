@@ -2,6 +2,7 @@
 // `@container`: the same questions, asked of a box inside the document
 // -----------------------------------------------------------------------
 
+use acacia_core::engine::EntityBits;
 use crate::media::container::{ContainerBox, ContainerCondition, QueryContainers};
 use crate::parser::parse_container_condition;
 use crate::property::ContainerType;

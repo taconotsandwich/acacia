@@ -1,4 +1,5 @@
 use crate::{CurveAxis, CurveDomain, CurveEditKind, CurveEditor, CurvePoint, CurveSurface};
+use acacia_core::engine::EntityBits;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Shape {

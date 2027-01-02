@@ -14,8 +14,8 @@ fn tilemap(cells: &[IVec2]) -> Tilemap2D {
         tiles[(cell.y * 4 + cell.x) as usize] = TileCell2D::new(0);
     }
     Tilemap2D::default()
-        .with_tileset(Handle::new(AssetId::new()))
-        .with_tile_data(Handle::new(AssetId::new()))
+        .with_tileset_handle(Handle::new(AssetId::new()))
+        .with_tile_data_handle(Handle::new(AssetId::new()))
         .with_cells(TileData2D::new(RectInt::new(Vector2Int::ZERO, IVec2::splat(4).to_script()), tiles).unwrap())
 }
 

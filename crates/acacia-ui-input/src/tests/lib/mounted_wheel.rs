@@ -8,6 +8,7 @@ use acacia_core::{AssetId, Vector2};
 use acacia_loader::Handle;
 use acacia_node::NodeAsset;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 /// A host whose scroller holds `#inner`, the element the canvas is mounted
 /// at, above 200 more pixels of content.
@@ -39,7 +40,7 @@ fn loaded(markup: &str) -> Handle<NodeAsset> {
 
 fn overlay(document: Handle<NodeAsset>) -> UICanvas {
     UICanvas::default()
-        .with_document_id(document)
+        .with_document_id_handle(document)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(PRIMARY_WINDOW_ID)

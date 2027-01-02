@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::terrain3d::TerrainDataHandle;
 
 fn noop_lookup<'a>(_: UVec2) -> Option<TileSampleData<'a>> {
     None
@@ -706,7 +707,7 @@ fn terrain_surface_normal_is_continuous_across_tile_border() {
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&data_handle);
     acacia_loader::engine::handle_set_loaded(&data_handle, terrain_data);
-    let terrain = Terrain3D::default().with_terrain_data(data_handle);
+    let terrain = Terrain3D::default().with_terrain_data_handle(data_handle);
     let tiles = [make_tile(UVec2::new(0, 0)), make_tile(UVec2::new(1, 0))];
     let surface = TerrainSurface::new(&terrain, tiles.iter()).expect("surface");
 

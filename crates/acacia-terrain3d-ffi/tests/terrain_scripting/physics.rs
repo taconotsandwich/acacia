@@ -4,6 +4,7 @@
 
 use super::{ProbeExports, setup_world, spawn_terrain_root, terrain_data};
 use acacia_core::Vector2;
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use acacia_terrain::{StreamingConfig, Terrain3D};
 use glam::UVec2;
 
@@ -34,7 +35,7 @@ fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
     let _ = terrain_data();
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
         Terrain3D::default()
-            .with_terrain_data(terrain_data)
+            .with_terrain_data_handle(terrain_data)
             .with_world_origin_xz(Vector2::ZERO)
             .unwrap()
             .with_streaming_config(StreamingConfig::default())

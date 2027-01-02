@@ -1,7 +1,7 @@
 //! The managed->native fatal channel for engine-access violations.
 //!
 //! Ordinary user-script exceptions are contained by the managed script guard
-//! (`Acacia.Engine.ScriptBridge.Guard`): logged and swallowed so one buggy
+//! (`Acacia.Engine.CompilerServices.ScriptBridge.Guard`): logged and swallowed so one buggy
 //! callback never tears down the frame. A distinct class of failure -- user code
 //! touching engine state it must not (a destroyed node's field storage, a
 //! detached script's storage, or engine data from off the engine's script

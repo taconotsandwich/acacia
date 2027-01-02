@@ -14,6 +14,7 @@
 //! validators that want to mutate the candidate value into a clamped one
 //! also override `clamp`.
 
+use acacia_core::engine::EntityBits;
 use std::any::TypeId;
 use std::collections::HashMap;
 use std::sync::Arc;

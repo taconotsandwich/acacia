@@ -813,7 +813,7 @@ pub fn input_poll(
     if input.ui_actions_enabled {
         input.enable_ui_actions();
     }
-    let delta = time.as_deref().map_or(0.0, |time| f64::from(time.delta_secs()));
+    let delta = time.as_deref().map_or(0.0, |time| f64::from(time.delta_time()));
     if let Err(error) = input.poll_tick(delta) {
         tracing::warn!(?error, "Input poll rejected malformed input");
         return;

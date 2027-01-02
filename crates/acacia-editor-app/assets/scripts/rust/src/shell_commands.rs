@@ -34,7 +34,7 @@ impl EditorShell {
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
     ) -> bool {
         if let Some(result) = authoring::execute(action, session) {
-            self.notifications.report(cx.elapsed(), result);
+            self.notifications.report(cx.elapsed_time(), result);
             return true;
         }
         if let Some(path) = action.strip_prefix("recent:") {
@@ -72,7 +72,7 @@ impl EditorShell {
             session,
             metrics,
         ) {
-            self.notifications.report(cx.elapsed(), result);
+            self.notifications.report(cx.elapsed_time(), result);
             return true;
         }
         false
@@ -100,12 +100,12 @@ impl EditorShell {
             }
             crate::command_palette::PaletteTarget::Node(node) => {
                 if let Some(result) = session.command(move |session| session.select_node(&node)) {
-                    self.notifications.report(cx.elapsed(), actions::result(result));
+                    self.notifications.report(cx.elapsed_time(), actions::result(result));
                 }
             }
             crate::command_palette::PaletteTarget::Asset(asset) => {
                 if let Some(result) = session.command(move |session| session.select_asset(&asset)) {
-                    self.notifications.report(cx.elapsed(), actions::result(result));
+                    self.notifications.report(cx.elapsed_time(), actions::result(result));
                 }
             }
         }

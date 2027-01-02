@@ -1,5 +1,6 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Vector2;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 use super::*;
 // ---------------------------------------------------------------------------
@@ -114,7 +115,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUICanv
             let document = ui_document_handle(world, ffi.document_id);
             match world.get_component_mut::<acacia_ui_mount::UICanvas>(e) {
                 Some(mut canvas) => {
-                    canvas.set_document_id(document);
+                    canvas.set_document_id_handle(document);
                     canvas.set_mode(mode);
                     canvas.set_frame_mode(frame_mode);
                     canvas.set_scale_mode(scale_mode);
@@ -220,7 +221,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUICanv
             }
             let document = ui_document_handle(world, ffi.document_id);
             let canvas = acacia_ui_mount::UICanvas::default()
-                .with_document_id(document)
+                .with_document_id_handle(document)
                 .with_mode(mode)
                 .with_frame_mode(frame_mode)
                 .with_scale_mode(scale_mode)

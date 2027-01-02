@@ -4,6 +4,7 @@ use acacia_core::{AssetId, SettingOverride, Vector3};
 use acacia_gpu::TexturePool;
 use acacia_loader::Handle;
 use acacia_render::PlannedRenderView;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_3d};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Mat4, Quat, Vec2};
@@ -40,7 +41,7 @@ fn qualify(gpu: &GpuDevice) {
             .with_shape(ZoneShape3D::cuboid(Vector3::splat(10.0)))
             .unwrap()
             .with_layers(acacia_zone::ZoneLayerMask::new(1))
-            .with_profile(profile),
+            .with_profile_handle(profile),
     );
     app.world.insert(
         zone,

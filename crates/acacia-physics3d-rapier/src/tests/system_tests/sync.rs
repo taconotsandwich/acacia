@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToGlam;
 use acacia_core::{BVec3, BodyType, Entity, Quaternion, Vector3};
 use rapier3d::prelude::*;

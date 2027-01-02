@@ -2,6 +2,7 @@
 //! changes, and gone with the overrides. Overrides change values and never
 //! the material's routing.
 
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::texture_ref_from_parts;
 use acacia_ecs::{IntoSystem, Res, ResMut, System};
 use acacia_gpu::{RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};

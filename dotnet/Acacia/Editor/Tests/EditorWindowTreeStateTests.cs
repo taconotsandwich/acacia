@@ -104,7 +104,7 @@ public sealed class EditorWindowTreeStateTests
         byte[] payload = Retag(entry.Capture(new SplitWindow { Kept = 5, Spoiled = 6 }), "spoiled", from: 1, to: 2);
         var window = new SplitWindow { Kept = 1, Spoiled = 2 };
 
-        var error = Assert.Throws<TreeValueException>(() => entry.Restore(window, payload));
+        var error = Assert.Throws<TreeException>(() => entry.Restore(window, payload));
 
         Assert.Equal("spoiled", error.Path);
         Assert.Equal((1, 2), (window.Kept, window.Spoiled));

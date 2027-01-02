@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use glam::Vec3;

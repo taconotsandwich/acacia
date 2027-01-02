@@ -165,7 +165,7 @@ internal static class TweenPlugin
         }
         else
         {
-            byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(clock.ClockId!, nameof(clock));
+            byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(clock.ClockId?.ToString()!, nameof(clock));
             fixed (byte* ptr = bytes)
             {
                 status = NativeMethods.acacia_tween_advance_clock(deltaSeconds, (IntPtr)ptr, bytes.Length, (byte)phase);

@@ -1,3 +1,4 @@
+use acacia_core::engine::EntityBits;
 use std::cmp::Ordering;
 
 use acacia_core::Entity;

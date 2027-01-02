@@ -1,5 +1,6 @@
 
 
+
 #[test]
 fn a_named_move_takes_the_place_an_element_named_and_skips_what_was_written_out() {
     let (mut world, canvas) = navigation_world(TAB_PAGE);

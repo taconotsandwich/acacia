@@ -1,5 +1,6 @@
 use super::*;
 use crate::world_access::WorldAccess;
+use acacia_core::engine::EntityBits;
 
 /// Reserve through the atomic cursor, the way a command buffer does, leaving
 /// the entity unmaterialized in the entity table.

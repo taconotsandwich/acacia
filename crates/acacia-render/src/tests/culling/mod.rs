@@ -1,5 +1,6 @@
 use acacia_app::RenderLayerMask;
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_core::engine::ToScript;
 use acacia_ecs::World;
 use glam::{Mat4, Vec3};

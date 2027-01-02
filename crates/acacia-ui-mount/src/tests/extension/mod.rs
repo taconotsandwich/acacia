@@ -6,6 +6,7 @@
 //! pinned is the lifecycle (who is handed to whom, and when), the refusals, and
 //! that a source never outlives the element it belongs to.
 
+use acacia_core::engine::EntityBits;
 use std::sync::{Arc, Mutex};
 
 use acacia_core::Entity;

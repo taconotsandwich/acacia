@@ -1,5 +1,6 @@
 //! The replicated script that the script-replication tests share, and the worlds that hold it.
 
+use acacia_core::engine::EntityBits;
 use acacia_net::engine::connection_id;
 use std::cell::RefCell;
 use std::sync::Arc;

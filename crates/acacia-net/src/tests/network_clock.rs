@@ -88,7 +88,7 @@ fn authority_clock_uses_fixed_simulation_time_and_rejects_invalid_steps() {
     let bridge = ReplicationBridgeSession::new();
     bridge.transition(SessionRole::Server, 1).unwrap();
     world.insert_resource(bridge.clone());
-    let mut time = acacia_app::Time::new();
+    let mut time = acacia_app::engine::TimeState::new().into_time();
     {
         let state = acacia_app::engine::TimeState::of_mut(&mut time);
         state.set_fixed_tick_count(12);
@@ -104,7 +104,7 @@ fn authority_clock_uses_fixed_simulation_time_and_rejects_invalid_steps() {
     bridge.connect_peer(ConnectionId(7)).unwrap();
     assert!(network_time(&world, ConnectionId(7)).is_some());
     for invalid in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-        let mut invalid_time = acacia_app::Time::new();
+        let mut invalid_time = acacia_app::engine::TimeState::new().into_time();
         {
             let state = acacia_app::engine::TimeState::of_mut(&mut invalid_time);
             state.set_fixed_tick_count(12);

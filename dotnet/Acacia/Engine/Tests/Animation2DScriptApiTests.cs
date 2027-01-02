@@ -192,13 +192,13 @@ public sealed class Animation2DScriptApiTests
         animator.Speed = 1.75f;
         animator.AutoPlay = false;
         animator.UpdateMode = AnimationUpdateMode.Fixed;
-        animator.Clock = Time.RealClock;
+        animator.Clock = ClockId.Real;
         animator.FlipX = true;
         animator.FlipY = true;
         Assert.Equal(1.75f, animator.Speed);
         Assert.False(animator.AutoPlay);
         Assert.Equal(AnimationUpdateMode.Fixed, animator.UpdateMode);
-        Assert.Equal(Time.RealClock, animator.Clock);
+        Assert.Equal(ClockId.Real, animator.Clock);
         Assert.True(animator.FlipX);
         Assert.True(animator.FlipY);
 

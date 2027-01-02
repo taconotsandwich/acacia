@@ -1,4 +1,5 @@
 using Acacia.Engine;
+using Acacia.Engine.Zones;
 
 namespace Acacia.Weaver.TestFixtures;
 
@@ -9,7 +10,7 @@ namespace Acacia.Weaver.TestFixtures;
 /// serialized field into a staged copy to exercise the fail-closed boundary.
 /// </summary>
 [ExecutionOrder(42)]
-[RequireComponent(typeof(SampleRequiredComponent))]
+[RequireComponent(typeof(Zone3D))]
 [RequireComponent(typeof(ImportedSpinner))]
 public sealed class ImportedPlayerController : AcaciaScript, IStart, IUpdate, IOnDestroy
 {

@@ -12,11 +12,10 @@
 //! and runtime handles. The `Stored*` siblings below carry the on-disk
 //! representations that the loader deserialises.
 
+use acacia_core::AssetRef;
 use std::collections::HashMap;
 
-use acacia_core::{
-    Asset, AssetId, AssetRef, FilterMode, Rect, Resource, TextureColorSpace, TextureWrapMode, Vector2, Vector4,
-};
+use acacia_core::{Asset, AssetId, FilterMode, Rect, Resource, TextureColorSpace, TextureWrapMode, Vector2, Vector4};
 #[cfg(feature = "render")]
 use acacia_gpu::GpuTextureId;
 #[cfg(feature = "render")]
@@ -84,8 +83,8 @@ pub struct Sprite {
 }
 
 impl Sprite {
-    pub fn atlas(&self) -> &Handle<TextureAtlas> {
-        &self.atlas
+    pub fn atlas(&self) -> AssetRef<TextureAtlas> {
+        AssetRef::new(self.atlas.id())
     }
 
     pub const fn rect(&self) -> Rect {

@@ -3,6 +3,7 @@ use crate::AudioInspection;
 use acacia_audio_spatial::{PreparedAudioReverbZones, RecordedAudioReverbZones, RecordedAudioSendPayload};
 use acacia_core::engine::ToScript;
 use acacia_zone::PlacedZone3D;
+use acacia_zone::engine::ZoneProfileHandle;
 
 #[test]
 fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiring_slots() {
@@ -28,7 +29,7 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
             .unwrap()
             .with_priority(10)
             .with_layers(acacia_zone::ZoneLayerMask::new(0b10))
-            .with_profile(soft_profile),
+            .with_profile_handle(soft_profile),
     );
     app.world.add_component(
         soft_entity,

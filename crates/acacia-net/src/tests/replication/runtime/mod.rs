@@ -489,7 +489,7 @@ fn inbound_network_phases_see_the_current_script_clock_in_either_plugin_order() 
             app.add_exclusive_system_to_set(Phase::EarlyUpdate, set, |world: &mut acacia_ecs::World| {
                 let (frame_count, elapsed) = {
                     let time = world.resource::<Time>();
-                    (time.frame_count(), time.total_secs())
+                    (time.frame_count(), time.elapsed_time())
                 };
                 world.resource_mut::<Observed>().0.push((frame_count, elapsed));
             });

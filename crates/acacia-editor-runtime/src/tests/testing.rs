@@ -14,21 +14,17 @@ mod session_tests;
 fn preflight_gates_input_requirement_to_non_editor_hosts_with_package() {
     let root = tempfile::tempdir().unwrap();
     crate::test_support::write_test_manifest(root.path(), &["acacia-input"], "");
-    let app_options = acacia_test::TestOptions {
-        host: acacia_test::TestHost::App,
-        requires: vec!["input".to_string()],
-        ..Default::default()
-    };
+    let app_options = acacia_test::TestOptions::default()
+        .with_host(acacia_test::TestHost::App)
+        .with_requires(vec!["input".to_string()]);
     super::preflight(root.path(), &app_options, &["acacia-input"]).unwrap();
 
     std::fs::create_dir_all(root.path().join("fixture")).unwrap();
     crate::test_support::write_test_manifest(&root.path().join("fixture"), &[], "");
-    let editor_options = acacia_test::TestOptions {
-        host: acacia_test::TestHost::Editor,
-        fixture: "fixture".to_string(),
-        requires: vec!["input".to_string()],
-        ..Default::default()
-    };
+    let editor_options = acacia_test::TestOptions::default()
+        .with_host(acacia_test::TestHost::Editor)
+        .with_fixture("fixture")
+        .with_requires(vec!["input".to_string()]);
     let error = super::preflight(root.path(), &editor_options, &["acacia-input"]).unwrap_err();
     assert_eq!(error.kind, acacia_test::FailureKind::Capability);
 }
@@ -43,11 +39,11 @@ fn editor_host_is_rejected_without_editor_project_tests_feature() {
         .test_session(TestSessionRequest::Start {
             project_root: root.path().to_owned(),
             id: "unused".into(),
-            options: Box::new(TestOptions {
-                host: TestHost::Editor,
-                fixture: "fixture".into(),
-                ..Default::default()
-            }),
+            options: Box::new(
+                TestOptions::default()
+                    .with_host(TestHost::Editor)
+                    .with_fixture("fixture"),
+            ),
             artifact_root: root.path().join("artifacts"),
             user_root: root.path().join("user"),
             update_baselines: false,

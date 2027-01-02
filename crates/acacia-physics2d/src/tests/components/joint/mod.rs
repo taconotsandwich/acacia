@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ecs::Component;
 
 #[test]

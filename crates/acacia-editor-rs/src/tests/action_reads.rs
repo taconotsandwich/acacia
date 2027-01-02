@@ -5,6 +5,7 @@ use crate::{
     ComponentEditor, EditorGui, EditorPluginSession, EditorWindow, InspectorGui, SettingsPage, Value, component_editor,
     editor_window, json,
 };
+use acacia_core::engine::EntityBits;
 use acacia_ui_api::{
     UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIDispatchPhase, UIEvent,
     UIEventId, UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,

@@ -266,13 +266,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 <div id="hint-b" popover="hint">B</div>
 </body></html>"#;
         let (mut world, canvas) = navigation_world(html);
-        world.insert_resource(acacia_app::Time::new());
+        world.insert_resource(acacia_app::engine::TimeState::new().into_time());
         settle(&mut world);
         let hint_a = node_index(&world, canvas, "#hint-a");
         let hint_b = node_index(&world, canvas, "#hint-b");
 
         wait(&mut world, 0.0, [20.0, 10.0]);
-        let t0 = world.resource::<acacia_app::Time>().total_secs();
+        let t0 = world.resource::<acacia_app::Time>().elapsed_time();
         {
             let store = world.resource::<UIDocumentStore>();
             let wait_start = crate::popup::tooltip_wait(&world, store.get(canvas).unwrap(), t0 + 0.05).unwrap();
@@ -283,7 +283,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
         // Leave to empty area: lingers while elapsed < 250ms.
         wait(&mut world, 0.0, [180.0, 90.0]);
-        let t_leave = world.resource::<acacia_app::Time>().total_secs();
+        let t_leave = world.resource::<acacia_app::Time>().elapsed_time();
         assert!(up(&world, canvas, hint_a));
         {
             let store = world.resource::<UIDocumentStore>();

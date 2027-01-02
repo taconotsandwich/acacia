@@ -6,7 +6,7 @@ fn parallax_default_scroll_factor_is_one_one() {
     assert_eq!(p.scroll_factor(), Vector2::ONE);
     assert_eq!(p.repeat_size(), Vector2::ZERO);
     assert_eq!(p.autoscroll(), Vector2::ZERO);
-    assert_eq!(p.clock(), "game");
+    assert_eq!(p.clock(), acacia_core::ClockId::GAME);
 }
 
 #[test]
@@ -18,13 +18,12 @@ fn parallax_checked_setters_and_builders_validate_all_fields() {
         .unwrap()
         .with_autoscroll(Vector2::new(-8.0, 4.0))
         .unwrap()
-        .with_clock("real")
-        .unwrap();
+        .with_clock(acacia_core::ClockId::REAL);
 
     assert_eq!(layer.scroll_factor(), Vector2::new(0.25, 1.5));
     assert_eq!(layer.repeat_size(), Vector2::new(128.0, 0.0));
     assert_eq!(layer.autoscroll(), Vector2::new(-8.0, 4.0));
-    assert_eq!(layer.clock(), "real");
+    assert_eq!(layer.clock(), acacia_core::ClockId::REAL);
 
     assert_eq!(
         layer.set_scroll_factor(Vector2::new(f32::NAN, 1.0)),
@@ -46,15 +45,24 @@ fn parallax_checked_setters_and_builders_validate_all_fields() {
         layer.set_autoscroll(Vector2::new(f32::NAN, 0.0)),
         Err(ParallaxLayerError::AutoscrollOutOfRange)
     );
-    assert_eq!(layer.set_clock(""), Err(ParallaxLayerError::InvalidClock));
-    assert_eq!(layer.set_clock(" game"), Err(ParallaxLayerError::InvalidClock));
-    assert_eq!(layer.set_clock(&"a".repeat(65)), Err(ParallaxLayerError::InvalidClock));
+    assert_eq!(
+        crate::engine::check_set_clock(&layer, ""),
+        Err(ParallaxLayerError::InvalidClock)
+    );
+    assert_eq!(
+        crate::engine::check_set_clock(&layer, " game"),
+        Err(ParallaxLayerError::InvalidClock)
+    );
+    assert_eq!(
+        crate::engine::check_set_clock(&layer, &"a".repeat(65)),
+        Err(ParallaxLayerError::InvalidClock)
+    );
 
     // Rejected writes leave previous values intact.
     assert_eq!(layer.scroll_factor(), Vector2::new(0.25, 1.5));
     assert_eq!(layer.repeat_size(), Vector2::new(128.0, 0.0));
     assert_eq!(layer.autoscroll(), Vector2::new(-8.0, 4.0));
-    assert_eq!(layer.clock(), "real");
+    assert_eq!(layer.clock(), acacia_core::ClockId::REAL);
 }
 
 #[test]

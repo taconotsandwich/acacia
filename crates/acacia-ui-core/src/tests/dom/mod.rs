@@ -1,6 +1,7 @@
 //! The authored element and text tree.
 
 use acacia_core::Entity;
+use acacia_core::engine::EntityBits;
 use acacia_ui_style::DomAccess;
 
 use crate::dom::{DomNodeKind, DomTree, content_matches};

@@ -1,3 +1,5 @@
+use acacia_core::engine::EntityBits;
+
     fn make_dynamic_body() -> RigidBody {
         RigidBodyBuilder::dynamic().build()
     }

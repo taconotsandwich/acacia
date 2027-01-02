@@ -58,11 +58,11 @@ fn real_native_case_keeps_the_authoring_session_through_frames_and_teardown() {
         .test_session(TestSessionRequest::Start {
             project_root: root.path().to_owned(),
             id: descriptor.id,
-            options: Box::new(TestOptions {
-                host: TestHost::Editor,
-                fixture: "fixture".into(),
-                ..Default::default()
-            }),
+            options: Box::new(
+                TestOptions::default()
+                    .with_host(TestHost::Editor)
+                    .with_fixture("fixture"),
+            ),
             artifact_root: root.path().join("artifacts"),
             user_root: root.path().join("user"),
             update_baselines: false,
@@ -120,11 +120,11 @@ fn generic_gameplay_commands_cannot_succeed_against_the_authoring_scheduler() {
             .test_session(TestSessionRequest::Start {
                 project_root: root.path().into(),
                 id: descriptor.id,
-                options: Box::new(TestOptions {
-                    host: TestHost::Editor,
-                    fixture: "fixture".into(),
-                    ..Default::default()
-                }),
+                options: Box::new(
+                    TestOptions::default()
+                        .with_host(TestHost::Editor)
+                        .with_fixture("fixture"),
+                ),
                 artifact_root: root.path().join(name),
                 user_root: root.path().join("user"),
                 update_baselines: false,
