@@ -14,7 +14,9 @@
 use acacia_core::Vector2;
 #[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
+#[cfg(feature = "quic")]
 use acacia_net::SessionRole;
+#[cfg(feature = "quic")]
 use acacia_net::engine::NetSessionEngine as _;
 use acacia_net::engine::connection_id;
 #[cfg(feature = "quic")]

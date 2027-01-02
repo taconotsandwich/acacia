@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(all(feature = "window", feature = "input"))]
 use acacia_core::engine::window_id_from_raw;
 use acacia_ecs::{Phase, ResMut, Resource};
 use std::sync::{Arc, Mutex};

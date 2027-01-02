@@ -8,7 +8,9 @@
 
 use acacia_core::engine::EntityBits;
 use acacia_core::{Entity, Vector3};
+#[cfg(feature = "quic")]
 use acacia_net::SessionRole;
+#[cfg(feature = "quic")]
 use acacia_net::engine::NetSessionEngine as _;
 use acacia_net::engine::connection_id;
 #[cfg(feature = "quic")]

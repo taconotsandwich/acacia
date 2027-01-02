@@ -1,4 +1,5 @@
 use super::*;
+use crate::NetworkTransportKind;
 use crate::{JoinTicketAuthenticator, JoinTicketIssuer, JoinTicketSigningKey, JoinTicketValidationOptions};
 use std::time::Duration;
 

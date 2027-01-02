@@ -6,6 +6,9 @@
 //! crate needs `action-maps`, so without these the no-default-features build
 //! would ship untested.
 
+#[cfg(not(feature = "gilrs"))]
+use acacia_core::Vector2;
+
 use crate::plugin::{Input, InputState};
 use crate::provider::{InputDeviceDescription, InputProvider, MockProvider, QueuedInputEvent, RawInputEvent};
 use crate::raw::TextInputEvent;

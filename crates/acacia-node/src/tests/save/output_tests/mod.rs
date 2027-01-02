@@ -1,6 +1,7 @@
 #[cfg(feature = "dimension-3d")]
 use crate::NodeFile;
 use crate::{NodeComponentRegistry, NodeDimension, NodeError};
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::{Quaternion, Vector2, Vector3};
 #[cfg(feature = "dimension-3d")]
 use std::fs;

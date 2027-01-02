@@ -2,6 +2,7 @@
 //! package editor: the Shader Graph schema reaches the session through the
 //! extension load, and its connection rule and validation run in its code.
 
+#[cfg(any(feature = "acacia-behavior", feature = "acacia-rendering3d"))]
 use acacia_graph_editor::session::GraphEditing;
 use std::{path::Path, rc::Rc};
 
@@ -10,6 +11,7 @@ use acacia_core::DiagnosticSeverity;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_editor::session::AssetCreation;
 use acacia_editor::session::EditorSession;
+#[cfg(any(feature = "acacia-behavior", feature = "acacia-rendering3d"))]
 use acacia_graph::{GraphElementId, GraphNode};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_graph_editor::graph_authoring::GraphImportState;
@@ -53,6 +55,7 @@ pub(super) fn project_session(project: &Path, packages: &[&str]) -> EditorSessio
     EditorSession::open_project(project, None).unwrap().0
 }
 
+#[cfg(any(feature = "acacia-behavior", feature = "acacia-rendering3d"))]
 pub(super) fn create(session: &mut EditorSession, kind: &str) -> GraphNode {
     let (result, outcome) = session.graphs_mut().create_graph_node(kind, 0.0, 0.0);
     assert!(result.is_success(), "{}", result.message);
@@ -75,6 +78,7 @@ pub(super) fn create(session: &mut EditorSession, kind: &str) -> GraphNode {
         .clone()
 }
 
+#[cfg(any(feature = "acacia-behavior", feature = "acacia-rendering3d"))]
 pub(super) fn port(node: &GraphNode, key: &str) -> String {
     node.ports
         .iter()

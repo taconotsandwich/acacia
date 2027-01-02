@@ -1,7 +1,10 @@
 use crate::{NodeComponentRegistry, NodeError};
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::{NodeDimension, NodeFile};
-use acacia_core::{Vector2, Vector3};
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::Vector2;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::transform2d::Transform2D;
 use uuid::Uuid;
@@ -335,6 +338,7 @@ fn engine_transforms_and_disabled_marker_round_trip_through_save_and_load() {
     }
 }
 
+#[cfg(feature = "dimension-3d")]
 #[derive(Debug, acacia_ecs::Component)]
 #[component(clone = skip_entity)]
 struct Generated;
