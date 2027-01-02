@@ -20,7 +20,10 @@ fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        acacia_render2d::Camera2D::default().with_zoom(2.0).with_priority(7),
+        acacia_render2d::Camera2D::default()
+            .with_zoom(2.0)
+            .expect("valid zoom")
+            .with_priority(7),
     );
     r.app.world.add_component(entity, WorldTransform2D::identity());
 
@@ -49,7 +52,10 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        acacia_render2d::Camera2D::default().with_zoom(2.0).with_priority(7),
+        acacia_render2d::Camera2D::default()
+            .with_zoom(2.0)
+            .expect("valid zoom")
+            .with_priority(7),
     );
     r.app.world.add_component(entity, WorldTransform2D::identity());
 
@@ -141,7 +147,10 @@ fn viewport_view_mode_switches_between_3d_and_2d_navigation() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        acacia_render2d::Camera2D::default().with_zoom(2.0).with_priority(7),
+        acacia_render2d::Camera2D::default()
+            .with_zoom(2.0)
+            .expect("valid zoom")
+            .with_priority(7),
     );
     r.app.world.add_component(entity, WorldTransform2D::identity());
 
