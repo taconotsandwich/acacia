@@ -12,7 +12,7 @@ import-build-libtest-worker: import-fixture-worker
 
 # acacia-import graph pipeline worker integration tests
 [private]
-[metadata("id=import.graph-pipeline", "timeout=1200", "host=dev-only-host", "resource=acacia-cli-bin,acacia-import-worker-bin", "kind=libtest", "packages=acacia-graph")]
+[metadata("id=import.graph-pipeline", "timeout=1200", "host=dev-only-host", "resource=acacia-cli-bin,acacia-import-worker-bin", "kind=libtest", "packages=acacia-graph,acacia-rendering3d")]
 [metadata("fixtures=import-worker")]
 import-graph-pipeline: import-fixture-worker
     cargo test --locked -p acacia-import --no-default-features --features import-worker-fixtures,test-graph --test integration -- import_graph_pipeline::

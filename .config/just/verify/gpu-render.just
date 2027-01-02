@@ -172,7 +172,7 @@ gpu-render3d-resources:
 
 # 2D sprite culler, table upload, motion and pipelines on a real device
 [private, group("gpu")]
-[metadata("id=gpu.render2d-resources", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.render2d-resources", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-lighting2d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

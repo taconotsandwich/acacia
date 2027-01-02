@@ -106,8 +106,9 @@ fn a_browser_step_without_the_probe_is_named() {
     );
 }
 
-/// The corpus step names its packages, so one that gains shaders has to be
-/// named there before the browser sees them.
+/// The corpus step turns its packages on by name, so one that gains shaders
+/// has to be a feature there before the browser sees them. More than two
+/// packages meet in it, which `packages=every` says.
 #[test]
 fn the_shader_corpus_step_builds_every_package_with_shaders() {
     let steps = live_catalog_steps();
@@ -126,8 +127,5 @@ fn the_shader_corpus_step_builds_every_package_with_shaders() {
         .map(|package| package.id)
         .collect();
     assert_eq!(built, with_shaders);
-    assert_eq!(
-        step.packages.iter().map(String::as_str).collect::<BTreeSet<_>>(),
-        with_shaders
-    );
+    assert_eq!(step.packages, [crate::step_catalog::EVERY_PACKAGE]);
 }

@@ -84,7 +84,7 @@ web-cli-export: import-fixture-worker web-fixture-wasm-bindgen
 
 # Compile every shader of the engine packages in pinned Chrome for Testing
 [private, group("gpu")]
-[metadata("id=web.shader-corpus", "timeout=1800", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=gpu", "kind=libtest", "needs=chrome-for-testing", "packages=acacia-animation2d,acacia-environment3d,acacia-lighting2d,acacia-post,acacia-rendering,acacia-rendering2d,acacia-rendering3d,acacia-terrain2d,acacia-terrain3d,acacia-tilemap,acacia-ui,acacia-water")]
+[metadata("id=web.shader-corpus", "timeout=1800", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=gpu", "kind=libtest", "needs=chrome-for-testing", "packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
