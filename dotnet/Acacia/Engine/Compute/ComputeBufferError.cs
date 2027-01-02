@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Compute;
 
 /// <summary>Why a <see cref="ComputeBuffer"/> call failed.</summary>
-public enum ComputeBufferError
+public enum ComputeBufferError : byte
 {
     /// <summary>The world lacks the registry compute buffers live in.</summary>
     MissingResource = 0,

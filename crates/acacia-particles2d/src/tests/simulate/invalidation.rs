@@ -14,8 +14,8 @@ macro_rules! unresolved_transition {
             world.register_component::<$gpu>("GpuParticles");
             let cpu = world.spawn();
             let gpu = world.spawn();
-            world.add_component(cpu, <$cpu>::from_ref(AssetRef::new(id)));
-            world.add_component(gpu, <$gpu>::from_ref(AssetRef::new(id)));
+            world.add_component(cpu, <$cpu>::new(AssetRef::new(id)));
+            world.add_component(gpu, <$gpu>::new(AssetRef::new(id)));
             world
                 .get_component_mut::<$cpu>(cpu)
                 .unwrap()

@@ -23562,6 +23562,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Return the Camera2DError ordinal the last Camera2D call on this thread was refused with, or 255 when none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_camera2d_last_error_native();
+
+    internal static byte acacia_camera2d_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera2d_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera2d_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera2d_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Read the active PixelsPerUnit resource value (defaults to 100.0 when absent).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_pixels_per_unit_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -36203,30 +36227,6 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_find_path")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_nav3d_find_path_native(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
-
-    internal static int acacia_nav3d_find_path(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_nav3d_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_nav3d_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_find_path", __ffiStart);
-        }
-    }
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Return the BakeError2D ordinal the last 2D navmesh bake call on this thread was refused with, or 255 when none.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav2d_bake_last_error")]
@@ -36247,6 +36247,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav2d_bake_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_find_path")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_nav3d_find_path_native(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    internal static int acacia_nav3d_find_path(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_find_path", __ffiStart);
         }
     }
 
@@ -38922,30 +38946,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Incrementally rebake the dirty region of the loaded 3D navmesh for `agent_type_id` and install the updated mesh into NavigationWorld3D.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_rebake_region")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_nav3d_builder_rebake_region_native(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id, Vec3 dirty_min, Vec3 dirty_max);
-
-    internal static StatusCode acacia_nav3d_builder_rebake_region(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id, Vec3 dirty_min, Vec3 dirty_max)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_nav3d_builder_rebake_region_native(handle, settings, agent_type_id, dirty_min, dirty_max);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_nav3d_builder_rebake_region_native(handle, settings, agent_type_id, dirty_min, dirty_max);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_rebake_region", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Return the BakeError3D ordinal the last 3D navmesh bake call on this thread was refused with, or 255 when none.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_bake_last_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -38965,6 +38965,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_bake_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Incrementally rebake the dirty region of the loaded 3D navmesh for `agent_type_id` and install the updated mesh into NavigationWorld3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_rebake_region")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_nav3d_builder_rebake_region_native(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id, Vec3 dirty_min, Vec3 dirty_max);
+
+    internal static StatusCode acacia_nav3d_builder_rebake_region(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id, Vec3 dirty_min, Vec3 dirty_max)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_builder_rebake_region_native(handle, settings, agent_type_id, dirty_min, dirty_max);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_builder_rebake_region_native(handle, settings, agent_type_id, dirty_min, dirty_max);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_rebake_region", __ffiStart);
         }
     }
 
@@ -44911,30 +44935,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_set_global_texture", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set a per-pass shader keyword on the active RasterPassBuilder.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_set_keyword")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_raster_pass_set_keyword_native(IntPtr name_ptr, int name_len, byte enabled);
-
-    internal static StatusCode acacia_raster_pass_set_keyword(IntPtr name_ptr, int name_len, byte enabled)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_raster_pass_set_keyword_native(name_ptr, name_len, enabled);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_raster_pass_set_keyword_native(name_ptr, name_len, enabled);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_set_keyword", __ffiStart);
         }
     }
 

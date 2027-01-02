@@ -27,6 +27,7 @@ pub enum WindowMode {
     Exclusive,
 }
 
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "lowercase")]

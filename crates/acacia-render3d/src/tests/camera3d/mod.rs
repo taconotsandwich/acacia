@@ -177,6 +177,15 @@ fn the_setters_refuse_what_no_camera_can_draw_with() {
         assert_eq!(camera.set_iso(bad), Err(Camera3DError::IsoOutOfRange));
         assert_eq!(camera.set_focal_length(bad), Err(Camera3DError::FocalLengthOutOfRange));
     }
+    let outside = CameraViewport {
+        x: 0.5,
+        ..CameraViewport::FULL
+    };
+    assert_eq!(camera.set_viewport(outside), Err(Camera3DError::ViewportOutOfRange));
+    assert_eq!(
+        Camera3D::default().with_viewport(outside).err(),
+        Some(Camera3DError::ViewportOutOfRange)
+    );
     let lens = CameraLens::default();
     for (lens, error) in [
         (lens.with_field_of_view(0.0), Camera3DError::FieldOfViewOutOfRange),

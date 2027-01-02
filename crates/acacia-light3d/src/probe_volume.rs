@@ -9,6 +9,7 @@ use crate::error::Light3DError;
 
 /// How a probe volume gets its lighting.
 #[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProbeVolumeMode {
     /// Baked offline into the scene's lighting data.

@@ -1,6 +1,5 @@
 use acacia_api_desc as desc;
 use acacia_core::{AssetRef, Quaternion, Vector3};
-use acacia_loader::Handle;
 
 use acacia_vfx::engine::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor, register_particle_system_descriptor,

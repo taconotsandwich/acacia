@@ -1997,6 +1997,8 @@ files = [
 requirements = [["acacia-rendering2d"]]
 files = [
   "Rendering2D/Camera2D.cs",
+  "Rendering2D/Camera2DError.cs",
+  "Rendering2D/Camera2DException.cs",
   "Enablement/Camera2D.g.cs",
   "Rendering2D/ParallaxLayer.cs",
   "Rendering2D/ParallaxLayerError.cs",
@@ -2098,6 +2100,8 @@ requirements = [["acacia-rendering3d"]]
 files = [
   "Rendering3D/Camera3D.cs",
   "Rendering3D/Camera3D.Exposure.cs",
+  "Rendering3D/Camera3DError.cs",
+  "Rendering3D/Camera3DException.cs",
   "Rendering3D/ExposureSettings.cs",
   "Rendering3D/Camera3D.Rendering.cs",
   "Rendering3D/CameraLens.cs",

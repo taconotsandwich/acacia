@@ -80,7 +80,6 @@ pub extern "C" fn acacia_raster_pass_end() -> StatusCode {
                         StagedRasterStep::SetGlobalVector(n, v) => pass.set_global_vector(&n, v.to_script())?,
                         StagedRasterStep::SetGlobalMatrix(n, m) => pass.set_global_matrix(&n, m.to_script())?,
                         StagedRasterStep::SetGlobalTexture(n, h) => pass.set_global_texture(&n, h)?,
-                        StagedRasterStep::SetKeyword(n, e) => pass.set_keyword(&n, e)?,
                         StagedRasterStep::AllowPassCulling(a) => pass.allow_pass_culling(a),
                         StagedRasterStep::Clear(desc) => pass.clear(desc)?,
                         StagedRasterStep::Blit(desc) => pass.blit(desc)?,
@@ -360,34 +359,6 @@ pub unsafe extern "C" fn acacia_raster_pass_set_global_texture(
         with_raster_pass(|graph, steps| {
             validate_texture_handle(graph, h).map_err(record_graph_error)?;
             steps.push(StagedRasterStep::SetGlobalTexture(name.to_owned(), h));
-            Ok(())
-        })
-    })
-}
-
-/// Set a shader keyword on the active raster pass.
-///
-/// # Safety
-/// `name_ptr` points to `name_len` readable UTF-8 bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_raster_pass_set_keyword(name_ptr: *const u8, name_len: i32, enabled: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        clear_last_graph_error();
-        // SAFETY: caller guarantees readable UTF-8 span.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        if let Err(status) = validate_param_name(name) {
-            return status;
-        }
-        let enabled = match parse_bool_u8(enabled, "enabled") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        with_raster_pass(|_, steps| {
-            steps.push(StagedRasterStep::SetKeyword(name.to_owned(), enabled));
             Ok(())
         })
     })

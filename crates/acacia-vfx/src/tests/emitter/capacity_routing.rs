@@ -45,7 +45,7 @@ fn cpu_simulation_caps_a_zero_cap_emitter_at_the_effects_cap() {
 #[test]
 fn a_node_file_without_max_particles_deserializes_to_the_effect_cap() {
     // Older node files omit the field: it must not mean "zero particles".
-    let mut authored = TestCpuSystem::from_ref(AssetRef::new(AssetId::new()));
+    let mut authored = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     authored.set_max_particles(7);
     let mut document = serde_json::to_value(&authored).expect("serialize");
     document

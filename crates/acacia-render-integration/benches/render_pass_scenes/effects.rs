@@ -236,7 +236,7 @@ fn particle_scene_with_warmup(gpu: &GpuDevice, scale: ParticleScale, trail: bool
     let spacing = 24.0 / side as f32;
     let emitters: Vec<Entity> = (0..scale.emitters)
         .map(|index| {
-            let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id));
+            let mut emitter = CpuParticleSystem3D::new(AssetRef::new(id));
             emitter.set_seed(u64::from(index));
             let cell = Vec2::new((index % side) as f32, (index / side) as f32) + 0.5;
             let entity = app.world.spawn();

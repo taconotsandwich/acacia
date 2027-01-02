@@ -30,7 +30,9 @@ fn camera_guides_include_virtual_reference_rect_when_framing_differs() {
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
             .with_framing_mode(PixelFramingMode::Expand)
             .with_reference_resolution(Vector2Int::new(320, 180))
-            .with_zoom(1.0),
+            .expect("valid reference resolution")
+            .with_zoom(1.0)
+            .expect("valid zoom"),
     );
     app.world.add_component(
         cam,
@@ -72,7 +74,9 @@ fn camera_2d_virtual_reference_rect_and_guides_cover_scaling_and_framing_modes()
         .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
         .with_framing_mode(PixelFramingMode::Crop)
         .with_reference_resolution(Vector2Int::new(320, 180))
-        .with_zoom(2.0);
+        .expect("valid reference resolution")
+        .with_zoom(2.0)
+        .expect("valid zoom");
     let direct_ref = camera_2d_virtual_reference_rect(&direct, Vec2::new(1.0, 2.0), &screen, &settings)
         .expect("non-Free camera reports virtual reference rect");
     assert!((direct_ref.size().to_glam() - Vec2::new(320.0 / 32.0, 180.0 / 32.0)).length() < 1e-4);
@@ -84,7 +88,8 @@ fn camera_2d_virtual_reference_rect_and_guides_cover_scaling_and_framing_modes()
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
             .with_framing_mode(PixelFramingMode::Letterbox)
-            .with_reference_resolution(Vector2Int::new(320, 180)),
+            .with_reference_resolution(Vector2Int::new(320, 180))
+            .expect("valid reference resolution"),
     );
     app.world
         .add_component(letterbox_cam, acacia_ecs::Transform2D::identity().to_world());

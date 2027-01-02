@@ -260,7 +260,7 @@
                         .get_component::<acacia_render3d::Camera3D>(e)
                         .unwrap()
                         .zone_layers(),
-                    0b1010
+                    acacia_zone::ZoneLayerMask::new(0b1010)
                 )
             });
             end_script_overlay();

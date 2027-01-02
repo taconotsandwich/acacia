@@ -207,7 +207,7 @@ pub struct MeshRenderer {
 impl Default for MeshRenderer {
     fn default() -> Self {
         Self {
-            material: MaterialId(AssetId::new()),
+            material: MaterialId(AssetId::NIL),
             sort_layer: acacia_app::SortLayer::new(0),
             sort_order: acacia_app::SortOrder::new(0),
             shadow_casting_mode: ShadowCastingMode::On,
@@ -331,6 +331,7 @@ impl Default for BillboardRenderer {
 }
 
 /// Why a value of a [`BillboardRenderer`] was refused.
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum BillboardRendererError {

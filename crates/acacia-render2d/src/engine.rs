@@ -22,7 +22,7 @@ use acacia_render::render_texture_asset::check_camera_target_texture;
 use glam::{Vec2, Vec4};
 
 #[cfg(feature = "render")]
-use crate::camera2d::{Camera2D, UNSET_RAW};
+use crate::camera2d::{Camera2D, Camera2DError, UNSET_RAW};
 #[cfg(feature = "render")]
 pub use crate::camera2d::{PixelPerfectDefaults, Render2DSettings};
 #[cfg(feature = "render")]
@@ -254,22 +254,12 @@ pub const fn camera_2d_upscale_filter_raw(camera: &Camera2D) -> u8 {
 #[cfg(feature = "render")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Camera2DWriteError {
-    #[error("Camera2D zoom must be finite and greater than zero")]
-    InvalidZoom,
-    #[error("Camera2D viewport must be finite")]
-    NonFiniteViewport,
-    #[error("Camera2D viewport origin must be in [0, 1]")]
-    ViewportOriginOutOfRange,
-    #[error("Camera2D viewport width and height must be greater than zero")]
-    NonPositiveViewportSize,
-    #[error("Camera2D viewport must fit within the normalized render target")]
-    ViewportOutOfBounds,
+    #[error(transparent)]
+    Camera(#[from] Camera2DError),
     #[error("Camera2D clear_mode must be 0, 1, 2, or 3")]
     InvalidClearMode,
     #[error("Camera2D scaling_mode must be 0, 1, or 2")]
     InvalidScalingMode,
-    #[error("Camera2D reference_resolution width and height must be greater than zero")]
-    NonPositiveReferenceResolution,
     #[error("Camera2D framing_mode must be 0, 1, 2, or 3")]
     InvalidFramingMode,
     #[error("Camera2D pixel_snap_mode must be 0, 1, 2, or 255 (unset)")]
@@ -316,19 +306,11 @@ pub fn check_camera_2d(
     smooth_camera: u8,
 ) -> Result<ValidatedCamera2D, Camera2DWriteError> {
     if !zoom.is_finite() || zoom <= 0.0 {
-        return Err(Camera2DWriteError::InvalidZoom);
+        return Err(Camera2DError::ZoomOutOfRange.into());
     }
-    if viewport.iter().any(|v| !v.is_finite()) {
-        return Err(Camera2DWriteError::NonFiniteViewport);
-    }
-    if !(0.0..=1.0).contains(&viewport[0]) || !(0.0..=1.0).contains(&viewport[1]) {
-        return Err(Camera2DWriteError::ViewportOriginOutOfRange);
-    }
-    if viewport[2] <= 0.0 || viewport[3] <= 0.0 {
-        return Err(Camera2DWriteError::NonPositiveViewportSize);
-    }
-    if viewport[0] + viewport[2] > 1.0 || viewport[1] + viewport[3] > 1.0 {
-        return Err(Camera2DWriteError::ViewportOutOfBounds);
+    let [x, y, width, height] = viewport;
+    if !acacia_render::engine::camera_viewport_is_inside_target(acacia_render::CameraViewport { x, y, width, height }) {
+        return Err(Camera2DError::ViewportOutOfRange.into());
     }
     if clear_mode > 3 {
         return Err(Camera2DWriteError::InvalidClearMode);
@@ -337,7 +319,7 @@ pub fn check_camera_2d(
         return Err(Camera2DWriteError::InvalidScalingMode);
     }
     if reference_resolution[0] == 0 || reference_resolution[1] == 0 {
-        return Err(Camera2DWriteError::NonPositiveReferenceResolution);
+        return Err(Camera2DError::ReferenceResolutionOutOfRange.into());
     }
     if framing_mode > 3 {
         return Err(Camera2DWriteError::InvalidFramingMode);

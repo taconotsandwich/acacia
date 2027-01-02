@@ -559,7 +559,7 @@ pub(super) fn render_filter_mode_comparison_scene(gpu: &GpuDevice) -> Vec<u8> {
     world.insert_resource(resources);
     world.insert_resource(textures);
 
-    let camera_comp = Camera2D::default().with_zoom(8.0);
+    let camera_comp = Camera2D::default().with_zoom(8.0).expect("valid zoom");
     let cam = world.spawn();
     world.add_component(cam, camera_comp);
     world.add_component(cam, WorldTransform2D::default());

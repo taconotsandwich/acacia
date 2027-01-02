@@ -158,7 +158,7 @@ fn a_disabled_or_inactive_emitter_runs_but_is_not_drawn() {
     world.insert_resource(server);
     let spawn = |world: &mut World| {
         let entity = world.spawn();
-        world.add_component(entity, Emitter::from_ref(AssetRef::new(id)));
+        world.add_component(entity, Emitter::new(AssetRef::new(id)));
         entity
     };
     let drawn = spawn(&mut world);

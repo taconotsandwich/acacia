@@ -438,8 +438,10 @@ fn only_the_active_quality_levels_default_2d_renderer_applies_pixel_perfect_defa
     // Even when a camera explicitly selects secondary_2d, project defaults come
     // from the active quality level's default 2D renderer — matching PixelsPerUnit.
     let cam = app.world.spawn();
-    app.world
-        .add_component(cam, crate::Camera2D::default().with_renderer(Some(secondary_2d.id)));
+    app.world.add_component(
+        cam,
+        crate::Camera2D::default().with_renderer(acacia_core::AssetRef::new(secondary_2d.id)),
+    );
 
     let manifest = acacia_loader::RendererManifest {
         renderers: vec![default_2d.clone(), secondary_2d.clone()],

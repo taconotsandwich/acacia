@@ -1,3 +1,4 @@
+#[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum RenderGraphError {
     /// Resource name was not found in the graph.

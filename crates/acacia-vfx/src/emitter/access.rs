@@ -61,6 +61,48 @@ impl<V, R: Default, S: Default> Particle<V, R, S> {
             custom_data: Vector4::ZERO,
         }
     }
+
+    /// This particle with `age` set.
+    #[must_use]
+    pub fn with_age(mut self, age: f32) -> Self {
+        self.age = age;
+        self
+    }
+
+    /// This particle with `color` set.
+    #[must_use]
+    pub fn with_color(mut self, color: Vector4) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// This particle with `size` set.
+    #[must_use]
+    pub fn with_size(mut self, size: f32) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// This particle with `rotation` set.
+    #[must_use]
+    pub fn with_rotation(mut self, rotation: R) -> Self {
+        self.rotation = rotation;
+        self
+    }
+
+    /// This particle with `angular_velocity` set.
+    #[must_use]
+    pub fn with_angular_velocity(mut self, angular_velocity: S) -> Self {
+        self.angular_velocity = angular_velocity;
+        self
+    }
+
+    /// This particle with `custom_data` set.
+    #[must_use]
+    pub fn with_custom_data(mut self, custom_data: Vector4) -> Self {
+        self.custom_data = custom_data;
+        self
+    }
 }
 
 /// Whether `particle` is one a system can hold.

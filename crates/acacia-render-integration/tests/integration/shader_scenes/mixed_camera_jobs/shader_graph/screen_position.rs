@@ -75,7 +75,8 @@ fn capture(
     app.world
         .get_component_mut::<Camera3D>(camera)
         .unwrap()
-        .set_viewport(viewport);
+        .set_viewport(viewport)
+        .expect("valid viewport");
     app.world
         .resource_mut::<AcaciaRenderer>()
         .set_feature_enabled("acacia::world_sprites", false);

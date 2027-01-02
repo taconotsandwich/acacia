@@ -70,7 +70,8 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
                         y: 0.0,
                         width: 0.125,
                         height: 0.125,
-                    }),
+                    })
+                    .expect("valid viewport"),
             );
             app.world.add_component(
                 primary,

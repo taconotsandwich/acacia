@@ -14,7 +14,7 @@ use crate::test_support::{Env, rate_effect, step_env};
 use crate::value::ParticleValue;
 
 fn emitter() -> TestCpuSystem {
-    TestCpuSystem::from_ref(AssetRef::new(AssetId::new()))
+    TestCpuSystem::new(AssetRef::new(AssetId::new()))
 }
 
 fn step_at(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, at: Vector3) {
@@ -266,7 +266,7 @@ fn scaled_effect() -> ParticleEffect {
 #[test]
 fn a_stopped_system_reads_its_effect_parameters() {
     let effect = scaled_effect();
-    let mut emitter = TestCpuSystem::from_ref(AssetRef::new(AssetId::new())).with_auto_play(false);
+    let mut emitter = TestCpuSystem::new(AssetRef::new(AssetId::new())).with_auto_play(false);
     assert!(
         !emitter.parameters().has(&ParticleParameter::new("scale")),
         "not loaded yet"

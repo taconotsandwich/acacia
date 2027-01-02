@@ -120,15 +120,15 @@ fn registration_keeps_3d_before_2d_and_retained_gpu_admissions_share_the_cap() {
         let first = app.world.spawn();
         if gpu_first {
             app.world
-                .add_component(first, GpuParticleSystem3D::from_ref(AssetRef::new(id)));
+                .add_component(first, GpuParticleSystem3D::new(AssetRef::new(id)));
         } else {
             app.world
-                .add_component(first, CpuParticleSystem3D::from_ref(AssetRef::new(id)));
+                .add_component(first, CpuParticleSystem3D::new(AssetRef::new(id)));
         }
         app.world.add_component(first, WorldTransform3D::default());
         let second = app.world.spawn();
         app.world
-            .add_component(second, CpuParticleSystem2D::from_ref(AssetRef::new(id)));
+            .add_component(second, CpuParticleSystem2D::new(AssetRef::new(id)));
         app.world.add_component(second, WorldTransform2D::default());
         for frame in 0..3 {
             acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
@@ -175,7 +175,7 @@ fn each_dimension_publishes_its_own_event_type() {
     acacia_vfx::engine::effect::events_mut(&mut effect).death = true;
     let id = load_effect(&mut app, &effect);
     let entity = app.world.spawn();
-    let mut planar = CpuParticleSystem2D::from_ref(AssetRef::new(id));
+    let mut planar = CpuParticleSystem2D::new(AssetRef::new(id));
     planar
         .emit_with(
             1,
@@ -185,7 +185,7 @@ fn each_dimension_publishes_its_own_event_type() {
                 .with_lifetime(0.25),
         )
         .unwrap();
-    let mut spatial = CpuParticleSystem3D::from_ref(AssetRef::new(id));
+    let mut spatial = CpuParticleSystem3D::new(AssetRef::new(id));
     spatial
         .emit_with(
             1,
@@ -253,7 +253,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sort_order() {
     let red_id = load_effect(&mut app, &red);
     let green_id = load_effect(&mut app, &green);
     let entity = app.world.spawn();
-    let mut cpu3 = CpuParticleSystem3D::from_ref(AssetRef::new(red_id));
+    let mut cpu3 = CpuParticleSystem3D::new(AssetRef::new(red_id));
     cpu3.emit_with(
         1,
         acacia_particles3d::ParticleEmitParams3D::new()
@@ -263,7 +263,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sort_order() {
     .unwrap();
     cpu3.simulate_step(&red, 0.25, Vector3::ZERO, Quaternion::IDENTITY)
         .unwrap();
-    let mut cpu2 = CpuParticleSystem2D::from_ref(AssetRef::new(green_id));
+    let mut cpu2 = CpuParticleSystem2D::new(AssetRef::new(green_id));
     cpu2.emit_with(
         1,
         acacia_particles2d::ParticleEmitParams2D::new()

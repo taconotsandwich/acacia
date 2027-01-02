@@ -288,11 +288,12 @@ impl Scene {
             .world
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
-            .set_viewport(half(0.0));
+            .set_viewport(half(0.0))
+            .expect("valid viewport");
         let far = spawn_camera(&mut self.app.world, Vec3::new(20_000.0, 10.0, 0.0));
         let mut camera = self.app.world.get_component_mut::<Camera3D>(far).unwrap();
         camera.set_priority(1);
-        camera.set_viewport(half(0.5));
+        camera.set_viewport(half(0.5)).expect("valid viewport");
         let pixels = self.render();
         for (name, columns) in [("near", 2..WIDTH / 2 - 2), ("far", WIDTH / 2 + 2..WIDTH - 2)] {
             for y in 36..HEIGHT {
@@ -311,7 +312,8 @@ impl Scene {
             .world
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
-            .set_viewport(CameraViewport::FULL);
+            .set_viewport(CameraViewport::FULL)
+            .expect("valid viewport");
     }
 
     /// Calm water carries no foam. In a near gale the water whitens where its

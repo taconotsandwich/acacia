@@ -176,7 +176,8 @@ fn camera_2d_safe_frame_brackets_draw_only_for_non_free_authored_cameras() {
         editor_cam,
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-            .with_reference_resolution(Vector2Int::new(320, 180)),
+            .with_reference_resolution(Vector2Int::new(320, 180))
+            .expect("valid reference resolution"),
     );
     world.add_component(editor_cam, Transform2D::identity().to_world());
     world.insert_resource(Editor2dCameraEntity(editor_cam));
@@ -187,7 +188,8 @@ fn camera_2d_safe_frame_brackets_draw_only_for_non_free_authored_cameras() {
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
             .with_framing_mode(PixelFramingMode::Expand)
-            .with_reference_resolution(Vector2Int::new(160, 160)),
+            .with_reference_resolution(Vector2Int::new(160, 160))
+            .expect("valid reference resolution"),
     );
     world.add_component(authored, Transform2D::identity().to_world());
 

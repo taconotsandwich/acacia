@@ -1,4 +1,5 @@
 use super::*;
+use crate::camera2d::{Camera2D, PixelScalingMode};
 use crate::engine::sprite_renderer_from_handle;
 use acacia_core::Vector2Int;
 use acacia_core::engine::ToScript;
@@ -75,9 +76,17 @@ fn upload_solid_white_sprite(
     )
 }
 
+/// A camera that scales by `mode` from a view of `width` by `height` pixels.
+fn pixel_camera(mode: PixelScalingMode, width: i32, height: i32) -> Camera2D {
+    Camera2D::default()
+        .with_scaling_mode(mode)
+        .with_reference_resolution(Vector2Int::new(width, height))
+        .expect("valid reference resolution")
+}
+
 #[test]
 fn odd_width_sprite_preserves_seventeen_pixel_width_across_neighbouring_positions() {
-    use crate::camera2d::{Camera2D, PixelSnapMode, ScreenSize};
+    use crate::camera2d::{PixelSnapMode, ScreenSize};
     use crate::units::PixelsPerUnit;
     use acacia_render::target_settings::RenderTargetSettings;
     use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
@@ -196,7 +205,7 @@ fn odd_width_sprite_preserves_seventeen_pixel_width_across_neighbouring_position
 
 #[test]
 fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbox_bars() {
-    use crate::camera2d::{Camera2D, PixelFramingMode, PixelScalingMode, ScreenSize};
+    use crate::camera2d::{PixelFramingMode, ScreenSize};
     use crate::units::PixelsPerUnit;
     use acacia_app::{App, SortOrder};
     use acacia_render::target_settings::RenderTargetSettings;
@@ -261,9 +270,7 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
         let cam = app.world.spawn();
         app.world.add_component(
             cam,
-            Camera2D::default()
-                .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-                .with_reference_resolution(Vector2Int::new(16, 8))
+            pixel_camera(PixelScalingMode::PixelPerfectViewport, 16, 8)
                 .with_framing_mode(PixelFramingMode::Letterbox)
                 .with_clear_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
         );
@@ -343,7 +350,7 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
 
 #[test]
 fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_and_scaled_free_modes() {
-    use crate::camera2d::{Camera2D, PixelFramingMode, PixelScalingMode, ScreenSize};
+    use crate::camera2d::{PixelFramingMode, ScreenSize};
     use crate::units::PixelsPerUnit;
     use acacia_app::{App, RenderLayerMask};
     use acacia_render::camera::CameraClearMode;
@@ -431,6 +438,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
                 .with_clear_mode(CameraClearMode::DontClear)
                 .with_scaling_mode(overlay_mode)
                 .with_reference_resolution(Vector2Int::new(16, 8))
+                .expect("valid reference resolution")
                 .with_framing_mode(PixelFramingMode::Letterbox)
                 .with_culling_mask(RenderLayerMask::new(1 << 1)),
         );
@@ -554,7 +562,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
 
 #[test]
 fn sub_half_texel_thin_sprite_stays_one_pixel_wide_under_vertex_snapping() {
-    use crate::camera2d::{Camera2D, PixelSnapMode, ScreenSize};
+    use crate::camera2d::{PixelSnapMode, ScreenSize};
     use crate::units::PixelsPerUnit;
     use acacia_render::target_settings::RenderTargetSettings;
     use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
@@ -654,7 +662,7 @@ fn sub_half_texel_thin_sprite_stays_one_pixel_wide_under_vertex_snapping() {
 
 #[test]
 fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
-    use crate::camera2d::{Camera2D, PixelScalingMode, PixelSnapMode, ScreenSize};
+    use crate::camera2d::{PixelSnapMode, ScreenSize};
     use crate::sort::ParallaxLayer;
     use crate::units::PixelsPerUnit;
     use acacia_render::target_settings::RenderTargetSettings;
@@ -715,9 +723,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
         let cam = world.spawn();
         world.add_component(
             cam,
-            Camera2D::default()
-                .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
-                .with_reference_resolution(Vector2Int::new(64, 16))
+            pixel_camera(PixelScalingMode::PixelPerfectDirect, 64, 16)
                 .with_pixel_snap_mode(Some(PixelSnapMode::Vertex)),
         );
         world.add_component(cam, WorldTransform2D::default());
@@ -841,10 +847,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
         let cam = world.spawn();
         world.add_component(
             cam,
-            Camera2D::default()
-                .with_scaling_mode(mode)
-                .with_reference_resolution(Vector2Int::new(64, 16))
-                .with_pixel_snap_mode(Some(PixelSnapMode::Vertex)),
+            pixel_camera(mode, 64, 16).with_pixel_snap_mode(Some(PixelSnapMode::Vertex)),
         );
         world.add_component(cam, WorldTransform2D::default());
 
@@ -916,7 +919,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
 
 #[test]
 fn upscale_filters_and_smooth_camera_pan_subpixel_without_texel_shimmer() {
-    use crate::camera2d::{Camera2D, PixelFramingMode, PixelScalingMode, PixelUpscaleFilter, ScreenSize};
+    use crate::camera2d::{PixelFramingMode, PixelUpscaleFilter, ScreenSize};
     use crate::units::PixelsPerUnit;
     use acacia_app::App;
     use acacia_render::target_settings::RenderTargetSettings;
@@ -974,9 +977,7 @@ fn upscale_filters_and_smooth_camera_pan_subpixel_without_texel_shimmer() {
         let cam = app.world.spawn();
         app.world.add_component(
             cam,
-            Camera2D::default()
-                .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-                .with_reference_resolution(Vector2Int::new(16, 8))
+            pixel_camera(PixelScalingMode::PixelPerfectViewport, 16, 8)
                 .with_framing_mode(PixelFramingMode::Letterbox)
                 .with_upscale_filter(Some(filter))
                 .with_smooth_camera(smooth_camera)

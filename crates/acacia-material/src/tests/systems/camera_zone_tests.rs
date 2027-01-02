@@ -12,7 +12,7 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let position = glam::Vec3::new(3.0, -4.0, 5.0);
     let entity = world.spawn();
-    world.add_component(entity, Camera3D::default().with_zone_layers(0b1010));
+    world.add_component(entity, Camera3D::default().with_zone_layers(ZoneLayerMask::new(0b1010)));
     world.add_component(
         entity,
         acacia_ecs::engine::world_transform_3d(position, glam::Quat::IDENTITY, glam::Vec3::ONE),
@@ -48,10 +48,7 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     insert_zone_override(
         &mut authored,
         &binding,
-        acacia_render3d::ExposureOverride {
-            ev100: SettingOverride::set(7.5),
-            ..Default::default()
-        },
+        acacia_render3d::ExposureOverride::default().with_ev100(SettingOverride::set(7.5)),
     )
     .unwrap();
     let handle = acacia_loader::Handle::new(acacia_core::AssetId::new());

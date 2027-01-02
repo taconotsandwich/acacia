@@ -7,17 +7,18 @@ use acacia_core::engine::{ToGlam, script_size, unsigned_size};
 pub(crate) mod pixel_perfect;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color, Entity, Rect, TextureRef, Vector2, Vector2Int};
+use acacia_core::{AssetRef, Color, Entity, Rect, TextureRef, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 pub use acacia_render::ScreenSize;
 use acacia_render::TargetTextureError;
-use acacia_render::camera::{AcaciaRenderer2DId, CameraClearMode};
+use acacia_render::camera::{AcaciaRenderer2D, AcaciaRenderer2DId, CameraClearMode};
 use acacia_render::render_texture_asset::{
     AssetTargets, CameraTargetTexture, check_camera_target_texture, resolve_camera_target_from,
 };
 use acacia_rhi::Handle;
+use acacia_zone::ZoneLayerMask;
 use glam::Vec2;
 
 pub(crate) use pixel_perfect::{
@@ -40,6 +41,28 @@ pub const DEFAULT_NEAR: f32 = -acacia_core::engine::VIEW_2D_DEPTH;
 pub const DEFAULT_FAR: f32 = acacia_core::engine::VIEW_2D_DEPTH;
 /// Default zoom (matches pinned 2D convention).
 pub const DEFAULT_ZOOM: f32 = 1.0;
+
+/// Why a [`Camera2D`] refused a value or a script call.
+#[non_exhaustive]
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum Camera2DError {
+    #[error("entity is not alive")]
+    EntityDead,
+    #[error("entity has no Camera2D component")]
+    MissingCamera,
+    #[error("camera coordinate or world size input must be finite")]
+    NonFiniteInput,
+    #[error("Camera2D fitting requires positive finite world extents, pixel density and screen size")]
+    InvalidViewportFit,
+    #[error("Camera2D zoom must be finite and greater than zero")]
+    ZoomOutOfRange,
+    #[error("Camera2D viewport must be a non-empty rectangle inside the render target")]
+    ViewportOutOfRange,
+    #[error("Camera2D reference_resolution width and height must be greater than zero")]
+    ReferenceResolutionOutOfRange,
+}
+
 /// 2D camera marker + zoom + clear color.
 ///
 /// Defaults:
@@ -129,14 +152,19 @@ impl Camera2D {
         self.zoom
     }
 
-    pub fn set_zoom(&mut self, zoom: f32) {
+    /// How much the view magnifies the world: finite and above zero.
+    pub fn set_zoom(&mut self, zoom: f32) -> Result<(), Camera2DError> {
+        if !zoom.is_finite() || zoom <= 0.0 {
+            return Err(Camera2DError::ZoomOutOfRange);
+        }
         self.zoom = zoom;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_zoom(mut self, zoom: f32) -> Self {
-        self.zoom = zoom;
-        self
+    /// [`Self::set_zoom`] on a camera being built.
+    pub fn with_zoom(mut self, zoom: f32) -> Result<Self, Camera2DError> {
+        self.set_zoom(zoom)?;
+        Ok(self)
     }
 
     /// The color a solid clear fills the view with.
@@ -163,14 +191,20 @@ impl Camera2D {
         }
     }
 
-    pub fn set_viewport(&mut self, viewport: acacia_render::CameraViewport) {
+    /// The part of the render target to draw into. An empty rectangle or one
+    /// that leaves the target is refused.
+    pub fn set_viewport(&mut self, viewport: acacia_render::CameraViewport) -> Result<(), Camera2DError> {
+        if !acacia_render::engine::camera_viewport_is_inside_target(viewport) {
+            return Err(Camera2DError::ViewportOutOfRange);
+        }
         self.viewport = [viewport.x, viewport.y, viewport.width, viewport.height];
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_viewport(mut self, viewport: acacia_render::CameraViewport) -> Self {
-        self.set_viewport(viewport);
-        self
+    /// [`Self::set_viewport`] on a camera being built.
+    pub fn with_viewport(mut self, viewport: acacia_render::CameraViewport) -> Result<Self, Camera2DError> {
+        self.set_viewport(viewport)?;
+        Ok(self)
     }
 
     pub const fn target_texture(&self) -> TextureRef {
@@ -202,17 +236,17 @@ impl Camera2D {
         self
     }
 
-    pub const fn zone_layers(&self) -> u32 {
-        self.zone_layers
+    pub const fn zone_layers(&self) -> ZoneLayerMask {
+        ZoneLayerMask::new(self.zone_layers)
     }
 
-    pub fn set_zone_layers(&mut self, zone_layers: u32) {
-        self.zone_layers = zone_layers;
+    pub fn set_zone_layers(&mut self, zone_layers: ZoneLayerMask) {
+        self.zone_layers = zone_layers.value();
     }
 
     #[must_use]
-    pub const fn with_zone_layers(mut self, zone_layers: u32) -> Self {
-        self.zone_layers = zone_layers;
+    pub const fn with_zone_layers(mut self, zone_layers: ZoneLayerMask) -> Self {
+        self.zone_layers = zone_layers.value();
         self
     }
 
@@ -244,24 +278,24 @@ impl Camera2D {
         self
     }
 
-    /// The 2D renderer asset this camera draws with, or `None` for the
+    /// The 2D renderer asset this camera draws with, or a nil reference for the
     /// project's default 2D renderer. If the asset is unknown, belongs to
     /// another camera kind, or is absent in the active quality level, an
     /// error is reported in the log and the default 2D renderer is used.
-    pub fn renderer(&self) -> Option<AssetId> {
-        self.renderer.asset()
+    pub fn renderer(&self) -> AssetRef<AcaciaRenderer2D> {
+        AssetRef::new(self.renderer.0)
     }
 
-    /// Set the 2D renderer asset this camera draws with, or `None` for the
+    /// Set the 2D renderer asset this camera draws with, or a nil reference for the
     /// project's default 2D renderer. A bad or wrong-kind renderer is
     /// reported in the log and the default 2D renderer is used.
-    pub fn set_renderer(&mut self, renderer: Option<AssetId>) {
-        self.renderer = AcaciaRenderer2DId(renderer.unwrap_or(AssetId::NIL));
+    pub fn set_renderer(&mut self, renderer: AssetRef<AcaciaRenderer2D>) {
+        self.renderer = AcaciaRenderer2DId(renderer.id());
     }
 
     /// Builder setting [`Self::renderer`].
     #[must_use]
-    pub fn with_renderer(mut self, renderer: Option<AssetId>) -> Self {
+    pub fn with_renderer(mut self, renderer: AssetRef<AcaciaRenderer2D>) -> Self {
         self.set_renderer(renderer);
         self
     }
@@ -319,15 +353,20 @@ impl Camera2D {
         script_size(self.reference_resolution)
     }
 
-    pub fn set_reference_resolution(&mut self, resolution: Vector2Int) {
-        self.reference_resolution = unsigned_size(resolution).map(|side| side.max(1));
+    /// The pixel size the view is drawn at before scaling, both sides above
+    /// zero.
+    pub fn set_reference_resolution(&mut self, resolution: Vector2Int) -> Result<(), Camera2DError> {
+        if resolution.x <= 0 || resolution.y <= 0 {
+            return Err(Camera2DError::ReferenceResolutionOutOfRange);
+        }
+        self.reference_resolution = unsigned_size(resolution);
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_reference_resolution(mut self, resolution: Vector2Int) -> Self {
-        let [width, height] = unsigned_size(resolution);
-        self.reference_resolution = [if width == 0 { 1 } else { width }, if height == 0 { 1 } else { height }];
-        self
+    /// [`Self::set_reference_resolution`] on a camera being built.
+    pub fn with_reference_resolution(mut self, resolution: Vector2Int) -> Result<Self, Camera2DError> {
+        self.set_reference_resolution(resolution)?;
+        Ok(self)
     }
 
     pub const fn framing_mode(&self) -> PixelFramingMode {
@@ -429,17 +468,10 @@ pub(crate) fn clear_mode_from_raw(raw: u8) -> CameraClearMode {
     }
 }
 
-/// The byte that names a clear mode in [`Camera2D::clear_mode`]. Spelled as a
-/// match rather than an `as` cast so a new [`CameraClearMode`] variant fails to
-/// compile here instead of taking a byte [`clear_mode_from_raw`] cannot read
-/// back.
-pub(crate) fn clear_mode_to_raw(mode: CameraClearMode) -> u8 {
-    match mode {
-        CameraClearMode::Sky => 0,
-        CameraClearMode::SolidColor => 1,
-        CameraClearMode::DepthOnly => 2,
-        CameraClearMode::DontClear => 3,
-    }
+/// The byte that names a clear mode in [`Camera2D::clear_mode`]: the mode's
+/// own number, which [`clear_mode_from_raw`] reads back.
+pub(crate) const fn clear_mode_to_raw(mode: CameraClearMode) -> u8 {
+    mode as u8
 }
 
 /// The size of the target `camera` renders into: its target texture's, or the

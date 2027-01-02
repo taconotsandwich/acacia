@@ -195,7 +195,7 @@ pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool)
     let spacing = 24.0 / side as f32;
     let emitters: Vec<Entity> = (0..scale.emitters)
         .map(|index| {
-            let emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(u64::from(index));
+            let emitter = CpuParticleSystem3D::new(AssetRef::new(id)).with_seed(u64::from(index));
             let cell = Vector2::new((index % side) as f32, (index / side) as f32).to_glam() + 0.5;
             let entity = app.world.spawn();
             app.world.add_component(entity, emitter);

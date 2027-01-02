@@ -26,6 +26,20 @@ impl DepthOfFieldOverride {
             max_blur_radius: SettingOverride::inherit(config.max_blur_radius),
         }
     }
+
+    /// This override with `enabled` set.
+    #[must_use]
+    pub fn with_enabled(mut self, enabled: SettingOverride<bool>) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// This override with `max_blur_radius` set.
+    #[must_use]
+    pub fn with_max_blur_radius(mut self, max_blur_radius: SettingOverride<f32>) -> Self {
+        self.max_blur_radius = max_blur_radius;
+        self
+    }
 }
 
 impl DepthOfFieldOverride {
@@ -75,6 +89,27 @@ impl MotionBlurOverride {
             amount: SettingOverride::inherit(config.amount),
             max_blur_radius: SettingOverride::inherit(config.max_blur_radius),
         }
+    }
+
+    /// This override with `enabled` set.
+    #[must_use]
+    pub fn with_enabled(mut self, enabled: SettingOverride<bool>) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// This override with `amount` set.
+    #[must_use]
+    pub fn with_amount(mut self, amount: SettingOverride<f32>) -> Self {
+        self.amount = amount;
+        self
+    }
+
+    /// This override with `max_blur_radius` set.
+    #[must_use]
+    pub fn with_max_blur_radius(mut self, max_blur_radius: SettingOverride<f32>) -> Self {
+        self.max_blur_radius = max_blur_radius;
+        self
     }
 }
 

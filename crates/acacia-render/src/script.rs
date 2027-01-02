@@ -1,6 +1,8 @@
 //! Script-facing API re-exports.
 
 pub use crate::AcaciaRenderFeature;
+pub use crate::AcaciaRenderer2D;
+pub use crate::AcaciaRenderer3D;
 pub use crate::CameraClearMode;
 pub use crate::CameraRef;
 pub use crate::CameraRenderOverrides;

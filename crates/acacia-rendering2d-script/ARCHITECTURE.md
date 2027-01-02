@@ -1,7 +1,7 @@
 # acacia-rendering2d-script
 
 The Rust script extension surface of the 2D rendering package: sealed
-`ScriptCtx`-backed camera operations (`Camera2DScriptExt`, `Camera2DError`)
+`ScriptCtx`-backed camera operations (`Camera2DScriptExt`)
 that read screen size, pixel density and transforms through the script
 context over `acacia-render2d`'s shared projection maths.
 
@@ -21,14 +21,14 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `camera2d_ext` | Sealed `Camera2DScriptExt` trait, `Camera2DError`, and `ScriptCtx`-backed implementations for `Camera2D` |
+| `camera2d_ext` | Sealed `Camera2DScriptExt` trait and `ScriptCtx`-backed implementations for `Camera2D` |
 | `src/engine.rs` | Seal supertrait (`Sealed`) implemented only for `acacia_render2d::Camera2D` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
 - `Camera2DScriptExt`: sealed extension trait on `acacia_render2d::Camera2D`.
-- `Camera2DError`: error enum returned by `Camera2DScriptExt` operations.
+  Its calls fail with `acacia_render2d::Camera2DError`.
 
 ## Invariants and decisions
 
@@ -48,7 +48,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 - `acacia-core`, `acacia-ecs` (`dimension-2d`), `acacia-render`
   (`default-features = false`), `acacia-render2d`, `acacia-script-host`
-  (`std`), `glam`, `thiserror`. Dev: `acacia-script-host` (`test-harness`)
+  (`std`), `glam`. Dev: `acacia-script-host` (`test-harness`)
   and `acacia-script-rs`.
 - Dependents: `acacia` under `acacia-rendering2d`.
 
@@ -61,5 +61,5 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 ## Entry points
 
-- `script`: `Camera2DError` and `Camera2DScriptExt`, re-exported by the
+- `script`: `Camera2DScriptExt`, re-exported by the
   `rendering2d` module of `acacia`.

@@ -15,7 +15,7 @@ public sealed partial class Camera3D
             unsafe
             {
                 byte converged;
-                ThrowIfFailed(
+                Camera3DException.ThrowIfFailed(
                     NativeMethods.acacia_camera3d_get_convergence(Entity, (nint)(&converged)),
                     "failed to read the Camera3D convergence"
                 );

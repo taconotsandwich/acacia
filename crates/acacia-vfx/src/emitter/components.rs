@@ -10,7 +10,7 @@
 /// `engine::component_kit::system`, so its logic is written once.
 ///
 /// The invoking module imports what the component's fields and signatures
-/// name: `AssetRef`, `Handle`, `ParticleEffect`, `ParticleSeedMode`,
+/// name: `AssetRef`, `ParticleEffect`, `ParticleSeedMode`,
 /// `ParticleFinishedAction`, `ParticleParameterOverrides`, `ParticleParameters`,
 /// `ParticleParametersMut`, `EmitterCore`, `ParticleSystemState`,
 /// `ParticleBackend`, `ParticleStopBehavior`, `ParticleEmitParams`,
@@ -272,15 +272,7 @@ macro_rules! define_particle_system {
 
             /// Create an emitter referencing `effect`; other fields take their
             /// [`Default`] values.
-            pub fn new(effect: Handle<ParticleEffect>) -> Self {
-                Self {
-                    effect: AssetRef::new(effect.id()),
-                    ..Default::default()
-                }
-            }
-
-            /// Create an emitter from a serializable [`AssetRef`] reference.
-            pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {
+            pub fn new(effect: AssetRef<ParticleEffect>) -> Self {
                 Self {
                     effect,
                     ..Default::default()
@@ -576,7 +568,7 @@ macro_rules! define_particle_system {
                 $crate::engine::component_kit::system::parameters_mut(self)
             }
 
-            /// Advance this emitter by `dt` seconds of frame time (scaled by
+            /// Advance this emitter by `delta_time` seconds of frame time (scaled by
             /// [`simulation_speed`](Self::simulation_speed)) with the emitter
             /// at `position`, oriented by `rotation`.
             ///
@@ -593,17 +585,17 @@ macro_rules! define_particle_system {
             /// which runs it in the engine's render systems; standalone, its
             /// particles never simulate.
             ///
-            /// Refuses a `dt` that is negative or not finite, a pose that is
+            /// Refuses a `delta_time` that is negative or not finite, a pose that is
             /// not finite and a 3D rotation without length.
             pub fn simulate_step(
                 &mut self,
                 effect: &ParticleEffect,
-                dt: f32,
+                delta_time: f32,
                 position: $vec,
                 rotation: $rot,
             ) -> Result<(), $crate::ParticleSystemError> {
                 $crate::engine::component_kit::system::simulate_step(
-                    self, effect, dt, position, rotation,
+                    self, effect, delta_time, position, rotation,
                 )
             }
         }

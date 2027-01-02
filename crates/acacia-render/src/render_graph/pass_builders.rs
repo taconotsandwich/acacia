@@ -20,8 +20,7 @@ use super::descriptors::{BlitDesc, BlurDesc, ClearDesc, DrawMeshDesc, RendererLi
 use super::graph::RenderGraph;
 use super::handles::{GraphBufferHandle, GraphTextureHandle};
 use super::hooks::{
-    PassGlobals, PassKeywords, RenderGraphDrawMeshInvocation, RenderGraphMaterialExecutor,
-    RenderGraphRendererListInvocation,
+    PassGlobals, RenderGraphDrawMeshInvocation, RenderGraphMaterialExecutor, RenderGraphRendererListInvocation,
 };
 
 pub(crate) enum RasterOp {
@@ -50,7 +49,7 @@ pub(super) enum DepthAccess {
     Write { id: VirtualResourceId, clear: Option<f32> },
 }
 
-/// Pass builder for declaring inputs, outputs, shader globals, keywords, and
+/// Pass builder for declaring inputs, outputs, shader globals, and
 /// raster commands inside [`RenderGraph::add_raster_pass`].
 pub struct RasterPassBuilder<'g> {
     graph: &'g mut RenderGraph,
@@ -61,7 +60,6 @@ pub struct RasterPassBuilder<'g> {
     buffer_reads: Vec<VirtualResourceId>,
     buffer_writes: Vec<VirtualResourceId>,
     globals: PassGlobals,
-    keywords: PassKeywords,
     allow_culling: bool,
     pending_clear: Option<ClearDesc>,
     ops: Vec<RasterOp>,
@@ -78,7 +76,6 @@ impl<'g> RasterPassBuilder<'g> {
             buffer_reads: Vec::new(),
             buffer_writes: Vec::new(),
             globals: PassGlobals::default(),
-            keywords: PassKeywords::default(),
             allow_culling: true,
             pending_clear: None,
             ops: Vec::new(),
@@ -180,13 +177,6 @@ impl<'g> RasterPassBuilder<'g> {
         let id = self.graph.validate_texture_handle(texture)?;
         push_unique(&mut self.texture_reads, id);
         self.globals.set_texture(name.to_owned(), id);
-        Ok(())
-    }
-
-    /// Enable or disable a shader keyword for this pass.
-    pub fn set_keyword(&mut self, name: &str, enabled: bool) -> Result<(), RenderGraphError> {
-        validate_param_name(name)?;
-        self.keywords.set(name, enabled);
         Ok(())
     }
 
@@ -566,7 +556,6 @@ impl<'g> RasterPassBuilder<'g> {
             DepthAccess::Read(id) | DepthAccess::Write { id, .. } => *id,
         });
         let globals = self.globals.clone();
-        let keywords = self.keywords.clone();
         let native_output_rect = self.graph.rhi.native_output_rect();
         let output_upscale = self.graph.rhi.output_upscale();
         let graph_output = self.graph.rhi.output;
@@ -631,7 +620,6 @@ impl<'g> RasterPassBuilder<'g> {
                                     *material,
                                     *pass_index,
                                     &globals,
-                                    &keywords,
                                     graph_output == Some(*destination),
                                     native_output_rect,
                                     output_upscale,
@@ -646,7 +634,6 @@ impl<'g> RasterPassBuilder<'g> {
                                         color_targets: &color_targets,
                                         depth_target,
                                         globals: &globals,
-                                        keywords: &keywords,
                                     };
                                     executor.draw_renderer_list(ctx, world, res, &invocation, prepared.as_deref());
                                 } else {
@@ -662,7 +649,6 @@ impl<'g> RasterPassBuilder<'g> {
                                         color_targets: &color_targets,
                                         depth_target,
                                         globals: &globals,
-                                        keywords: &keywords,
                                     };
                                     executor.draw_mesh(ctx, world, res, &invocation);
                                 } else {

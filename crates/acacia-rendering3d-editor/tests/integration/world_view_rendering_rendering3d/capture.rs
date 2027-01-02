@@ -178,7 +178,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .world
             .get_component_mut::<Camera3D>(camera)
             .unwrap()
-            .set_renderer(Some(id));
+            .set_renderer(acacia_core::AssetRef::new(id));
         let assert_expected_error = |error: &acacia_rendering_editor::viewport::ViewportError, context: &str| {
             let acacia_rendering_editor::viewport::ViewportError::RenderFailed(
                 acacia_render::FrameTargetError::Render(source),
@@ -223,7 +223,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .world
             .get_component_mut::<Camera3D>(camera)
             .unwrap()
-            .set_renderer(None);
+            .set_renderer(acacia_core::AssetRef::nil());
         let pixels = renderer
             .capture_frame(
                 ViewportSurfaceKind::RuntimeGameView,

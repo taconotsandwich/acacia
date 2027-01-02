@@ -189,7 +189,7 @@ fn effects_3d(gpu: &GpuDevice, scale: ParticleScale) -> Effects {
         .query_each::<(Entity, &CpuParticleSystem3D), Active, ()>(|(emitter, system)| {
             systems.push((
                 emitter,
-                GpuParticleSystem3D::from_ref(system.effect()).with_seed(system.seed()),
+                GpuParticleSystem3D::new(system.effect()).with_seed(system.seed()),
             ));
         });
     assert_eq!(systems.len(), scale.emitters as usize);
@@ -241,7 +241,7 @@ fn effects_2d(gpu: &GpuDevice, scale: ParticleScale) -> Effects {
             .map(|index| {
                 let cell = Vec2::new((index % side) as f32, (index / side) as f32) + 0.5 - side as f32 / 2.0;
                 let emitter = app.world.spawn();
-                let system = GpuParticleSystem2D::from_ref(AssetRef::new(id)).with_seed(u64::from(index));
+                let system = GpuParticleSystem2D::new(AssetRef::new(id)).with_seed(u64::from(index));
                 app.world.add_component(emitter, system);
                 app.world.add_component(
                     emitter,

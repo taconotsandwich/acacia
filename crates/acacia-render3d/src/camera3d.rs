@@ -2,10 +2,11 @@ use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 
 use acacia_app::{RenderLayerMask, Time};
-use acacia_core::{AssetId, Color, Entity, Frustum, Matrix4x4, Ray, TextureRef, Vector2, Vector3};
+use acacia_core::{AssetRef, Color, Entity, Frustum, Matrix4x4, Ray, TextureRef, Vector2, Vector3};
 use acacia_ecs::{Active, Component, Resource, World, WorldTransform3D};
 use acacia_render::TargetTextureError;
 use acacia_render::render_texture_asset::{check_camera_target_texture, resolve_camera_target};
+use acacia_zone::ZoneLayerMask;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Vec2, Vec3, Vec4};
@@ -15,6 +16,7 @@ mod script_world;
 
 /// Failure returned by [`Camera3D`] projection and script world operations.
 #[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Camera3DError {
     #[error("camera viewport width and height must be finite and positive")]
@@ -75,6 +77,8 @@ pub enum Camera3DError {
     ExposureSpeedOutOfRange,
     #[error("camera exposure percentages must be in 0..=100")]
     ExposurePercentOutOfRange,
+    #[error("camera viewport must be a non-empty rectangle inside the render target")]
+    ViewportOutOfRange,
 }
 
 use crate::camera_lens::CameraLens;
@@ -82,11 +86,13 @@ use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::exposure::ExposureSettings;
 
 use acacia_render::camera::{
-    AcaciaRenderer3DId, CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
+    AcaciaRenderer3D, AcaciaRenderer3DId, CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView,
+    RenderViewSpace,
 };
 
 /// How a camera projects the scene. The field of view and clip planes it
 /// projects with are the camera's [`CameraLens`].
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum ProjectionType {
@@ -355,24 +361,24 @@ impl Camera3D {
         Ok(self)
     }
 
-    /// The 3D renderer asset this camera draws with, or `None` for the
+    /// The 3D renderer asset this camera draws with, or a nil reference for the
     /// project's default 3D renderer. If the asset is unknown, belongs to
     /// another camera kind, or is absent in the active quality level, an
     /// error is reported in the log and the default 3D renderer is used.
-    pub fn renderer(&self) -> Option<AssetId> {
-        self.renderer.asset()
+    pub fn renderer(&self) -> AssetRef<AcaciaRenderer3D> {
+        AssetRef::new(self.renderer.0)
     }
 
-    /// Set the 3D renderer asset this camera draws with, or `None` for the
+    /// Set the 3D renderer asset this camera draws with, or a nil reference for the
     /// project's default 3D renderer. A bad or wrong-kind renderer is
     /// reported in the log and the default 3D renderer is used.
-    pub fn set_renderer(&mut self, renderer: Option<AssetId>) {
-        self.renderer = AcaciaRenderer3DId(renderer.unwrap_or(AssetId::NIL));
+    pub fn set_renderer(&mut self, renderer: AssetRef<AcaciaRenderer3D>) {
+        self.renderer = AcaciaRenderer3DId(renderer.id());
     }
 
     /// Builder setting [`Self::renderer`].
     #[must_use]
-    pub fn with_renderer(mut self, renderer: Option<AssetId>) -> Self {
+    pub fn with_renderer(mut self, renderer: AssetRef<AcaciaRenderer3D>) -> Self {
         self.set_renderer(renderer);
         self
     }
@@ -509,14 +515,20 @@ impl Camera3D {
         self.viewport
     }
 
-    pub fn set_viewport(&mut self, viewport: CameraViewport) {
+    /// The part of the render target to draw into. An empty rectangle or one
+    /// that leaves the target is refused.
+    pub fn set_viewport(&mut self, viewport: CameraViewport) -> Result<(), Camera3DError> {
+        if !acacia_render::engine::camera_viewport_is_inside_target(viewport) {
+            return Err(Camera3DError::ViewportOutOfRange);
+        }
         self.viewport = viewport;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_viewport(mut self, viewport: CameraViewport) -> Self {
-        self.viewport = viewport;
-        self
+    /// [`Self::set_viewport`] on a camera being built.
+    pub fn with_viewport(mut self, viewport: CameraViewport) -> Result<Self, Camera3DError> {
+        self.set_viewport(viewport)?;
+        Ok(self)
     }
 
     pub const fn culling_mask(&self) -> RenderLayerMask {
@@ -533,17 +545,17 @@ impl Camera3D {
         self
     }
 
-    pub const fn zone_layers(&self) -> u32 {
-        self.zone_layers
+    pub const fn zone_layers(&self) -> ZoneLayerMask {
+        ZoneLayerMask::new(self.zone_layers)
     }
 
-    pub fn set_zone_layers(&mut self, zone_layers: u32) {
-        self.zone_layers = zone_layers;
+    pub fn set_zone_layers(&mut self, zone_layers: ZoneLayerMask) {
+        self.zone_layers = zone_layers.value();
     }
 
     #[must_use]
-    pub const fn with_zone_layers(mut self, zone_layers: u32) -> Self {
-        self.zone_layers = zone_layers;
+    pub const fn with_zone_layers(mut self, zone_layers: ZoneLayerMask) -> Self {
+        self.zone_layers = zone_layers.value();
         self
     }
 

@@ -232,6 +232,7 @@ fn check_camera2d_cases(gpu: &GpuDevice, lit: bool, cases: &[(CameraClearMode, [
                 width: viewport[2],
                 height: viewport[3],
             })
+            .expect("valid viewport")
             .with_clear_mode(mode)
             .with_clear_color(TEAL);
         let mut wt = app.world.get_component_mut::<WorldTransform2D>(camera2d).unwrap();

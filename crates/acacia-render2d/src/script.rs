@@ -3,6 +3,8 @@
 #[cfg(feature = "render")]
 pub use crate::Camera2D;
 #[cfg(feature = "render")]
+pub use crate::Camera2DError;
+#[cfg(feature = "render")]
 pub use crate::ParallaxLayer;
 #[cfg(feature = "render")]
 pub use crate::ParallaxLayerError;
@@ -22,7 +24,6 @@ pub use crate::SortingGroup;
 pub use crate::Sprite;
 #[cfg(feature = "render")]
 pub use crate::SpriteDrawMode;
-#[cfg(feature = "render")]
 #[cfg(feature = "render")]
 pub use crate::SpriteMask;
 #[cfg(feature = "render")]

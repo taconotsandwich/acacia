@@ -47,6 +47,12 @@ params = [
 doc = "Calculate the zoom that fits a positive world extent inside the camera viewport using the current screen size and pixels per unit."
 
 [[functions]]
+name = "acacia_camera2d_last_error"
+returns = "u8"
+params = []
+doc = "Return the Camera2DError ordinal the last Camera2D call on this thread was refused with, or 255 when none."
+
+[[functions]]
 name = "acacia_pixels_per_unit_get"
 package = "acacia-rendering2d"
 returns = "StatusCode"

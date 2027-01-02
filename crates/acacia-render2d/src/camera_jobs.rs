@@ -113,7 +113,7 @@ fn resolve_camera2d_zone_query(
     world: &World,
     camera: &RenderCamera2D,
 ) -> (Option<acacia_zone::ZoneQuery>, Option<Entity>) {
-    let layers = acacia_zone::ZoneLayerMask::new(camera.camera.zone_layers);
+    let layers = camera.camera.zone_layers();
     if let Some(anchor) = camera.camera.zone_anchor {
         if let Some(anchor_tx) = world.query_one::<&WorldTransform2D, Active, ()>(anchor) {
             let pos = anchor_tx.get().position();

@@ -21,7 +21,6 @@ use crate::{ParticleFinishedAction, ParticleSeedMode};
 use crate::test_support::components::{TestCpuSystem, TestEmitParams, TestGpuSystem, TestParticle};
 
 mod test_helpers;
-use acacia_loader::Handle;
 
 use crate::test_support::rate_effect;
 use crate::value::ParticleValue;
@@ -93,7 +92,7 @@ fn the_lifecycle_enums_keep_their_defaults() {
 #[test]
 fn new_records_effect_id_and_starts_playing() {
     let id = AssetId::new();
-    let emitter = Emitter::new(Handle::new(id));
+    let emitter = Emitter::new(AssetRef::new(id));
     assert_eq!(emitter.effect().id(), id);
     assert!(emitter.is_playing());
     assert!(!emitter.is_paused());
@@ -103,7 +102,7 @@ fn new_records_effect_id_and_starts_playing() {
 
 #[test]
 fn taking_event_buffers_preserves_internal_capacity() {
-    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(AssetRef::new(AssetId::new()));
 
     emitter.core_mut().death_events.reserve(4);
     let death_capacity = emitter.core().death_events.capacity();
@@ -140,7 +139,7 @@ fn taking_event_buffers_preserves_internal_capacity() {
 
 #[test]
 fn draining_event_buffers_preserves_internal_capacity() {
-    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(AssetRef::new(AssetId::new()));
 
     emitter.core_mut().death_events.reserve(4);
     let death_capacity = emitter.core().death_events.capacity();
@@ -177,7 +176,7 @@ fn draining_event_buffers_preserves_internal_capacity() {
 
 #[test]
 fn state_machine_play_pause_stop_restart() {
-    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(16);
 
     // new -> playing
@@ -217,7 +216,7 @@ fn state_machine_play_pause_stop_restart() {
 
 #[test]
 fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
-    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(AssetRef::new(AssetId::new()));
     emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
     emitter.emit(4);
     assert_eq!(emitter.pending_emit(), 4);
@@ -228,7 +227,7 @@ fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
 
 #[test]
 fn clear_resets_particles_accumulator_and_pending() {
-    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(8);
     emitter.emit(3);
     emitter.clear();
@@ -239,7 +238,7 @@ fn clear_resets_particles_accumulator_and_pending() {
 #[test]
 fn emitter_clock_defaults_to_game_and_follows_its_setters() {
     let cutscene = acacia_core::ClockId::new("cutscene").unwrap();
-    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(AssetRef::new(AssetId::new()));
     assert_eq!(emitter.clock(), acacia_core::ClockId::GAME);
     emitter.set_clock(acacia_core::ClockId::REAL);
     assert_eq!(emitter.clock(), acacia_core::ClockId::REAL);
@@ -250,7 +249,7 @@ fn emitter_clock_defaults_to_game_and_follows_its_setters() {
 #[test]
 fn emitter_serde_round_trip_authored_fields() {
     let id = AssetId::new();
-    let mut emitter = Emitter::from_ref(AssetRef::new(id));
+    let mut emitter = Emitter::new(AssetRef::new(id));
     emitter.set_seed(42);
     emitter.set_max_particles(512);
     emitter.set_auto_play(false);
@@ -326,7 +325,7 @@ fn auto_play_false_emits_nothing_until_play() {
 fn auto_play_true_emits_immediately() {
     // The default auto_play = true emitter spawns on the first step without
     // any explicit Play() call.
-    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(64);
     assert!(emitter.is_playing());
     let effect = moving_effect(100.0, 64);
@@ -339,7 +338,7 @@ fn auto_play_true_emits_immediately() {
 // -----------------------------------------------------------------------
 
 fn gpu_emitter() -> GpuEmitter {
-    let mut emitter = GpuEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = GpuEmitter::new(AssetRef::new(AssetId::new()));
     assert!(emitter.is_playing(), "the fixture starts its timeline");
     emitter.set_max_particles(1000);
     emitter

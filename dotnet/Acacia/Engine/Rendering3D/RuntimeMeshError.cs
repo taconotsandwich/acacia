@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Why a <see cref="RuntimeMesh"/> call was refused.</summary>
-public enum RuntimeMeshError
+public enum RuntimeMeshError : byte
 {
     /// <summary>The geometry has no positions.</summary>
     EmptyPositions = 0,

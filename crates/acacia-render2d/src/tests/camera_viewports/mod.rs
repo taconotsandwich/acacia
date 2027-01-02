@@ -52,6 +52,7 @@ fn camera2d_provider_reports_letterboxed_active_viewport_for_pixel_perfect_camer
         Camera2D::default()
             .with_scaling_mode(crate::PixelScalingMode::PixelPerfectViewport)
             .with_reference_resolution(Vector2Int::new(16, 8))
+            .expect("valid reference resolution")
             .with_framing_mode(crate::PixelFramingMode::Letterbox),
     );
 

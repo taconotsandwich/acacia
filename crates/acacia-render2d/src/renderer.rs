@@ -92,6 +92,7 @@ impl SpriteDrawMode {
 
 /// Validation failure when configuring a [`SpriteRenderer`].
 #[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum SpriteRendererError {
     /// `size` contains a non-finite or negative component.

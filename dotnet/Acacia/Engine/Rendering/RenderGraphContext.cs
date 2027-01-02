@@ -26,9 +26,9 @@ public sealed class RenderGraphContext
         bool historyValid,
         Matrix4x4? previousViewProjection,
         Matrix4x4? viewProjection,
-        uint renderWidth,
-        uint renderHeight,
-        uint sampleCount
+        int renderWidth,
+        int renderHeight,
+        int sampleCount
     )
     {
         Camera = camera;
@@ -51,11 +51,11 @@ public sealed class RenderGraphContext
 
     public Matrix4x4? ViewProjection { get; }
 
-    public uint RenderWidth { get; }
+    public int RenderWidth { get; }
 
-    public uint RenderHeight { get; }
+    public int RenderHeight { get; }
 
-    public uint SampleCount { get; }
+    public int SampleCount { get; }
 
     internal static unsafe RenderGraphContext FromNative()
     {
@@ -114,11 +114,13 @@ public sealed class RenderGraphContext
 
             Entity? entity = (camFlags & CamFlagHasEntity) != 0 ? new Entity(entityBits) : null;
             CameraSourceKind? kind = kindRaw >= 0 ? (CameraSourceKind)kindRaw : null;
-            AssetId? renderer =
+            AssetRef<AcaciaRendererAsset>? renderer =
                 (camFlags & CamFlagHasRenderer) != 0
-                    ? AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(rendererId, 16)))
+                    ? AssetRef<AcaciaRendererAsset>.From(
+                        UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(rendererId, 16))
+                    )
                     : null;
-            camera = new AcaciaRenderCamera(pixelWidth, pixelHeight)
+            camera = new AcaciaRenderCamera(checked((int)pixelWidth), checked((int)pixelHeight))
             {
                 Entity = entity,
                 Kind = kind,
@@ -137,9 +139,9 @@ public sealed class RenderGraphContext
             (flags & FlagHistoryValid) != 0,
             previousViewProjection,
             viewProjection,
-            renderWidth,
-            renderHeight,
-            sampleCount
+            checked((int)renderWidth),
+            checked((int)renderHeight),
+            checked((int)sampleCount)
         );
     }
 

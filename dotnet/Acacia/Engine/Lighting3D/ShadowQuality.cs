@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Lighting3D;
 
-public enum ShadowQuality
+public enum ShadowQuality : byte
 {
     Low,
     Medium,

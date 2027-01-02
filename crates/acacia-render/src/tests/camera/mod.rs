@@ -153,3 +153,29 @@ fn window_main_camera_orders_by_priority_then_kind_regardless_of_registration_or
         assert_eq!(window_main_camera(&world), None);
     }
 }
+
+#[test]
+fn a_viewport_is_drawable_only_when_it_has_an_area_inside_the_target() {
+    let viewport = |x, y, width, height| CameraViewport { x, y, width, height };
+    for inside in [
+        CameraViewport::FULL,
+        LEFT_HALF,
+        viewport(0.5, 0.5, 0.5, 0.5),
+        viewport(0.0, 0.0, 0.01, 0.01),
+    ] {
+        assert!(crate::engine::camera_viewport_is_inside_target(inside), "{inside:?}");
+    }
+    for outside in [
+        viewport(-0.1, 0.0, 0.5, 0.5),
+        viewport(0.0, -0.1, 0.5, 0.5),
+        viewport(0.0, 0.0, 0.0, 1.0),
+        viewport(0.0, 0.0, 1.0, 0.0),
+        viewport(0.6, 0.0, 0.5, 1.0),
+        viewport(0.0, 0.6, 1.0, 0.5),
+        viewport(f32::NAN, 0.0, 0.5, 0.5),
+        viewport(0.0, 0.0, f32::INFINITY, 1.0),
+        viewport(0.0, 0.0, 1.0, f32::NAN),
+    ] {
+        assert!(!crate::engine::camera_viewport_is_inside_target(outside), "{outside:?}");
+    }
+}

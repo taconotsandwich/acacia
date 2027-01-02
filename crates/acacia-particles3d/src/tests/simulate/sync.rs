@@ -14,13 +14,13 @@ fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
     let stopped = world.spawn();
     world.add_component(
         stopped,
-        CpuParticleSystem3D::from_ref(AssetRef::new(id)).with_auto_play(false),
+        CpuParticleSystem3D::new(AssetRef::new(id)).with_auto_play(false),
     );
     world.add_component(stopped, transform_3d(Vector3::ZERO));
     let disabled = spawn_emitter_3d(&mut world, id, Vector3::ZERO);
     world.set_component_enabled::<CpuParticleSystem3D>(disabled, false);
     let unplaced = world.spawn();
-    world.add_component(unplaced, CpuParticleSystem3D::from_ref(AssetRef::new(id)));
+    world.add_component(unplaced, CpuParticleSystem3D::new(AssetRef::new(id)));
 
     run_simulate_3d(&mut world);
     for (name, entity) in [

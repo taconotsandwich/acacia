@@ -100,12 +100,12 @@ public sealed class ZoneQueryRuntimeTests
             {
                 _ = snap2d.Query(new Vector2(float.NaN, 0f), ZoneLayerMask.All);
             });
-            Assert.Equal(ZoneErrorCode.InvalidValue, bad2d.Code);
+            Assert.Equal(ZoneErrorCode.InvalidValue, bad2d.Error);
             var bad3d = Assert.Throws<ZoneException>(() =>
             {
                 _ = snap3d.Query(new Vector3(0f, float.PositiveInfinity, 0f), ZoneLayerMask.All);
             });
-            Assert.Equal(ZoneErrorCode.InvalidValue, bad3d.Code);
+            Assert.Equal(ZoneErrorCode.InvalidValue, bad3d.Error);
 
             using var buffer = new ZoneQueryBuffer(2);
             Assert.True(buffer.Capacity >= 2);
@@ -129,14 +129,14 @@ public sealed class ZoneQueryRuntimeTests
                 Assert.Equal(9.5f, q2d.Resolve(parity, baseOverride).Distance.Value);
 
                 var reserveErr = Assert.Throws<ZoneException>(() => buffer.Reserve(16));
-                Assert.Equal(ZoneErrorCode.InvalidValue, reserveErr.Code);
+                Assert.Equal(ZoneErrorCode.InvalidValue, reserveErr.Error);
                 var disposeErr = Assert.Throws<ZoneException>(() => buffer.Dispose());
-                Assert.Equal(ZoneErrorCode.InvalidValue, disposeErr.Code);
+                Assert.Equal(ZoneErrorCode.InvalidValue, disposeErr.Error);
                 var reuseErr = Assert.Throws<ZoneException>(() =>
                 {
                     _ = snap3d.QueryInto(Vector3.Zero, ZoneLayerMask.All, buffer);
                 });
-                Assert.Equal(ZoneErrorCode.InvalidValue, reuseErr.Code);
+                Assert.Equal(ZoneErrorCode.InvalidValue, reuseErr.Error);
             }
 
             using (var q3d = snap3d.QueryInto(new Vector3(1f, 2f, 3f), ZoneLayerMask.Default, buffer))
@@ -184,7 +184,7 @@ public sealed class ZoneQueryRuntimeTests
             released.Dispose();
             Assert.Equal(
                 ZoneErrorCode.StaleHandle,
-                Assert.Throws<ZoneException>(() => released.Hits(new List<ZoneHit>())).Code
+                Assert.Throws<ZoneException>(() => released.Hits(new List<ZoneHit>())).Error
             );
             Assert.Throws<ZoneException>(() => released.Point);
             Assert.Throws<ZoneException>(() => released.Layers);
@@ -199,7 +199,7 @@ public sealed class ZoneQueryRuntimeTests
                     {
                         _ = snap2d.Revision;
                     })
-                    .Code
+                    .Error
             );
         });
     }
@@ -284,7 +284,7 @@ public sealed class ZoneQueryRuntimeTests
 
             staleQuery.Dispose();
             var staleErr = Assert.Throws<ZoneException>(() => cam3d.ResolveExposure(staleQuery));
-            Assert.Equal(ZoneErrorCode.StaleHandle, staleErr.Code);
+            Assert.Equal(ZoneErrorCode.StaleHandle, staleErr.Error);
         });
     }
 

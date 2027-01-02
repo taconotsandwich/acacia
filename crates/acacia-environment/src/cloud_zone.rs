@@ -29,6 +29,13 @@ impl VolumetricCloudsOverride {
             ..base.clone()
         }
     }
+
+    /// This override with `coverage` set.
+    #[must_use]
+    pub fn with_coverage(mut self, coverage: SettingOverride<f32>) -> Self {
+        self.coverage = coverage;
+        self
+    }
 }
 
 impl Default for VolumetricCloudsOverride {

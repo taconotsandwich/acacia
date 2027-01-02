@@ -81,11 +81,11 @@ fn spawn_draw_app(
     let emitter = app.world.spawn();
     match backend {
         ParticleBackend::Cpu => {
-            let system = CpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(super::SEED);
+            let system = CpuParticleSystem3D::new(AssetRef::new(id)).with_seed(super::SEED);
             app.world.add_component(emitter, system);
         }
         _ => {
-            let system = GpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(super::SEED);
+            let system = GpuParticleSystem3D::new(AssetRef::new(id)).with_seed(super::SEED);
             app.world.add_component(emitter, system);
         }
     }
@@ -162,7 +162,7 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
     let id = load_effect(&mut app, &effect);
     let emitter = app.world.spawn();
     app.world
-        .add_component(emitter, GpuParticleSystem3D::from_ref(AssetRef::new(id)));
+        .add_component(emitter, GpuParticleSystem3D::new(AssetRef::new(id)));
     app.world.add_component(emitter, WorldTransform3D::default());
 
     for _ in 0..2 {

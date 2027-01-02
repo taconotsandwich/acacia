@@ -41,6 +41,7 @@ impl std::fmt::Display for PipelineSlot {
 
 /// How a 3D renderer shades its opaque geometry. The values are the ones an
 /// authored renderer stores, those of the managed `RenderingPath`.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum RenderingPath {
@@ -89,6 +90,7 @@ impl RenderingPaths {
 /// feature id. The built-in features of an event take orders 0, 100, 200 and
 /// on; a feature that draws before them takes a negative order. Saved by
 /// name, so a new event can go between two others without changing a file.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum RenderPassEvent {
@@ -133,7 +135,7 @@ pub enum RenderPassEvent {
 
 impl RenderPassEvent {
     /// Every built-in injection point, in frame draw order.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: &'static [Self] = &[
         Self::BeforeRendering,
         Self::Shadows,
         Self::PrePasses,
@@ -180,7 +182,7 @@ impl RenderPassEvent {
 
     /// Resolve a `RenderPassEvent` by its saved name.
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|event| event.name() == name)
+        Self::ALL.iter().copied().find(|event| event.name() == name)
     }
 }
 

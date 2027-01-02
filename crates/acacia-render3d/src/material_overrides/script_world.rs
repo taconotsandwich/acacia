@@ -61,7 +61,7 @@ impl MaterialOverrides {
     }
 
     /// Draw `value` for the vec2 property `key` of `renderer`'s material.
-    pub fn set_vec2(
+    pub fn set_vector2(
         ctx: &mut ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
@@ -77,7 +77,7 @@ impl MaterialOverrides {
     }
 
     /// Draw `value` for the vec3 property `key` of `renderer`'s material.
-    pub fn set_vec3(
+    pub fn set_vector3(
         ctx: &mut ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
@@ -94,7 +94,7 @@ impl MaterialOverrides {
 
     /// Draw `value` for the vec4 property `key` of `renderer`'s material. The
     /// shader reads it as it is.
-    pub fn set_vec4(
+    pub fn set_vector4(
         ctx: &mut ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
@@ -189,7 +189,7 @@ impl MaterialOverrides {
     }
 
     /// The vec2 set for `key`, or `None` when the material's own value is drawn.
-    pub fn get_vec2(
+    pub fn get_vector2(
         ctx: &ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
@@ -199,7 +199,7 @@ impl MaterialOverrides {
     }
 
     /// The vec3 set for `key`, or `None` when the material's own value is drawn.
-    pub fn get_vec3(
+    pub fn get_vector3(
         ctx: &ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
@@ -209,7 +209,7 @@ impl MaterialOverrides {
     }
 
     /// The vec4 set for `key`, or `None` when the material's own value is drawn.
-    pub fn get_vec4(
+    pub fn get_vector4(
         ctx: &ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,

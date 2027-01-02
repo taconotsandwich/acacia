@@ -106,7 +106,8 @@ fn pixel_perfect_viewport_framing_modes_resolve_virtual_extent_and_letterbox_bar
     let settings = Render2DSettings::from_ppu(PixelsPerUnit::new(16.0));
     let base = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(Vector2Int::new(320, 180));
+        .with_reference_resolution(Vector2Int::new(320, 180))
+        .expect("valid reference resolution");
 
     // Letterbox on 1920x1200 (16:10): 6x integer scale -> 1920x1080 centered at (0, 60).
     let letterbox = base.with_framing_mode(PixelFramingMode::Letterbox);
@@ -177,6 +178,7 @@ fn pixel_perfect_direct_uses_integer_pixel_zoom_without_virtual_render_target() 
     let direct_expand = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
         .with_reference_resolution(Vector2Int::new(320, 180))
+        .expect("valid reference resolution")
         .with_framing_mode(PixelFramingMode::Expand);
     let proj = resolve_camera_2d_projection(&direct_expand, Vec2::ZERO, &screen, &settings);
     assert_eq!(proj.render_extent, None);
@@ -195,6 +197,7 @@ fn pixel_snap_modes_quantize_camera_origin_across_even_and_odd_resolutions() {
     let cam = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
         .with_reference_resolution(Vector2Int::new(321, 180))
+        .expect("valid reference resolution")
         .with_pixel_snap_mode(Some(PixelSnapMode::Vertex));
 
     // Odd virtual width 321 (half_w = 1.605, step = 0.01): min corner must still land on an exact
@@ -276,22 +279,43 @@ fn pixel_perfect_defaults_inherit_when_unset_and_yield_to_explicit_camera_overri
 }
 
 #[test]
-fn zero_reference_resolution_clamps_to_at_least_one_and_round_trips_node_serde() {
-    use acacia_node::NodeComponent;
+fn a_camera_keeps_its_values_when_it_refuses_new_ones() {
+    let mut camera = Camera2D::default();
+    for bad in [
+        Vector2Int::ZERO,
+        Vector2Int::new(0, 180),
+        Vector2Int::new(320, 0),
+        Vector2Int::new(-4, 180),
+    ] {
+        assert_eq!(
+            camera.set_reference_resolution(bad),
+            Err(Camera2DError::ReferenceResolutionOutOfRange)
+        );
+        assert_eq!(
+            Camera2D::default().with_reference_resolution(bad),
+            Err(Camera2DError::ReferenceResolutionOutOfRange)
+        );
+    }
+    for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        assert_eq!(camera.set_zoom(bad), Err(Camera2DError::ZoomOutOfRange));
+        assert_eq!(Camera2D::default().with_zoom(bad), Err(Camera2DError::ZoomOutOfRange));
+    }
+    let outside = acacia_render::CameraViewport {
+        x: 0.5,
+        ..acacia_render::CameraViewport::FULL
+    };
+    assert_eq!(camera.set_viewport(outside), Err(Camera2DError::ViewportOutOfRange));
+    assert_eq!(
+        Camera2D::default().with_viewport(outside),
+        Err(Camera2DError::ViewportOutOfRange)
+    );
+    assert_eq!(camera, Camera2D::default());
 
-    let built = Camera2D::default().with_reference_resolution(Vector2Int::new(0, 180));
-    assert_eq!(built.reference_resolution(), Vector2Int::new(1, 180));
-
-    let mut mutated = Camera2D::default();
-    mutated.set_reference_resolution(Vector2Int::ZERO);
-    assert_eq!(mutated.reference_resolution(), Vector2Int::ONE);
-    mutated.set_reference_resolution(Vector2Int::new(-4, i32::MAX));
-    assert_eq!(mutated.reference_resolution(), Vector2Int::new(1, i32::MAX));
-    mutated.set_reference_resolution(Vector2Int::ZERO);
-
-    let encoded = mutated.encode_component();
-    let decoded = Camera2D::decode_component(&encoded).expect("decode clamped Camera2D");
-    assert_eq!(decoded.reference_resolution(), Vector2Int::ONE);
+    let resolution = Vector2Int::new(1, i32::MAX);
+    camera
+        .set_reference_resolution(resolution)
+        .expect("valid reference resolution");
+    assert_eq!(camera.reference_resolution(), resolution);
 }
 
 #[test]
@@ -301,6 +325,7 @@ fn smooth_camera_overscans_virtual_target_and_keeps_visible_projection_continuou
     let cam = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
         .with_reference_resolution(Vector2Int::new(320, 180))
+        .expect("valid reference resolution")
         .with_upscale_filter(Some(PixelUpscaleFilter::SharpBilinear))
         .with_smooth_camera(true);
     assert_eq!(cam.upscale_filter(), Some(PixelUpscaleFilter::SharpBilinear));
@@ -343,17 +368,17 @@ fn smooth_camera_overscans_virtual_target_and_keeps_visible_projection_continuou
 
 #[test]
 fn camera2d_renderer_accessors_treat_nil_as_default() {
-    use acacia_core::AssetId;
+    use acacia_core::{AssetId, AssetRef};
 
     let mut cam = Camera2D::default();
-    assert_eq!(cam.renderer(), None);
+    assert_eq!(cam.renderer(), AssetRef::nil());
     let id = AssetId::from_stable_name("camera2d.test.renderer");
-    cam.set_renderer(Some(id));
-    assert_eq!(cam.renderer(), Some(id));
-    cam.set_renderer(Some(AssetId::NIL));
-    assert_eq!(cam.renderer(), None);
-    let built = Camera2D::default().with_renderer(Some(id));
-    assert_eq!(built.renderer(), Some(id));
+    cam.set_renderer(AssetRef::new(id));
+    assert_eq!(cam.renderer(), AssetRef::new(id));
+    cam.set_renderer(AssetRef::nil());
+    assert_eq!(cam.renderer(), AssetRef::nil());
+    let built = Camera2D::default().with_renderer(AssetRef::new(id));
+    assert_eq!(built.renderer(), AssetRef::new(id));
 }
 
 #[test]

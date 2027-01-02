@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Post;
 
-public enum AntiAliasingMode
+public enum AntiAliasingMode : byte
 {
     None,
     Fxaa,

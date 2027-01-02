@@ -156,6 +156,7 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
         Camera2D::default()
             .with_priority(1)
             .with_viewport(CameraViewport::FULL)
+            .expect("valid viewport")
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color(TEAL),
     );
@@ -186,7 +187,8 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
             y: 0.0,
             width: 0.5,
             height: 1.0,
-        });
+        })
+        .expect("valid viewport");
     show(
         &mut app,
         Canvas::Camera(camera2d, [32, 0, 32, 64]),
@@ -256,6 +258,7 @@ fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
         Camera2D::default()
             .with_priority(1)
             .with_viewport(CameraViewport::FULL)
+            .expect("valid viewport")
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color(TEAL)
             .with_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0)),
@@ -301,6 +304,7 @@ fn a_world_canvas_draws_in_the_viewport_of_a_camera2d() {
                 width: 0.5,
                 height: 1.0,
             })
+            .expect("valid viewport")
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color(TEAL),
     );
@@ -335,10 +339,16 @@ fn a_world_canvas_draws_in_each_half_of_a_split_screen() {
     app.world
         .get_component_mut::<Camera3D>(left)
         .unwrap()
-        .set_viewport(half(0.0));
+        .set_viewport(half(0.0))
+        .expect("valid viewport");
     let right = app.world.spawn();
-    app.world
-        .add_component(right, camera.with_priority(1).with_viewport(half(0.5)));
+    app.world.add_component(
+        right,
+        camera
+            .with_priority(1)
+            .with_viewport(half(0.5))
+            .expect("valid viewport"),
+    );
     app.world.add_component(right, transform);
     // The 32x32 canvas of the first test, 16 pixels wide in each half.
     let node = app.world.spawn();
@@ -404,10 +414,16 @@ fn the_screen_overlay_covers_each_half_of_a_split_screen() {
     app.world
         .get_component_mut::<Camera3D>(left)
         .unwrap()
-        .set_viewport(half(0.0));
+        .set_viewport(half(0.0))
+        .expect("valid viewport");
     let right = app.world.spawn();
-    app.world
-        .add_component(right, camera.with_priority(1).with_viewport(half(0.5)));
+    app.world.add_component(
+        right,
+        camera
+            .with_priority(1)
+            .with_viewport(half(0.5))
+            .expect("valid viewport"),
+    );
     app.world.add_component(right, WorldTransform3D::default());
     show(&mut app, Canvas::Overlay, [64.0; 2], [0.0; 2], [64.0; 2]);
 
@@ -436,10 +452,12 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
     {
         let mut camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         camera.set_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0));
-        camera.set_viewport(CameraViewport {
-            width: 0.5,
-            ..CameraViewport::FULL
-        });
+        camera
+            .set_viewport(CameraViewport {
+                width: 0.5,
+                ..CameraViewport::FULL
+            })
+            .expect("valid viewport");
     }
     let camera2d = app.world.spawn();
     app.world.add_component(
@@ -452,6 +470,7 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
                 width: 0.5,
                 height: 1.0,
             })
+            .expect("valid viewport")
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color(TEAL),
     );
@@ -624,6 +643,7 @@ fn screen_space_camera_ui_on_pixel_perfect_camera_with_post_chain_fills_framed_a
             Camera2D::default()
                 .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
                 .with_reference_resolution(Vector2Int::new(32, 32))
+                .expect("valid reference resolution")
                 .with_framing_mode(PixelFramingMode::Letterbox)
                 .with_upscale_filter(Some(PixelUpscaleFilter::Nearest))
                 .with_smooth_camera(smooth_camera)

@@ -605,7 +605,11 @@ fn repeating_layer_updates_gpu_table_and_collect_on_zoom_resize_and_late_atlas_w
     assert_eq!(table.dirty_slot_count(), 0);
 
     // Frame 4: zooming out a still camera from 1.0 to 0.5 doubles viewport to [-200, 200] -> 5 copies!
-    world.get_component_mut::<Camera2D>(camera).unwrap().set_zoom(0.5);
+    world
+        .get_component_mut::<Camera2D>(camera)
+        .unwrap()
+        .set_zoom(0.5)
+        .expect("valid zoom");
     parallax_offset_system(&mut world);
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(
@@ -882,8 +886,8 @@ fn multi_camera_views_retain_gpu_table_extra_slots_without_free_list_churn() {
     world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ParallaxOffsetScratch::default());
 
-    let wide_cam = Camera2D::default().with_zoom(0.25);
-    let narrow_cam = Camera2D::default().with_zoom(1.0);
+    let wide_cam = Camera2D::default().with_zoom(0.25).expect("valid zoom");
+    let narrow_cam = Camera2D::default().with_zoom(1.0).expect("valid zoom");
     let wide_entity = world.spawn();
     world.add_component(wide_entity, wide_cam);
     world.add_component(wide_entity, make_global(Vec2::ZERO));

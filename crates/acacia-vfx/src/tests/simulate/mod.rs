@@ -2,9 +2,9 @@ use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
 use acacia_app::Time;
-use acacia_core::{AssetId, AssetState, Entity, Quaternion, Vector2, Vector3};
+use acacia_core::{AssetId, AssetRef, AssetState, Entity, Quaternion, Vector2, Vector3};
 use acacia_ecs::WorldTransform3D;
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::AssetServer;
 
 use crate::buffer::ParticleBuffer;
 use crate::compiled::{CompiledEffect, CompiledEffectCache};

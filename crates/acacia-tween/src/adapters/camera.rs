@@ -122,9 +122,6 @@ impl CameraTarget {
                     .get_component::<acacia_render2d::Camera2D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 let zoom = camera.zoom();
-                if !zoom.is_finite() || zoom <= 0. {
-                    return Err(TweenOutcome::BindingInvalidated);
-                }
                 if matches!(self.property, CameraProperty::Zoom2D) {
                     zoom
                 } else {
@@ -175,13 +172,11 @@ impl CameraTarget {
                         .ok_or(TweenOutcome::BindingInvalidated)?;
                     (f64::from(height_at_unit_zoom(world, &camera)?) / f64::from(value)).min(f64::from(f32::MAX)) as f32
                 };
-                if !zoom.is_finite() || zoom <= 0. {
-                    return Err(TweenOutcome::BindingInvalidated);
-                }
                 world
                     .get_component_mut::<acacia_render2d::Camera2D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?
-                    .set_zoom(zoom);
+                    .set_zoom(zoom)
+                    .map_err(|_| TweenOutcome::BindingInvalidated)?;
             }
         }
         Ok(())

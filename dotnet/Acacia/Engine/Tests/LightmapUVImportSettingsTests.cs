@@ -11,8 +11,8 @@ public sealed class LightmapUVImportSettingsTests
     {
         var settings = new LightmapUVImportSettings();
         Assert.False(settings.GenerateLightmapUVs);
-        Assert.Equal(4u, settings.PaddingTexels);
-        Assert.Equal(1024u, settings.Resolution);
+        Assert.Equal(4, settings.PaddingTexels);
+        Assert.Equal(1024, settings.Resolution);
     }
 
     [Fact]

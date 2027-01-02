@@ -8,7 +8,6 @@
 
 use acacia_binary::binary_value::encode as encode_binary_value;
 use crate::parameters::{ParameterDecl, ParameterValue};
-use acacia_core::AssetRef;
 use acacia_ecs::{IntoSystem, System, World};
 
 use crate::test_support::events::{TestCollisionEvent, TestDeathEvent};
@@ -65,7 +64,7 @@ fn fixture_transform(position: Vector3) -> WorldTransform3D {
 
 fn spawn_fixture(world: &mut World, effect_id: AssetId, position: Vector3) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, TestCpuSystem::from_ref(AssetRef::new(effect_id)));
+    world.add_component(entity, TestCpuSystem::new(AssetRef::new(effect_id)));
     world.add_component(entity, fixture_transform(position));
     entity
 }

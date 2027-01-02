@@ -117,11 +117,11 @@ fn fixture(
     let entity = app.world.spawn();
     match backend {
         ParticleBackend::Gpu => {
-            let emitter = GpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(SEED);
+            let emitter = GpuParticleSystem3D::new(AssetRef::new(id)).with_seed(SEED);
             app.world.add_component(entity, emitter);
         }
         _ => {
-            let emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(SEED);
+            let emitter = CpuParticleSystem3D::new(AssetRef::new(id)).with_seed(SEED);
             app.world.add_component(entity, emitter);
         }
     }

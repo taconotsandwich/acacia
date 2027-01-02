@@ -39,7 +39,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The `domain_ffi_exports!` table |
-| `camera2d` | Camera exports and the deferred write; record conversion and validation (`src/camera2d/layout.rs`); conversions (`src/camera2d/projection.rs`) |
+| `camera2d` | Camera exports and the deferred write; the `Camera2DError` of a refused call for `acacia_camera2d_last_error`; record conversion and validation (`src/camera2d/layout.rs`); conversions (`src/camera2d/projection.rs`) |
 | `sprite_renderer` | Renderer exports: sprite, custom material, colour, properties (including mask interaction) and shared state reads |
 | `parallax_layer` | Parallax layer checked scalar/clock reads and writes, and thread-local error ordinal |
 | `sorting_group` | SortingGroup sort layer and sort order reads and writes |
@@ -83,7 +83,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 - `acacia-render2d` (`render`), `acacia-render`, `acacia-app`,
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
-  `acacia-loader`, `acacia-ecs`, `acacia-core`.
+  `acacia-loader`, `acacia-ecs`, `acacia-zone`, `acacia-core`.
 - Dependent: `acacia-runtime`.
 
 ## Testing

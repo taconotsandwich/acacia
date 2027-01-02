@@ -394,7 +394,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
         .load_from_bytes::<ParticleEffect>(effect_id, &effect_bytes);
 
     let emitter = app.world.spawn();
-    let mut system = CpuParticleSystem2D::from_ref(AssetRef::new(effect_id));
+    let mut system = CpuParticleSystem2D::new(AssetRef::new(effect_id));
     system.emit(1);
     app.world.add_component(emitter, system);
     app.world.add_component(emitter, WorldTransform2D::default());

@@ -21,7 +21,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `camera`, `light`, `mesh`, `mesh_renderer`, `instanced_mesh`, `line_renderer`, `trail_renderer` | The exports of one component family each |
 | `material_overrides` | The exports over a renderer's `MaterialOverrides`; `src/material_overrides/project.rs` reads the drawn values behind a generated project material class |
 | `commands`, `overlays` | `Render3dCommand`, applied after script dispatch; pending values a script reads back |
-| `rendering_error` | The status of a refused line, trail, billboard, runtime mesh or material override call, whose number it keeps for `acacia_rendering_last_error` of `acacia-rendering-ffi` |
+| `rendering_error` | The status of a refused camera, line, trail, billboard, runtime mesh or material override call, whose number it keeps for `acacia_rendering_last_error` of `acacia-rendering-ffi` |
 | `component_probe`, `loaded_assets` | Component existence by kind; loaded mesh and material info |
 | `shadows` | The `Shadows` options; -1 or 0 crosses as an option the renderer's settings fill |
 | `ffi_types` | Includes `src/ffi_types_rendering3d.rs`, written by `acacia-bindgen` |
@@ -94,8 +94,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `acacia-render3d`, `acacia-light3d`, `acacia-material`, `acacia-mesh`,
   `acacia-line`, `acacia-render`, `acacia-rendering-ffi`, `acacia-ffi-abi`,
-  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-app` and
-  `acacia-ecs`.
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-app`,
+  `acacia-zone` and `acacia-ecs`.
 - Dependent: `acacia-runtime`.
 
 ## Testing

@@ -6,6 +6,7 @@ use acacia_ecs::{Resource, World};
 use acacia_render::engine::RhiRenderGraph;
 
 /// The authored cloud quality, shared by the sky feature and its environment builder.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CloudQuality {
@@ -84,6 +85,7 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
 /// When a pipeline that draws a sky captures the environment its scene is
 /// lit by again.
 #[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum SkyEnvironmentUpdate {
     /// When the sky changes.

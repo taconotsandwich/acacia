@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Failure categories reported by <see cref="RenderGraph"/> operations.</summary>
-public enum RenderGraphError
+public enum RenderGraphError : byte
 {
     ResourceNotFound = 0,
     ResourceNotTexture = 1,

@@ -72,7 +72,7 @@ fn render_graph_context_and_resource_exports_round_trip() {
         .with_culling_mask(0x00FF.into())
         .with_is_capture(true)
         .with_clear_mode(CameraClearMode::SolidColor)
-        .with_renderer(Some(renderer_id));
+        .with_renderer(Some(acacia_core::AssetRef::new(renderer_id)));
     let ctx = make_render_graph_context(
         RenderGraphContextDesc {
             camera: Some(camera),
@@ -217,7 +217,7 @@ fn render_graph_context_and_resource_exports_round_trip() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(new_color, temp_tex);
 
-        // Raster pass: blit + draw_renderer_list + draw_mesh + globals/keywords.
+        // Raster pass: blit + draw_renderer_list + draw_mesh + globals.
         // SAFETY: valid UTF-8 byte slices and fixed-size arrays.
         unsafe {
             assert_eq!(acacia_raster_pass_begin(b"custom_raster".as_ptr(), 13), StatusCode::Ok);
@@ -254,10 +254,6 @@ fn render_graph_context_and_resource_exports_round_trip() {
             );
             assert_eq!(
                 acacia_raster_pass_set_global_texture(b"u_tex".as_ptr(), 5, color),
-                StatusCode::Ok
-            );
-            assert_eq!(
-                acacia_raster_pass_set_keyword(b"USE_OUTLINE".as_ptr(), 11, 1),
                 StatusCode::Ok
             );
             assert_eq!(acacia_raster_pass_allow_pass_culling(0), StatusCode::Ok);

@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>The color vision deficiency <see cref="ColorVision"/> simulates or corrects for.</summary>
-public enum ColorVisionDeficiency
+public enum ColorVisionDeficiency : byte
 {
     /// <summary>The long-wavelength (red) cones are missing or shifted.</summary>
     Protanopia = 0,

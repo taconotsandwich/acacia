@@ -5,8 +5,9 @@ use acacia_core::{AssetId, Color, Entity};
 use acacia_render::AcaciaRenderer2DId;
 use acacia_render2d::Camera2D;
 use acacia_render2d::engine::{
-    ValidatedCamera2D, camera_2d_clear_mode_raw, camera_2d_framing_mode_raw, camera_2d_pixel_snap_mode_raw,
-    camera_2d_scaling_mode_raw, camera_2d_upscale_filter_raw, camera_2d_viewport_raw, check_camera_2d,
+    Camera2DWriteError, ValidatedCamera2D, camera_2d_clear_mode_raw, camera_2d_framing_mode_raw,
+    camera_2d_pixel_snap_mode_raw, camera_2d_scaling_mode_raw, camera_2d_upscale_filter_raw, camera_2d_viewport_raw,
+    check_camera_2d,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -48,9 +49,12 @@ pub(super) fn check_camera_2d_ffi(camera: FfiCamera2D) -> Result<ValidatedCamera
         camera.upscale_filter,
         camera.smooth_camera,
     )
-    .map_err(|error| {
-        set_last_error(&error.to_string());
-        StatusCode::InvalidArgument
+    .map_err(|error| match error {
+        Camera2DWriteError::Camera(error) => super::refuse(error),
+        error => {
+            set_last_error(&error.to_string());
+            StatusCode::InvalidArgument
+        }
     })
 }
 
@@ -133,10 +137,10 @@ pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
         target_texture: acacia_scripting_core::types::FfiTextureRef::from(camera.target_texture()),
         zone_anchor: camera.zone_anchor().map_or(FfiEntity(0), FfiEntity::from),
         culling_mask: camera.culling_mask().value(),
-        zone_layers: camera.zone_layers(),
+        zone_layers: camera.zone_layers().value(),
         priority: camera.priority(),
         clear_mode: camera_2d_clear_mode_raw(camera),
-        renderer_id: *camera.renderer().unwrap_or(AssetId::NIL).value().as_bytes(),
+        renderer_id: *camera.renderer().id().value().as_bytes(),
         scaling_mode: camera_2d_scaling_mode_raw(camera),
         framing_mode: camera_2d_framing_mode_raw(camera),
         pixel_snap_mode: camera_2d_pixel_snap_mode_raw(camera),

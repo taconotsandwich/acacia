@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Why a value of a <see cref="TextRenderer"/> was refused.</summary>
-public enum TextRendererError
+public enum TextRendererError : byte
 {
     /// <summary>The font size is not finite or not above zero.</summary>
     InvalidFontSize = 0,

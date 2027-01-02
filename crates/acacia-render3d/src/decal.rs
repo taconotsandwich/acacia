@@ -88,7 +88,7 @@ pub struct Decal {
 impl Default for Decal {
     fn default() -> Self {
         Self {
-            material: AssetId::new(),
+            material: AssetId::NIL,
             priority: 0,
             layer_mask: u32::MAX,
             channels: DecalChannels::ALL,

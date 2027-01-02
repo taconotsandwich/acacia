@@ -30,6 +30,7 @@ pub struct IsometricSort;
 
 /// Validation failure when configuring a [`ParallaxLayer`].
 #[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum ParallaxLayerError {
     /// `scroll_factor` contains a non-finite component.

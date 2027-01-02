@@ -56,9 +56,9 @@ public class Zone3DTests
         foreach (ZoneShape3D bad in invalidShapes)
         {
             var err = Assert.Throws<ZoneException>(() => bad.Validate());
-            Assert.Equal(ZoneErrorCode.InvalidShape, err.Code);
+            Assert.Equal(ZoneErrorCode.InvalidShape, err.Error);
             var setErr = Assert.Throws<ZoneException>(() => zone.Shape = bad);
-            Assert.Equal(ZoneErrorCode.InvalidShape, setErr.Code);
+            Assert.Equal(ZoneErrorCode.InvalidShape, setErr.Error);
         }
     }
 
@@ -205,7 +205,7 @@ public class Zone3DTests
         foreach (Curve<float> falloff in invalid)
         {
             var err = Assert.Throws<ZoneException>(() => zone.Falloff = falloff);
-            Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
+            Assert.Equal(ZoneErrorCode.InvalidValue, err.Error);
             Assert.Equal(nameof(Zone3D), err.TypeName);
             Assert.Equal("falloff", err.Field);
         }

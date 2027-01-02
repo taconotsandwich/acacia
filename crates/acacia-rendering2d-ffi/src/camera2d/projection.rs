@@ -3,9 +3,9 @@ use acacia_core::engine::ToGlam;
 use acacia_core::{Entity, Vector2};
 use acacia_ecs::{Transform2D, World};
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_render2d::{Camera2D, Render2DSettings, ScreenSize};
+use acacia_render2d::{Camera2D, Camera2DError, Render2DSettings, ScreenSize};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::error_buffer::{report, set_last_error};
+use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::ffi::transform2d::world::world_transform_2d;
 use acacia_scripting_core::script_commands::is_deferred;
@@ -61,12 +61,8 @@ pub(super) fn camera2d_world_to_screen(world: &World, entity: Entity, point: Ffi
 
 pub(super) fn camera2d_fit_zoom(world: &World, entity: Entity, size: FfiVec2) -> Result<f32, StatusCode> {
     let (camera, _, screen, settings) = camera2d_context(world, entity)?;
-    acacia_render2d::engine::camera_2d_fit_zoom(&camera, Vec2::new(size.x, size.y), &screen, &settings).ok_or_else(
-        || {
-            set_last_error("Camera2D fitting requires positive finite world extents, pixel density and screen size");
-            StatusCode::InvalidArgument
-        },
-    )
+    acacia_render2d::engine::camera_2d_fit_zoom(&camera, Vec2::new(size.x, size.y), &screen, &settings)
+        .ok_or_else(|| super::refuse(Camera2DError::InvalidViewportFit))
 }
 
 fn project_camera2d_point<T>(
@@ -96,9 +92,7 @@ pub extern "C" fn acacia_camera2d_screen_to_world(
     screen_point: In<'_, FfiVec2>,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        project_camera2d_point(entity, "screen_point", screen_point, out, camera2d_screen_to_world)
-    })
+    super::camera_call(|| project_camera2d_point(entity, "screen_point", screen_point, out, camera2d_screen_to_world))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -108,7 +102,7 @@ pub extern "C" fn acacia_camera2d_world_to_screen(
     world_point: In<'_, FfiVec2>,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| project_camera2d_point(entity, "world_point", world_point, out, camera2d_world_to_screen))
+    super::camera_call(|| project_camera2d_point(entity, "world_point", world_point, out, camera2d_world_to_screen))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -118,5 +112,5 @@ pub extern "C" fn acacia_camera2d_fit_zoom(
     world_size: In<'_, FfiVec2>,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| project_camera2d_point(entity, "world_size", world_size, out, camera2d_fit_zoom))
+    super::camera_call(|| project_camera2d_point(entity, "world_size", world_size, out, camera2d_fit_zoom))
 }

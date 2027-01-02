@@ -3,7 +3,6 @@ use std::time::{Duration, Instant};
 use acacia_app::FrameExecution;
 
 use super::*;
-#[cfg(feature = "compute")]
 use crate::TextureFormat;
 #[cfg(feature = "compute")]
 use crate::readback::{BufferReadbackQueue, ReadbackRegistry, ReadbackStatus};

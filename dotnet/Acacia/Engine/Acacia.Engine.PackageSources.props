@@ -1869,6 +1869,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
     <Compile Include="Rendering2D/Camera2D.cs" />
+    <Compile Include="Rendering2D/Camera2DError.cs" />
+    <Compile Include="Rendering2D/Camera2DException.cs" />
     <Compile Include="Enablement/Camera2D.g.cs" />
     <Compile Include="Rendering2D/ParallaxLayer.cs" />
     <Compile Include="Rendering2D/ParallaxLayerError.cs" />
@@ -1961,6 +1963,8 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Rendering3D/Camera3D.cs" />
     <Compile Include="Rendering3D/Camera3D.Exposure.cs" />
+    <Compile Include="Rendering3D/Camera3DError.cs" />
+    <Compile Include="Rendering3D/Camera3DException.cs" />
     <Compile Include="Rendering3D/ExposureSettings.cs" />
     <Compile Include="Rendering3D/Camera3D.Rendering.cs" />
     <Compile Include="Rendering3D/CameraLens.cs" />

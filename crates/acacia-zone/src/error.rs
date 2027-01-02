@@ -3,6 +3,7 @@ use std::fmt;
 use acacia_core::{AssetId, Entity, SettingError, SettingErrorCode};
 use serde::{Deserialize, Serialize};
 
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ZoneErrorCode {

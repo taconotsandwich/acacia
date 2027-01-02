@@ -37,10 +37,7 @@ mod edges;
 const TOOL: &str = "acacia.terrain2d.shape";
 
 fn linear(position: Vec2) -> SplinePoint2D {
-    SplinePoint2D {
-        position: position.to_script(),
-        ..SplinePoint2D::default()
-    }
+    SplinePoint2D::new(position.to_script())
 }
 
 fn square() -> Vec<SplinePoint2D> {

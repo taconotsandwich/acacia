@@ -174,7 +174,7 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
         50
     );
     app.world.remove_component::<GpuParticleSystem3D>(entity);
-    let mut replacement = GpuParticleSystem3D::from_ref(effect_ref);
+    let mut replacement = GpuParticleSystem3D::new(effect_ref);
     replacement
         .emit_with(2, ParticleEmitParams3D::new().with_position(Vector3::splat(90.0)))
         .unwrap();

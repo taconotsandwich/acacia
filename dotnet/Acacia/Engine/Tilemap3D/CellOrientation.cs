@@ -21,7 +21,7 @@ namespace Acacia.Engine.Tilemap3D;
 public readonly struct CellOrientation : IEquatable<CellOrientation>
 {
     /// <summary>The number of orientations.</summary>
-    public const int Count = 24;
+    public static int Count => 24;
 
     // Column-vector rotation matrix rows by index: Rotations[i * 9 + r * 3 + c].
     private static readonly sbyte[] Rotations =
@@ -255,7 +255,7 @@ public readonly struct CellOrientation : IEquatable<CellOrientation>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in 0 to 23.</exception>
     public CellOrientation(int index)
     {
-        if ((uint)index >= Count)
+        if ((uint)index >= (uint)Count)
             throw new ArgumentOutOfRangeException(nameof(index), index, "Orientation index must be 0 to 23.");
         _index = (byte)index;
     }

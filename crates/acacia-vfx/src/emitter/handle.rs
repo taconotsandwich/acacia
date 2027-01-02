@@ -251,17 +251,19 @@ macro_rules! define_particle_system_handle {
                 $crate::define_particle_system_handle!(@forward self, simulate(seconds, restart))
             }
 
-            /// Advance the system now by `dt` seconds of frame time with
+            /// Advance the system now by `delta_time` seconds of frame time with
             /// `effect`, the emitter at `position`, oriented by `rotation`. Refuses
             /// a time or a pose the component refuses.
             pub fn simulate_step(
                 &mut self,
                 effect: &ParticleEffect,
-                dt: f32,
+                delta_time: f32,
                 position: $vec,
                 rotation: $rot,
             ) -> Result<(), $crate::ParticleSystemError> {
-                $crate::define_particle_system_handle!(@forward self, simulate_step(effect, dt, position, rotation))
+                $crate::define_particle_system_handle!(
+                    @forward self, simulate_step(effect, delta_time, position, rotation)
+                )
             }
 
             /// Queue `count` particles for the next simulation step.

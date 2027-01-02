@@ -6,4 +6,4 @@ mod camera2d_ext;
 pub mod engine;
 pub mod script;
 
-pub use camera2d_ext::{Camera2DError, Camera2DScriptExt};
+pub use camera2d_ext::Camera2DScriptExt;

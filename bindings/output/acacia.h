@@ -4580,6 +4580,7 @@ acacia_status_code acacia_camera2d_set(acacia_entity entity, const acacia_camera
 acacia_status_code acacia_camera2d_screen_to_world(acacia_entity entity, const acacia_vec2* screen_point, acacia_vec2* out);
 acacia_status_code acacia_camera2d_world_to_screen(acacia_entity entity, const acacia_vec2* world_point, acacia_vec2* out);
 acacia_status_code acacia_camera2d_fit_zoom(acacia_entity entity, const acacia_vec2* world_size, float* out);
+uint8_t acacia_camera2d_last_error(void);
 acacia_status_code acacia_pixels_per_unit_get(float* out_value);
 acacia_status_code acacia_character_controller3d_move_by(acacia_entity entity, float x, float y, float z);
 acacia_status_code acacia_character_controller3d_get_is_grounded(acacia_entity entity, uint8_t* out);
@@ -5127,8 +5128,8 @@ uint8_t acacia_nav2d_builder_add_obstacle_polyline(uint64_t handle, const acacia
 acacia_status_code acacia_nav2d_builder_add_sources(uint64_t handle, acacia_entity root);
 acacia_status_code acacia_nav2d_builder_bake(uint64_t handle, acacia_nav_mesh_bake_settings2_d_ffi settings, uint32_t agent_type_id);
 acacia_status_code acacia_nav2d_bake_scene(uint32_t agent_type_id);
-int32_t acacia_nav3d_find_path(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
 uint8_t acacia_nav2d_bake_last_error(void);
+int32_t acacia_nav3d_find_path(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
 uint64_t acacia_nav3d_find_path_async(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id);
 uint8_t acacia_nav3d_path_handle_is_complete(uint64_t handle);
 int32_t acacia_nav3d_path_handle_try_take(uint64_t handle, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
@@ -5240,8 +5241,8 @@ uint64_t acacia_nav3d_builder_bake_async(uint64_t handle, acacia_nav_mesh_bake_s
 uint8_t acacia_nav3d_bake_handle_is_complete(uint64_t bake_handle);
 acacia_status_code acacia_nav3d_bake_handle_try_take(uint64_t bake_handle);
 void acacia_nav3d_bake_handle_destroy(uint64_t bake_handle);
-acacia_status_code acacia_nav3d_builder_rebake_region(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, uint32_t agent_type_id, acacia_vec3 dirty_min, acacia_vec3 dirty_max);
 uint8_t acacia_nav3d_bake_last_error(void);
+acacia_status_code acacia_nav3d_builder_rebake_region(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, uint32_t agent_type_id, acacia_vec3 dirty_min, acacia_vec3 dirty_max);
 uint64_t acacia_nav3d_builder_bake_tiled(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, float tile_size, uint32_t agent_type_id);
 uint8_t acacia_nav3d_tiled_set_streaming_policy(uint64_t handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint32_t max_tiles);
 uint8_t acacia_nav3d_tiled_set_streaming_policy_with_retry(uint64_t handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint32_t max_tiles, uint32_t max_retries, uint32_t initial_backoff_ms, float backoff_multiplier, uint32_t max_backoff_ms);
@@ -5494,7 +5495,6 @@ acacia_status_code acacia_raster_pass_set_global_float(const uint8_t* name_ptr, 
 acacia_status_code acacia_raster_pass_set_global_vector(const uint8_t* name_ptr, int32_t name_len, float x, float y, float z, float w);
 acacia_status_code acacia_raster_pass_set_global_matrix(const uint8_t* name_ptr, int32_t name_len, const float* matrix_ptr);
 acacia_status_code acacia_raster_pass_set_global_texture(const uint8_t* name_ptr, int32_t name_len, uint64_t texture_handle);
-acacia_status_code acacia_raster_pass_set_keyword(const uint8_t* name_ptr, int32_t name_len, uint8_t enabled);
 acacia_status_code acacia_raster_pass_allow_pass_culling(uint8_t allow);
 acacia_status_code acacia_raster_pass_clear(uint8_t has_color, float r, float g, float b, float a, uint8_t has_depth, float depth);
 acacia_status_code acacia_raster_pass_blit(uint64_t source, uint64_t destination, float tint_r, float tint_g, float tint_b, float tint_a, const uint8_t* material_id_ptr, uint32_t pass_index);

@@ -718,7 +718,7 @@ fn prepare_gpu_particles_records_simulate_and_sort_in_gpu_profiler() {
     let handle = server.load_from_bytes::<ParticleEffect>(effect_id, &bytes);
     assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
 
-    let mut emitter = TestGpuSystem::from_ref(AssetRef::new(effect_id));
+    let mut emitter = TestGpuSystem::new(AssetRef::new(effect_id));
     let inputs = crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     emitter.simulate_compiled(&compiled_effect, 0.1, inputs);
 

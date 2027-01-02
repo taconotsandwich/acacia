@@ -13,7 +13,7 @@ use crate::material::Material;
 use crate::resource::VirtualResourceId;
 
 use super::super::hooks::{
-    PassGlobals, PassKeywords, RenderGraphBlitInvocation, RenderGraphCompositeBlitHook, RenderGraphMaterialExecutor,
+    PassGlobals, RenderGraphBlitInvocation, RenderGraphCompositeBlitHook, RenderGraphMaterialExecutor,
 };
 use super::DepthAccess;
 
@@ -33,7 +33,6 @@ pub(super) fn execute_blit(
     material: Option<AssetRef<Material>>,
     pass_index: u32,
     globals: &PassGlobals,
-    keywords: &PassKeywords,
     is_graph_output: bool,
     native_output_rect: (u32, u32, u32, u32),
     output_upscale: crate::driver::OutputUpscale,
@@ -48,7 +47,6 @@ pub(super) fn execute_blit(
                 material,
                 pass_index,
                 globals,
-                keywords,
             };
             executor.draw_fullscreen_blit(ctx, world, res, &invocation);
         } else {
@@ -60,7 +58,6 @@ pub(super) fn execute_blit(
     if is_graph_output
         && tint == Vector4::ONE
         && globals.is_empty()
-        && keywords.is_empty()
         && let Some(composite) = world.get_resource::<RenderGraphCompositeBlitHook>()
         && composite.try_blit(ctx, world, res, source, destination, native_output_rect, output_upscale)
     {

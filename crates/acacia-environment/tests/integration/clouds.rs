@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Vector2};
+use acacia_core::{AssetId, AssetRef, Vector2};
 use acacia_environment::VolumetricClouds;
 
 fn authored() -> VolumetricClouds {
@@ -17,7 +17,7 @@ fn authored() -> VolumetricClouds {
         .unwrap()
         .with_wind(Vector2::new(-4.0, 3.0))
         .unwrap()
-        .with_weather_map(AssetId::from_stable_name("test://clouds/weather"))
+        .with_weather_map(AssetRef::new(AssetId::from_stable_name("test://clouds/weather")))
         .with_casts_shadows(false)
 }
 

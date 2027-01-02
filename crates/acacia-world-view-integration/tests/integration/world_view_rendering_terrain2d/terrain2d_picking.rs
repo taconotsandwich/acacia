@@ -17,10 +17,7 @@ use glam::Vec2;
 fn set_linear(terrain: &mut Terrain2D, positions: &[Vec2], closed: bool) {
     let points = positions
         .iter()
-        .map(|&position| SplinePoint2D {
-            position: position.to_script(),
-            ..SplinePoint2D::default()
-        })
+        .map(|&position| SplinePoint2D::new(position.to_script()))
         .collect();
     let spline = Spline2D::default().with_points(points).unwrap().with_closed(closed);
     let styles = SplineData::new(vec![ShapePointStyle::default(); positions.len()]);

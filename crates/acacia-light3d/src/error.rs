@@ -2,6 +2,7 @@
 /// refused write leaves the component as it was. The variants cross the C ABI
 /// by their position, in the order `Light3DError` has in
 /// `crates/acacia-bindgen/api/light.toml`.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum Light3DError {

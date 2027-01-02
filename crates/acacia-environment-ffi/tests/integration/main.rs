@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::World;
 use acacia_environment::{Atmosphere, SkyCubemap};
 use acacia_environment_ffi::{
@@ -171,8 +171,8 @@ fn a_deferred_atmosphere_write_reads_through_and_flushes() {
     .expect("no world is bound");
 }
 
-fn face(name: &str) -> AssetId {
-    AssetId::from_stable_name(&format!("test://sky/{name}"))
+fn face<T: acacia_core::Asset>(name: &str) -> AssetRef<T> {
+    AssetRef::new(AssetId::from_stable_name(&format!("test://sky/{name}")))
 }
 
 fn dusk() -> SkyCubemap {

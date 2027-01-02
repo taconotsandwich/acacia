@@ -195,11 +195,17 @@ fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, came
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .set_viewport(half(0.0));
+        .set_viewport(half(0.0))
+        .expect("valid viewport");
     let camera = app.world.get_component::<Camera3D>(camera3d).unwrap().clone();
     let right = app.world.spawn();
-    app.world
-        .add_component(right, camera.with_priority(1).with_viewport(half(0.5)));
+    app.world.add_component(
+        right,
+        camera
+            .with_priority(1)
+            .with_viewport(half(0.5))
+            .expect("valid viewport"),
+    );
     app.world.add_component(right, at_z2());
 
     for dof_pair in [[true, false], [false, true]] {
@@ -401,7 +407,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
         app.world
             .get_component_mut::<Camera3D>(camera)
             .unwrap()
-            .set_zone_layers(2);
+            .set_zone_layers(acacia_zone::ZoneLayerMask::new(2));
         let outside = render(&mut app, &target, &gpu);
         assert!(
             shows_edge(COLUMNS.map(|x| pixel(&outside, x)), false),
@@ -410,7 +416,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
         app.world
             .get_component_mut::<Camera3D>(camera)
             .unwrap()
-            .set_zone_layers(1);
+            .set_zone_layers(acacia_zone::ZoneLayerMask::new(1));
         app.world
             .get_component_mut::<Zone3D>(zone)
             .unwrap()

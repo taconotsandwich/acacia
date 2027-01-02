@@ -1,7 +1,8 @@
 //! The cubemap sky a scene authors.
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::Component;
+use acacia_image::Texture;
 use serde::{Deserialize, Serialize};
 
 /// A sky drawn from a cubemap: six face images and the luminance they stand
@@ -60,87 +61,87 @@ pub struct InvalidSkyCubemap {
 }
 
 impl SkyCubemap {
-    pub fn positive_x(&self) -> AssetId {
-        self.positive_x
+    pub fn positive_x(&self) -> AssetRef<Texture> {
+        AssetRef::new(self.positive_x)
     }
 
-    pub fn set_positive_x(&mut self, positive_x: AssetId) {
-        self.positive_x = positive_x;
+    pub fn set_positive_x(&mut self, positive_x: AssetRef<Texture>) {
+        self.positive_x = positive_x.id();
     }
 
     #[must_use]
-    pub fn with_positive_x(mut self, positive_x: AssetId) -> Self {
-        self.positive_x = positive_x;
+    pub fn with_positive_x(mut self, positive_x: AssetRef<Texture>) -> Self {
+        self.positive_x = positive_x.id();
         self
     }
 
-    pub fn negative_x(&self) -> AssetId {
-        self.negative_x
+    pub fn negative_x(&self) -> AssetRef<Texture> {
+        AssetRef::new(self.negative_x)
     }
 
-    pub fn set_negative_x(&mut self, negative_x: AssetId) {
-        self.negative_x = negative_x;
+    pub fn set_negative_x(&mut self, negative_x: AssetRef<Texture>) {
+        self.negative_x = negative_x.id();
     }
 
     #[must_use]
-    pub fn with_negative_x(mut self, negative_x: AssetId) -> Self {
-        self.negative_x = negative_x;
+    pub fn with_negative_x(mut self, negative_x: AssetRef<Texture>) -> Self {
+        self.negative_x = negative_x.id();
         self
     }
 
-    pub fn positive_y(&self) -> AssetId {
-        self.positive_y
+    pub fn positive_y(&self) -> AssetRef<Texture> {
+        AssetRef::new(self.positive_y)
     }
 
-    pub fn set_positive_y(&mut self, positive_y: AssetId) {
-        self.positive_y = positive_y;
+    pub fn set_positive_y(&mut self, positive_y: AssetRef<Texture>) {
+        self.positive_y = positive_y.id();
     }
 
     #[must_use]
-    pub fn with_positive_y(mut self, positive_y: AssetId) -> Self {
-        self.positive_y = positive_y;
+    pub fn with_positive_y(mut self, positive_y: AssetRef<Texture>) -> Self {
+        self.positive_y = positive_y.id();
         self
     }
 
-    pub fn negative_y(&self) -> AssetId {
-        self.negative_y
+    pub fn negative_y(&self) -> AssetRef<Texture> {
+        AssetRef::new(self.negative_y)
     }
 
-    pub fn set_negative_y(&mut self, negative_y: AssetId) {
-        self.negative_y = negative_y;
+    pub fn set_negative_y(&mut self, negative_y: AssetRef<Texture>) {
+        self.negative_y = negative_y.id();
     }
 
     #[must_use]
-    pub fn with_negative_y(mut self, negative_y: AssetId) -> Self {
-        self.negative_y = negative_y;
+    pub fn with_negative_y(mut self, negative_y: AssetRef<Texture>) -> Self {
+        self.negative_y = negative_y.id();
         self
     }
 
-    pub fn positive_z(&self) -> AssetId {
-        self.positive_z
+    pub fn positive_z(&self) -> AssetRef<Texture> {
+        AssetRef::new(self.positive_z)
     }
 
-    pub fn set_positive_z(&mut self, positive_z: AssetId) {
-        self.positive_z = positive_z;
+    pub fn set_positive_z(&mut self, positive_z: AssetRef<Texture>) {
+        self.positive_z = positive_z.id();
     }
 
     #[must_use]
-    pub fn with_positive_z(mut self, positive_z: AssetId) -> Self {
-        self.positive_z = positive_z;
+    pub fn with_positive_z(mut self, positive_z: AssetRef<Texture>) -> Self {
+        self.positive_z = positive_z.id();
         self
     }
 
-    pub fn negative_z(&self) -> AssetId {
-        self.negative_z
+    pub fn negative_z(&self) -> AssetRef<Texture> {
+        AssetRef::new(self.negative_z)
     }
 
-    pub fn set_negative_z(&mut self, negative_z: AssetId) {
-        self.negative_z = negative_z;
+    pub fn set_negative_z(&mut self, negative_z: AssetRef<Texture>) {
+        self.negative_z = negative_z.id();
     }
 
     #[must_use]
-    pub fn with_negative_z(mut self, negative_z: AssetId) -> Self {
-        self.negative_z = negative_z;
+    pub fn with_negative_z(mut self, negative_z: AssetRef<Texture>) -> Self {
+        self.negative_z = negative_z.id();
         self
     }
 

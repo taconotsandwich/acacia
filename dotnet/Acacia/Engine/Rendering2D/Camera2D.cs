@@ -25,14 +25,20 @@ public sealed partial class Camera2D : Component2D
     {
         EntityGuards.EnsureAlive(Entity);
         FfiCamera2D data;
-        ThrowIfFailed(NativeMethods.acacia_camera2d_get(Entity, (nint)(&data)), "failed to read Camera2D");
+        Camera2DException.ThrowIfFailed(
+            NativeMethods.acacia_camera2d_get(Entity, (nint)(&data)),
+            "failed to read Camera2D"
+        );
         return data;
     }
 
     private unsafe void WriteNativeCamera(FfiCamera2D data)
     {
         EntityGuards.EnsureAlive(Entity);
-        ThrowIfFailed(NativeMethods.acacia_camera2d_set(Entity, (nint)(&data)), "failed to write Camera2D");
+        Camera2DException.ThrowIfFailed(
+            NativeMethods.acacia_camera2d_set(Entity, (nint)(&data)),
+            "failed to write Camera2D"
+        );
     }
 
     /// <summary>Return the entity's native Camera2D wrapper, throwing if absent.</summary>
@@ -482,7 +488,7 @@ public sealed partial class Camera2D : Component2D
                 (nint)(&nativeWorldPoint),
                 (nint)(&result)
             );
-            ThrowIfFailed(status, "failed to project Camera2D world point");
+            Camera2DException.ThrowIfFailed(status, "failed to project Camera2D world point");
             return new Vector2(result.X, result.Y);
         }
     }
@@ -502,7 +508,7 @@ public sealed partial class Camera2D : Component2D
                 (nint)(&nativeScreenPoint),
                 (nint)(&result)
             );
-            ThrowIfFailed(status, "failed to unproject Camera2D screen point");
+            Camera2DException.ThrowIfFailed(status, "failed to unproject Camera2D screen point");
             return new Vector2(result.X, result.Y);
         }
     }
@@ -522,17 +528,11 @@ public sealed partial class Camera2D : Component2D
         {
             var size = new Vec2 { X = worldSize.X, Y = worldSize.Y };
             float zoom;
-            ThrowIfFailed(
+            Camera2DException.ThrowIfFailed(
                 NativeMethods.acacia_camera2d_fit_zoom(Entity, (nint)(&size), (nint)(&zoom)),
                 "failed to fit Camera2D viewport"
             );
             Zoom = zoom;
         }
-    }
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

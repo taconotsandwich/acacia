@@ -21,12 +21,14 @@ fn setup_2d() -> (World, Entity) {
     let two = world.spawn();
     world.add_component(
         two,
-        Camera2D::default().with_viewport(acacia_render::CameraViewport {
-            x: 0.,
-            y: 0.,
-            width: 1.,
-            height: 0.5,
-        }),
+        Camera2D::default()
+            .with_viewport(acacia_render::CameraViewport {
+                x: 0.,
+                y: 0.,
+                width: 1.,
+                height: 0.5,
+            })
+            .expect("valid viewport"),
     );
     (world, two)
 }
@@ -316,7 +318,7 @@ fn camera2d_size_adapter_conflicts_with_typed_zoom_and_kill_all() {
         "zoom",
         acacia_render2d::engine::camera_2d_zoom_offset() as u32,
         |camera| camera.zoom(),
-        |camera, value| camera.set_zoom(value),
+        |camera, value| camera.set_zoom(value).expect("valid zoom"),
     )
     .unwrap();
     let size = acacia_tween::engine::clip_play(

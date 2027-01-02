@@ -5196,6 +5196,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-zone",
  "glam 0.34.2",
  "uuid",
 ]
@@ -5234,7 +5235,6 @@ dependencies = [
  "acacia-script-host",
  "acacia-script-rs",
  "glam 0.34.2",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5327,6 +5327,7 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-shader",
  "acacia-shader-aot",
+ "acacia-zone",
  "glam 0.34.2",
  "toml",
  "uuid",

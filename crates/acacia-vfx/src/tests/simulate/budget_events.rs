@@ -18,9 +18,9 @@ fn global_budget_caps_combined_live_count() {
     // Two emitters each demand 100/frame * many frames, but the shared budget
     // caps the combined live total at 120. Neither loses existing particles.
     let effect = point_effect(100.0, 1000.0);
-    let mut a = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut a = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     a.set_max_particles(1000);
-    let mut b = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut b = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     b.set_max_particles(1000);
 
     let mut budget = crate::budget::VfxBudget::with_global_budget(120);
@@ -47,9 +47,9 @@ fn global_budget_never_kills_existing_particles() {
     // budget is smaller than A's live count: A keeps all 100, and B (sharing
     // the now-tight budget) spawns nothing.
     let effect = point_effect(100.0, 1000.0);
-    let mut a = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut a = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     a.set_max_particles(1000);
-    let mut b = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut b = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     b.set_max_particles(1000);
 
     let mut budget = crate::budget::VfxBudget::with_global_budget(100);
@@ -82,7 +82,7 @@ fn death_events_emitted_one_per_killed_particle() {
     effect.events.death = true;
     effect.emission.bursts = vec![Burst::once(0.0, 10)];
 
-    let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut emitter = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(100);
 
     // Frame 1: burst spawns 10 (none die yet at age 0 < 0.05).
@@ -132,7 +132,7 @@ fn death_events_not_captured_when_disabled() {
     let mut effect = point_effect(0.0, 0.05);
     effect.emission.bursts = vec![Burst::once(0.0, 5)];
     assert!(!effect.events.death);
-    let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut emitter = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(100);
     for _ in 0..20 {
         step_3d(&mut emitter, &effect, 0.02, Vector3::ZERO);
@@ -167,7 +167,7 @@ fn collision_events_are_captured_when_enabled_and_provider_hits() {
     effect.collision.layers = 0xA5A5;
     effect.emission.bursts = vec![Burst::once(0.0, 1)];
 
-    let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut emitter = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(10);
     let provider = AlwaysHitProvider;
     step_colliding(
@@ -198,7 +198,7 @@ fn collision_events_not_captured_when_disabled() {
     effect.emission.bursts = vec![Burst::once(0.0, 1)];
     assert!(!effect.events.collision);
 
-    let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut emitter = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(10);
     let provider = AlwaysHitProvider;
     step_colliding(
@@ -225,7 +225,7 @@ fn culled_emitter_keeps_simulating_when_off_screen_enabled() {
     // simulate_off_screen = true (default): a culled (visible = false)
     // emitter still advances elapsed and spawns.
     let effect = point_effect(100.0, 1000.0); // culling default = true
-    let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut emitter = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(1000);
     for _ in 0..10 {
         step_with(&mut emitter, &effect, 0.1, Vector3::ZERO, None, false, None, None);
@@ -244,7 +244,7 @@ fn culled_emitter_freezes_when_off_screen_disabled() {
     // 0 and nothing spawns.
     let mut effect = point_effect(100.0, 1000.0);
     effect.culling.simulate_off_screen = false;
-    let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
+    let mut emitter = TestCpuSystem::new(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(1000);
     for _ in 0..10 {
         step_with(&mut emitter, &effect, 0.1, Vector3::ZERO, None, false, None, None);

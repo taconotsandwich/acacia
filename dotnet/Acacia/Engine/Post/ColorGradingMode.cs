@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Post;
 
-public enum ColorGradingMode
+public enum ColorGradingMode : byte
 {
     Off,
     Simple,

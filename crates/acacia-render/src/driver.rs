@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, RuntimeRenderTextureEntry,
@@ -503,7 +503,7 @@ impl RenderFrame<'_> {
             .with_culling_mask(output.culling_mask)
             .with_is_capture(output.capture)
             .with_clear_mode(output.clear_mode)
-            .with_renderer(resolved_renderer_id(world, output.renderer, output.kind));
+            .with_renderer(resolved_renderer_id(world, output.renderer, output.kind).map(AssetRef::new));
         world.insert_resource(crate::script_feature::CurrentScriptRenderCamera(script_camera.clone()));
         crate::pipeline_events::emit_render_pipeline_event(
             world,

@@ -5,7 +5,7 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine.Rendering;
 
 /// <summary>
-/// Pass builder for declaring inputs, outputs, shader globals, keywords, and
+/// Pass builder for declaring inputs, outputs, shader globals, and
 /// raster commands inside <see cref="RenderGraph.AddRasterPass"/>.
 /// </summary>
 public sealed partial class RasterPassBuilder
@@ -223,27 +223,6 @@ public sealed partial class RasterPassBuilder
                 RenderGraph.ThrowIfFailed(
                     NativeMethods.acacia_raster_pass_set_global_texture((nint)ptr, bytes.Length, texture.Raw),
                     "Failed to set raster pass texture global"
-                );
-            }
-        }
-    }
-
-    public void SetKeyword(string name, bool enabled)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        if (_mock is not null)
-        {
-            _mock.Record("set_keyword", name);
-            return;
-        }
-        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                RenderGraph.ThrowIfFailed(
-                    NativeMethods.acacia_raster_pass_set_keyword((nint)ptr, bytes.Length, enabled ? (byte)1 : (byte)0),
-                    "Failed to set raster pass keyword"
                 );
             }
         }

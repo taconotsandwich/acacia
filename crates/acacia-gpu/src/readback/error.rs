@@ -1,6 +1,7 @@
 /// Why a readback of a compute buffer, a render texture or the screen failed.
 /// The variants cross the C ABI by their position, in the order of C#
 /// `ReadbackError`.
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ReadbackError {

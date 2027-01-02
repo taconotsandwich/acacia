@@ -107,20 +107,20 @@ public sealed partial class ZoneOverrideRuntimeTests
         {
             using var firstBatch = ZoneOverrideRegistry.BeginRegistration("reload-owner");
             using var oldBinding = firstBatch.Register<ParityZoneOverride>();
-            Assert.Equal(ZoneErrorCode.StaleBinding, Assert.Throws<ZoneException>(() => _ = oldBinding.Schema).Code);
+            Assert.Equal(ZoneErrorCode.StaleBinding, Assert.Throws<ZoneException>(() => _ = oldBinding.Schema).Error);
             firstBatch.Commit();
             Assert.Equal("acacia.tests.ParityOverride", oldBinding.Schema.TypeName);
 
             using var conflictBatch = ZoneOverrideRegistry.BeginRegistration("other-owner");
             using var conflictBinding = conflictBatch.Register<ParityZoneOverride>();
             var conflictErr = Assert.Throws<ZoneException>(() => conflictBatch.Commit());
-            Assert.Equal(ZoneErrorCode.SchemaConflict, conflictErr.Code);
+            Assert.Equal(ZoneErrorCode.SchemaConflict, conflictErr.Error);
             Assert.Equal("acacia.tests.ParityOverride", oldBinding.Schema.TypeName);
 
             using var secondBatch = ZoneOverrideRegistry.BeginRegistration("reload-owner");
             using var newBinding = secondBatch.Register<ParityZoneOverride>();
             secondBatch.Commit();
-            Assert.Equal(ZoneErrorCode.StaleBinding, Assert.Throws<ZoneException>(() => _ = oldBinding.Schema).Code);
+            Assert.Equal(ZoneErrorCode.StaleBinding, Assert.Throws<ZoneException>(() => _ = oldBinding.Schema).Error);
             Assert.Equal("acacia.tests.ParityOverride", newBinding.Schema.TypeName);
 
             ZoneDeclarations.Declare(

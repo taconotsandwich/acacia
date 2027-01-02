@@ -66,7 +66,7 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D2);
     app.world.add_component(entity, Transform2D::identity());
-    let emitter = GpuParticleSystem2D::from_ref(AssetRef::new(effect))
+    let emitter = GpuParticleSystem2D::new(AssetRef::new(effect))
         .with_seed(1234)
         .with_max_particles(777)
         .with_auto_play(false);

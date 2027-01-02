@@ -70,6 +70,7 @@ use dirty_marks::{DirtyHistory, DirtyInvalidation, DirtyMarks};
 /// and [`Tilemap2D::hex_side_length`] the hexagon's flat side, as Tiled
 /// stores them. Cell `(0, 0)`'s centre is the origin and rows grow
 /// down-screen; the renderer draws back-to-front.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum TilemapProjection {

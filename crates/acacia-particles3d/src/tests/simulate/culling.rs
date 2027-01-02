@@ -87,7 +87,7 @@ fn spawn_camera_3d(world: &mut World, position: Vector3, camera: Camera3D) -> En
 
 fn spawn_emitter_3d(world: &mut World, effect_id: AssetId, position: Vector3) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, CpuParticleSystem3D::from_ref(AssetRef::new(effect_id)));
+    world.add_component(entity, CpuParticleSystem3D::new(AssetRef::new(effect_id)));
     world.add_component(entity, transform_3d(position));
     entity
 }

@@ -363,12 +363,12 @@ fn build_spline_from_path_vertices(path_att: &PathAttachment2D, vertices: &[Vec2
         let in_handle = vertices[k * 3];
         let pos = vertices[k * 3 + 1];
         let out_handle = vertices[k * 3 + 2];
-        points.push(SplinePoint2D {
-            position: pos.to_script(),
-            in_tangent: (in_handle - pos).to_script(),
-            out_tangent: (out_handle - pos).to_script(),
-            mode: SplineTangentMode::Broken,
-        });
+        points.push(
+            SplinePoint2D::new(pos.to_script())
+                .with_in_tangent((in_handle - pos).to_script())
+                .with_out_tangent((out_handle - pos).to_script())
+                .with_mode(SplineTangentMode::Broken),
+        );
     }
     Spline2D::default()
         .with_points(points)

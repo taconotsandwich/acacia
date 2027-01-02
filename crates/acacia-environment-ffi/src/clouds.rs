@@ -38,7 +38,7 @@ impl From<&VolumetricClouds> for FfiVolumetricClouds {
                 x: clouds.wind().x,
                 y: clouds.wind().y,
             },
-            weather_map: asset_bytes(clouds.weather_map()),
+            weather_map: asset_bytes(clouds.weather_map().id()),
             casts_shadows: u32::from(clouds.casts_shadows()),
         }
     }

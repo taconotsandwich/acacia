@@ -11,8 +11,8 @@
 //! `tests/integration/main.rs` asserts it names every export this crate
 //! declares.
 
-use acacia_core::AssetId;
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, AssetRef};
 use acacia_environment::engine::AtmosphereFields;
 use acacia_environment::{Atmosphere, InvalidAtmosphere, InvalidSkyCubemap, SkyCubemap};
 use acacia_ffi_abi::{In, Out};
@@ -134,12 +134,12 @@ fn asset_id(bytes: [u8; 16]) -> AssetId {
 impl From<&SkyCubemap> for FfiSkyCubemap {
     fn from(sky: &SkyCubemap) -> Self {
         Self {
-            positive_x: asset_bytes(sky.positive_x()),
-            negative_x: asset_bytes(sky.negative_x()),
-            positive_y: asset_bytes(sky.positive_y()),
-            negative_y: asset_bytes(sky.negative_y()),
-            positive_z: asset_bytes(sky.positive_z()),
-            negative_z: asset_bytes(sky.negative_z()),
+            positive_x: asset_bytes(sky.positive_x().id()),
+            negative_x: asset_bytes(sky.negative_x().id()),
+            positive_y: asset_bytes(sky.positive_y().id()),
+            negative_y: asset_bytes(sky.negative_y().id()),
+            positive_z: asset_bytes(sky.positive_z().id()),
+            negative_z: asset_bytes(sky.negative_z().id()),
             luminance: sky.luminance(),
             rotation: sky.rotation(),
         }
@@ -152,12 +152,12 @@ impl TryFrom<FfiSkyCubemap> for SkyCubemap {
     /// The component `data` describes, checked the way a scene load checks it.
     fn try_from(data: FfiSkyCubemap) -> Result<Self, Self::Error> {
         Self::default()
-            .with_positive_x(asset_id(data.positive_x))
-            .with_negative_x(asset_id(data.negative_x))
-            .with_positive_y(asset_id(data.positive_y))
-            .with_negative_y(asset_id(data.negative_y))
-            .with_positive_z(asset_id(data.positive_z))
-            .with_negative_z(asset_id(data.negative_z))
+            .with_positive_x(AssetRef::new(asset_id(data.positive_x)))
+            .with_negative_x(AssetRef::new(asset_id(data.negative_x)))
+            .with_positive_y(AssetRef::new(asset_id(data.positive_y)))
+            .with_negative_y(AssetRef::new(asset_id(data.negative_y)))
+            .with_positive_z(AssetRef::new(asset_id(data.positive_z)))
+            .with_negative_z(AssetRef::new(asset_id(data.negative_z)))
             .with_luminance(data.luminance)?
             .with_rotation(data.rotation)
     }

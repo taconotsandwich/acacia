@@ -51,6 +51,7 @@ pub mod system;
 // ---------------------------------------------------------------------------
 
 /// Playback state of an emitter.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ParticleSystemState {
@@ -72,6 +73,7 @@ pub enum ParticleSystemState {
 /// the like), so the same [`ParticleEffect`](crate::ParticleEffect) asset can drive either path;
 /// [`ValidationTarget`](crate::ValidationTarget) checks an effect against
 /// one.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ParticleBackend {

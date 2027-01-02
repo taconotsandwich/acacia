@@ -89,10 +89,7 @@ fn live_facade_edits_selected_metadata_in_one_undo_step_and_rejects_other_indice
     tools.activate();
     tools.click(original[1].position.to_glam());
     assert_eq!(tools.selected(), json!([1]));
-    let point = SplinePoint2D {
-        position: Vector2::new(0.5, -0.5),
-        ..original[1]
-    };
+    let point = original[1].with_position(Vector2::new(0.5, -0.5));
     let style = ShapePointStyle::default()
         .with_height(2.0)
         .with_sprite_variant(3)

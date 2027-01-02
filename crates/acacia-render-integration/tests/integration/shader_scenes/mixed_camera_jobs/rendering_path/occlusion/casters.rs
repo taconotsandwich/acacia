@@ -151,7 +151,8 @@ fn secondary_shadow_pixel(
                 y: 0.0,
                 width: 0.125,
                 height: 0.125,
-            }),
+            })
+            .expect("valid viewport"),
     );
     app.world.add_component(
         primary,

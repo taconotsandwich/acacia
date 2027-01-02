@@ -152,7 +152,7 @@ fn wrong_kind_renderer_for_3d_falls_back_to_3d_default_and_logs_once() {
         assert_eq!(first.as_deref(), Some("default_3d"));
         let script_cam = fx.world.resource::<CurrentScriptRenderCamera>().0.clone();
         assert_eq!(
-            script_cam.renderer(),
+            script_cam.renderer().map(|renderer| renderer.id()),
             Some(fx.default_3d),
             "script features see the resolved default renderer, not the raw 2D id"
         );
@@ -196,7 +196,7 @@ fn wrong_kind_renderer_for_2d_falls_back_to_2d_default_and_logs_once() {
             Some("default_2d")
         );
         let script_cam = fx.world.resource::<CurrentScriptRenderCamera>().0.clone();
-        assert_eq!(script_cam.renderer(), Some(fx.default_2d));
+        assert_eq!(script_cam.renderer().map(|renderer| renderer.id()), Some(fx.default_2d));
         assert_eq!(
             render_once(&mut fx.world, output.clone()).as_deref(),
             Some("default_2d")
@@ -394,7 +394,7 @@ fn pipeline_frame_and_frame_preparers_receive_resolved_renderer() {
     let pipeline_frame = AcaciaRenderPipelineFrame::new(&mut fx.world, engine_frame, planned);
     assert_eq!(pipeline_frame.cameras().len(), 1);
     assert_eq!(
-        pipeline_frame.cameras()[0].renderer(),
+        pipeline_frame.cameras()[0].renderer().map(|renderer| renderer.id()),
         Some(fx.default_3d),
         "AcaciaRenderPipelineFrame::cameras() must expose the resolved renderer"
     );

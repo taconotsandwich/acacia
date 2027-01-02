@@ -102,7 +102,7 @@ fn spawn_camera_2d(world: &mut World, position: Vector2) -> Entity {
 
 fn spawn_emitter_2d(world: &mut World, effect_id: AssetId, position: Vector2) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, CpuParticleSystem2D::from_ref(AssetRef::new(effect_id)));
+    world.add_component(entity, CpuParticleSystem2D::new(AssetRef::new(effect_id)));
     world.add_component(entity, transform_2d(position));
     entity
 }

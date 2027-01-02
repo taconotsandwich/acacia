@@ -243,7 +243,7 @@ fn texture_collection_skips_emitters_with_unresolved_effects() {
     crate::test_support::components::register_view(&mut world);
     world.register_component::<TestCpuSystem>("TestCpuSystem");
     let entity = world.spawn();
-    world.add_component(entity, TestCpuSystem::from_ref(AssetRef::new(AssetId::new())));
+    world.add_component(entity, TestCpuSystem::new(AssetRef::new(AssetId::new())));
     let mut wanted = vec![AssetId::new()];
     collect_authored_texture_ids(&world, &mut wanted);
     assert!(wanted.is_empty(), "collection clears and finds nothing");

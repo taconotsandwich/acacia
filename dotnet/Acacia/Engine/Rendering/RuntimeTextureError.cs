@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Why a <see cref="RuntimeTexture"/> call was refused.</summary>
-public enum RuntimeTextureError
+public enum RuntimeTextureError : byte
 {
     /// <summary>The width or the height is zero.</summary>
     ZeroSize = 0,

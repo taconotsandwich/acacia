@@ -114,6 +114,10 @@ impl std::fmt::Debug for AcaciaRenderer {
 
 impl Resource for AcaciaRenderer {}
 
+impl acacia_core::Asset for AcaciaRenderer {
+    const TYPE_NAME: &'static str = "acacia.render.renderer";
+}
+
 /// What the features of an output that draw once per frame draw over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OncePerFrameCover {

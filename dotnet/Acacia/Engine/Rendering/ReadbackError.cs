@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Why a GPU readback or a screen capture failed.</summary>
-public enum ReadbackError
+public enum ReadbackError : byte
 {
     /// <summary>The world has no readback to ask, as it has none without a GPU.</summary>
     ReadbackUnavailable = 0,

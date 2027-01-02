@@ -49,7 +49,7 @@ public sealed class ScriptRenderFeatureTests
         Assert.Equal(50, bloom.Order);
         Assert.True(bloom.IsActive);
         Assert.False(bloom.IsEnabledAndActive);
-        Assert.Throws<ArgumentOutOfRangeException>(() => bloom.Event = (RenderPassEvent)999);
+        Assert.Throws<ArgumentOutOfRangeException>(() => bloom.Event = (RenderPassEvent)255);
     }
 
     [Fact]

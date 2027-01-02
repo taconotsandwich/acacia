@@ -16,10 +16,9 @@ pub use descriptors::{
 pub use graph::RenderGraph;
 pub use handles::{GraphBufferHandle, GraphTextureHandle};
 pub use hooks::{
-    PassGlobals, PassKeywords, RenderGraphBlitInvocation, RenderGraphCompositeBlitBackend,
-    RenderGraphCompositeBlitHook, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,
-    RenderGraphDrawMeshInvocation, RenderGraphMaterialExecutor, RenderGraphMaterialExecutorBackend,
-    RenderGraphRendererListInvocation,
+    PassGlobals, RenderGraphBlitInvocation, RenderGraphCompositeBlitBackend, RenderGraphCompositeBlitHook,
+    RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation, RenderGraphDrawMeshInvocation,
+    RenderGraphMaterialExecutor, RenderGraphMaterialExecutorBackend, RenderGraphRendererListInvocation,
 };
 pub use pass_builders::{ComputePassBuilder, RasterPassBuilder};
 

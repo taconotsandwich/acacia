@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Why a <see cref="Graphics"/> option or blit was refused.</summary>
-public enum GraphicsError
+public enum GraphicsError : byte
 {
     /// <summary>The render scale is not finite or not above zero.</summary>
     InvalidRenderScale = 0,

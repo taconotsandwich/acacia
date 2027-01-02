@@ -8,6 +8,7 @@ use crate::engine;
 use crate::error::Light3DError;
 
 #[non_exhaustive]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReflectionProbeMode {
     #[default]
@@ -15,6 +16,7 @@ pub enum ReflectionProbeMode {
     Realtime,
 }
 
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ReflectionProbeUpdate {
@@ -24,6 +26,7 @@ pub enum ReflectionProbeUpdate {
     OnDemand,
 }
 
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ReflectionProbeInfluence {

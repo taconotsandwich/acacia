@@ -96,6 +96,69 @@ impl AtmosphereOverride {
             scene.ground_albedo,
         )
     }
+
+    /// This override with `enabled` set.
+    #[must_use]
+    pub fn with_enabled(mut self, enabled: SettingOverride<bool>) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// This override with `sea_level` set.
+    #[must_use]
+    pub fn with_sea_level(mut self, sea_level: SettingOverride<f32>) -> Self {
+        self.sea_level = sea_level;
+        self
+    }
+
+    /// This override with `planet_radius` set.
+    #[must_use]
+    pub fn with_planet_radius(mut self, planet_radius: SettingOverride<f32>) -> Self {
+        self.planet_radius = planet_radius;
+        self
+    }
+
+    /// This override with `thickness` set.
+    #[must_use]
+    pub fn with_thickness(mut self, thickness: SettingOverride<f32>) -> Self {
+        self.thickness = thickness;
+        self
+    }
+
+    /// This override with `rayleigh` set.
+    #[must_use]
+    pub fn with_rayleigh(mut self, rayleigh: SettingOverride<Vector3>) -> Self {
+        self.rayleigh = rayleigh;
+        self
+    }
+
+    /// This override with `mie` set.
+    #[must_use]
+    pub fn with_mie(mut self, mie: SettingOverride<Vector3>) -> Self {
+        self.mie = mie;
+        self
+    }
+
+    /// This override with `ozone` set.
+    #[must_use]
+    pub fn with_ozone(mut self, ozone: SettingOverride<Vector3>) -> Self {
+        self.ozone = ozone;
+        self
+    }
+
+    /// This override with `haze` set.
+    #[must_use]
+    pub fn with_haze(mut self, haze: SettingOverride<f32>) -> Self {
+        self.haze = haze;
+        self
+    }
+
+    /// This override with `ground_albedo` set.
+    #[must_use]
+    pub fn with_ground_albedo(mut self, ground_albedo: SettingOverride<Vector3>) -> Self {
+        self.ground_albedo = ground_albedo;
+        self
+    }
 }
 
 impl Default for AtmosphereOverride {

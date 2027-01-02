@@ -1,8 +1,9 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetRef, Entity};
 
 use crate::camera::{CameraClearMode, CameraViewport};
 use crate::camera_source::CameraSourceKind;
+use crate::pipeline::AcaciaRenderer;
 
 /// Narrow per-camera view exposed through [`crate::RenderGraphContext::camera`]
 /// and [`crate::AcaciaRenderPipelineFrame::cameras`].
@@ -17,7 +18,7 @@ pub struct AcaciaRenderCamera {
     culling_mask: RenderLayerMask,
     is_capture: bool,
     clear_mode: CameraClearMode,
-    renderer: Option<AssetId>,
+    renderer: Option<AssetRef<AcaciaRenderer>>,
 }
 
 impl AcaciaRenderCamera {
@@ -108,11 +109,12 @@ impl AcaciaRenderCamera {
         self
     }
 
-    pub fn renderer(&self) -> Option<AssetId> {
+    /// The 2D or 3D renderer asset the camera draws with, or `None` when none is resolved.
+    pub fn renderer(&self) -> Option<AssetRef<AcaciaRenderer>> {
         self.renderer
     }
 
-    pub fn with_renderer(mut self, renderer: Option<AssetId>) -> Self {
+    pub fn with_renderer(mut self, renderer: Option<AssetRef<AcaciaRenderer>>) -> Self {
         self.renderer = renderer;
         self
     }

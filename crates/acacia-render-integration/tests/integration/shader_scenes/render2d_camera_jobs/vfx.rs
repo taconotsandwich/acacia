@@ -114,11 +114,11 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
             assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
             let emitter = app.world.spawn();
             if on_gpu {
-                let mut system = GpuParticleSystem2D::from_ref(AssetRef::new(id));
+                let mut system = GpuParticleSystem2D::new(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             } else {
-                let mut system = CpuParticleSystem2D::from_ref(AssetRef::new(id));
+                let mut system = CpuParticleSystem2D::new(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             }
@@ -223,11 +223,11 @@ fn assert_dimension_viewports(on_gpu: bool) {
         let emitter = app.world.spawn();
         if in_2d {
             if on_gpu {
-                let mut system = GpuParticleSystem2D::from_ref(AssetRef::new(id));
+                let mut system = GpuParticleSystem2D::new(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             } else {
-                let mut system = CpuParticleSystem2D::from_ref(AssetRef::new(id));
+                let mut system = CpuParticleSystem2D::new(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             }
@@ -239,11 +239,11 @@ fn assert_dimension_viewports(on_gpu: bool) {
             );
         } else {
             if on_gpu {
-                let mut system = acacia_particles3d::GpuParticleSystem3D::from_ref(AssetRef::new(id));
+                let mut system = acacia_particles3d::GpuParticleSystem3D::new(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             } else {
-                let mut system = acacia_particles3d::CpuParticleSystem3D::from_ref(AssetRef::new(id));
+                let mut system = acacia_particles3d::CpuParticleSystem3D::new(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             }
@@ -323,8 +323,8 @@ fn assert_particle_order(on_gpu: bool) {
         .resource_mut::<AssetServer>()
         .load_from_bytes::<ParticleEffect>(id, &bytes);
     assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
-    let mut cpu = CpuParticleSystem2D::from_ref(AssetRef::new(id));
-    let mut on_device = GpuParticleSystem2D::from_ref(AssetRef::new(id));
+    let mut cpu = CpuParticleSystem2D::new(AssetRef::new(id));
+    let mut on_device = GpuParticleSystem2D::new(AssetRef::new(id));
     for (x, color) in [
         (-2.0, Vec4::new(1.0, 0.0, 0.0, 0.5)),
         (2.0, Vec4::new(0.0, 0.0, 1.0, 0.5)),
@@ -467,11 +467,11 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
             assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
             let emitter = app.world.spawn();
             if on_gpu {
-                let mut system = GpuParticleSystem2D::from_ref(AssetRef::new(id));
+                let mut system = GpuParticleSystem2D::new(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             } else {
-                let mut system = CpuParticleSystem2D::from_ref(AssetRef::new(id));
+                let mut system = CpuParticleSystem2D::new(AssetRef::new(id));
                 system.emit(1);
                 app.world.add_component(emitter, system);
             }

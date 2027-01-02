@@ -16,12 +16,14 @@ fn a_camera3d_clears_its_viewport_after_a_camera_that_drew_the_rest() {
     {
         let mut camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         camera.set_priority(1);
-        camera.set_viewport(CameraViewport {
-            x: 0.5,
-            y: 0.0,
-            width: 0.5,
-            height: 1.0,
-        });
+        camera
+            .set_viewport(CameraViewport {
+                x: 0.5,
+                y: 0.0,
+                width: 0.5,
+                height: 1.0,
+            })
+            .expect("valid viewport");
     }
     let first = app.world.spawn();
     app.world.add_component(

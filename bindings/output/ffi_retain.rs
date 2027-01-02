@@ -1706,6 +1706,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_camera2d_get();
         #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_camera2d_last_error();
+        #[cfg(feature = "acacia-rendering2d")]
         fn acacia_camera2d_screen_to_world();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_camera2d_set();
@@ -2702,9 +2704,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_native_script_invoke_method();
         fn acacia_native_script_method_lookup();
         #[cfg(feature = "acacia-navigation2d")]
-        fn acacia_nav2d_bake_scene();
-        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav2d_bake_last_error();
+        #[cfg(feature = "acacia-navigation2d")]
+        fn acacia_nav2d_bake_scene();
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav2d_builder_add_obstacle_box();
         #[cfg(feature = "acacia-navigation2d")]
@@ -2752,9 +2754,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_bake_handle_try_take();
         #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav3d_bake_tiled_copy_bytes();
-        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_bake_last_error();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_bake_tiled_copy_bytes();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_bake_tiled_count();
         #[cfg(feature = "acacia-navigation3d")]
@@ -3366,8 +3368,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_raster_pass_set_global_texture();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_raster_pass_set_global_vector();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_raster_pass_set_keyword();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_raster_pass_write_buffer();
         #[cfg(feature = "acacia-rendering")]
@@ -6811,6 +6811,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_camera2d_get as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_camera2d_last_error as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_camera2d_screen_to_world as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_camera2d_set as *const () as usize);
@@ -7807,9 +7809,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_native_script_invoke_method as *const () as usize);
     black_box(acacia_native_script_method_lookup as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
-    black_box(acacia_nav2d_bake_scene as *const () as usize);
-    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav2d_bake_last_error as *const () as usize);
+    #[cfg(feature = "acacia-navigation2d")]
+    black_box(acacia_nav2d_bake_scene as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav2d_builder_add_obstacle_box as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
@@ -7857,9 +7859,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_bake_handle_try_take as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav3d_bake_tiled_copy_bytes as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_bake_last_error as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_bake_tiled_copy_bytes as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_bake_tiled_count as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
@@ -8471,8 +8473,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_raster_pass_set_global_texture as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_raster_pass_set_global_vector as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_raster_pass_set_keyword as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_raster_pass_write_buffer as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

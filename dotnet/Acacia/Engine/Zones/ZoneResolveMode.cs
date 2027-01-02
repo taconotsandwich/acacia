@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Zones;
 
-public enum ZoneResolveMode
+public enum ZoneResolveMode : byte
 {
     Ordered,
     Normalized,

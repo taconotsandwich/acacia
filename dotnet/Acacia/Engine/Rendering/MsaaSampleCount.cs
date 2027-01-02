@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum MsaaSampleCount
+public enum MsaaSampleCount : byte
 {
     One = 1,
     Two = 2,

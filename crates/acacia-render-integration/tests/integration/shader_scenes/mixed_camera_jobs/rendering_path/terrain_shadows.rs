@@ -144,7 +144,8 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                         y: 0.0,
                         width: 0.125,
                         height: 0.125,
-                    }),
+                    })
+                    .expect("valid viewport"),
             );
             app.world.add_component(
                 primary,

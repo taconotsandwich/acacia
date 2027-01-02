@@ -226,8 +226,8 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.LayerToName(32));
         Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.GetMask(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.GetMask(32));
-        Assert.Throws<ArgumentNullException>(() => PhysicsLayerMask.GetMask(null!));
-        Assert.Throws<ArgumentException>(() => PhysicsLayerMask.GetMask(" "));
+        Assert.Throws<ArgumentNullException>(() => PhysicsLayerMask.NamesToMask(null!));
+        Assert.Throws<ArgumentException>(() => PhysicsLayerMask.NamesToMask(" "));
         Assert.Throws<ArgumentNullException>(() => RenderLayerMask.NameToLayer(null!));
         Assert.Throws<ArgumentException>(() => RenderLayerMask.NameToLayer(" "));
         Assert.Throws<ArgumentOutOfRangeException>(() => RenderLayerMask.LayerToName(32));

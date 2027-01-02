@@ -92,6 +92,7 @@ fn camera(priority: i32, viewport: [f32; 4], mode: CameraClearMode, background: 
             width: viewport[2],
             height: viewport[3],
         })
+        .expect("valid viewport")
         .with_clear_mode(mode)
         .with_clear_color(acacia_core::Color::new(
             background[0],
@@ -489,7 +490,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
             );
             if priority == 1 {
                 view.set_clear_mode(CameraClearMode::DontClear);
-                view.set_renderer(Some(id));
+                view.set_renderer(acacia_core::AssetRef::new(id));
             }
             spawn_camera(&mut app, view, Vec2::ZERO);
         }
