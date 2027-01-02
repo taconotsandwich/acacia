@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.Loader;
 using System.Text;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine;
 

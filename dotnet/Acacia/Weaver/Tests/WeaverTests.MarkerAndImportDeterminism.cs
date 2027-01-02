@@ -241,7 +241,7 @@ public sealed partial class WeaverTests
 
     private const string PlayerFqn = "Acacia.Weaver.TestFixtures.ImportedPlayerController";
     private const string SpinnerFqn = "Acacia.Weaver.TestFixtures.ImportedSpinner";
-    private const string RequiredComponentFqn = "Acacia.Weaver.TestFixtures.SampleRequiredComponent";
+    private const string RequiredComponentFqn = "Acacia.Engine.Zones.Zone3D";
 
     private static ulong TypeIdOf(string fqn) => XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes(fqn));
 
@@ -448,11 +448,7 @@ public sealed partial class WeaverTests
         Assert.Equal("editor:camera", icons["script://GameAssembly/Imported.Script2D"]);
         Assert.Equal("assets/icons/imported.png", icons["script://GameAssembly/Imported.Script3D"]);
         Assert.Equal("editor:code-bracket", icons["script://GameAssembly/" + PlayerFqn]);
-        Assert.Contains(
-            "acacia.component.SampleRequiredComponent",
-            shipped.DescriptorManifestJson,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("acacia.zone.Zone3D", shipped.DescriptorManifestJson, StringComparison.Ordinal);
         Assert.Contains(
             "script://GameAssembly/" + SpinnerFqn,
             shipped.DescriptorManifestJson,
@@ -516,12 +512,7 @@ public sealed partial class WeaverTests
         Assert.Equal(1, CountCalls(nativeHost, "SetScriptExecutionOrder"));
         Assert.Equal(1, CountCalls(nativeHost, "SetScriptRequiredComponents"));
         Assert.Equal(2, CountCalls(nativeHost, "SetScriptRequiredNativeComponents"));
-        Assert.Equal(
-            2,
-            nativeHost.Count(i =>
-                i.OpCode == OpCodes.Ldstr && (string)i.Operand == "acacia.component.SampleRequiredComponent"
-            )
-        );
+        Assert.Equal(2, nativeHost.Count(i => i.OpCode == OpCodes.Ldstr && (string)i.Operand == "acacia.zone.Zone3D"));
 
         Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(PlayerFqn))), "player typeId literal missing");
         Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(SpinnerFqn))), "spinner typeId literal missing");

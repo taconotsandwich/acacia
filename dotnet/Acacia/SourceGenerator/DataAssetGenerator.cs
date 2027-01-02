@@ -294,6 +294,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using Acacia.Engine;");
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Engine");
+            sb.AppendLine("using Acacia.Engine.CompilerServices;");
             sb.AppendLine("{");
             sb.AppendLine("    internal static class DataRegistration");
             sb.AppendLine("    {");

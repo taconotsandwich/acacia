@@ -76,8 +76,16 @@ public sealed partial class Tier1FieldWeavePass
             BeginAggregateRead = ResolveScriptStaticMethod(module, "BeginAggregateRead");
             BeginAggregateReferenceWrite = ResolveScriptStaticMethod(module, "BeginAggregateReferenceWrite");
             BeginAggregateReferenceRead = ResolveScriptStaticMethod(module, "BeginAggregateReferenceRead");
-            AggregateFieldWriterDef = ResolveEngineType(module, "Acacia.Engine.AggregateFieldWriter", out _);
-            AggregateFieldReaderDef = ResolveEngineType(module, "Acacia.Engine.AggregateFieldReader", out _);
+            AggregateFieldWriterDef = ResolveEngineType(
+                module,
+                "Acacia.Engine.CompilerServices.AggregateFieldWriter",
+                out _
+            );
+            AggregateFieldReaderDef = ResolveEngineType(
+                module,
+                "Acacia.Engine.CompilerServices.AggregateFieldReader",
+                out _
+            );
             AggregateWriterWrite = ImportNestedMethod(module, AggregateFieldWriterDef, "Write");
             AggregateWriterWriteAssetRef = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteAssetRef");
             AggregateWriterWriteNode = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteNode");
@@ -102,7 +110,11 @@ public sealed partial class Tier1FieldWeavePass
 
             BeginAggregateRootWrite = ResolveScriptMethod(module, "BeginAggregateRootWrite");
             CommitAggregateRootWrite = ResolveScriptMethod(module, "CommitAggregateRootWrite");
-            AggregateRootWriteBatchDef = ResolveEngineType(module, "Acacia.Engine.AggregateRootWriteBatch", out _);
+            AggregateRootWriteBatchDef = ResolveEngineType(
+                module,
+                "Acacia.Engine.CompilerServices.AggregateRootWriteBatch",
+                out _
+            );
             AggregateRootStageValue = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageValue");
             AggregateRootStageAssetRef = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageAssetRef");
             AggregateRootStageNodeRef = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageNodeRef");

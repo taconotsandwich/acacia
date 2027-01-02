@@ -5,17 +5,25 @@ public readonly record struct NodePath
 {
     internal const string SelfSegment = ".";
 
+    private readonly string? _value;
+
     public NodePath(string value)
     {
         RuntimeReferenceGuards.RequirePathText(value, nameof(value));
-        Value = value;
+        _value = value;
     }
 
-    public string Value { get; }
+    /// <summary>The path text. An unset path is <see cref="This"/>.</summary>
+    public string Value => _value ?? SelfSegment;
 
-    public static NodePath This => new(SelfSegment);
+    /// <summary>The node the path starts from.</summary>
+    public static NodePath This => default;
 
     public bool IsSelf => string.Equals(Value, SelfSegment, StringComparison.Ordinal);
 
-    public override string ToString() => Value ?? string.Empty;
+    public bool Equals(NodePath other) => string.Equals(Value, other.Value, StringComparison.Ordinal);
+
+    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Value);
+
+    public override string ToString() => Value;
 }

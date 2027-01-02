@@ -12,7 +12,7 @@ namespace Acacia.Engine;
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = true)]
 [NoRustTwin("Rust spells this as the requires argument of the script attribute.")]
-public class RequireComponentAttribute : Attribute
+public sealed class RequireComponentAttribute : Attribute
 {
     /// <summary>The component type that must be present on the entity.</summary>
     public Type ComponentType { get; }

@@ -369,7 +369,7 @@ fn build_missing_bootstrap_export(project_dir: &Path) -> PathBuf {
          \x20   <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>\n\
          \x20 </PropertyGroup>\n\
          \x20 <ItemGroup>\n\
-         \x20   <Compile Include=\"$(AcaciaRepositoryRoot)/dotnet/Acacia/Engine/ManagedAbi.cs\" \
+         \x20   <Compile Include=\"$(AcaciaRepositoryRoot)/dotnet/Acacia/Engine/CompilerServices/ManagedAbi.cs\" \
          Link=\"ManagedAbi.cs\" />\n\
          \x20   <Compile Include=\"$(AcaciaRepositoryRoot)/dotnet/Acacia/Analyzers/Markers/*.cs\" />\n\
          \x20 </ItemGroup>\n\
@@ -378,7 +378,8 @@ fn build_missing_bootstrap_export(project_dir: &Path) -> PathBuf {
     .expect("write MissingBootstrapExport.csproj");
     std::fs::write(
         project_dir.join("MissingManagedBootstrap.cs"),
-        "using System.Runtime.InteropServices;\n\n\
+        "using System.Runtime.InteropServices;\n\
+         using Acacia.Engine.CompilerServices;\n\n\
          namespace Acacia.Engine;\n\n\
          public static class GeneratedRuntimeBootstrap\n\
          {\n\

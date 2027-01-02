@@ -1,7 +1,6 @@
 using System.ComponentModel;
-using Acacia.Engine.CompilerServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 public static partial class ScriptReferenceRuntime
 {

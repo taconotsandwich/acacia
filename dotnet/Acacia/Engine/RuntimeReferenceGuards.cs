@@ -208,13 +208,7 @@ internal static class RuntimeReferenceGuards
 
     internal static string[] RequirePathSegments(NodePath path, string name, bool allowSelf)
     {
-        string? value = path.Value;
-        if (value is null)
-            throw new ArgumentException(
-                $"{name} must not be default. Use NodePath.This for self-relative lookups.",
-                name
-            );
-
+        string value = path.Value;
         if (allowSelf && string.Equals(value, NodePath.SelfSegment, StringComparison.Ordinal))
             return Array.Empty<string>();
         if (!allowSelf && string.Equals(value, NodePath.SelfSegment, StringComparison.Ordinal))

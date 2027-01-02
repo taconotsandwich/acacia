@@ -28,7 +28,7 @@ using Acacia.Engine.Networking;
 
 namespace Game
 {
-    public sealed class Icon : Asset { }
+    public sealed class Icon : AcaciaDataAsset { }
 
     [Serializable]
     public struct Squad

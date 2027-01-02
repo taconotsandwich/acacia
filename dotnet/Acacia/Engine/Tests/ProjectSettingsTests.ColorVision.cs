@@ -1,3 +1,4 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Rendering;
 using Xunit;
 
@@ -30,12 +31,17 @@ public partial class ProjectSettingsTests
         Assert.Equal(ColorVisionMode.Off, settings.ColorVisionMode);
         Assert.Equal(ColorVisionDeficiency.Protanopia, settings.ColorVisionDeficiency);
         Assert.Equal(1.0f, settings.ColorVisionStrength);
-        Assert.Throws<ArgumentOutOfRangeException>(() => settings.ColorVisionMode = (ColorVisionMode)3);
-        Assert.Throws<ArgumentOutOfRangeException>(() => settings.ColorVisionDeficiency = (ColorVisionDeficiency)3);
-        Assert.Throws<ArgumentOutOfRangeException>(() => settings.ColorVisionStrength = 1.5f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => settings.ColorVisionStrength = -0.5f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => settings.ColorVisionStrength = float.NaN);
-        settings.ColorVisionStrength = 0.0f;
-        Assert.Equal(0.0f, settings.ColorVisionStrength);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AcaciaRenderPipelineAsset { ColorVisionMode = (ColorVisionMode)3 }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AcaciaRenderPipelineAsset { ColorVisionDeficiency = (ColorVisionDeficiency)3 }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AcaciaRenderPipelineAsset { ColorVisionStrength = 1.5f });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AcaciaRenderPipelineAsset { ColorVisionStrength = -0.5f });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AcaciaRenderPipelineAsset { ColorVisionStrength = float.NaN }
+        );
+        Assert.Equal(0.0f, new AcaciaRenderPipelineAsset { ColorVisionStrength = 0.0f }.ColorVisionStrength);
     }
 }

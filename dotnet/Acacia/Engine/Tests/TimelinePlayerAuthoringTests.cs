@@ -1,4 +1,5 @@
 using Acacia.Engine.Animation;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Timeline;
 using Xunit;
 

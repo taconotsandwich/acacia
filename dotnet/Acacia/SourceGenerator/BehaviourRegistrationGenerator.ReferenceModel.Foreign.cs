@@ -139,7 +139,7 @@ namespace Acacia.SourceGenerator
 
             private static bool IsWovenReferenceObject(INamedTypeSymbol type) =>
                 type.AllInterfaces.Any(contract =>
-                    GeneratorTypes.IsExactEngineType(contract, "IAcaciaReferenceObject")
+                    GeneratorTypes.IsEngineType(contract, "Acacia.Engine.CompilerServices", "IAcaciaReferenceObject")
                 );
 
             private bool IsForeign(INamedTypeSymbol type) =>

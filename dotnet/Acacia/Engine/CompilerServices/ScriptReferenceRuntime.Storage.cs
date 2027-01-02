@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using Acacia.Engine.Serialization;
 using static Acacia.Engine.Serialization.ScriptReferenceWireEncoding;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 public static partial class ScriptReferenceRuntime
 {
@@ -114,7 +114,7 @@ public static partial class ScriptReferenceRuntime
         }
     }
 
-    public static ulong ReadFixedReferenceId(IAcaciaReferenceObject source, uint fieldId, int offset)
+    internal static ulong ReadFixedReferenceId(IAcaciaReferenceObject source, uint fieldId, int offset)
     {
         ulong referenceId = ReadFixedRaw<ulong>(source, fieldId, offset);
         if (referenceId > ReferenceAttachment.MaxReferenceId)
@@ -141,7 +141,7 @@ public static partial class ScriptReferenceRuntime
         return result;
     }
 
-    public static byte[] ReadDynamicFieldBytes(IAcaciaReferenceObject source, uint fieldId, string fieldName) =>
+    internal static byte[] ReadDynamicFieldBytes(IAcaciaReferenceObject source, uint fieldId, string fieldName) =>
         ReadDynamicFieldBytes(source, fieldId, fieldName, resolveReferences: false);
 
     internal static byte[] ReadDynamicFieldBytes(
@@ -166,7 +166,7 @@ public static partial class ScriptReferenceRuntime
         return bytes;
     }
 
-    public static void WriteDynamicFieldBytes(
+    internal static void WriteDynamicFieldBytes(
         IAcaciaReferenceObject source,
         uint fieldId,
         string fieldName,

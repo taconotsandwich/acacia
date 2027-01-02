@@ -203,7 +203,7 @@ namespace Acacia.SourceGenerator
                 .AppendLine("u);");
             source.AppendLine("[global::System.Runtime.CompilerServices.ModuleInitializer]");
             source.AppendLine("internal static void AcaciaRegisterTrackType() {");
-            source.AppendLine("if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)");
+            source.AppendLine("if (!global::Acacia.Engine.CompilerServices.ScriptRuntime.IsInEditorPluginContext)");
             source
                 .Append("global::Acacia.Engine.Timeline.TimelineRegistry.RegisterPropertyTrack<")
                 .Append(track.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))

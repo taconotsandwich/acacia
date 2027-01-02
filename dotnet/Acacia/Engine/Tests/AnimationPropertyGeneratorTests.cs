@@ -186,7 +186,7 @@ public class AnimationPropertyGeneratorTests
             source
         );
         Assert.Contains("[global::System.Runtime.CompilerServices.ModuleInitializer]", source);
-        Assert.Contains("if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)", source);
+        Assert.Contains("if (!global::Acacia.Engine.CompilerServices.ScriptRuntime.IsInEditorPluginContext)", source);
         Assert.Contains(
             "global::Acacia.Engine.Timeline.TimelineRegistry.RegisterPropertyTrack<global::Game.LampTrack, float>"
                 + "(AcaciaTrackTypeName, AcaciaTrackTypeId);",

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 using Acacia.Shared;
 using Xunit;

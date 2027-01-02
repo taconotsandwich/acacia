@@ -1,9 +1,8 @@
 using System.ComponentModel;
-using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 using Acacia.Shared;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
 [NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]

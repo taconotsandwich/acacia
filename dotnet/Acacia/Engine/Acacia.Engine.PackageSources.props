@@ -4,7 +4,6 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Acacia.cs" />
     <Compile Include="FrameSkipContinuation.cs" />
     <Compile Include="Phase.cs" />
     <Compile Include="PhaseSignalContinuation.cs" />
@@ -21,9 +20,9 @@
     <Compile Include="IResultContinuation.cs" />
     <Compile Include="AcaciaDataAsset.cs" />
     <Compile Include="AcaciaScript.AggregateFields.cs" />
-    <Compile Include="AggregateFieldReader.cs" />
-    <Compile Include="AggregateFieldWriter.cs" />
-    <Compile Include="AggregateRootWriteBatch.cs" />
+    <Compile Include="CompilerServices/AggregateFieldReader.cs" />
+    <Compile Include="CompilerServices/AggregateFieldWriter.cs" />
+    <Compile Include="CompilerServices/AggregateRootWriteBatch.cs" />
     <Compile Include="AcaciaScript.CollectionViews.cs" />
     <Compile Include="AcaciaScript.DynamicArrays.cs" />
     <Compile Include="AcaciaScript.HashSetFields.cs" />
@@ -32,10 +31,10 @@
     <Compile Include="AcaciaScript2D.cs" />
     <Compile Include="AcaciaScript3D.cs" />
     <Compile Include="CompilerServices/ScriptStringFieldCache.cs" />
-    <Compile Include="AcaciaScriptDictionary.cs" />
+    <Compile Include="CompilerServices/AcaciaScriptDictionary.cs" />
     <Compile Include="DictionaryWriteResult.cs" />
-    <Compile Include="AcaciaScriptHashSet.cs" />
-    <Compile Include="AcaciaScriptList.cs" />
+    <Compile Include="CompilerServices/AcaciaScriptHashSet.cs" />
+    <Compile Include="CompilerServices/AcaciaScriptList.cs" />
     <Compile Include="CompilerServices/AcaciaWeavedAttribute.cs" />
     <Compile Include="CompilerServices/AcaciaInheritableFieldAttribute.cs" />
     <Compile Include="CompilerServices/AcaciaWovenFieldsAttribute.cs" />
@@ -93,7 +92,7 @@
     <Compile Include="Curves/SplineNearest3D.cs" />
     <Compile Include="Curves/SplinePoint2D.cs" />
     <Compile Include="Curves/SplinePoint3D.cs" />
-    <Compile Include="DataBridge.cs" />
+    <Compile Include="CompilerServices/DataBridge.cs" />
     <Compile Include="Debug.cs" />
     <Compile Include="DirPathAttribute.cs" />
     <Compile Include="Ecs.cs" />
@@ -179,8 +178,8 @@
     <Compile Include="Rendering/RenderLayerSettingsAsset.cs" />
     <Compile Include="Physics/CollisionPreset.cs" />
     <Compile Include="Physics/CollisionSettingsAsset.cs" />
-    <Compile Include="ManagedAbi.cs" />
-    <Compile Include="ManagedBootstrapError.cs" />
+    <Compile Include="CompilerServices/ManagedAbi.cs" />
+    <Compile Include="CompilerServices/ManagedBootstrapError.cs" />
     <Compile Include="ManagedComponentKinds.g.cs" />
     <Compile Include="ManagedSha256.cs" />
     <Compile Include="MarshalHelper.cs" />
@@ -245,9 +244,9 @@
     <Compile Include="ProjectSettingsAttribute.cs" />
     <Compile Include="RangeAttribute.cs" />
     <Compile Include="RebuiltCodeLoadContext.cs" />
-    <Compile Include="IAcaciaReferenceObject.cs" />
-    <Compile Include="ReferenceAttachment.cs" />
-    <Compile Include="ReferenceAttachmentState.cs" />
+    <Compile Include="CompilerServices/IAcaciaReferenceObject.cs" />
+    <Compile Include="CompilerServices/ReferenceAttachment.cs" />
+    <Compile Include="CompilerServices/ReferenceAttachmentState.cs" />
     <Compile Include="ReferenceAttribute.cs" />
     <Compile Include="ReloadBridge.cs" />
     <Compile Include="ReloadBridge.Testing.cs" />
@@ -256,8 +255,8 @@
     <Compile Include="../Shared/AcaciaNaming.cs" Link="Shared/AcaciaNaming.cs" />
     <Compile Include="../Shared/ScriptFieldTagContract.cs" Link="Shared/ScriptFieldTagContract.cs" />
     <Compile Include="../Shared/XxHash64.cs" Link="Shared/XxHash64.cs" />
-    <Compile Include="ScriptBridge.Runtime.cs" />
-    <Compile Include="ScriptBridge.cs" />
+    <Compile Include="CompilerServices/ScriptBridge.Runtime.cs" />
+    <Compile Include="CompilerServices/ScriptBridge.cs" />
     <Compile Include="AcaciaScriptCollectionStorageBackend.cs" />
     <Compile Include="IScriptCollectionStorageBackend.cs" />
     <Compile Include="IScriptCollectionView.cs" />
@@ -357,14 +356,14 @@
     <Compile Include="ScriptReferenceCapturedMutationNode.cs" />
     <Compile Include="ScriptReferenceCapturedPatch.cs" />
     <Compile Include="ScriptReferenceMutationWriter.cs" />
-    <Compile Include="ScriptReferenceRuntime.Factories.cs" />
-    <Compile Include="ScriptReferenceRuntime.ForeignReferences.cs" />
-    <Compile Include="ScriptReferenceRuntime.ReferenceAggregates.cs" />
-    <Compile Include="ScriptReferenceRuntime.Storage.cs" />
+    <Compile Include="CompilerServices/ScriptReferenceRuntime.Factories.cs" />
+    <Compile Include="CompilerServices/ScriptReferenceRuntime.ForeignReferences.cs" />
+    <Compile Include="CompilerServices/ScriptReferenceRuntime.ReferenceAggregates.cs" />
+    <Compile Include="CompilerServices/ScriptReferenceRuntime.Storage.cs" />
     <Compile Include="ReferenceFactoryResult.cs" />
     <Compile Include="ReferenceFactoryStatus.cs" />
     <Compile Include="ReferenceFieldRole.cs" />
-    <Compile Include="ScriptReferenceRuntime.cs" />
+    <Compile Include="CompilerServices/ScriptReferenceRuntime.cs" />
     <Compile Include="ScriptDigest128.cs" />
     <Compile Include="ScriptReferenceTransaction.cs" />
     <Compile Include="ScriptTransactionDigests.cs" />
@@ -372,7 +371,7 @@
     <Compile Include="ScriptMethodTable.cs" />
     <Compile Include="ScriptLifecycleAccessMode.cs" />
     <Compile Include="RuntimeBootstrap.cs" />
-    <Compile Include="ScriptRuntime.cs" />
+    <Compile Include="CompilerServices/ScriptRuntime.cs" />
     <Compile Include="ScriptThread.cs" />
     <Compile Include="ScriptContinuationScope.cs" />
     <Compile Include="SelectionBaseAttribute.cs" />
@@ -1615,7 +1614,7 @@
     <Compile Include="Networking/ServerAttribute.cs" />
     <Compile Include="Networking/ServerOnlyAttribute.cs" />
     <Compile Include="Networking/ServerRpcAttribute.cs" />
-    <Compile Include="ScriptRuntime.Rpc.cs" />
+    <Compile Include="CompilerServices/ScriptRuntime.Rpc.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;'))))">
     <Compile Include="Particles2D/CpuParticleSystem2D.cs" />

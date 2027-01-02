@@ -1,8 +1,7 @@
 using System.ComponentModel;
 using System.Text;
-using Acacia.Engine.CompilerServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Public API consumed by source-generated registration code in user assemblies.
@@ -17,7 +16,7 @@ public static partial class ScriptRuntime
 
     public static bool IsInEditorPluginContext => EditorPluginContext.Value;
 
-    public static IDisposable EnterEditorPluginContext()
+    internal static IDisposable EnterEditorPluginContext()
     {
         bool previous = EditorPluginContext.Value;
         EditorPluginContext.Value = true;
@@ -137,7 +136,7 @@ public static partial class ScriptRuntime
         _fieldMapLoaded = true;
     }
 
-    public static void TryLoadFieldMap()
+    internal static void TryLoadFieldMap()
     {
         if (_fieldMapLoaded)
             return;
@@ -176,7 +175,7 @@ public static partial class ScriptRuntime
 #endif
     }
 
-    public static bool LoadFieldMap(string path) => LoadFieldMapStatus(path, out _) == StatusCode.Ok;
+    internal static bool LoadFieldMap(string path) => LoadFieldMapStatus(path, out _) == StatusCode.Ok;
 
     private static void LoadFieldMapOrThrow(string path, string operation)
     {
@@ -612,7 +611,7 @@ public static partial class ScriptRuntime
 #endif
     }
 
-    public static void RegisterScriptFactory(
+    internal static void RegisterScriptFactory(
         ulong typeId,
         ulong layoutFingerprint,
         string name,

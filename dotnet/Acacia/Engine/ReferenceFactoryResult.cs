@@ -1,9 +1,9 @@
 using System.ComponentModel;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine;
 
-[EditorBrowsable(EditorBrowsableState.Never)]
-public readonly struct ReferenceFactoryResult
+internal readonly struct ReferenceFactoryResult
 {
     public ReferenceFactoryStatus Status { get; }
     public IAcaciaReferenceObject? Reference { get; }

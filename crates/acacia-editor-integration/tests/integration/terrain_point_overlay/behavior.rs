@@ -12,7 +12,7 @@ impl PointEditor {
             assert!(stream.push_ui_action(
                 canvas,
                 source,
-                0,
+                acacia_core::WindowId::PRIMARY,
                 finish,
                 UIActionModifiers::NONE,
                 UIActionPayload::new(UIActionPayloadData::Focus(0)),

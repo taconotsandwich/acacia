@@ -1,4 +1,5 @@
 using System.Text;
+using Acacia.Engine.CompilerServices;
 using Xunit;
 using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 

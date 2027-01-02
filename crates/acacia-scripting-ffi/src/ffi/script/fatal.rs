@@ -1,6 +1,6 @@
 //! FFI entry point for the managed engine-access fatal channel.
 //!
-//! `Acacia.Engine.ScriptBridge.Guard` calls this when a script callback throws
+//! `Acacia.Engine.CompilerServices.ScriptBridge.Guard` calls this when a script callback throws
 //! the dedicated `EngineAccessException` instead of an ordinary user exception.
 //! It records the violation in the thread-local
 //! [`acacia_scripting_core::script_fatal`] slot; the native dispatch loops poll

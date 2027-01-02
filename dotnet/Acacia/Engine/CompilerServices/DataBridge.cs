@@ -3,10 +3,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text;
-using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Bridge between Rust asset pipeline and managed AcaciaDataAsset instances.

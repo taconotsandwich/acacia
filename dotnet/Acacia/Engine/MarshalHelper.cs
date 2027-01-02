@@ -1,12 +1,9 @@
-using System.ComponentModel;
-
 namespace Acacia.Engine;
 
 /// <summary>
 /// GCHandle allocation and retrieval for managed script instances.
 /// </summary>
-[EditorBrowsable(EditorBrowsableState.Never)]
-public static class MarshalHelper
+internal static class MarshalHelper
 {
     private static readonly object Gate = new();
     private static readonly HashSet<ulong> Allocated = new();

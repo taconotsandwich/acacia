@@ -1,9 +1,11 @@
 using System.Collections;
+using System.ComponentModel;
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 [NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
+[EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollection, IScriptCollectionView
 {
     private readonly IScriptCollectionStorageBackend _storage;

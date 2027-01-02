@@ -106,7 +106,9 @@ namespace Acacia.SourceGenerator
             builder.AppendLine("        [global::System.Runtime.CompilerServices.ModuleInitializer]");
             builder.AppendLine("        internal static void Initialize()");
             builder.AppendLine("        {");
-            builder.AppendLine("            if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)");
+            builder.AppendLine(
+                "            if (!global::Acacia.Engine.CompilerServices.ScriptRuntime.IsInEditorPluginContext)"
+            );
             builder.AppendLine("                Register();");
             builder.AppendLine("        }");
             builder.AppendLine();

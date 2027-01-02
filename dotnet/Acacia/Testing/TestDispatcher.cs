@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text.Json;
 using Acacia.Engine;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Testing;
 

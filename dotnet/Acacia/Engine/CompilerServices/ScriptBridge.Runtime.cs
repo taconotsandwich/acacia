@@ -1,14 +1,13 @@
 using System.Runtime.InteropServices;
-using Acacia.Engine.CompilerServices;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
 using Acacia.Engine.Networking;
 #endif
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 public static partial class ScriptBridge
 {
-    public static void InvokeSwapEvents()
+    internal static void InvokeSwapEvents()
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
         InputProviderRuntime.DispatchMaps();
@@ -39,9 +38,9 @@ public static partial class ScriptBridge
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
     /// <summary>Runs the input <c>FixedStep</c> handlers for one fixed step, before its <c>IFixedUpdate</c>.</summary>
-    public static void InvokeInputFixedStep() => InputFixedStep.Dispatch();
+    internal static void InvokeInputFixedStep() => InputFixedStep.Dispatch();
 
-    public static void InvokeInputProviders() => InputProviderRuntime.Poll();
+    internal static void InvokeInputProviders() => InputProviderRuntime.Poll();
 #endif
 
     /// <summary>
@@ -49,7 +48,7 @@ public static partial class ScriptBridge
     /// Called from Rust after a plugin dylib is loaded.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_register_plugin_library")]
-    public static void RegisterPluginLibrary(nint namePtr, int nameLen, nint pathPtr, int pathLen)
+    internal static void RegisterPluginLibrary(nint namePtr, int nameLen, nint pathPtr, int pathLen)
     {
         InvokeRegisterPluginLibrary(namePtr, nameLen, pathPtr, pathLen);
     }
@@ -73,7 +72,7 @@ public static partial class ScriptBridge
     /// Called from Rust when a plugin is unloaded.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_unregister_plugin_library")]
-    public static void UnregisterPluginLibrary(nint namePtr, int nameLen)
+    internal static void UnregisterPluginLibrary(nint namePtr, int nameLen)
     {
         InvokeUnregisterPluginLibrary(namePtr, nameLen);
     }

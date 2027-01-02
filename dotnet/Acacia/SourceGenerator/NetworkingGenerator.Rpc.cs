@@ -76,13 +76,14 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (NetworkScriptInfo script in scripts.Where(s => s.NetworkTypeId.HasValue && s.InheritsAcaciaScript))
                 sb.AppendLine(
-                    "            global::Acacia.Engine.ScriptRuntime."
+                    "            global::Acacia.Engine.CompilerServices.ScriptRuntime."
                         + $"RegisterNetworkContract<{script.CodeQualifiedName}>(0x{script.NetworkTypeId!.Value:X16}UL);"
                 );
             foreach (NetworkScriptInfo script in scripts.Where(s => s.RpcMethods.Count != 0))
             {
                 sb.AppendLine(
-                    $"            global::Acacia.Engine.ScriptRuntime.RegisterRpcMethods<{script.CodeQualifiedName}>("
+                    "            global::Acacia.Engine.CompilerServices.ScriptRuntime."
+                        + $"RegisterRpcMethods<{script.CodeQualifiedName}>("
                 );
                 sb.AppendLine("                new global::Acacia.Engine.Networking.ScriptRpcMethod[] {");
                 foreach (RpcMethodInfo method in script.RpcMethods)
