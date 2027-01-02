@@ -1,6 +1,7 @@
 //! What a game does not load because of its role: what the editor tells it as
 //! it starts, and the edits that stay in the document.
 
+use acacia_api_desc::RoleScope;
 use acacia_binary::Value;
 use acacia_node::{NodeComponentDescriptor, UnloadedComponent};
 use uuid::Uuid;
@@ -91,9 +92,18 @@ fn a_component_whose_package_is_not_enabled_is_refused_by_every_game() {
 #[test]
 fn a_project_without_a_manifest_counts_every_package_as_enabled() {
     let play = Play::running([Game::default(), server()]);
-    for game in [0, 1] {
-        assert_eq!(play.read(game, |game| game.unloaded_components.clone()), []);
-    }
+    let unloaded = |game| play.read(game, |game| game.unloaded_components.clone());
+    // A component made for the other role stays out whatever the packages are.
+    let made_for_the_other_role = |role: RoleScope| {
+        AUTHORING
+            .registry()
+            .descriptors()
+            .filter(|component| !component.component_descriptor.role.includes(role))
+            .map(UnloadedComponent::left_out)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(unloaded(0), made_for_the_other_role(RoleScope::Client));
+    assert_eq!(unloaded(1), made_for_the_other_role(RoleScope::Server));
 }
 
 #[test]
