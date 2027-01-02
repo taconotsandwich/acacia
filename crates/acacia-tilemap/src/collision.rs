@@ -50,9 +50,10 @@
 //!
 //! The system records the tilemap revision and cheap non-tile dependency
 //! signature on the tilemap entity as [`TilemapColliderState`]. On subsequent
-//! ticks it skips entities whose revision and dependencies still match. Tile
-//! edits replace only children owned by dirty chunks; projection, size,
-//! tileset, bulk data, and pixels-per-unit changes replace every child.
+//! ticks it skips entities whose revision and dependencies still match. A tile
+//! edit compares what the dirty chunks' children are built from and replaces
+//! only the children it changes; projection, size, tileset, bulk data, and
+//! pixels-per-unit changes replace every child.
 
 mod dependencies;
 mod generation;
@@ -80,8 +81,8 @@ use crate::tilemap::{Tilemap2D, TilemapProjection};
 mod test_support;
 
 /// Marker attached to every child entity spawned by
-/// [`generate_tilemap_2d_colliders_system`]. Identifies who to despawn when the
-/// owning chunk regenerates. A clone of the tilemap leaves these children
+/// [`generate_tilemap_2d_colliders_system`]. Identifies who to despawn when
+/// every chunk regenerates. A clone of the tilemap leaves these children
 /// out; the copy generates its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 #[component(clone = skip_entity)]

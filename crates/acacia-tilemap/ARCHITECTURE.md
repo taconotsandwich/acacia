@@ -83,12 +83,12 @@ Package: `acacia-tilemap`. Zone: runtime.
 4. 2D collision and shadow occluders dirty per 64x64 chunk
    (`TILEMAP_COLLISION_CHUNK_SIZE`) and greedy-merge inside a chunk;
    staggered and hexagonal runs are not convex, so their colliders,
-   occluders and navigation outlines stay one per tile. An occluder chunk
-   exceeding a quarter of `MAX_SHADOW_EDGES_2D` warns once per rebuild.
+   occluders and navigation outlines stay one per tile. A tile edit replaces
+   only colliders whose tiles changed (`TilemapColliderState`). An occluder
+   chunk over a quarter of `MAX_SHADOW_EDGES_2D` warns once per rebuild.
 5. Colliders are opt-in (require `Rigidbody2D`), while occluders emit for
    every active tilemap with tile occluders and despawn on removal or
-   disable; cloning skips generated children and state so the clone builds
-   its own.
+   disable; a clone skips generated children and state and builds its own.
 6. Tile animation rewrites only UV and geometry lookup tables, keyed by
    `animation_step` on `Time::elapsed_time`; cell grids and colliders skip it.
 7. Resident grids write in full on first upload, changed bounds (all rows

@@ -16,7 +16,7 @@ use crate::transform_propagation::changed_since_propagation;
 use crate::transform2d::{Space2D, blend_2d};
 #[cfg(feature = "dimension-3d")]
 use crate::transform3d::Space3D;
-use crate::{ActivityPolicy, CollisionFilter, Component, PhysicsLayerMask, Resource, Tags, World};
+use crate::{ActivityPolicy, Bundle, CollisionFilter, Component, PhysicsLayerMask, Resource, Tags, World};
 #[cfg(feature = "dimension-2d")]
 use crate::{Transform2D, WorldTransform2D};
 #[cfg(feature = "dimension-3d")]
@@ -42,6 +42,24 @@ pub const fn collision_filter_matches_query(filter: CollisionFilter, mask: Physi
 /// Register the [`Tags`] component on `world`.
 pub fn register_tags(world: &mut World) -> acacia_core::ComponentTypeId {
     Tags::register_in(world)
+}
+
+/// Spawn `bundle` as the last child of `parent`, for a system that gives one
+/// parent thousands of children: [`World::set_parent`] searches the parent's
+/// list for the child, which a child that was just spawned is never on.
+///
+/// # Panics
+///
+/// Panics if `parent` is not alive.
+pub fn spawn_child<B: Bundle>(world: &mut World, parent: Entity, bundle: B) -> Entity {
+    world.spawn_child(parent, bundle)
+}
+
+/// [`World::despawn_recursive`] each of `doomed`, for a system that takes
+/// thousands of children from `parent` at once: its list is rewritten once
+/// for all of them, not once for each.
+pub fn despawn_children(world: &mut World, parent: Entity, doomed: &[Entity]) {
+    world.despawn_children(parent, doomed);
 }
 
 /// Construct a [`WorldTransform2D`] from world-space components.

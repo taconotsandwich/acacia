@@ -2,6 +2,7 @@ use acacia_core::engine::{ToGlam, ToScript};
 use acacia_physics2d::ColliderShape2D;
 use glam::{IVec2, UVec2, Vec2};
 
+use crate::tile_data::TileCell2D;
 use crate::tilemap::{Tilemap2D, TilemapCollisionChunk};
 use crate::tileset::{TileCollision2D, Tileset2D};
 use acacia_tilemap_core::engine::{GridKind, GridLayout};
@@ -9,93 +10,127 @@ use acacia_tilemap_core::engine::{GridKind, GridLayout};
 use crate::tile_geometry::{merges_runs, run_points, shape_points};
 use crate::tile_merge::{build_solid_mask, greedy_merge_solids};
 
-pub(super) struct GeneratedCollider {
-    pub chunk: TilemapCollisionChunk,
-    pub position: Vec2,
-    pub shape: ColliderShape2D,
+/// The tiles one collider is built from. With the same collider
+/// dependencies, equal sources give equal colliders.
+///
+/// Cells are counted from the bounds' min cell, as chunks are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ColliderSource {
+    /// A run of `TileCollision2D::Full` cells, a single one on a layout that
+    /// does not merge runs.
+    Solid { min: UVec2, size: UVec2 },
+    /// One cell with a shape of its own, and its flips.
+    Shape { cell: UVec2, tile: TileCell2D },
+}
+
+impl ColliderSource {
+    /// Where the source stands in [`chunk_sources`], which lists at most one
+    /// source per place.
+    pub(super) fn order(&self) -> (bool, u32, u32) {
+        match self {
+            Self::Solid { min, .. } => (false, min.y, min.x),
+            Self::Shape { cell, .. } => (true, cell.y, cell.x),
+        }
+    }
 }
 
 pub(super) fn chunks_for_size(size: UVec2) -> Vec<TilemapCollisionChunk> {
     TilemapCollisionChunk::chunks_for_size(size)
 }
 
-pub(super) fn generate_colliders(
+/// What the colliders of `chunk` are built from, in [`ColliderSource::order`].
+pub(super) fn chunk_sources(
     tilemap: &Tilemap2D,
     tileset: &Tileset2D,
-    ppu: f32,
-    chunks: &[TilemapCollisionChunk],
-) -> Vec<GeneratedCollider> {
-    // Chunks and cells are indexed from the bounds' min cell. Merged runs
-    // are placed from it and shift by that cell's offset from cell `(0, 0)`;
-    // every other shape sits at its own cell.
+    layout: &GridLayout,
+    chunk: TilemapCollisionChunk,
+) -> Vec<ColliderSource> {
     let map_size = tilemap.cell_bounds().size().to_glam().as_uvec2();
-    let min = tilemap.cell_bounds().min();
-    let layout = tilemap.grid(tileset.tile_size, ppu);
-    let bounds_offset = layout.offset(min.to_glam());
-    let mut generated = Vec::new();
+    let Some((origin, chunk_size)) = chunk.region(map_size) else {
+        return Vec::new();
+    };
+    let solid_mask = build_solid_mask(tilemap.tiles(), tileset, map_size, origin, chunk_size);
+    let mut sources: Vec<ColliderSource> = if merges_runs(layout) {
+        greedy_merge_solids(&solid_mask, chunk_size)
+            .into_iter()
+            .map(|rect| ColliderSource::Solid {
+                min: origin + UVec2::new(rect.x, rect.y),
+                size: UVec2::new(rect.w, rect.h),
+            })
+            .collect()
+    } else {
+        let solid = solid_mask.iter().enumerate().filter(|&(_, &solid)| solid);
+        solid
+            .map(|(index, _)| ColliderSource::Solid {
+                min: origin + UVec2::new(index as u32 % chunk_size.x, index as u32 / chunk_size.x),
+                size: UVec2::ONE,
+            })
+            .collect()
+    };
 
-    for &chunk in chunks {
-        let Some((origin, chunk_size)) = chunk.region(map_size) else {
-            continue;
-        };
-        let solid_mask = build_solid_mask(tilemap.tiles(), tileset, map_size, origin, chunk_size);
-        if merges_runs(&layout) {
-            for rect in greedy_merge_solids(&solid_mask, chunk_size) {
-                let x = origin.x + rect.x;
-                let y = origin.y + rect.y;
-                let (position, shape) = full_shape(&layout, x, y, rect.w, rect.h);
-                generated.push(GeneratedCollider {
-                    chunk,
-                    position: position + bounds_offset,
-                    shape,
-                });
-            }
-        } else {
-            for (index, _) in solid_mask.iter().enumerate().filter(|&(_, &solid)| solid) {
-                let local = origin + UVec2::new(index as u32 % chunk_size.x, index as u32 / chunk_size.x);
-                let cell = min.to_glam() + local.as_ivec2();
-                let position = layout.center(cell);
-                let vertices = layout
-                    .outline(cell)
-                    .into_iter()
-                    .map(|point| (point - position).to_script())
-                    .collect();
-                generated.push(GeneratedCollider {
-                    chunk,
-                    position,
-                    shape: ColliderShape2D::polygon(vertices),
-                });
-            }
-        }
-
-        for y in origin.y..origin.y + chunk_size.y {
-            for x in origin.x..origin.x + chunk_size.x {
-                let index = (y as usize) * map_size.x as usize + x as usize;
-                let Some(cell) = tilemap.tiles().get(index).copied() else {
-                    continue;
-                };
-                let Some(tile_id) = cell.tile_id() else {
-                    continue;
-                };
-                let Some(def) = tileset.tiles.get(tile_id as usize) else {
-                    continue;
-                };
-                let Some(TileCollision2D::Shape(points)) = def.collision.as_ref() else {
-                    continue;
-                };
-                let tile_size = tileset.tile_size().to_glam().as_vec2();
-                let vertices = shape_points(cell, points, tile_size, ppu);
-                let position = layout.corner(min.to_glam() + IVec2::new(x as i32, y as i32));
-                generated.push(GeneratedCollider {
-                    chunk,
-                    position,
-                    shape: ColliderShape2D::polygon(vertices.to_script()),
+    for y in origin.y..origin.y + chunk_size.y {
+        for x in origin.x..origin.x + chunk_size.x {
+            let index = (y as usize) * map_size.x as usize + x as usize;
+            let Some(tile) = tilemap.tiles().get(index).copied() else {
+                continue;
+            };
+            if custom_shape(tileset, tile).is_some() {
+                sources.push(ColliderSource::Shape {
+                    cell: UVec2::new(x, y),
+                    tile,
                 });
             }
         }
     }
+    sources
+}
 
-    generated
+/// The points of a tile with a collision shape of its own.
+fn custom_shape(tileset: &Tileset2D, tile: TileCell2D) -> Option<&[Vec2]> {
+    let def = tileset.tiles.get(tile.tile_id()? as usize)?;
+    match def.collision.as_ref()? {
+        TileCollision2D::Shape(points) => Some(points),
+        _ => None,
+    }
+}
+
+/// The position and shape of the collider `source` stands for on a tilemap
+/// whose bounds start at cell `min`.
+pub(super) fn build_collider(
+    source: &ColliderSource,
+    tileset: &Tileset2D,
+    layout: &GridLayout,
+    min: IVec2,
+    ppu: f32,
+) -> (Vec2, ColliderShape2D) {
+    match *source {
+        // Merged runs are placed from the bounds' min cell and shift by that
+        // cell's offset from cell `(0, 0)`; every other shape sits at its
+        // own cell.
+        ColliderSource::Solid { min: run, size } if merges_runs(layout) => {
+            let (position, shape) = full_shape(layout, run.x, run.y, size.x, size.y);
+            (position + layout.offset(min), shape)
+        }
+        ColliderSource::Solid { min: cell, .. } => {
+            let cell = min + cell.as_ivec2();
+            let position = layout.center(cell);
+            let vertices = layout
+                .outline(cell)
+                .into_iter()
+                .map(|point| (point - position).to_script())
+                .collect();
+            (position, ColliderShape2D::polygon(vertices))
+        }
+        ColliderSource::Shape { cell, tile } => {
+            let points = custom_shape(tileset, tile).unwrap_or_default();
+            let tile_size = tileset.tile_size().to_glam().as_vec2();
+            let vertices = shape_points(tile, points, tile_size, ppu);
+            (
+                layout.corner(min + cell.as_ivec2()),
+                ColliderShape2D::polygon(vertices.to_script()),
+            )
+        }
+    }
 }
 
 /// The merged shape of the run of `width` by `height` cells from local cell
