@@ -311,7 +311,7 @@ impl VideoState {
 
     /// What this surface asks of the mixer, or the defaults for one the
     /// document does not hold.
-    #[cfg(any(feature = "audio", test))]
+    #[cfg(any(all(feature = "audio", feature = "ui"), test))]
     pub(crate) fn audio_settings(&self, id: &VideoSurfaceId) -> VideoAudioSettings {
         self.surfaces
             .get(id)
