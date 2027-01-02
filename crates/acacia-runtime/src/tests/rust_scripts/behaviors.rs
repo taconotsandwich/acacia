@@ -4,7 +4,7 @@ use acacia_app::{AppExit, MinimalPlugins, Time};
 use acacia_ecs::{Component, WorldAccess};
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_host::{behavior::BehaviorHandle, behavior::BehaviorStatus, ctx::ScriptSeams};
-use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Start, script};
+use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Start, Wait, script};
 
 use super::{author, fixture_app, run_native_boot_attach, wire_native_rust_scripts};
 
@@ -26,14 +26,14 @@ impl Behavior for BehaviorActor {
         let step = self.step;
         self.step += 1;
         match step {
-            0 => BehaviorStep::next_frame(),
+            0 => Wait::next_frame(),
             1 => {
                 self.stage = 1;
-                BehaviorStep::seconds(0.25)
+                Wait::seconds(0.25)
             }
             2 => {
                 self.stage = 2;
-                BehaviorStep::end_of_frame()
+                Wait::end_of_frame()
             }
             _ => {
                 self.stage = 3;

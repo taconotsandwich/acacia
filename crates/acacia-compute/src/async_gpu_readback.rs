@@ -17,7 +17,7 @@ use crate::ComputeBuffer;
 /// after this frame's compute dispatches and rendering, then maps the staging
 /// copy on a worker thread so no script call waits for the GPU. A script keeps
 /// the [`GpuReadbackRequest`] and polls [`GpuReadbackRequest::done`] on later
-/// frames, or waits for it with a `BehaviorStep::until`, then reads the bytes.
+/// frames, or waits for it with a `Wait::until`, then reads the bytes.
 ///
 /// A declared-access script declares `call_write(AsyncGpuReadback)` to
 /// request a buffer or render texture readback: [`CallAccess`] says what it

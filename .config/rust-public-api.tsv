@@ -9098,13 +9098,7 @@ acacia-script-rs	Acacia.Engine	method	Assets	unload_label	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Awake	awake	trait	script
 acacia-script-rs	Acacia.Engine	method	Behavior	resume	trait	script
 acacia-script-rs	Acacia.Engine	method	BehaviorInput	instantiated	self|fallible	script
-acacia-script-rs	Acacia.Engine	method	BehaviorStep	during	assoc	script
-acacia-script-rs	Acacia.Engine	method	BehaviorStep	end_of_frame	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	instantiate	assoc	script
-acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_fixed_update	assoc	script
-acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_frame	assoc	script
-acacia-script-rs	Acacia.Engine	method	BehaviorStep	seconds	assoc	script
-acacia-script-rs	Acacia.Engine	method	BehaviorStep	until	assoc	script
 acacia-script-rs	Acacia.Engine	method	Debug	assert	ctx	script
 acacia-script-rs	Acacia.Engine	method	Debug	log	ctx	script
 acacia-script-rs	Acacia.Engine	method	Debug	log_error	ctx	script
@@ -9219,6 +9213,12 @@ acacia-script-rs	Acacia.Engine	method	Time	unscaled_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	Time	unscaled_elapsed_time	self	script
 acacia-script-rs	Acacia.Engine	method	Update	update	trait	script
 acacia-script-rs	Acacia.Engine	method	World	create_node	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Wait	during	assoc	script
+acacia-script-rs	Acacia.Engine	method	Wait	end_of_frame	assoc	script
+acacia-script-rs	Acacia.Engine	method	Wait	next_fixed_update	assoc	script
+acacia-script-rs	Acacia.Engine	method	Wait	next_frame	assoc	script
+acacia-script-rs	Acacia.Engine	method	Wait	seconds	assoc	script
+acacia-script-rs	Acacia.Engine	method	Wait	until	assoc	script
 acacia-script-rs	Acacia.Engine	method	World	create_node_named	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	find_by_name	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	find_tags	ctx	script
@@ -9245,6 +9245,7 @@ acacia-script-rs	Acacia.Engine	struct	SaveSystem			script
 acacia-script-rs	Acacia.Engine	struct	ScriptCtx			script
 acacia-script-rs	Acacia.Engine	struct	Time			script
 acacia-script-rs	Acacia.Engine	struct	World			script
+acacia-script-rs	Acacia.Engine	struct	Wait			script
 acacia-script-rs	Acacia.Engine	trait	Awake			script
 acacia-script-rs	Acacia.Engine	trait	Behavior			script
 acacia-script-rs	Acacia.Engine	trait	FixedUpdate			script

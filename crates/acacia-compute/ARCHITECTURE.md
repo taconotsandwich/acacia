@@ -70,7 +70,7 @@ Package: `acacia-compute`. Zone: runtime.
    rendering (allocating pending GPU buffers or targets when needed), so
    both read the current frame's output. The script polls
    `GpuReadbackRequest::done` on later frames, or waits in a
-   `BehaviorStep::until`, then reads the bytes.
+   `Wait::until`, then reads the bytes.
 4. Dropping a value pushes its handle onto the registry's dropped list.
    `GpuComputePlugin` destroys those entries and their GPU objects in
    `ComputeRelease` (frame end, after `BufferReadback`), so a dispatch or

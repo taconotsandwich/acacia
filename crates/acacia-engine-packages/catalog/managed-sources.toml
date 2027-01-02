@@ -455,6 +455,7 @@ files = [
   "VersionAttribute.cs",
   "Transform2D.cs",
   "Transform3D.cs",
+  "Wait.cs",
   "ClockError.cs",
   "ClockException.cs",
   "TransformFrameCache.cs",

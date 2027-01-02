@@ -1,3 +1,5 @@
+using Acacia.Engine;
+
 namespace Acacia.Testing;
 
 public sealed class TestWait
@@ -19,7 +21,7 @@ public sealed class TestWait
         cancellationToken.ThrowIfCancellationRequested();
         for (int index = 0; index < count; index++)
         {
-            await Engine.Acacia.NextFrame(cancellationToken);
+            await Wait.NextFrame(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
         }
     }
@@ -32,7 +34,7 @@ public sealed class TestWait
         cancellationToken.ThrowIfCancellationRequested();
         for (int index = 0; index < count; index++)
         {
-            await Engine.Acacia.NextFixedUpdate(cancellationToken);
+            await Wait.NextFixedUpdate(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
         }
     }

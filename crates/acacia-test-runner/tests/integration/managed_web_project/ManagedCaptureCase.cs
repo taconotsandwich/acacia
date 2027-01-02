@@ -19,8 +19,8 @@ public sealed class ManagedCaptureCase
         camera = test.Fixture.Node("Camera").Require<Camera3D>();
         Expect.Equal(CameraClearMode.SolidColor, camera.ClearMode);
         Expect.Equal(new Vector4(0, 0, 1, 1), camera.ClearColor);
-        await EngineClock.NextFrame();
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
+        await Wait.NextFrame();
         Expect.IsTrue(GameplayCounter.Updates > 0, "Packed gameplay must run beside the camera test.");
     }
 
@@ -32,23 +32,23 @@ public sealed class ManagedCaptureCase
     public async Task CapturesLiveCameraChanges(TestContext test)
     {
         camera.ClearColor = new Vector4(1, 0, 0, 1);
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
         test.Snapshots.CaptureFrame("red");
         test.Observe("red_frame", test.Frame);
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
 
         camera.ClearColor = new Vector4(0, 1, 0, 1);
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
         test.Snapshots.CaptureFrame("green");
         test.Observe("green_frame", test.Frame);
         test.Observe("gameplay_updates", GameplayCounter.Updates);
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
     }
 
     [AfterEach]
     public async Task Teardown(TestContext test)
     {
-        await EngineClock.NextFrame();
+        await Wait.NextFrame();
         test.Observe("capture_teardown_completed", true);
     }
 }

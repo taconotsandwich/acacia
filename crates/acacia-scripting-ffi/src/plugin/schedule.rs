@@ -79,7 +79,7 @@ fn install_application_signals(app: &mut App) {
         .add_frame_end_system_to_set(APPLICATION_SIGNALS, dispatch_managed_application_signals);
 }
 
-/// Install the end of `await Acacia.EndOfFrame()` as a frame-end system, so it
+/// Install the end of `await Wait.EndOfFrame()` as a frame-end system, so it
 /// comes in a frame that is not drawn as well. It runs before the native
 /// scripts' frame-end sets, the `EndOfFrame` behaviors among them, as managed
 /// scripts do in every phase.

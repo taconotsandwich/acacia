@@ -12,7 +12,7 @@ mod system;
 mod world;
 
 pub use api::{
-    Behavior, BehaviorInput, BehaviorPredicate, BehaviorStep, BehaviorThunk, InstantiateError, WaitCondition,
+    Behavior, BehaviorInput, BehaviorPredicate, BehaviorStep, BehaviorThunk, InstantiateError, Wait, WaitCondition,
 };
 pub use install::install_behavior_systems;
 pub use pump::{BehaviorFailure, BehaviorPhase, BehaviorReport, MAX_STEPS_PER_TASK, pump_behaviors};

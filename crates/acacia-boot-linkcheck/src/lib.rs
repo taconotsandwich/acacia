@@ -1,7 +1,8 @@
 #![no_std]
 use acacia_boot::AppExit;
 use acacia_script_rs::script::{
-    Behavior, BehaviorInput, BehaviorStep, ProjectSettings, ScriptCtx, Start, Update, data, project_settings, script,
+    Behavior, BehaviorInput, BehaviorStep, ProjectSettings, ScriptCtx, Start, Update, Wait, data, project_settings,
+    script,
 };
 use core::sync::atomic::{AtomicU32, Ordering};
 static UPDATE_COUNT: AtomicU32 = AtomicU32::new(0);
@@ -39,16 +40,16 @@ impl Behavior for Ticker {
         match self.behavior_stage {
             0 if self.waited_frames < self.limit => {
                 self.waited_frames += 1;
-                BehaviorStep::next_frame()
+                Wait::next_frame()
             }
             0 => {
                 assert!(self.ticks >= self.limit);
                 self.behavior_stage = 1;
-                BehaviorStep::seconds(0.032)
+                Wait::seconds(0.032)
             }
             1 => {
                 self.behavior_stage = 2;
-                BehaviorStep::end_of_frame()
+                Wait::end_of_frame()
             }
             2 => {
                 let code = ProjectSettings::get::<LinkcheckSettings>(ctx)

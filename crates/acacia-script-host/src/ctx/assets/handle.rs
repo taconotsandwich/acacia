@@ -8,7 +8,7 @@ use core::marker::PhantomData;
 use acacia_core::{Asset, AssetId, AssetRef, AssetState};
 
 use super::{AssetError, AssetSeam};
-use crate::behavior::BehaviorStep;
+use crate::behavior::{BehaviorStep, Wait};
 
 /// One live reference to a loaded - or loading, or failed - asset, typed by the
 /// asset `T` the script expects it to be.
@@ -149,7 +149,7 @@ impl<T: Asset> AssetHandle<T> {
     /// and otherwise polls once per `Update` frame until done.
     pub fn ready(&self) -> BehaviorStep {
         let handle = self.clone();
-        BehaviorStep::until_condition(move || handle.is_done())
+        Wait::until_condition(move || handle.is_done())
     }
 
     /// The fraction of this asset that has arrived, from 0.0 to 1.0.

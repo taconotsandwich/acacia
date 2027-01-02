@@ -1,3 +1,4 @@
+using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Testing.Tests;
@@ -199,8 +200,8 @@ public sealed class TestExecutionTests
                     new TestInvocation(
                         async _ =>
                         {
-                            await Engine.Acacia.NextFrame();
-                            await Engine.Acacia.NextFrame();
+                            await Wait.NextFrame();
+                            await Wait.NextFrame();
                             bodyMutations++;
                         },
                         [],

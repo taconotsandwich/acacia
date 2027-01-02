@@ -438,6 +438,7 @@
     <Compile Include="VersionAttribute.cs" />
     <Compile Include="Transform2D.cs" />
     <Compile Include="Transform3D.cs" />
+    <Compile Include="Wait.cs" />
     <Compile Include="ClockError.cs" />
     <Compile Include="ClockException.cs" />
     <Compile Include="TransformFrameCache.cs" />
