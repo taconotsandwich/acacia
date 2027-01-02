@@ -124,18 +124,18 @@ pub(crate) fn decode_options(bytes: &[u8]) -> Result<FileDialogOptions, &'static
         for _ in 0..ext_count {
             extensions.push(cursor.read_utf8()?);
         }
-        filters.push(FileDialogFilter { name, extensions });
+        filters.push(FileDialogFilter::new(name, extensions));
     }
     if !cursor.is_empty() {
         return Err("file dialog options contain unexpected trailing bytes");
     }
-    Ok(FileDialogOptions {
-        title,
-        directory,
-        default_name,
-        filters,
-        allow_multiple,
-    })
+    let mut options = FileDialogOptions::default()
+        .with_filters(filters)
+        .with_allow_multiple(allow_multiple);
+    options.title = title;
+    options.directory = directory;
+    options.default_name = default_name;
+    Ok(options)
 }
 
 /// Encode selected paths as `[u32 count][u32 len, utf8 bytes]...` (little-endian,

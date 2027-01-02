@@ -32,6 +32,14 @@ pub fn set_last_error(msg: &str) {
     });
 }
 
+/// Record `message` as the last error, and that it is the typed error `code` of
+/// the error type numbered `kind`, which C# throws the exception of. Both are
+/// `RefusalKind` and the error's enum value in C#.
+#[cfg(feature = "std")]
+pub fn set_refusal(kind: u8, code: u8, message: &str) {
+    acacia_ffi_abi::last_error::set_refusal(u32::from(kind) << 8 | u32::from(code), message);
+}
+
 /// Record a rejected FFI argument as the last error, `"<arg>: <reason>"`, and
 /// return its status, [`StatusCode::InvalidArgument`].
 pub fn report(arg: &'static str, err: ArgError) -> StatusCode {
@@ -85,6 +93,19 @@ pub unsafe extern "C" fn acacia_error_get_last(buf: *mut u8, buf_len: i32) -> i3
             required as i32
         })
     })
+}
+
+/// Take the typed refusal the last error was recorded with by [`set_refusal`]:
+/// the error type's number times 256, plus the error's value. The largest `u32`
+/// when the last error is no typed refusal. The message stays.
+#[cfg(feature = "managed")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_error_take_refusal() -> u32 {
+    acacia_ffi_abi::guard_or(
+        || acacia_ffi_abi::last_error::NO_REFUSAL,
+        acacia_ffi_abi::last_error::take_refusal,
+    )
 }
 
 /// Clear the thread-local error message.

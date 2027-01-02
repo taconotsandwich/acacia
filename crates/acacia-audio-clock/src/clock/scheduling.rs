@@ -5,6 +5,7 @@ pub use tracker::BeatTracker;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "type", content = "multiple", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum Quantization {
     Immediate,
     NextBeat,

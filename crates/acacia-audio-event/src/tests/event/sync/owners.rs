@@ -281,11 +281,11 @@ fn nested_inheritance_leaves_a_child_owner_parameter_alone() {
 fn a_frame_applies_the_owner_value_its_own_sync_tick_advanced() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        sample_rate: 48_000,
-        buffer_size: 256,
-        ..AudioMixerSettings::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_sample_rate(48_000)
+            .with_buffer_size(256),
+    );
     app.add_plugin(AudioPlugin::without_output());
     let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 8, 7).unwrap();
     app.add_resource(events);

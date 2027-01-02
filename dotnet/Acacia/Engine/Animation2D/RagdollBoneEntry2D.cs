@@ -8,20 +8,26 @@ namespace Acacia.Engine.Animation2D;
 /// </summary>
 public struct RagdollBoneEntry2D
 {
+    private string? _boneName;
+    private float? _physicsWeight;
+
     /// <summary>Bone name in the entity's <see cref="Skeleton2DAsset"/>.</summary>
-    public string BoneName { get; set; }
+    public string BoneName
+    {
+        readonly get => _boneName ?? string.Empty;
+        set => _boneName = value;
+    }
 
     /// <summary>Linked 2D rigid body entity, if assigned.</summary>
     public Entity? BodyEntity { get; set; }
 
-    /// <summary>Physics blend weight in [0, 1] (`0` animated, `1` simulated).</summary>
-    public float PhysicsWeight { get; set; }
-
-    public RagdollBoneEntry2D()
+    /// <summary>
+    /// Physics blend weight in [0, 1] (`0` animated, `1` simulated); an unset entry has `1`.
+    /// </summary>
+    public float PhysicsWeight
     {
-        BoneName = string.Empty;
-        BodyEntity = null;
-        PhysicsWeight = 1f;
+        readonly get => _physicsWeight ?? 1f;
+        set => _physicsWeight = Unset.Store(value, 1f);
     }
 
     public RagdollBoneEntry2D(string boneName, Entity? bodyEntity, float physicsWeight = 1f)

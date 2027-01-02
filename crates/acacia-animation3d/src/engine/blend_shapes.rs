@@ -39,9 +39,9 @@ pub fn unready_error(assigned: bool, state: AssetState) -> BlendShapeError {
     }
     match state {
         AssetState::NotLoaded | AssetState::Loading => BlendShapeError::TargetsLoading,
-        AssetState::Failed => BlendShapeError::TargetsUnreadable,
         AssetState::Missing => BlendShapeError::UncatalogedTargets,
         AssetState::Loaded => BlendShapeError::TargetsWithoutData,
+        _ => BlendShapeError::TargetsUnreadable,
     }
 }
 

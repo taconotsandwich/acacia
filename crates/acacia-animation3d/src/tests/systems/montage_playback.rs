@@ -120,16 +120,9 @@ impl MontageScene {
         )
     }
 
-    fn evaluate(
-        &self,
-        animator: &mut Animator3D,
-        scratch: &mut AnimationEntityEvaluationScratch,
-        dt: f32,
-    ) -> f32 {
+    fn evaluate(&self, animator: &mut Animator3D, scratch: &mut AnimationEntityEvaluationScratch, dt: f32) -> f32 {
         let mut pose_output = PoseOutput::new(1);
-        let mut skinning = SkinningData {
-            matrices: Vec::new(),
-        };
+        let mut skinning = SkinningData { matrices: Vec::new() };
         evaluate_single_entity_with_runtime(
             &self.skeleton,
             &self.graph,
@@ -150,7 +143,7 @@ impl MontageScene {
                 physics_world: None,
                 entity_global: None,
                 tag_events: None,
-            engine_events: None,
+                engine_events: None,
                 motion_match_lod_level: 0,
                 motion_match_lod_config: None,
                 motion_match_async_queries: None,
@@ -204,10 +197,10 @@ fn a_cancelled_montage_keeps_contributing_until_its_fade_ends() {
     assert_eq!(scene.evaluate(&mut animator, &mut scratch, 0.25), 0.0);
     assert_eq!(
         animator.query_playback(handle),
-        acacia_core::playback::PlaybackStatus {
-            result: acacia_core::playback::PlaybackResult::Cancelled,
-            contribution: acacia_core::playback::PlaybackContribution::None,
-        }
+        acacia_core::playback::PlaybackStatus::new(
+            acacia_core::playback::PlaybackResult::Cancelled,
+            acacia_core::playback::PlaybackContribution::None
+        )
     );
 }
 

@@ -14,6 +14,7 @@ pub const MAX_LISTENERS: usize = 8;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioListenerBlend {
     #[default]
     Nearest,
@@ -23,9 +24,24 @@ pub enum AudioListenerBlend {
 /// Bit N selects listener slot N. An empty mask silences spatial playback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioListenerSelection {
     pub mask: u8,
     pub blend: AudioListenerBlend,
+}
+
+impl AudioListenerSelection {
+    /// Replaces [`Self::mask`].
+    pub fn with_mask(mut self, mask: u8) -> Self {
+        self.mask = mask;
+        self
+    }
+
+    /// Replaces [`Self::blend`].
+    pub fn with_blend(mut self, blend: AudioListenerBlend) -> Self {
+        self.blend = blend;
+        self
+    }
 }
 
 impl Default for AudioListenerSelection {
@@ -39,6 +55,7 @@ impl Default for AudioListenerSelection {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioListener {
     pub position: Vector3,
     pub forward: Vector3,
@@ -47,6 +64,50 @@ pub struct AudioListener {
     pub volume: f32,
     pub weight: f32,
     pub enabled: bool,
+}
+
+impl AudioListener {
+    /// Replaces [`Self::position`].
+    pub fn with_position(mut self, position: Vector3) -> Self {
+        self.position = position;
+        self
+    }
+
+    /// Replaces [`Self::forward`].
+    pub fn with_forward(mut self, forward: Vector3) -> Self {
+        self.forward = forward;
+        self
+    }
+
+    /// Replaces [`Self::up`].
+    pub fn with_up(mut self, up: Vector3) -> Self {
+        self.up = up;
+        self
+    }
+
+    /// Replaces [`Self::velocity`].
+    pub fn with_velocity(mut self, velocity: Vector3) -> Self {
+        self.velocity = velocity;
+        self
+    }
+
+    /// Replaces [`Self::volume`].
+    pub fn with_volume(mut self, volume: f32) -> Self {
+        self.volume = volume;
+        self
+    }
+
+    /// Replaces [`Self::weight`].
+    pub fn with_weight(mut self, weight: f32) -> Self {
+        self.weight = weight;
+        self
+    }
+
+    /// Replaces [`Self::enabled`].
+    pub fn with_enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
 }
 
 impl Default for AudioListener {
@@ -89,9 +150,24 @@ impl Validate for AudioListener {
 /// Removing the last listener leaves spatial playback silent.
 /// Per-listener zone evaluation dimension and layer filter stored alongside each listener slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ListenerZoneFilter {
     pub dimension: crate::AudioGeometryDimension,
-    pub layers: u32,
+    pub layers: acacia_zone::ZoneLayerMask,
+}
+
+impl ListenerZoneFilter {
+    /// Replaces [`Self::dimension`].
+    pub fn with_dimension(mut self, dimension: crate::AudioGeometryDimension) -> Self {
+        self.dimension = dimension;
+        self
+    }
+
+    /// Replaces [`Self::layers`].
+    pub fn with_layers(mut self, layers: acacia_zone::ZoneLayerMask) -> Self {
+        self.layers = layers;
+        self
+    }
 }
 
 impl Default for ListenerZoneFilter {
@@ -101,7 +177,7 @@ impl Default for ListenerZoneFilter {
             dimension: crate::AudioGeometryDimension::TwoD,
             #[cfg(not(all(feature = "dimension-2d", not(feature = "dimension-3d"))))]
             dimension: crate::AudioGeometryDimension::ThreeD,
-            layers: acacia_zone::ZoneLayerMask::ALL.value(),
+            layers: acacia_zone::ZoneLayerMask::ALL,
         }
     }
 }

@@ -17,33 +17,27 @@ fn group(name: &str) -> ConcurrencyGroupConfig {
 }
 
 fn mixer(concurrency: Vec<ConcurrencyGroupConfig>) -> AudioMixerSettings {
-    AudioMixerSettings {
-        concurrency,
-        ..Default::default()
-    }
+    AudioMixerSettings::default().with_concurrency(concurrency)
 }
 
 #[test]
 fn settings_round_trip_every_value_of_a_group() {
     let config = mixer(vec![ConcurrencyGroupConfig {
         name: "Steps".to_string(),
-        settings: AudioConcurrencySettings {
-            max_count: 3,
-            rule: AudioConcurrencyRule::StopLowestPriorityThenPreventNew,
-            limit_to_owner: true,
-            retrigger_seconds: 0.25,
-            steal_fade: AudioFade {
-                seconds: 0.5,
-                shape: CurveShape::SCurve,
-            },
-            ducking: AudioConcurrencyDucking {
-                volume_scale: 0.5,
-                mode: AudioDuckingMode::Priority,
-                attack_seconds: 0.125,
-                recovery_seconds: 0.75,
-                can_recover: false,
-            },
-        },
+        settings: AudioConcurrencySettings::default()
+            .with_max_count(3)
+            .with_rule(AudioConcurrencyRule::StopLowestPriorityThenPreventNew)
+            .with_limit_to_owner(true)
+            .with_retrigger_seconds(0.25)
+            .with_steal_fade(AudioFade::new(0.5, CurveShape::SCurve))
+            .with_ducking(
+                AudioConcurrencyDucking::default()
+                    .with_volume_scale(0.5)
+                    .with_mode(AudioDuckingMode::Priority)
+                    .with_attack_seconds(0.125)
+                    .with_recovery_seconds(0.75)
+                    .with_can_recover(false),
+            ),
     }]);
     let table = config.to_value_table().unwrap();
     let back = AudioMixerSettings::from_value_table(&table).unwrap();
@@ -73,17 +67,9 @@ fn a_group_may_leave_out_what_has_a_default() {
 
 #[test]
 fn settings_refuse_what_the_runtime_would_with_the_field_named() {
-    let zero = AudioConcurrencySettings {
-        max_count: 0,
-        ..Default::default()
-    };
-    let loud = AudioConcurrencySettings {
-        ducking: AudioConcurrencyDucking {
-            volume_scale: 2.0,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
+    let zero = AudioConcurrencySettings::default().with_max_count(0);
+    let loud =
+        AudioConcurrencySettings::default().with_ducking(AudioConcurrencyDucking::default().with_volume_scale(2.0));
     let with = |settings| ConcurrencyGroupConfig {
         settings,
         ..group("Steps")

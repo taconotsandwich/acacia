@@ -7,6 +7,7 @@ use acacia_animation_core::engine::{
 };
 use acacia_animation_core::{AnimationFade, AnimationParameterName, FollowOnOptions, StateTarget};
 use acacia_animation_ffi::parameter_access::ParameterValue;
+use acacia_animation_ffi::refusal::refuse;
 use acacia_animation2d::graph::AnimationGraph2D;
 use acacia_animation2d::{Animator2D, engine};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
@@ -465,11 +466,11 @@ pub extern "C" fn acacia_animator2d_play_state(
             return invalid_argument("unknown sync mode");
         };
         let target = StateTarget { channel, state };
-        let fade = AnimationFade { seconds: fade, curve };
+        let fade = AnimationFade::new(fade, curve);
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match check_play_state(fade, restart, sync, owner) {
             Ok(options) => options,
-            Err(error) => return invalid_argument(&error.to_string()),
+            Err(error) => return refuse(&error),
         };
 
         let e = Entity::from(entity);

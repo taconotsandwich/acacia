@@ -32,15 +32,14 @@ pub extern "C" fn acacia_audio_mixer_start_onset(
             mixer::mutate(|mixer| {
                 mixer.start_onset(
                     acacia_audio_core::AudioBusId::from_raw(bus),
-                    &acacia_audio_analysis::AudioOnsetOptions {
-                        window_size: window_size as usize,
-                        hop_size: hop_size as usize,
-                        sensitivity,
-                        history_ms,
-                        min_interval_ms,
-                        silence_db,
-                        event_capacity: event_capacity as usize,
-                    },
+                    &acacia_audio_analysis::AudioOnsetOptions::default()
+                        .with_window_size(window_size as usize)
+                        .with_hop_size(hop_size as usize)
+                        .with_sensitivity(sensitivity)
+                        .with_history_ms(history_ms)
+                        .with_min_interval_ms(min_interval_ms)
+                        .with_silence_db(silence_db)
+                        .with_event_capacity(event_capacity as usize),
                 )
             })
         }

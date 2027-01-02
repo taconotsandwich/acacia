@@ -14,6 +14,12 @@ params = []
 doc = "Clear the thread-local error message."
 
 [[functions]]
+name = "acacia_error_take_refusal"
+returns = "u32"
+params = []
+doc = "Take the typed refusal the last error was recorded with, or the largest u32 when it is none."
+
+[[functions]]
 name = "acacia_managed_report_bootstrap_error"
 returns = "void"
 params = [

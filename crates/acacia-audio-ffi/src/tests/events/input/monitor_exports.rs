@@ -78,13 +78,7 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
             (start.bus, start.volume, start.priority),
             (AudioBusId::MASTER, 0.5, 200)
         );
-        assert_eq!(
-            start.fade_in,
-            AudioFade {
-                seconds: 0.1,
-                shape: CurveShape::EaseOut,
-            }
-        );
+        assert_eq!(start.fade_in, AudioFade::new(0.1, CurveShape::EaseOut));
         assert_eq!(monitor_voice(session), Some(voice));
 
         assert_eq!(acacia_audio_input_stop_monitor(session, 250, 0), StatusCode::Ok);
@@ -92,13 +86,7 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
             panic!("the monitor voice did not stop");
         };
         assert_eq!(voice_id, AudioVoiceId::from_raw(voice));
-        assert_eq!(
-            fade,
-            AudioFade {
-                seconds: 0.25,
-                shape: CurveShape::Linear,
-            }
-        );
+        assert_eq!(fade, AudioFade::new(0.25, CurveShape::Linear));
         assert_eq!(monitor_voice(session), None);
         assert_eq!(acacia_audio_input_is_capturing(session), 1, "the capture keeps running");
         assert_eq!(acacia_audio_input_stop_monitor(session, 0, 0), StatusCode::Ok);
@@ -189,11 +177,9 @@ fn monitor_and_pcm_exports_share_groups_owners_and_protection() {
     AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .configure_concurrency(
             "input",
-            AudioConcurrencySettings {
-                rule: AudioConcurrencyRule::StopOldest,
-                limit_to_owner: true,
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default()
+                .with_rule(AudioConcurrencyRule::StopOldest)
+                .with_limit_to_owner(true),
         )
         .unwrap();
     let group = FfiAudioConcurrencyGroup {

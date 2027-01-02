@@ -31,10 +31,7 @@ fn rotation(entity: Entity) -> TweenTarget<Quaternion> {
 
 #[test]
 fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
-    let eased = TweenSettings {
-        ease: Ease::InOutSine,
-        ..Default::default()
-    };
+    let eased = TweenSettings::default().with_ease(Ease::InOutSine);
     for root in [TweenSettings::default(), eased] {
         let mut world = World::new();
         world.register_component::<Transform3D>("Transform");

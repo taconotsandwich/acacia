@@ -40,14 +40,15 @@ public sealed unsafe class MidiFileTimeline : IDisposable
         return info;
     }
 
-    public MidiFileTimedEvent GetEvent(uint index)
+    public MidiFileTimedEvent GetEvent(int index)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
         lock (_handle.Gate)
         {
-            FfiMidiFileTimedInfo info = Read(index, Span<byte>.Empty);
+            FfiMidiFileTimedInfo info = Read((uint)index, Span<byte>.Empty);
             byte[] bytes = new byte[checked((int)info.Event.ByteCount)];
             if (bytes.Length != 0)
-                Read(index, bytes);
+                Read((uint)index, bytes);
             return new(info.Sample, info.Track, MidiFileEvent.FromNative(in info.Event, bytes));
         }
     }

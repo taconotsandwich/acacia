@@ -24,6 +24,7 @@ pub struct TextComposition {
 /// layout of a soft or on-screen keyboard, and a password's is shown hidden.
 #[repr(u8)]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TextInputPurpose {
     #[default]
     Text = 0,

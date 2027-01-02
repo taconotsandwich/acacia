@@ -6,6 +6,7 @@ use acacia_audio_effects::AudioEffectParameterId;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum AudioAutomationTarget {
     /// Multiplies the voice's base gain and volume fades before modulation.
     VoiceGain(AudioVoiceId),

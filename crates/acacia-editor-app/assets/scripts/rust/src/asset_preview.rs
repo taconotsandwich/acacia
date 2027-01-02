@@ -18,7 +18,7 @@ use acacia_ui_controls::preview::{Context, Event, Preview};
 use acacia_ui_mount::dom::Document;
 use acacia_ui_mount::engine::element_layout_rect;
 
-use crate::presentation::{self, SHOWN};
+use crate::presentation::{self, shown};
 
 const SPRITE_PIVOT_HIT_PX: f32 = 8.0;
 const SPRITE_BORDER_HIT_PX: f32 = 6.0;
@@ -188,7 +188,7 @@ impl AssetPreview {
     pub fn observe(&mut self, doc: &Document<'_>) -> bool {
         let bounds = doc
             .get_element_by_id("asset-preview-input")
-            .filter(|el| el.check_visibility(SHOWN))
+            .filter(|el| el.check_visibility(shown()))
             .and_then(|el| element_layout_rect(&el))
             .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();

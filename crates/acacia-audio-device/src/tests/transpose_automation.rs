@@ -27,11 +27,7 @@ struct Fixture {
 }
 
 fn point(sample: u64, value: f32) -> AudioAutomationPoint {
-    AudioAutomationPoint {
-        dsp_sample: ORIGIN + sample,
-        value,
-        shape: CurveShape::Linear,
-    }
+    AudioAutomationPoint::new(ORIGIN + sample, value, CurveShape::Linear)
 }
 
 impl Fixture {
@@ -40,11 +36,9 @@ impl Fixture {
     }
 
     fn with_preset(capacity: usize, start: u64, length: usize, preset: Option<AudioPreset>) -> Self {
-        let config = AudioMixerSettings {
-            sample_rate: RATE,
-            buffer_size: 64,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_sample_rate(RATE)
+            .with_buffer_size(64);
         let (sender, commands) = crossbeam_channel::bounded(capacity);
         let mut audio = AudioState::new(sender, &config);
         let mut engine = MixerEngine::new_from_config(&config);
@@ -64,14 +58,11 @@ impl Fixture {
             .play(
                 &AudioClip::buffered(samples, RATE, 1, length as u64, length as f64 / f64::from(RATE)),
                 &acacia_audio_mixer_control::preset::PresetPlayOptions {
-                    options: AudioPlayOptions {
-                        start_at: Some((ORIGIN + start).into()),
-                        time_stretch: AudioTimeStretchOptions {
-                            quality: AudioTimeStretchQuality::LowLatency,
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    },
+                    options: AudioPlayOptions::default()
+                        .with_start_at((ORIGIN + start).into())
+                        .with_time_stretch(
+                            AudioTimeStretchOptions::default().with_quality(AudioTimeStretchQuality::LowLatency),
+                        ),
                     preset,
                 },
             )
@@ -238,12 +229,12 @@ fn transpose_curves_work_on_external_pcm_and_preserve_the_finished_cursor() {
     let mut f = Fixture::new(8, 48_000, 1);
     let mut stream = f
         .audio
-        .play_pcm_stream(AudioPcmStreamOptions {
-            sample_rate: RATE,
-            channels: 1,
-            latency_ms: 1_000,
-            ..Default::default()
-        })
+        .play_pcm_stream(
+            AudioPcmStreamOptions::default()
+                .with_sample_rate(RATE)
+                .with_channels(1)
+                .with_latency_ms(1_000),
+        )
         .unwrap();
     f.voice = pcm_stream_voice(&stream);
     let samples: Vec<_> = (0..16_000)

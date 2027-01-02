@@ -43,11 +43,10 @@ pub(crate) fn listen(world: &mut World, node: Entity, event_type: &str, capture:
                 world,
                 node,
                 event_type,
-                UIListenerOptions {
-                    capture,
-                    passive: true,
-                    once: false,
-                },
+                UIListenerOptions::default()
+                    .with_capture(capture)
+                    .with_passive(true)
+                    .with_once(false),
                 Arc::new(TestListener {
                     node,
                     stop,

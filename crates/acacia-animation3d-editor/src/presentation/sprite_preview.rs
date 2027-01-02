@@ -148,11 +148,10 @@ impl Player {
 
     /// A new playback of `clip` in place of whatever runs, which reads `Interrupted`.
     fn start(&mut self, clip: Handle<SpriteAnimationClip>) {
-        let options = SpritePlayOptions {
-            speed: self.speed,
-            owner: self.owner,
-            replacement: SpriteReplacement::Interrupt,
-        };
+        let options = SpritePlayOptions::default()
+            .with_speed(self.speed)
+            .with_owner(self.owner)
+            .with_replacement(SpriteReplacement::Interrupt);
         acacia_animation2d::engine::animator_play_owned(&mut self.run.animator_mut(), clip, options);
     }
 
@@ -210,8 +209,9 @@ impl Player {
             self.start(clip);
         }
         let mut animator = self.run.animator_mut();
-        animator.seek(time);
-        animator.resume();
+        if animator.seek(time).is_ok() {
+            animator.resume();
+        }
         self.run.step(0.0);
     }
 
@@ -233,8 +233,9 @@ impl Player {
     }
 
     pub(crate) fn set_speed(&mut self, speed: f32) {
-        self.speed = speed;
-        self.run.animator_mut().set_speed(speed);
+        if self.run.animator_mut().set_speed(speed).is_ok() {
+            self.speed = speed;
+        }
     }
 
     /// Stop on what `position` on the panel's timeline shows.
@@ -247,8 +248,8 @@ impl Player {
         let time = acacia_animation2d::engine::animator_animation(&animator)
             .get()
             .map(|clip| traversal_time(&clip, position));
-        if let Some(time) = time {
-            animator.seek(time);
+        if time.is_some_and(|time| animator.seek(time).is_err()) {
+            return;
         }
         self.run.step(0.0);
     }

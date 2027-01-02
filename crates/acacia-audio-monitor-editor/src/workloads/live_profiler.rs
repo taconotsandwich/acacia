@@ -55,13 +55,7 @@ impl ProfilerWorkload {
                 let frames = samples.len();
                 let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
                 state
-                    .play(
-                        &clip,
-                        &AudioPlayOptions {
-                            looping: true,
-                            ..Default::default()
-                        },
-                    )
+                    .play(&clip, &AudioPlayOptions::default().with_looping(true))
                     .unwrap();
             }
             black_box(state.render(RATE / 10).unwrap());

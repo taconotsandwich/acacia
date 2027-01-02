@@ -24,38 +24,29 @@ use acacia_audio_voice::voice::modulation::AudioModulator;
 use acacia_audio_voice::voice::modulation::ModulatorState;
 
 fn graph() -> Box<BusGraph> {
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        vcas: vec![acacia_audio_mixer::config::AudioVcaConfig {
-            name: "Music".into(),
-            volume_db: -3.0,
-        }],
-        buses: vec![
-            AudioBusConfig {
-                name: "Dry".into(),
-                id: Some(41),
-                vca: Some("Music".into()),
-                effects: vec![AudioEffectConfig::Gain { gain_db: -2.0 }],
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Room".into(),
-                id: Some(9),
-                effects: vec![AudioEffectConfig::Delay {
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_vcas(vec![
+            acacia_audio_mixer::config::AudioVcaConfig::default()
+                .with_name("Music")
+                .with_volume_db(-3.0),
+        ])
+        .with_buses(vec![
+            AudioBusConfig::default()
+                .with_name("Dry")
+                .with_id(41)
+                .with_vca("Music")
+                .with_effects(vec![AudioEffectConfig::Gain { gain_db: -2.0 }]),
+            AudioBusConfig::default()
+                .with_name("Room")
+                .with_id(9)
+                .with_effects(vec![AudioEffectConfig::Delay {
                     time_ms: 1.0,
                     feedback: 0.71,
                     mix: 0.43,
-                }],
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Key".into(),
-                id: Some(23),
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    };
+                }]),
+            AudioBusConfig::default().with_name("Key").with_id(23),
+        ]);
     let mut graph = BusGraph::from_config(
         &config,
         &RenderLimits::new(64, 2),
@@ -153,16 +144,8 @@ fn graph() -> Box<BusGraph> {
 fn curve(from: f32, to: f32) -> AutomationCurve {
     AutomationCurve::new(
         &[
-            AudioAutomationPoint {
-                dsp_sample: 0,
-                value: from,
-                shape: CurveShape::SCurve,
-            },
-            AudioAutomationPoint {
-                dsp_sample: 817,
-                value: to,
-                shape: CurveShape::Linear,
-            },
+            AudioAutomationPoint::new(0, from, CurveShape::SCurve),
+            AudioAutomationPoint::new(817, to, CurveShape::Linear),
         ],
         &acacia_audio_core::AudioMemory::default(),
     )
@@ -298,11 +281,9 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
     run.audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                bus: AudioBusId::from_raw(41),
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_bus(AudioBusId::from_raw(41))
+                .with_looping(true),
         )
         .unwrap();
     run.render(37);

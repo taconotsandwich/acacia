@@ -8,6 +8,7 @@ use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioConcurrencyDecisionKind {
     Rejected,
     Stolen,
@@ -15,6 +16,7 @@ pub enum AudioConcurrencyDecisionKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioConcurrencyScope {
     Group,
     Event,
@@ -23,6 +25,7 @@ pub enum AudioConcurrencyScope {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioConcurrencyReason {
     CountLimit,
     RetriggerDelay,
@@ -36,6 +39,7 @@ pub enum AudioConcurrencyReason {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct AudioConcurrencyDecision {
     pub kind: AudioConcurrencyDecisionKind,
     /// Rejected playback is an attempted allocation, not an active voice handle.
@@ -49,6 +53,49 @@ pub struct AudioConcurrencyDecision {
     pub rule: Option<AudioConcurrencyRule>,
     pub dsp_sample: u64,
     pub sample_rate: u32,
+}
+
+impl AudioConcurrencyDecision {
+    pub fn new(
+        kind: AudioConcurrencyDecisionKind,
+        playback: AudioConcurrencyPlayback,
+        scope: AudioConcurrencyScope,
+        name: impl Into<String>,
+        reason: AudioConcurrencyReason,
+        dsp_sample: u64,
+        sample_rate: u32,
+    ) -> Self {
+        Self {
+            kind,
+            playback,
+            scope,
+            name: name.into(),
+            reason,
+            dsp_sample,
+            sample_rate,
+            replacement: None,
+            owner: None,
+            rule: None,
+        }
+    }
+
+    /// Replaces [`Self::replacement`].
+    pub fn with_replacement(mut self, replacement: AudioConcurrencyPlayback) -> Self {
+        self.replacement = Some(replacement);
+        self
+    }
+
+    /// Replaces [`Self::owner`].
+    pub fn with_owner(mut self, owner: acacia_audio_core::AudioOwnerId) -> Self {
+        self.owner = Some(owner);
+        self
+    }
+
+    /// Replaces [`Self::rule`].
+    pub fn with_rule(mut self, rule: AudioConcurrencyRule) -> Self {
+        self.rule = Some(rule);
+        self
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

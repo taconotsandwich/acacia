@@ -67,7 +67,7 @@ public class MidiBankTests
         Assert.Null(bank.FindInstrument(129, 7, drums: true));
         using var retained = bank.GetSample(1);
         bank.Dispose();
-        Assert.Equal(16ul, retained.Asset.SampleBytes);
+        Assert.Equal(16, retained.Asset.SampleBytes);
         Assert.Throws<ObjectDisposedException>(() => bank.Info);
         Assert.Throws<ObjectDisposedException>(() => bank.GetSample(0));
         Assert.Throws<ObjectDisposedException>(() => bank.GetInstrument(0));
@@ -166,7 +166,7 @@ public class MidiBankTests
         );
         using var sample = bank.GetSample(0);
         bank.Dispose();
-        Assert.Equal(16ul, sample.Asset.SampleBytes);
+        Assert.Equal(16, sample.Asset.SampleBytes);
     }
 
     [Fact]
@@ -265,23 +265,23 @@ public class MidiBankTests
         AudioExceptionTests.Refused<AudioError.MemoryBudget>(() =>
             new MidiSampleBank(memory, [source.Asset], [Instrument()])
         );
-        Assert.Equal(0ul, memory.Usage().ReservedBytes);
-        memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Dsp);
+        Assert.Equal(0, memory.Usage().ReservedBytes);
+        memory.SetLimit(long.MaxValue, AudioMemoryCategory.Dsp);
         using var bank = await Task.Run(
             () => MidiSampleBank.FromDls(memory, bytes),
             TestContext.Current.CancellationToken
         );
-        ulong bankStorage = memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes;
+        long bankStorage = memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes;
         Assert.True(bankStorage > 0);
-        Assert.Equal(16ul, memory.Samples.PcmBytes);
+        Assert.Equal(16, memory.Samples.PcmBytes);
         using var exported = bank.GetSample(0);
         bank.Dispose();
-        ulong sampleRecords = memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes;
+        long sampleRecords = memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes;
         Assert.True(sampleRecords > 0 && sampleRecords < bankStorage);
-        Assert.Equal(16ul, memory.Samples.PcmBytes);
-        Assert.Equal(16ul, exported.Asset.SampleBytes);
+        Assert.Equal(16, memory.Samples.PcmBytes);
+        Assert.Equal(16, exported.Asset.SampleBytes);
         exported.Dispose();
-        Assert.Equal(0ul, memory.Usage().ReservedBytes);
+        Assert.Equal(0, memory.Usage().ReservedBytes);
         using var surviving = MidiSampleBank.FromDls(memory, bytes);
         memory.Dispose();
         Assert.Equal(new MidiBankInfo(16, 1, 1), surviving.Info);

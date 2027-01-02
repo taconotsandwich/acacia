@@ -15,7 +15,7 @@ public sealed class AudioSpectrumSnapshot
     public int FirstBin { get; internal set; }
 
     /// <summary>The rate the analyzed audio ran at.</summary>
-    public uint SampleRate { get; internal set; }
+    public int SampleRate { get; internal set; }
     public int WindowSize { get; internal set; }
 
     /// <summary>The output DSP clock just past the last sample analyzed.</summary>

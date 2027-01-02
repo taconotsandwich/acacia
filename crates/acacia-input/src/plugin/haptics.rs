@@ -4,6 +4,7 @@ use acacia_core::Color;
 use acacia_curve::Curve;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum InputRumbleError {
     #[error(transparent)]
     InvalidUser(#[from] InputUserError),
@@ -62,6 +63,7 @@ fn scaled_effect(effect: InputTriggerEffect, strength: f32) -> InputTriggerEffec
             amplitude: amplitude * strength,
             frequency,
         },
+        other => other,
     }
 }
 
@@ -107,6 +109,7 @@ fn effect_fits(effect: InputTriggerEffect) -> bool {
             amplitude,
             frequency,
         } => unit(start) && unit(amplitude) && frequency.is_finite() && frequency > 0.0,
+        _ => false,
     }
 }
 

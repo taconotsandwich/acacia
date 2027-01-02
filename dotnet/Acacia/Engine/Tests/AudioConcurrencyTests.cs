@@ -153,14 +153,14 @@ public class AudioConcurrencyTests
         {
             var options = new AudioConcurrencyOptions { Groups = groups };
             Assert.Equal(
-                $"invalid audio event: {message}",
+                $"invalid audio parameter concurrency: {message}",
                 AudioExceptionTests
-                    .Refused<AudioError.InvalidEvent>(() =>
+                    .Refused<AudioError.InvalidParameter>(() =>
                         new AudioPlayScope(new AudioPlayOptions { Concurrency = options })
                     )
                     .Message
             );
-            AudioExceptionTests.Refused<AudioError.InvalidEvent>(() =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { Concurrency = options })
             );
         }
@@ -227,9 +227,9 @@ public class AudioConcurrencyTests
             }
         )
             Assert.Equal(
-                $"invalid audio event: {message}",
+                $"invalid audio parameter concurrency: {message}",
                 AudioExceptionTests
-                    .Refused<AudioError.InvalidEvent>(() => Audio.Audio.ConfigureConcurrency("dialogue", value))
+                    .Refused<AudioError.InvalidParameter>(() => Audio.Audio.ConfigureConcurrency("dialogue", value))
                     .Message
             );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
@@ -246,8 +246,8 @@ public class AudioConcurrencyTests
             }
         )
             Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.ConfigureConcurrency("dialogue", value));
-        AudioExceptionTests.Refused<AudioError.InvalidEvent>(() => Audio.Audio.ConfigureConcurrency(" ", new()));
-        AudioExceptionTests.Refused<AudioError.InvalidEvent>(() =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.ConfigureConcurrency(" ", new()));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.ConfigureConcurrency(new string('界', 86), new())
         );
     }

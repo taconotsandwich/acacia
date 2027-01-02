@@ -83,6 +83,7 @@ impl From<SettingError> for ZoneError {
                 SettingErrorCode::InvalidSchema => ZoneErrorCode::InvalidSchema,
                 SettingErrorCode::InvalidValue => ZoneErrorCode::InvalidValue,
                 SettingErrorCode::UnknownField => ZoneErrorCode::UnknownField,
+                _ => ZoneErrorCode::InvalidValue,
             },
             message: error.message,
             entity: None,

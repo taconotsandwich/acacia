@@ -1,5 +1,6 @@
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioTimestampSource {
     #[default]
     Estimated,
@@ -12,6 +13,7 @@ pub enum AudioTimestampSource {
 /// round down after rate conversion. Microphone DSP positions are estimates
 /// because host and output callbacks are independent; mixer taps are exact.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioPcmRead {
     pub frames: usize,
     pub source_frame: u64,
@@ -24,6 +26,56 @@ pub struct AudioPcmRead {
     pub dropped_frames: u64,
     pub discontinuous: bool,
     pub timestamp_source: AudioTimestampSource,
+}
+
+impl AudioPcmRead {
+    /// Replaces [`Self::frames`].
+    pub fn with_frames(mut self, frames: usize) -> Self {
+        self.frames = frames;
+        self
+    }
+
+    /// Replaces [`Self::source_frame`].
+    pub fn with_source_frame(mut self, source_frame: u64) -> Self {
+        self.source_frame = source_frame;
+        self
+    }
+
+    /// Replaces [`Self::host_time_nanos`].
+    pub fn with_host_time_nanos(mut self, host_time_nanos: u64) -> Self {
+        self.host_time_nanos = host_time_nanos;
+        self
+    }
+
+    /// Replaces [`Self::dsp_sample`].
+    pub fn with_dsp_sample(mut self, dsp_sample: u64) -> Self {
+        self.dsp_sample = dsp_sample;
+        self
+    }
+
+    /// Replaces [`Self::dsp_sample_rate`].
+    pub fn with_dsp_sample_rate(mut self, dsp_sample_rate: u32) -> Self {
+        self.dsp_sample_rate = dsp_sample_rate;
+        self
+    }
+
+    /// Replaces [`Self::dropped_frames`].
+    pub fn with_dropped_frames(mut self, dropped_frames: u64) -> Self {
+        self.dropped_frames = dropped_frames;
+        self
+    }
+
+    /// Replaces [`Self::discontinuous`].
+    pub fn with_discontinuous(mut self, discontinuous: bool) -> Self {
+        self.discontinuous = discontinuous;
+        self
+    }
+
+    /// Replaces [`Self::timestamp_source`].
+    pub fn with_timestamp_source(mut self, timestamp_source: AudioTimestampSource) -> Self {
+        self.timestamp_source = timestamp_source;
+        self
+    }
 }
 
 impl AudioPcmRead {}

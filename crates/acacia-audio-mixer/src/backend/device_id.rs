@@ -24,7 +24,8 @@ fn parse_with(id: &str, host_of: HostOf) -> Result<cpal::DeviceId, cpal::Error> 
         )
     })?;
     let host = AudioBackend::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .find(|backend| crate::engine::backend_id(*backend).eq_ignore_ascii_case(name))
         .and_then(host_of)
         .ok_or_else(|| {
@@ -38,7 +39,8 @@ fn parse_with(id: &str, host_of: HostOf) -> Result<cpal::DeviceId, cpal::Error> 
 
 fn format_with(id: &cpal::DeviceId, host_of: HostOf) -> String {
     let backend = AudioBackend::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .find(|backend| host_of(*backend) == Some(id.host()));
     format!(
         "{}:{}",

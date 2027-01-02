@@ -249,15 +249,15 @@ mod window_tests {
         fn devices(&self) -> Result<Vec<AudioDeviceInfo>, OutputHostError> {
             let sender = self.ran.lock().unwrap().clone();
             WORKER_EXIT.with_borrow_mut(|slot| *slot = Some(ExitSignal(Some(sender))));
-            Ok(vec![AudioDeviceInfo {
-                id: "coreaudio:speakers".into(),
-                backend: AudioBackend::CoreAudio,
-                name: "Speakers".into(),
-                kind: AudioDeviceKind::Output,
-                is_default: true,
-                channels: Some(2),
-                sample_rate: Some(48_000),
-            }])
+            Ok(vec![AudioDeviceInfo::new(
+                "coreaudio:speakers",
+                AudioBackend::CoreAudio,
+                "Speakers",
+                AudioDeviceKind::Output,
+                true,
+                Some(2),
+                Some(48_000),
+            )])
         }
 
         fn open(&self, _config: &acacia_audio::AudioMixerSettings) -> Result<AudioOutputFormat, OutputHostError> {

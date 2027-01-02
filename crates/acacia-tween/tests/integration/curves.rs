@@ -95,15 +95,13 @@ fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
             TweenTarget::local_position_3d(entity).unwrap(),
             Vector3::UNIT_X * 10.0,
             1.0,
-            TweenSettings {
-                curve: Some(curve.clone()),
-                repeat: match mode {
+            TweenSettings::default()
+                .with_curve(curve.clone())
+                .with_repeat(match mode {
                     TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
                     TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
                     _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
-                },
-                ..Default::default()
-            },
+                }),
         )
         .unwrap();
         let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();

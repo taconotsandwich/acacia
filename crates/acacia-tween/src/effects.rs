@@ -7,6 +7,7 @@ use acacia_value::{Value, ValueShape};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct TweenShakeSettings {
     /// Noise samples per second.
     pub frequency: f32,
@@ -14,11 +15,28 @@ pub struct TweenShakeSettings {
     pub damping: f32,
     pub seed: u32,
 }
+
+impl TweenShakeSettings {
+    pub const fn new(frequency: f32, damping: f32, seed: u32) -> Self {
+        Self {
+            frequency,
+            damping,
+            seed,
+        }
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct TweenPunchSettings {
     /// Oscillations per second.
     pub frequency: f32,
     pub damping: f32,
+}
+
+impl TweenPunchSettings {
+    pub const fn new(frequency: f32, damping: f32) -> Self {
+        Self { frequency, damping }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

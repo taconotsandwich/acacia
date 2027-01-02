@@ -13,7 +13,7 @@ public sealed partial class Animator2D
     {
         if (string.IsNullOrEmpty(attachmentName))
         {
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_set_slot_attachment(Entity, slot.Value, 0, IntPtr.Zero, 0),
                 "Animator2D slot attachment write failed"
             );
@@ -22,7 +22,7 @@ public sealed partial class Animator2D
         byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(attachmentName);
         fixed (byte* ptr = bytes)
         {
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_set_slot_attachment(Entity, slot.Value, 1, (IntPtr)ptr, bytes.Length),
                 "Animator2D slot attachment write failed"
             );
@@ -31,14 +31,14 @@ public sealed partial class Animator2D
 
     /// <summary>Clear the persistent slot attachment override on <paramref name="slot"/>.</summary>
     public void ClearSlotAttachmentOverride(SlotIndex slot) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_slot_attachment_override(Entity, slot.Value),
             "Animator2D clear slot attachment override failed"
         );
 
     /// <summary>Clear all persistent slot attachment overrides.</summary>
     public void ClearSlotAttachmentOverrides() =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_slot_attachment_overrides(Entity),
             "Animator2D clear slot attachment overrides failed"
         );
@@ -51,7 +51,7 @@ public sealed partial class Animator2D
         float rot = 0f;
         Vec2 scale;
         Vec2 shear;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_get_bone_local_pose(
                 Entity,
                 bone.Value,
@@ -82,7 +82,7 @@ public sealed partial class Animator2D
         Vec2 pos;
         float rot = 0f;
         Vec2 scale;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_get_bone_world_pose(
                 Entity,
                 bone.Value,
@@ -114,7 +114,7 @@ public sealed partial class Animator2D
         var pos = new Vec2 { X = pose.Trs.Position.X, Y = pose.Trs.Position.Y };
         var scale = new Vec2 { X = pose.Trs.Scale.X, Y = pose.Trs.Scale.Y };
         var shear = new Vec2 { X = pose.Shear.X, Y = pose.Shear.Y };
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_bone_local_override(
                 Entity,
                 bone.Value,
@@ -130,14 +130,14 @@ public sealed partial class Animator2D
 
     /// <summary>Clear the persistent local pose override on <paramref name="bone"/>.</summary>
     public void ClearBoneOverride(BoneIndex bone) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_bone_override(Entity, bone.Value),
             "Animator2D clear bone override failed"
         );
 
     /// <summary>Clear all persistent bone local pose overrides.</summary>
     public void ClearBoneOverrides() =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_bone_overrides(Entity),
             "Animator2D clear bone overrides failed"
         );
@@ -149,7 +149,7 @@ public sealed partial class Animator2D
         Vec2 pos;
         float rot = 0f;
         Vec2 scale;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_sample_point_attachment(
                 Entity,
                 slot.Value,
@@ -179,7 +179,7 @@ public sealed partial class Animator2D
         var pt = new Vec2 { X = worldPoint.X, Y = worldPoint.Y };
         byte has = 0;
         ushort slot = 0;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_hit_test_bounding_box(
                 Entity,
                 (IntPtr)(&pt),

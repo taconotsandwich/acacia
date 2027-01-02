@@ -1,11 +1,12 @@
 use crate::ffi_types::FfiRootMotionDelta;
-use acacia_animation_core::{AnimationUpdateMode, RootMotionMode};
+use acacia_animation_core::{AnimationPlayError, AnimationUpdateMode, RootMotionMode};
 use acacia_animation_ffi::conversions::{root_motion_mode_from_ffi, root_motion_mode_to_ffi};
 use acacia_animation_ffi::ffi_types::FfiRootMotionMode;
+use acacia_animation_ffi::refusal::refuse;
 use acacia_animation3d::{Animator3D, engine};
 use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::checked_write::{read_component_with, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component, write_component_with_status};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::clock::{parse_clock_id, write_clock_name};
@@ -116,12 +117,13 @@ pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f3
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<Animator3D, f32, &'static str>(
+        write_component_with_status::<Animator3D, f32, AnimationPlayError>(
             acacia_core::Entity::from(entity),
             ANIMATOR3D_OVERLAY,
             MISSING_ANIMATOR3D,
             |_| engine::check_speed(speed),
             engine::apply_speed,
+            refuse,
         )
     })
 }
@@ -140,10 +142,7 @@ pub extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, out: Out<
             ANIMATOR3D_OVERLAY,
             MISSING_ANIMATOR3D,
             |animator: &Animator3D| {
-                out.write(match animator.update_mode() {
-                    AnimationUpdateMode::Frame => 0,
-                    AnimationUpdateMode::Fixed => 1,
-                });
+                out.write(animator.update_mode() as u8);
                 StatusCode::Ok
             },
         )

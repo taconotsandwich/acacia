@@ -36,25 +36,25 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
         return Err(StatusCode::InvalidArgument);
     };
 
-    Ok(WindowDescriptor {
-        title: title.to_owned(),
-        // A negative side is as empty as a zero one, and the engine refuses both.
-        size: WindowSize::new(
-            u32::try_from(ffi.width).unwrap_or(0),
-            u32::try_from(ffi.height).unwrap_or(0),
-        ),
-        resizable,
-        transparent,
-        decorations,
-        click_through,
-        fit_primary_monitor,
-        always_on_top,
-        mode,
-        present_mode,
-        cursor_visible,
-        cursor_lock_mode,
-        theme,
-    })
+    // A negative side is as empty as a zero one, and the engine refuses both.
+    let size = WindowSize::new(
+        u32::try_from(ffi.width).unwrap_or(0),
+        u32::try_from(ffi.height).unwrap_or(0),
+    );
+    Ok(WindowDescriptor::default()
+        .with_title(title)
+        .with_size(size)
+        .with_resizable(resizable)
+        .with_transparent(transparent)
+        .with_decorations(decorations)
+        .with_click_through(click_through)
+        .with_fit_primary_monitor(fit_primary_monitor)
+        .with_always_on_top(always_on_top)
+        .with_mode(mode)
+        .with_present_mode(present_mode)
+        .with_cursor_visible(cursor_visible)
+        .with_cursor_lock_mode(cursor_lock_mode)
+        .with_theme(theme))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

@@ -88,14 +88,12 @@ fn covered_snapshot_ramps_also_freeze_when_their_boundary_is_rendered() {
     asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = quantized(&mut h);
-    let covering = AudioSnapshot {
-        name: "cover".into(),
-        priority: 2,
-        bus_volumes: vec![("Master".into(), -3.0)],
-        effect_params: vec![],
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    };
+    let covering = AudioSnapshot::new("cover")
+        .with_priority(2)
+        .with_bus_volumes(vec![("Master".into(), -3.0)])
+        .with_effect_params(vec![])
+        .with_fade_in_seconds(0.0)
+        .with_fade_out_seconds(0.0);
     h.mixer.register_snapshot(&covering).unwrap();
     h.mixer.activate_snapshot("cover", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
@@ -165,14 +163,12 @@ fn effect_only_snapshot_consumes_its_boundary_when_the_polled_override_is_applie
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(
         &handle,
-        AudioSnapshot {
-            name: "duck".into(),
-            priority: 1,
-            bus_volumes: vec![],
-            effect_params: vec![("Master".into(), 0, 0, -12.0)],
-            fade_in_seconds: 0.0,
-            fade_out_seconds: 0.0,
-        },
+        AudioSnapshot::new("duck")
+            .with_priority(1)
+            .with_bus_volumes(vec![])
+            .with_effect_params(vec![("Master".into(), 0, 0, -12.0)])
+            .with_fade_in_seconds(0.0)
+            .with_fade_out_seconds(0.0),
     );
     h.snapshots.insert("duck.acaciadata".into(), handle);
     tone(&mut h);

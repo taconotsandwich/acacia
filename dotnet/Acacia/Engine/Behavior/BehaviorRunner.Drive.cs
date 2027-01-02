@@ -20,7 +20,10 @@ internal sealed partial class BehaviorRunner
     {
         if (_driving)
         {
-            throw new InvalidOperationException("A behavior runner is already dispatching a native continuation.");
+            throw new AgentBrainException(
+                AgentBrainError.Dispatching,
+                "A behavior runner is already dispatching a native continuation."
+            );
         }
 
         _driving = true;

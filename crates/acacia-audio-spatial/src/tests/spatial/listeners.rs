@@ -243,7 +243,7 @@ fn serialized_listener_sets_validate_orientation_and_round_trip_empty_slots() {
             7,
             ListenerZoneFilter {
                 dimension: crate::AudioGeometryDimension::TwoD,
-                layers: 0x05,
+                layers: crate::ZoneLayerMask::new(0x05),
             },
         )
         .unwrap();

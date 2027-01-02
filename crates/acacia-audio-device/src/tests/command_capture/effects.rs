@@ -25,27 +25,22 @@ use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 
 #[test]
 fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        buses: ["dry", "wet"]
-            .into_iter()
-            .map(|name| acacia_audio_mixer::config::AudioBusConfig {
-                name: name.into(),
-                ..Default::default()
-            })
-            .collect(),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4)
+        .with_buses(
+            ["dry", "wet"]
+                .into_iter()
+                .map(|name| acacia_audio_mixer::config::AudioBusConfig::default().with_name(name))
+                .collect(),
+        );
     let mut run = Run::configured(config.clone());
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let dry = mixer.find_bus("dry").unwrap();
     let wet = mixer.find_bus("wet").unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    run.audio
-        .play(&clip(), &AudioPlayOptions { bus: dry, ..looping() })
-        .unwrap();
+    run.audio.play(&clip(), &looping().with_bus(dry)).unwrap();
     run.render(39);
     mixer
         .apply_preset(
@@ -132,30 +127,19 @@ fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
 }
 
 fn looping() -> AudioPlayOptions {
-    AudioPlayOptions {
-        looping: true,
-        ..Default::default()
-    }
+    AudioPlayOptions::default().with_looping(true)
 }
 
 fn points(first: f32, last: f32) -> [AudioAutomationPoint; 2] {
     [
-        AudioAutomationPoint {
-            dsp_sample: 100,
-            value: first,
-            shape: CurveShape::Linear,
-        },
-        AudioAutomationPoint {
-            dsp_sample: 6000,
-            value: last,
-            shape: CurveShape::Linear,
-        },
+        AudioAutomationPoint::new(100, first, CurveShape::Linear),
+        AudioAutomationPoint::new(6000, last, CurveShape::Linear),
     ]
 }
 
 #[test]
 fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edits() {
-    for kind in AudioEffectKind::ALL {
+    for &kind in AudioEffectKind::ALL {
         let Ok(config) = AudioEffectConfig::for_kind(kind) else {
             continue;
         };
@@ -318,12 +302,10 @@ fn command_capture_replay_tracks_automation_modulator_restarts_and_live_time_str
 
 #[test]
 fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() {
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4);
     let mut run = Run::configured(config.clone());
     let mut buses = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();

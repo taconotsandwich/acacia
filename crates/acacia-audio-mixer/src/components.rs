@@ -251,11 +251,10 @@ macro_rules! source_calls {
 
             /// How new voices fall off with distance.
             pub fn attenuation(&self) -> AudioAttenuation {
-                AudioAttenuation {
-                    min_distance: self.settings.min_distance,
-                    max_distance: self.settings.max_distance,
-                    model: self.settings.attenuation_model.clone(),
-                }
+                AudioAttenuation::default()
+.with_min_distance(self.settings.min_distance)
+.with_max_distance(self.settings.max_distance)
+.with_model(self.settings.attenuation_model.clone())
             }
 
             pub fn set_attenuation(&mut self, attenuation: AudioAttenuation) -> Result<(), AudioError> {
@@ -284,10 +283,7 @@ macro_rules! source_calls {
             }
 
             pub fn set_occlusion(&mut self, occlusion: f32) -> Result<(), AudioError> {
-                let next = AudioOcclusion {
-                    occlusion,
-                    ..self.settings.occlusion
-                };
+                let next = self.settings.occlusion.with_occlusion(occlusion);
                 next.validate()?;
                 self.settings.occlusion = next;
                 Ok(())
@@ -299,10 +295,7 @@ macro_rules! source_calls {
             }
 
             pub fn set_obstruction(&mut self, obstruction: f32) -> Result<(), AudioError> {
-                let next = AudioOcclusion {
-                    obstruction,
-                    ..self.settings.occlusion
-                };
+                let next = self.settings.occlusion.with_obstruction(obstruction);
                 next.validate()?;
                 self.settings.occlusion = next;
                 Ok(())

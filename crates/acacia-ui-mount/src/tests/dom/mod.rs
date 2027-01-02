@@ -222,16 +222,14 @@ fn dispatch_event_captures_targets_bubbles_and_cancels() {
         stop_propagation: false,
     }));
 
-    let default_opts = UIListenerOptions {
-        capture: false,
-        passive: false,
-        once: false,
-    };
-    let capture_opts = UIListenerOptions {
-        capture: true,
-        passive: false,
-        once: false,
-    };
+    let default_opts = UIListenerOptions::default()
+        .with_capture(false)
+        .with_passive(false)
+        .with_once(false);
+    let capture_opts = UIListenerOptions::default()
+        .with_capture(true)
+        .with_passive(false)
+        .with_once(false);
 
     panel
         .add_event_listener("custom-ping", capture_opts, capture_cb)
@@ -297,11 +295,10 @@ fn deferred_document_queues_writes_and_applies_them_on_flush() {
             prevent_default: false,
             stop_propagation: false,
         }));
-        let opts = UIListenerOptions {
-            capture: false,
-            passive: false,
-            once: false,
-        };
+        let opts = UIListenerOptions::default()
+            .with_capture(false)
+            .with_passive(false)
+            .with_once(false);
         let listener_id = label
             .add_event_listener("deferred-ping", opts, listener)
             .expect("register listener on a mounted element");

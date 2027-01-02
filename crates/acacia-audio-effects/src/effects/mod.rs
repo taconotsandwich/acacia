@@ -67,6 +67,7 @@ pub use parameter_id::AudioEffectParameterId;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioEffectKind {
     LowPass = 0,
     HighPass = 1,
@@ -101,7 +102,7 @@ pub enum AudioEffectKind {
 }
 
 impl AudioEffectKind {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: &'static [Self] = &[
         Self::LowPass,
         Self::HighPass,
         Self::BandPass,

@@ -236,7 +236,7 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
         assert_eq!(save_types.len(), 1);
         assert_eq!(save_types[0].name, CampaignSave::NAME);
 
-        let mut meta = acacia_script_rs::script::SaveMetadata::default();
+        let mut meta = acacia_core::script::SaveMetadata::default();
         meta.custom.insert("chapter".to_owned(), "1".to_owned());
         let mut save0 = CampaignSave {
             level: "castle".to_owned(),

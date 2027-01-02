@@ -163,8 +163,8 @@ impl WorldViewAssetStatus {
             {
                 acacia_core::AssetState::Loading => self.loading += 1,
                 acacia_core::AssetState::Failed => self.failed += 1,
-                acacia_core::AssetState::Missing | acacia_core::AssetState::NotLoaded => self.missing += 1,
                 acacia_core::AssetState::Loaded => {}
+                _ => self.missing += 1,
             }
         }
     }

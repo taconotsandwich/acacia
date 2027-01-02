@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Audio;
+using Acacia.Engine.Physics;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -77,7 +78,7 @@ public sealed class AudioSpatialDefaultsTests
 
         AudioGeometryOcclusion geometry = default;
         Assert.Equal(AudioGeometryDimension.ThreeD, geometry.Dimension);
-        Assert.Equal(uint.MaxValue, geometry.LayerMask);
+        Assert.Equal(PhysicsLayerMask.All, geometry.LayerMask);
         Assert.Equal(new AudioOcclusion { Occlusion = 1f }, geometry.Blocked);
         Assert.Equal(0.1f, geometry.QueryIntervalSeconds);
 
@@ -102,8 +103,8 @@ public sealed class AudioSpatialDefaultsTests
         Assert.Equal(new AudioPlayOptions(), new AudioPlayOptions { Volume = 1f, UseClipMarkers = true });
         Assert.Equal(1024, default(AudioOnsetOptions).WindowSize);
         Assert.Equal(new AudioOnsetOptions(), new AudioOnsetOptions { WindowSize = 1024 });
-        Assert.Equal(128u, default(MidiSamplerOptions).Queue.Capacity);
-        Assert.Equal(1024u, default(MidiQueueOptions).Capacity);
+        Assert.Equal(128, default(MidiSamplerOptions).Queue.Capacity);
+        Assert.Equal(1024, default(MidiQueueOptions).Capacity);
     }
 
     [Fact]

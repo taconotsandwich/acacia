@@ -361,9 +361,9 @@ fn unrendered_lifecycle_step_delivers_suspend_without_rendering_or_dropping_rend
     );
     app.world.swap_events();
     let suspends = app.world.read_events::<ApplicationSuspendEvent>().unwrap().to_vec();
-    assert_eq!(suspends, [ApplicationSuspendEvent { suspended: true }]);
+    assert_eq!(suspends, [ApplicationSuspendEvent::new(true)]);
     let focuses = app.world.read_events::<ApplicationFocusEvent>().unwrap().to_vec();
-    assert_eq!(focuses, [ApplicationFocusEvent { focused: false }]);
+    assert_eq!(focuses, [ApplicationFocusEvent::new(false)]);
     assert!(!app.world.resource::<WindowState>().resized);
 
     // Because suspend was delivered before resume, resuming later emits Resumed.
@@ -371,7 +371,7 @@ fn unrendered_lifecycle_step_delivers_suspend_without_rendering_or_dropping_rend
     app.update();
     app.world.swap_events();
     let suspends = app.world.read_events::<ApplicationSuspendEvent>().unwrap().to_vec();
-    assert_eq!(suspends, [ApplicationSuspendEvent { suspended: false }]);
+    assert_eq!(suspends, [ApplicationSuspendEvent::new(false)]);
     assert_eq!(
         app.world.resource::<RecordedSignals>().seen.last(),
         Some(&ApplicationSignal::Resumed)

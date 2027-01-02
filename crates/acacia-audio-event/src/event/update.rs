@@ -68,26 +68,15 @@ impl AudioEvents {
                     bar,
                     beat_in_bar,
                     dsp_sample,
-                } => PendingNotice::Beat(AudioBeatEvent {
-                    beat,
-                    bar,
-                    beat_in_bar,
-                    dsp_sample,
-                }),
-                BeatNotice::Bar { bar, dsp_sample } => PendingNotice::Bar(AudioBarEvent { bar, dsp_sample }),
+                } => PendingNotice::Beat(AudioBeatEvent::new(beat, bar, beat_in_bar, dsp_sample)),
+                BeatNotice::Bar { bar, dsp_sample } => PendingNotice::Bar(AudioBarEvent::new(bar, dsp_sample)),
                 BeatNotice::Subdivision {
                     quantization,
                     index,
                     bar,
                     beat,
                     dsp_sample,
-                } => PendingNotice::Subdivision(AudioSubdivisionEvent {
-                    quantization,
-                    index,
-                    bar,
-                    beat,
-                    dsp_sample,
-                }),
+                } => PendingNotice::Subdivision(AudioSubdivisionEvent::new(quantization, index, bar, beat, dsp_sample)),
             });
         }
         self.notices.record_dropped(

@@ -227,11 +227,10 @@ fn delivery_admission_covers_maximum_rate_stretched_loop_boundaries() {
     let (mut producer, mut consumer, sender, control) = bridge(37);
     let monitor = AudioVoiceMonitor::default();
     let stretch = acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-        acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
-            tempo: 4.0,
-            transpose_semitones: 24.0,
-            quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency,
-        },
+        acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions::default()
+            .with_tempo(4.0)
+            .with_transpose_semitones(24.0)
+            .with_quality(acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency),
         1,
         192_000,
         &control.memory,

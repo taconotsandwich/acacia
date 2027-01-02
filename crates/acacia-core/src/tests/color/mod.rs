@@ -86,6 +86,9 @@ fn from_linear_clamps_out_of_range_channels_and_passes_alpha_linearly() {
     let neg_alpha = Color::from_linear(Vector4::new(f32::INFINITY, -10.0, 0.0, -0.5));
     assert_eq!(neg_alpha, Color::new(1.0, 0.0, 0.0, 0.0));
 
+    let not_a_number = Color::from_linear(Vector4::new(f32::NAN, 1.0, 0.0, f32::NAN));
+    assert_eq!(not_a_number, Color::new(0.0, 1.0, 0.0, 0.0));
+
     let passthrough = Color::new(0.25, 0.5, 0.75, 0.35);
     assert_eq!(passthrough.to_linear().w, 0.35);
 }

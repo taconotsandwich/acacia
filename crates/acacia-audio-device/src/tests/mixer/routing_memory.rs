@@ -14,19 +14,16 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        buffer_size: 8,
-        physical_voices: 1,
-        virtual_voices: 2,
-        buses: ["A", "B"]
-            .into_iter()
-            .map(|name| AudioBusConfig {
-                name: name.into(),
-                ..Default::default()
-            })
-            .collect(),
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_buffer_size(8)
+        .with_physical_voices(1)
+        .with_virtual_voices(2)
+        .with_buses(
+            ["A", "B"]
+                .into_iter()
+                .map(|name| AudioBusConfig::default().with_name(name))
+                .collect(),
+        )
 }
 
 #[test]

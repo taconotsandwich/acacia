@@ -1,8 +1,8 @@
-use acacia_animation2d::{SpriteAnimationClip, SpriteAnimator, engine};
+use acacia_animation2d::{SpriteAnimationClip, SpriteAnimator, SpritePlayError, engine};
 use acacia_core::AssetId;
 use acacia_ffi_abi::{IdIn, required};
 use acacia_loader::AssetServer;
-use acacia_scripting_core::checked_write::write_component;
+use acacia_scripting_core::checked_write::{write_component, write_component_with_status};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::clock::parse_clock_id;
@@ -11,6 +11,7 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
+use crate::refusal::refuse_sprite;
 use crate::{MISSING_SPRITE_ANIMATOR, SPRITE_ANIMATOR_OVERLAY};
 
 pub(crate) fn write_play(world: &mut acacia_ecs::World, entity: acacia_core::Entity, id: AssetId) {
@@ -133,12 +134,13 @@ pub extern "C" fn acacia_sprite_animator_resume(entity: FfiEntity) -> StatusCode
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_animator_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<SpriteAnimator, f32, &'static str>(
+        write_component_with_status::<SpriteAnimator, f32, SpritePlayError>(
             acacia_core::Entity::from(entity),
             SPRITE_ANIMATOR_OVERLAY,
             MISSING_SPRITE_ANIMATOR,
             |_| engine::check_speed(speed),
             engine::apply_speed,
+            refuse_sprite,
         )
     })
 }
@@ -150,12 +152,13 @@ pub extern "C" fn acacia_sprite_animator_set_speed(entity: FfiEntity, speed: f32
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_animator_seek(entity: FfiEntity, time: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<SpriteAnimator, f32, &'static str>(
+        write_component_with_status::<SpriteAnimator, f32, SpritePlayError>(
             acacia_core::Entity::from(entity),
             SPRITE_ANIMATOR_OVERLAY,
             MISSING_SPRITE_ANIMATOR,
             |_| engine::check_seek(time),
             engine::apply_seek,
+            refuse_sprite,
         )
     })
 }

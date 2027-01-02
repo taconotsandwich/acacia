@@ -16,7 +16,7 @@ fn create(memory: &AudioMemory) -> (Tap, AudioRecording) {
             sample_rate: 48_000,
             channels: 2,
         },
-        AudioRecordingOptions { max_frames: 4 },
+        AudioRecordingOptions::default().with_max_frames(4),
         None,
         Some(memory),
     )
@@ -138,7 +138,7 @@ fn recording_export_reservation_matches_the_deliverable_capacity() {
                 sample_rate: 48_000,
                 channels: 2,
             },
-            AudioRecordingOptions { max_frames: 4 },
+            AudioRecordingOptions::default().with_max_frames(4),
             None,
             capacity,
             Some(&memory),
@@ -168,10 +168,7 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             Some(AudioMemoryCategory::Samples),
             Some(AudioMemoryCategory::Dsp),
         ] {
-            let config = acacia_audio_mixer::config::AudioMixerSettings {
-                buffer_size: 8,
-                ..Default::default()
-            };
+            let config = acacia_audio_mixer::config::AudioMixerSettings::default().with_buffer_size(8);
             let (sender, receiver) = crossbeam_channel::bounded(1);
             let mut audio = crate::AudioState::new(sender.clone(), &config);
             let mut mixer = crate::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -185,10 +182,10 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             let memory = audio.memory();
             let before = memory.usage(None).reserved_bytes;
             let mut create = || match voice {
-                Some(voice) => audio.start_voice_recording(voice, AudioRecordingOptions { max_frames: 4 }),
+                Some(voice) => audio.start_voice_recording(voice, AudioRecordingOptions::default().with_max_frames(4)),
                 None => mixer.start_recording(
                     acacia_audio_core::AudioBusId::MASTER,
-                    AudioRecordingOptions { max_frames: 4 },
+                    AudioRecordingOptions::default().with_max_frames(4),
                 ),
             };
             memory

@@ -72,9 +72,7 @@ pub fn to_binding_value(value: &ApiValue) -> Result<UIBindingValue, UICommandErr
         ApiValue::CollectionKeys(keys) => Ok(UIBindingValue::CollectionKeys(
             keys.iter().map(to_selection_key).collect(),
         )),
-        ApiValue::None | ApiValue::Color(_) | ApiValue::Vec2(_) | ApiValue::Vec3(_) | ApiValue::Vec4(_) => {
-            Err(UICommandError::WrongValueKind)
-        }
+        _ => Err(UICommandError::WrongValueKind),
     }
 }
 
@@ -145,6 +143,7 @@ pub fn to_collection_change(change: &ApiCollectionChange) -> Result<UICollection
             key: to_selection_key(key),
         },
         ApiCollectionChange::Clear => UICollectionChange::Clear,
+        _ => return Err(UICommandError::WrongValueKind),
     })
 }
 

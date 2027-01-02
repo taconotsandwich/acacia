@@ -211,11 +211,7 @@ impl Stage {
                 self.bank,
                 name,
                 StreamSource::Path(Arc::from(file.as_path())),
-                AudioBankLoadOptions {
-                    codec: AudioCodec::Wav,
-                    load_type: AudioClipLoadType::Buffer,
-                    max_frames: u64::from(frames),
-                },
+                AudioBankLoadOptions::new(AudioCodec::Wav, AudioClipLoadType::Buffer, u64::from(frames)),
             )
             .unwrap();
         format!("bank:{}/{name}", self.bank.raw())

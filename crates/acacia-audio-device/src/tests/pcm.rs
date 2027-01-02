@@ -11,11 +11,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
 fn controls(capacity: usize) -> (AudioMixer, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        sample_rate: 1000,
-        buffer_size: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_sample_rate(1000).with_buffer_size(4);
     let (sender, receiver) = crossbeam_channel::bounded(capacity);
     let audio = AudioState::new(sender, &config);
     (AudioMixer::new(audio.mixer_parts(), &config).unwrap(), receiver)
@@ -25,16 +21,12 @@ fn controls(capacity: usize) -> (AudioMixer, crossbeam_channel::Receiver<AudioCo
 fn bus_subscribers_observe_post_fader_pcm_independently_without_callback_allocations() {
     let (mut mixer, receiver) = controls(16);
     let mut first = mixer
-        .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions { capacity_frames: 4 })
+        .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions::default().with_capacity_frames(4))
         .unwrap();
     let mut second = mixer
-        .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions { capacity_frames: 16 })
+        .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions::default().with_capacity_frames(16))
         .unwrap();
-    let config = AudioMixerSettings {
-        sample_rate: 1000,
-        buffer_size: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_sample_rate(1000).with_buffer_size(4);
     let mut engine = MixerEngine::new_from_config(&config);
     engine.prepare_render(RenderLimits::new(4, 2), 1000).unwrap();
     engine
@@ -91,7 +83,10 @@ fn invalid_subscriptions_and_full_queues_preserve_slots_and_reaping_retries() {
     for capacity_frames in [0, 1_048_577] {
         assert!(
             mixer
-                .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions { capacity_frames })
+                .subscribe_pcm(
+                    AudioBusId::MASTER,
+                    AudioPcmOptions::default().with_capacity_frames(capacity_frames)
+                )
                 .is_err()
         );
     }

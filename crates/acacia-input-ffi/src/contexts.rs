@@ -59,8 +59,8 @@ pub unsafe extern "C" fn acacia_input_push_context(
                     return u32::MAX;
                 }
                 let blocking = match blocking {
-                    0 => InputBlocking::None,
-                    1 => InputBlocking::BoundControls,
+                    0 => InputBlocking::BoundControls,
+                    1 => InputBlocking::None,
                     2 => InputBlocking::All,
                     _ => {
                         set_last_error("invalid input blocking mode");

@@ -10,15 +10,14 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
 fn options(voices: u16, capacity: u32, max_message_bytes: u32) -> MidiSamplerOptions {
-    MidiSamplerOptions {
-        max_voices: voices,
-        max_message_bytes,
-        queue: MidiQueueOptions {
-            capacity,
-            max_bytes: max_message_bytes,
-        },
-        ..Default::default()
-    }
+    MidiSamplerOptions::default()
+        .with_max_voices(voices)
+        .with_max_message_bytes(max_message_bytes)
+        .with_queue(
+            MidiQueueOptions::default()
+                .with_capacity(capacity)
+                .with_max_bytes(max_message_bytes),
+        )
 }
 
 #[test]

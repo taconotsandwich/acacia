@@ -114,11 +114,7 @@ pub(super) fn unique_names<'a>(names: impl Iterator<Item = Option<&'a str>>) -> 
 /// The resolution and refresh rate of a mode winit lists.
 pub(super) fn video_mode_of(mode: &VideoModeHandle) -> VideoMode {
     let size = mode.size();
-    VideoMode {
-        width: size.width,
-        height: size.height,
-        refresh_rate_millihertz: mode.refresh_rate_millihertz(),
-    }
+    VideoMode::new(size.width, size.height, mode.refresh_rate_millihertz())
 }
 
 /// What is read of a monitor on every look at the list.

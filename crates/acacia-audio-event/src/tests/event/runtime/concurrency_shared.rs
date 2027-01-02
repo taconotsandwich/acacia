@@ -100,11 +100,9 @@ fn owner_cooldown_survives_controller_replacement_and_other_owners() {
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                limit_to_owner: true,
-                retrigger_seconds: 1.0,
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default()
+                .with_limit_to_owner(true)
+                .with_retrigger_seconds(1.0),
         )
         .unwrap();
     let first = create(&mut h, "first", &["shared"]);
@@ -159,13 +157,7 @@ fn interleaved_ids_do_not_skip_new_nested_events_during_update() {
 fn quietest_stealing_reads_live_controls_from_another_controller() {
     let mut h = Harness::new(16);
     h.audio
-        .configure_concurrency(
-            "shared",
-            AudioConcurrencySettings {
-                max_count: 2,
-                ..settings(AudioConcurrencyRule::StopQuietest)
-            },
-        )
+        .configure_concurrency("shared", settings(AudioConcurrencyRule::StopQuietest).with_max_count(2))
         .unwrap();
     let mut other = controller(&h);
     let a = create(&mut h, "a", &["shared"]);
@@ -187,14 +179,9 @@ fn ducking_ranks_members_across_controllers_and_recovers() {
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                max_count: 2,
-                ducking: AudioConcurrencyDucking {
-                    volume_scale: 0.25,
-                    ..Default::default()
-                },
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default()
+                .with_max_count(2)
+                .with_ducking(AudioConcurrencyDucking::default().with_volume_scale(0.25)),
         )
         .unwrap();
     let mut other = controller(&h);
@@ -222,10 +209,7 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                retrigger_seconds: 1.0,
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default().with_retrigger_seconds(1.0),
         )
         .unwrap();
     h.engine.advance_clock(96_000);
@@ -233,10 +217,7 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
     start(&mut h, a);
     h.events.stop(a, AudioFade::IMMEDIATE).unwrap();
     h.engine.advance_clock(36_000);
-    let config = AudioMixerSettings {
-        sample_rate: 96_000,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_sample_rate(96_000);
     let clock = Arc::new(DspClock::new(config.sample_rate));
     let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(16);
     let (_, reclaim) =

@@ -21,8 +21,8 @@ public enum EaseDirection : byte
 
 public enum CurveInterpolation : byte
 {
-    Step = 0,
-    Linear = 1,
+    Linear = 0,
+    Step = 1,
     CubicSpline = 2,
     CubicHermite = 3,
 }

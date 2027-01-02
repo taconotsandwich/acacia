@@ -57,7 +57,10 @@ pub(super) fn encode_read(read: AudioPcmRead) -> FfiAudioPcmRead {
 pub extern "C" fn acacia_audio_mixer_subscribe_pcm(bus: u32, capacity_frames: u32, out: Out<'_, u64>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         subscribe_to::<AudioMixer>(out, |mixer| {
-            mixer.subscribe_pcm(AudioBusId::from_raw(bus), AudioPcmOptions { capacity_frames })
+            mixer.subscribe_pcm(
+                AudioBusId::from_raw(bus),
+                AudioPcmOptions::default().with_capacity_frames(capacity_frames),
+            )
         })
     })
 }
@@ -69,7 +72,7 @@ pub extern "C" fn acacia_audio_voice_subscribe_pcm(voice: u32, capacity_frames: 
         subscribe_to::<acacia_audio_device::Audio>(out, |audio| {
             acacia_audio_device::AudioState::of_mut(audio).subscribe_pcm(
                 acacia_audio_core::AudioVoiceId::from_raw(voice),
-                AudioPcmOptions { capacity_frames },
+                AudioPcmOptions::default().with_capacity_frames(capacity_frames),
             )
         })
     })
@@ -85,7 +88,7 @@ pub extern "C" fn acacia_audio_input_subscribe_pcm(
     acacia_ffi_abi::guard(|| {
         subscribe_to::<acacia_audio_io::AudioInput>(out, |input| {
             acacia_audio_io::engine::managed_input(input, acacia_audio_io::AudioInputSessionId::from_raw(session))?
-                .subscribe_pcm(AudioPcmOptions { capacity_frames })
+                .subscribe_pcm(AudioPcmOptions::default().with_capacity_frames(capacity_frames))
         })
     })
 }

@@ -35,11 +35,9 @@ fn queue_secondary_window_once(world: &mut acacia_ecs::World) {
         return;
     }
 
-    let descriptor = WindowDescriptor {
-        title: "Acacia Secondary Window QA".to_string(),
-        size: acacia_window::WindowSize::new(520, 320),
-        ..WindowDescriptor::default()
-    };
+    let descriptor = WindowDescriptor::default()
+        .with_title("Acacia Secondary Window QA")
+        .with_size(acacia_window::WindowSize::new(520, 320));
     let id = world.resource_mut::<Windows>().create(&descriptor);
     world.resource_mut::<WindowCommands>().create_for(id, descriptor);
     world.resource_mut::<MultiWindowDemoState>().queued_secondary = true;

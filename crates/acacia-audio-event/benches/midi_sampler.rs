@@ -29,28 +29,26 @@ fn tone_bank() -> MidiSampleBank {
             frames,
             frames as f64 / f64::from(RATE),
         )],
-        vec![MidiInstrument {
-            bank: 0,
-            program: 0,
-            drums: false,
-            name: "tone".to_owned(),
-            regions: vec![MidiRegion {
-                keys: MidiKeyRange::default(),
-                velocities: MidiKeyRange::default(),
-                sample: 0,
-                sample_options: MidiSampleOptions {
-                    loop_region: Some(MidiSampleLoop {
-                        start_frame: 0,
-                        length_frames: frames,
-                    }),
-                    ..Default::default()
-                },
-                key_group: 0,
-                self_non_exclusive: false,
-                articulation: None,
-            }],
-            articulation: MidiArticulation::default(),
-        }],
+        vec![
+            MidiInstrument::default()
+                .with_bank(0)
+                .with_program(0)
+                .with_drums(false)
+                .with_name("tone")
+                .with_regions(vec![
+                    MidiRegion::default()
+                        .with_keys(MidiKeyRange::default())
+                        .with_velocities(MidiKeyRange::default())
+                        .with_sample(0)
+                        .with_sample_options(MidiSampleOptions::default().with_loop_region(MidiSampleLoop {
+                            start_frame: 0,
+                            length_frames: frames,
+                        }))
+                        .with_key_group(0)
+                        .with_self_non_exclusive(false),
+                ])
+                .with_articulation(MidiArticulation::default()),
+        ],
         MidiBankOptions::default(),
     )
     .expect("benchmark tone bank")
@@ -62,10 +60,7 @@ fn fresh(bank: &MidiSampleBank, file: Option<MidiFileTimeline>, voices: u16) -> 
         bank.clone(),
         file,
         RATE,
-        MidiSamplerOptions {
-            max_voices: voices,
-            ..Default::default()
-        },
+        MidiSamplerOptions::default().with_max_voices(voices),
     )
     .expect("benchmark MIDI sampler")
 }

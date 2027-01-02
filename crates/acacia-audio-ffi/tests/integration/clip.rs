@@ -105,20 +105,22 @@ fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_output
     *acacia_audio_core::engine::clip_metadata_mut(&mut clip) = std::sync::Arc::new(AudioClipMetadata {
         ambisonic_format: None,
         speaker_layout: None,
-        cues: vec![AudioCue {
-            id: 17,
-            frame: 123,
-            label: "入口".into(),
-            note: "Sing".into(),
-        }],
-        loops: vec![AudioSampleLoop {
-            id: 17,
-            kind: 1,
-            start: 123,
-            end: 456,
-            fraction: 99,
-            play_count: 3,
-        }],
+        cues: vec![
+            AudioCue::default()
+                .with_id(17)
+                .with_frame(123)
+                .with_label("入口")
+                .with_note("Sing"),
+        ],
+        loops: vec![
+            AudioSampleLoop::default()
+                .with_id(17)
+                .with_kind(1)
+                .with_start(123)
+                .with_end(456)
+                .with_fraction(99)
+                .with_play_count(3),
+        ],
     });
     let handle = Handle::<AudioClip>::new(acacia_core::AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);

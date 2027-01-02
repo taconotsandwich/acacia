@@ -18,10 +18,7 @@ fn repeat_units_preserve_complete_round_trips_and_iteration_counts() {
         let handle = acacia_tween::engine::clip_play(
             &TweenClip::delay(0.25)
                 .unwrap()
-                .with(TweenSettings {
-                    repeat,
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_repeat(repeat))
                 .unwrap(),
             &mut world,
         )
@@ -60,10 +57,7 @@ fn finite_repeat_counts_reject_zero_and_round_trip_conversion_does_not_overflow(
     }
     let clip = TweenClip::delay(1.)
         .unwrap()
-        .with(TweenSettings {
-            repeat: TweenRepeat::yoyo(u32::MAX).unwrap(),
-            ..Default::default()
-        })
+        .with(TweenSettings::default().with_repeat(TweenRepeat::yoyo(u32::MAX).unwrap()))
         .unwrap();
     assert_eq!(clip.duration(), u32::MAX as f64 * 2.);
     for mode in [
@@ -72,10 +66,7 @@ fn finite_repeat_counts_reject_zero_and_round_trip_conversion_does_not_overflow(
         TweenCycleMode::Rewind,
         TweenCycleMode::Incremental,
     ] {
-        let settings = TweenSettings {
-            repeat: TweenRepeat::forever(mode),
-            ..Default::default()
-        };
+        let settings = TweenSettings::default().with_repeat(TweenRepeat::forever(mode));
         assert!(TweenClip::delay(0.).unwrap().with(settings.clone()).is_err());
         assert_eq!(
             TweenClip::delay(1.).unwrap().with(settings).unwrap().duration(),
@@ -106,10 +97,7 @@ fn incremental_vec4_output_accumulates_cycle_displacement() {
                 .unwrap(),
             )
             .unwrap()
-            .with(TweenSettings {
-                repeat: TweenRepeat::incremental(3).unwrap(),
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_repeat(TweenRepeat::incremental(3).unwrap()))
             .unwrap(),
         &mut world,
     )
@@ -142,11 +130,11 @@ fn incremental_vec4_output_subtracts_nonzero_origin_from_cycle_displacement() {
                 .unwrap(),
             )
             .unwrap()
-            .with(TweenSettings {
-                repeat: TweenRepeat::incremental(3).unwrap(),
-                clock: TweenClock::Manual,
-                ..Default::default()
-            })
+            .with(
+                TweenSettings::default()
+                    .with_repeat(TweenRepeat::incremental(3).unwrap())
+                    .with_clock(TweenClock::Manual),
+            )
             .unwrap(),
         &mut world,
     )

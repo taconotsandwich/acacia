@@ -10,10 +10,7 @@ const RATE: u32 = 48_000;
 const HOP: usize = 64;
 
 fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        sample_rate: RATE,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_sample_rate(RATE);
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(sender, &config);
     (AudioMixer::new(fixture.parts(), &config).unwrap(), receiver)
@@ -32,11 +29,7 @@ fn take_analyzer(receiver: &crossbeam_channel::Receiver<AudioCommand>) -> Option
 #[test]
 fn the_game_reads_the_onsets_the_tap_published_and_can_reset_them() {
     let (mut mixer, receiver) = controls();
-    let options = AudioOnsetOptions {
-        window_size: 256,
-        hop_size: HOP,
-        ..Default::default()
-    };
+    let options = AudioOnsetOptions::default().with_window_size(256).with_hop_size(HOP);
     mixer.reset_onset(AudioBusId::MASTER).unwrap();
     mixer.start_onset(AudioBusId::MASTER, &options).unwrap();
     assert!(mixer.onset(AudioBusId::MASTER).is_none(), "nothing analyzed yet");

@@ -167,26 +167,21 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_ids_and_fie
     let mut queue = EngineEventQueue::new();
     let sample_rate = 48_000;
     assert!(acacia_audio_io::AudioDeviceListChange::default().publish(&mut queue));
-    assert!(
-        AudioInputDeviceLost {
-            session: acacia_audio_io::AudioInputSessionId::from_raw(42),
-        }
-        .publish(&mut queue)
-    );
+    assert!(AudioInputDeviceLost::new(acacia_audio_io::AudioInputSessionId::from_raw(42)).publish(&mut queue));
     for permission in [Undetermined, Pending, Granted, Denied] {
-        assert!(AudioInputPermissionChanged { permission }.publish(&mut queue));
+        assert!(AudioInputPermissionChanged::new(permission).publish(&mut queue));
     }
     assert!(AudioOutputDeviceChanged.publish(&mut queue));
     assert!(AudioOutputDeviceFailed.publish(&mut queue));
     assert!(publish_notice_to_engine_queue(
         &mut queue,
-        &PendingNotice::Subdivision(AudioSubdivisionEvent {
-            quantization: Quantization::NextSixteenthNote,
-            index: 3,
-            bar: 2,
-            beat: 4.75,
-            dsp_sample: 12_000,
-        }),
+        &PendingNotice::Subdivision(AudioSubdivisionEvent::new(
+            Quantization::NextSixteenthNote,
+            3,
+            2,
+            4.75,
+            12_000
+        )),
         sample_rate,
         None,
         false
@@ -237,15 +232,10 @@ fn the_plugin_forwards_stream_only_notices_to_unified_engine_queue_once() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
-    app.world.send_event(AudioInputPermissionChanged {
-        permission: AudioInputPermission::Granted,
-    });
-    app.world.send_event(acacia_audio_device::notices::AudioBeatEvent {
-        beat: 1.0,
-        bar: 1,
-        beat_in_bar: 0,
-        dsp_sample: 0,
-    });
+    app.world
+        .send_event(AudioInputPermissionChanged::new(AudioInputPermission::Granted));
+    app.world
+        .send_event(acacia_audio_device::notices::AudioBeatEvent::new(1.0, 1, 0, 0));
     app.update();
     let (batch, _) = enter_world(&mut app.world, |_| drain_audio_engine_events()).expect("no world is bound");
     assert_eq!(

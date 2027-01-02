@@ -119,10 +119,7 @@ fn a_call_of_another_kind_of_source_is_refused() {
     rig.render(64);
     rig.ctx(|ctx| {
         assert_eq!(tone.oscillator(ctx).unwrap(), AudioOscillatorOptions::default());
-        let low = AudioOscillatorOptions {
-            frequency: 110.0,
-            ..Default::default()
-        };
+        let low = AudioOscillatorOptions::default().with_frequency(110.0);
         tone.set_oscillator(ctx, low).unwrap();
         assert_eq!(tone.oscillator(ctx).unwrap(), low);
         tone.reset_oscillator_phase(ctx, 0.5).unwrap();
@@ -169,10 +166,7 @@ struct DeclaredVoiceScript {
 impl Start for DeclaredVoiceScript {
     fn start(&mut self, ctx: &mut ScriptCtx<'_>) {
         let clip = AudioClip::buffered(Arc::from([0.5; 480]), 48_000, 1, 480, 0.01);
-        let options = AudioPlayOptions {
-            looping: true,
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default().with_looping(true);
         self.voice = Some(ctx.resource_mut::<Audio>().unwrap().play(&clip, &options).unwrap());
     }
 }

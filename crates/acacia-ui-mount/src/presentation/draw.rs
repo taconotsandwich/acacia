@@ -3,6 +3,7 @@
 use acacia_core::{Color, Entity, Vector2, Vector4};
 use acacia_ecs::World;
 use acacia_text::ShapedText;
+use acacia_ui_api::value_codec::UIDrawItemPayload;
 use acacia_ui_api::{UICommandError, UIDrawKind, UIFillRule};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::LineHeight;
@@ -13,6 +14,7 @@ use crate::components::{UIElement, UILayoutState};
 pub const DRAW_ELEMENT: &str = "canvas";
 
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct UIDrawItem {
     pub kind: UIDrawKind,
     pub fill_rule: UIFillRule,
@@ -22,6 +24,22 @@ pub struct UIDrawItem {
     pub stroke_width: f32,
     pub font_size: f32,
     pub data: String,
+}
+
+impl From<UIDrawItemPayload> for UIDrawItem {
+    fn from(item: UIDrawItemPayload) -> Self {
+        let color = |[r, g, b, a]: [f32; 4]| acacia_core::engine::color(r, g, b, a);
+        Self {
+            kind: item.kind,
+            fill_rule: item.fill_rule,
+            bounds: Vector4::from_array(item.bounds),
+            fill: color(item.fill),
+            stroke: color(item.stroke),
+            stroke_width: item.stroke_width,
+            font_size: item.font_size,
+            data: item.data,
+        }
+    }
 }
 
 impl UIDrawItem {

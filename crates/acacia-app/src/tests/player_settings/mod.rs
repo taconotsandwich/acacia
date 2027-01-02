@@ -254,7 +254,7 @@ fn frame_modes_reject_unknown_ffi_values() {
             PresentMode::Mailbox
         ]
         .map(PresentMode::as_u8),
-        [0, 1, 2, 3]
+        [1, 0, 2, 3]
     );
     assert_eq!(PresentMode::from_u8(4), None);
 }

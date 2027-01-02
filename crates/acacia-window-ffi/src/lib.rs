@@ -137,11 +137,7 @@ pub fn window_error_status(error: &WindowError) -> StatusCode {
 }
 
 pub fn window_mode_to_u8(mode: WindowMode) -> u8 {
-    match mode {
-        WindowMode::Windowed => 0,
-        WindowMode::Borderless => 1,
-        WindowMode::Exclusive => 2,
-    }
+    mode as u8
 }
 
 pub fn window_mode_from_u8(mode: u8) -> Option<WindowMode> {
@@ -154,11 +150,7 @@ pub fn window_mode_from_u8(mode: u8) -> Option<WindowMode> {
 }
 
 pub fn window_theme_to_u8(theme: WindowTheme) -> u8 {
-    match theme {
-        WindowTheme::System => 0,
-        WindowTheme::Light => 1,
-        WindowTheme::Dark => 2,
-    }
+    theme as u8
 }
 
 pub fn window_theme_from_u8(theme: u8) -> Option<WindowTheme> {

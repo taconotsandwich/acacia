@@ -23,25 +23,20 @@ struct Harness {
 
 impl Harness {
     fn new(streamed: bool, start_at: Option<u64>) -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-            buffer_size: 64,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+            .with_buffer_size(64);
         let (tx, rx) = crossbeam_channel::bounded(32);
         let mut audio = AudioState::new(tx, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
         let data: Arc<[f32]> = (0..8192).map(|i| (i as f32 * 0.1).cos() * 0.2).collect();
         let clip = AudioClip::buffered(data.clone(), 48_000, 1, 8192, 8192.0 / 48_000.0);
         let voice = audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    playback_rate: 1.5,
-                    start_at: start_at.map(Into::into),
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &{
+                let mut options = AudioPlayOptions::default().with_playback_rate(1.5);
+                options.start_at = start_at.map(Into::into);
+                options
+            })
             .unwrap();
         let monitor = audio.voice_monitor(voice).unwrap();
         let mut command = rx.recv().unwrap();

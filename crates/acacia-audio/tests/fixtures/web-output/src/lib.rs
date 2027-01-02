@@ -42,10 +42,7 @@ pub fn boot() -> Result<(), JsValue> {
             .world.resource_mut::<Audio>())
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default().with_looping(true),
             )
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
         processing::remember(voice);

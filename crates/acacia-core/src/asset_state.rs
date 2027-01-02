@@ -3,6 +3,7 @@
 /// Residency and loading state of an asset handle in the asset server.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AssetState {
     /// Handle created, not yet queued.
     #[default]

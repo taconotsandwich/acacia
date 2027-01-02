@@ -1,3 +1,3 @@
 namespace Acacia.Engine.Audio;
 
-public readonly record struct MidiFileTrackInfo(ulong DurationTicks, uint EventCount);
+public readonly record struct MidiFileTrackInfo(ulong DurationTicks, int EventCount);

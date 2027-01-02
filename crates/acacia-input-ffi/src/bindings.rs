@@ -312,12 +312,12 @@ fn processor_overrides(overrides: FfiInputProcessorOverrides) -> Option<InputPro
         1 => Some(true),
         _ => None,
     };
-    Some(InputProcessorOverrides {
-        scale: [overrides.scale_x, overrides.scale_y].into(),
-        invert_x: flag(overrides.invert_x)?,
-        invert_y: flag(overrides.invert_y)?,
-        deadzone: flag(overrides.has_deadzone)?.then_some(overrides.deadzone),
-    })
+    let mut read = InputProcessorOverrides::default()
+        .with_scale([overrides.scale_x, overrides.scale_y].into())
+        .with_invert_x(flag(overrides.invert_x)?)
+        .with_invert_y(flag(overrides.invert_y)?);
+    read.deadzone = flag(overrides.has_deadzone)?.then_some(overrides.deadzone);
+    Some(read)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

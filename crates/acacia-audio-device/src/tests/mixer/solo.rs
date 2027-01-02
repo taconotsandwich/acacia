@@ -3,7 +3,6 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioSendConfig;
 use acacia_audio_mixer::config::AudioSidechainConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
@@ -50,18 +49,8 @@ fn render(engine: &mut MixerEngine, expected: f32) {
 fn additive_solo_keeps_subtrees_sends_and_return_inputs_without_leaking_shared_parent_inputs() {
     let mut config = config(vec![bus("A"), bus("A/Child"), bus("B"), bus("Return")]);
     config.sends = vec![
-        AudioSendConfig {
-            source: "A/Child".into(),
-            target: "Return".into(),
-            level: 0.5,
-            tap: AudioSendTap::PreFader,
-        },
-        AudioSendConfig {
-            source: "B".into(),
-            target: "Return".into(),
-            level: 0.25,
-            tap: AudioSendTap::PostFader,
-        },
+        AudioSendConfig::new("A/Child", "Return", 0.5, AudioSendTap::PreFader),
+        AudioSendConfig::new("B", "Return", 0.25, AudioSendTap::PostFader),
     ];
     let mut engine = MixerEngine::new_from_config(&config);
     for (id, value) in [(1, 0.01), (2, 0.02), (3, 0.04), (4, 0.08), (0, 0.16)] {
@@ -156,16 +145,14 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
 #[test]
 fn unsoloed_sidechain_keys_keep_processing_and_solo_does_not_pause_sources() {
     let config = config(vec![
-        AudioBusConfig {
-            sidechain: Some(AudioSidechainConfig {
-                key_bus: "Key".into(),
-                threshold_db: -20.0,
-                ratio: 2.0,
-                attack_seconds: 0.0,
-                release_seconds: 0.0,
-            }),
-            ..bus("Music")
-        },
+        (bus("Music")).with_sidechain(
+            AudioSidechainConfig::default()
+                .with_key_bus("Key")
+                .with_threshold_db(-20.0)
+                .with_ratio(2.0)
+                .with_attack_seconds(0.0)
+                .with_release_seconds(0.0),
+        ),
         bus("Key"),
     ]);
     let mut engine = MixerEngine::new_from_config(&config);
@@ -187,10 +174,7 @@ fn unsoloed_sidechain_keys_keep_processing_and_solo_does_not_pause_sources() {
 fn solo_uses_layout_indices_for_sparse_ids_and_the_last_supported_bus() {
     let config = config(
         (0..63)
-            .map(|index| AudioBusConfig {
-                id: Some(1000 + index),
-                ..bus(&format!("Bus{index}"))
-            })
+            .map(|index| (bus(&format!("Bus{index}"))).with_id(1000 + index))
             .collect(),
     );
     let mut engine = MixerEngine::new_from_config(&config);

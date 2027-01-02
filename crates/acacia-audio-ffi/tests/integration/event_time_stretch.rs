@@ -120,11 +120,10 @@ fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
         AudioState::of(&world.resource::<Audio>())
             .time_stretch(voice_id)
             .unwrap(),
-        AudioTimeStretchOptions {
-            tempo: 0.5,
-            transpose_semitones: -3.0,
-            quality: AudioTimeStretchQuality::LowLatency,
-        }
+        AudioTimeStretchOptions::default()
+            .with_tempo(0.5)
+            .with_transpose_semitones(-3.0)
+            .with_quality(AudioTimeStretchQuality::LowLatency)
     );
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);

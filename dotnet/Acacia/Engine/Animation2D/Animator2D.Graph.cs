@@ -17,7 +17,7 @@ public sealed partial class Animator2D
             unsafe
             {
                 byte* idBytes = stackalloc byte[16];
-                Animation2DInterop.ThrowIfFailed(
+                Animator2DException.ThrowIfFailed(
                     NativeMethods.acacia_animator2d_graph(Entity, (IntPtr)idBytes),
                     "Animator2D graph read failed"
                 );
@@ -35,7 +35,7 @@ public sealed partial class Animator2D
             {
                 byte* idBytes = stackalloc byte[16];
                 UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(idBytes, 16));
-                Animation2DInterop.ThrowIfFailed(
+                GraphInstanceException.ThrowIfFailed(
                     NativeMethods.acacia_animator2d_set_graph(Entity, (IntPtr)idBytes),
                     "Animator2D graph write failed"
                 );
@@ -103,25 +103,25 @@ public sealed partial class Animator2D
     internal float GetFloatByName(string name) => GetFloat(AnimationParameterName.Of(name));
 
     private void SetFloat(AnimationParameterName parameter, float value) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_float(Entity, parameter.Raw(), value),
             "Animation2D float parameter write failed"
         );
 
     private void SetBool(AnimationParameterName parameter, bool value) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_bool(Entity, parameter.Raw(), value ? (byte)1 : (byte)0),
             "Animation2D bool parameter write failed"
         );
 
     private void SetInt(AnimationParameterName parameter, int value) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_int(Entity, parameter.Raw(), value),
             "Animation2D int parameter write failed"
         );
 
     private void SetTrigger(AnimationParameterName parameter) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_trigger(Entity, parameter.Raw()),
             "Animation2D trigger parameter write failed"
         );
@@ -129,7 +129,7 @@ public sealed partial class Animator2D
     private unsafe float GetFloat(AnimationParameterName parameter)
     {
         float result;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_get_float(Entity, parameter.Raw(), (nint)(&result)),
             "Animation2D float parameter read failed"
         );
@@ -140,7 +140,7 @@ public sealed partial class Animator2D
     private unsafe bool GetBool(AnimationParameterName parameter)
     {
         byte result;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_get_bool(Entity, parameter.Raw(), (nint)(&result)),
             "Animation2D bool parameter read failed"
         );
@@ -150,7 +150,7 @@ public sealed partial class Animator2D
     private unsafe int GetInt(AnimationParameterName parameter)
     {
         int result;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_get_int(Entity, parameter.Raw(), (nint)(&result)),
             "Animation2D int parameter read failed"
         );

@@ -28,15 +28,13 @@ fn engine(physical: u32) -> MixerEngine {
 }
 
 fn listener(x: f32, weight: f32) -> AudioListener {
-    AudioListener {
-        position: (Vec3::X * x).to_script(),
-        weight,
-        ..Default::default()
-    }
+    AudioListener::default()
+        .with_position((Vec3::X * x).to_script())
+        .with_weight(weight)
 }
 
 fn selection(mask: u8, blend: AudioListenerBlend) -> AudioListenerSelection {
-    AudioListenerSelection { mask, blend }
+    AudioListenerSelection::default().with_mask(mask).with_blend(blend)
 }
 
 fn set_listener(engine: &mut MixerEngine, index: usize, listener: Option<AudioListener>) {

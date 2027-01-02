@@ -47,10 +47,10 @@ public sealed partial class AudioSourceGraphDefinition
     public AudioGraphLayout Validate() => ValidateBytes(BinaryValueWriter.EncodeTable(_value), 0, null);
 
     /// <summary>Also checks clip references, channel counts, and frequency against the mixer rate.</summary>
-    public AudioGraphLayout Validate(uint sampleRate, IReadOnlyDictionary<string, AudioClipAsset>? clips = null)
+    public AudioGraphLayout Validate(int sampleRate, IReadOnlyDictionary<string, AudioClipAsset>? clips = null)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(sampleRate);
-        return ValidateBytes(BinaryValueWriter.EncodeTable(_value), sampleRate, clips);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
+        return ValidateBytes(BinaryValueWriter.EncodeTable(_value), (uint)sampleRate, clips);
     }
 
     internal byte[] ToRuntimeBytes()
@@ -338,7 +338,7 @@ public sealed partial class AudioSourceGraphDefinition
                     (uint)bytes.Length,
                     sampleRate,
                     limits.TailSeconds,
-                    limits.ControlCapacity,
+                    (uint)limits.ControlCapacity,
                     (IntPtr)bindings,
                     (uint)scope.Bindings.Length,
                     (IntPtr)(&handle)

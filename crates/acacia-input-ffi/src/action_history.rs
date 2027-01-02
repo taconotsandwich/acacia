@@ -2,6 +2,8 @@
 use super::common::{action_id_from_ffi, custom_payload_required, write_custom_payload};
 #[cfg(feature = "input-maps")]
 use super::user_access::read_user;
+#[cfg(feature = "input-maps")]
+use crate::conversions::action_phase_to_ffi;
 use crate::ffi_types::{FfiActionPhase, FfiIntentEntry};
 use acacia_ffi_abi::Out;
 #[cfg(feature = "input-maps")]
@@ -23,12 +25,7 @@ pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> Ffi
                     return FfiActionPhase::WAITING;
                 };
                 read_user(user_index, |input, user| {
-                    match user.intent_log.phase(action_id, input.frame) {
-                        acacia_input::ActionPhase::Started => FfiActionPhase::STARTED,
-                        acacia_input::ActionPhase::Performed => FfiActionPhase::PERFORMED,
-                        acacia_input::ActionPhase::Canceled => FfiActionPhase::CANCELED,
-                        acacia_input::ActionPhase::Waiting => FfiActionPhase::WAITING,
-                    }
+                    action_phase_to_ffi(user.intent_log.phase(action_id, input.frame))
                 })
                 .unwrap_or(FfiActionPhase::WAITING)
             })

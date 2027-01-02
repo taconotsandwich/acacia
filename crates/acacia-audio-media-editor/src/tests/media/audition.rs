@@ -487,11 +487,10 @@ fn stretch_updates_preview_settings_and_rejects_invalid_input() {
     harness.type_text("audition-tempo", "1.25");
     harness.type_text("audition-transpose", "-3");
     harness.click("audition-stretch");
-    let expected = AudioTimeStretchOptions {
-        tempo: 1.25,
-        transpose_semitones: -3.0,
-        quality: AudioTimeStretchQuality::HighQuality,
-    };
+    let expected = AudioTimeStretchOptions::default()
+        .with_tempo(1.25)
+        .with_transpose_semitones(-3.0)
+        .with_quality(AudioTimeStretchQuality::HighQuality);
     harness.wait_status("stretch updated", |status| status.settings.stretch == expected);
     harness.update();
     let format = harness.bound("audition-format").unwrap();
@@ -510,11 +509,10 @@ fn stretch_updates_preview_settings_and_rejects_invalid_input() {
     harness.type_text("audition-tempo", "0.75");
     harness.type_text("audition-transpose", "2");
     harness.click("audition-stretch");
-    let next = AudioTimeStretchOptions {
-        tempo: 0.75,
-        transpose_semitones: 2.0,
-        quality: AudioTimeStretchQuality::HighQuality,
-    };
+    let next = AudioTimeStretchOptions::default()
+        .with_tempo(0.75)
+        .with_transpose_semitones(2.0)
+        .with_quality(AudioTimeStretchQuality::HighQuality);
     harness.wait_status("stretch updated after error", |status| status.settings.stretch == next);
     harness.update();
     let format = harness.bound("audition-format").unwrap();

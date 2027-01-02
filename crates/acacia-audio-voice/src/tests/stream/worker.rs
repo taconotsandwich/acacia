@@ -52,11 +52,9 @@ fn clip(frames: usize) -> StreamOpen {
         codec: AudioCodec::Wav,
         source_rate: 48_000,
         channels: 1,
-        buffers: AudioStreamBufferOptions {
-            ring_ms: 20,
-            decode_frames: 1024,
-            ..Default::default()
-        },
+        buffers: AudioStreamBufferOptions::default()
+            .with_ring_ms(20)
+            .with_decode_frames(1024),
         start_frame: 0,
         looping: false,
         loop_region: None,

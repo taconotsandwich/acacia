@@ -10,6 +10,7 @@ use acacia_audio_core::{AudioClipLoadType, AudioCodec};
 use acacia_core::AssetId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioBankLoadOptions {
     pub codec: AudioCodec,
     pub load_type: AudioClipLoadType,
@@ -17,6 +18,34 @@ pub struct AudioBankLoadOptions {
     /// advertises a frame count. For streams without a declared length, this
     /// bounds the scan used to determine duration without retaining PCM.
     pub max_frames: u64,
+}
+
+impl AudioBankLoadOptions {
+    pub const fn new(codec: AudioCodec, load_type: AudioClipLoadType, max_frames: u64) -> Self {
+        Self {
+            codec,
+            load_type,
+            max_frames,
+        }
+    }
+
+    /// Replaces [`Self::codec`].
+    pub fn with_codec(mut self, codec: AudioCodec) -> Self {
+        self.codec = codec;
+        self
+    }
+
+    /// Replaces [`Self::load_type`].
+    pub fn with_load_type(mut self, load_type: AudioClipLoadType) -> Self {
+        self.load_type = load_type;
+        self
+    }
+
+    /// Replaces [`Self::max_frames`].
+    pub fn with_max_frames(mut self, max_frames: u64) -> Self {
+        self.max_frames = max_frames;
+        self
+    }
 }
 
 impl<H: ControlHost> AudioBanks<H> {
@@ -86,7 +115,7 @@ impl<H: ControlHost> Registry<H> {
                 }
                 None
             }
-            AudioClipLoadType::Buffer => {
+            _ => {
                 if frames.is_some_and(|frames| frames > options.max_frames) {
                     return Err(invalid("audio exceeds the bank clip frame bound"));
                 }

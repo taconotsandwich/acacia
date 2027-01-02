@@ -300,10 +300,9 @@ fn through_portals<S: RoomSpace>(
     VoicePath {
         gain: route.openness,
         offset: S::lift_offset(S::sub(route.virtual_position, source)),
-        occlusion: AudioOcclusion {
-            occlusion: 0.0,
-            obstruction: settings.obstruction(route.angle),
-        },
+        occlusion: AudioOcclusion::default()
+            .with_occlusion(0.0)
+            .with_obstruction(settings.obstruction(route.angle)),
     }
 }
 

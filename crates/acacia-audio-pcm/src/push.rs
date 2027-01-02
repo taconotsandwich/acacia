@@ -6,6 +6,7 @@ use acacia_audio_core::{AudioBusId, AudioConcurrencyOptions, AudioError, AudioRe
 use acacia_audio_spatial::AudioAmbisonicOptions;
 
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct AudioPcmStreamOptions {
     pub ambisonic: Option<AudioAmbisonicOptions>,
     pub concurrency: AudioConcurrencyOptions,
@@ -18,6 +19,62 @@ pub struct AudioPcmStreamOptions {
     pub volume: f32,
     pub priority: acacia_audio_core::AudioPriority,
     pub fade_in: AudioFade,
+}
+
+impl AudioPcmStreamOptions {
+    /// Replaces [`Self::ambisonic`].
+    pub fn with_ambisonic(mut self, ambisonic: AudioAmbisonicOptions) -> Self {
+        self.ambisonic = Some(ambisonic);
+        self
+    }
+
+    /// Replaces [`Self::concurrency`].
+    pub fn with_concurrency(mut self, concurrency: AudioConcurrencyOptions) -> Self {
+        self.concurrency = concurrency;
+        self
+    }
+
+    /// Replaces [`Self::sample_rate`].
+    pub fn with_sample_rate(mut self, sample_rate: u32) -> Self {
+        self.sample_rate = sample_rate;
+        self
+    }
+
+    /// Replaces [`Self::channels`].
+    pub fn with_channels(mut self, channels: u16) -> Self {
+        self.channels = channels;
+        self
+    }
+
+    /// Replaces [`Self::latency_ms`].
+    pub fn with_latency_ms(mut self, latency_ms: u32) -> Self {
+        self.latency_ms = latency_ms;
+        self
+    }
+
+    /// Replaces [`Self::bus`].
+    pub fn with_bus(mut self, bus: AudioBusId) -> Self {
+        self.bus = bus;
+        self
+    }
+
+    /// Replaces [`Self::volume`].
+    pub fn with_volume(mut self, volume: f32) -> Self {
+        self.volume = volume;
+        self
+    }
+
+    /// Replaces [`Self::priority`].
+    pub fn with_priority(mut self, priority: acacia_audio_core::AudioPriority) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    /// Replaces [`Self::fade_in`].
+    pub fn with_fade_in(mut self, fade_in: AudioFade) -> Self {
+        self.fade_in = fade_in;
+        self
+    }
 }
 
 impl Default for AudioPcmStreamOptions {
@@ -66,6 +123,7 @@ impl Validate for AudioPcmStreamOptions {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct AudioPcmStreamStatus {
     pub capacity_frames: usize,
     pub buffered_frames: usize,

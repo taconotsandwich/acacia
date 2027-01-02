@@ -2,10 +2,7 @@ use acacia_core::engine::EntityBits;
 
 #[test]
 fn generalized_mutation_is_strictly_atomic_and_uses_utf16_patch_order() {
-    assert_eq!(
-        utf16_ordinal_cmp("\u{10000}", "\u{e000}"),
-        CmpOrdering::Less
-    );
+    assert_eq!(utf16_ordinal_cmp("\u{10000}", "\u{e000}"), CmpOrdering::Less);
     assert!(matches!(
         validate_mutation_patch_order(&[
             ReferenceMutationPatch::new("\u{e000}".to_owned(), vec![0], vec![0]),
@@ -128,18 +125,14 @@ fn derives_every_edge_from_payload_bytes_with_cycles_and_sharing() {
     let links = table.get(a).unwrap().links();
     assert_eq!(links.len(), 9);
     assert_eq!(links.iter().filter(|link| link.target() == a).count(), 2);
-    assert!(links
-        .iter()
-        .any(|link| link.storage() == ReferenceEdgeStorage::Array));
-    assert!(links
-        .iter()
-        .any(|link| link.storage() == ReferenceEdgeStorage::List));
-    assert!(links
-        .iter()
-        .any(|link| link.storage() == ReferenceEdgeStorage::Set));
-    assert!(links
-        .iter()
-        .any(|link| link.storage() == ReferenceEdgeStorage::DictionaryValue));
+    assert!(links.iter().any(|link| link.storage() == ReferenceEdgeStorage::Array));
+    assert!(links.iter().any(|link| link.storage() == ReferenceEdgeStorage::List));
+    assert!(links.iter().any(|link| link.storage() == ReferenceEdgeStorage::Set));
+    assert!(
+        links
+            .iter()
+            .any(|link| link.storage() == ReferenceEdgeStorage::DictionaryValue)
+    );
     assert!(links.iter().any(|link| matches!(
         link.slot(),
         ReferenceEdgeSlot::Dynamic {
@@ -159,16 +152,16 @@ fn replacement_rederives_edges_and_rolls_back_contract_mismatch() {
         Err(ReferenceTableError::ReferenceMutationRequired { .. })
     ));
     let mut payload = table.get(a).unwrap().payload().clone();
-    payload
-        .dynamic
-        .insert("Array".to_owned(), collection(&[b.value()]));
+    payload.dynamic.insert("Array".to_owned(), collection(&[b.value()]));
     table.replace_payload(a, payload).unwrap();
-    assert!(table
-        .get(a)
-        .unwrap()
-        .links()
-        .iter()
-        .any(|link| link.storage() == ReferenceEdgeStorage::Array && link.target() == b));
+    assert!(
+        table
+            .get(a)
+            .unwrap()
+            .links()
+            .iter()
+            .any(|link| link.storage() == ReferenceEdgeStorage::Array && link.target() == b)
+    );
 
     let error = table
         .replace_payload(
@@ -179,16 +172,15 @@ fn replacement_rederives_edges_and_rolls_back_contract_mismatch() {
             }),
         )
         .unwrap_err();
-    assert!(matches!(
-        error,
-        ReferenceTableError::ContractMismatch { .. }
-    ));
-    assert!(table
-        .get(a)
-        .unwrap()
-        .links()
-        .iter()
-        .any(|link| link.storage() == ReferenceEdgeStorage::Array && link.target() == b));
+    assert!(matches!(error, ReferenceTableError::ContractMismatch { .. }));
+    assert!(
+        table
+            .get(a)
+            .unwrap()
+            .links()
+            .iter()
+            .any(|link| link.storage() == ReferenceEdgeStorage::Array && link.target() == b)
+    );
 }
 
 fn collection(values: &[u64]) -> Vec<u8> {
@@ -233,9 +225,7 @@ fn transaction_loads_forward_cycle_and_advances_monotonically() {
             }),
         )
         .unwrap();
-    transaction
-        .insert_loaded(id_b, TYPE_B, payload_b(7))
-        .unwrap();
+    transaction.insert_loaded(id_b, TYPE_B, payload_b(7)).unwrap();
     transaction.commit().unwrap();
     assert_eq!(table.create(TYPE_B).unwrap().value(), 78);
     assert!(matches!(
@@ -286,9 +276,7 @@ fn script_roots_validate_contracts_and_owner_identity() {
     let mut table = new_table();
     let a = table.create(TYPE_A).unwrap();
     let script_payload = ReferencePayload::new(a.value().to_le_bytes().to_vec(), BTreeMap::new());
-    let roots = table
-        .roots_from_script_payload(SCRIPT, &script_payload)
-        .unwrap();
+    let roots = table.roots_from_script_payload(SCRIPT, &script_payload).unwrap();
     assert_eq!(roots, vec![table.root(a).unwrap()]);
     assert!(table.mark(&roots).unwrap().is_reachable(a));
     assert_eq!(
@@ -305,16 +293,18 @@ fn script_roots_validate_contracts_and_owner_identity() {
             .concrete_type_id(),
         TYPE_A
     );
-    assert!(table
-        .resolve_target(
-            SerializedTypeOwnerKind::Script,
-            SCRIPT,
-            "Root",
-            ReferenceFieldRole::Fixed,
-            ReferenceId::NULL,
-        )
-        .unwrap()
-        .is_none());
+    assert!(
+        table
+            .resolve_target(
+                SerializedTypeOwnerKind::Script,
+                SCRIPT,
+                "Root",
+                ReferenceFieldRole::Fixed,
+                ReferenceId::NULL,
+            )
+            .unwrap()
+            .is_none()
+    );
     assert!(matches!(
         table.resolve_target(
             SerializedTypeOwnerKind::Reference,
@@ -370,9 +360,7 @@ fn mark_sweep_handles_cycles_sharing_and_stale_marks() {
             }),
         )
         .unwrap();
-    transaction
-        .try_install_gc_handle(garbage, GCHandle(44))
-        .unwrap();
+    transaction.try_install_gc_handle(garbage, GCHandle(44)).unwrap();
     transaction.commit().unwrap();
 
     let root = table.root(kept).unwrap();
@@ -388,10 +376,7 @@ fn mark_sweep_handles_cycles_sharing_and_stale_marks() {
     table.try_install_gc_handle(kept, GCHandle(9)).unwrap();
     let payload = table.get(kept).unwrap().payload().clone();
     table.replace_payload(kept, payload).unwrap();
-    assert!(matches!(
-        table.sweep(mark),
-        Err(ReferenceTableError::StaleMark { .. })
-    ));
+    assert!(matches!(table.sweep(mark), Err(ReferenceTableError::StaleMark { .. })));
 }
 
 #[test]
@@ -414,10 +399,7 @@ fn no_op_transaction_preserves_revision_but_handle_change_invalidates() {
     transaction.commit().unwrap();
     assert_eq!(table.revision(), revision);
     assert!(table.graph_revision() > graph_revision);
-    assert!(matches!(
-        table.sweep(mark),
-        Err(ReferenceTableError::StaleMark { .. })
-    ));
+    assert!(matches!(table.sweep(mark), Err(ReferenceTableError::StaleMark { .. })));
 }
 
 #[test]
@@ -453,7 +435,8 @@ fn script_packet_layout_signature_goldens() {
     let zero = field_blob(0x100, 0, Vec::new(), Vec::new(), Vec::new());
     let (zero_hash, zero_signature) = script_packet_layout_signature(&zero).unwrap();
 
-    let dynamic = DynamicFieldEntry { former_names: Vec::new(),
+    let dynamic = DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
@@ -478,7 +461,8 @@ fn script_packet_layout_signature_goldens() {
     let rich = field_blob(
         0x200,
         8,
-        vec![FieldEntry { former_names: Vec::new(),
+        vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
@@ -527,24 +511,15 @@ fn clone_keeps_rids_and_payloads_but_clears_runtime_ownership() {
     ));
     let id = table.create(TYPE_B).unwrap();
     assert_ne!(table.revision(), 0);
-    assert_eq!(
-        table.try_install_gc_handle(id, GCHandle(123)).unwrap(),
-        GCHandle(123)
-    );
-    assert_eq!(
-        table.try_install_gc_handle(id, GCHandle(456)).unwrap(),
-        GCHandle(123)
-    );
+    assert_eq!(table.try_install_gc_handle(id, GCHandle(123)).unwrap(), GCHandle(123));
+    assert_eq!(table.try_install_gc_handle(id, GCHandle(456)).unwrap(), GCHandle(123));
     assert!(matches!(
         table.try_install_gc_handle(id, GCHandle(0)),
         Err(ReferenceTableError::NullGCHandle)
     ));
     let mut clone = table.clone();
     assert_eq!(clone.entity(), None);
-    assert_eq!(
-        clone.get(id).unwrap().payload(),
-        table.get(id).unwrap().payload()
-    );
+    assert_eq!(clone.get(id).unwrap().payload(), table.get(id).unwrap().payload());
     assert_eq!(clone.get(id).unwrap().gc_handle(), GCHandle(0));
     assert_eq!(clone.create(TYPE_B).unwrap().value(), id.value() + 1);
     assert_ne!(clone.owner(), table.owner());
@@ -555,18 +530,21 @@ fn clone_keeps_rids_and_payloads_but_clears_runtime_ownership() {
 #[test]
 fn transaction_replace_dynamic_field_and_resolve_target_among_multiple_fixed_rid_fields() {
     let mut metadata = fixture_metadata();
-    metadata.reference_types[0].field_blob.dynamic_fields.push(DynamicFieldEntry {
-        former_names: Vec::new(),
-        replication: Default::default(),
-        kind: DynamicFieldKind::List,
-        element_tag: DYNAMIC_TAG_I32,
-        key_tag: 0,
-        value_tag: 0,
-        name: "Tags".to_owned(),
-        element_layout: Vec::new(),
-        key_layout: Vec::new(),
-        value_layout: Vec::new(),
-    });
+    metadata.reference_types[0]
+        .field_blob
+        .dynamic_fields
+        .push(DynamicFieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            kind: DynamicFieldKind::List,
+            element_tag: DYNAMIC_TAG_I32,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Tags".to_owned(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
+        });
     metadata.reference_types[0]
         .field_blob
         .dynamic_defaults

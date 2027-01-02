@@ -167,12 +167,8 @@ impl AudioState {
             name: "bus",
             reason: "no bus has this name",
         })?;
-        let subscription = mixer.subscribe_pcm(
-            bus,
-            AudioPcmOptions {
-                capacity_frames: CAPACITY_FRAMES,
-            },
-        )?;
+        let subscription =
+            mixer.subscribe_pcm(bus, AudioPcmOptions::default().with_capacity_frames(CAPACITY_FRAMES))?;
         let format = subscription.format();
         let layout = self
             .mix_layout()

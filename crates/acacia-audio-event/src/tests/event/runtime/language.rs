@@ -183,11 +183,7 @@ fn a_failed_bank_load_keeps_the_old_language() {
     banks.insert(documents, "line", asset).unwrap();
     h.audio.set_language("en").unwrap();
 
-    let options = AudioBankLoadOptions {
-        codec: AudioCodec::Wav,
-        load_type: AudioClipLoadType::Buffer,
-        max_frames: FRAMES as u64,
-    };
+    let options = AudioBankLoadOptions::new(AudioCodec::Wav, AudioClipLoadType::Buffer, FRAMES as u64);
     assert!(acacia_audio_bank::engine::load_clip_bytes(&banks, german, "line", b"not audio", options).is_err());
     assert!(h.audio.set_language("de").is_err());
 

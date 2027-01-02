@@ -111,10 +111,7 @@ fn joins_insertions_and_child_time_scale_share_one_playhead() {
     let b = entity(&mut world);
     let c = entity(&mut world);
     let fast = to(a, 10.0, 1.0)
-        .with(TweenSettings {
-            time_scale: 2.0,
-            ..Default::default()
-        })
+        .with(TweenSettings::default().with_time_scale(2.0))
         .unwrap();
     let clip = TweenClip::sequence()
         .append(fast)
@@ -147,18 +144,12 @@ fn nested_cycles_preserve_callback_order_with_large_and_small_ticks() {
                 b.lock().unwrap().push('B')
             }))
             .unwrap()
-            .with(TweenSettings {
-                repeat: acacia_tween::TweenRepeat::restart(2).unwrap(),
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_repeat(acacia_tween::TweenRepeat::restart(2).unwrap()))
             .unwrap();
         let clip = TweenClip::sequence()
             .append(inner)
             .unwrap()
-            .with(TweenSettings {
-                repeat: acacia_tween::TweenRepeat::restart(2).unwrap(),
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_repeat(acacia_tween::TweenRepeat::restart(2).unwrap()))
             .unwrap();
         acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         for delta in steps {
@@ -198,15 +189,15 @@ fn yoyo_and_rewind_have_distinct_asymmetric_easing() {
         let mut world = world(4);
         let target = entity(&mut world);
         let clip = to(target, 10.0, 0.25)
-            .with(TweenSettings {
-                repeat: match mode {
-                    TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
-                    TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
-                    _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
-                },
-                ease: Ease::InQuad,
-                ..Default::default()
-            })
+            .with(
+                TweenSettings::default()
+                    .with_repeat(match mode {
+                        TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
+                        TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
+                        _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
+                    })
+                    .with_ease(Ease::InQuad),
+            )
             .unwrap();
         let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         let mut wait = acacia_tween::engine::handle_wait_async(&handle, &mut world, None).unwrap();
@@ -310,10 +301,7 @@ fn invalid_targets_are_reaped_before_pause_and_delay_checks() {
         let target = entity(&mut world);
         let handle = acacia_tween::engine::clip_play(
             &to(target, 1.0, 1.0)
-                .with(TweenSettings {
-                    delay: 20.0,
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_delay(20.0))
                 .unwrap(),
             &mut world,
         )

@@ -27,22 +27,22 @@ public sealed partial class NetSession
     }
 
     /// <summary>Lifecycle events dropped from the engine-facing bounded queue.</summary>
-    public ulong EngineEventsDropped
+    public long EngineEventsDropped
     {
         get
         {
             lock (_stateLock)
-                return _engineEventsDropped;
+                return (long)_engineEventsDropped;
         }
     }
 
     /// <summary>Lifecycle events dropped from the managed-facing bounded queue.</summary>
-    public ulong ManagedEventsDropped
+    public long ManagedEventsDropped
     {
         get
         {
             lock (_stateLock)
-                return _managedEventsDropped;
+                return (long)_managedEventsDropped;
         }
     }
 
@@ -79,34 +79,34 @@ public sealed partial class NetSession
         lock (_stateLock)
         {
             _stats = new NetStats(
-                stats.ConnectCommands,
-                stats.CancelConnectCommands,
-                stats.DisconnectCommands,
-                stats.SendCommands,
-                stats.BroadcastCommands,
-                stats.CommandBackpressure,
-                stats.CommandByteBackpressure,
-                stats.CommandDisconnected,
-                stats.TransportErrors,
-                stats.ConnectionsOpened,
-                stats.ConnectionsClosed,
-                stats.FramesSent,
-                stats.BytesSent,
-                stats.TransportPayloadsReceived,
-                stats.BytesReceived,
-                stats.FramesReceived,
-                stats.FrameDecodeErrors,
-                stats.PartialFrames,
-                stats.UnknownMessageIds,
-                stats.RawMessagesRouted,
-                stats.RawInboxMessagesDropped,
-                stats.RawInboxBytesDropped,
-                stats.TypedMessagesRouted,
-                stats.TypedInboxMessagesDropped,
-                stats.TypedInboxBytesDropped,
-                stats.TypedDecodeErrors,
-                stats.TapMessagesDropped,
-                stats.TapBytesDropped
+                (long)stats.ConnectCommands,
+                (long)stats.CancelConnectCommands,
+                (long)stats.DisconnectCommands,
+                (long)stats.SendCommands,
+                (long)stats.BroadcastCommands,
+                (long)stats.CommandBackpressure,
+                (long)stats.CommandByteBackpressure,
+                (long)stats.CommandDisconnected,
+                (long)stats.TransportErrors,
+                (long)stats.ConnectionsOpened,
+                (long)stats.ConnectionsClosed,
+                (long)stats.FramesSent,
+                (long)stats.BytesSent,
+                (long)stats.TransportPayloadsReceived,
+                (long)stats.BytesReceived,
+                (long)stats.FramesReceived,
+                (long)stats.FrameDecodeErrors,
+                (long)stats.PartialFrames,
+                (long)stats.UnknownMessageIds,
+                (long)stats.RawMessagesRouted,
+                (long)stats.RawInboxMessagesDropped,
+                (long)stats.RawInboxBytesDropped,
+                (long)stats.TypedMessagesRouted,
+                (long)stats.TypedInboxMessagesDropped,
+                (long)stats.TypedInboxBytesDropped,
+                (long)stats.TypedDecodeErrors,
+                (long)stats.TapMessagesDropped,
+                (long)stats.TapBytesDropped
             );
         }
     }

@@ -93,10 +93,9 @@ impl Scene {
                 }
             }
         }
-        let selection = AudioListenerSelection {
-            mask: 0x81,
-            blend: AudioListenerBlend::Weighted,
-        };
+        let selection = AudioListenerSelection::default()
+            .with_mask(0x81)
+            .with_blend(AudioListenerBlend::Weighted);
         let settings = AudioSourceSettings {
             listeners: selection,
             ..Default::default()
@@ -114,14 +113,12 @@ impl Scene {
         let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    placement: Some(match dimension {
+                &AudioPlayOptions::default()
+                    .with_placement(match dimension {
                         AudioGeometryDimension::TwoD => AudioPlacement::Attached2D(source),
                         AudioGeometryDimension::ThreeD => AudioPlacement::Attached3D(source),
-                    }),
-                    listeners: selection,
-                    ..Default::default()
-                },
+                    })
+                    .with_listeners(selection),
             )
             .unwrap();
         Self {
@@ -136,13 +133,13 @@ impl Scene {
         AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>())
             .set_geometry_occlusion(
                 self.voice,
-                Some(AudioGeometryOcclusion {
-                    dimension: self.dimension,
-                    layer_mask: layers,
-                    include_triggers: triggers,
-                    query_interval_seconds: 0.0,
-                    ..Default::default()
-                }),
+                Some(
+                    AudioGeometryOcclusion::default()
+                        .with_dimension(self.dimension)
+                        .with_layer_mask(layers)
+                        .with_include_triggers(triggers)
+                        .with_query_interval_seconds(0.0),
+                ),
             )
             .unwrap();
     }

@@ -24,9 +24,9 @@ public sealed unsafe class MidiFile : IDisposable
                     memory.RequireHandle(),
                     (IntPtr)data,
                     bytes.Length,
-                    resolved.MaxBytes,
-                    resolved.MaxEvents,
-                    resolved.MaxTracks,
+                    (uint)resolved.MaxBytes,
+                    (uint)resolved.MaxEvents,
+                    (ushort)resolved.MaxTracks,
                     (IntPtr)(&id)
                 ),
                 "MIDI file parsing failed"
@@ -50,16 +50,18 @@ public sealed unsafe class MidiFile : IDisposable
         }
     }
 
-    public MidiFileTrackInfo GetTrack(ushort track)
+    public MidiFileTrackInfo GetTrack(int track)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(track);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(track, ushort.MaxValue);
         lock (_handle.Gate)
         {
             FfiMidiFileTrackInfo value;
             AudioInterop.Check(
-                NativeMethods.acacia_audio_midi_file_track_info(_handle.Id, track, (IntPtr)(&value)),
+                NativeMethods.acacia_audio_midi_file_track_info(_handle.Id, (ushort)track, (IntPtr)(&value)),
                 "MIDI track info failed"
             );
-            return new(value.DurationTicks, value.EventCount);
+            return new(value.DurationTicks, (int)value.EventCount);
         }
     }
 
@@ -81,25 +83,34 @@ public sealed unsafe class MidiFile : IDisposable
         return info;
     }
 
-    public MidiFileEvent GetEvent(ushort track, uint index)
+    public MidiFileEvent GetEvent(int track, int index)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(track);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(track, ushort.MaxValue);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
         lock (_handle.Gate)
         {
-            FfiMidiFileEventInfo info = Read(track, index, Span<byte>.Empty);
+            FfiMidiFileEventInfo info = Read((ushort)track, (uint)index, Span<byte>.Empty);
             byte[] bytes = new byte[checked((int)info.ByteCount)];
             if (bytes.Length != 0)
-                Read(track, index, bytes);
+                Read((ushort)track, (uint)index, bytes);
             return MidiFileEvent.FromNative(in info, bytes);
         }
     }
 
-    public MidiFileTimeline CreateTimeline(ushort sequence, uint sampleRate)
+    public MidiFileTimeline CreateTimeline(ushort sequence, int sampleRate)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
         lock (_handle.Gate)
         {
             ulong id;
             AudioInterop.Check(
-                NativeMethods.acacia_audio_midi_file_timeline_create(_handle.Id, sequence, sampleRate, (IntPtr)(&id)),
+                NativeMethods.acacia_audio_midi_file_timeline_create(
+                    _handle.Id,
+                    sequence,
+                    (uint)sampleRate,
+                    (IntPtr)(&id)
+                ),
                 "MIDI timeline creation failed"
             );
             return new(id);

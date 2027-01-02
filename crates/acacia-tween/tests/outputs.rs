@@ -313,16 +313,7 @@ fn punch_damping_decays_output_amplitude_over_time() {
     let mut world = World::new();
     let (target, values) = scalar(0.);
     acacia_tween::engine::clip_play(
-        &TweenEffects::punch(
-            target,
-            2.,
-            1.,
-            TweenPunchSettings {
-                frequency: 1.,
-                damping: 2.,
-            },
-        )
-        .unwrap(),
+        &TweenEffects::punch(target, 2., 1., TweenPunchSettings::new(1., 2.)).unwrap(),
         &mut world,
     )
     .unwrap();
@@ -386,22 +377,10 @@ fn shake_returns_exact_baseline_when_curve_hits_unit_progress_mid_clip() {
     )
     .unwrap();
     acacia_tween::engine::clip_play(
-        &TweenEffects::shake(
-            target,
-            100.,
-            1.,
-            TweenShakeSettings {
-                frequency: 3.,
-                damping: 0.,
-                seed: 7,
-            },
-        )
-        .unwrap()
-        .with(TweenSettings {
-            curve: Some(curve),
-            ..Default::default()
-        })
-        .unwrap(),
+        &TweenEffects::shake(target, 100., 1., TweenShakeSettings::new(3., 0., 7))
+            .unwrap()
+            .with(TweenSettings::default().with_curve(curve))
+            .unwrap(),
         &mut world,
     )
     .unwrap();

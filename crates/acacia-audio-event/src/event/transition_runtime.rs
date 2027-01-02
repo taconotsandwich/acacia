@@ -191,13 +191,13 @@ impl AudioEvents {
             };
         }
         instance.last_transition = Some(acacia_audio_mixer::event::transition_status::TransitionObservation {
-            status: acacia_audio_mixer::event::transition_status::AudioTransitionStatus {
-                cancellation_requested: false,
-                phase: acacia_audio_mixer::event::transition_status::AudioTransitionPhase::Preparing,
-                late_policy: request.late_policy,
-                destination_seconds: request.seconds,
-                start_sample: None,
-            },
+            status: acacia_audio_mixer::event::transition_status::AudioTransitionStatus::new(
+                false,
+                acacia_audio_mixer::event::transition_status::AudioTransitionPhase::Preparing,
+                request.late_policy,
+                request.seconds,
+                None,
+            ),
             progress: None,
         });
         instance.transition = Some(request);

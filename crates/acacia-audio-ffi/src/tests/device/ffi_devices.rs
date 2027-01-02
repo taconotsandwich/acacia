@@ -22,15 +22,15 @@ fn entry(
     channels: Option<u16>,
     sample_rate: Option<u32>,
 ) -> AudioDeviceInfo {
-    AudioDeviceInfo {
-        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
-        id: id.to_owned(),
-        name: name.to_owned(),
+    AudioDeviceInfo::new(
+        id.to_owned(),
+        acacia_audio_mixer::backend::AudioBackend::CoreAudio,
+        name.to_owned(),
         kind,
         is_default,
         channels,
         sample_rate,
-    }
+    )
 }
 
 /// A world whose device list holds a duplex device under one id, both

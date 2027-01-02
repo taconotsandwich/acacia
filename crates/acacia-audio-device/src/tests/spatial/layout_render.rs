@@ -22,14 +22,12 @@ struct Harness {
 
 impl Harness {
     fn new(layout: AudioSpeakerLayout, kind: BuiltInSpatializer, spatial: bool, explicit: bool) -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 16,
-            physical_voices: 1,
-            virtual_voices: 1,
-            mix_layout: Some(layout.clone()),
-            spatializer: kind.into(),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(16)
+            .with_physical_voices(1)
+            .with_virtual_voices(1)
+            .with_mix_layout(layout.clone())
+            .with_spatializer(kind.into());
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(sender.clone(), &config);
         let mut engine = MixerEngine::new_from_config(&config);
@@ -44,14 +42,12 @@ impl Harness {
             128.0 / 48_000.0,
         );
         let voice = audio
-            .play(
-                &source,
-                &AudioPlayOptions {
-                    mix_matrix: explicit
-                        .then(|| AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &layout)),
-                    ..Default::default()
-                },
-            )
+            .play(&source, &{
+                let mut options = AudioPlayOptions::default();
+                options.mix_matrix =
+                    explicit.then(|| AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &layout));
+                options
+            })
             .unwrap();
         if spatial {
             sender
@@ -134,25 +130,14 @@ fn hrtf_ears_and_tails_follow_the_declared_stereo_order() {
 #[test]
 fn two_channels_with_other_roles_are_not_assumed_to_be_front_stereo() {
     let layout = AudioSpeakerLayout::new(vec![AudioSpeaker::FrontCenter, AudioSpeaker::LowFrequency]).unwrap();
-    let config = AudioMixerSettings {
-        mix_layout: Some(layout.clone()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(layout.clone());
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
     let source = AudioClip::buffered(vec![0.25, 0.5].into(), 48_000, 2, 1, 1.0 / 48_000.0)
         .with_speaker_layout(layout)
         .unwrap();
-    audio
-        .play(
-            &source,
-            &AudioPlayOptions {
-                pan: 1.0,
-                ..Default::default()
-            },
-        )
-        .unwrap();
+    audio.play(&source, &AudioPlayOptions::default().with_pan(1.0)).unwrap();
     while let Ok(command) = receiver.try_recv() {
         engine.apply_command(command).unwrap();
     }

@@ -17,13 +17,14 @@ pub extern "C" fn acacia_audio_reflect_set_settings(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|state| {
-            state.set_reflection_settings(AudioReflectSettings {
-                enabled: enabled != 0,
-                max_order,
-                max_reflections,
-                max_distance,
-                level_db,
-            })
+            state.set_reflection_settings(
+                AudioReflectSettings::default()
+                    .with_enabled(enabled != 0)
+                    .with_max_order(max_order)
+                    .with_max_reflections(max_reflections)
+                    .with_max_distance(max_distance)
+                    .with_level_db(level_db),
+            )
         })
     })
 }
@@ -94,14 +95,17 @@ pub unsafe extern "C" fn acacia_audio_reflect_set_diffraction(
             return crate::value::invalid("diffraction points must hold two floats each");
         };
         with_audio_state_mut(|state| {
-            state.set_diffraction_settings(AudioDiffractionSettings {
-                max_portals,
-                points: points
-                    .iter()
-                    .map(|&[angle, obstruction]| (angle, obstruction))
-                    .collect(),
-                shape,
-            })
+            state.set_diffraction_settings(
+                AudioDiffractionSettings::default()
+                    .with_max_portals(max_portals)
+                    .with_points(
+                        points
+                            .iter()
+                            .map(|&[angle, obstruction]| (angle, obstruction))
+                            .collect(),
+                    )
+                    .with_shape(shape),
+            )
         })
     })
 }

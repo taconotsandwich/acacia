@@ -60,6 +60,7 @@ impl MixerEngine {
                         .layout
                         .send_index(source, destination, tap)
                         .map(|slot| &mut self.graph.send_automation[slot]),
+                    _ => None,
                 };
                 if let Some(slot) = slot {
                     std::mem::swap(slot, &mut curve);

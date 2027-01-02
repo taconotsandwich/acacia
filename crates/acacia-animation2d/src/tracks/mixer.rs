@@ -829,10 +829,7 @@ impl TrackMixer2D {
             if let Some(front) = self.tracks[track].queue.front() {
                 let fade = front
                     .fade_seconds
-                    .map(|seconds| AnimationFade {
-                        seconds,
-                        curve: front.fade_curve,
-                    })
+                    .map(|seconds| AnimationFade::new(seconds, front.fade_curve))
                     .unwrap_or_else(|| self.mix_for(cur_clip_id, front.clip_id));
                 let trigger_time = front.delay.unwrap_or_else(|| (cur_duration - fade.seconds).max(0.0));
                 let rest_clip = (trigger_time - elapsed_now).max(0.0);

@@ -162,6 +162,7 @@ fn next_effect_generation() -> u64 {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum AudioEffectLoadState {
     Ready,
     NeedsImpulse,

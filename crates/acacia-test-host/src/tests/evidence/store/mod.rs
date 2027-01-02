@@ -11,10 +11,7 @@ fn portable_evidence_compares_reviewed_bytes_and_retains_source_clock_and_diff()
         name: "score".into(),
         value,
         tolerance: SnapshotTolerance::default(),
-        source: Some(acacia_test::SourceLocation {
-            file: "Cases.cs".into(),
-            line: 42,
-        }),
+        source: Some(acacia_test::SourceLocation::new("Cases.cs", 42)),
     };
     let mut baseline =
         Evidence::with_store("/update".into(), Path::new("/project"), "case", true, store.clone()).unwrap();

@@ -26,7 +26,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The core tier modules, `script`, `testing`, `__private` and one module per namespace: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, or a `pub mod` that lists items of several script modules by name |
+| `src/lib.rs` | The core tier modules, `script`, `testing`, `__private` and one module per namespace, each script item under one path: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, or a `pub mod` that lists items of several script modules by name |
 | `tests/integration/` | The integration binary: `tween_targets` and the `rust_facade` probes |
 
 ## Key types
@@ -52,7 +52,7 @@ Package: none. Zone: runtime.
   `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, script feature passes, `Graphics`, `GraphicsDeviceLimits`, `GraphicsScriptExt`, `ColorVision`, its enums and `ColorVisionError`), `rendering2d` (`acacia-render2d` and `acacia-rendering2d-script`'s `Camera2DScriptExt`), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
   settings of `acacia-render` and `acacia-post`, `SkinInfluence`, `SkinInfluences`, `SkinInfluencesError`, `Material`, `ProjectionType`), `persistence` (save types,
   `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window` with `Monitors`, `FileDialogFilter`, `FileDialogOptions`, `WindowSafeArea`, `ScreenOrientation`, `ScreenOrientations`, `acacia-window-script`'s `Window` and `Cursor`, `WindowId`, `WindowSize`,
-  `WindowMode`, `PresentMode`, `CursorLockMode`, `CursorMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.
+  `WindowMode`, `PresentMode`, `CursorLockMode`, `CursorMode`). `app`, `core`, `ecs` and `script` list their items too, without what one of these holds: an item has one path.
 - Packages with no script items (`acacia-cameras`, `acacia-timeline`) have a feature but no module.
 
 ## Invariants and decisions

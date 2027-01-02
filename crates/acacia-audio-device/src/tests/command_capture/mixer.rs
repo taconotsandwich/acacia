@@ -29,35 +29,23 @@ use acacia_audio_spatial::{MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedA
 use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        buses: vec![
-            AudioBusConfig {
-                name: "Dry".into(),
-                id: Some(41),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Room".into(),
-                id: Some(9),
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4)
+        .with_buses(vec![
+            AudioBusConfig::default().with_name("Dry").with_id(41),
+            AudioBusConfig::default().with_name("Room").with_id(9),
+        ])
 }
 
 fn play(run: &mut Run) -> AudioVoiceId {
     run.audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                bus: AudioBusId::from_raw(41),
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_bus(AudioBusId::from_raw(41))
+                .with_looping(true),
         )
         .unwrap()
 }
@@ -89,10 +77,9 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
     let mut replacement = config;
     replacement.buses[0].parent = Some("Room".into());
     replacement.buses[0].vca = Some("Music".into());
-    replacement.vcas.push(AudioVcaConfig {
-        name: "Music".into(),
-        volume_db: -2.5,
-    });
+    replacement
+        .vcas
+        .push(AudioVcaConfig::default().with_name("Music").with_volume_db(-2.5));
     replacement.buses[1].effects.push(AudioEffectConfig::Tremolo {
         rate_hz: 77.0,
         depth: 0.8,
@@ -231,7 +218,7 @@ fn single_reverb_snapshot(bus: AudioBusId, fade_seconds: f32, level: f32) -> Pre
             },
             send: RecordedAudioSendPayload {
                 bus,
-                layers: ZoneLayerMask::ALL.value(),
+                layers: ZoneLayerMask::ALL.0,
                 listener_mask: 0xFF,
                 weight: 1.0,
                 blend_distance: 0.0,
@@ -251,11 +238,11 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
     let mut config = config();
     config.buses[0].volume_db = -80.0;
     for index in 0..8 {
-        config.buses.push(AudioBusConfig {
-            name: format!("Return{index}"),
-            id: Some(100 + index),
-            ..Default::default()
-        });
+        config.buses.push(
+            AudioBusConfig::default()
+                .with_name(format!("Return{index}"))
+                .with_id(100 + index),
+        );
     }
     let mut run = Run::configured(config);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -299,7 +286,7 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
                     },
                     send: RecordedAudioSendPayload {
                         bus,
-                        layers: ZoneLayerMask::ALL.value(),
+                        layers: ZoneLayerMask::ALL.0,
                         listener_mask: 0xFF,
                         weight: 1.0,
                         blend_distance: 0.0,
@@ -476,16 +463,8 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
     .unwrap();
     let mut curve = AutomationCurve::new(
         &[
-            AudioAutomationPoint {
-                dsp_sample: 0,
-                value: -30.0,
-                shape: CurveShape::Linear,
-            },
-            AudioAutomationPoint {
-                dsp_sample: 64,
-                value: -3.0,
-                shape: CurveShape::Linear,
-            },
+            AudioAutomationPoint::new(0, -30.0, CurveShape::Linear),
+            AudioAutomationPoint::new(64, -3.0, CurveShape::Linear),
         ],
         &acacia_audio_core::AudioMemory::default(),
     )

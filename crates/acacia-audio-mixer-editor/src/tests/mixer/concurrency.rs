@@ -20,23 +20,22 @@ const NAMELESS: &str = "type = \"acacia.audio.audiomixersettings\"\n\n[[concurre
 
 const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = \"Master\"\npriority = 128\nmax_instances = 1\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 
-const SETTINGS: AudioConcurrencySettings = AudioConcurrencySettings {
-    max_count: 3,
-    rule: AudioConcurrencyRule::StopOldest,
-    limit_to_owner: true,
-    retrigger_seconds: 0.25,
-    steal_fade: AudioFade {
-        seconds: 0.5,
-        shape: CurveShape::SCurve,
-    },
-    ducking: AudioConcurrencyDucking {
-        volume_scale: 0.5,
-        mode: AudioDuckingMode::Priority,
-        attack_seconds: 0.125,
-        recovery_seconds: 0.75,
-        can_recover: false,
-    },
-};
+fn settings() -> AudioConcurrencySettings {
+    AudioConcurrencySettings::default()
+        .with_max_count(3)
+        .with_rule(AudioConcurrencyRule::StopOldest)
+        .with_limit_to_owner(true)
+        .with_retrigger_seconds(0.25)
+        .with_steal_fade(AudioFade::new(0.5, CurveShape::SCurve))
+        .with_ducking(
+            AudioConcurrencyDucking::default()
+                .with_volume_scale(0.5)
+                .with_mode(AudioDuckingMode::Priority)
+                .with_attack_seconds(0.125)
+                .with_recovery_seconds(0.75)
+                .with_can_recover(false),
+        )
+}
 
 fn values(index: usize) -> Vec<FieldEdit> {
     let path = format!("concurrency[{index}].settings");
@@ -67,16 +66,16 @@ fn a_new_group_is_planned_whole_and_a_declared_one_in_place() {
         FieldEdit::set("concurrency[0].name", "Steps"),
     ];
     first.extend(values(0));
-    assert_eq!(plan_set_group(BARE, "Steps", SETTINGS).unwrap(), first);
+    assert_eq!(plan_set_group(BARE, "Steps", settings()).unwrap(), first);
 
     // A hand-written group that left out a table gets it first.
     let mut held = vec![FieldEdit::set("concurrency[0].settings.steal_fade", "{}")];
     held.extend(values(0));
-    assert_eq!(plan_set_group(HELD, "Steps", SETTINGS).unwrap(), held);
+    assert_eq!(plan_set_group(HELD, "Steps", settings()).unwrap(), held);
 
     let mut bare = vec![FieldEdit::set("concurrency[0].settings", "{}")];
     bare.extend(values(0));
-    assert_eq!(plan_set_group(NAMELESS, "Steps", SETTINGS).unwrap(), bare);
+    assert_eq!(plan_set_group(NAMELESS, "Steps", settings()).unwrap(), bare);
 
     let mut second = vec![
         FieldEdit::Add {
@@ -85,25 +84,16 @@ fn a_new_group_is_planned_whole_and_a_declared_one_in_place() {
         FieldEdit::set("concurrency[1].name", "Wind"),
     ];
     second.extend(values(1));
-    assert_eq!(plan_set_group(HELD, "Wind", SETTINGS).unwrap(), second);
+    assert_eq!(plan_set_group(HELD, "Wind", settings()).unwrap(), second);
 }
 
 #[test]
 fn what_the_runtime_refuses_plans_nothing() {
-    let zero = AudioConcurrencySettings {
-        max_count: 0,
-        ..SETTINGS
-    };
+    let zero = settings().with_max_count(0);
     assert!(plan_set_group(BARE, "Steps", zero).is_err());
-    let loud = AudioConcurrencySettings {
-        ducking: AudioConcurrencyDucking {
-            volume_scale: 2.0,
-            ..SETTINGS.ducking
-        },
-        ..SETTINGS
-    };
+    let loud = settings().with_ducking(settings().ducking.with_volume_scale(2.0));
     assert!(plan_set_group(BARE, "Steps", loud).is_err());
-    assert!(plan_set_group(BARE, " ", SETTINGS).is_err());
+    assert!(plan_set_group(BARE, " ", settings()).is_err());
 }
 
 #[test]
@@ -189,11 +179,9 @@ fn joining(groups: &[&str], max_instances: u8) -> AudioEventDefinition {
 }
 
 fn problems(settings: AudioConcurrencySettings, events: &[AudioEventDefinition]) -> Vec<String> {
-    let config = AudioMixerSettings {
-        concurrency: vec![group(settings)],
-        virtual_voices: 8,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_concurrency(vec![group(settings)])
+        .with_virtual_voices(8);
     let events: Vec<(String, AudioEventDefinition)> = events
         .iter()
         .map(|event| ("assets/step.acaciadata".to_string(), event.clone()))
@@ -204,10 +192,7 @@ fn problems(settings: AudioConcurrencySettings, events: &[AudioEventDefinition])
 #[test]
 fn settings_that_work_against_each_other_show() {
     let step = joining(&["Steps"], 1);
-    let quiet = AudioConcurrencySettings {
-        max_count: 2,
-        ..Default::default()
-    };
+    let quiet = AudioConcurrencySettings::default().with_max_count(2);
     assert_eq!(
         problems(quiet, std::slice::from_ref(&step)),
         Vec::<String>::new(),
@@ -215,48 +200,28 @@ fn settings_that_work_against_each_other_show() {
     );
 
     for (settings, shown) in [
-        (AudioConcurrencySettings { max_count: 9, ..quiet }, "above the 8 voices"),
+        (quiet.with_max_count(9), "above the 8 voices"),
         (
-            AudioConcurrencySettings {
-                steal_fade: AudioFade {
-                    seconds: 0.5,
-                    shape: CurveShape::Linear,
-                },
-                ..quiet
-            },
+            quiet.with_steal_fade(AudioFade::new(0.5, CurveShape::Linear)),
             "its steal fade never runs",
         ),
         (
-            AudioConcurrencySettings {
-                max_count: 1,
-                ducking: AudioConcurrencyDucking {
-                    volume_scale: 0.5,
-                    ..Default::default()
-                },
-                ..quiet
-            },
+            quiet
+                .with_max_count(1)
+                .with_ducking(AudioConcurrencyDucking::default().with_volume_scale(0.5)),
             "nothing to duck",
         ),
         (
-            AudioConcurrencySettings {
-                ducking: AudioConcurrencyDucking {
-                    attack_seconds: 0.5,
-                    ..Default::default()
-                },
-                ..quiet
-            },
+            quiet.with_ducking(AudioConcurrencyDucking::default().with_attack_seconds(0.5)),
             "so nothing ducks",
         ),
         (
-            AudioConcurrencySettings {
-                ducking: AudioConcurrencyDucking {
-                    volume_scale: 0.5,
-                    recovery_seconds: 0.5,
-                    can_recover: false,
-                    ..Default::default()
-                },
-                ..quiet
-            },
+            quiet.with_ducking(
+                AudioConcurrencyDucking::default()
+                    .with_volume_scale(0.5)
+                    .with_recovery_seconds(0.5)
+                    .with_can_recover(false),
+            ),
             "its recovery time never runs",
         ),
     ] {
@@ -268,10 +233,7 @@ fn settings_that_work_against_each_other_show() {
 
 #[test]
 fn groups_and_events_that_do_not_meet_show() {
-    let quiet = AudioConcurrencySettings {
-        max_count: 2,
-        ..Default::default()
-    };
+    let quiet = AudioConcurrencySettings::default().with_max_count(2);
     let lines = problems(quiet, &[]);
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("No event joins 'Steps'"), "{lines:?}");
@@ -288,10 +250,7 @@ fn groups_and_events_that_do_not_meet_show() {
     assert!(lines[0].contains("A limit of 4 cannot be reached"), "{lines:?}");
 
     // Per owner, the group's count is not the whole game's.
-    let owned = AudioConcurrencySettings {
-        limit_to_owner: true,
-        ..quiet
-    };
+    let owned = quiet.with_limit_to_owner(true);
     assert_eq!(
         event_group_problems(&joining(&["Steps"], 4), &[group(owned)]),
         Vec::new()

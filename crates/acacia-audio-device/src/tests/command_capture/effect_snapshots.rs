@@ -34,16 +34,8 @@ fn processed(config: &AudioEffectConfig) -> PreparedEffect {
         0,
         &mut AutomationCurve::new(
             &[
-                AudioAutomationPoint {
-                    dsp_sample: 0,
-                    value: min * 0.8 + max * 0.2,
-                    shape: CurveShape::Linear,
-                },
-                AudioAutomationPoint {
-                    dsp_sample: 300,
-                    value: min * 0.6 + max * 0.4,
-                    shape: CurveShape::Linear,
-                },
+                AudioAutomationPoint::new(0, min * 0.8 + max * 0.2, CurveShape::Linear),
+                AudioAutomationPoint::new(300, min * 0.6 + max * 0.4, CurveShape::Linear),
             ],
             &acacia_audio_core::AudioMemory::default(),
         )
@@ -67,7 +59,8 @@ fn processed(config: &AudioEffectConfig) -> PreparedEffect {
 #[test]
 fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_controls() {
     for kind in AudioEffectKind::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .take(14)
         .chain([
             AudioEffectKind::Eq,

@@ -92,11 +92,10 @@ pub unsafe extern "C" fn acacia_audio_midi_file_parse(
                 MidiFile::parse(
                     &crate::device::memory::resolve(memory)?,
                     data,
-                    MidiFileOptions {
-                        max_bytes,
-                        max_events,
-                        max_tracks,
-                    },
+                    MidiFileOptions::default()
+                        .with_max_bytes(max_bytes)
+                        .with_max_events(max_events)
+                        .with_max_tracks(max_tracks),
                 )
                 .map_err(status_from_audio_error)
             })

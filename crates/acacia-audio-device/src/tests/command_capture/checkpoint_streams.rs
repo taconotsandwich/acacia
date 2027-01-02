@@ -173,10 +173,11 @@ fn command_capture_checkpoint_records_existing_drift_correction() {
         24000,
         1,
         40,
-        Some(AudioInputDriftOptions {
-            response_seconds: 0.1,
-            max_correction_ppm: 5000.0,
-        }),
+        Some(
+            AudioInputDriftOptions::default()
+                .with_response_seconds(0.1)
+                .with_max_correction_ppm(5000.0),
+        ),
         None,
     )
     .unwrap();
@@ -319,11 +320,10 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
                     loop_region: Some(100..2000),
                     time_stretch: Some(
                         acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                            AudioTimeStretchOptions {
-                                tempo: 0.713,
-                                transpose_semitones: 2.317,
-                                quality: AudioTimeStretchQuality::LowLatency,
-                            },
+                            AudioTimeStretchOptions::default()
+                                .with_tempo(0.713)
+                                .with_transpose_semitones(2.317)
+                                .with_quality(AudioTimeStretchQuality::LowLatency),
                             1,
                             48000,
                             &acacia_audio_core::AudioMemory::default(),

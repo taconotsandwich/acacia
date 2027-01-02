@@ -11,10 +11,7 @@ use super::support::{kept, param};
 
 #[test]
 fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
-    let config = AudioMixerSettings {
-        sample_rate: 48_000,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_sample_rate(48_000);
     let (tx, rx) = crossbeam_channel::bounded(32);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();

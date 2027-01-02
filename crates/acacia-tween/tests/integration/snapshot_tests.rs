@@ -18,10 +18,7 @@ fn out_bounce_position_trace_60_ticks() {
             Vector3::ZERO,
             Vector3::new(0.0, 10.0, 0.0),
             1.0,
-            TweenSettings {
-                ease: Ease::OutBounce,
-                ..Default::default()
-            },
+            TweenSettings::default().with_ease(Ease::OutBounce),
         )
         .unwrap(),
         &mut world,

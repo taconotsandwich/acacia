@@ -8,6 +8,7 @@ use crate::{Input, InputValue};
 
 /// A pen's buttons: its tip, its eraser end and the buttons on its barrel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PenButton {
     Tip,
     Eraser,

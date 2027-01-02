@@ -15,10 +15,7 @@ use glam::{Quat, Vec3};
 fn scene() -> (App, Entity, AudioClip) {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        buffer_size: 32,
-        ..Default::default()
-    });
+    app.add_resource(AudioMixerSettings::default().with_buffer_size(32));
     app.add_plugin(AudioPlugin::without_output());
     app.world
         .register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
@@ -62,10 +59,7 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                placement: Some(AudioPlacement::Attached2D(entity)),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_placement(AudioPlacement::Attached2D(entity)),
         )
         .unwrap();
     assert_samples(&mut app, [0.0, 1.0]);
@@ -91,10 +85,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
     let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                placement: Some(AudioPlacement::Attached3D(entity)),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_placement(AudioPlacement::Attached3D(entity)),
         )
         .unwrap();
     // Keep the original component's bookkeeping entry to exercise detachment.
@@ -166,15 +157,13 @@ fn listener_relative_ambisonic_playback_ignores_the_attached_entity_orientation(
     let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                placement: Some(AudioPlacement::Attached3D(entity)),
-                ambisonic: Some(AudioAmbisonicOptions {
-                    rotation: left.to_script(),
-                    space: AudioAmbisonicSpace::Listener,
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_placement(AudioPlacement::Attached3D(entity))
+                .with_ambisonic(
+                    AudioAmbisonicOptions::default()
+                        .with_rotation(left.to_script())
+                        .with_space(AudioAmbisonicSpace::Listener),
+                ),
         )
         .unwrap();
     assert_samples(&mut app, [1.0, 0.0]);
@@ -200,11 +189,9 @@ fn source_rotation_queue_retries_publish_the_latest_observation() {
     let voice = state
         .play(
             &clip,
-            &AudioPlayOptions {
-                placement: Some(AudioPlacement::Attached3D(entity)),
-                ambisonic: Some(AudioAmbisonicOptions::default()),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_placement(AudioPlacement::Attached3D(entity))
+                .with_ambisonic(AudioAmbisonicOptions::default()),
         )
         .unwrap();
     let mut cache = AudioSourceVelocityCache::default();

@@ -60,8 +60,8 @@ impl FfiEaseDirection {
 pub struct FfiCurveInterpolation(pub u8);
 
 impl FfiCurveInterpolation {
-    pub const STEP: Self = Self(0);
-    pub const LINEAR: Self = Self(1);
+    pub const LINEAR: Self = Self(0);
+    pub const STEP: Self = Self(1);
     pub const CUBIC_SPLINE: Self = Self(2);
     pub const CUBIC_HERMITE: Self = Self(3);
 }

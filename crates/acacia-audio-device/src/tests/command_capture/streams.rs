@@ -173,10 +173,11 @@ fn command_capture_replays_input_clock_drift_without_a_live_capture_device() {
         24000,
         1,
         40,
-        Some(AudioInputDriftOptions {
-            response_seconds: 0.1,
-            max_correction_ppm: 5000.0,
-        }),
+        Some(
+            AudioInputDriftOptions::default()
+                .with_response_seconds(0.1)
+                .with_max_correction_ppm(5000.0),
+        ),
         None,
     )
     .unwrap();
@@ -209,11 +210,10 @@ fn command_capture_replays_stream_time_stretch_and_source_cursors() {
     };
     start.time_stretch = Some(
         acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-            AudioTimeStretchOptions {
-                tempo: 0.8,
-                transpose_semitones: 2.0,
-                quality: AudioTimeStretchQuality::LowLatency,
-            },
+            AudioTimeStretchOptions::default()
+                .with_tempo(0.8)
+                .with_transpose_semitones(2.0)
+                .with_quality(AudioTimeStretchQuality::LowLatency),
             1,
             48000,
             &acacia_audio_core::AudioMemory::default(),

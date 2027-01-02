@@ -16,8 +16,8 @@ public sealed class TweenRepeatTests
         Assert.Equal(6, TweenClip.Delay(1).With(new() { Repeat = TweenRepeat.Rewind(3) }).Duration);
         Assert.Equal(3, TweenClip.Delay(1).With(new() { Repeat = TweenRepeat.Incremental(3) }).Duration);
         Assert.Equal(
-            (double)uint.MaxValue * 2,
-            TweenClip.Delay(1).With(new() { Repeat = TweenRepeat.Yoyo(uint.MaxValue) }).Duration
+            (double)int.MaxValue * 2,
+            TweenClip.Delay(1).With(new() { Repeat = TweenRepeat.Yoyo(int.MaxValue) }).Duration
         );
         Assert.Throws<TweenException>(() => TweenRepeat.Restart(0));
         Assert.Throws<TweenException>(() => TweenRepeat.Yoyo(0));
@@ -65,7 +65,7 @@ public sealed class TweenRepeatTests
             TweenPlugin.Advance(0.25 * legs - 0.125, TweenClock.Manual, TweenUpdatePhase.EarlyUpdate);
             Assert.True(handle.IsActive);
             TweenPlugin.Advance(0.125, TweenClock.Manual, TweenUpdatePhase.EarlyUpdate);
-            Assert.Equal(legs, handleWait.Settled().CompletedCycles);
+            Assert.Equal((long)legs, handleWait.Settled().CompletedCycles);
             Assert.Equal(TweenOutcome.Completed, handleWait.Outcome());
             Assert.Equal(1, calls);
         }

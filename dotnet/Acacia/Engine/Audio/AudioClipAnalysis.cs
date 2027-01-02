@@ -108,7 +108,7 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
         {
             FfiAudioEnvelopeSnapshot value;
             return HasValue(NativeMethods.acacia_audio_analysis_get_envelope(RequireHandle(), (IntPtr)(&value)))
-                ? new AudioEnvelopeSnapshot(value.Level, value.SampleRate, value.DspSample, value.Sequence)
+                ? new AudioEnvelopeSnapshot(value.Level, (int)value.SampleRate, value.DspSample, value.Sequence)
                 : null;
         }
     }
@@ -123,10 +123,10 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
                     value.Flux,
                     value.Threshold,
                     value.Rms,
-                    value.SampleRate,
+                    (int)value.SampleRate,
                     value.DspSample,
                     value.Sequence,
-                    value.OnsetCount,
+                    (long)value.OnsetCount,
                     value.LastOnsetSample,
                     value.DroppedEvents
                 )
@@ -138,7 +138,7 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
     {
         FfiAudioOnsetEvent value;
         return HasValue(NativeMethods.acacia_audio_analysis_poll_onset(RequireHandle(), (IntPtr)(&value)))
-            ? new AudioOnsetEvent(value.DspSample, value.Strength, value.SampleRate)
+            ? new AudioOnsetEvent(value.DspSample, value.Strength, (int)value.SampleRate)
             : null;
     }
 

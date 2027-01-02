@@ -171,17 +171,17 @@ fn action_phase_to_event_phase(phase: ActionPhase) -> Option<EventPhase> {
         ActionPhase::Started => Some(EventPhase::Start),
         ActionPhase::Performed => Some(EventPhase::Update),
         ActionPhase::Canceled => Some(EventPhase::Cancel),
-        ActionPhase::Waiting => None,
+        _ => None,
     }
 }
 
 #[cfg(feature = "action-maps")]
 const fn action_phase_byte(phase: ActionPhase) -> u8 {
     match phase {
-        ActionPhase::Waiting => 0,
         ActionPhase::Started => 1,
         ActionPhase::Performed => 2,
         ActionPhase::Canceled => 3,
+        _ => 0,
     }
 }
 

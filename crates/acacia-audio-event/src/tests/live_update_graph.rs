@@ -65,10 +65,7 @@ fn graph(memory: &AudioMemory, sample: f32) -> AudioSourceGraph {
             memory,
             None,
             48_000,
-            AudioSourceGraphOptions {
-                tail_seconds: 0.0,
-                ..Default::default()
-            },
+            AudioSourceGraphOptions::default().with_tail_seconds(0.0),
             |_| Some(clip.clone()),
         )
         .unwrap()
@@ -102,10 +99,7 @@ fn set_gain(
 
 #[test]
 fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_controls() {
-    let config = AudioMixerSettings {
-        mix_layout: Some(AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(AudioSpeakerLayout::mono());
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -171,10 +165,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
 
 #[test]
 fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
-    let config = AudioMixerSettings {
-        mix_layout: Some(AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(AudioSpeakerLayout::mono());
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -226,10 +217,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
         voice,
         graph_id: original,
         definition: Box::new(definition.clone()),
-        options: AudioSourceGraphOptions {
-            tail_seconds: 0.0,
-            ..Default::default()
-        },
+        options: AudioSourceGraphOptions::default().with_tail_seconds(0.0),
         at: 4,
         fade: AudioFade::IMMEDIATE,
     };

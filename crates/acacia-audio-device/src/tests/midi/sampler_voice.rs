@@ -19,11 +19,9 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        buffer_size: 32,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_buffer_size(32);
     let (tx, rx) = crossbeam_channel::bounded(32);
     (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
@@ -62,14 +60,8 @@ fn sampler_voice_scheduling_pause_message_retirement_and_key_off_do_not_allocate
         .play_midi(
             &instrument(),
             None,
-            MidiSamplerOptions {
-                max_voices: 4,
-                ..Default::default()
-            },
-            &AudioPlayOptions {
-                start_at: Some(10.into()),
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(4),
+            &AudioPlayOptions::default().with_start_at(10.into()),
         )
         .unwrap();
     let monitor = audio.midi_sampler_monitor(voice).unwrap();
@@ -119,25 +111,15 @@ fn sampler_voice_scheduling_pause_message_retirement_and_key_off_do_not_allocate
 #[test]
 fn sampler_queue_count_and_bytes_reject_without_retiring_payloads_on_callback() {
     for queue in [
-        MidiQueueOptions {
-            capacity: 1,
-            max_bytes: 100,
-        },
-        MidiQueueOptions {
-            capacity: 4,
-            max_bytes: 3,
-        },
+        MidiQueueOptions::default().with_capacity(1).with_max_bytes(100),
+        MidiQueueOptions::default().with_capacity(4).with_max_bytes(3),
     ] {
         let (mut audio, mut mixer, rx) = controls();
         let voice = audio
             .play_midi(
                 &instrument(),
                 None,
-                MidiSamplerOptions {
-                    max_voices: 2,
-                    queue,
-                    ..Default::default()
-                },
+                MidiSamplerOptions::default().with_max_voices(2).with_queue(queue),
                 &AudioPlayOptions::default(),
             )
             .unwrap();
@@ -175,10 +157,7 @@ fn sampler_musical_deadlines_move_with_tempo_and_keep_deadline_order() {
         .play_midi(
             &instrument(),
             None,
-            MidiSamplerOptions {
-                max_voices: 2,
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(2),
             &AudioPlayOptions::default(),
         )
         .unwrap();
@@ -206,10 +185,7 @@ fn rendered_midi_freezes_shared_deadlines_before_a_delayed_tempo_edit_is_applied
         .play_midi(
             &instrument(),
             None,
-            MidiSamplerOptions {
-                max_voices: 2,
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(2),
             &AudioPlayOptions::default(),
         )
         .unwrap();
@@ -258,10 +234,7 @@ fn file_end_clears_live_input_without_allowing_queued_notes_to_revive_playback()
         .play_midi(
             &instrument(),
             Some(&short_file()),
-            MidiSamplerOptions {
-                max_voices: 2,
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(2),
             &AudioPlayOptions::default(),
         )
         .unwrap();
@@ -288,11 +261,7 @@ fn paused_file_seek_chases_notes_and_reclaims_replaced_sampler_off_callback() {
         .play_midi(
             &instrument(),
             Some(&short_file()),
-            MidiSamplerOptions {
-                max_voices: 2,
-                looping: true,
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(2).with_looping(true),
             &AudioPlayOptions::default(),
         )
         .unwrap();
@@ -330,11 +299,7 @@ fn file_voice_renders_exact_events_loops_and_live_controls_override_equal_file_d
         .play_midi(
             &instrument(),
             Some(&file),
-            MidiSamplerOptions {
-                max_voices: 2,
-                looping: true,
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(2).with_looping(true),
             &AudioPlayOptions::default(),
         )
         .unwrap();
@@ -361,22 +326,10 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
     let (mut audio, _mixer, rx) = controls();
     let bank = instrument();
     for sampler in [
-        MidiSamplerOptions {
-            max_voices: 0,
-            ..Default::default()
-        },
-        MidiSamplerOptions {
-            device_id: 127,
-            ..Default::default()
-        },
-        MidiSamplerOptions {
-            looping: true,
-            ..Default::default()
-        },
-        MidiSamplerOptions {
-            max_message_bytes: 1_048_576,
-            ..Default::default()
-        },
+        MidiSamplerOptions::default().with_max_voices(0),
+        MidiSamplerOptions::default().with_device_id(127),
+        MidiSamplerOptions::default().with_looping(true),
+        MidiSamplerOptions::default().with_max_message_bytes(1_048_576),
     ] {
         assert!(
             audio
@@ -390,10 +343,7 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
                 &bank,
                 Some(&short_file()),
                 Default::default(),
-                &AudioPlayOptions {
-                    start_time: 1.0,
-                    ..Default::default()
-                }
+                &AudioPlayOptions::default().with_start_time(1.0)
             )
             .is_err()
     );
@@ -402,10 +352,7 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
         .play_midi(
             &bank,
             None,
-            MidiSamplerOptions {
-                max_voices: 2,
-                ..Default::default()
-            },
+            MidiSamplerOptions::default().with_max_voices(2),
             &AudioPlayOptions::default(),
         )
         .unwrap();
@@ -437,12 +384,10 @@ fn sampler_messages_at_each_byte_budget_are_sent_and_one_byte_over_is_refused() 
             .play_midi(
                 &instrument(),
                 None,
-                MidiSamplerOptions {
-                    max_voices: 1,
-                    queue: MidiQueueOptions { capacity: 4, max_bytes },
-                    max_message_bytes,
-                    ..Default::default()
-                },
+                MidiSamplerOptions::default()
+                    .with_max_voices(1)
+                    .with_queue(MidiQueueOptions::default().with_capacity(4).with_max_bytes(max_bytes))
+                    .with_max_message_bytes(max_message_bytes),
                 &AudioPlayOptions::default(),
             )
             .unwrap();

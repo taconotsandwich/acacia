@@ -108,10 +108,7 @@ pub(super) unsafe fn descriptors(
             }
             _ => return Err(invalid("invalid processor parameter shape or default")),
         };
-        let parameter = AudioEffectParameterInfo {
-            name: Cow::Owned(name.into()),
-            shape,
-        };
+        let parameter = AudioEffectParameterInfo::from_shape(String::from(name), shape);
         parameter.validate()?;
         parameters.push(parameter);
     }
@@ -189,6 +186,7 @@ pub(super) fn to_ffi(value: &AudioEffectParameterValue<'_>) -> sdk::FfiAudioEffe
             result.data = value.as_ptr();
             result.data_len = value.len() as u32;
         }
+        _ => {}
     }
     result
 }

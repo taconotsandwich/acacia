@@ -31,21 +31,16 @@ fn applied(form: &ConcurrencyForm) -> Result<AudioEventDefinition, acacia_audio_
 fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
     ConcurrencyGroupConfig {
         name: name.to_string(),
-        settings: AudioConcurrencySettings {
-            max_count,
-            ..Default::default()
-        },
+        settings: AudioConcurrencySettings::default().with_max_count(max_count),
     }
 }
 
 fn messages(event: &AudioEventDefinition, others: &[(String, AudioEventDefinition)], voices: u32) -> Vec<String> {
     // Every group the event joins is declared, and holds whatever it could ask.
     let concurrency = event.concurrency.iter().map(|name| group(name, 4096)).collect();
-    let mixer = AudioMixerSettings {
-        virtual_voices: voices,
-        concurrency,
-        ..Default::default()
-    };
+    let mixer = AudioMixerSettings::default()
+        .with_virtual_voices(voices)
+        .with_concurrency(concurrency);
     concurrency_problems(event, others, &mixer)
         .iter()
         .map(ToString::to_string)
@@ -224,10 +219,7 @@ fn a_group_the_mixer_leaves_out_or_keeps_too_small_is_a_conflict() {
     let mut joined = event();
     joined.concurrency = vec!["Steps".to_string(), "Voices".to_string()];
     joined.max_instances = 4;
-    let mixer = AudioMixerSettings {
-        concurrency: vec![group("Steps", 2)],
-        ..Default::default()
-    };
+    let mixer = AudioMixerSettings::default().with_concurrency(vec![group("Steps", 2)]);
     let shown: Vec<String> = concurrency_problems(&joined, &[], &mixer)
         .iter()
         .map(ToString::to_string)

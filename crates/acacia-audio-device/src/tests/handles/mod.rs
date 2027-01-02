@@ -37,34 +37,20 @@ struct Rig {
 
 impl Rig {
     fn new() -> Self {
-        let bus = |name: &str| AudioBusConfig {
-            name: name.into(),
-            ..Default::default()
-        };
-        let config = AudioMixerSettings {
-            buses: vec![
-                AudioBusConfig {
-                    vca: Some("Band".into()),
-                    ..bus("Music")
-                },
-                AudioBusConfig {
-                    parent: Some("Music".into()),
-                    ..bus("Drums")
-                },
+        let bus = |name: &str| AudioBusConfig::default().with_name(name);
+        let config = AudioMixerSettings::default()
+            .with_buses(vec![
+                (bus("Music")).with_vca("Band"),
+                (bus("Drums")).with_parent("Music"),
                 bus("Hall"),
-            ],
-            vcas: vec![AudioVcaConfig {
-                name: "Band".into(),
-                volume_db: 0.0,
-            }],
-            sends: vec![AudioSendConfig {
-                source: "Drums".into(),
-                target: "Hall".into(),
-                level: 0.25,
-                tap: AudioSendTap::PreFader,
-            }],
-            ..Default::default()
-        };
+            ])
+            .with_vcas(vec![AudioVcaConfig::default().with_name("Band").with_volume_db(0.0)])
+            .with_sends(vec![AudioSendConfig::new(
+                "Drums",
+                "Hall",
+                0.25,
+                AudioSendTap::PreFader,
+            )]);
         let (sender, receiver) = crossbeam_channel::bounded(256);
         let audio = AudioState::new(sender, &config);
         let mut engine = MixerEngine::new_from_config(&config);
@@ -92,10 +78,7 @@ impl Rig {
     fn play(&mut self) -> AudioVoice {
         self.ctx(|ctx| {
             let clip = AudioClip::buffered(Arc::from([0.5; 4_800]), 48_000, 1, 4_800, 0.1);
-            let options = AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            };
+            let options = AudioPlayOptions::default().with_looping(true);
             ctx.resource_mut::<Audio>().unwrap().play(&clip, &options).unwrap()
         })
     }

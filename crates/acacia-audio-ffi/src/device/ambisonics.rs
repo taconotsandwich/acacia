@@ -141,11 +141,17 @@ pub(crate) fn resolve(options: In<'_, FfiAudioAmbisonicOptions>) -> Result<Optio
             ));
         }
     };
-    acacia_audio_spatial::engine::normalized_ambisonic_options(AudioAmbisonicOptions {
-        format: acacia_audio_core::engine::ambisonic_format_from_id(value.format)?,
-        space,
-        rotation: Quaternion::new(value.rotation_x, value.rotation_y, value.rotation_z, value.rotation_w),
-    })
+    acacia_audio_spatial::engine::normalized_ambisonic_options(
+        AudioAmbisonicOptions::default()
+            .with_format(acacia_audio_core::engine::ambisonic_format_from_id(value.format)?)
+            .with_space(space)
+            .with_rotation(Quaternion::new(
+                value.rotation_x,
+                value.rotation_y,
+                value.rotation_z,
+                value.rotation_w,
+            )),
+    )
     .map(Some)
 }
 

@@ -104,10 +104,7 @@ fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
         .active_voices
         .get_mut(&AudioVoiceId::from_raw(77))
         .unwrap();
-    voice.listener_occlusion[3] = Some(AudioOcclusion {
-        occlusion: 0.31,
-        obstruction: 0.79,
-    });
+    voice.listener_occlusion[3] = Some(AudioOcclusion::default().with_occlusion(0.31).with_obstruction(0.79));
     voice.reverb = ReverbSends {
         level: 0.73,
         sends: std::array::from_fn(|index| {
@@ -222,10 +219,8 @@ fn command_capture_voice_transport_rejects_invalid_stops_occlusion_and_reverb() 
                 })
             }
             5 => {
-                invalid.listener_occlusion[7] = Some(AudioOcclusion {
-                    occlusion: 1.1,
-                    obstruction: 0.0,
-                })
+                invalid.listener_occlusion[7] =
+                    Some(AudioOcclusion::default().with_occlusion(1.1).with_obstruction(0.0))
             }
             6 => invalid.state = AudioPlaybackState::Invalid,
             _ => unreachable!(),

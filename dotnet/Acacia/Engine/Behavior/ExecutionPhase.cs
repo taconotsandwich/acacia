@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Whether an execution can still advance.</summary>
-public enum ExecutionPhase
+public enum ExecutionPhase : byte
 {
     /// <summary>The execution is live and ticks evaluate it.</summary>
     Active,

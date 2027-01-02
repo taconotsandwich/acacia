@@ -65,9 +65,8 @@ internal static class EventBus<T>
     internal static int CopyTo(Span<T> buffer)
     {
         var source = CollectionsMarshal.AsSpan(_frontRead);
-        int count = Math.Min(source.Length, buffer.Length);
-        source[..count].CopyTo(buffer);
-        return count;
+        source[..Math.Min(source.Length, buffer.Length)].CopyTo(buffer);
+        return source.Length;
     }
 
     internal static void Swap()

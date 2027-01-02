@@ -14,7 +14,7 @@ fn audio_clip(handle: u64) -> Option<AudioClipInfo> {
         sample_rate: asset.sample_rate,
         load_type: match asset.load_type {
             AudioClipLoadType::Buffer => 0,
-            AudioClipLoadType::Streaming => 1,
+            _ => 1,
         },
     })
 }

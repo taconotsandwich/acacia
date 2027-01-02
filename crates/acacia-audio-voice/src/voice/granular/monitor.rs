@@ -10,6 +10,7 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 /// The last rendered grain block. AudioVoiceMonitor reports the generator's elapsed
 /// time; this reports its independent source playhead and grain pool occupancy.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AudioGranularStatus {
     pub playhead_seconds: f64,
     pub active_grains: u32,

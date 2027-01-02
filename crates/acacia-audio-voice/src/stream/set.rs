@@ -302,11 +302,9 @@ impl StreamSet {
     }
 
     fn publish_buffer_status(&self) {
-        let mut status = acacia_audio_codec::stream::buffers::AudioStreamBufferStatus {
-            refill_count: self.refill_count,
-            decoded_frames: self.decoded_frames,
-            ..Default::default()
-        };
+        let mut status = acacia_audio_codec::stream::buffers::AudioStreamBufferStatus::default()
+            .with_refill_count(self.refill_count)
+            .with_decoded_frames(self.decoded_frames);
         for stream in self.slots.iter().flatten() {
             stream.body.add_buffer_status(&mut status);
             if let Some(release) = &stream.release {

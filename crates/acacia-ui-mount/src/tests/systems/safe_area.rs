@@ -1,5 +1,3 @@
-
-
 #[test]
 fn an_inset_the_window_reports_is_what_env_is_worth() {
     let (mut world, mut state) = build_test_state(&inset_document(), None);
@@ -153,10 +151,7 @@ fn only_the_canvases_on_the_window_that_moved_are_restyled() {
         .resource_mut::<acacia_window::Windows>()
         .get_mut(second)
         .expect("the second window is known")
-        .safe_area = acacia_window::WindowSafeArea {
-        top: 44.0,
-        ..acacia_window::WindowSafeArea::NONE
-    };
+        .safe_area = acacia_window::WindowSafeArea::NONE.with_top(44.0);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
 

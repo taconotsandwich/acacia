@@ -48,13 +48,7 @@ impl InputFailure for InputUserError {
     const KIND: u32 = 1;
 
     fn number(&self) -> u32 {
-        match self {
-            Self::InvalidUser => 0,
-            Self::PrimaryRemoval => 1,
-            Self::IndicesExhausted => 2,
-            Self::DisconnectedDevice => 3,
-            Self::UndeclaredScheme => 4,
-        }
+        *self as u32
     }
 }
 
@@ -63,17 +57,7 @@ impl InputFailure for BindingError {
     const KIND: u32 = 2;
 
     fn number(&self) -> u32 {
-        match self {
-            Self::InvalidUser(_) => 0,
-            Self::InvalidSlot => 1,
-            Self::InvalidPart => 2,
-            Self::EmptyPath => 3,
-            Self::Conflict => 4,
-            Self::ReservedForTextEditing { .. } => 5,
-            Self::UnknownAction => 6,
-            Self::InvalidProcessorOverrides => 7,
-            Self::InvalidTimeout => 8,
-        }
+        acacia_input::engine::binding_error_number(self)
     }
 }
 
@@ -82,12 +66,7 @@ impl InputFailure for InputContextError {
     const KIND: u32 = 3;
 
     fn number(&self) -> u32 {
-        match self {
-            Self::InvalidMap => 0,
-            Self::Capacity => 1,
-            Self::IdExhausted => 2,
-            Self::UnknownUser => 3,
-        }
+        *self as u32
     }
 }
 
@@ -96,14 +75,7 @@ impl InputFailure for InputRumbleError {
     const KIND: u32 = 4;
 
     fn number(&self) -> u32 {
-        match self {
-            Self::InvalidUser(_) => 0,
-            Self::InvalidIntensity => 1,
-            Self::InvalidDuration => 2,
-            Self::InvalidCurve => 3,
-            Self::InvalidTriggerEffect => 4,
-            Self::InvalidColor => 5,
-        }
+        acacia_input::engine::rumble_error_number(self)
     }
 }
 
@@ -111,9 +83,6 @@ impl InputFailure for TextInputError {
     const KIND: u32 = 5;
 
     fn number(&self) -> u32 {
-        match self {
-            Self::NonFiniteArea => 0,
-            Self::Ended => 1,
-        }
+        *self as u32
     }
 }

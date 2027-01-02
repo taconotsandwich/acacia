@@ -84,12 +84,11 @@ impl NativeOutput {
 }
 
 fn selected_config(config: &AudioMixerSettings, format: &AudioOutputFormat) -> AudioMixerSettings {
-    AudioMixerSettings {
-        output_backend: Some(format.backend),
-        output_device: Some(format.device_id.clone()),
-        sample_rate: format.sample_rate,
-        ..config.clone()
-    }
+    config
+        .clone()
+        .with_output_backend(format.backend)
+        .with_output_device(format.device_id.clone())
+        .with_sample_rate(format.sample_rate)
 }
 
 impl OutputLifetime {

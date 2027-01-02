@@ -1,5 +1,5 @@
 use acacia_app::{App, Plugin, Time};
-use acacia_core::Vector3;
+use acacia_core::{ClockId, Vector3};
 use acacia_ecs::{FixedTimestep, transform3d::Transform3D};
 use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase};
 use std::sync::{
@@ -40,11 +40,7 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
                 TweenTarget::local_position_3d(entity).unwrap(),
                 Vector3::UNIT_X,
                 1.0,
-                TweenSettings {
-                    clock,
-                    update_phase: phase,
-                    ..Default::default()
-                },
+                TweenSettings::default().with_clock(clock).with_update_phase(phase),
             )
             .unwrap(),
             &mut app.world,
@@ -78,10 +74,7 @@ fn early_update_finishes_before_the_early_callback_pump() {
         &acacia_tween::engine::clip_play(
             &TweenClip::delay(0.5)
                 .unwrap()
-                .with(TweenSettings {
-                    update_phase: TweenUpdatePhase::EarlyUpdate,
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_update_phase(TweenUpdatePhase::EarlyUpdate))
                 .unwrap(),
             &mut app.world,
         )
@@ -149,10 +142,7 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
                 observed.fetch_add(1, Ordering::Relaxed);
             }))
             .unwrap()
-            .with(TweenSettings {
-                repeat: TweenRepeat::restart(16).unwrap(),
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_repeat(TweenRepeat::restart(16).unwrap()))
             .unwrap(),
         &mut app.world,
     )
@@ -160,10 +150,7 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
     let unscaled = acacia_tween::engine::clip_play(
         &TweenClip::delay(1.)
             .unwrap()
-            .with(TweenSettings {
-                clock: TweenClock::REAL,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_clock(TweenClock::REAL))
             .unwrap(),
         &mut app.world,
     )
@@ -216,10 +203,7 @@ fn handle_time_scale_uses_the_shared_float_contract_without_moving_the_playhead(
     let handle = acacia_tween::engine::clip_play(
         &TweenClip::delay(1.)
             .unwrap()
-            .with(TweenSettings {
-                clock: TweenClock::Manual,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_clock(TweenClock::Manual))
             .unwrap(),
         &mut world,
     )
@@ -259,17 +243,16 @@ fn handle_time_scale_uses_the_shared_float_contract_without_moving_the_playhead(
 
 #[test]
 fn the_clock_named_manual_is_the_manual_clock() {
-    assert_eq!(TweenClock::named("manual"), Ok(TweenClock::Manual));
-    assert_eq!(TweenClock::named("game"), Ok(TweenClock::GAME));
-    assert_eq!(TweenClock::named("real"), Ok(TweenClock::REAL));
-    assert!(TweenClock::named(" manual").is_err());
+    assert_eq!(TweenClock::named(ClockId::new("manual").unwrap()), TweenClock::Manual);
+    assert_eq!(TweenClock::named(ClockId::new("game").unwrap()), TweenClock::GAME);
+    assert_eq!(TweenClock::named(ClockId::new("real").unwrap()), TweenClock::REAL);
 }
 
 #[test]
 fn custom_clocks_advance_independently_when_game_clock_is_frozen() {
     let mut app = App::new();
     let mut time = acacia_app::engine::TimeState::new().into_time();
-    let cutscene_clock = TweenClock::named("cutscene").unwrap();
+    let cutscene_clock = TweenClock::named(ClockId::new("cutscene").unwrap());
     let cutscene_id = cutscene_clock.clock_id().unwrap();
     time.add_clock(cutscene_id).unwrap();
     time.set_clock_scale(cutscene_id, 2.0).unwrap();
@@ -282,10 +265,7 @@ fn custom_clocks_advance_independently_when_game_clock_is_frozen() {
     let real = acacia_tween::engine::clip_play(
         &TweenClip::delay(1.)
             .unwrap()
-            .with(TweenSettings {
-                clock: TweenClock::REAL,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_clock(TweenClock::REAL))
             .unwrap(),
         &mut app.world,
     )
@@ -293,10 +273,7 @@ fn custom_clocks_advance_independently_when_game_clock_is_frozen() {
     let cutscene = acacia_tween::engine::clip_play(
         &TweenClip::delay(2.)
             .unwrap()
-            .with(TweenSettings {
-                clock: cutscene_clock,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_clock(cutscene_clock))
             .unwrap(),
         &mut app.world,
     )

@@ -27,24 +27,15 @@ struct Session {
 
 impl Session {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 1024,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_buffer_size(1024);
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let mut mixer = MixerEngine::new_from_config(&config);
         let mut audio = AudioState::new(sender, &config);
         mixer.clock = audio.clock_handle();
         audio
             .play_oscillator(
-                AudioOscillatorOptions {
-                    frequency: 300.0,
-                    ..Default::default()
-                },
-                &AudioPlayOptions {
-                    volume: 1.0,
-                    ..Default::default()
-                },
+                AudioOscillatorOptions::default().with_frequency(300.0),
+                &AudioPlayOptions::default().with_volume(1.0),
             )
             .unwrap();
         let mut world = World::new();

@@ -68,6 +68,12 @@ pub enum VideoSurfaceError {
     UnknownSurface,
     /// The clip reference names no clip.
     EmptyClip,
+    /// The playback rate is negative or not finite.
+    InvalidSpeed,
+    /// The gain is negative or not finite.
+    InvalidVolume,
+    /// The position is not finite.
+    InvalidPosition,
 }
 
 impl fmt::Display for VideoSurfaceError {
@@ -75,15 +81,23 @@ impl fmt::Display for VideoSurfaceError {
         f.write_str(match self {
             Self::UnknownSurface => "no video surface answers to this handle",
             Self::EmptyClip => "video source names no clip",
+            Self::InvalidSpeed => "video speed must be finite and not negative",
+            Self::InvalidVolume => "video volume must be finite and not negative",
+            Self::InvalidPosition => "video position must be finite",
         })
     }
 }
 
 impl std::error::Error for VideoSurfaceError {}
 
+fn is_finite_nonnegative(value: f32) -> bool {
+    value.is_finite() && value >= 0.0
+}
+
 /// Commands are quiet when the surface has no session -- a source that failed
 /// to load, or one still loading: [`VideoState::snapshot`] already says why the
-/// surface is not playing. Only a handle that names no surface is an error.
+/// surface is not playing. A handle that names no surface is an error, and so
+/// is a value no surface can take.
 impl VideoState {
     /// The surface the UI element `element` presents.
     ///
@@ -167,8 +181,11 @@ impl VideoState {
     /// blanking, and the arrival is what raises `SeekCompleted`. The frame is
     /// the one covering the requested time; there is no exact-time mode,
     /// because a frame occupies an interval. See [`crate::stream`] for the
-    /// whole of that contract.
+    /// whole of that contract. A position that is not finite is refused.
     pub fn seek(&mut self, surface: VideoSurface, seconds: f64) -> Result<(), VideoSurfaceError> {
+        if !seconds.is_finite() {
+            return Err(VideoSurfaceError::InvalidPosition);
+        }
         self.with_session(surface, |session| session.seek(seconds))
     }
 
@@ -182,14 +199,20 @@ impl VideoState {
     /// Playback rate. Zero holds the picture without leaving
     /// [`crate::VideoPlaybackState::Playing`]; positive values below the mixer's
     /// 0.01 floor use that floor, and a negative rate is refused rather than
-    /// run backwards.
+    /// run backwards, as is one that is not finite.
     pub fn set_speed(&mut self, surface: VideoSurface, speed: f32) -> Result<(), VideoSurfaceError> {
+        if !is_finite_nonnegative(speed) {
+            return Err(VideoSurfaceError::InvalidSpeed);
+        }
         self.with_session(surface, |session| session.set_speed(speed))
     }
 
     /// Linear gain, one being the clip as it was authored. Not capped at one;
     /// negative and non-finite values are refused.
     pub fn set_volume(&mut self, surface: VideoSurface, volume: f32) -> Result<(), VideoSurfaceError> {
+        if !is_finite_nonnegative(volume) {
+            return Err(VideoSurfaceError::InvalidVolume);
+        }
         let id = self.known(surface)?;
         self.audio_settings_mut(&id).set_volume(volume);
         Ok(())

@@ -137,13 +137,7 @@ fn a_layered_instrument_starts_every_layer_with_its_settings() {
     });
     let event = parse(&text);
     event.validate().unwrap();
-    assert_eq!(
-        event.fade_in,
-        AudioFade {
-            seconds: 0.25,
-            shape: CurveShape::SCurve
-        }
-    );
+    assert_eq!(event.fade_in, AudioFade::new(0.25, CurveShape::SCurve));
 
     let mut runtime = Runtime::new(SEED);
     runtime.clip("one", 4);

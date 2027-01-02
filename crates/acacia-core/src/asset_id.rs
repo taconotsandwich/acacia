@@ -25,6 +25,7 @@ use uuid::Uuid;
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum AssetIdParseError {
     #[error("invalid asset id: {0}")]
     InvalidUuid(#[from] uuid::Error),

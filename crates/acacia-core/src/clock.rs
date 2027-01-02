@@ -10,6 +10,7 @@ pub const MAX_CLOCK_NAME_LEN: usize = 64;
 
 /// Validation error returned when constructing a [`ClockId`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum ClockIdError {
     #[error("clock name must not be empty")]
     Empty,

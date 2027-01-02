@@ -59,6 +59,7 @@ pub fn stream_route(stream: &cpal::Stream) -> Option<DeviceRoute> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioBackend {
     #[serde(rename = "coreaudio")]
     CoreAudio = 0,
@@ -102,7 +103,7 @@ pub struct AudioBackendInfo {
 }
 
 impl AudioBackend {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: &'static [Self] = &[
         Self::CoreAudio,
         Self::Wasapi,
         Self::Alsa,
@@ -119,7 +120,8 @@ impl AudioBackend {
         let available = cpal::available_hosts();
         let default = cpal::default_host().id();
         Self::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .map(|backend| {
                 #[cfg(any(target_os = "macos", target_os = "ios"))]
                 if backend == Self::Phase {
@@ -255,7 +257,8 @@ pub trait AudioBackendInternal: Sized {
 impl AudioBackendInternal for AudioBackend {
     fn from_host(id: cpal::HostId) -> Result<Self, AudioError> {
         Self::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|backend| crate::engine::backend_host_id(*backend) == Some(id))
             .ok_or_else(|| AudioError::Device(format!("unsupported audio backend {id}")))
     }

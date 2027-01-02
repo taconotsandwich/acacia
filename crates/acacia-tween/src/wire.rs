@@ -181,7 +181,9 @@ pub fn clock(value: u8) -> Result<TweenClock, TweenError> {
 }
 
 pub fn clock_name(name: &str) -> Result<TweenClock, TweenError> {
-    TweenClock::named(name).map_err(|_| TweenError::InvalidValue)
+    acacia_core::ClockId::new(name)
+        .map(TweenClock::named)
+        .map_err(|_| TweenError::InvalidValue)
 }
 
 pub fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {

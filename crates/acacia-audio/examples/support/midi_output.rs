@@ -23,35 +23,32 @@ fn bank(rate: u32) -> MidiSampleBank {
             frames,
             frames as f64 / f64::from(rate),
         )],
-        vec![MidiInstrument {
-            bank: 0,
-            program: 0,
-            drums: false,
-            name: "acceptance tone".into(),
-            regions: vec![MidiRegion {
-                keys: Default::default(),
-                velocities: Default::default(),
-                sample: 0,
-                sample_options: MidiSampleOptions {
-                    loop_region: Some(MidiSampleLoop {
-                        start_frame: 0,
-                        length_frames: frames,
-                    }),
-                    ..Default::default()
-                },
-                key_group: 0,
-                self_non_exclusive: false,
-                articulation: None,
-            }],
-            articulation: MidiArticulation {
-                amplitude: MidiEnvelope {
-                    attack_seconds: 0.01,
-                    release_seconds: 0.05,
-                    ..Default::default()
-                },
-                ..Default::default()
-            },
-        }],
+        vec![
+            MidiInstrument::default()
+                .with_bank(0)
+                .with_program(0)
+                .with_drums(false)
+                .with_name("acceptance tone")
+                .with_regions(vec![
+                    MidiRegion::default()
+                        .with_keys(Default::default())
+                        .with_velocities(Default::default())
+                        .with_sample(0)
+                        .with_sample_options(MidiSampleOptions::default().with_loop_region(MidiSampleLoop {
+                            start_frame: 0,
+                            length_frames: frames,
+                        }))
+                        .with_key_group(0)
+                        .with_self_non_exclusive(false),
+                ])
+                .with_articulation(
+                    MidiArticulation::default().with_amplitude(
+                        MidiEnvelope::default()
+                            .with_attack_seconds(0.01)
+                            .with_release_seconds(0.05),
+                    ),
+                ),
+        ],
         MidiBankOptions::default(),
     )
     .unwrap()
@@ -109,11 +106,9 @@ pub fn run(timed: bool) -> Measurement {
             &bank,
             None,
             options,
-            &AudioPlayOptions {
-                volume: 0.1 / f32::from(notes),
-                start_at: Some(start.into()),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_volume(0.1 / f32::from(notes))
+                .with_start_at(start.into()),
         )
         .unwrap();
     let monitor = {

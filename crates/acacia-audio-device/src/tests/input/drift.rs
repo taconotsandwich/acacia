@@ -89,47 +89,15 @@ fn invalid_or_rejected_replacement_keeps_the_current_monitor() {
     let voice = monitor_input(&mut rig.input, &mut rig.audio, &options).unwrap();
     rig.apply_commands();
     for drift in [
-        AudioInputDriftOptions {
-            max_correction_ppm: f32::NAN,
-            ..Default::default()
-        },
-        AudioInputDriftOptions {
-            max_correction_ppm: 0.0,
-            ..Default::default()
-        },
-        AudioInputDriftOptions {
-            response_seconds: f32::INFINITY,
-            ..Default::default()
-        },
-        AudioInputDriftOptions {
-            response_seconds: 0.0,
-            ..Default::default()
-        },
+        AudioInputDriftOptions::default().with_max_correction_ppm(f32::NAN),
+        AudioInputDriftOptions::default().with_max_correction_ppm(0.0),
+        AudioInputDriftOptions::default().with_response_seconds(f32::INFINITY),
+        AudioInputDriftOptions::default().with_response_seconds(0.0),
     ] {
-        assert!(
-            monitor_input(
-                &mut rig.input,
-                &mut rig.audio,
-                &AudioInputMonitorOptions {
-                    drift: Some(drift),
-                    ..options.clone()
-                }
-            )
-            .is_err()
-        );
+        assert!(monitor_input(&mut rig.input, &mut rig.audio, &options.clone().with_drift(drift)).is_err());
         assert_eq!(monitor_voice(&rig.input), Some(voice));
     }
-    assert!(
-        monitor_input(
-            &mut rig.input,
-            &mut rig.audio,
-            &AudioInputMonitorOptions {
-                volume: -1.0,
-                ..options.clone()
-            }
-        )
-        .is_err()
-    );
+    assert!(monitor_input(&mut rig.input, &mut rig.audio, &options.clone().with_volume(-1.0)).is_err());
     assert_eq!(monitor_voice(&rig.input), Some(voice));
     let mut accepted = options;
     accepted.drift = None;
@@ -144,10 +112,7 @@ fn short_requested_latency_leaves_room_for_the_resampling_filter() {
     monitor_input(
         &mut rig.input,
         &mut rig.audio,
-        &AudioInputMonitorOptions {
-            latency_ms: 1,
-            ..Default::default()
-        },
+        &AudioInputMonitorOptions::default().with_latency_ms(1),
     )
     .unwrap();
     assert!(

@@ -29,32 +29,29 @@ struct Backend {
 
 impl OutputHost for Backend {
     fn devices(&self) -> Result<Vec<AudioDeviceInfo>, OutputHostError> {
-        Ok(vec![AudioDeviceInfo {
-            id: "coreaudio:speakers".to_string(),
-            backend: AudioBackend::CoreAudio,
-            name: "Speakers".to_string(),
-            kind: AudioDeviceKind::Output,
-            is_default: true,
-            channels: Some(2),
-            sample_rate: Some(48_000),
-        }])
+        Ok(vec![AudioDeviceInfo::new(
+            "coreaudio:speakers".to_string(),
+            AudioBackend::CoreAudio,
+            "Speakers".to_string(),
+            AudioDeviceKind::Output,
+            true,
+            Some(2),
+            Some(48_000),
+        )])
     }
 
     fn open(&self, config: &AudioMixerSettings) -> Result<AudioOutputFormat, OutputHostError> {
         if !*self.plugged_in.lock().unwrap() {
             return Err(OutputHostError::Scripted("the headset is unplugged".to_string()));
         }
-        Ok(AudioOutputFormat {
-            buffering: AudioStreamBuffering {
-                callback_frames: Some(480),
-                ..AudioStreamBuffering::default()
-            },
-            backend: AudioBackend::CoreAudio,
-            device_id: config.output_device.clone().unwrap_or_default(),
-            device_name: "Headset".to_string(),
-            sample_rate: 44_100,
-            channels: 2,
-        })
+        Ok(AudioOutputFormat::new(
+            AudioStreamBuffering::default().with_callback_frames(480),
+            AudioBackend::CoreAudio,
+            config.output_device.clone().unwrap_or_default(),
+            "Headset".to_string(),
+            44_100,
+            2,
+        ))
     }
 }
 

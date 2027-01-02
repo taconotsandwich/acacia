@@ -82,12 +82,10 @@ impl AudioState {
         }
         let mut ambisonic = self.prepare_ambisonic(
             options.ambisonic.or_else(|| {
-                source.clip().and_then(|clip| clip.ambisonic_format()).map(|format| {
-                    acacia_audio_spatial::AudioAmbisonicOptions {
-                        format,
-                        ..Default::default()
-                    }
-                })
+                source
+                    .clip()
+                    .and_then(|clip| clip.ambisonic_format())
+                    .map(|format| acacia_audio_spatial::AudioAmbisonicOptions::default().with_format(format))
             }),
             source.mix_channels(),
         )?;

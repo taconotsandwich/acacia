@@ -12,16 +12,17 @@ const BLOCK: usize = 100;
 
 #[test]
 fn a_stereo_device_keeps_the_frames_it_got_and_counts_the_rest_as_underrun() {
-    let config = AudioMixerSettings {
-        sample_rate: 1000,
-        buffer_size: BLOCK as u32,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_sample_rate(1000)
+        .with_buffer_size(BLOCK as u32);
     let (sender, receiver) = crossbeam_channel::bounded(4);
     let audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let subscription = mixer
-        .subscribe_pcm(AudioBusId::MASTER, AudioPcmOptions { capacity_frames: 2048 })
+        .subscribe_pcm(
+            AudioBusId::MASTER,
+            AudioPcmOptions::default().with_capacity_frames(2048),
+        )
         .unwrap();
     let mut engine = MixerEngine::new_from_config(&config);
     engine.prepare_render(RenderLimits::new(BLOCK, 2), 1000).unwrap();

@@ -6,6 +6,7 @@ use std::f64::consts::TAU;
 /// live oscillators band-limit square, sawtooth and triangle harmonics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AudioWaveform {
     Sine,
     Square,

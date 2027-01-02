@@ -21,7 +21,7 @@ public sealed partial class Animator2D
         unsafe
         {
             FfiPlaybackHandle result;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_play_state(
                     Entity,
                     state.Channel.Value,
@@ -56,7 +56,7 @@ public sealed partial class Animator2D
         unsafe
         {
             FfiPlaybackHandle result;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_then_state(
                     Entity,
                     Ffi(predecessor),
@@ -84,7 +84,7 @@ public sealed partial class Animator2D
         RequireState(state, nameof(state));
         AnimationGuards.RequireFinite(normalizedTime, nameof(normalizedTime));
         EnumGuards.ThrowIfUndefined(events, nameof(events));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_seek_state(
                 Entity,
                 state.Channel.Value,
@@ -111,7 +111,10 @@ public sealed partial class Animator2D
         AnimationGuards.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
-            throw new InvalidOperationException($"Montage2D asset '{montage.AssetRef}' is not loaded.");
+            throw new AnimationPlayException(
+                AnimationPlayError.MontageNotLoaded,
+                $"Montage2D asset '{montage.AssetRef}' is not loaded."
+            );
 
         unsafe
         {
@@ -126,7 +129,7 @@ public sealed partial class Animator2D
                 (nint)(&result)
             );
             GC.KeepAlive(montage);
-            Animation2DInterop.ThrowIfFailed(status, "Animator2D montage play failed");
+            Animator2DException.ThrowIfFailed(status, "Animator2D montage play failed");
             return NewPlayback(result);
         }
     }
@@ -142,7 +145,10 @@ public sealed partial class Animator2D
         AnimationGuards.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
-            throw new InvalidOperationException($"Montage2D asset '{montage.AssetRef}' is not loaded.");
+            throw new AnimationPlayException(
+                AnimationPlayError.MontageNotLoaded,
+                $"Montage2D asset '{montage.AssetRef}' is not loaded."
+            );
 
         unsafe
         {
@@ -155,7 +161,7 @@ public sealed partial class Animator2D
                 (nint)(&result)
             );
             GC.KeepAlive(montage);
-            Animation2DInterop.ThrowIfFailed(status, "Animator2D montage play failed");
+            Animator2DException.ThrowIfFailed(status, "Animator2D montage play failed");
             return NewPlayback(result);
         }
     }
@@ -171,7 +177,7 @@ public sealed partial class Animator2D
             byte result;
             fixed (byte* ptr = bytes)
             {
-                Animation2DInterop.ThrowIfFailed(
+                Animator2DException.ThrowIfFailed(
                     NativeMethods.acacia_animator2d_is_montage_active(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animator2D montage active query failed"
                 );
@@ -191,7 +197,7 @@ public sealed partial class Animator2D
         {
             fixed (byte* ptr = bytes)
             {
-                Animation2DInterop.ThrowIfFailed(
+                MontageSectionException.ThrowIfFailed(
                     NativeMethods.acacia_animator2d_montage_jump(Entity, Ffi(handle), (nint)ptr, bytes.Length),
                     "Animator2D montage section jump failed"
                 );
@@ -210,7 +216,7 @@ public sealed partial class Animator2D
         {
             fixed (byte* ptr = bytes)
             {
-                Animation2DInterop.ThrowIfFailed(
+                Animator2DException.ThrowIfFailed(
                     NativeMethods.acacia_animator2d_set_owned_float(
                         Entity,
                         owner.Value,
@@ -234,7 +240,7 @@ public sealed partial class Animator2D
         {
             fixed (byte* ptr = bytes)
             {
-                Animation2DInterop.ThrowIfFailed(
+                Animator2DException.ThrowIfFailed(
                     NativeMethods.acacia_animator2d_set_owned_bool(
                         Entity,
                         owner.Value,
@@ -258,7 +264,7 @@ public sealed partial class Animator2D
         {
             fixed (byte* ptr = bytes)
             {
-                Animation2DInterop.ThrowIfFailed(
+                Animator2DException.ThrowIfFailed(
                     NativeMethods.acacia_animator2d_set_owned_int(Entity, owner.Value, (nint)ptr, bytes.Length, value),
                     "Animator2D owned int override failed"
                 );

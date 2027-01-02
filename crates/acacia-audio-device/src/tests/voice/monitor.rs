@@ -54,19 +54,13 @@ fn scheduled_completion_reports_actual_samples_within_a_callback() {
     engine.render(&mut [0.0; 32], 16, 2, 48_000);
     assert_eq!(
         monitor.read(),
-        acacia_audio_voice::voice::monitor::AudioVoiceStatus {
-            state: AudioRenderState::Finished,
-            dsp_sample: 8
-        }
+        acacia_audio_voice::voice::monitor::AudioVoiceStatus::new(AudioRenderState::Finished, 8)
     );
 }
 
 #[test]
 fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
-    let config = AudioMixerSettings {
-        virtual_voices: 1,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_virtual_voices(1);
     let mut engine = MixerEngine::new_from_config(&config);
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(sender, &config);
@@ -86,11 +80,9 @@ fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
 
 #[test]
 fn stop_pause_eviction_and_rejection_have_distinct_states() {
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 1,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(1);
     let mut engine = MixerEngine::new_from_config(&config);
     let first = play(
         &mut engine,
@@ -143,10 +135,7 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
     engine.render(&mut [0.0; 32], 16, 2, 48_000);
     assert_eq!(
         second.read(),
-        acacia_audio_voice::voice::monitor::AudioVoiceStatus {
-            state: AudioRenderState::Stopped,
-            dsp_sample: 4
-        }
+        acacia_audio_voice::voice::monitor::AudioVoiceStatus::new(AudioRenderState::Stopped, 4)
     );
 }
 
@@ -168,10 +157,7 @@ fn generation_reset_retires_active_and_scheduled_voices() {
     for monitor in [active, scheduled] {
         assert_eq!(
             monitor.read(),
-            acacia_audio_voice::voice::monitor::AudioVoiceStatus {
-                state: AudioRenderState::Stopped,
-                dsp_sample: 7
-            }
+            acacia_audio_voice::voice::monitor::AudioVoiceStatus::new(AudioRenderState::Stopped, 7)
         );
     }
 }
@@ -197,10 +183,7 @@ fn terminal_state_cannot_be_overwritten_by_late_callback_work() {
     monitor.update(AudioRenderState::Finished, 44);
     assert_eq!(
         monitor.read(),
-        acacia_audio_voice::voice::monitor::AudioVoiceStatus {
-            state: AudioRenderState::Stopped,
-            dsp_sample: 42
-        }
+        acacia_audio_voice::voice::monitor::AudioVoiceStatus::new(AudioRenderState::Stopped, 42)
     );
 }
 
@@ -232,9 +215,6 @@ fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
     assert_eq!(operations.deallocations, 0);
     assert_eq!(
         monitor.read(),
-        acacia_audio_voice::voice::monitor::AudioVoiceStatus {
-            state: AudioRenderState::Stopped,
-            dsp_sample: 4
-        }
+        acacia_audio_voice::voice::monitor::AudioVoiceStatus::new(AudioRenderState::Stopped, 4)
     );
 }

@@ -225,14 +225,14 @@ fn effect_order_preserves_snapshot_restore_and_replacement_position() {
     let gain = h.effect;
     add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
     h.mixer
-        .register_snapshot(&AudioSnapshot {
-            name: "quiet".into(),
-            priority: 1,
-            bus_volumes: vec![],
-            effect_params: vec![("Master".into(), gain.slot() as u8, 0, -12.0)],
-            fade_in_seconds: 0.0,
-            fade_out_seconds: 0.0,
-        })
+        .register_snapshot(
+            &AudioSnapshot::new("quiet")
+                .with_priority(1)
+                .with_bus_volumes(vec![])
+                .with_effect_params(vec![("Master".into(), gain.slot() as u8, 0, -12.0)])
+                .with_fade_in_seconds(0.0)
+                .with_fade_out_seconds(0.0),
+        )
         .unwrap();
     h.mixer.activate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();

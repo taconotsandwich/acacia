@@ -63,13 +63,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     assert!(!monitor.read().state.is_terminal());
     batch.consume(11, 12);
     batch.finish();
-    assert_eq!(
-        monitor.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Finished,
-            dsp_sample: 12
-        }
-    );
+    assert_eq!(monitor.read(), AudioVoiceStatus::new(AudioRenderState::Finished, 12));
     assert_eq!(monitor.position_seconds(), 8.0 / 48_000.0);
     assert_eq!(monitor.read_marker().unwrap().dsp_sample, 4);
     assert_eq!(monitor.read_marker().unwrap().dsp_sample, 8);
@@ -164,13 +158,7 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
     );
     monitor.update(AudioRenderState::Finished, 256);
     delivery.retire(32);
-    assert_eq!(
-        public.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Stopped,
-            dsp_sample: 32
-        }
-    );
+    assert_eq!(public.read(), AudioVoiceStatus::new(AudioRenderState::Stopped, 32));
     delivery.set_consumed(512);
     assert!(public.read_marker().is_none());
     assert_eq!(public.read().state, AudioRenderState::Stopped);

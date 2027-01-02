@@ -165,7 +165,7 @@ pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
                 AudioPlaybackState::Playing => 1,
                 AudioPlaybackState::Paused => 2,
                 AudioPlaybackState::Stopping => 3,
-                AudioPlaybackState::Virtualized => 4,
+                _ => 4,
             }
         })
         .unwrap_or(0)

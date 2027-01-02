@@ -240,7 +240,10 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
             authored::context_menu_target(&world, &state, id("#ctx-child")),
             Some(id("#ctx-menu"))
         );
-        assert_eq!(authored::context_menu_target(&world, &state, id("#ctx-none-child")), None);
+        assert_eq!(
+            authored::context_menu_target(&world, &state, id("#ctx-none-child")),
+            None
+        );
 
         assert_eq!(authored::anchor(&world, &state, pop_manual), None);
         assert_eq!(
@@ -335,11 +338,10 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
             &mut world,
             shown_ev,
             "click",
-            acacia_ui_api::UIListenerOptions {
-                capture: false,
-                passive: false,
-                once: false,
-            },
+            acacia_ui_api::UIListenerOptions::default()
+                .with_capture(false)
+                .with_passive(false)
+                .with_once(false),
             std::sync::Arc::new(NoopListener),
         )
         .unwrap();
@@ -380,7 +382,11 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
             ..Default::default()
         },
     );
-    assert!(full.elements.iter().any(|el| el.id_attr.as_deref() == Some("hidden-box")));
+    assert!(
+        full.elements
+            .iter()
+            .any(|el| el.id_attr.as_deref() == Some("hidden-box"))
+    );
     let full_body = full.elements.iter().find(|el| el.tag == "body").unwrap();
     assert!(full_body.children.contains(&hidden_box_node.index()));
 }

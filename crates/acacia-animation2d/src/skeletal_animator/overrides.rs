@@ -181,7 +181,7 @@ impl Animator2D {
         if track >= MAX_TRACKS_2D {
             return Err(Animator2DError::TrackOutOfBounds);
         }
-        let speed = crate::engine::check_animator_2d_speed_err(speed)?;
+        let speed = crate::engine::check_animator_2d_speed(speed)?;
         let entry = self.mixer.track_mut(track).ok_or(Animator2DError::TrackNotActive)?;
         entry.set_time_scale(speed).map_err(map_mixer_err)?;
         self.pose_dirty = true;

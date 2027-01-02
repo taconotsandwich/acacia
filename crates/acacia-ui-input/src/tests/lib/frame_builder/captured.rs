@@ -85,13 +85,7 @@ impl Rebinding {
             )
             .unwrap();
         input
-            .start_rebind(
-                &slot,
-                InputRebindOptions {
-                    cancel_with: Some("Keyboard/Escape".to_owned()),
-                    ..Default::default()
-                },
-            )
+            .start_rebind(&slot, InputRebindOptions::default().with_cancel_with("Keyboard/Escape"))
             .unwrap();
     }
 

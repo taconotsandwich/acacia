@@ -106,13 +106,12 @@ impl AudioPcmStreamBackend for PcmStreamBackend {
 
 impl AudioState {
     pub fn stream_buffers(&self) -> acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-        acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-            ring_ms: self.runtime_config.stream_ring_ms,
-            decode_frames: self.runtime_config.stream_decode_frames,
-            read_chunk_bytes: self.runtime_config.stream_read_chunk_bytes,
-            refill_percent: self.runtime_config.stream_refill_percent,
-            prebuffer_percent: self.runtime_config.stream_prebuffer_percent,
-        }
+        acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+            .with_ring_ms(self.runtime_config.stream_ring_ms)
+            .with_decode_frames(self.runtime_config.stream_decode_frames)
+            .with_read_chunk_bytes(self.runtime_config.stream_read_chunk_bytes)
+            .with_refill_percent(self.runtime_config.stream_refill_percent)
+            .with_prebuffer_percent(self.runtime_config.stream_prebuffer_percent)
     }
 
     /// Change encoded clip buffering without seeking or discarding unread PCM.

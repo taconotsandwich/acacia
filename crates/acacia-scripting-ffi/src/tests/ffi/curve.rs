@@ -76,15 +76,7 @@ fn sampling_matches_the_curve_crate_for_every_interpolation() {
     ];
     let typed: Vec<CurveKey<f32>> = keys
         .iter()
-        .map(|key| CurveKey {
-            time: key.time,
-            value: key.value.x,
-            in_tangent: Some(key.in_tangent.x),
-            out_tangent: Some(key.out_tangent.x),
-            in_weight: None,
-            out_weight: None,
-            ease: None,
-        })
+        .map(|key| CurveKey::hermite(key.time, key.value.x, key.in_tangent.x, key.out_tangent.x))
         .collect();
     for interpolation in [
         CurveInterpolation::Step,
@@ -182,14 +174,10 @@ fn sampling_continues_past_the_keys_as_the_curve_crate_does() {
     ];
     let typed: Vec<CurveKey<f32>> = keys
         .iter()
-        .map(|key| CurveKey {
-            time: key.time,
-            value: key.value.x,
-            in_tangent: Some(key.in_tangent.x),
-            out_tangent: Some(key.out_tangent.x),
-            in_weight: None,
-            out_weight: None,
-            ease: (key.flags & FLAG_HAS_EASE != 0).then_some(Ease::InQuad),
+        .map(|key| {
+            let mut typed = CurveKey::hermite(key.time, key.value.x, key.in_tangent.x, key.out_tangent.x);
+            typed.ease = (key.flags & FLAG_HAS_EASE != 0).then_some(Ease::InQuad);
+            typed
         })
         .collect();
     for interpolation in [CurveInterpolation::Linear, CurveInterpolation::CubicHermite] {

@@ -111,7 +111,7 @@ internal sealed unsafe partial class AudioCommandReplay : IDisposable
         return HasValue(
             NativeMethods.acacia_audio_command_replay_get_envelope(RequireHandle(), analyzer, (IntPtr)(&value))
         )
-            ? new AudioEnvelopeSnapshot(value.Level, value.SampleRate, value.DspSample, value.Sequence)
+            ? new AudioEnvelopeSnapshot(value.Level, (int)value.SampleRate, value.DspSample, value.Sequence)
             : null;
     }
 
@@ -125,10 +125,10 @@ internal sealed unsafe partial class AudioCommandReplay : IDisposable
                 value.Flux,
                 value.Threshold,
                 value.Rms,
-                value.SampleRate,
+                (int)value.SampleRate,
                 value.DspSample,
                 value.Sequence,
-                value.OnsetCount,
+                (long)value.OnsetCount,
                 value.LastOnsetSample,
                 value.DroppedEvents
             )
@@ -141,7 +141,7 @@ internal sealed unsafe partial class AudioCommandReplay : IDisposable
         return HasValue(
             NativeMethods.acacia_audio_command_replay_poll_onset(RequireHandle(), analyzer, (IntPtr)(&value))
         )
-            ? new AudioOnsetEvent(value.DspSample, value.Strength, value.SampleRate)
+            ? new AudioOnsetEvent(value.DspSample, value.Strength, (int)value.SampleRate)
             : null;
     }
 
@@ -183,7 +183,7 @@ internal sealed unsafe partial class AudioCommandReplay : IDisposable
         return HasValue(
             NativeMethods.acacia_audio_command_replay_get_pcm_format(RequireHandle(), analyzer, (IntPtr)(&value))
         )
-            ? new AudioPcmFormat(value.SampleRate, value.Channels)
+            ? new AudioPcmFormat((int)value.SampleRate, value.Channels)
             : null;
     }
 

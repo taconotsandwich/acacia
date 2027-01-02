@@ -115,7 +115,8 @@ fn assert_declared(field: &SettingsFieldDef, stored: &Value, path: &str) {
 #[test]
 fn the_schema_declares_every_field_a_mixer_stores() {
     let every_effect = AudioEffectKind::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .filter_map(|kind| {
             toml::from_str(&format!(
                 "type = \"{}\"\nir = \"x\"",

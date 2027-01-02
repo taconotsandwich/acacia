@@ -25,11 +25,9 @@ struct Harness {
 }
 impl Harness {
     fn new(capacity: usize) -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-            sample_rate: 1_000,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+            .with_sample_rate(1_000);
         let (sender, receiver) = crossbeam_channel::bounded(capacity);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -50,13 +48,7 @@ impl Harness {
     fn play(&mut self) {
         let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
         self.audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &AudioPlayOptions::default().with_looping(true))
             .unwrap();
         self.drain();
     }
@@ -76,14 +68,12 @@ impl Harness {
 }
 
 fn snapshot(name: &str, db: f32, fade: f32) -> AudioSnapshot {
-    AudioSnapshot {
-        name: name.into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), db)],
-        effect_params: Vec::new(),
-        fade_in_seconds: fade,
-        fade_out_seconds: fade,
-    }
+    AudioSnapshot::new(name)
+        .with_priority(1)
+        .with_bus_volumes(vec![("Master".into(), db)])
+        .with_effect_params(Vec::new())
+        .with_fade_in_seconds(fade)
+        .with_fade_out_seconds(fade)
 }
 
 #[test]
@@ -344,11 +334,7 @@ fn cancelling_clock_automation_preserves_snapshot_and_latest_base_gain() {
     let mut h = Harness::new(32);
     let clip = AudioClip::buffered(Arc::from([1.0; 1024]), 1_000, 1, 1024, 1.024);
     let voice = h.audio.play(&clip, &AudioPlayOptions::default()).unwrap();
-    let point = AudioAutomationPoint {
-        dsp_sample: 0,
-        value: 0.5,
-        shape: CurveShape::Linear,
-    };
+    let point = AudioAutomationPoint::new(0, 0.5, CurveShape::Linear);
     let gain = h
         .audio
         .schedule_automation(AudioAutomationTarget::VoiceGain(voice), &[point])

@@ -82,7 +82,7 @@ public class TweenBindingTests
     public void Of_FloatField_ReturnsBinding()
     {
         TweenBinding binding = TweenBinding.Of<Health>(h => h.Value);
-        Assert.Equal(0u, binding.ByteOffset);
+        Assert.Equal(0, binding.ByteOffset);
         Assert.Equal(100u, binding.ComponentType);
     }
 
@@ -90,8 +90,8 @@ public class TweenBindingTests
     public void Of_FloatFieldAtNonZeroOffset_ReturnsCorrectByteOffset()
     {
         TweenBinding binding = TweenBinding.Of<TailedFloat>(t => t.Tail);
-        Assert.Equal((uint)Marshal.OffsetOf<TailedFloat>(nameof(TailedFloat.Tail)), binding.ByteOffset);
-        Assert.Equal(4u, binding.ByteOffset);
+        Assert.Equal((int)Marshal.OffsetOf<TailedFloat>(nameof(TailedFloat.Tail)), binding.ByteOffset);
+        Assert.Equal(4, binding.ByteOffset);
         Assert.Equal(101u, binding.ComponentType);
     }
 
@@ -99,7 +99,7 @@ public class TweenBindingTests
     public void OfColor_Vec4Field_ReturnsBinding()
     {
         TweenBinding binding = TweenBinding.OfColor<Tint>(t => t.Color);
-        Assert.Equal(0u, binding.ByteOffset);
+        Assert.Equal(0, binding.ByteOffset);
         Assert.Equal(102u, binding.ComponentType);
     }
 
@@ -108,8 +108,8 @@ public class TweenBindingTests
     {
         TweenBinding primary = TweenBinding.OfColor<TwoColors>(t => t.Primary);
         TweenBinding secondary = TweenBinding.OfColor<TwoColors>(t => t.Secondary);
-        Assert.Equal(0u, primary.ByteOffset);
-        Assert.Equal((uint)Marshal.OffsetOf<TwoColors>(nameof(TwoColors.Secondary)), secondary.ByteOffset);
+        Assert.Equal(0, primary.ByteOffset);
+        Assert.Equal((int)Marshal.OffsetOf<TwoColors>(nameof(TwoColors.Secondary)), secondary.ByteOffset);
     }
 
     [Fact]

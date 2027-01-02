@@ -28,6 +28,7 @@ pub use ui::{TestUIElement, TestUIWindow};
 pub type EditorRouteCallback = std::rc::Rc<dyn Fn(&str, serde_json::Value) -> Result<serde_json::Value, TestFailure>>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum TestStep {
     WaitFrames(u64),
     WaitFixedTicks(u64),
@@ -39,6 +40,7 @@ pub enum TestStep {
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum TestPhase {
     #[default]
     Update,

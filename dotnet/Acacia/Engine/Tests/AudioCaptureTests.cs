@@ -24,7 +24,7 @@ public class AudioCaptureTests
     {
         var options = new AudioCaptureOptions();
         Assert.Equal(AudioCaptureFormat.Int16, options.Format);
-        Assert.Equal(1000u, options.BufferMs);
+        Assert.Equal(1000, options.BufferMs);
     }
 
     [Fact]

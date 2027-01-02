@@ -513,37 +513,28 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
     };
     let css = "#image { display: none; } canvas { display: block; position: absolute; left: 0; top: 0; width: 64px; height: 64px; }";
     let mut world = authored(css, r#"<canvas id="draw"></canvas>"#, false, SIZE);
-    let shape = |kind, bounds, fill: [f32; 4], data: &str| acacia_ui_mount::UIDrawItem {
-        kind,
-        fill_rule: acacia_ui_api::UIFillRule::NonZero,
-        bounds,
-        fill: acacia_core::Color::new(fill[0], fill[1], fill[2], fill[3]),
-        stroke: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
-        stroke_width: 0.0,
-        font_size: 16.0,
-        data: data.into(),
-    };
+    let red = acacia_core::Color::new(1.0, 0.0, 0.0, 1.0);
     let items = vec![
-        acacia_ui_mount::UIDrawItem {
-            stroke_width: 2.0,
-            ..shape(
-                acacia_ui_api::UIDrawKind::Rect,
-                Vector4::new(8.0, 8.0, 24.0, 24.0),
-                [0.0, 1.0, 0.0, 1.0],
-                "",
-            )
-        },
-        shape(
-            acacia_ui_api::UIDrawKind::Path,
-            Vector4::new(40.0, 8.0, 0.0, 0.0),
-            [0.0, 0.0, 1.0, 1.0],
-            "M 0 0 H 16 V 16 H 0 Z",
+        acacia_ui_mount::UIDrawItem::rect(
+            Vector4::new(8.0, 8.0, 24.0, 24.0),
+            acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
+            red,
+            2.0,
         ),
-        shape(
-            acacia_ui_api::UIDrawKind::Text,
-            Vector4::new(8.0, 40.0, 0.0, 0.0),
-            [1.0; 4],
+        acacia_ui_mount::UIDrawItem::path(
+            "M 0 0 H 16 V 16 H 0 Z",
+            acacia_core::Vector2::new(40.0, 8.0),
+            acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
+            red,
+            0.0,
+            acacia_ui_api::UIFillRule::NonZero,
+        ),
+        acacia_ui_mount::UIDrawItem::text(
             "W",
+            acacia_core::Vector2::new(8.0, 40.0),
+            16.0,
+            acacia_core::Color::new(1.0, 1.0, 1.0, 1.0),
+            0.0,
         ),
     ];
     let canvas = *world.resource::<UIDocumentStore>().iter().next().unwrap().0;

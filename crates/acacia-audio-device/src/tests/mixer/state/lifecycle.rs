@@ -164,10 +164,7 @@ fn render_dispatches_all_due_scheduled_voices() {
 fn render_chunks_callbacks_larger_than_prepared_buffers() {
     use acacia_audio_voice::voice::source::VoiceSource;
 
-    let config = AudioMixerSettings {
-        buffer_size: 8,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buffer_size(8);
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer
         .prepare_render(RenderLimits::new(config.buffer_size as usize, 2), 48_000)
@@ -212,10 +209,7 @@ fn render_chunks_callbacks_larger_than_prepared_buffers() {
 fn render_matches_non_stereo_callback_sample_count() {
     use acacia_audio_voice::voice::source::VoiceSource;
 
-    let config = AudioMixerSettings {
-        buffer_size: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buffer_size(4);
     let mut mixer = MixerEngine::new_from_config(&config);
 
     let frames = 16usize;

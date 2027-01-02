@@ -36,10 +36,7 @@ fn delayed_voice(h: &mut Harness, frames: usize) -> AudioVoiceId {
         .audio
         .play(
             &impulse_clip(frames),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(1),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(1)),
         )
         .unwrap();
     h.audio
@@ -87,13 +84,7 @@ fn a_virtual_voice_discards_its_inaudible_tail_at_the_demotion_sample() {
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
     h.tone(255);
     render_without_memory_operations(&mut h, &mut [0.0; 2]);
-    assert_eq!(
-        monitor.read(),
-        AudioVoiceStatus {
-            state: AudioRenderState::Finished,
-            dsp_sample: 1
-        }
-    );
+    assert_eq!(monitor.read(), AudioVoiceStatus::new(AudioRenderState::Finished, 1));
 }
 
 struct DelayedSpatializer {
@@ -132,11 +123,9 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
         .audio
         .play(
             &impulse_clip(128),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(1),
-                spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("delayed")),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_priority(acacia_audio_core::AudioPriority::new(1))
+                .with_spatializer(acacia_audio_spatial::AudioSpatializer::new("delayed")),
         )
         .unwrap();
     h.audio
@@ -168,30 +157,22 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
 #[test]
 fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves() {
     let mut h = Harness::new(1, 4);
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 4,
-        buffer_size: 16,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(4)
+        .with_buffer_size(16);
     let mut control = AudioMixer::new(h.audio.mixer_parts(), &config).unwrap();
     control.set_latency_compensation(16).unwrap();
     h.audio
         .play(
             &impulse_clip(128),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(1),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(1)),
         )
         .unwrap();
     assert_eq!(h.render(4), [0.0; 8]);
     let high = h
         .audio
-        .play_pcm_stream(AudioPcmStreamOptions {
-            priority: acacia_audio_core::AudioPriority::new(255),
-            ..Default::default()
-        })
+        .play_pcm_stream(AudioPcmStreamOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255)))
         .unwrap();
     assert_eq!(h.render(32), [0.0; 64]);
     h.audio

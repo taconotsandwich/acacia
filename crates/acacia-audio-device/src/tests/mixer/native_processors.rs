@@ -87,13 +87,7 @@ fn native_creation_errors_do_not_install_bus_or_voice_slots() {
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 0);
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
     let voice = audio
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     assert!(audio.add_native_effect(voice, &factory).is_err());
     assert_eq!(audio.effect_count(voice).unwrap(), 0);

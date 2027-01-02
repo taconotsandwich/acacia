@@ -35,9 +35,16 @@ pub extern "C" fn acacia_audio_midi_scheduler_create(capacity: u32, max_bytes: u
             Ok(out) => out,
             Err(status) => return status,
         };
-        let result = crate::read_audio(|audio| MidiScheduler::new(audio, MidiQueueOptions { capacity, max_bytes }))
-            .and_then(|value| value.map_err(status_from_audio_error))
-            .and_then(|value| insert(Entry::Scheduler(value)));
+        let result = crate::read_audio(|audio| {
+            MidiScheduler::new(
+                audio,
+                MidiQueueOptions::default()
+                    .with_capacity(capacity)
+                    .with_max_bytes(max_bytes),
+            )
+        })
+        .and_then(|value| value.map_err(status_from_audio_error))
+        .and_then(|value| insert(Entry::Scheduler(value)));
         value::write(out, result)
     })
 }

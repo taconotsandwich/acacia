@@ -45,7 +45,7 @@ public static class AudioClock
     /// Nonzero ticks per quarter note for NextTick, default 480. Changes affect future quantization and subscriptions;
     /// resolved DSP samples remain fixed. Dense ticks can share a DSP sample.
     /// </summary>
-    public static ushort TicksPerQuarterNote
+    public static int TicksPerQuarterNote
     {
         get
         {
@@ -56,9 +56,13 @@ public static class AudioClock
         }
         set
         {
-            AudioGuards.RequireParameter(value != 0, "ticks_per_quarter_note", "must be nonzero");
+            AudioGuards.RequireParameter(
+                value is >= 1 and <= ushort.MaxValue,
+                "ticks_per_quarter_note",
+                "must be in 1..=65535"
+            );
             AudioInterop.Check(
-                NativeMethods.acacia_audio_clock_set_ticks_per_quarter_note(value),
+                NativeMethods.acacia_audio_clock_set_ticks_per_quarter_note((ushort)value),
                 "Tick resolution change failed"
             );
         }
@@ -167,7 +171,7 @@ public static class AudioClock
     /// Original clock notices omitted when catch-up exceeds 4096 per update; the latest notices are retained. Excludes
     /// later Rust/managed queue overflow.
     /// </summary>
-    public static unsafe ulong DroppedNotices
+    public static unsafe long DroppedNotices
     {
         get
         {
@@ -176,7 +180,7 @@ public static class AudioClock
                 NativeMethods.acacia_audio_clock_get_dropped_notices((IntPtr)(&count)),
                 "Clock notice count read failed"
             );
-            return count;
+            return (long)count;
         }
     }
 

@@ -71,10 +71,7 @@ fn command_capture_replay_uses_actual_graph_pcm_length_including_empty_clips() {
                 &acacia_audio_core::AudioMemory::default(),
                 None,
                 48000,
-                AudioSourceGraphOptions {
-                    tail_seconds: 0.0,
-                    ..Default::default()
-                },
+                AudioSourceGraphOptions::default().with_tail_seconds(0.0),
                 |_| Some(Arc::clone(&clip)),
             )
             .unwrap();

@@ -44,14 +44,12 @@ struct Scene {
 }
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        sample_rate: 48_000,
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        speed_of_sound: SPEED,
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_sample_rate(48_000)
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4)
+        .with_speed_of_sound(SPEED)
 }
 
 impl Scene {
@@ -73,13 +71,7 @@ impl Scene {
         let mut run = Run::configured(config);
         run.audio.set_reflection_settings(settings).unwrap();
         run.audio
-            .set_listener(
-                0,
-                Some(AudioListener {
-                    position: LISTENER.to_script(),
-                    ..Default::default()
-                }),
-            )
+            .set_listener(0, Some(AudioListener::default().with_position(LISTENER.to_script())))
             .unwrap();
         Self {
             run,
@@ -119,31 +111,29 @@ impl Scene {
             .audio
             .play(
                 clip,
-                &AudioPlayOptions {
-                    looping,
-                    placement: Some(AudioPlacement::At3D(position.to_script())),
-                    attenuation: Some(ATTENUATION),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_looping(looping)
+                    .with_placement(AudioPlacement::At3D(position.to_script()))
+                    .with_attenuation(attenuation()),
             )
             .unwrap()
     }
 }
 
-const ATTENUATION: AudioAttenuation = AudioAttenuation {
-    min_distance: 1.0,
-    max_distance: 1_000.0,
-    model: AudioAttenuationMode::Inverse,
-};
+fn attenuation() -> AudioAttenuation {
+    AudioAttenuation::default()
+        .with_min_distance(1.0)
+        .with_max_distance(1_000.0)
+        .with_model(AudioAttenuationMode::Inverse)
+}
 
 fn settings(max_order: u8) -> AudioReflectSettings {
-    AudioReflectSettings {
-        enabled: true,
-        max_order,
-        max_reflections: 1_024,
-        max_distance: 1_000.0,
-        level_db: 0.0,
-    }
+    AudioReflectSettings::default()
+        .with_enabled(true)
+        .with_max_order(max_order)
+        .with_max_reflections(1_024)
+        .with_max_distance(1_000.0)
+        .with_level_db(0.0)
 }
 
 fn impulse() -> AudioClip {
@@ -262,14 +252,7 @@ fn distance_and_count_silence_the_paths_they_cut() {
     images.sort_by(|a, b| lengths(a).total_cmp(&lengths(b)));
 
     let cut = (lengths(&images[9]) + lengths(&images[10])) * 0.5;
-    let samples = impulse_response(
-        AudioReflectSettings {
-            max_distance: cut,
-            ..settings(2)
-        },
-        0.0,
-        frames,
-    );
+    let samples = impulse_response(settings(2).with_max_distance(cut), 0.0, frames);
     let heard = |samples: &[f32]| {
         everything
             .iter()
@@ -282,14 +265,7 @@ fn distance_and_count_silence_the_paths_they_cut() {
         assert!(magnitude(at(&samples, arrival.frame)) > 0.0);
     }
 
-    let samples = impulse_response(
-        AudioReflectSettings {
-            max_reflections: 3,
-            ..settings(2)
-        },
-        0.0,
-        frames,
-    );
+    let samples = impulse_response(settings(2).with_max_reflections(3), 0.0, frames);
     assert_eq!(heard(&samples), 3);
     for (image, bounces) in &images[..3] {
         let arrival = arrival(*image, *bounces, 0.0);
@@ -317,14 +293,7 @@ fn absorption_lowers_a_reflection_by_what_the_bounces_take() {
 fn level_scales_the_reflections_and_leaves_the_direct_sound() {
     let frames = arrivals(1, 0.0).last().unwrap().frame + 64;
     let open = impulse_response(settings(1), 0.0, frames);
-    let down = impulse_response(
-        AudioReflectSettings {
-            level_db: -6.0,
-            ..settings(1)
-        },
-        0.0,
-        frames,
-    );
+    let down = impulse_response(settings(1).with_level_db(-6.0), 0.0, frames);
     assert_eq!(at(&open, 0), at(&down, 0));
     let wanted = 10f32.powf(-6.0 / 20.0);
     for arrival in arrivals(1, 0.0) {

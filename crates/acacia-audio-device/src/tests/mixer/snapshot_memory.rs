@@ -70,14 +70,14 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
     let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let memory = audio.memory();
     mixer
-        .register_snapshot(&acacia_audio_mixer::event::snapshot::AudioSnapshot {
-            name: "Room".into(),
-            priority: 1,
-            bus_volumes: vec![("Master".into(), -12.0)],
-            effect_params: vec![],
-            fade_in_seconds: 0.0,
-            fade_out_seconds: 0.0,
-        })
+        .register_snapshot(
+            &acacia_audio_mixer::event::snapshot::AudioSnapshot::new("Room")
+                .with_priority(1)
+                .with_bus_volumes(vec![("Master".into(), -12.0)])
+                .with_effect_params(vec![])
+                .with_fade_in_seconds(0.0)
+                .with_fade_out_seconds(0.0),
+        )
         .unwrap();
     let baseline = memory.usage(None).reserved_bytes;
     mixer
@@ -143,14 +143,14 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
         .unwrap();
     for (name, priority, values) in [("Low", 1, &[-6.0, -9.0][..]), ("High", 2, &[-12.0][..])] {
         mixer
-            .register_snapshot(&acacia_audio_mixer::event::snapshot::AudioSnapshot {
-                name: name.into(),
-                priority,
-                bus_volumes: vec![],
-                effect_params: values.iter().map(|value| ("Master".into(), 0, 0, *value)).collect(),
-                fade_in_seconds: 0.0,
-                fade_out_seconds: 0.0,
-            })
+            .register_snapshot(
+                &acacia_audio_mixer::event::snapshot::AudioSnapshot::new(name)
+                    .with_priority(priority)
+                    .with_bus_volumes(vec![])
+                    .with_effect_params(values.iter().map(|value| ("Master".into(), 0, 0, *value)).collect())
+                    .with_fade_in_seconds(0.0)
+                    .with_fade_out_seconds(0.0),
+            )
             .unwrap();
         mixer
             .activate_snapshot(name, acacia_audio_clock::AudioFade::IMMEDIATE)
@@ -199,14 +199,14 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
         )
         .unwrap();
     mixer
-        .register_snapshot(&acacia_audio_mixer::event::snapshot::AudioSnapshot {
-            name: "Room".into(),
-            priority: 1,
-            bus_volumes: vec![],
-            effect_params: vec![("Master".into(), 0, 0, -12.0)],
-            fade_in_seconds: 0.0,
-            fade_out_seconds: 0.0,
-        })
+        .register_snapshot(
+            &acacia_audio_mixer::event::snapshot::AudioSnapshot::new("Room")
+                .with_priority(1)
+                .with_bus_volumes(vec![])
+                .with_effect_params(vec![("Master".into(), 0, 0, -12.0)])
+                .with_fade_in_seconds(0.0)
+                .with_fade_out_seconds(0.0),
+        )
         .unwrap();
     mixer
         .activate_snapshot("Room", acacia_audio_clock::AudioFade::IMMEDIATE)

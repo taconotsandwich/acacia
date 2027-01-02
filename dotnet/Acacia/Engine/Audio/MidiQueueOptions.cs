@@ -2,18 +2,18 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiQueueOptions
 {
-    private readonly uint? _capacity;
-    private readonly uint? _maxBytes;
+    private readonly int? _capacity;
+    private readonly int? _maxBytes;
 
-    public uint Capacity
+    public int Capacity
     {
         get => _capacity ?? 1024;
-        init => _capacity = Unset.Store<uint>(value, 1024);
+        init => _capacity = Unset.Store<int>(value, 1024);
     }
-    public uint MaxBytes
+    public int MaxBytes
     {
         get => _maxBytes ?? 1_048_576;
-        init => _maxBytes = Unset.Store<uint>(value, 1_048_576);
+        init => _maxBytes = Unset.Store<int>(value, 1_048_576);
     }
 
     internal void Validate() =>

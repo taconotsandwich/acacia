@@ -151,8 +151,8 @@ public static class Application
     /// <summary>Open an external URL using the platform shell.</summary>
     public static void OpenUrl(string url)
     {
-        if (!TryOpenUrl(url, out string error))
-            throw new InvalidOperationException(error);
+        if (OpenUrlCore(url, InvokeNativeOpenUrl, out string text) is { } error)
+            throw new OpenUrlException(error, text);
     }
 
     /// <summary>Open an external URL using the platform shell.</summary>
@@ -165,11 +165,6 @@ public static class Application
     /// <summary>Try to open an external URL using the platform shell.</summary>
     public static bool TryOpenUrl(string url, out string error)
     {
-        if (url is null)
-        {
-            error = "URL must be absolute.";
-            return false;
-        }
         return TryOpenUrlCore(url, InvokeNativeOpenUrl, out error);
     }
 
@@ -186,7 +181,13 @@ public static class Application
     }
 
     internal static bool TryOpenUrlCore(
-        string url,
+        string? url,
+        Func<string, (StatusCode Status, string Detail)> openNative,
+        out string error
+    ) => OpenUrlCore(url, openNative, out error) is null;
+
+    private static OpenUrlError? OpenUrlCore(
+        string? url,
         Func<string, (StatusCode Status, string Detail)> openNative,
         out string error
     )
@@ -196,26 +197,24 @@ public static class Application
         if (!Uri.TryCreate(url, UriKind.Absolute, out _))
         {
             error = "URL must be absolute.";
-            return false;
+            return OpenUrlError.InvalidUrl;
         }
 
         (StatusCode status, string detail) = openNative(url);
         if (status == StatusCode.Ok)
-            return true;
+            return null;
 
-        if (!string.IsNullOrEmpty(detail))
+        (OpenUrlError refusal, string text) = status switch
         {
-            error = detail;
-            return false;
-        }
-
-        error = status switch
-        {
-            StatusCode.InvalidArgument => "URL must be absolute.",
-            StatusCode.Unsupported => "Opening external URLs is not supported by this runtime.",
-            _ => NativeErrors.Describe("Failed to open URL", status),
+            StatusCode.InvalidArgument => (OpenUrlError.InvalidUrl, "URL must be absolute."),
+            StatusCode.Unsupported => (
+                OpenUrlError.UnsupportedPlatform,
+                "Opening external URLs is not supported by this runtime."
+            ),
+            _ => (OpenUrlError.SpawnProcess, NativeErrors.Describe("Failed to open URL", status)),
         };
-        return false;
+        error = string.IsNullOrEmpty(detail) ? text : detail;
+        return refusal;
     }
 
     private static unsafe (StatusCode Status, string Detail) InvokeNativeOpenUrl(string url)

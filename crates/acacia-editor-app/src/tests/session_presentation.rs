@@ -207,18 +207,16 @@ fn write(handle: &SessionHandle, canvas: Entity, element: Entity, text: &'static
 
 /// Report a click on `element`, as the shell's input does.
 fn click(world: &mut World, canvas: Entity, element: Entity) {
-    let pointer = acacia_ui_api::UIPointerFacts {
-        pointer: acacia_ui_api::UIPointerId::new(1),
-        pointer_type: acacia_ui_api::UIPointerType::Mouse,
-        button: acacia_ui_api::UIPointerButton::Primary,
-        buttons: acacia_ui_api::UIPointerButtons::NONE,
-        window_x: 1.0,
-        window_y: 2.0,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: 0.0,
-        click_count: 1,
-    };
+    let pointer =
+        acacia_ui_api::UIPointerFacts::new(acacia_ui_api::UIPointerId::new(1), acacia_ui_api::UIPointerType::Mouse)
+            .with_button(acacia_ui_api::UIPointerButton::Primary)
+            .with_buttons(acacia_ui_api::UIPointerButtons::NONE)
+            .with_window_x(1.0)
+            .with_window_y(2.0)
+            .with_delta_x(0.0)
+            .with_delta_y(0.0)
+            .with_pressure(0.0)
+            .with_click_count(1);
     assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {

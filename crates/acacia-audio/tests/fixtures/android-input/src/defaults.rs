@@ -20,10 +20,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     }
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        output_device: Some(output.id.clone()),
-        ..Default::default()
-    });
+    app.add_resource(AudioMixerSettings::default().with_output_device(output.id.clone()));
     app.add_plugin(AudioPlugin);
     crate::wait::wait_until("default output did not open", None, || {
         app.update();
@@ -47,10 +44,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
         .world
         .resource_mut::<AudioInput>()
         .open(
-            &AudioInputOptions {
-                device: Some(input.id.clone()),
-                ..Default::default()
-            },
+            &AudioInputOptions::default().with_device(input.id.clone()),
             &clock,
             &memory,
         )

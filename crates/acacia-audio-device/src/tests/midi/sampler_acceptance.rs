@@ -44,10 +44,7 @@ fn fresh(bank: &MidiSampleBank, file: Option<MidiFileTimeline>, voices: u16) -> 
         bank.clone(),
         file,
         RATE,
-        MidiSamplerOptions {
-            max_voices: voices,
-            ..Default::default()
-        },
+        MidiSamplerOptions::default().with_max_voices(voices),
     )
     .unwrap()
 }

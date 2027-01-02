@@ -3,14 +3,7 @@ use super::*;
 #[test]
 fn child_options_reach_each_selected_child() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            buses: vec![AudioBusConfig {
-                name: "Footsteps".into(),
-                id: Some(1),
-                ..Default::default()
-            }],
-            ..Default::default()
-        },
+        AudioMixerSettings::default().with_buses(vec![AudioBusConfig::default().with_name("Footsteps").with_id(1)]),
         256,
     );
     leaf(&mut h, "stone", 0.25);

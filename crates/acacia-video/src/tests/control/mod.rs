@@ -32,6 +32,26 @@ fn a_command_for_no_live_surface_is_refused() {
     }
 }
 
+#[test]
+fn a_value_no_surface_can_take_is_refused_and_changes_nothing() {
+    let (mut state, id) = state_with_surface();
+    let surface = id.surface();
+    state.set_speed(surface, 0.5).expect("the speed is valid");
+    state.set_volume(surface, 0.25).expect("the volume is valid");
+
+    for bad in [-1.0, f32::NAN, f32::INFINITY] {
+        assert_eq!(state.set_speed(surface, bad), Err(VideoSurfaceError::InvalidSpeed));
+        assert_eq!(state.set_volume(surface, bad), Err(VideoSurfaceError::InvalidVolume));
+    }
+    for bad in [f64::NAN, f64::INFINITY] {
+        assert_eq!(state.seek(surface, bad), Err(VideoSurfaceError::InvalidPosition));
+    }
+
+    let snapshot = state.snapshot(surface).expect("the surface is live");
+    assert_eq!((snapshot.speed, snapshot.volume), (0.5, 0.25));
+    assert_eq!(state.sessions[&id].pending_seek(), None);
+}
+
 /// The element presenting a surface is how a script finds it, and an element
 /// presenting none finds nothing.
 #[test]

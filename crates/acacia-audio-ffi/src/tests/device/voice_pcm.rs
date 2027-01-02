@@ -14,11 +14,7 @@ fn managed_voice_subscriptions_share_the_reader_abi() {
     use acacia_ffi_abi::Out;
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    let config = AudioMixerSettings {
-        sample_rate: 1000,
-        buffer_size: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_sample_rate(1000).with_buffer_size(4);
     let (sender, receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);

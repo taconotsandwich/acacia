@@ -23,10 +23,7 @@ fn output_budget_refusal_precedes_connection_and_cleans_partial_preparation() {
     let audio = audio();
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
-    let options = MidiQueueOptions {
-        capacity: 1,
-        max_bytes: 3,
-    };
+    let options = MidiQueueOptions::default().with_capacity(1).with_max_bytes(3);
     for allowance in [0, acacia_audio_core::memory::arc_storage_bytes::<Shared>() as u64 - 1] {
         memory.set_limit(None, baseline + allowance).unwrap();
         let operations = measure_memory_operations(|| {

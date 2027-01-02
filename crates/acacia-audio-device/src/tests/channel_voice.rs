@@ -28,10 +28,7 @@ mod wide_sources;
 mod ambisonic_playback;
 
 fn engine(capacity: usize) -> (AudioState, MixerEngine, Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        buffer_size: 32,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buffer_size(32);
     let (tx, rx) = crossbeam_channel::bounded(capacity);
     (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
@@ -77,13 +74,7 @@ fn eight_channel_sources_use_every_column_of_a_stereo_matrix() {
     )
     .unwrap();
     audio
-        .play(
-            &source,
-            &AudioPlayOptions {
-                mix_matrix: Some(matrix),
-                ..Default::default()
-            },
-        )
+        .play(&source, &AudioPlayOptions::default().with_mix_matrix(matrix))
         .unwrap();
     let mut output = [0.0; 194];
     render(&mut mixer, &rx, &mut output);
@@ -103,26 +94,14 @@ fn matrix_validation_and_backpressure_preserve_the_last_accepted_routing() {
     ] {
         assert!(
             audio
-                .play(
-                    &source,
-                    &AudioPlayOptions {
-                        mix_matrix: Some(invalid),
-                        ..Default::default()
-                    }
-                )
+                .play(&source, &AudioPlayOptions::default().with_mix_matrix(invalid))
                 .is_err()
         );
         assert!(rx.is_empty());
     }
     let original = stereo([1.0, 0.0, 0.0, 1.0]);
     let voice = audio
-        .play(
-            &source,
-            &AudioPlayOptions {
-                mix_matrix: Some(original.clone()),
-                ..Default::default()
-            },
-        )
+        .play(&source, &AudioPlayOptions::default().with_mix_matrix(original.clone()))
         .unwrap();
     assert!(matches!(
         audio.set_voice_mix_matrix(voice, None),
@@ -162,11 +141,9 @@ fn live_routing_survives_scheduling_pause_pan_and_clear_without_seeking() {
     let voice = audio
         .play(
             &source,
-            &AudioPlayOptions {
-                start_at: Some(3.into()),
-                mix_matrix: Some(stereo([1.0, 0.0, 0.0, 1.0])),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_start_at(3.into())
+                .with_mix_matrix(stereo([1.0, 0.0, 0.0, 1.0])),
         )
         .unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
@@ -209,18 +186,15 @@ fn buffered_and_pcm_sources_apply_matrices_after_resampling_and_time_stretch() {
                     let (mut audio, mut mixer, rx) = engine(16);
                     let source = clip(2, rate);
                     let mut writer = None;
-                    let options = AudioTimeStretchOptions {
-                        tempo: if stretched { 1.25 } else { 1.0 },
-                        ..Default::default()
-                    };
+                    let options = AudioTimeStretchOptions::default().with_tempo(if stretched { 1.25 } else { 1.0 });
                     let voice = if stream {
                         let mut pcm = audio
-                            .play_pcm_stream(AudioPcmStreamOptions {
-                                sample_rate: rate,
-                                channels: 2,
-                                latency_ms: 500,
-                                ..Default::default()
-                            })
+                            .play_pcm_stream(
+                                AudioPcmStreamOptions::default()
+                                    .with_sample_rate(rate)
+                                    .with_channels(2)
+                                    .with_latency_ms(500),
+                            )
                             .unwrap();
                         let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&source) else {
                             unreachable!()
@@ -238,11 +212,9 @@ fn buffered_and_pcm_sources_apply_matrices_after_resampling_and_time_stretch() {
                         audio
                             .play(
                                 &source,
-                                &AudioPlayOptions {
-                                    mix_matrix: Some(matrix),
-                                    time_stretch: options,
-                                    ..Default::default()
-                                },
+                                &AudioPlayOptions::default()
+                                    .with_mix_matrix(matrix)
+                                    .with_time_stretch(options),
                             )
                             .unwrap()
                     };
@@ -308,12 +280,9 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
             } else {
                 vec![1.0, 1.0]
             };
-            let options = AudioPlayOptions {
-                mix_matrix: Some(
-                    AudioChannelMixMatrix::new(channels, 2, if custom { gains } else { identity }).unwrap(),
-                ),
-                ..Default::default()
-            };
+            let options = AudioPlayOptions::default().with_mix_matrix(
+                AudioChannelMixMatrix::new(channels, 2, if custom { gains } else { identity }).unwrap(),
+            );
             match source_kind {
                 0 => {
                     audio
@@ -345,11 +314,9 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
                     audio
                         .play_granular(
                             &clip(2, 48_000),
-                            AudioGranularOptions {
-                                grain_seconds: 0.002,
-                                grains_per_second: 1000.0,
-                                ..Default::default()
-                            },
+                            AudioGranularOptions::default()
+                                .with_grain_seconds(0.002)
+                                .with_grains_per_second(1000.0),
                             &options,
                         )
                         .unwrap();
@@ -376,10 +343,7 @@ fn voice_matrix_budget_refusal_preserves_control_render_and_queue_state() {
     let voice = audio
         .play(
             &clip(2, 48_000),
-            &AudioPlayOptions {
-                mix_matrix: Some(original.clone()),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_mix_matrix(original.clone()),
         )
         .unwrap();
     apply(&mut mixer, &rx);
@@ -412,11 +376,9 @@ fn voice_matrix_budget_refusal_preserves_control_render_and_queue_state() {
 
 #[test]
 fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 1,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(1);
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -447,10 +409,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
     assert!(mixer.active_voices.contains_key(&voice));
     memory.set_limit(None, u64::MAX).unwrap();
     let stream = audio
-        .play_pcm_stream(AudioPcmStreamOptions {
-            priority: acacia_audio_core::AudioPriority::new(u8::MAX),
-            ..Default::default()
-        })
+        .play_pcm_stream(AudioPcmStreamOptions::default().with_priority(acacia_audio_core::AudioPriority::new(u8::MAX)))
         .unwrap();
     apply(&mut mixer, &rx);
     assert!(mixer.active_voices.contains_key(&pcm_stream_voice(&stream)));

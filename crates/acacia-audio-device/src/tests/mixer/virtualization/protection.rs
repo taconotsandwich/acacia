@@ -14,14 +14,9 @@ fn protected_tone(h: &mut Harness) -> AudioVoiceId {
     h.audio
         .play_oscillator(
             AudioOscillatorOptions::default(),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(0),
-                concurrency: AudioConcurrencyOptions {
-                    protected: true,
-                    ..Default::default()
-                },
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_priority(acacia_audio_core::AudioPriority::new(0))
+                .with_concurrency(AudioConcurrencyOptions::default().with_protected(true)),
         )
         .unwrap()
 }
@@ -54,19 +49,15 @@ fn a_full_protected_pool_rejects_new_sources_until_an_explicit_stop() {
         .audio
         .play_oscillator(
             AudioOscillatorOptions::default(),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255)),
         )
         .unwrap_err();
     assert!(matches!(error, AudioError::NoVoiceSlot));
     assert!(h.receiver.is_empty());
     assert!(matches!(
-        h.audio.play_pcm_stream(AudioPcmStreamOptions {
-            priority: acacia_audio_core::AudioPriority::new(255),
-            ..Default::default()
-        }),
+        h.audio.play_pcm_stream(
+            AudioPcmStreamOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255))
+        ),
         Err(AudioError::NoVoiceSlot)
     ));
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
@@ -82,25 +73,19 @@ fn protected_pcm_monitoring_uses_the_same_capacity_policy_as_clip_voices() {
     let mut h = Harness::new(1, 1);
     let mut writer = h
         .audio
-        .play_pcm_stream(AudioPcmStreamOptions {
-            latency_ms: 1,
-            priority: acacia_audio_core::AudioPriority::new(0),
-            concurrency: AudioConcurrencyOptions {
-                protected: true,
-                ..Default::default()
-            },
-            ..Default::default()
-        })
+        .play_pcm_stream(
+            AudioPcmStreamOptions::default()
+                .with_latency_ms(1)
+                .with_priority(acacia_audio_core::AudioPriority::new(0))
+                .with_concurrency(AudioConcurrencyOptions::default().with_protected(true)),
+        )
         .unwrap();
     writer.write_interleaved(&[0.25; 32]);
     h.render(16);
     assert!(matches!(
         h.audio.play_oscillator(
             AudioOscillatorOptions::default(),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255)),
         ),
         Err(AudioError::NoVoiceSlot)
     ));

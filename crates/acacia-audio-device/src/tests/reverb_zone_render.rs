@@ -40,32 +40,20 @@ struct Harness {
 
 impl Harness {
     fn base_config() -> AudioMixerSettings {
-        AudioMixerSettings {
-            mix_layout: Some(AudioSpeakerLayout::mono()),
-            sample_rate: 1_000,
-            buffer_size: 8,
-            physical_voices: 2,
-            virtual_voices: 4,
-            buses: vec![
-                AudioBusConfig {
-                    name: "Dry".into(),
-                    id: Some(41),
-                    volume_db: -80.0,
-                    ..Default::default()
-                },
-                AudioBusConfig {
-                    name: "Room".into(),
-                    id: Some(9),
-                    ..Default::default()
-                },
-                AudioBusConfig {
-                    name: "Hall".into(),
-                    id: Some(10),
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        }
+        AudioMixerSettings::default()
+            .with_mix_layout(AudioSpeakerLayout::mono())
+            .with_sample_rate(1_000)
+            .with_buffer_size(8)
+            .with_physical_voices(2)
+            .with_virtual_voices(4)
+            .with_buses(vec![
+                AudioBusConfig::default()
+                    .with_name("Dry")
+                    .with_id(41)
+                    .with_volume_db(-80.0),
+                AudioBusConfig::default().with_name("Room").with_id(9),
+                AudioBusConfig::default().with_name("Hall").with_id(10),
+            ])
     }
 
     fn new(capacity: usize) -> Self {
@@ -78,11 +66,9 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    bus: AudioBusId::from_raw(41),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_looping(true)
+                    .with_bus(AudioBusId::from_raw(41)),
             )
             .unwrap();
         engine.apply_command(rx.recv().unwrap()).unwrap();
@@ -221,21 +207,14 @@ fn reverb_zone_routes_follow_listener_selection_and_keep_returns_with_solo() {
     let mut h = Harness::new(16);
     h.zone_3d(1, 9, 0.8, 0.0, 0x80);
     h.audio
-        .set_listener(
-            7,
-            Some(AudioListener {
-                weight: 3.0,
-                ..Default::default()
-            }),
-        )
+        .set_listener(7, Some(AudioListener::default().with_weight(3.0)))
         .unwrap();
     h.audio
         .set_voice_listeners(
             h.voice,
-            AudioListenerSelection {
-                mask: 0x81,
-                blend: AudioListenerBlend::Weighted,
-            },
+            AudioListenerSelection::default()
+                .with_mask(0x81)
+                .with_blend(AudioListenerBlend::Weighted),
         )
         .unwrap();
     for value in h.render::<8>() {
@@ -253,20 +232,18 @@ fn reverb_zone_routes_follow_listener_selection_and_keep_returns_with_solo() {
     h.audio
         .set_voice_listeners(
             h.voice,
-            AudioListenerSelection {
-                mask: 1,
-                blend: AudioListenerBlend::Nearest,
-            },
+            AudioListenerSelection::default()
+                .with_mask(1)
+                .with_blend(AudioListenerBlend::Nearest),
         )
         .unwrap();
     assert_eq!(h.render::<8>(), [0.0; 8]);
     h.audio
         .set_voice_listeners(
             h.voice,
-            AudioListenerSelection {
-                mask: 0x80,
-                blend: AudioListenerBlend::Nearest,
-            },
+            AudioListenerSelection::default()
+                .with_mask(0x80)
+                .with_blend(AudioListenerBlend::Nearest),
         )
         .unwrap();
     for value in h.render::<8>() {
@@ -383,13 +360,7 @@ fn reverb_zone_fades_freeze_while_voice_is_paused_and_reset_with_the_runtime() {
     let clip = AudioClip::buffered(vec![1.0; 128].into(), 1_000, 1, 128, 0.128);
     let voice = h
         .audio
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                bus: AudioBusId::from_raw(41),
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_bus(AudioBusId::from_raw(41)))
         .unwrap();
     h.audio
         .try_send(AudioCommand::SetVoicePosition {
@@ -494,10 +465,9 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
         h.audio
             .set_listener_zone_filter(
                 0,
-                ListenerZoneFilter {
-                    dimension: AudioGeometryDimension::TwoD,
-                    layers: 0b10,
-                },
+                ListenerZoneFilter::default()
+                    .with_dimension(AudioGeometryDimension::TwoD)
+                    .with_layers(acacia_zone::ZoneLayerMask::new(0b10)),
             )
             .unwrap();
         for value in h.render::<4>() {
@@ -506,10 +476,9 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
         h.audio
             .set_listener_zone_filter(
                 0,
-                ListenerZoneFilter {
-                    dimension: AudioGeometryDimension::TwoD,
-                    layers: 0b01,
-                },
+                ListenerZoneFilter::default()
+                    .with_dimension(AudioGeometryDimension::TwoD)
+                    .with_layers(acacia_zone::ZoneLayerMask::new(0b01)),
             )
             .unwrap();
         assert_eq!(h.render::<4>(), [0.0; 4]);
@@ -519,10 +488,9 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
         h.audio
             .set_listener_zone_filter(
                 0,
-                ListenerZoneFilter {
-                    dimension: AudioGeometryDimension::ThreeD,
-                    layers: 0b10,
-                },
+                ListenerZoneFilter::default()
+                    .with_dimension(AudioGeometryDimension::ThreeD)
+                    .with_layers(acacia_zone::ZoneLayerMask::new(0b10)),
             )
             .unwrap();
         assert_eq!(h.render::<4>(), [0.0; 4]);

@@ -107,10 +107,7 @@ impl Stage {
     pub(in crate::audio_authoring) fn with(config: AudioMixerSettings) -> Self {
         let mut app = App::new();
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        app.add_resource(AudioMixerSettings {
-            sample_rate: RATE,
-            ..config
-        });
+        app.add_resource(config.with_sample_rate(RATE));
         app.add_plugin(AudioPlugin::without_output());
         let bank = AudioState::of(&app.world.resource::<Audio>())
             .banks()
@@ -144,11 +141,7 @@ impl Stage {
             self.bank,
             name,
             file,
-            AudioBankLoadOptions {
-                codec: AudioCodec::Wav,
-                load_type: AudioClipLoadType::Buffer,
-                max_frames: u64::from(LONG),
-            },
+            AudioBankLoadOptions::new(AudioCodec::Wav, AudioClipLoadType::Buffer, u64::from(LONG)),
         )
         .unwrap();
         self.reference(name)

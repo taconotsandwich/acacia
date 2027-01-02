@@ -112,7 +112,7 @@ fn ray_3d(ray: &GeometryRay) -> Option<(glam::Vec3, f32, acacia_physics3d::queri
     use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
     let delta = ray.source.as_dvec3() - ray.listener.as_dvec3();
     let distance = delta.length();
-    if distance <= f64::from(f32::EPSILON) || ray.options.layer_mask == 0 {
+    if distance <= f64::from(f32::EPSILON) || ray.options.layer_mask == PhysicsLayerMask::NONE {
         return None;
     }
     let direction = (delta / distance).as_vec3();
@@ -123,7 +123,7 @@ fn ray_3d(ray: &GeometryRay) -> Option<(glam::Vec3, f32, acacia_physics3d::queri
         QueryTriggerMode3D::Ignore
     };
     let mut filter = PhysicsQueryFilter3D::default()
-        .with_layers(PhysicsLayerMask::new(ray.options.layer_mask))
+        .with_layers(ray.options.layer_mask)
         .with_trigger_mode(trigger_mode)
         .with_hit_backfaces(true);
     filter.ignore = ray.source_entity;
@@ -169,7 +169,7 @@ fn ray_2d(ray: &GeometryRay) -> Option<(glam::Vec2, glam::Vec2, f32, acacia_phys
     let origin = ray.listener.truncate();
     let delta = ray.source.truncate().as_dvec2() - origin.as_dvec2();
     let distance = delta.length();
-    if distance <= f64::from(f32::EPSILON) || ray.options.layer_mask == 0 {
+    if distance <= f64::from(f32::EPSILON) || ray.options.layer_mask == PhysicsLayerMask::NONE {
         return None;
     }
     let direction = (delta / distance).as_vec2();
@@ -180,7 +180,7 @@ fn ray_2d(ray: &GeometryRay) -> Option<(glam::Vec2, glam::Vec2, f32, acacia_phys
         QueryTriggerMode2D::Ignore
     };
     let mut filter = PhysicsQueryFilter2D::default()
-        .with_layers(PhysicsLayerMask::new(ray.options.layer_mask))
+        .with_layers(ray.options.layer_mask)
         .with_trigger_mode(trigger_mode);
     filter.ignore = ray.source_entity;
     Some((origin, direction, distance, filter))

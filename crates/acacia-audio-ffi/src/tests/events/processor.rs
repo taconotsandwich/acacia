@@ -210,23 +210,15 @@ fn add(on_voice: bool, voice: u32, id: u64, out: Out<'_, FfiAudioEffectHandle>) 
 #[test]
 fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_off_render() {
     for on_voice in [false, true] {
-        let config = AudioMixerSettings {
-            sample_rate: 1_000,
-            buffer_size: 4,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_sample_rate(1_000)
+            .with_buffer_size(4);
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let mut audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let clip = AudioClip::buffered(Arc::from([1.0; 8]), 1_000, 2, 4, 0.004);
         let voice = audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &AudioPlayOptions::default().with_looping(true))
             .unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         let mut render = |output: &mut [f32; 8]| {

@@ -5,6 +5,7 @@ use crate::ids::UIPointerId;
 ui_enum! {
     /// The kind of device behind a pointer.
     #[derive(serde::Serialize, serde::Deserialize)]
+    #[non_exhaustive]
     pub enum UIPointerType {
         /// An indirect device such as a mouse or trackpad.
         Mouse = 0,
@@ -20,6 +21,7 @@ ui_enum! {
 ui_enum! {
     /// The button a pointer action names.
     #[derive(serde::Serialize, serde::Deserialize)]
+    #[non_exhaustive]
     pub enum UIPointerButton {
         /// No button, for moves and hovers.
         None = 0,
@@ -103,6 +105,7 @@ ui_enum! {
 ui_enum! {
     /// Unit of the horizontal and vertical wheel deltas.
     #[derive(serde::Serialize, serde::Deserialize)]
+    #[non_exhaustive]
     pub enum UIWheelDeltaMode {
         /// Logical pixels.
         Pixel = 0,
@@ -117,6 +120,7 @@ ui_enum! {
 ///
 /// Coordinates and deltas are logical window units.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct UIPointerFacts {
     /// Identity of the pointer.
     pub pointer: UIPointerId,
@@ -139,6 +143,72 @@ pub struct UIPointerFacts {
     /// How many presses in quick succession this action is the latest of,
     /// counting itself: one for a single press, two for a double click.
     pub click_count: u32,
+}
+
+impl UIPointerFacts {
+    /// Facts about `pointer` that hold no button and sit at the origin.
+    pub const fn new(pointer: UIPointerId, pointer_type: UIPointerType) -> Self {
+        Self {
+            pointer,
+            pointer_type,
+            button: UIPointerButton::None,
+            buttons: UIPointerButtons::NONE,
+            window_x: 0.0,
+            window_y: 0.0,
+            delta_x: 0.0,
+            delta_y: 0.0,
+            pressure: 0.0,
+            click_count: 0,
+        }
+    }
+
+    /// Replaces [`Self::button`].
+    pub fn with_button(mut self, button: UIPointerButton) -> Self {
+        self.button = button;
+        self
+    }
+
+    /// Replaces [`Self::buttons`].
+    pub fn with_buttons(mut self, buttons: UIPointerButtons) -> Self {
+        self.buttons = buttons;
+        self
+    }
+
+    /// Replaces [`Self::window_x`].
+    pub fn with_window_x(mut self, window_x: f32) -> Self {
+        self.window_x = window_x;
+        self
+    }
+
+    /// Replaces [`Self::window_y`].
+    pub fn with_window_y(mut self, window_y: f32) -> Self {
+        self.window_y = window_y;
+        self
+    }
+
+    /// Replaces [`Self::delta_x`].
+    pub fn with_delta_x(mut self, delta_x: f32) -> Self {
+        self.delta_x = delta_x;
+        self
+    }
+
+    /// Replaces [`Self::delta_y`].
+    pub fn with_delta_y(mut self, delta_y: f32) -> Self {
+        self.delta_y = delta_y;
+        self
+    }
+
+    /// Replaces [`Self::pressure`].
+    pub fn with_pressure(mut self, pressure: f32) -> Self {
+        self.pressure = pressure;
+        self
+    }
+
+    /// Replaces [`Self::click_count`].
+    pub fn with_click_count(mut self, click_count: u32) -> Self {
+        self.click_count = click_count;
+        self
+    }
 }
 
 #[cfg(test)]

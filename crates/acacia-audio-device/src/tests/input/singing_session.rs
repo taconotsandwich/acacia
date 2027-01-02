@@ -35,12 +35,10 @@ struct Session {
 
 impl Session {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: BLOCK as u32,
-            physical_voices: 2,
-            virtual_voices: 4,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(BLOCK as u32)
+            .with_physical_voices(2)
+            .with_virtual_voices(4);
         let (sender, commands) = crossbeam_channel::bounded(32);
         let audio = AudioState::new(sender, &config).into_audio();
         let memory = audio.memory();
@@ -75,16 +73,11 @@ impl Session {
             .audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    pan: -1.0,
-                    looping: true,
-                    loop_region: Some(12_000..84_000),
-                    time_stretch: AudioTimeStretchOptions {
-                        tempo: 0.8,
-                        ..Default::default()
-                    },
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_pan(-1.0)
+                    .with_looping(true)
+                    .with_loop_region(12_000..84_000)
+                    .with_time_stretch(AudioTimeStretchOptions::default().with_tempo(0.8)),
             )
             .unwrap();
         (clip, voice.id())
@@ -102,23 +95,17 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
     let clock = AudioState::of(&session.audio).clock_handle();
     let (clip, backing) = session.backing();
     let position = AudioState::of(&session.audio).voice_monitor(backing).unwrap();
-    let monitor = monitor_input(
-        &mut session.input,
-        &mut session.audio,
-        &AudioInputMonitorOptions {
-            latency_ms: 10,
-            // Both sides share one test clock; preserve exact PCM here.
-            drift: None,
-            ..Default::default()
-        },
-    )
+    let monitor = monitor_input(&mut session.input, &mut session.audio, &{
+        let mut options = AudioInputMonitorOptions::default().with_latency_ms(10);
+        // Both sides share one test clock; preserve exact PCM here.
+        options.drift = None;
+        options
+    })
     .unwrap();
     AudioState::of_mut(&mut session.audio).set_pan(monitor, 1.0).unwrap();
     let recording = session
         .input
-        .start_recording(AudioRecordingOptions {
-            max_frames: RATE * SECONDS as u32,
-        })
+        .start_recording(AudioRecordingOptions::default().with_max_frames(RATE * SECONDS as u32))
         .unwrap();
     session.apply_commands();
     let admitted = memory.usage(None).reserved_bytes;
@@ -233,20 +220,10 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
 #[test]
 fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitoring() {
     let mut session = Session::new();
-    let options = AudioInputOptions {
-        source_channel: Some(1),
-        ..Default::default()
-    };
+    let options = AudioInputOptions::default().with_source_channel(1);
     assert_eq!(options.capture_channels(2).unwrap(), 1);
     assert!(options.capture_channels(1).is_err());
-    assert!(
-        AudioInputOptions {
-            source_channel: Some(64),
-            ..Default::default()
-        }
-        .validate()
-        .is_err()
-    );
+    assert!(AudioInputOptions::default().with_source_channel(64).validate().is_err());
     let mut adapter = acacia_audio_io::input::native::convert::CaptureAdapter::new(
         acacia_audio_pcm::AudioPcmFormat {
             sample_rate: RATE,
@@ -264,18 +241,12 @@ fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitori
     assert_eq!(subscription.format().channels, 1);
     let recording = session
         .input
-        .start_recording(AudioRecordingOptions {
-            max_frames: BLOCK as u32 * 8,
-        })
+        .start_recording(AudioRecordingOptions::default().with_max_frames(BLOCK as u32 * 8))
         .unwrap();
     let monitor = monitor_input(
         &mut session.input,
         &mut session.audio,
-        &AudioInputMonitorOptions {
-            latency_ms: 10,
-            drift: None,
-            ..Default::default()
-        },
+        &AudioInputMonitorOptions::default().with_latency_ms(10),
     )
     .unwrap();
     AudioState::of_mut(&mut session.audio).set_pan(monitor, 1.0).unwrap();

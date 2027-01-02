@@ -18,10 +18,9 @@ fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
         .unwrap();
     let mut settings = AudioSourceSettings {
         instances: vec![voice],
-        listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
-            mask: 0x80,
-            blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted,
-        },
+        listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default()
+            .with_mask(0x80)
+            .with_blend(acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted),
         ..Default::default()
     };
     acacia_audio_device::state::track_source(&mut state, source3d_key(Entity::new(1, 0)), vec![voice]);
@@ -227,10 +226,7 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
     let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                placement: Some(AudioPlacement::Attached3D(entity)),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_placement(AudioPlacement::Attached3D(entity)),
         )
         .unwrap();
     assert!(matches!(rx.try_recv().unwrap(), AudioCommand::PlayVoice { .. }));
@@ -335,10 +331,7 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
     let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                placement: Some(AudioPlacement::Attached2D(entity)),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_placement(AudioPlacement::Attached2D(entity)),
         )
         .unwrap();
     assert!(matches!(rx.try_recv().unwrap(), AudioCommand::PlayVoice { .. }));
@@ -419,10 +412,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
 
     // Reject placement inside playback options.
     let bad = AudioSpawnOptions {
-        playback: AudioPlayOptions {
-            placement: Some(AudioPlacement::At3D(Vector3::UNIT_X)),
-            ..Default::default()
-        },
+        playback: AudioPlayOptions::default().with_placement(AudioPlacement::At3D(Vector3::UNIT_X)),
         ..Default::default()
     };
     assert!(spawn_3d(&mut app.world, handle.clone(), &bad).is_err());

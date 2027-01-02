@@ -25,13 +25,11 @@ fn grains_apply_windows_and_preserve_stereo_and_pan() {
         let source = clip(1000, [0.2, 0.4].repeat(100), 2);
         let mut engine = Granulator::new(
             &source,
-            AudioGranularOptions {
-                grain_seconds: 0.009,
-                grains_per_second: 1.0,
-                playback_rate: 0.0,
-                envelope,
-                ..Default::default()
-            },
+            AudioGranularOptions::default()
+                .with_grain_seconds(0.009)
+                .with_grains_per_second(1.0)
+                .with_playback_rate(0.0)
+                .with_envelope(envelope),
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();
@@ -55,11 +53,9 @@ fn grains_apply_windows_and_preserve_stereo_and_pan() {
 #[test]
 fn scrub_seek_and_reverse_playhead_are_independent_of_pitch() {
     let source = clip(1000, (0..1000).map(|v| v as f32 / 1000.0).collect(), 1);
-    let options = AudioGranularOptions {
-        playback_rate: 0.0,
-        grain_pitch: 0.0,
-        ..Default::default()
-    };
+    let options = AudioGranularOptions::default()
+        .with_playback_rate(0.0)
+        .with_grain_pitch(0.0);
     let mut engine = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     engine.seek(0.5, 0.0, 1000);
     for _ in 0..10 {
@@ -76,10 +72,7 @@ fn scrub_seek_and_reverse_playhead_are_independent_of_pitch() {
     for _ in 0..5 {
         engine.sample(1000, 1.0);
     }
-    engine.set_options(AudioGranularOptions {
-        playback_rate: -2.0,
-        ..options
-    });
+    engine.set_options(options.with_playback_rate(-2.0));
     for _ in 0..10 {
         engine.sample(1000, 0.25);
     }
@@ -96,13 +89,11 @@ fn grain_pitch_changes_wave_frequency_without_changing_playhead() {
             .collect(),
         1,
     );
-    let options = AudioGranularOptions {
-        grain_seconds: 0.1,
-        grains_per_second: 1.0,
-        playback_rate: 0.0,
-        grain_pitch: 2.0,
-        ..Default::default()
-    };
+    let options = AudioGranularOptions::default()
+        .with_grain_seconds(0.1)
+        .with_grains_per_second(1.0)
+        .with_playback_rate(0.0)
+        .with_grain_pitch(2.0);
     let mut engine = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     let samples: Vec<_> = (0..2400).map(|_| engine.sample(48_000, 1.0)[0]).collect();
     let crossings = samples.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
@@ -114,17 +105,15 @@ fn grain_pitch_changes_wave_frequency_without_changing_playhead() {
 #[test]
 fn pool_is_bounded_and_seeded_randomization_is_repeatable() {
     let source = clip(1000, (0..100).map(|i| i as f32 / 100.0).collect(), 1);
-    let options = AudioGranularOptions {
-        max_grains: 2,
-        grains_per_second: 1000.0,
-        grain_seconds: 0.1,
-        duration_spread: 0.5,
-        position_spread_seconds: 0.1,
-        pitch_spread_semitones: 12.0,
-        pan_spread: 1.0,
-        volume_spread: 0.5,
-        ..Default::default()
-    };
+    let options = AudioGranularOptions::default()
+        .with_max_grains(2)
+        .with_grains_per_second(1000.0)
+        .with_grain_seconds(0.1)
+        .with_duration_spread(0.5)
+        .with_position_spread_seconds(0.1)
+        .with_pitch_spread_semitones(12.0)
+        .with_pan_spread(1.0)
+        .with_volume_spread(0.5);
     let mut a = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     let mut b = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     for _ in 0..40 {
@@ -149,12 +138,10 @@ fn probability_zero_and_non_looping_end_drain_cleanly() {
     for rate in [1.0, -1.0] {
         let mut engine = Granulator::new(
             &source,
-            AudioGranularOptions {
-                looping: false,
-                playback_rate: rate,
-                probability: 0.0,
-                ..Default::default()
-            },
+            AudioGranularOptions::default()
+                .with_looping(false)
+                .with_playback_rate(rate)
+                .with_probability(0.0),
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();
@@ -166,11 +153,9 @@ fn probability_zero_and_non_looping_end_drain_cleanly() {
 }
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        buffer_size: 32,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_buffer_size(32);
     let (tx, rx) = crossbeam_channel::bounded(32);
     (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
@@ -190,15 +175,10 @@ fn scheduled_pause_seek_key_off_and_reclaim_allocate_nothing_on_callback() {
     let voice = audio
         .play_granular(
             &clip(48_000, vec![0.1; 48000], 1),
-            AudioGranularOptions {
-                grain_seconds: 0.002,
-                grains_per_second: 1000.0,
-                ..Default::default()
-            },
-            &AudioPlayOptions {
-                start_at: Some((10).into()),
-                ..Default::default()
-            },
+            AudioGranularOptions::default()
+                .with_grain_seconds(0.002)
+                .with_grains_per_second(1000.0),
+            &AudioPlayOptions::default().with_start_at((10).into()),
         )
         .unwrap();
     let monitor = audio.granular_monitor(voice).unwrap();
@@ -238,20 +218,18 @@ fn scheduled_pause_seek_key_off_and_reclaim_allocate_nothing_on_callback() {
 #[test]
 fn live_edits_do_not_rewindow_existing_grains_and_invalid_edits_do_not_queue() {
     let source = clip(1000, vec![1.0; 1000], 1);
-    let options = AudioGranularOptions {
-        grains_per_second: 1.0,
-        grain_seconds: 0.1,
-        ..Default::default()
-    };
+    let options = AudioGranularOptions::default()
+        .with_grains_per_second(1.0)
+        .with_grain_seconds(0.1);
     let mut a = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     let mut b = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert_eq!(a.sample(1000, 1.0), b.sample(1000, 1.0));
-    a.set_options(AudioGranularOptions {
-        envelope: AudioGrainEnvelope::Trapezoid,
-        volume: 0.0,
-        grain_pitch: 4.0,
-        ..options
-    });
+    a.set_options(
+        options
+            .with_envelope(AudioGrainEnvelope::Trapezoid)
+            .with_volume(0.0)
+            .with_grain_pitch(4.0),
+    );
     for _ in 0..100 {
         assert_eq!(a.sample(1000, 1.0), b.sample(1000, 1.0));
     }
@@ -260,16 +238,7 @@ fn live_edits_do_not_rewindow_existing_grains_and_invalid_edits_do_not_queue() {
         .play_granular(&source, options, &AudioPlayOptions::default())
         .unwrap();
     drop(rx.recv().unwrap());
-    for invalid in [
-        AudioGranularOptions {
-            max_grains: 2,
-            ..options
-        },
-        AudioGranularOptions {
-            grain_seconds: f32::NAN,
-            ..options
-        },
-    ] {
+    for invalid in [options.with_max_grains(2), options.with_grain_seconds(f32::NAN)] {
         assert!(audio.set_granular(voice, invalid).is_err());
     }
     assert!(audio.seek(voice, 0.5).is_err());

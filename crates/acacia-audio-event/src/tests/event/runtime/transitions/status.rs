@@ -23,13 +23,7 @@ fn status_follows_renderer_commit_and_retains_the_actual_start_after_completion(
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     assert_eq!(
         status(&h, id),
-        AudioTransitionStatus {
-            cancellation_requested: false,
-            phase: Preparing,
-            late_policy: AudioTransitionLatePolicy::WaitForReady,
-            destination_seconds: 0.75,
-            start_sample: None,
-        }
+        AudioTransitionStatus::new(false, Preparing, AudioTransitionLatePolicy::WaitForReady, 0.75, None)
     );
     h.tick();
     assert_eq!(status(&h, id).phase, Preparing);
@@ -130,11 +124,11 @@ fn a_rejected_replacement_never_reports_started_and_survives_event_cleanup() {
     let id = begin(&mut h, data);
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
-    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 1,
-        ..Default::default()
-    });
+    let mut engine = MixerEngine::new_from_config(
+        &AudioMixerSettings::default()
+            .with_physical_voices(1)
+            .with_virtual_voices(1),
+    );
     engine.clock = h.audio.clock_handle();
     h.engine = engine;
     h.render(1);

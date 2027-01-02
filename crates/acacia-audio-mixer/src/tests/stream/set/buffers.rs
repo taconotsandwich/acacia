@@ -17,10 +17,8 @@ pub(super) fn configured_stream(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                decode_frames: decode_frames as u32,
-                ..Default::default()
-            },
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                .with_decode_frames(decode_frames as u32),
             source: source(48_000, rate),
             codec: AudioCodec::Wav,
             source_rate: rate,
@@ -67,13 +65,12 @@ fn refill_and_prebuffer_thresholds_round_up_and_manual_rendering_fills_the_ring(
         )
         .unwrap();
         let (producer, consumer) = streaming_voice_with_latency(1000, 1, 101).unwrap();
-        let buffers = acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-            ring_ms: 101,
-            decode_frames: 128,
-            read_chunk_bytes: acacia_audio_codec::stream::buffers::default_read_chunk_bytes(),
-            refill_percent: 33,
-            prebuffer_percent,
-        };
+        let buffers = acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+            .with_ring_ms(101)
+            .with_decode_frames(128)
+            .with_read_chunk_bytes(acacia_audio_codec::stream::buffers::default_read_chunk_bytes())
+            .with_refill_percent(33)
+            .with_prebuffer_percent(prebuffer_percent);
         buffers.validate().unwrap();
         set.open(
             StreamRequest {
@@ -132,13 +129,12 @@ fn reaching_eof_exactly_at_the_refill_target_publishes_completion_without_anothe
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                ring_ms: 101,
-                decode_frames: 128,
-                read_chunk_bytes: acacia_audio_codec::stream::buffers::default_read_chunk_bytes(),
-                refill_percent: 33,
-                prebuffer_percent: 33,
-            },
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                .with_ring_ms(101)
+                .with_decode_frames(128)
+                .with_read_chunk_bytes(acacia_audio_codec::stream::buffers::default_read_chunk_bytes())
+                .with_refill_percent(33)
+                .with_prebuffer_percent(33),
             source: source(34, 1000),
             codec: AudioCodec::Wav,
             source_rate: 1000,

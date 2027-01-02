@@ -33,6 +33,7 @@ fn is_finite(value: &InputValue) -> bool {
         InputValue::Quaternion(value) => value.is_finite(),
         InputValue::Pose { position, rotation } => position.is_finite() && rotation.is_finite(),
         InputValue::Custom { actuation_amount, .. } => actuation_amount.is_finite(),
+        _ => false,
     }
 }
 
@@ -159,7 +160,6 @@ pub(super) fn validate_custom_value(
 #[cfg(feature = "action-maps")]
 pub(super) fn action_value_type(action_maps: &ActionMapSet, value: &InputValue) -> InputValueKind {
     match value {
-        InputValue::None => InputValueKind::None,
         InputValue::Button(_) => InputValueKind::Button,
         InputValue::Axis(_) => InputValueKind::Axis,
         InputValue::Vector2(_) => InputValueKind::Vector2,
@@ -170,6 +170,7 @@ pub(super) fn action_value_type(action_maps: &ActionMapSet, value: &InputValue) 
             .custom_value_schema(*type_id)
             .map(|schema| InputValueKind::Custom(schema.name.clone()))
             .unwrap_or_else(|| InputValueKind::Custom(format!("type-id-{type_id}"))),
+        _ => InputValueKind::None,
     }
 }
 

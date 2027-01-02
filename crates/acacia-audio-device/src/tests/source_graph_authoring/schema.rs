@@ -25,7 +25,7 @@ fn data_type(signal: AudioGraphSignal) -> &'static str {
         AudioGraphSignal::Float => Keys::TYPE_FLOAT,
         AudioGraphSignal::Integer => Keys::TYPE_INTEGER,
         AudioGraphSignal::Boolean => Keys::TYPE_BOOLEAN,
-        AudioGraphSignal::Trigger => Keys::TYPE_TRIGGER,
+        _ => Keys::TYPE_TRIGGER,
     }
 }
 

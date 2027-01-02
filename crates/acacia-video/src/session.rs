@@ -360,7 +360,6 @@ impl PlaybackSession {
     /// view after, and differs when the tick itself failed.
     pub fn readiness(&self) -> VideoReadiness {
         match self.clip.state() {
-            AssetState::Failed | AssetState::Missing => VideoReadiness::Failed,
             AssetState::NotLoaded | AssetState::Loading => VideoReadiness::Loading,
             AssetState::Loaded => {
                 if self.clip.get().is_some() {
@@ -369,6 +368,7 @@ impl PlaybackSession {
                     VideoReadiness::Loading
                 }
             }
+            _ => VideoReadiness::Failed,
         }
     }
 

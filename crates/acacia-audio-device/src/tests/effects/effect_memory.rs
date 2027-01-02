@@ -82,24 +82,16 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
     use acacia_audio_core::AudioBusId;
     use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
     use acacia_audio_voice::voice::preset::AudioPreset;
-    let config = AudioMixerSettings {
-        buffer_size: 8,
-        physical_voices: 1,
-        virtual_voices: 2,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(8)
+        .with_physical_voices(1)
+        .with_virtual_voices(2);
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([1.0; 8]), 48000, 1, 8, 8.0 / 48000.0);
     let voice = state
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     drop(rx.try_recv().unwrap());
     let memory = state.memory();

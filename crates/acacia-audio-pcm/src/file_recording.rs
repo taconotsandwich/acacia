@@ -18,10 +18,31 @@ mod worker;
 
 /// A bounded queue and finite file budget. Files use RIFF WAVE, not RF64.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioFileRecordingOptions {
     pub format: AudioCaptureFormat,
     pub buffer_ms: u32,
     pub max_frames: u64,
+}
+
+impl AudioFileRecordingOptions {
+    /// Replaces [`Self::format`].
+    pub fn with_format(mut self, format: AudioCaptureFormat) -> Self {
+        self.format = format;
+        self
+    }
+
+    /// Replaces [`Self::buffer_ms`].
+    pub fn with_buffer_ms(mut self, buffer_ms: u32) -> Self {
+        self.buffer_ms = buffer_ms;
+        self
+    }
+
+    /// Replaces [`Self::max_frames`].
+    pub fn with_max_frames(mut self, max_frames: u64) -> Self {
+        self.max_frames = max_frames;
+        self
+    }
 }
 
 impl Default for AudioFileRecordingOptions {
@@ -35,6 +56,7 @@ impl Default for AudioFileRecordingOptions {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioFileRecordingStatus {
     pub frames: u64,
     pub max_frames: u64,
@@ -52,11 +74,62 @@ pub struct AudioFileRecordingStatus {
     pub error: Option<String>,
 }
 
+impl AudioFileRecordingStatus {
+    /// Replaces [`Self::frames`].
+    pub fn with_frames(mut self, frames: u64) -> Self {
+        self.frames = frames;
+        self
+    }
+
+    /// Replaces [`Self::max_frames`].
+    pub fn with_max_frames(mut self, max_frames: u64) -> Self {
+        self.max_frames = max_frames;
+        self
+    }
+
+    /// Replaces [`Self::dropped_frames`].
+    pub fn with_dropped_frames(mut self, dropped_frames: u64) -> Self {
+        self.dropped_frames = dropped_frames;
+        self
+    }
+
+    /// Replaces [`Self::queue_dropped_frames`].
+    pub fn with_queue_dropped_frames(mut self, queue_dropped_frames: u64) -> Self {
+        self.queue_dropped_frames = queue_dropped_frames;
+        self
+    }
+
+    /// Replaces [`Self::discontinuities`].
+    pub fn with_discontinuities(mut self, discontinuities: u64) -> Self {
+        self.discontinuities = discontinuities;
+        self
+    }
+
+    /// Replaces [`Self::finished`].
+    pub fn with_finished(mut self, finished: bool) -> Self {
+        self.finished = finished;
+        self
+    }
+
+    /// Replaces [`Self::limit_reached`].
+    pub fn with_limit_reached(mut self, limit_reached: bool) -> Self {
+        self.limit_reached = limit_reached;
+        self
+    }
+
+    /// Replaces [`Self::error`].
+    pub fn with_error(mut self, error: impl Into<String>) -> Self {
+        self.error = Some(error.into());
+        self
+    }
+}
+
 /// One JSON line in the timing sidecar. Frame offsets refer to the saved WAV;
 /// source, host and DSP timestamps retain the input subscription's semantics.
 /// Missing frames are omitted, never filled or silently treated as continuous.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AudioFileRecordingEvent {
     Header { format: AudioPcmFormat, max_frames: u64 },
     Frames { file_frame: u64, read: AudioPcmRead },

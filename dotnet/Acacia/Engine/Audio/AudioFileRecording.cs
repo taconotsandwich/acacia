@@ -36,7 +36,7 @@ public sealed unsafe class AudioFileRecording : IDisposable
                 NativeMethods.acacia_audio_file_recording_get_format(RequireHandle(), (IntPtr)(&value)),
                 "File recording format read failed"
             );
-            return new(value.SampleRate, value.Channels);
+            return new((int)value.SampleRate, value.Channels);
         }
     }
 

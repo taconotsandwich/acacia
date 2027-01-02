@@ -121,14 +121,8 @@ fn typed_rules(first: &str, second: &str) -> Vec<MusicTransitionRule> {
         plain(case(first), case(second), MusicSync::NextBeat),
         plain(MusicRuleMatch::Any, case(second), MusicSync::NextBar),
         MusicTransitionRule {
-            fade_out: AudioFade {
-                seconds: 0.25,
-                shape: CurveShape::SCurve,
-            },
-            fade_in: AudioFade {
-                seconds: 0.5,
-                shape: CurveShape::EaseOut,
-            },
+            fade_out: AudioFade::new(0.25, CurveShape::SCurve),
+            fade_in: AudioFade::new(0.5, CurveShape::EaseOut),
             bridge: Some(BRIDGE.to_owned()),
             destination_marker: Some("mid".to_owned()),
             ..plain(case("water"), MusicRuleMatch::Any, MusicSync::ExitCue)

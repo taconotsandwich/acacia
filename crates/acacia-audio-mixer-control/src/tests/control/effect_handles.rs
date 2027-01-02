@@ -104,14 +104,11 @@ fn effect_positions_follow_moves_and_forget_removed_effects() {
 
 #[test]
 fn resetting_costs_opens_a_new_window_for_every_bus_and_effect() {
-    let config = AudioMixerSettings {
-        buses: vec![acacia_audio_mixer::config::AudioBusConfig {
-            name: "Voice".into(),
-            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
-            ..Default::default()
-        }],
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buses(vec![
+        acacia_audio_mixer::config::AudioBusConfig::default()
+            .with_name("Voice")
+            .with_effects(vec![AudioEffectConfig::Gain { gain_db: 0.0 }]),
+    ]);
     let (tx, rx) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(tx, &config);
     let mixer = AudioMixer::new(fixture.parts(), &config).unwrap();

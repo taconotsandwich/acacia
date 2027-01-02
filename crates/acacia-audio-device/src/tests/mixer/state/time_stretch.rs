@@ -21,11 +21,10 @@ mod cost;
 mod partition;
 
 fn options(tempo: f32, transpose: f32) -> AudioTimeStretchOptions {
-    AudioTimeStretchOptions {
-        tempo,
-        transpose_semitones: transpose,
-        quality: AudioTimeStretchQuality::LowLatency,
-    }
+    AudioTimeStretchOptions::default()
+        .with_tempo(tempo)
+        .with_transpose_semitones(transpose)
+        .with_quality(AudioTimeStretchQuality::LowLatency)
 }
 
 fn tone(frames: usize, hz: f32) -> Arc<[f32]> {
@@ -137,10 +136,7 @@ fn seek_discards_processed_lookahead_and_rearms_source_markers() {
     assert_eq!(output[95], 0.0);
     assert_eq!(
         monitor.read_marker(),
-        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index: 1,
-            dsp_sample: 352
-        })
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(1, 352))
     );
     assert!((monitor.position_seconds() * 48_000.0 - 10_208.0).abs() < 1e-6);
 }

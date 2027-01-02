@@ -11,10 +11,10 @@ fn clip() -> AudioClip {
     // Deliberately unsorted: publication indices refer to metadata, not playback order or cue IDs.
     *acacia_audio_core::engine::clip_metadata_mut(&mut clip) = Arc::new(acacia_audio_core::AudioClipMetadata {
         cues: [64, 0]
-            .map(|frame| acacia_audio_core::AudioCue {
-                id: 123 + frame as u32,
-                frame,
-                ..Default::default()
+            .map(|frame| {
+                acacia_audio_core::AudioCue::default()
+                    .with_id(123 + frame as u32)
+                    .with_frame(frame)
             })
             .to_vec(),
         ..Default::default()
@@ -26,25 +26,13 @@ fn clip() -> AudioClip {
 fn clip_cues_follow_playback_and_seek_and_explicit_positions_replace_them() {
     for (options, expected) in [
         (AudioPlayOptions::default(), vec![(1, 0), (0, 64)]),
+        (AudioPlayOptions::default().with_use_clip_markers(false), vec![]),
         (
-            AudioPlayOptions {
-                use_clip_markers: false,
-                ..Default::default()
-            },
-            vec![],
-        ),
-        (
-            AudioPlayOptions {
-                marker_positions: vec![32.0 / 48_000.0],
-                ..Default::default()
-            },
+            AudioPlayOptions::default().with_marker_positions(vec![32.0 / 48_000.0]),
             vec![(0, 32)],
         ),
     ] {
-        let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
         let (sender, receiver) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(sender, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -82,10 +70,7 @@ fn clip_cues_follow_playback_and_seek_and_explicit_positions_replace_them() {
 fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
     use acacia_audio_voice::voice::monitor::timeline::RenderProgress;
     let frame = (1u64 << 24) + 1;
-    let cues = [acacia_audio_core::AudioCue {
-        frame,
-        ..Default::default()
-    }];
+    let cues = [acacia_audio_core::AudioCue::default().with_frame(frame)];
     let rate = 48_000.0;
     for offset in [0.0, (frame - 2) as f64 / rate] {
         let start = (frame - 2) as f64 / rate - offset;
@@ -112,10 +97,7 @@ fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
         );
         assert_eq!(
             monitor.read_marker(),
-            Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-                index: 0,
-                dsp_sample: 102
-            })
+            Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(0, 102))
         );
         assert_eq!(monitor.read_marker(), None);
     }
@@ -132,13 +114,7 @@ fn invalid_clip_cues_fail_before_consuming_voice_capacity() {
     assert_eq!(audio.voice_pool.virtual_count(), 0);
     assert!(
         audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    use_clip_markers: false,
-                    ..Default::default()
-                }
-            )
+            .play(&clip, &AudioPlayOptions::default().with_use_clip_markers(false))
             .is_ok()
     );
 }

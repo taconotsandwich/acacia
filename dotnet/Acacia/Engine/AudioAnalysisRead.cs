@@ -26,7 +26,7 @@ internal static unsafe class AudioAnalysisRead
             snapshot.Magnitudes = snapshot.Magnitudes[..bins];
         if (bins < snapshot.Phases.Length)
             snapshot.Phases = snapshot.Phases[..bins];
-        snapshot.SampleRate = header.SampleRate;
+        snapshot.SampleRate = (int)header.SampleRate;
         snapshot.WindowSize = checked((int)header.WindowSize);
         snapshot.FirstBin = checked((int)header.FirstBin);
         snapshot.DspSample = header.DspSample;
@@ -56,7 +56,7 @@ internal static unsafe class AudioAnalysisRead
             snapshot.Phases = snapshot.Phases[..bands];
         snapshot.MinHz = header.MinHz;
         snapshot.BandsPerOctave = checked((int)header.BandsPerOctave);
-        snapshot.SampleRate = header.SampleRate;
+        snapshot.SampleRate = (int)header.SampleRate;
         snapshot.WindowSize = checked((int)header.WindowSize);
         snapshot.DspSample = header.DspSample;
         snapshot.Sequence = header.Sequence;
@@ -67,9 +67,9 @@ internal static unsafe class AudioAnalysisRead
     {
         ArgumentNullException.ThrowIfNull(histogram);
         if (histogram.Counts.Length != AudioLoudnessHistogram.BinCount)
-            histogram.Counts = new ulong[AudioLoudnessHistogram.BinCount];
+            histogram.Counts = new long[AudioLoudnessHistogram.BinCount];
         FfiAudioLoudnessSnapshot header;
-        fixed (ulong* counts = histogram.Counts)
+        fixed (long* counts = histogram.Counts)
         {
             int result = read(source, (IntPtr)(&header), (IntPtr)counts, histogram.Counts.Length);
             if (result < 0)
@@ -141,7 +141,7 @@ internal static unsafe class AudioAnalysisRead
             value.LoudnessRangeLu,
             value.Percentile10Lufs,
             value.Percentile95Lufs,
-            value.SampleRate,
+            (int)value.SampleRate,
             value.DspSample,
             value.Sequence
         );

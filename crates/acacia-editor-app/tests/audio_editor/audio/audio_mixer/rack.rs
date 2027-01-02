@@ -100,14 +100,7 @@ fn rendered(text: &str) -> f32 {
     let mut audio = app.world.resource_mut::<Audio>();
     let state = AudioState::of_mut(&mut audio);
     state
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                bus,
-                volume: 1.0,
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_bus(bus).with_volume(1.0))
         .unwrap();
     *state.render(512).unwrap().last().unwrap()
 }

@@ -40,7 +40,7 @@ pub extern "C" fn acacia_input_get_touch(index: i32, out_touch: Out<'_, FfiInput
                 TouchPhase::Moved => 1,
                 TouchPhase::Stationary => 2,
                 TouchPhase::Ended => 3,
-                TouchPhase::Canceled => 4,
+                _ => 4,
             };
             out_touch.write(FfiInputTouch {
                 finger_id: finger.pointer().0,

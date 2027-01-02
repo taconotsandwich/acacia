@@ -11,10 +11,21 @@ use std::{ops::RangeInclusive, sync::Arc};
 /// A scalar value at an absolute DSP sample. The target defines its units and
 /// range; `shape` describes the transition to the following point.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioAutomationPoint {
     pub dsp_sample: u64,
     pub value: f32,
     pub shape: CurveShape,
+}
+
+impl AudioAutomationPoint {
+    pub const fn new(dsp_sample: u64, value: f32, shape: CurveShape) -> Self {
+        Self {
+            dsp_sample,
+            value,
+            shape,
+        }
+    }
 }
 
 #[derive(Debug)]

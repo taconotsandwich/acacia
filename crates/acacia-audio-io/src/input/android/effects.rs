@@ -57,11 +57,10 @@ impl Kind {
 }
 
 pub(super) fn capabilities(env: &mut Env<'_>) -> Result<AudioInputProcessingCapabilities, AndroidAudioError> {
-    Ok(AudioInputProcessingCapabilities {
-        echo_cancellation: Kind::Echo.available(env)?,
-        noise_suppression: Kind::Noise.available(env)?,
-        automatic_gain_control: Kind::Gain.available(env)?,
-    })
+    Ok(AudioInputProcessingCapabilities::default()
+        .with_echo_cancellation(Kind::Echo.available(env)?)
+        .with_noise_suppression(Kind::Noise.available(env)?)
+        .with_automatic_gain_control(Kind::Gain.available(env)?))
 }
 
 pub(super) struct Effects([Option<Resource>; 3]);
@@ -127,10 +126,9 @@ impl Effects {
                     },
                 )
         });
-        Status {
-            echo_cancellation: states[0],
-            noise_suppression: states[1],
-            automatic_gain_control: states[2],
-        }
+        Status::default()
+            .with_echo_cancellation(states[0])
+            .with_noise_suppression(states[1])
+            .with_automatic_gain_control(states[2])
     }
 }

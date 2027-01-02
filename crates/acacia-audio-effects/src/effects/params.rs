@@ -5,6 +5,7 @@
 
 /// The parameters of a low pass effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioLowPassParam {
     Cutoff = 0,
     Q = 1,
@@ -12,6 +13,7 @@ pub enum AudioLowPassParam {
 
 /// The parameters of a high pass effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioHighPassParam {
     Cutoff = 0,
     Q = 1,
@@ -19,6 +21,7 @@ pub enum AudioHighPassParam {
 
 /// The parameters of a band pass effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioBandPassParam {
     Cutoff = 0,
     Q = 1,
@@ -26,6 +29,7 @@ pub enum AudioBandPassParam {
 
 /// The parameters of a notch effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioNotchParam {
     Cutoff = 0,
     Q = 1,
@@ -33,6 +37,7 @@ pub enum AudioNotchParam {
 
 /// The parameters of a low shelf effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioLowShelfParam {
     Cutoff = 0,
     GainDb = 1,
@@ -40,6 +45,7 @@ pub enum AudioLowShelfParam {
 
 /// The parameters of a high shelf effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioHighShelfParam {
     Cutoff = 0,
     GainDb = 1,
@@ -47,6 +53,7 @@ pub enum AudioHighShelfParam {
 
 /// The parameters of a peaking effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioPeakingParam {
     Cutoff = 0,
     Q = 1,
@@ -55,18 +62,21 @@ pub enum AudioPeakingParam {
 
 /// The parameters of a gain effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioGainParam {
     GainDb = 0,
 }
 
 /// The parameters of a pan effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioPanParam {
     Pan = 0,
 }
 
 /// The parameters of a delay effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioDelayParam {
     TimeMs = 0,
     Feedback = 1,
@@ -75,6 +85,7 @@ pub enum AudioDelayParam {
 
 /// The parameters of a compressor effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioCompressorParam {
     ThresholdDb = 0,
     Ratio = 1,
@@ -85,6 +96,7 @@ pub enum AudioCompressorParam {
 
 /// The parameters of a limiter effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioLimiterParam {
     CeilingDb = 0,
     LookaheadMs = 1,
@@ -93,6 +105,7 @@ pub enum AudioLimiterParam {
 
 /// The parameters of a gate effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioGateParam {
     ThresholdDb = 0,
     AttackMs = 1,
@@ -102,6 +115,7 @@ pub enum AudioGateParam {
 
 /// The parameters of a reverb effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioReverbParam {
     RoomSize = 0,
     Damping = 1,
@@ -112,6 +126,7 @@ pub enum AudioReverbParam {
 
 /// The parameters of a convolution reverb effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioConvolutionReverbParam {
     Mix = 0,
     GainDb = 1,
@@ -119,6 +134,7 @@ pub enum AudioConvolutionReverbParam {
 
 /// The parameters of a eq effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioEqParam {
     LowFrequency = 0,
     LowQ = 1,
@@ -142,6 +158,7 @@ pub enum AudioEqParam {
 
 /// The parameters of a chorus effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioChorusParam {
     RateHz = 0,
     DepthMs = 1,
@@ -152,6 +169,7 @@ pub enum AudioChorusParam {
 
 /// The parameters of a flanger effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioFlangerParam {
     RateHz = 0,
     DepthMs = 1,
@@ -162,6 +180,7 @@ pub enum AudioFlangerParam {
 
 /// The parameters of a phaser effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioPhaserParam {
     RateHz = 0,
     LowHz = 1,
@@ -172,6 +191,7 @@ pub enum AudioPhaserParam {
 
 /// The parameters of a tremolo effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioTremoloParam {
     RateHz = 0,
     Depth = 1,
@@ -179,6 +199,7 @@ pub enum AudioTremoloParam {
 
 /// The parameters of a distortion effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioDistortionParam {
     DriveDb = 0,
     Mix = 1,
@@ -187,6 +208,7 @@ pub enum AudioDistortionParam {
 
 /// The parameters of a bitcrusher effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioBitcrusherParam {
     Bits = 0,
     Downsample = 1,
@@ -195,6 +217,7 @@ pub enum AudioBitcrusherParam {
 
 /// The parameters of a pitch shift effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioPitchShiftParam {
     Semitones = 0,
     Mix = 1,
@@ -202,6 +225,7 @@ pub enum AudioPitchShiftParam {
 
 /// The parameters of a normalize effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioNormalizeParam {
     FadeMs = 0,
     Threshold = 1,
@@ -210,6 +234,7 @@ pub enum AudioNormalizeParam {
 
 /// The parameters of a multiband dynamics effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioMultibandDynamicsParam {
     LowCrossoverHz = 0,
     HighCrossoverHz = 1,
@@ -248,6 +273,7 @@ pub enum AudioMultibandDynamicsParam {
 
 /// The parameters of a harmonizer effect, by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AudioHarmonizerParam {
     Voice1Semitones = 0,
     Voice1Level = 1,

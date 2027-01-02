@@ -106,9 +106,19 @@ fn invalid(reason: &'static str) -> AudioError {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AudioStreamCursor {
     pub generation: u64,
     pub consumed_frames: u64,
+}
+
+impl AudioStreamCursor {
+    pub const fn new(generation: u64, consumed_frames: u64) -> Self {
+        Self {
+            generation,
+            consumed_frames,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

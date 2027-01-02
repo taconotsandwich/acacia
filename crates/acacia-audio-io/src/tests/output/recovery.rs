@@ -17,10 +17,10 @@ fn format() -> AudioOutputFormat {
 #[test]
 fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
     for selected in [None, Some(acacia_audio_mixer::backend::AudioBackend::Wasapi)] {
-        let config = AudioMixerSettings {
-            output_backend: selected,
-            output_device: Some("wasapi:missing".into()),
-            ..Default::default()
+        let config = {
+            let mut settings = AudioMixerSettings::default().with_output_device("wasapi:missing");
+            settings.output_backend = selected;
+            settings
         };
         let mut attempts = 0;
         let output = recover(&config, |requested| {
@@ -47,11 +47,9 @@ fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
 
 #[test]
 fn recovery_tries_the_selected_device_then_the_default_and_keeps_configuration() {
-    let config = AudioMixerSettings {
-        output_device: Some("test:missing".into()),
-        buffer_size: 128,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_output_device("test:missing")
+        .with_buffer_size(128);
     let mut attempts = Vec::new();
     let output = recover(&config, |requested| {
         attempts.push(requested.output_device.clone());
@@ -79,10 +77,7 @@ fn recovery_tries_the_selected_device_then_the_default_and_keeps_configuration()
 
 #[test]
 fn recovery_reports_both_failures_and_never_retries_the_default_twice() {
-    let config = AudioMixerSettings {
-        output_device: Some("test:missing".into()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_output_device("test:missing");
     let result = recover(&config, |requested| {
         Err(OutputError::Platform(
             if requested.output_device.is_some() {
@@ -117,12 +112,10 @@ fn recovery_reports_both_failures_and_never_retries_the_default_twice() {
 #[test]
 #[ignore = "requires a real default audio output device; injects device failure"]
 fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voice() {
-    let config = AudioMixerSettings {
-        output_backend: Some(acacia_audio_mixer::backend::AudioBackend::from_host(cpal::default_host().id()).unwrap()),
-        buffer_size: 256,
-        physical_voices: 2,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_output_backend(acacia_audio_mixer::backend::AudioBackend::from_host(cpal::default_host().id()).unwrap())
+        .with_buffer_size(256)
+        .with_physical_voices(2);
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (owner, resources) =
@@ -154,10 +147,7 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
     let played = monitor.played_seconds();
     owner.consumer.fail_active_device();
     assert!(owner.has_error());
-    let missing = AudioMixerSettings {
-        output_device: Some("acacia-test:disconnected".into()),
-        ..config
-    };
+    let missing = config.clone().with_output_device("acacia-test:disconnected");
     let pending = owner.begin_recovery(&missing).unwrap();
     // A manual request queued behind recovery must leave its successful
     // default fallback alive even when the manual device cannot open.

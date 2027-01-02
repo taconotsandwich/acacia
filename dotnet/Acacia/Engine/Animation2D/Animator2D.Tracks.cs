@@ -33,7 +33,7 @@ public sealed partial class Animator2D
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
         FfiPlaybackHandle result;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_play_track(
                 Entity,
                 (uint)track,
@@ -70,7 +70,7 @@ public sealed partial class Animator2D
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
         FfiPlaybackHandle result;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_play_track_options(
                 Entity,
                 (uint)track,
@@ -124,7 +124,7 @@ public sealed partial class Animator2D
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
         FfiPlaybackHandle result;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_then_track(
                 Entity,
                 Ffi(predecessor),
@@ -165,7 +165,7 @@ public sealed partial class Animator2D
         AnimationGuards.RequireNonNegative(delay, nameof(delay));
 
         FfiPlaybackHandle result;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_then_empty_track(
                 Entity,
                 Ffi(predecessor),
@@ -196,7 +196,7 @@ public sealed partial class Animator2D
         byte* toBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(from.Id.Value, new Span<byte>(fromBytes, 16));
         UuidConvert.ToBigEndian(to.Id.Value, new Span<byte>(toBytes, 16));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_mix(
                 Entity,
                 (IntPtr)fromBytes,
@@ -214,7 +214,7 @@ public sealed partial class Animator2D
         if (track < 0)
             throw new ArgumentOutOfRangeException(nameof(track), track, "Track index must not be negative.");
         RequireFade(fade, nameof(fade));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_empty_track(Entity, (uint)track, fade.Seconds, fade.Curve.Wire),
             "Animator2D set empty track failed"
         );
@@ -225,7 +225,7 @@ public sealed partial class Animator2D
     {
         if (track < 0)
             throw new ArgumentOutOfRangeException(nameof(track), track, "Track index must not be negative.");
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_track(Entity, (uint)track),
             "Animator2D clear track failed"
         );
@@ -233,7 +233,7 @@ public sealed partial class Animator2D
 
     /// <summary>Immediately clear all tracks.</summary>
     public void ClearTracks() =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_tracks(Entity),
             "Animator2D clear tracks failed"
         );
@@ -244,7 +244,7 @@ public sealed partial class Animator2D
         if (track < 0)
             throw new ArgumentOutOfRangeException(nameof(track), track, "Track index must not be negative.");
         FfiPlaybackHandle result;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_get_track_playback(Entity, (uint)track, (nint)(&result)),
             "Animator2D track playback read failed"
         );
@@ -259,7 +259,7 @@ public sealed partial class Animator2D
             throw new ArgumentOutOfRangeException(nameof(track), track, "Track index must not be negative.");
         byte has = 0;
         float value = 0f;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_get_track_alpha(Entity, (uint)track, (IntPtr)(&has), (IntPtr)(&value)),
             "Animator2D track alpha read failed"
         );
@@ -278,7 +278,7 @@ public sealed partial class Animator2D
         if (track < 0)
             throw new ArgumentOutOfRangeException(nameof(track), track, "Track index must not be negative.");
         RequireUnitWeight(alpha, nameof(alpha));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_track_alpha(Entity, (uint)track, alpha),
             "Animator2D track alpha write failed"
         );
@@ -291,7 +291,7 @@ public sealed partial class Animator2D
             throw new ArgumentOutOfRangeException(nameof(track), track, "Track index must not be negative.");
         byte has = 0;
         float value = 0f;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_get_track_speed(Entity, (uint)track, (IntPtr)(&has), (IntPtr)(&value)),
             "Animator2D track speed read failed"
         );
@@ -311,7 +311,7 @@ public sealed partial class Animator2D
             throw new ArgumentOutOfRangeException(nameof(track), track, "Track index must not be negative.");
         AnimationGuards.RequireFinite(speed, nameof(speed));
         AnimationGuards.RequireNonNegative(speed, nameof(speed));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_track_speed(Entity, (uint)track, speed),
             "Animator2D track speed write failed"
         );
@@ -324,7 +324,7 @@ public sealed partial class Animator2D
             throw new ArgumentOutOfRangeException(nameof(track), track, "Track index must not be negative.");
         byte has = 0;
         float value = 0f;
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_get_track_time(Entity, (uint)track, (IntPtr)(&has), (IntPtr)(&value)),
             "Animator2D track time read failed"
         );
@@ -343,7 +343,7 @@ public sealed partial class Animator2D
         if (track < 0)
             throw new ArgumentOutOfRangeException(nameof(track), track, "Track index must not be negative.");
         AnimationGuards.RequireFinite(seconds, nameof(seconds));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_seek_track(Entity, (uint)track, seconds),
             "Animator2D seek track failed"
         );
@@ -357,7 +357,7 @@ public sealed partial class Animator2D
         unsafe
         {
             FfiPlaybackStatus result;
-            Animation2DInterop.ThrowIfFailed(
+            Animator2DException.ThrowIfFailed(
                 NativeMethods.acacia_animator2d_query_playback(Entity, Ffi(handle), (nint)(&result)),
                 "Animator2D playback query failed"
             );
@@ -374,7 +374,7 @@ public sealed partial class Animator2D
     {
         RequireHandle(handle, nameof(handle));
         EnumGuards.ThrowIfUndefined(stop, nameof(stop));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_stop_playback(Entity, Ffi(handle), (byte)stop),
             "Animator2D playback stop failed"
         );
@@ -384,7 +384,7 @@ public sealed partial class Animator2D
     public void ReleasePlayback(PlaybackHandle handle)
     {
         RequireHandle(handle, nameof(handle));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_release_playback(Entity, Ffi(handle)),
             "Animator2D playback release failed"
         );
@@ -396,7 +396,7 @@ public sealed partial class Animator2D
         if (owner == PlaybackOwner.None)
             throw new ArgumentException("Playback owner is empty.", nameof(owner));
         EnumGuards.ThrowIfUndefined(stop, nameof(stop));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_release_playback_owner(Entity, owner.Value, (byte)stop),
             "Animator2D owner release failed"
         );

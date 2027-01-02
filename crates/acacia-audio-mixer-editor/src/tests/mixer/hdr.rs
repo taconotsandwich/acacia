@@ -15,14 +15,15 @@ use acacia_audio_session_editor::document::FieldEdit;
 const MIXER: &str = "type = \"acacia.audio.audiomixersettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 const HELD: &str = "type = \"acacia.audio.audiomixersettings\"\n\n[master.hdr]\nthreshold_db = -6.0\nratio = 2.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[buses.hdr]\nthreshold_db = -12.0\nratio = 4.0\nattack_seconds = 0.0\nrelease_seconds = 0.0\nrelease_mode = \"exponential\"\n";
 
-const WINDOW: AudioHdrConfig = AudioHdrConfig {
-    threshold_db: -12.0,
-    ratio: 4.0,
-    attack_seconds: 0.0,
-    release_seconds: 0.0,
-    release_mode: AudioHdrReleaseMode::Exponential,
-};
-/// A voice at full level sits 12 dB over `WINDOW`, so it holds 9 dB.
+fn window() -> AudioHdrConfig {
+    AudioHdrConfig::default()
+        .with_threshold_db(-12.0)
+        .with_ratio(4.0)
+        .with_attack_seconds(0.0)
+        .with_release_seconds(0.0)
+        .with_release_mode(AudioHdrReleaseMode::Exponential)
+}
+/// A voice at full level sits 12 dB over `window()`, so it holds 9 dB.
 const REDUCTION_DB: f32 = 9.0;
 
 fn set(path: &str, value: &str) -> FieldEdit {
@@ -51,14 +52,12 @@ fn playing(mixer: &str) -> Game {
 #[test]
 fn a_bus_window_is_planned_whole_and_in_place_once_it_exists() {
     let mut first = vec![set("buses[0].hdr", "{}")];
-    first.extend(leaves("buses[0].hdr", &WINDOW, "exponential"));
-    assert_eq!(plan_set_window(MIXER, "Music", &WINDOW).unwrap(), first);
+    first.extend(leaves("buses[0].hdr", &window(), "exponential"));
+    assert_eq!(plan_set_window(MIXER, "Music", &window()).unwrap(), first);
 
-    let linear = AudioHdrConfig {
-        release_seconds: 0.5,
-        release_mode: AudioHdrReleaseMode::Linear,
-        ..WINDOW
-    };
+    let linear = window()
+        .with_release_seconds(0.5)
+        .with_release_mode(AudioHdrReleaseMode::Linear);
     assert_eq!(
         plan_set_window(HELD, "Music", &linear).unwrap(),
         leaves("buses[0].hdr", &linear, "linear"),
@@ -68,11 +67,11 @@ fn a_bus_window_is_planned_whole_and_in_place_once_it_exists() {
 #[test]
 fn a_master_window_makes_its_section_when_the_file_has_none() {
     let mut first = vec![set("master", "{}"), set("master.hdr", "{}")];
-    first.extend(leaves("master.hdr", &WINDOW, "exponential"));
-    assert_eq!(plan_set_window(MIXER, "Master", &WINDOW).unwrap(), first);
+    first.extend(leaves("master.hdr", &window(), "exponential"));
+    assert_eq!(plan_set_window(MIXER, "Master", &window()).unwrap(), first);
     assert_eq!(
-        plan_set_window(HELD, "Master", &WINDOW).unwrap(),
-        leaves("master.hdr", &WINDOW, "exponential"),
+        plan_set_window(HELD, "Master", &window()).unwrap(),
+        leaves("master.hdr", &window(), "exponential"),
     );
 }
 
@@ -89,13 +88,13 @@ fn removal_takes_the_window_and_refuses_what_is_not_there() {
         "{none}"
     );
     assert!(plan_remove_window(MIXER, "Band").is_err());
-    assert!(plan_set_window(MIXER, "Band", &WINDOW).is_err());
+    assert!(plan_set_window(MIXER, "Band", &window()).is_err());
 }
 
 #[test]
 fn the_file_reads_back_as_it_was_written() {
     let config = load_mixer(HELD).unwrap();
-    assert_eq!(window_of(&config, "Music").unwrap(), Some(WINDOW));
+    assert_eq!(window_of(&config, "Music").unwrap(), Some(window()));
     let master = window_of(&config, "Master").unwrap().unwrap();
     assert_eq!((master.threshold_db, master.ratio), (-6.0, 2.0));
     // What the file leaves out is the runtime's default.
@@ -119,7 +118,7 @@ fn the_file_reads_back_as_it_was_written() {
 
 #[test]
 fn a_view_is_what_the_runtime_holds_each_level_to() {
-    let view = window_view(&WINDOW).unwrap();
+    let view = window_view(&window()).unwrap();
     let held: Vec<_> = view.iter().map(|point| point.reduction_db).collect();
     for (reduction, expected) in held.iter().zip([0.0, 0.0, 0.0, 4.5, REDUCTION_DB]) {
         assert!((reduction - expected).abs() < 0.05, "{view:?}");
@@ -131,26 +130,17 @@ fn a_view_is_what_the_runtime_holds_each_level_to() {
     assert!((top.output_db + 9.0).abs() < 0.05, "{view:?}");
 
     // How fast it gets there does not change where it holds.
-    let slow = window_view(&AudioHdrConfig {
-        attack_seconds: 2.0,
-        release_seconds: 2.0,
-        ..WINDOW
-    })
-    .unwrap();
+    let slow = window_view(&window().with_attack_seconds(2.0).with_release_seconds(2.0)).unwrap();
     assert!((slow[4].reduction_db - REDUCTION_DB).abs() < 0.05, "{slow:?}");
 
     // Over unity too: a window's threshold need not leave headroom.
-    let hot = window_view(&AudioHdrConfig {
-        threshold_db: 0.0,
-        ..WINDOW
-    })
-    .unwrap();
+    let hot = window_view(&window().with_threshold_db(0.0)).unwrap();
     assert!((hot[4].reduction_db - REDUCTION_DB).abs() < 0.05, "{hot:?}");
 
-    let shown = window_view_text(&WINDOW).unwrap();
+    let shown = window_view_text(&window()).unwrap();
     assert!(shown.contains("0.0 dB, 9.0 dB, -9.0 dB"), "{shown}");
 
-    let bad = AudioHdrConfig { ratio: 0.5, ..WINDOW };
+    let bad = window().with_ratio(0.5);
     assert!(window_view(&bad).is_err());
 }
 

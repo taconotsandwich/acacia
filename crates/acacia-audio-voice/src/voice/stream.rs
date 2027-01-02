@@ -93,10 +93,7 @@ impl StreamingVoiceRing {
         if control_before != control_after || control_after & CONTROL_FLAGS != 0 {
             return None;
         }
-        Some(AudioStreamCursor {
-            generation: control_after & GENERATION_MASK,
-            consumed_frames,
-        })
+        Some(AudioStreamCursor::new(control_after & GENERATION_MASK, consumed_frames))
     }
 }
 

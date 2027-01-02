@@ -29,12 +29,12 @@ fn scheduled_diagnostics_are_ordered_persistent_and_reset_with_the_session() {
                     .unwrap()
                     .append(acacia_tween::engine::clip_callback(|_| {}))
                     .unwrap()
-                    .with(TweenSettings {
-                        clock,
-                        update_phase: phase,
-                        repeat: TweenRepeat::restart(32).unwrap(),
-                        ..Default::default()
-                    })
+                    .with(
+                        TweenSettings::default()
+                            .with_clock(clock)
+                            .with_update_phase(phase)
+                            .with_repeat(TweenRepeat::restart(32).unwrap()),
+                    )
                     .unwrap(),
                 &mut app.world,
             )

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioDuckingMode {
     #[default]
     Age,
@@ -14,6 +15,7 @@ pub enum AudioDuckingMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioConcurrencyDucking {
     /// Each lower-ranked member receives one additional factor of this gain.
     pub volume_scale: f32,
@@ -21,6 +23,38 @@ pub struct AudioConcurrencyDucking {
     pub attack_seconds: f32,
     pub recovery_seconds: f32,
     pub can_recover: bool,
+}
+
+impl AudioConcurrencyDucking {
+    /// Replaces [`Self::volume_scale`].
+    pub fn with_volume_scale(mut self, volume_scale: f32) -> Self {
+        self.volume_scale = volume_scale;
+        self
+    }
+
+    /// Replaces [`Self::mode`].
+    pub fn with_mode(mut self, mode: AudioDuckingMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// Replaces [`Self::attack_seconds`].
+    pub fn with_attack_seconds(mut self, attack_seconds: f32) -> Self {
+        self.attack_seconds = attack_seconds;
+        self
+    }
+
+    /// Replaces [`Self::recovery_seconds`].
+    pub fn with_recovery_seconds(mut self, recovery_seconds: f32) -> Self {
+        self.recovery_seconds = recovery_seconds;
+        self
+    }
+
+    /// Replaces [`Self::can_recover`].
+    pub fn with_can_recover(mut self, can_recover: bool) -> Self {
+        self.can_recover = can_recover;
+        self
+    }
 }
 
 impl Default for AudioConcurrencyDucking {
@@ -44,8 +78,8 @@ impl Validate for AudioConcurrencyDucking {
             || !self.recovery_seconds.is_finite()
             || self.recovery_seconds < 0.0
         {
-            return Err(AudioError::InvalidEvent(
-                "ducking needs gain in 0..1 and finite non-negative fade times".into(),
+            return Err(super::concurrency::refused(
+                "ducking needs gain in 0..1 and finite non-negative fade times",
             ));
         }
         Ok(())

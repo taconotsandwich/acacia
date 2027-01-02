@@ -35,12 +35,12 @@ fn switches_asio_drivers_and_restores_output_after_failed_selection() {
     assert!(!drivers.is_empty(), "no installed ASIO driver plays");
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        output_backend: Some(AudioBackend::Asio),
-        output_device: Some(drivers[0].clone()),
-        physical_voices: 2,
-        ..Default::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_output_backend(AudioBackend::Asio)
+            .with_output_device(drivers[0].clone())
+            .with_physical_voices(2),
+    );
     app.add_plugin(AudioPlugin);
     plays_on(&app, &drivers[0]);
     for driver in &drivers {

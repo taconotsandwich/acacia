@@ -23,10 +23,7 @@ impl Drop for FilePath {
 }
 
 fn options() -> AudioCaptureOptions {
-    AudioCaptureOptions {
-        buffer_ms: 1,
-        ..Default::default()
-    }
+    AudioCaptureOptions::default().with_buffer_ms(1)
 }
 
 #[test]

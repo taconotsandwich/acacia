@@ -20,11 +20,10 @@ pub extern "C" fn acacia_audio_event_set_time_stretch(
         mutate(|events| {
             events.set_time_stretch(
                 AudioEventId::from_raw(id),
-                AudioTimeStretchOptions {
-                    tempo,
-                    transpose_semitones,
-                    quality: AudioTimeStretchQuality::try_from(quality)?,
-                },
+                AudioTimeStretchOptions::default()
+                    .with_tempo(tempo)
+                    .with_transpose_semitones(transpose_semitones)
+                    .with_quality(AudioTimeStretchQuality::try_from(quality)?),
             )
         })
     })

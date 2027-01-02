@@ -10,7 +10,7 @@ public sealed record AudioReflectSettings
     public byte MaxOrder { get; init; } = 1;
 
     /// <summary>The most reflections one voice renders. The shortest paths stay.</summary>
-    public ushort MaxReflections { get; init; } = 16;
+    public int MaxReflections { get; init; } = 16;
 
     /// <summary>The longest path a reflection can travel, in meters.</summary>
     public float MaxDistance { get; init; } = 100f;

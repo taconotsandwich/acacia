@@ -34,7 +34,7 @@ fn spawn_animator_on_second_frame(app: &mut App) -> (Entity, AssetId) {
 
     let entity = app.world.spawn();
     let mut animator = SpriteAnimator::new(clip);
-    animator.seek(0.30);
+    animator.seek(0.30).unwrap();
     app.world.add_component(entity, animator);
     (entity, second)
 }

@@ -66,10 +66,9 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
                         .as_ref()
                         .map(|processors| processors as &dyn acacia_audio_source_graph::AudioEffectLookup),
                     sample_rate,
-                    AudioSourceGraphOptions {
-                        tail_seconds,
-                        control_capacity,
-                    },
+                    AudioSourceGraphOptions::default()
+                        .with_tail_seconds(tail_seconds)
+                        .with_control_capacity(control_capacity),
                     |key| super::source_graph::resolve(&clips, banks.as_ref(), key),
                 )
                 .map_err(super::status_from_audio_error)?;

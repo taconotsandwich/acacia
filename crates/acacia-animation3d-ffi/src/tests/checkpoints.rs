@@ -80,7 +80,11 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
     crate::register();
     let (mut app, entity, skeleton) = scene();
     app.add_exclusive_system_to_set(Phase::LateUpdate, "acacia::managed::late::finish", move |world| {
-        world.get_component_mut::<Animator3D>(entity).unwrap().set_speed(2.0);
+        world
+            .get_component_mut::<Animator3D>(entity)
+            .unwrap()
+            .set_speed(2.0)
+            .unwrap();
     });
     let restored = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let observe = restored.clone();
@@ -118,7 +122,8 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
     app.world
         .get_component_mut::<Animator3D>(entity)
         .unwrap()
-        .set_speed(9.0);
+        .set_speed(9.0)
+        .unwrap();
     assert_eq!(
         script(&mut app.world, || acacia_animation_checkpoint_restore(id)),
         StatusCode::Ok
@@ -168,7 +173,8 @@ fn checkpoint_rejects_changed_skeleton_and_dead_entity_without_partial_restore()
     app.world
         .get_component_mut::<Animator3D>(entity)
         .unwrap()
-        .set_speed(7.0);
+        .set_speed(7.0)
+        .unwrap();
     assert_eq!(
         script(&mut app.world, || acacia_animation_checkpoint_restore(id)),
         StatusCode::Ok

@@ -12,22 +12,13 @@ use acacia_audio_voice::voice::modulation::{AudioModulationCombination, AudioMod
 use acacia_audio_voice::voice::routing::VoiceSend;
 
 fn harness(capacity: usize) -> Harness {
-    let config = AudioMixerSettings {
-        buses: vec![
-            AudioBusConfig {
-                name: "Dry".into(),
-                id: Some(41),
-                volume_db: -80.0,
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Return".into(),
-                id: Some(9),
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buses(vec![
+        AudioBusConfig::default()
+            .with_name("Dry")
+            .with_id(41)
+            .with_volume_db(-80.0),
+        AudioBusConfig::default().with_name("Return").with_id(9),
+    ]);
     let mut h = Harness::with_config(config, capacity);
     h.clip("tone", 48_000);
     h
@@ -107,17 +98,15 @@ fn authored_sends_start_atomically_with_modulation_and_survive_restart() {
 #[test]
 fn authored_full_send_sets_render_and_reject_invalid_definitions_and_released_queries() {
     let mut config = AudioMixerSettings::default();
-    config.buses.push(AudioBusConfig {
-        name: "Dry".into(),
-        id: Some(41),
-        volume_db: -80.0,
-        ..Default::default()
-    });
-    config.buses.extend((100..109).map(|bus| AudioBusConfig {
-        name: bus.to_string(),
-        id: Some(bus),
-        ..Default::default()
-    }));
+    config.buses.push(
+        AudioBusConfig::default()
+            .with_name("Dry")
+            .with_id(41)
+            .with_volume_db(-80.0),
+    );
+    config
+        .buses
+        .extend((100..109).map(|bus| AudioBusConfig::default().with_name(bus.to_string()).with_id(bus)));
     let mut h = Harness::with_config(config, 1);
     h.clip("tone", 48_000);
     let mut definition = event();

@@ -32,6 +32,16 @@ internal static class NativeErrors
         return string.IsNullOrEmpty(detail) ? message : $"{message} ({detail})";
     }
 
+    /// <summary>
+    /// The typed error the last failed native call was refused with, or null when it named none. Take it before the
+    /// last error's text, whose read clears both.
+    /// </summary>
+    internal static (RefusalKind Kind, byte Error)? TakeRefusal()
+    {
+        uint refusal = NativeMethods.acacia_error_take_refusal();
+        return refusal == uint.MaxValue ? null : ((RefusalKind)(refusal >> 8), (byte)refusal);
+    }
+
     internal static unsafe string? TakeLastError() =>
         TakeLastError(&NativeMethods.acacia_error_get_last, &NativeMethods.acacia_error_clear);
 

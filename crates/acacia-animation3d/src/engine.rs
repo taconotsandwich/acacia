@@ -401,11 +401,11 @@ pub fn animator_set_owned_parameter(animator: &mut Animator3D, owner: PlaybackOw
 
 // Validation and apply helpers for `checked_write` in `acacia-animation3d-ffi`.
 
-pub fn check_speed(speed: f32) -> Result<f32, &'static str> {
+pub fn check_speed(speed: f32) -> Result<f32, AnimationPlayError> {
     if speed.is_finite() {
         Ok(speed)
     } else {
-        Err("animation speed must be finite")
+        Err(AnimationPlayError::InvalidSpeed)
     }
 }
 

@@ -74,7 +74,9 @@ pub unsafe extern "C" fn acacia_audio_mixer_start_capture(
                 Ok(path) => path,
                 Err(status) => return status,
             };
-            let options = AudioCaptureOptions { format, buffer_ms };
+            let options = AudioCaptureOptions::default()
+                .with_format(format)
+                .with_buffer_ms(buffer_ms);
             mixer::mutate(|mixer| mixer.start_capture(AudioBusId::from_raw(bus), path, &options))
         }
         #[cfg(not(feature = "wav"))]

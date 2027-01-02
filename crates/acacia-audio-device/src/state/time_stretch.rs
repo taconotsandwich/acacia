@@ -20,22 +20,13 @@ impl AudioState {
     }
 
     pub fn set_tempo(&mut self, voice: AudioVoiceId, tempo: f32) -> Result<(), AudioError> {
-        self.set_time_stretch(
-            voice,
-            AudioTimeStretchOptions {
-                tempo,
-                ..self.time_stretch(voice)?
-            },
-        )
+        self.set_time_stretch(voice, (self.time_stretch(voice)?).with_tempo(tempo))
     }
 
     pub fn set_transpose_semitones(&mut self, voice: AudioVoiceId, transpose_semitones: f32) -> Result<(), AudioError> {
         self.set_time_stretch(
             voice,
-            AudioTimeStretchOptions {
-                transpose_semitones,
-                ..self.time_stretch(voice)?
-            },
+            (self.time_stretch(voice)?).with_transpose_semitones(transpose_semitones),
         )
     }
 

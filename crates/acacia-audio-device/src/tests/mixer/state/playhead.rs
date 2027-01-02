@@ -45,7 +45,11 @@ fn set_loop(mixer: &mut MixerEngine, looping: bool, loop_region: Option<std::ops
 }
 
 fn playback_frame(mixer: &MixerEngine) -> u64 {
-    mixer.active_voices.get(&AudioVoiceId::from_raw(1)).unwrap().playback_position
+    mixer
+        .active_voices
+        .get(&AudioVoiceId::from_raw(1))
+        .unwrap()
+        .playback_position
 }
 
 fn assert_close(actual: f32, expected: f32) {
@@ -72,7 +76,14 @@ fn seek_ramps_out_jumps_and_ramps_back_in() {
         .fold(0.0, f32::max);
     assert!(max_step < 0.01, "step of {max_step} would click");
     assert_eq!(playback_frame(&mixer), 2_000 + 416);
-    assert!(mixer.active_voices.get(&AudioVoiceId::from_raw(1)).unwrap().pending_seek.is_none());
+    assert!(
+        mixer
+            .active_voices
+            .get(&AudioVoiceId::from_raw(1))
+            .unwrap()
+            .pending_seek
+            .is_none()
+    );
 }
 
 #[test]
@@ -184,10 +195,7 @@ fn seek_onto_a_marker_fires_it_at_the_jump() {
     render_mono(&mut mixer, 256);
     assert_eq!(
         monitor.read_marker(),
-        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index: 0,
-            dsp_sample: 0
-        })
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(0, 0))
     );
     assert_eq!(monitor.read_marker(), None);
 
@@ -197,20 +205,14 @@ fn seek_onto_a_marker_fires_it_at_the_jump() {
     // The marker sitting on the landing frame fires at the jump sample.
     assert_eq!(
         monitor.read_marker(),
-        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index: 1,
-            dsp_sample: 352
-        })
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(1, 352))
     );
     assert_eq!(monitor.read_marker(), None);
 
     render_mono(&mut mixer, 1_024);
     assert_eq!(
         monitor.read_marker(),
-        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index: 2,
-            dsp_sample: 1_352
-        })
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(2, 1_352))
     );
 }
 
@@ -325,7 +327,12 @@ fn a_second_seek_while_pending_replaces_the_frame_and_keeps_the_jump_time() {
     seek(&mut mixer, 2_000);
     render_mono(&mut mixer, 46);
 
-    let pending = match &mixer.active_voices.get(&AudioVoiceId::from_raw(1)).unwrap().pending_seek {
+    let pending = match &mixer
+        .active_voices
+        .get(&AudioVoiceId::from_raw(1))
+        .unwrap()
+        .pending_seek
+    {
         Some(acacia_audio_mixer::mixer::state::playhead::PendingSeek {
             target: acacia_audio_mixer::mixer::state::playhead::SeekTarget::Frame(frame),
             at,

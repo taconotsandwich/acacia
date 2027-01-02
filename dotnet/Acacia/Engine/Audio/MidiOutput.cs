@@ -24,8 +24,8 @@ public sealed unsafe class MidiOutput : IDisposable
                 NativeMethods.acacia_audio_midi_output_open(
                     (IntPtr)data,
                     bytes.Length,
-                    resolved.Capacity,
-                    resolved.MaxBytes,
+                    (uint)resolved.Capacity,
+                    (uint)resolved.MaxBytes,
                     (IntPtr)(&id)
                 ),
                 "MIDI output open failed"
@@ -55,8 +55,8 @@ public sealed unsafe class MidiOutput : IDisposable
                 );
                 return new(
                     MidiQueueStatus.FromNative(value.Queue),
-                    value.Sent,
-                    value.Failed,
+                    (long)value.Sent,
+                    (long)value.Failed,
                     (value.Flags & 1) != 0,
                     (value.Flags & 2) != 0,
                     _handle.LastError()

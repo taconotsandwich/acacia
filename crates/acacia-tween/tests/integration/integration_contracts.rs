@@ -65,10 +65,7 @@ mod targets {
                     .unwrap()
                     .append(child)
                     .unwrap()
-                    .with(TweenSettings {
-                        clock: TweenClock::Manual,
-                        ..Default::default()
-                    })
+                    .with(TweenSettings::default().with_clock(TweenClock::Manual))
                     .unwrap(),
                 &mut world,
             )
@@ -98,24 +95,22 @@ mod targets {
             target,
             Vector3::UNIT_X * 10.,
             1.,
-            TweenSettings {
-                clock: TweenClock::REAL,
-                update_phase: TweenUpdatePhase::EarlyUpdate,
-                conflict: TweenConflictPolicy::Reject,
-                ..Default::default()
-            },
+            TweenSettings::default()
+                .with_clock(TweenClock::REAL)
+                .with_update_phase(TweenUpdatePhase::EarlyUpdate)
+                .with_conflict(TweenConflictPolicy::Reject),
         )
         .unwrap();
         let root = acacia_tween::engine::clip_play(
             &TweenClip::sequence()
                 .append(child)
                 .unwrap()
-                .with(TweenSettings {
-                    clock: TweenClock::Manual,
-                    update_phase: TweenUpdatePhase::LateUpdate,
-                    conflict: TweenConflictPolicy::Replace,
-                    ..Default::default()
-                })
+                .with(
+                    TweenSettings::default()
+                        .with_clock(TweenClock::Manual)
+                        .with_update_phase(TweenUpdatePhase::LateUpdate)
+                        .with_conflict(TweenConflictPolicy::Replace),
+                )
                 .unwrap(),
             &mut world,
         )

@@ -139,12 +139,10 @@ struct Run {
 
 impl Run {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 64,
-            physical_voices: 4,
-            virtual_voices: 4,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_physical_voices(4)
+            .with_virtual_voices(4);
         Self::configured(config)
     }
 
@@ -213,25 +211,12 @@ fn command_capture_replay_preserves_buffered_samples_controls_and_callback_bound
     let source = clip();
     let voice = run
         .audio
-        .play(
-            &source,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&source, &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.render(13);
     run.audio.set_pan(voice, -0.7).unwrap();
     run.audio
-        .set_volume(
-            voice,
-            0.65,
-            AudioFade {
-                seconds: 0.002,
-                shape: CurveShape::Linear,
-            },
-        )
+        .set_volume(voice, 0.65, AudioFade::new(0.002, CurveShape::Linear))
         .unwrap();
     run.render(129);
     run.audio.set_paused(true).unwrap();
@@ -284,22 +269,15 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
     let oscillator = run
         .audio
         .play_oscillator(
-            AudioOscillatorOptions {
-                waveform: AudioWaveform::Noise,
-                noise_seed: 731,
-                ..Default::default()
-            },
-            &AudioPlayOptions {
-                volume: 0.2,
-                ..Default::default()
-            },
+            AudioOscillatorOptions::default()
+                .with_waveform(AudioWaveform::Noise)
+                .with_noise_seed(731),
+            &AudioPlayOptions::default().with_volume(0.2),
         )
         .unwrap();
-    let granular = AudioGranularOptions {
-        seed: 918,
-        grains_per_second: 400.0,
-        ..Default::default()
-    };
+    let granular = AudioGranularOptions::default()
+        .with_seed(918)
+        .with_grains_per_second(400.0);
     let source = clip();
     let grain = run
         .audio
@@ -309,16 +287,12 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
     run.audio
         .set_oscillator(
             oscillator,
-            AudioOscillatorOptions {
-                waveform: AudioWaveform::Noise,
-                noise_seed: 1234,
-                ..Default::default()
-            },
+            AudioOscillatorOptions::default()
+                .with_waveform(AudioWaveform::Noise)
+                .with_noise_seed(1234),
         )
         .unwrap();
-    run.audio
-        .set_granular(grain, AudioGranularOptions { seed: 4567, ..granular })
-        .unwrap();
+    run.audio.set_granular(grain, granular.with_seed(4567)).unwrap();
     run.render(511);
     run.audio.seek_granular(grain, 0.004, 0.002).unwrap();
     run.render(97);
@@ -333,12 +307,10 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
 
 #[test]
 fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_effects() {
-    let mut config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let mut config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4);
     config.master.effects.push(AudioEffectConfig::Tremolo {
         rate_hz: 3.7,
         depth: 0.8,
@@ -348,17 +320,16 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
     run.audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                volume: 0.3,
-                looping: true,
-                start_time: 0.002,
-                time_stretch: AudioTimeStretchOptions {
-                    tempo: 0.7,
-                    transpose_semitones: 2.5,
-                    quality: AudioTimeStretchQuality::LowLatency,
-                },
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_volume(0.3)
+                .with_looping(true)
+                .with_start_time(0.002)
+                .with_time_stretch(
+                    AudioTimeStretchOptions::default()
+                        .with_tempo(0.7)
+                        .with_transpose_semitones(2.5)
+                        .with_quality(AudioTimeStretchQuality::LowLatency),
+                ),
         )
         .unwrap();
     let samples: Vec<_> = (0..256)
@@ -371,15 +342,12 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
     run.audio
         .play(
             &soundfield,
-            &AudioPlayOptions {
-                volume: 0.4,
-                looping: true,
-                ambisonic: Some(AudioAmbisonicOptions {
-                    rotation: glam::Quat::from_rotation_y(0.37).to_script(),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_volume(0.4)
+                .with_looping(true)
+                .with_ambisonic(
+                    AudioAmbisonicOptions::default().with_rotation(glam::Quat::from_rotation_y(0.37).to_script()),
+                ),
         )
         .unwrap();
     run.render(4096);

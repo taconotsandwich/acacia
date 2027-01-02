@@ -21,10 +21,7 @@ mod sidechain;
 
 #[test]
 fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -188,10 +185,7 @@ fn random_hold_periods_land_on_integer_output_samples() {
 }
 
 fn rendered(chunk: usize) -> Vec<f32> {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -200,10 +194,7 @@ fn rendered(chunk: usize) -> Vec<f32> {
         .play(
             &clip,
             &acacia_audio_mixer_control::preset::PresetPlayOptions {
-                options: AudioPlayOptions {
-                    start_at: Some((17).into()),
-                    ..Default::default()
-                },
+                options: AudioPlayOptions::default().with_start_at((17).into()),
                 preset: Some(acacia_audio_voice::voice::preset::AudioPreset {
                     modulators: vec![
                         Some(AudioModulator::Lfo {
@@ -256,10 +247,7 @@ fn scheduled_modulation_is_identical_across_callback_sizes_without_allocating() 
 #[test]
 fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_ignored() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
     let mut audio = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();

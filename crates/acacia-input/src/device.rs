@@ -216,6 +216,7 @@ impl std::hash::Hash for InputDevice {
 
 /// Whether a device came or went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum InputDeviceChangeKind {
     Connected,
     Disconnected,
@@ -223,6 +224,7 @@ pub enum InputDeviceChangeKind {
 
 /// A device a provider started or stopped listing this frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct InputDeviceChange {
     pub device: InputDevice,
     pub kind: InputDeviceChangeKind,

@@ -230,18 +230,15 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
 /// One click on `element` of `canvas`, reported the way the input pass reports
 /// one.
 fn click(app: &mut App, canvas: Entity, element: Entity) {
-    let facts = UIPointerFacts {
-        pointer: UIPointerId::new(1),
-        pointer_type: UIPointerType::Mouse,
-        button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::NONE,
-        window_x: 1.0,
-        window_y: 2.0,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: 0.0,
-        click_count: 1,
-    };
+    let facts = UIPointerFacts::new(UIPointerId::new(1), UIPointerType::Mouse)
+        .with_button(UIPointerButton::Primary)
+        .with_buttons(UIPointerButtons::NONE)
+        .with_window_x(1.0)
+        .with_window_y(2.0)
+        .with_delta_x(0.0)
+        .with_delta_y(0.0)
+        .with_pressure(0.0)
+        .with_click_count(1);
     assert!(app.world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         UIActionSource {

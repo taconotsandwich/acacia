@@ -11,11 +11,7 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn point(sample: u64, value: f32) -> AudioAutomationPoint {
-    AudioAutomationPoint {
-        dsp_sample: sample,
-        value,
-        shape: CurveShape::Linear,
-    }
+    AudioAutomationPoint::new(sample, value, CurveShape::Linear)
 }
 
 #[test]

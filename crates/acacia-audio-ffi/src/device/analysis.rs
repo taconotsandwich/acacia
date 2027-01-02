@@ -67,12 +67,14 @@ pub extern "C" fn acacia_audio_mixer_start_spectrum(
                 Ok(window) => window,
                 Err(error) => return error,
             };
-            let options = AudioSpectrumOptions {
-                window_size: window_size as usize,
-                window,
-                hop_size: hop_size as usize,
-                min_hz,
-                max_hz: (max_hz != -1.0).then_some(max_hz),
+            let options = {
+                let mut options = AudioSpectrumOptions::default()
+                    .with_window_size(window_size as usize)
+                    .with_window(window)
+                    .with_hop_size(hop_size as usize)
+                    .with_min_hz(min_hz);
+                options.max_hz = (max_hz != -1.0).then_some(max_hz);
+                options
             };
             mixer::mutate(|mixer| mixer.start_spectrum(AudioBusId::from_raw(bus), &options))
         }

@@ -75,16 +75,14 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
             AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
                 .play(
                     &tone,
-                    &AudioPlayOptions {
-                        looping: true,
-                        volume: 0.02,
-                        time_stretch: AudioTimeStretchOptions {
-                            tempo: 0.75 + index as f32 * 0.125,
-                            transpose_semitones: index as f32 + 1.0,
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    },
+                    &AudioPlayOptions::default()
+                        .with_looping(true)
+                        .with_volume(0.02)
+                        .with_time_stretch(
+                            AudioTimeStretchOptions::default()
+                                .with_tempo(0.75 + index as f32 * 0.125)
+                                .with_transpose_semitones(index as f32 + 1.0),
+                        ),
                 )
                 .unwrap()
         })

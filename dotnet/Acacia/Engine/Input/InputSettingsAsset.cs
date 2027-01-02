@@ -6,7 +6,7 @@ namespace Acacia.Engine.Input;
 [IgnoreUnknownKeys]
 [ProjectSettings("input")]
 [AssetCatalogType("acacia.input.inputsettings")]
-public class InputSettingsAsset : AcaciaDataAsset
+public sealed class InputSettingsAsset : AcaciaDataAsset
 {
     /// <summary>Maximum number of input events retained in the per-frame input log.</summary>
     public int LogCapacity = 120;

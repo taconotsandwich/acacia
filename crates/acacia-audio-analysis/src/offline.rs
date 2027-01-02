@@ -14,6 +14,7 @@ use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
 use std::sync::Arc;
 
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct AudioClipAnalysisOptions {
     /// Inclusive source frame; analyzer history begins here without preceding PCM.
     pub start_frame: u64,
@@ -27,6 +28,53 @@ pub struct AudioClipAnalysisOptions {
     pub constant_q: Option<crate::AudioConstantQOptions>,
     #[cfg(feature = "analysis")]
     pub onset: Option<crate::AudioOnsetOptions>,
+}
+
+impl AudioClipAnalysisOptions {
+    /// Replaces [`Self::start_frame`].
+    pub fn with_start_frame(mut self, start_frame: u64) -> Self {
+        self.start_frame = start_frame;
+        self
+    }
+
+    /// Replaces [`Self::end_frame`].
+    pub fn with_end_frame(mut self, end_frame: u64) -> Self {
+        self.end_frame = Some(end_frame);
+        self
+    }
+
+    /// Replaces [`Self::loudness`].
+    pub fn with_loudness(mut self, loudness: bool) -> Self {
+        self.loudness = loudness;
+        self
+    }
+
+    /// Replaces [`Self::envelope`].
+    pub fn with_envelope(mut self, envelope: AudioEnvelopeOptions) -> Self {
+        self.envelope = Some(envelope);
+        self
+    }
+
+    /// Replaces [`Self::spectrum`].
+    #[cfg(feature = "analysis")]
+    pub fn with_spectrum(mut self, spectrum: crate::AudioSpectrumOptions) -> Self {
+        self.spectrum = Some(spectrum);
+        self
+    }
+
+    /// Replaces [`Self::constant_q`].
+    #[cfg(feature = "analysis")]
+    pub fn with_constant_q(mut self, constant_q: crate::AudioConstantQOptions) -> Self {
+        self.constant_q = Some(constant_q);
+        self
+    }
+
+    /// Replaces [`Self::onset`].
+    #[cfg(feature = "analysis")]
+    pub fn with_onset(mut self, onset: crate::AudioOnsetOptions) -> Self {
+        self.onset = Some(onset);
+        self
+    }
 }
 
 impl AudioClipAnalysisOptions {
@@ -61,6 +109,7 @@ impl Default for AudioClipAnalysisOptions {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioClipAnalysisState {
     Ready = 0,
     Running = 1,
@@ -69,6 +118,7 @@ pub enum AudioClipAnalysisState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AudioClipAnalysisProgress {
     /// Selected range origin. Counts below are relative to this source frame.
     pub start_frame: u64,

@@ -128,24 +128,20 @@ impl AudioEffectProcessor for Sleep {
 pub const MASTER: AudioBusId = AudioBusId::MASTER;
 
 pub fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        mix_layout: Some(AudioSpeakerLayout::mono()),
-        sample_rate: 1_000,
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_mix_layout(AudioSpeakerLayout::mono())
+        .with_sample_rate(1_000)
 }
 
 /// A snapshot that overrides the first parameter of the master bus's first
 /// effect.
 pub fn override_gain(value: f32) -> AudioSnapshot {
-    AudioSnapshot {
-        name: "override".into(),
-        priority: 1,
-        bus_volumes: Vec::new(),
-        effect_params: vec![("Master".into(), 0, 0, value)],
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    }
+    AudioSnapshot::new("override")
+        .with_priority(1)
+        .with_bus_volumes(Vec::new())
+        .with_effect_params(vec![("Master".into(), 0, 0, value)])
+        .with_fade_in_seconds(0.0)
+        .with_fade_out_seconds(0.0)
 }
 
 pub struct Harness<H: ControlHost = MixerHost> {

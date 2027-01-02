@@ -11,6 +11,7 @@ use acacia_core::{DependencyGraph, DependencyGraphError};
 use super::{AudioGraphPin, AudioGraphSignal, AudioGraphValue};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioGraphInterfacePin {
     pub name: String,
     pub signal: AudioGraphSignal,
@@ -18,6 +19,7 @@ pub struct AudioGraphInterfacePin {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioGraphNodeLayout {
     pub id: u32,
     pub inputs: Vec<super::AudioGraphNodePin>,
@@ -25,6 +27,7 @@ pub struct AudioGraphNodeLayout {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioGraphLayout {
     /// Node IDs in deterministic execution order. Delay outputs are read before
     /// this pass and their inputs are stored afterwards, once per sample.

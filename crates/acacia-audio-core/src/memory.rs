@@ -12,6 +12,7 @@ pub mod vector;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioMemoryCategory {
     Samples,
     Streams,
@@ -25,6 +26,7 @@ const CATEGORIES: usize = 5;
 /// Reservations include live allocations and storage admitted for preparation.
 /// Peaks measure admitted bytes, not allocator overhead or process RSS.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioMemoryUsage {
     pub limit_bytes: u64,
     pub reserved_bytes: u64,

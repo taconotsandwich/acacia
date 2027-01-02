@@ -143,10 +143,7 @@ fn checks(env: &mut Env<'_>) -> Result<(), String> {
     clock.advance(100);
     let state_audio = app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);
-    let options = MidiInputOptions {
-        capacity: 2,
-        max_message_bytes: 8192,
-    };
+    let options = MidiInputOptions::default().with_capacity(2).with_max_message_bytes(8192);
     require(
         MidiInput::open(&*state, "missing", options).is_err(),
         "missing MIDI port opened",

@@ -282,13 +282,11 @@ fn a_refused_write_changes_nothing() {
 fn a_created_window_is_listed_at_once_and_queued_for_the_platform() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
-        let descriptor = WindowDescriptor {
-            title: "Map".to_string(),
-            size: acacia_window::WindowSize::new(400, 300),
-            present_mode: PresentMode::Off,
-            theme: WindowTheme::Dark,
-            ..WindowDescriptor::default()
-        };
+        let descriptor = WindowDescriptor::default()
+            .with_title("Map")
+            .with_size(acacia_window::WindowSize::new(400, 300))
+            .with_present_mode(PresentMode::Off)
+            .with_theme(WindowTheme::Dark);
 
         let map = Window::create(ctx, &descriptor).unwrap();
 
@@ -340,18 +338,9 @@ fn a_closed_window_reads_nothing_and_refuses_writes() {
 fn creating_a_window_is_checked_like_the_c_abi_create() {
     let (mut harness, node) = harness_with(PointerCapabilities::default());
     harness.ctx(node, |ctx| {
-        let blank = WindowDescriptor {
-            title: " ".to_string(),
-            ..WindowDescriptor::default()
-        };
-        let empty = WindowDescriptor {
-            size: WindowSize::new(0, 1),
-            ..WindowDescriptor::default()
-        };
-        let hidden_cursor = WindowDescriptor {
-            cursor_visible: false,
-            ..WindowDescriptor::default()
-        };
+        let blank = WindowDescriptor::default().with_title(" ");
+        let empty = WindowDescriptor::default().with_size(WindowSize::new(0, 1));
+        let hidden_cursor = WindowDescriptor::default().with_cursor_visible(false);
 
         assert_eq!(Window::create(ctx, &blank), Err(WindowError::EmptyTitle));
         assert_eq!(Window::create(ctx, &empty), Err(WindowError::EmptySize));

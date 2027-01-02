@@ -69,7 +69,7 @@ impl Rules {
                     self.unfocused = false;
                 }
             }
-            AudioInputPermission::Undetermined | AudioInputPermission::Denied => {}
+            _ => {}
         }
         self.state
     }
@@ -84,8 +84,8 @@ impl Rules {
             // was the system refusing without asking.
             AudioInputPermission::Pending if silent && !self.unfocused => RequestAction::Refuse,
             AudioInputPermission::Pending => RequestAction::Nothing,
-            AudioInputPermission::Undetermined | AudioInputPermission::Denied if silent => RequestAction::Refuse,
-            AudioInputPermission::Undetermined | AudioInputPermission::Denied => RequestAction::Ask,
+            _ if silent => RequestAction::Refuse,
+            _ => RequestAction::Ask,
         }
     }
 

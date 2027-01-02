@@ -23,10 +23,11 @@ fn event_listener_ffi_validates_and_updates_prepared_voices() {
     world.insert_resource(events);
     let (id, voice_id) = enter_world(&mut world, |scope| {
         let definition = configured_asset(|definition| {
-            definition.listeners = Some(AudioListenerSelection {
-                mask: 0x80,
-                blend: AudioListenerBlend::Weighted,
-            });
+            definition.listeners = Some(
+                AudioListenerSelection::default()
+                    .with_mask(0x80)
+                    .with_blend(AudioListenerBlend::Weighted),
+            );
         });
         let id = create(definition);
         release_asset_handle(definition).unwrap();
@@ -61,10 +62,9 @@ fn event_listener_ffi_validates_and_updates_prepared_voices() {
         };
         assert_eq!(
             start.listeners,
-            AudioListenerSelection {
-                mask: 0x80,
-                blend: AudioListenerBlend::Weighted
-            }
+            AudioListenerSelection::default()
+                .with_mask(0x80)
+                .with_blend(AudioListenerBlend::Weighted)
         );
         assert_eq!(acacia_audio_event_set_listeners(id, 1, 0, 0), StatusCode::Ok);
         scope.with_mut(tick);

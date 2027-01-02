@@ -26,14 +26,12 @@ snapshot = "duck.acaciadata"
     acacia_loader::engine::handle_set_loading(&snapshot);
     acacia_loader::engine::handle_set_loaded(
         &snapshot,
-        AudioSnapshot {
-            name: "duck".into(),
-            priority: 1,
-            bus_volumes: vec![("Master".into(), -12.0)],
-            effect_params: vec![],
-            fade_in_seconds: 0.0,
-            fade_out_seconds: 0.0,
-        },
+        AudioSnapshot::new("duck")
+            .with_priority(1)
+            .with_bus_volumes(vec![("Master".into(), -12.0)])
+            .with_effect_params(vec![])
+            .with_fade_in_seconds(0.0)
+            .with_fade_out_seconds(0.0),
     );
     let update = |world: &mut World| {
         let mut events = world.remove_resource::<AudioEvents>().unwrap();

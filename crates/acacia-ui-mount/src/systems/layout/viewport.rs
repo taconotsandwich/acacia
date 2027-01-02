@@ -78,7 +78,7 @@ fn color_scheme_from_window_state(ws: &WindowState) -> Option<ColorScheme> {
     match ws.theme {
         WindowTheme::Light => Some(ColorScheme::Light),
         WindowTheme::Dark => Some(ColorScheme::Dark),
-        WindowTheme::System => None,
+        _ => None,
     }
 }
 

@@ -30,7 +30,7 @@ pub extern "C" fn acacia_audio_midi_access_snapshot(
                 MidiAccessState::Pending => 2,
                 MidiAccessState::Granted => 3,
                 MidiAccessState::Denied => 4,
-                MidiAccessState::Failed => 5,
+                _ => 5,
             },
             sys_ex_enabled: u8::from(status.sys_ex_enabled),
         };

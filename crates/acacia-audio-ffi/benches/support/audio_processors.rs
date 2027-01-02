@@ -69,10 +69,7 @@ pub(crate) fn dsp(
     let begin: extern "C" fn(u32, u8) -> u64 =
         unsafe { runtime.get_function_pointer(assembly, PROBE, "Begin") }.expect("Begin must be resolvable");
     let step = step_fn(runtime, assembly);
-    let config = AudioMixerSettings {
-        buffer_size: 512,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buffer_size(512);
     let (sender, receiver) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(sender, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -84,13 +81,7 @@ pub(crate) fn dsp(
         8.0 / f64::from(config.sample_rate),
     );
     let voice = audio
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     let mut engine = MixerEngine::new_from_config(&config);
     let mut world = World::new();
@@ -172,10 +163,7 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
     let begin: extern "C" fn() -> u64 = unsafe { runtime.get_function_pointer(assembly, PROBE, "BeginSpatial") }
         .expect("BeginSpatial must be resolvable");
     let step = step_fn(runtime, assembly);
-    let config = AudioMixerSettings {
-        buffer_size: 512,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buffer_size(512);
     let (sender, receiver) = crossbeam_channel::bounded(64);
     let audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
@@ -190,12 +178,10 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
         8,
         8.0 / f64::from(config.sample_rate),
     );
-    let options = AudioPlayOptions {
-        looping: true,
-        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("managed-live-gain")),
-        placement: Some(acacia_audio::AudioPlacement::At3D([0.0, 0.0, 1.0].into())),
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default()
+        .with_looping(true)
+        .with_spatializer(acacia_audio_spatial::AudioSpatializer::new("managed-live-gain"))
+        .with_placement(acacia_audio::AudioPlacement::At3D([0.0, 0.0, 1.0].into()));
     let play = |world: &mut World| AudioState::of_mut(&mut world.resource_mut::<Audio>()).play(&clip, &options);
     enter_world(&mut world, |host| {
         let _cleanup = Cleanup(step);

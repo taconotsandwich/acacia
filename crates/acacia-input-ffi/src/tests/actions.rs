@@ -88,15 +88,13 @@ fn action_value_kind_reports_declared_type() {
     })
     .expect("no world is bound");
 
-    let (mut world, pose_id) =
-        setup_world_with_typed_value_action("HandPose", "PassThrough", Some("Pose"));
+    let (mut world, pose_id) = setup_world_with_typed_value_action("HandPose", "PassThrough", Some("Pose"));
     enter_world(&mut world, |_| {
         assert_eq!(acacia_input_action_value_kind(0, pose_id), 6);
     })
     .expect("no world is bound");
 
-    let (mut world, custom_id) =
-        setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
+    let (mut world, custom_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     enter_world(&mut world, |_| {
         assert_eq!(acacia_input_action_value_kind(0, custom_id), 255);
     })
@@ -105,8 +103,7 @@ fn action_value_kind_reports_declared_type() {
 
 #[test]
 fn action_value_type_id_reports_custom_hash() {
-    let (mut world, custom_id) =
-        setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
+    let (mut world, custom_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     enter_world(&mut world, |_| {
         assert_eq!(
             acacia_input_action_value_type_id(0, custom_id),
@@ -137,18 +134,14 @@ fn is_pressed_with_intent() {
     let (mut world, action_id) = setup_world_with_action("Jump");
     {
         let mut input = world.resource_mut::<Input>();
-let input = InputState::of_mut(&mut input);
-        input
-            .primary_mut()
-            .intent_log
-            .push(acacia_input::InputIntent {
-                action_id: ActionId(action_id),
-                phase: ActionPhase::Started,
-                value: InputValue::Button(true),
-                timestamp: 0.1,
-                frame: 1,
-                ..Default::default()
-            });
+        let input = InputState::of_mut(&mut input);
+        input.primary_mut().intent_log.push(intent(
+            ActionId(action_id),
+            ActionPhase::Started,
+            InputValue::Button(true),
+            0.1,
+            1,
+        ));
     }
     enter_world(&mut world, |_| {
         assert_eq!(acacia_input_is_pressed(0, action_id), FfiBool::TRUE);
@@ -191,18 +184,14 @@ fn get_value_with_axis_intent() {
     let (mut world, action_id) = setup_world_with_action("Aim");
     {
         let mut input = world.resource_mut::<Input>();
-let input = InputState::of_mut(&mut input);
-        input
-            .primary_mut()
-            .intent_log
-            .push(acacia_input::InputIntent {
-                action_id: ActionId(action_id),
-                phase: ActionPhase::Performed,
-                value: InputValue::Axis(0.75),
-                timestamp: 0.1,
-                frame: 1,
-                ..Default::default()
-            });
+        let input = InputState::of_mut(&mut input);
+        input.primary_mut().intent_log.push(intent(
+            ActionId(action_id),
+            ActionPhase::Performed,
+            InputValue::Axis(0.75),
+            0.1,
+            1,
+        ));
     }
     enter_world(&mut world, |_| {
         let mut value = 0.0_f32;
@@ -273,25 +262,20 @@ fn get_value_tagged_no_world_writes_none() {
 
 #[test]
 fn get_value_tagged_reads_pose_value() {
-    let (mut world, action_id) =
-        setup_world_with_typed_value_action("HandPose", "PassThrough", Some("Pose"));
+    let (mut world, action_id) = setup_world_with_typed_value_action("HandPose", "PassThrough", Some("Pose"));
     {
         let mut input = world.resource_mut::<Input>();
-let input = InputState::of_mut(&mut input);
-        input
-            .primary_mut()
-            .intent_log
-            .push(acacia_input::InputIntent {
-                action_id: ActionId(action_id),
-                phase: ActionPhase::Performed,
-                value: InputValue::Pose {
-                    position: Vector3::new(1.0, 2.0, 3.0),
-                    rotation: Quaternion::new(0.0, 0.5, 0.0, 0.8660254),
-                },
-                timestamp: 0.1,
-                frame: 1,
-                ..Default::default()
-            });
+        let input = InputState::of_mut(&mut input);
+        input.primary_mut().intent_log.push(intent(
+            ActionId(action_id),
+            ActionPhase::Performed,
+            InputValue::Pose {
+                position: Vector3::new(1.0, 2.0, 3.0),
+                rotation: Quaternion::new(0.0, 0.5, 0.0, 0.8660254),
+            },
+            0.1,
+            1,
+        ));
     }
     enter_world(&mut world, |_| {
         let mut value = unwritten_control_value();
@@ -311,24 +295,19 @@ let input = InputState::of_mut(&mut input);
 
 #[test]
 fn get_value_custom_reads_matching_payload() {
-    let (mut world, action_id) =
-        setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
+    let (mut world, action_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     let type_id = acacia_input::custom_value_type_id("HandJoint");
     {
         let mut input = world.resource_mut::<Input>();
-let input = InputState::of_mut(&mut input);
+        let input = InputState::of_mut(&mut input);
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
-        input
-            .primary_mut()
-            .intent_log
-            .push(acacia_input::InputIntent {
-                action_id: ActionId(action_id),
-                phase: ActionPhase::Performed,
-                value: InputValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
-                timestamp: 0.1,
-                frame: 1,
-                ..Default::default()
-            });
+        input.primary_mut().intent_log.push(intent(
+            ActionId(action_id),
+            ActionPhase::Performed,
+            InputValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
+            0.1,
+            1,
+        ));
     }
     enter_world(&mut world, |_| {
         let mut required = -1;
@@ -398,18 +377,14 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
     .expect("no world is bound");
     {
         let mut input = world.resource_mut::<Input>();
-let input = InputState::of_mut(&mut input);
-        input
-            .primary_mut()
-            .intent_log
-            .push(acacia_input::InputIntent {
-                action_id: ActionId(action_id),
-                phase: ActionPhase::Performed,
-                value: InputValue::custom(type_id, schema_hash, []),
-                timestamp: 0.1,
-                frame: 1,
-                ..Default::default()
-            });
+        let input = InputState::of_mut(&mut input);
+        input.primary_mut().intent_log.push(intent(
+            ActionId(action_id),
+            ActionPhase::Performed,
+            InputValue::custom(type_id, schema_hash, []),
+            0.1,
+            1,
+        ));
     }
     enter_world(&mut world, |_| {
         let mut required = -1;
@@ -486,26 +461,24 @@ fn read_history_negative_capacity_returns_zero() {
 
 #[test]
 fn read_history_with_payloads_copies_custom_payload() {
-    let (mut world, action_id) =
-        setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
+    let (mut world, action_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     let type_id = acacia_input::custom_value_type_id("HandJoint");
     {
         let mut input = world.resource_mut::<Input>();
-let input = InputState::of_mut(&mut input);
+        let input = InputState::of_mut(&mut input);
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
         input.time = 0.1;
-        input
-            .primary_mut()
-            .intent_log
-            .push(acacia_input::InputIntent {
-                action_id: ActionId(action_id),
-                phase: ActionPhase::Performed,
-                value: InputValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
-                timestamp: 0.1,
-                frame: 1,
-                device_id: Some(InputDeviceId(u32::MAX)),
-                ..Default::default()
-            });
+        input.primary_mut().intent_log.push({
+            let mut entry = intent(
+                ActionId(action_id),
+                ActionPhase::Performed,
+                InputValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
+                0.1,
+                1,
+            );
+            entry.device_id = Some(InputDeviceId(u32::MAX));
+            entry
+        });
     }
     enter_world(&mut world, |_| {
         let schema_hash = acacia_input_action_value_schema_hash(0, action_id);

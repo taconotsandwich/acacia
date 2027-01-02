@@ -70,23 +70,25 @@ fn assert_refused(result: Result<(), AudioError>, expected: &str) {
 #[test]
 fn settings_round_trip() {
     round_trip(&AudioHdrConfig::default());
-    round_trip(&AudioHdrConfig {
-        threshold_db: -6.0,
-        ratio: 2.0,
-        attack_seconds: 0.01,
-        release_seconds: 0.5,
-        release_mode: AudioHdrReleaseMode::Linear,
-    });
+    round_trip(
+        &AudioHdrConfig::default()
+            .with_threshold_db(-6.0)
+            .with_ratio(2.0)
+            .with_attack_seconds(0.01)
+            .with_release_seconds(0.5)
+            .with_release_mode(AudioHdrReleaseMode::Linear),
+    );
     round_trip(&room());
     round_trip(&portal());
     round_trip(&AudioDiffractionSettings::default());
-    round_trip(&AudioReflectSettings {
-        enabled: true,
-        max_order: 3,
-        max_reflections: 8,
-        max_distance: 40.0,
-        level_db: -6.0,
-    });
+    round_trip(
+        &AudioReflectSettings::default()
+            .with_enabled(true)
+            .with_max_order(3)
+            .with_max_reflections(8)
+            .with_max_distance(40.0)
+            .with_level_db(-6.0),
+    );
     round_trip(&MultiPositionEmitter::new(vec![Vec3::ZERO, Vec3::X], MultiPositionMode::MultiSource).unwrap());
     round_trip(&secondary_output());
     round_trip(&AmbisonicOrder::new(5).unwrap());

@@ -74,14 +74,14 @@ fn input_subscriptions_and_recordings_use_the_capture_memory_owner() {
         memory.set_limit(Some(category), 0).unwrap();
     }
     assert!(matches!(
-        input.subscribe_pcm(AudioPcmOptions { capacity_frames: 8 }),
+        input.subscribe_pcm(AudioPcmOptions::default().with_capacity_frames(8)),
         Err(AudioError::MemoryBudget {
             category: Some(AudioMemoryCategory::Analysis),
             ..
         })
     ));
     assert!(matches!(
-        input.start_recording(AudioRecordingOptions { max_frames: 8 }),
+        input.start_recording(AudioRecordingOptions::default().with_max_frames(8)),
         Err(AudioError::MemoryBudget {
             category: Some(AudioMemoryCategory::Recording),
             ..
@@ -92,7 +92,7 @@ fn input_subscriptions_and_recordings_use_the_capture_memory_owner() {
         .set_limit(Some(AudioMemoryCategory::Recording), u64::MAX)
         .unwrap();
     assert!(matches!(
-        input.start_recording(AudioRecordingOptions { max_frames: 8 }),
+        input.start_recording(AudioRecordingOptions::default().with_max_frames(8)),
         Err(AudioError::MemoryBudget {
             category: Some(AudioMemoryCategory::Samples),
             ..
@@ -100,7 +100,9 @@ fn input_subscriptions_and_recordings_use_the_capture_memory_owner() {
     ));
     assert_eq!(memory.usage(None).reserved_bytes, initial);
     memory.set_limit(Some(AudioMemoryCategory::Samples), u64::MAX).unwrap();
-    let recording = input.start_recording(AudioRecordingOptions { max_frames: 8 }).unwrap();
+    let recording = input
+        .start_recording(AudioRecordingOptions::default().with_max_frames(8))
+        .unwrap();
     writer.write(&[0.25; 4]);
     let clip = recording.finish();
     assert_eq!(clip.status.frames, 4);
@@ -122,7 +124,9 @@ fn retained_input_pcm_keeps_its_budget_after_the_capture_closes() {
     let memory = AudioMemory::default();
     let (mut writer, reader) = capture(&memory);
     let mut input = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
-    let mut subscription = input.subscribe_pcm(AudioPcmOptions { capacity_frames: 8 }).unwrap();
+    let mut subscription = input
+        .subscribe_pcm(AudioPcmOptions::default().with_capacity_frames(8))
+        .unwrap();
     writer.write(&[1.0, 2.0, 3.0, 4.0]);
     input.stop();
     drop(input);

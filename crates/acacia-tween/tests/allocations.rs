@@ -25,10 +25,7 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
         TweenTarget::local_rotation_3d(entity).unwrap(),
         acacia_core::Quaternion::create_from_axis_angle(Vector3::UNIT_X, 1.),
         1.,
-        TweenSettings {
-            conflict: TweenConflictPolicy::Coexist,
-            ..Default::default()
-        },
+        TweenSettings::default().with_conflict(TweenConflictPolicy::Coexist),
     )
     .unwrap();
     let handles: Vec<_> = (0..512)
@@ -135,11 +132,11 @@ fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
         .unwrap()
         .append(acacia_tween::engine::clip_callback(|_| {}))
         .unwrap()
-        .with(TweenSettings {
-            clock: TweenClock::Manual,
-            repeat: TweenRepeat::restart(256).unwrap(),
-            ..Default::default()
-        })
+        .with(
+            TweenSettings::default()
+                .with_clock(TweenClock::Manual)
+                .with_repeat(TweenRepeat::restart(256).unwrap()),
+        )
         .unwrap();
     acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     let (_, allocations) = allocations_during(|| {
@@ -149,11 +146,11 @@ fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
     });
     assert_eq!(allocations, 0);
     let clip = clip
-        .with(TweenSettings {
-            clock: TweenClock::Manual,
-            repeat: TweenRepeat::restart(1_000_000_000).unwrap(),
-            ..Default::default()
-        })
+        .with(
+            TweenSettings::default()
+                .with_clock(TweenClock::Manual)
+                .with_repeat(TweenRepeat::restart(1_000_000_000).unwrap()),
+        )
         .unwrap();
     let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     let (_, allocations) = allocations_during(|| {
@@ -208,12 +205,7 @@ fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
             .unwrap();
     }
     acacia_tween::engine::clip_play(
-        &clip
-            .with(TweenSettings {
-                ease: Ease::InQuad,
-                ..Default::default()
-            })
-            .unwrap(),
+        &clip.with(TweenSettings::default().with_ease(Ease::InQuad)).unwrap(),
         &mut world,
     )
     .unwrap();
@@ -265,10 +257,7 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
         clip = TweenClip::sequence()
             .append(clip)
             .unwrap()
-            .with(TweenSettings {
-                repeat: TweenRepeat::incremental(2).unwrap(),
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_repeat(TweenRepeat::incremental(2).unwrap()))
             .unwrap();
     }
     let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
@@ -320,10 +309,7 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
             marker.fetch_add(1, Ordering::Relaxed);
         }))
         .unwrap()
-        .with(TweenSettings {
-            conflict: TweenConflictPolicy::Coexist,
-            ..Default::default()
-        })
+        .with(TweenSettings::default().with_conflict(TweenConflictPolicy::Coexist))
         .unwrap();
         for wave in 1..=2 {
             for _ in 0..1024 {

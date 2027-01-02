@@ -10,11 +10,14 @@ public static unsafe partial class AudioMixer
         AudioInterop.Check(NativeMethods.acacia_audio_mixer_reset_costs(), "Audio mixer cost reset failed");
 
     /// <summary>Align audio routes to a fixed total DSP delay. Zero disables compensation.</summary>
-    public static void SetLatencyCompensation(uint frames) =>
+    public static void SetLatencyCompensation(int frames)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(frames);
         AudioInterop.Check(
-            NativeMethods.acacia_audio_mixer_set_latency_compensation(frames),
+            NativeMethods.acacia_audio_mixer_set_latency_compensation((uint)frames),
             "Audio latency compensation setup failed"
         );
+    }
 
     internal static unsafe AudioLatencyCompensationStatus LatencyCompensation
     {
@@ -167,10 +170,10 @@ public static unsafe partial class AudioMixer
                 value.Flux,
                 value.Threshold,
                 value.Rms,
-                value.SampleRate,
+                (int)value.SampleRate,
                 value.DspSample,
                 value.Sequence,
-                value.OnsetCount,
+                (long)value.OnsetCount,
                 value.LastOnsetSample,
                 value.DroppedEvents
             );
@@ -183,7 +186,7 @@ public static unsafe partial class AudioMixer
         int status = NativeMethods.acacia_audio_mixer_poll_onset(bus.Value, (IntPtr)(&value));
         if (status < 0)
             throw AudioException.Failure("Audio onset event read failed");
-        return status == 0 ? null : new AudioOnsetEvent(value.DspSample, value.Strength, value.SampleRate);
+        return status == 0 ? null : new AudioOnsetEvent(value.DspSample, value.Strength, (int)value.SampleRate);
     }
 
     public static void StartEnvelope(AudioBusId bus, AudioEnvelopeOptions options)
@@ -221,7 +224,7 @@ public static unsafe partial class AudioMixer
             throw AudioException.Failure("Audio envelope read failed");
         return status == 0
             ? null
-            : new AudioEnvelopeSnapshot(value.Level, value.SampleRate, value.DspSample, value.Sequence);
+            : new AudioEnvelopeSnapshot(value.Level, (int)value.SampleRate, value.DspSample, value.Sequence);
     }
 
     /// <summary>Start post-fader constant-Q analysis. Kernels are prepared before installation.</summary>
@@ -411,7 +414,7 @@ public static unsafe partial class AudioMixer
     public static void StartCapture(AudioBusId bus, string path, AudioCaptureOptions options)
     {
         EnumGuards.ThrowIfUndefined(options.Format, $"{nameof(options)}.{nameof(AudioCaptureOptions.Format)}");
-        AudioGuards.RequireParameter(options.BufferMs != 0, "buffer_ms", "must be longer than zero");
+        AudioGuards.RequireParameter(options.BufferMs > 0, "buffer_ms", "must be longer than zero");
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(path, nameof(path));
         fixed (byte* data = bytes)
         {
@@ -421,7 +424,7 @@ public static unsafe partial class AudioMixer
                     (IntPtr)data,
                     bytes.Length,
                     (byte)options.Format,
-                    options.BufferMs
+                    (uint)options.BufferMs
                 ),
                 "Audio capture start failed"
             );
@@ -477,7 +480,7 @@ public static unsafe partial class AudioMixer
         resolved.Validate();
         ulong handle;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_mixer_subscribe_pcm(bus.Value, resolved.CapacityFrames, (IntPtr)(&handle)),
+            NativeMethods.acacia_audio_mixer_subscribe_pcm(bus.Value, (uint)resolved.CapacityFrames, (IntPtr)(&handle)),
             "PCM subscription failed"
         );
         return new AudioPcmSubscription(handle);
@@ -490,7 +493,7 @@ public static unsafe partial class AudioMixer
         resolved.Validate();
         ulong handle;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_mixer_start_recording(bus.Value, resolved.MaxFrames, (IntPtr)(&handle)),
+            NativeMethods.acacia_audio_mixer_start_recording(bus.Value, (uint)resolved.MaxFrames, (IntPtr)(&handle)),
             "Bus recording failed"
         );
         return new AudioRecording(handle);

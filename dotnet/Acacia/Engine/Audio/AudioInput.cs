@@ -44,14 +44,15 @@ public static unsafe partial class AudioInput
     internal static AudioInputSession Open(AudioInputOptions options, AudioMemory memory)
     {
         AudioGuards.RequireParameter(options.Device is not { Length: 0 }, "device", "must name a device or be None");
-        AudioGuards.RequireParameter(options.Channels <= MaxChannels, "channels", "must be at most 64");
+        AudioGuards.RequireParameter(options.Channels is >= 0 and <= MaxChannels, "channels", "must be at most 64");
         AudioGuards.RequireParameter(
-            options.SourceChannel is not ushort source || source < MaxChannels,
+            options.SourceChannel is null or (>= 0 and < MaxChannels),
             "source_channel",
             "must be below 64"
         );
-        AudioGuards.RequireParameter(options.SampleRate != 0, "sample_rate", "must be above zero");
-        AudioGuards.RequireParameter(options.LatencyMs != 0, "latency_ms", "must be longer than zero");
+        AudioGuards.RequireParameter(options.SampleRate is null or > 0, "sample_rate", "must be above zero");
+        AudioGuards.RequireParameter(options.LatencyMs > 0, "latency_ms", "must be longer than zero");
+        AudioGuards.RequireParameter(options.BufferSize >= 0, "buffer_size", "must be at least zero");
 
         if (
             options.Processing.EchoCancellation > AudioInputProcessingMode.RequireDisabled
@@ -67,7 +68,7 @@ public static unsafe partial class AudioInput
             );
         ArgumentNullException.ThrowIfNull(memory);
         ulong memoryHandle = memory.RequireHandle();
-        uint sampleRate = options.SampleRate ?? 0;
+        uint sampleRate = (uint)(options.SampleRate ?? 0);
         ulong session;
         fixed (byte* data = device)
         {
@@ -76,11 +77,11 @@ public static unsafe partial class AudioInput
                     memoryHandle,
                     (IntPtr)data,
                     device?.Length ?? 0,
-                    options.Channels,
-                    options.SourceChannel is ushort channel ? channel : -1,
+                    (ushort)options.Channels,
+                    options.SourceChannel ?? -1,
                     sampleRate,
-                    options.LatencyMs,
-                    options.BufferSize,
+                    (uint)options.LatencyMs,
+                    (uint)options.BufferSize,
                     (byte)options.Processing.EchoCancellation,
                     (byte)options.Processing.NoiseSuppression,
                     (byte)options.Processing.AutomaticGainControl,

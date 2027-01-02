@@ -11,10 +11,7 @@ use acacia_audio_midi::sampler::SamplerInternal;
 
 #[test]
 fn disabled_key_tracking_removes_key_pitch_but_still_subtracts_sample_unity_note() {
-    let mut value = sampler(MidiArticulation {
-        key_tracking: false,
-        ..Default::default()
-    });
+    let mut value = sampler(MidiArticulation::default().with_key_tracking(false));
     value.message(&[0x90, 36, 127, 0x90, 84, 127]);
     value.sample(0, 1.0);
     for note in value.engine.slots.iter().filter_map(|slot| slot.note.as_ref()) {
@@ -24,14 +21,12 @@ fn disabled_key_tracking_removes_key_pitch_but_still_subtracts_sample_unity_note
 
 #[test]
 fn valid_extreme_pitch_settings_remain_finite_at_large_resampling_ratios() {
-    let art = MidiArticulation {
-        pitch_envelope_cents: 32768.0,
-        lfo_pitch_cents: 32768.0,
-        mod_wheel_pitch_cents: 32768.0,
-        lfo_hz: 0.25,
-        lfo_delay_seconds: 0.0,
-        ..Default::default()
-    };
+    let art = MidiArticulation::default()
+        .with_pitch_envelope_cents(32768.0)
+        .with_lfo_pitch_cents(32768.0)
+        .with_mod_wheel_pitch_cents(32768.0)
+        .with_lfo_hz(0.25)
+        .with_lfo_delay_seconds(0.0);
     let mut region = region();
     region.sample_options.root_key = 0;
     region.sample_options.fine_tune_cents = 32767.0;
@@ -53,10 +48,7 @@ fn valid_extreme_pitch_settings_remain_finite_at_large_resampling_ratios() {
         bank,
         None,
         1,
-        MidiSamplerOptions {
-            max_voices: 1,
-            ..Default::default()
-        },
+        MidiSamplerOptions::default().with_max_voices(1),
     )
     .unwrap();
     value.message(&[0xb0, 1, 127, 0x90, 127, 127]);
@@ -71,16 +63,14 @@ fn valid_extreme_pitch_settings_remain_finite_at_large_resampling_ratios() {
 
 #[test]
 fn file_chase_matches_continuous_envelopes_tuning_pedals_and_sample_positions() {
-    let art = MidiArticulation {
-        amplitude: MidiEnvelope {
-            attack_seconds: 0.1,
-            release_seconds: 0.2,
-            ..Default::default()
-        },
-        lfo_pitch_cents: 80.0,
-        lfo_hz: 7.0,
-        ..Default::default()
-    };
+    let art = MidiArticulation::default()
+        .with_amplitude(
+            MidiEnvelope::default()
+                .with_attack_seconds(0.1)
+                .with_release_seconds(0.2),
+        )
+        .with_lfo_pitch_cents(80.0)
+        .with_lfo_hz(7.0);
     let file = timeline(
         &[
             0, 0xb0, 7, 127, 0, 0x90, 60, 127, 5, 0xb0, 64, 127, 3, 0x80, 60, 0, 2, 0xe0, 127, 127, 5, 0xb0, 64, 0, 20,
@@ -90,10 +80,7 @@ fn file_chase_matches_continuous_envelopes_tuning_pedals_and_sample_positions() 
     );
     let bank = bank(vec![region()], art);
     for frame in [0, 4, 9, 14, 20, 35] {
-        let options = MidiSamplerOptions {
-            max_voices: 2,
-            ..Default::default()
-        };
+        let options = MidiSamplerOptions::default().with_max_voices(2);
         let mut original = Sampler::new(
             &acacia_audio_core::AudioMemory::default(),
             bank.clone(),
@@ -186,11 +173,7 @@ fn note_pitch_and_loop_cursor_advance_at_source_rate_with_live_bend() {
         bank,
         None,
         100,
-        MidiSamplerOptions {
-            max_voices: 4,
-            device_id: 0,
-            ..Default::default()
-        },
+        MidiSamplerOptions::default().with_max_voices(4).with_device_id(0),
     )
     .unwrap();
     value.message(&[0x90, 72, 127]);
@@ -210,13 +193,8 @@ fn note_pitch_and_loop_cursor_advance_at_source_rate_with_live_bend() {
 #[test]
 fn prepared_midi_decoding_voice_allocation_filtering_and_retirement_never_allocate() {
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
-    let mut value = sampler(MidiArticulation {
-        amplitude: MidiEnvelope {
-            release_seconds: 0.01,
-            ..Default::default()
-        },
-        ..Default::default()
-    });
+    let mut value =
+        sampler(MidiArticulation::default().with_amplitude(MidiEnvelope::default().with_release_seconds(0.01)));
     let operations = measure_memory_operations(|| {
         for key in 60..76 {
             value.message(&[0x90, key, 100, 0xb0, 1, 127, 0xe0, 0, 70]);

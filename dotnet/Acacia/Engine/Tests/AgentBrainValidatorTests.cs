@@ -36,7 +36,7 @@ public class AgentBrainValidatorTests
     {
         var brain = DetachedScripts.Create<DetachedBrain>();
 
-        var ex = Assert.Throws<InvalidOperationException>(() => brain.EnsureInitialized());
+        var ex = Assert.Throws<AgentBrainException>(() => brain.EnsureInitialized());
         Assert.Contains("no behavior graph", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 

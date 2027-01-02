@@ -39,7 +39,7 @@ public class AudioClipAnalysisTests
         Assert.Equal(4UL, analysis.Envelope!.Value.DspSample);
         Assert.Equal(4UL, analysis.Loudness!.Value.DspSample);
         analysis.Dispose();
-        Assert.Equal(0UL, memory.Usage().ReservedBytes);
+        Assert.Equal(0, memory.Usage().ReservedBytes);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class AudioClipAnalysisTests
         });
         Assert.Equal(1920ul, progress.ProcessedFrames);
         Assert.Equal(1920ul, progress.TotalFrames);
-        Assert.Equal(48000u, progress.SampleRate);
+        Assert.Equal(48000, progress.SampleRate);
         Assert.Equal(1, progress.Channels);
         Assert.InRange(progress.Peak, 0.499f, 0.501f);
         Assert.InRange(progress.Rms, 0.353f, 0.354f);
@@ -96,7 +96,7 @@ public class AudioClipAnalysisTests
         Assert.InRange(analysis.Loudness.Value.TruePeakDbtp, -6.4f, -5.8f);
         Assert.Equal(1920ul, analysis.Envelope!.Value.DspSample);
         Assert.Equal(1920ul, analysis.Onset!.Value.DspSample);
-        Assert.Equal(1ul, analysis.Onset.Value.OnsetCount);
+        Assert.Equal(1, analysis.Onset.Value.OnsetCount);
         Assert.NotNull(analysis.PollOnset());
         Assert.Null(analysis.PollOnset());
         var spectrum = new AudioSpectrumSnapshot();
@@ -113,7 +113,7 @@ public class AudioClipAnalysisTests
         Assert.InRange(constantQ.Magnitudes[0], 0.49f, 0.51f);
         Assert.True(analysis.ReadLoudnessHistogram(histogram));
         Assert.Equal(analysis.Loudness, histogram.Snapshot);
-        Assert.All(histogram.Counts, count => Assert.Equal(0ul, count));
+        Assert.All(histogram.Counts, count => Assert.Equal(0, count));
         var magnitudes = spectrum.Magnitudes;
         Assert.True(analysis.ReadSpectrum(spectrum));
         Assert.Same(magnitudes, spectrum.Magnitudes);
@@ -179,10 +179,10 @@ public class AudioClipAnalysisTests
         using var clip = RuntimeAudioClip.Buffered([0.25f, -0.25f], 48_000, 1);
         memory.SetLimit(0, AudioMemoryCategory.Analysis);
         AudioExceptionTests.Refused<AudioError.MemoryBudget>(() => new AudioClipAnalysis(clip.Asset, memory));
-        Assert.Equal(0UL, memory.Usage().ReservedBytes);
-        memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Analysis);
+        Assert.Equal(0, memory.Usage().ReservedBytes);
+        memory.SetLimit(long.MaxValue, AudioMemoryCategory.Analysis);
         using var analysis = await Task.Run(() => new AudioClipAnalysis(clip.Asset, memory));
-        Assert.Equal(8UL, memory.Samples.PcmBytes);
+        Assert.Equal(8, memory.Samples.PcmBytes);
         Assert.True(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > 0);
         clip.Dispose();
         memory.Dispose();

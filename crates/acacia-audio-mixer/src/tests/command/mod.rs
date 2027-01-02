@@ -88,13 +88,13 @@ fn audio_command_set_speed_of_sound_fields() {
 fn audio_command_set_listener_state_fields() {
     let cmd = AudioCommand::SetListener {
         index: 0,
-        listener: Some(acacia_audio_spatial::AudioListener {
-            position: Vector3::new(1.0, 2.0, 3.0),
-            forward: Vector3::new(0.0, 0.0, -1.0),
-            up: Vector3::UNIT_Y,
-            velocity: Vector3::ZERO,
-            ..Default::default()
-        }),
+        listener: Some(
+            acacia_audio_spatial::AudioListener::default()
+                .with_position(Vector3::new(1.0, 2.0, 3.0))
+                .with_forward(Vector3::new(0.0, 0.0, -1.0))
+                .with_up(Vector3::UNIT_Y)
+                .with_velocity(Vector3::ZERO),
+        ),
     };
     if let AudioCommand::SetListener {
         index,

@@ -27,12 +27,10 @@ use crate::{AudioCommandCapture, AudioCommandReplay, CaptureSlot, MixerCaptureDo
 type Log = AudioCommandCaptureLog<MixerCaptureDocument>;
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4)
 }
 
 /// A stereo mixer rendering on the test thread, with a capture slot in
@@ -288,10 +286,7 @@ fn a_scheduled_stop_with_a_negative_fade_is_refused_up_front() {
     live.send(AudioCommand::StopVoiceAt {
         voice_id: AudioVoiceId::from_raw(1),
         at: AudioScheduledTime::DspSample(96),
-        fade: AudioFade {
-            seconds: 0.001,
-            shape: CurveShape::Linear,
-        },
+        fade: AudioFade::new(0.001, CurveShape::Linear),
     });
     live.render(128);
     let mut log = finish(capture);
@@ -423,10 +418,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
             .node(
                 1,
                 SourceGraphNodeKind::Oscillator {
-                    options: AudioOscillatorOptions {
-                        frequency,
-                        ..Default::default()
-                    },
+                    options: AudioOscillatorOptions::default().with_frequency(frequency),
                 },
             )
             .output("audio", AudioGraphPin::new(1, "audio"));
@@ -449,15 +441,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
     let _ = new.take_control();
     live.send(AudioCommand::ReplaceSourceGraph {
         voice_id: AudioVoiceId::from_raw(5),
-        replacement: GraphReplacement::new(
-            new,
-            200,
-            AudioFade {
-                seconds: 64.0 / 48_000.0,
-                shape: CurveShape::Linear,
-            },
-        )
-        .unwrap(),
+        replacement: GraphReplacement::new(new, 200, AudioFade::new(64.0 / 48_000.0, CurveShape::Linear)).unwrap(),
     });
     live.render(32);
     let capture = live.capture();

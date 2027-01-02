@@ -34,13 +34,14 @@ const CHECK: &str = "mixer-hdr-check";
 
 pub(super) const BARE: &str = "type = \"acacia.audio.audiomixersettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
 
-const WINDOW: AudioHdrConfig = AudioHdrConfig {
-    threshold_db: -12.0,
-    ratio: 4.0,
-    attack_seconds: 0.0,
-    release_seconds: 0.5,
-    release_mode: AudioHdrReleaseMode::Linear,
-};
+fn window() -> AudioHdrConfig {
+    AudioHdrConfig::default()
+        .with_threshold_db(-12.0)
+        .with_ratio(4.0)
+        .with_attack_seconds(0.0)
+        .with_release_seconds(0.5)
+        .with_release_mode(AudioHdrReleaseMode::Linear)
+}
 pub(super) const SHOWN: &str = "Music: threshold -12 dB, ratio 4, attack 0 s, release 0.5 s linear";
 /// At 0 dB, 12 dB over this window, it holds 9 dB.
 const VIEWED: &str = "0.0 dB, 9.0 dB, -9.0 dB";
@@ -79,7 +80,7 @@ fn a_window_writes_undoes_and_reads_back_from_the_file() {
     type_window(&mut editor, "Music");
     editor.click(SET);
     editor.settle("the window shows", |editor| editor.shown(WINDOWS) == SHOWN);
-    assert_eq!(window_on_disk(&editor, 0), Some(WINDOW));
+    assert_eq!(window_on_disk(&editor, 0), Some(window()));
     assert_eq!(window_on_disk(&editor, 1), None);
     let written = editor.disk(MIXER_PATH);
     assert!(written.contains("future_key = \"kept\""), "{written}");
@@ -127,7 +128,7 @@ fn a_blank_bus_is_master_and_its_window_makes_its_section() {
         editor.shown(WINDOWS).starts_with("Master: threshold -12 dB")
     });
     let written = editor.disk(MIXER_PATH);
-    assert_eq!(load_mixer(&written).unwrap().master.hdr, Some(WINDOW));
+    assert_eq!(load_mixer(&written).unwrap().master.hdr, Some(window()));
     editor.click(UNDO);
     editor.settle("the window and its section are undone", |editor| {
         editor.shown(WINDOWS) == "No bus has an HDR window."

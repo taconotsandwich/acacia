@@ -104,12 +104,12 @@ fn transpose_modulation_is_callback_independent_with_playback_rate_and_pcm_strea
             let mut stream = streaming.then(|| {
                 let mut stream = f
                     .audio
-                    .play_pcm_stream(AudioPcmStreamOptions {
-                        sample_rate: RATE,
-                        channels: 1,
-                        latency_ms: 1_000,
-                        ..Default::default()
-                    })
+                    .play_pcm_stream(
+                        AudioPcmStreamOptions::default()
+                            .with_sample_rate(RATE)
+                            .with_channels(1)
+                            .with_latency_ms(1_000),
+                    )
                     .unwrap();
                 let pcm: Vec<_> = (0..32_000)
                     .map(|i| (std::f32::consts::TAU * 375.0 * i as f32 / RATE as f32).sin() * 0.4)
@@ -287,12 +287,12 @@ fn transpose_modulation_advances_through_stream_starvation_and_tape_stop() {
             let mut stream = streaming.then(|| {
                 let mut stream = f
                     .audio
-                    .play_pcm_stream(AudioPcmStreamOptions {
-                        sample_rate: RATE,
-                        channels: 1,
-                        latency_ms: 1_000,
-                        ..Default::default()
-                    })
+                    .play_pcm_stream(
+                        AudioPcmStreamOptions::default()
+                            .with_sample_rate(RATE)
+                            .with_channels(1)
+                            .with_latency_ms(1_000),
+                    )
                     .unwrap();
                 f.voice = pcm_stream_voice(&stream);
                 if primed {

@@ -14,6 +14,7 @@ use crate::value::{UICollectionKey, UIValue};
 /// `"pointerdown"`, `"pointerup"`, `"pointercancel"`, `"click"`, `"dblclick"`,
 /// and `"contextmenu"`.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PointerEvent {
     pub pointer_id: UIPointerId,
     pub pointer_type: UIPointerType,
@@ -29,6 +30,7 @@ pub struct PointerEvent {
 
 /// Keyboard event data for `"keydown"` and `"keyup"`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct KeyboardEvent {
     pub key: String,
     pub shift_key: bool,
@@ -42,6 +44,7 @@ pub struct KeyboardEvent {
 
 /// Focus event data for `"focus"`, `"blur"`, `"focusin"`, and `"focusout"`.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct FocusEvent {
     pub related_target: Option<Entity>,
 }
@@ -49,6 +52,7 @@ pub struct FocusEvent {
 /// Control input and change event data for `"input"`, `"change"`, and input
 /// `"cancel"`.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct InputEvent {
     pub property: UIPropertyId,
     pub value: UIValue,
@@ -56,6 +60,7 @@ pub struct InputEvent {
 
 /// Wheel event data for `"wheel"`.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct WheelEvent {
     pub delta_x: f32,
     pub delta_y: f32,
@@ -67,6 +72,7 @@ pub struct WheelEvent {
 /// Drag-and-drop event data for `"dragstart"`, `"drag"`, `"dragend"`,
 /// `"dragenter"`, `"dragover"`, `"drop"`, and `"dragleave"`.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct DragEvent {
     pub source: Entity,
     pub drop_target: Option<Entity>,
@@ -77,6 +83,7 @@ pub struct DragEvent {
 
 /// Popup and disclosure toggle event data for `"toggle"`.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct ToggleEvent {
     pub popup: Entity,
     pub is_open: bool,
@@ -86,6 +93,7 @@ pub struct ToggleEvent {
 /// Command and form submission event data for `"command"`, `"submit"`, and
 /// dialog `"cancel"`.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct CommandEvent {
     pub command: UIActionId,
     pub argument: Option<UIValue>,

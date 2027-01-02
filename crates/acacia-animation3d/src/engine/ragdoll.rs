@@ -44,9 +44,7 @@ pub fn apply_transition(control: &mut RagdollControl, simulate: bool, seconds: f
 /// What a script reads of the ragdoll of a node with an authored `mapping` and
 /// its `control`: nothing without a mapping, even when a control outlived it.
 pub fn state(mapping: Option<&RagdollMapping3D>, control: Option<&RagdollControl>) -> Option<RagdollState> {
-    mapping.and(control).map(|control| RagdollState {
-        phase: control.phase(),
-        weight: control.weight(),
-        owns_root_motion: control.owns_root_motion(),
-    })
+    mapping
+        .and(control)
+        .map(|control| RagdollState::new(control.phase(), control.weight(), control.owns_root_motion()))
 }

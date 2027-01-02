@@ -224,7 +224,7 @@ impl SceneAssets {
                         None => pending = true,
                     },
                     AssetState::Missing => server.report_failure_once(id, None),
-                    AssetState::NotLoaded | AssetState::Loading => pending = true,
+                    _ => pending = true,
                 }
             }
         }

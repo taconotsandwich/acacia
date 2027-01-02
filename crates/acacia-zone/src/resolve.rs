@@ -301,11 +301,8 @@ fn apply_ordered_block(
             SettingBlend::Lerp => {
                 out_values[field_idx].value.lerp_in_place(&src.value, factor);
             }
-            SettingBlend::Step => {
-                if factor >= 0.5 {
-                    out_values[field_idx].value.clone_from(&src.value);
-                }
-            }
+            SettingBlend::Step if factor >= 0.5 => out_values[field_idx].value.clone_from(&src.value),
+            _ => {}
         }
     }
 }
@@ -431,6 +428,7 @@ pub(crate) fn resolve_contributions<T>(
                             field_idx,
                         );
                     }
+                    _ => {}
                 }
             }
             if let Some((conflicts, before)) = &before {

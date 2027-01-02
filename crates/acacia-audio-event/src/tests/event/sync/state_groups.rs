@@ -17,14 +17,12 @@ const QUICK_FRAMES: u64 = 24_000;
 const SLOW_FRAMES: u64 = 96_000;
 
 fn snapshot(name: &str, priority: u8, db: f32) -> AudioSnapshot {
-    AudioSnapshot {
-        name: name.into(),
-        priority,
-        bus_volumes: vec![("Master".into(), db)],
-        effect_params: Vec::new(),
-        fade_in_seconds: 9.0,
-        fade_out_seconds: 9.0,
-    }
+    AudioSnapshot::new(name)
+        .with_priority(priority)
+        .with_bus_volumes(vec![("Master".into(), db)])
+        .with_effect_params(Vec::new())
+        .with_fade_in_seconds(9.0)
+        .with_fade_out_seconds(9.0)
 }
 
 fn entry(name: &str) -> AudioStateEntry {
@@ -145,10 +143,7 @@ fn rendered_pcm_follows_the_transition() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_looping(true),
         )
         .unwrap();
     h.render(8);
@@ -423,10 +418,7 @@ fn replay_matches_the_state_crossfade() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_looping(true),
         )
         .unwrap();
     let capture = h.audio.capture_commands(Default::default()).unwrap();
@@ -467,10 +459,7 @@ fn a_state_crossfade_costs_the_callback_no_allocation() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_looping(true),
         )
         .unwrap();
     h.render(256);

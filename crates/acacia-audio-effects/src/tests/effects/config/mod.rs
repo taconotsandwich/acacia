@@ -132,7 +132,7 @@ fn custom_is_a_kind_without_a_config() {
 
 #[test]
 fn every_kind_with_a_config_builds_with_its_table_defaults() {
-    for kind in AudioEffectKind::ALL {
+    for &kind in AudioEffectKind::ALL {
         if kind == AudioEffectKind::Custom
             || (cfg!(not(feature = "convolution")) && kind == AudioEffectKind::ConvolutionReverb)
         {
@@ -157,7 +157,7 @@ fn every_kind_with_a_config_builds_with_its_table_defaults() {
 
 #[test]
 fn a_minimal_toml_config_matches_the_kind_defaults() {
-    for kind in AudioEffectKind::ALL {
+    for &kind in AudioEffectKind::ALL {
         if matches!(kind, AudioEffectKind::Custom | AudioEffectKind::ConvolutionReverb) {
             continue;
         }

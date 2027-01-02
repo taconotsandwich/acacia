@@ -162,11 +162,9 @@ pub(super) fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
         codec: AudioCodec::Wav,
         source_rate: 48_000,
         channels: 1,
-        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-            ring_ms: 20,
-            decode_frames: 1024,
-            ..Default::default()
-        },
+        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+            .with_ring_ms(20)
+            .with_decode_frames(1024),
         start_frame: 0,
         looping,
         loop_region: None,
@@ -247,10 +245,7 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
     let (producer, consumer) = acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 1).unwrap();
     let request = StreamRequest {
         restart: None,
-        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-            decode_frames: 128,
-            ..Default::default()
-        },
+        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default().with_decode_frames(128),
         source: wav_source(),
         codec: AudioCodec::Wav,
         source_rate: 48_000,

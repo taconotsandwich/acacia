@@ -1,3 +1,5 @@
+using Acacia.Engine.Physics;
+
 namespace Acacia.Engine.Audio;
 
 /// <summary>How walls between a voice and its listeners muffle it, found by casting rays.</summary>
@@ -5,7 +7,7 @@ public readonly record struct AudioGeometryOcclusion
 {
     private static readonly AudioOcclusion DefaultBlocked = new() { Occlusion = 1 };
 
-    private readonly uint? _layerMask;
+    private readonly PhysicsLayerMask? _layerMask;
     private readonly AudioOcclusion? _blocked;
     private readonly float? _queryIntervalSeconds;
 
@@ -13,10 +15,10 @@ public readonly record struct AudioGeometryOcclusion
     public AudioGeometryDimension Dimension { get; init; }
 
     /// <summary>The layers that block sound. Defaults to every layer.</summary>
-    public uint LayerMask
+    public PhysicsLayerMask LayerMask
     {
-        get => _layerMask ?? uint.MaxValue;
-        init => _layerMask = Unset.Store<uint>(value, uint.MaxValue);
+        get => _layerMask ?? PhysicsLayerMask.All;
+        init => _layerMask = Unset.Store(value, PhysicsLayerMask.All);
     }
 
     public bool IncludeTriggers { get; init; }

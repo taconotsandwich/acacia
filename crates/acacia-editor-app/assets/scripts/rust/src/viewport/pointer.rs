@@ -25,7 +25,7 @@ pub(super) fn handle(
         UIPointerButton::Auxiliary => "middle",
         UIPointerButton::Back => "back",
         UIPointerButton::Forward => "forward",
-        UIPointerButton::None => "",
+        _ => "",
     };
     let position = [pointer.client_x - rect.x, pointer.client_y - rect.y];
     Some(

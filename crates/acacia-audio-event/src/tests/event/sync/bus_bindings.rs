@@ -43,11 +43,7 @@ pub(super) fn play_on(h: &mut Harness, bus: &str) {
     h.audio
         .play(
             &constant_audio(480_000),
-            &AudioPlayOptions {
-                bus,
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_bus(bus).with_looping(true),
         )
         .unwrap();
 }

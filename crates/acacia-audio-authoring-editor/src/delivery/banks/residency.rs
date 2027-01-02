@@ -100,11 +100,7 @@ impl Residency {
             bank,
             &asset.id,
             &bytes,
-            AudioBankLoadOptions {
-                codec,
-                load_type: AudioClipLoadType::Buffer,
-                max_frames: MAX_FRAMES,
-            },
+            AudioBankLoadOptions::new(codec, AudioClipLoadType::Buffer, MAX_FRAMES),
         )?;
         Ok(())
     }

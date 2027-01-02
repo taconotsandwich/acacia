@@ -53,8 +53,8 @@ fn purpose_from_ffi(purpose: FfiTextInputPurpose) -> Option<TextInputPurpose> {
 fn report_text_error(error: TextInputError) -> StatusCode {
     crate::errors::refuse(&error);
     match error {
-        TextInputError::NonFiniteArea => StatusCode::InvalidArgument,
         TextInputError::Ended => StatusCode::InvalidHandle,
+        _ => StatusCode::InvalidArgument,
     }
 }
 
@@ -137,11 +137,10 @@ pub extern "C" fn acacia_input_text_session_begin(
             set_last_error("invalid text input purpose");
             return 0;
         };
-        let options = TextInputOptions {
-            candidate_area,
-            block_gameplay_keys: block_gameplay_keys == 1,
-            purpose,
-        };
+        let mut options = TextInputOptions::default()
+            .with_block_gameplay_keys(block_gameplay_keys == 1)
+            .with_purpose(purpose);
+        options.candidate_area = candidate_area;
         match with_sessions(|input| input.begin_text_session(generation, options)) {
             Ok(Ok(handle)) => handle,
             Ok(Err(error)) => {

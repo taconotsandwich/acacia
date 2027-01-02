@@ -15,7 +15,7 @@ public class AudioPcmStreamTests
                 new AudioPcmStreamOptions { Channels = 65 },
                 new AudioPcmStreamOptions { SampleRate = 0 },
                 new AudioPcmStreamOptions { LatencyMs = 0 },
-                new AudioPcmStreamOptions { LatencyMs = uint.MaxValue, SampleRate = uint.MaxValue },
+                new AudioPcmStreamOptions { LatencyMs = int.MaxValue, SampleRate = int.MaxValue },
                 new AudioPcmStreamOptions { Volume = float.NaN },
                 new AudioPcmStreamOptions { FadeIn = new AudioFade { Seconds = -1 } },
             }

@@ -555,7 +555,7 @@ internal static class EngineEventDispatcher
                 var reader = new ArenaSpanReader(payload);
                 var clip = new AssetId(new Guid(reader.ReadBytes(16), bigEndian: true));
                 Node? node = TryLiveNode(evt.SourceEntity);
-                var finished = new Animation2D.SpriteAnimatorFinishedEvent(node, clip);
+                var finished = new Animation2D.SpriteAnimatorFinishedEvent(node, new(clip));
                 Events.Send(finished);
                 if (node is not null)
                 {
@@ -608,7 +608,7 @@ internal static class EngineEventDispatcher
                 var reader = new ArenaSpanReader(payload);
                 var timeline = new AssetId(new Guid(reader.ReadBytes(16), bigEndian: true));
                 Node? node = TryLiveNode(evt.SourceEntity);
-                var finished = new Timeline.TimelineFinishedEvent(node, timeline);
+                var finished = new Timeline.TimelineFinishedEvent(node, new(timeline));
                 Events.Send(finished);
                 if (node is not null)
                 {

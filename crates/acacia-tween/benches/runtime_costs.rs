@@ -29,10 +29,7 @@ fn fixture(capacity: u32, live: u32, offset: f32) -> World {
                 Vector3::splat(offset),
                 Vector3::splat(offset + 1.),
                 1.,
-                TweenSettings {
-                    repeat: TweenRepeat::forever(TweenCycleMode::Restart),
-                    ..Default::default()
-                },
+                TweenSettings::default().with_repeat(TweenRepeat::forever(TweenCycleMode::Restart)),
             )
             .unwrap(),
             &mut world,

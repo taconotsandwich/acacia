@@ -57,57 +57,45 @@ fn ids(log: &AudioCommandCaptureLog) -> Vec<u64> {
 #[test]
 fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() {
     let mut run = Run::new();
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4);
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     mixer
         .start_envelope(
             AudioBusId::MASTER,
-            &AudioEnvelopeOptions {
-                hop_size: 17,
-                mode: AudioEnvelopeMode::Rms,
-                ..Default::default()
-            },
+            &AudioEnvelopeOptions::default()
+                .with_hop_size(17)
+                .with_mode(AudioEnvelopeMode::Rms),
         )
         .unwrap();
     mixer.start_loudness(AudioBusId::MASTER).unwrap();
     mixer
         .start_spectrum(
             AudioBusId::MASTER,
-            &AudioSpectrumOptions {
-                window_size: 128,
-                hop_size: 31,
-                min_hz: 100.0,
-                max_hz: Some(12000.0),
-                window: AudioSpectrumWindow::BlackmanHarris,
-            },
+            &AudioSpectrumOptions::default()
+                .with_window_size(128)
+                .with_hop_size(31)
+                .with_min_hz(100.0)
+                .with_max_hz(12000.0)
+                .with_window(AudioSpectrumWindow::BlackmanHarris),
         )
         .unwrap();
     mixer
         .start_constant_q(
             AudioBusId::MASTER,
-            &AudioConstantQOptions {
-                min_hz: 800.0,
-                bands: 5,
-                bands_per_octave: 3,
-                hop_size: 47,
-                window: AudioSpectrumWindow::Triangle,
-            },
+            &AudioConstantQOptions::default()
+                .with_min_hz(800.0)
+                .with_bands(5)
+                .with_bands_per_octave(3)
+                .with_hop_size(47)
+                .with_window(AudioSpectrumWindow::Triangle),
         )
         .unwrap();
     run.audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.render(5171);
     mixer.reset_envelope(AudioBusId::MASTER).unwrap();
@@ -211,27 +199,17 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
 fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4);
     let mut graph = acacia_audio_mixer::mixer::graph::BusGraph::from_config(
         &config,
         &RenderLimits::new(64, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let analyzer = EnvelopeAnalyzer::new(
-        &AudioEnvelopeOptions {
-            hop_size: 13,
-            ..Default::default()
-        },
-        48000,
-        None,
-    )
-    .unwrap();
+    let analyzer = EnvelopeAnalyzer::new(&AudioEnvelopeOptions::default().with_hop_size(13), 48000, None).unwrap();
     let bus_read = analyzer.shared();
     graph.buses[0].analyzers[4] = Some(Box::new(analyzer));
     run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
@@ -240,11 +218,7 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
     let (mut transition, ready, _) = transitions::waiting(old, 81, true, AudioTransitionLatePolicy::WaitForReady);
     ready.store(true, std::sync::atomic::Ordering::Release);
     let analyzer = SpectrumAnalyzer::new(
-        &AudioSpectrumOptions {
-            window_size: 128,
-            hop_size: 16,
-            ..Default::default()
-        },
+        &AudioSpectrumOptions::default().with_window_size(128).with_hop_size(16),
         48000,
         None,
     )
@@ -301,15 +275,7 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
             ..Default::default()
         })
         .unwrap();
-    let analyzer = EnvelopeAnalyzer::new(
-        &AudioEnvelopeOptions {
-            hop_size: 11,
-            ..Default::default()
-        },
-        48000,
-        None,
-    )
-    .unwrap();
+    let analyzer = EnvelopeAnalyzer::new(&AudioEnvelopeOptions::default().with_hop_size(11), 48000, None).unwrap();
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
@@ -319,13 +285,7 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
         })
         .unwrap();
     run.audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.render(1024);
     assert!(shared.read().unwrap().level > 0.01);
@@ -373,13 +333,7 @@ fn command_capture_stopping_analyzer_capture_seals_reset_observations() {
         })
         .unwrap();
     run.audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.render(511);
     capture.stop();
@@ -397,15 +351,7 @@ fn command_capture_replays_reset_requests_consumed_during_render() {
     use std::sync::atomic::{AtomicBool, Ordering};
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let analyzer = EnvelopeAnalyzer::new(
-        &AudioEnvelopeOptions {
-            hop_size: 7,
-            ..Default::default()
-        },
-        48000,
-        None,
-    )
-    .unwrap();
+    let analyzer = EnvelopeAnalyzer::new(&AudioEnvelopeOptions::default().with_hop_size(7), 48000, None).unwrap();
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
@@ -415,13 +361,7 @@ fn command_capture_replays_reset_requests_consumed_during_render() {
         })
         .unwrap();
     run.audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.render(63);
     let running = AtomicBool::new(true);
@@ -457,13 +397,7 @@ fn command_capture_replays_reset_requests_consumed_during_render() {
 fn command_capture_command_budget_failure_detaches_analyzer_observations() {
     let mut run = Run::new();
     run.audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     let capture = run
         .audio

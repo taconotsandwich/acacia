@@ -188,6 +188,7 @@ pub struct Animator2D {
 
 /// Error returned when a script call on [`Animator2D`] cannot be performed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Animator2DError {
     /// The node is dead or carries no [`Animator2D`].
     MissingAnimator,
@@ -413,19 +414,17 @@ impl Animator2D {
         self.speed
     }
 
-    /// Sets the playback speed multiplier (`>= 0.0`, finite). Out-of-range
-    /// values are ignored.
-    pub fn set_speed(&mut self, speed: f32) {
-        if speed.is_finite() && speed >= 0.0 {
-            self.speed = speed;
-            let _ = self.mixer.set_speed(speed);
-        }
+    /// Sets the playback speed multiplier (`>= 0.0`, finite). Any other value
+    /// is refused.
+    pub fn set_speed(&mut self, speed: f32) -> Result<(), Animator2DError> {
+        self.speed = crate::engine::check_animator_2d_speed(speed)?;
+        let _ = self.mixer.set_speed(speed);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_speed(mut self, speed: f32) -> Self {
-        self.set_speed(speed);
-        self
+    pub fn with_speed(mut self, speed: f32) -> Result<Self, Animator2DError> {
+        self.set_speed(speed)?;
+        Ok(self)
     }
 
     pub fn update_mode(&self) -> AnimationUpdateMode {
@@ -713,10 +712,7 @@ impl Animator2D {
         }
         let fade = match stop {
             PlaybackStop::BlendOut => self.mixer.default_fade(),
-            PlaybackStop::Immediate => AnimationFade {
-                seconds: 0.0,
-                ..self.mixer.default_fade()
-            },
+            _ => self.mixer.default_fade().with_seconds(0.0),
         };
         let exited = self.mixer.clear_owned(owner, fade);
         self.pending_tags.extend(exited);

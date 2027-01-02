@@ -21,16 +21,12 @@ struct Controls {
 }
 
 fn controls() -> Controls {
-    let config = AudioMixerSettings {
-        buses: ["Music", "Reverb"]
+    let config = AudioMixerSettings::default().with_buses(
+        ["Music", "Reverb"]
             .into_iter()
-            .map(|name| AudioBusConfig {
-                name: name.into(),
-                ..Default::default()
-            })
+            .map(|name| AudioBusConfig::default().with_name(name))
             .collect(),
-        ..Default::default()
-    };
+    );
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let fixture = MixerFixture::new(sender, &config);
     let mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
@@ -130,14 +126,12 @@ fn a_modulator_and_a_snapshot_are_installed() {
         .unwrap();
     assert_eq!(mixer.modulator_handle(music, 1).unwrap(), Some(handle));
 
-    let duck = AudioSnapshot {
-        name: "duck".into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), 0.5)],
-        effect_params: Vec::new(),
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    };
+    let duck = AudioSnapshot::new("duck")
+        .with_priority(1)
+        .with_bus_volumes(vec![("Master".into(), 0.5)])
+        .with_effect_params(Vec::new())
+        .with_fade_in_seconds(0.0)
+        .with_fade_out_seconds(0.0);
     AudioMixerInternal::register_snapshot(&mut mixer, &duck).unwrap();
     assert_eq!(mixer.snapshot("duck").map(|snapshot| snapshot.priority), Some(1));
 }

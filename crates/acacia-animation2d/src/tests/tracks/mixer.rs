@@ -600,14 +600,7 @@ fn crossfade_mix_table_hold_previous_empty_animation_and_follow_on_queue_preserv
     // and mix_attachment_threshold = 0.6:
     let mut mixer = TrackMixer2D::new();
     mixer
-        .set_mix(
-            clip_a_id,
-            clip_b_id,
-            AnimationFade {
-                seconds: 0.4,
-                curve: Ease::Linear,
-            },
-        )
+        .set_mix(clip_a_id, clip_b_id, AnimationFade::new(0.4, Ease::Linear))
         .unwrap();
     mixer
         .set_animation(0, clip_a_id, TrackPlayOptions2D::default())
@@ -624,14 +617,7 @@ fn crossfade_mix_table_hold_previous_empty_animation_and_follow_on_queue_preserv
         )
         .unwrap();
     mixer
-        .queue_empty_animation(
-            0,
-            AnimationFade {
-                seconds: 0.2,
-                curve: Ease::Linear,
-            },
-            Some(0.5),
-        )
+        .queue_empty_animation(0, AnimationFade::new(0.2, Ease::Linear), Some(0.5))
         .unwrap();
 
     let mut pose = SkeletonPose2D::new(&skel);
@@ -668,10 +654,7 @@ fn crossfade_mix_table_hold_previous_empty_animation_and_follow_on_queue_preserv
             0,
             clip_b_id,
             TrackPlayOptions2D::default()
-                .with_fade(AnimationFade {
-                    seconds: 0.4,
-                    curve: Ease::Linear,
-                })
+                .with_fade(AnimationFade::new(0.4, Ease::Linear))
                 .with_hold_previous(true),
         )
         .unwrap();
@@ -892,13 +875,7 @@ fn bone_mask_partial_body_layering_tag_event_thresholds_reverse_playback_and_sna
     // Crossfading Track 0 to an empty animation over 0.2s drops outgoing weight below event_threshold (0.6)
     // once mix >= 0.4 (t >= 0.08s), suppressing Track 0's "step" point tag at 0.3s and exiting "stance"!
     restored
-        .set_empty_animation(
-            0,
-            AnimationFade {
-                seconds: 0.2,
-                curve: Ease::Linear,
-            },
-        )
+        .set_empty_animation(0, AnimationFade::new(0.2, Ease::Linear))
         .unwrap();
     // At cursor 1.1s (wrapped 0.1s), stepping 0.15s moves cursor 1.1 -> 1.25 (enter "stance" suppressed because
     // mix = 0.15 / 0.2 = 0.75 -> outgoing weight 0.25 <= event_threshold 0.6) and stepping past 1.3s suppresses "step"!
@@ -940,10 +917,7 @@ fn a_play_that_names_no_fade_takes_the_mix_table_and_a_named_cut_beats_it() {
     let clips = HashMap::from([(from, torso_at(10.0)), (to, torso_at(30.0))]);
     let torso_halfway = |fade: Option<AnimationFade>| {
         let mut mixer = TrackMixer2D::new();
-        let mix = AnimationFade {
-            seconds: 0.4,
-            curve: Ease::Linear,
-        };
+        let mix = AnimationFade::new(0.4, Ease::Linear);
         mixer.set_mix(from, to, mix).unwrap();
         mixer.set_animation(0, from, TrackPlayOptions2D::default()).unwrap();
         let options = TrackPlayOptions {

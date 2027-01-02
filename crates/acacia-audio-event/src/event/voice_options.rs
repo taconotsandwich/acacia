@@ -119,26 +119,33 @@ impl EventVoiceOptions {
                 .map(|value| value.map(|value| value.definition))
                 .to_vec(),
         };
-        let options = AudioPlayOptions {
-            listeners: instance.effective_listeners(),
-            concurrency: Default::default(),
-            time_stretch,
-            use_clip_markers: false,
-            spatializer: instance.definition.spatializer.clone(),
-            bus: self.bus,
-            volume: (f64::from(self.volume) * f64::from(layer.map_or(1.0, |layer| layer.volume)))
-                .min(f64::from(f32::MAX)) as f32,
-            playback_rate,
-            start_time: (self.seconds
-                * if layer.is_some() {
-                    f64::from(playback_rate) * f64::from(time_stretch.tempo)
-                } else {
-                    1.0
-                })
-            .min(clip.frames as f64 / f64::from(clip.sample_rate)) as f32,
-            priority: instance.definition.priority,
-            fade_in: self.fade,
-            loop_region: instance
+        let options = {
+            let mut options = AudioPlayOptions::default()
+                .with_listeners(instance.effective_listeners())
+                .with_concurrency(Default::default())
+                .with_time_stretch(time_stretch)
+                .with_use_clip_markers(false)
+                .with_bus(self.bus)
+                .with_volume(
+                    (f64::from(self.volume) * f64::from(layer.map_or(1.0, |layer| layer.volume)))
+                        .min(f64::from(f32::MAX)) as f32,
+                )
+                .with_playback_rate(playback_rate)
+                .with_start_time(
+                    (self.seconds
+                        * if layer.is_some() {
+                            f64::from(playback_rate) * f64::from(time_stretch.tempo)
+                        } else {
+                            1.0
+                        })
+                    .min(clip.frames as f64 / f64::from(clip.sample_rate)) as f32,
+                )
+                .with_priority(instance.definition.priority)
+                .with_fade_in(self.fade)
+                .with_marker_positions(marker_positions)
+                .with_start_at(self.at.clone());
+            options.spatializer = instance.definition.spatializer.clone();
+            options.loop_region = instance
                 .definition
                 .timeline
                 .loop_region
@@ -147,15 +154,13 @@ impl EventVoiceOptions {
                 .map(|region| {
                     (f64::from(region.start) * f64::from(clip.sample_rate)).round() as u64
                         ..(f64::from(region.end) * f64::from(clip.sample_rate)).round() as u64
-                }),
-            marker_positions,
-            placement: super::update::offset_placement(
+                });
+            options.placement = super::update::offset_placement(
                 instance.inherited.placement.or(instance.placement),
                 instance.position,
                 offset,
-            ),
-            start_at: Some(self.at.clone()),
-            ..Default::default()
+            );
+            options
         };
         Ok(PreparedEventVoiceOptions {
             options,

@@ -34,12 +34,12 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
         .sample_rate();
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        output_backend: Some(AudioBackend::Phase),
-        sample_rate,
-        buffer_size: 256,
-        ..Default::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_output_backend(AudioBackend::Phase)
+            .with_sample_rate(sample_rate)
+            .with_buffer_size(256),
+    );
     app.add_plugin(AudioPlugin);
     let state_audio = app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);

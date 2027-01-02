@@ -18,13 +18,8 @@ fn convolution() -> AudioEffectConfig {
     }
 }
 fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        master: AudioMasterConfig {
-            effects: vec![convolution()],
-            ..Default::default()
-        },
-        ..Default::default()
-    };
+    let config =
+        AudioMixerSettings::default().with_master(AudioMasterConfig::default().with_effects(vec![convolution()]));
     let (sender, receiver) = crossbeam_channel::bounded(capacity);
     let fixture = MixerFixture::new(sender, &config);
     (AudioMixer::new(fixture.parts(), &config).unwrap(), receiver)
@@ -95,20 +90,14 @@ fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellati
 
 #[test]
 fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
-    let config = AudioMixerSettings {
-        master: AudioMasterConfig {
-            effects: vec![
-                convolution(),
-                AudioEffectConfig::ConvolutionReverb {
-                    ir: "ready".into(),
-                    mix: 1.0,
-                    gain_db: 0.0,
-                },
-            ],
-            ..Default::default()
+    let config = AudioMixerSettings::default().with_master(AudioMasterConfig::default().with_effects(vec![
+        convolution(),
+        AudioEffectConfig::ConvolutionReverb {
+            ir: "ready".into(),
+            mix: 1.0,
+            gain_db: 0.0,
         },
-        ..Default::default()
-    };
+    ]));
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(sender, &config);
     let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();

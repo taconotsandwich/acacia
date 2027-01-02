@@ -518,7 +518,7 @@ fn playback_line(entity: &str, row: &PlaybackRow) -> String {
     let contribution = match row.contribution {
         PlaybackContribution::Active => "",
         PlaybackContribution::Outgoing => ", outgoing",
-        PlaybackContribution::None => ", not showing",
+        _ => ", not showing",
     };
     format!(
         "{entity} handle {}, owner {}, {}: {time}, {progress}, {:?}, {:?}{contribution}",

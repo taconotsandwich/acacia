@@ -20,8 +20,17 @@ pub(super) use snapshot::Checkpoint;
 
 /// A finite recording budget, allocated before capture starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioRecordingOptions {
     pub max_frames: u32,
+}
+
+impl AudioRecordingOptions {
+    /// Replaces [`Self::max_frames`].
+    pub fn with_max_frames(mut self, max_frames: u32) -> Self {
+        self.max_frames = max_frames;
+        self
+    }
 }
 
 impl Default for AudioRecordingOptions {
@@ -30,7 +39,8 @@ impl Default for AudioRecordingOptions {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioRecordingStatus {
     pub frames: u64,
     pub max_frames: u64,
@@ -40,6 +50,50 @@ pub struct AudioRecordingStatus {
     pub paused: bool,
     pub finished: bool,
     pub limit_reached: bool,
+}
+
+impl AudioRecordingStatus {
+    /// Replaces [`Self::frames`].
+    pub fn with_frames(mut self, frames: u64) -> Self {
+        self.frames = frames;
+        self
+    }
+
+    /// Replaces [`Self::max_frames`].
+    pub fn with_max_frames(mut self, max_frames: u64) -> Self {
+        self.max_frames = max_frames;
+        self
+    }
+
+    /// Replaces [`Self::dropped_frames`].
+    pub fn with_dropped_frames(mut self, dropped_frames: u64) -> Self {
+        self.dropped_frames = dropped_frames;
+        self
+    }
+
+    /// Replaces [`Self::discontinuities`].
+    pub fn with_discontinuities(mut self, discontinuities: u64) -> Self {
+        self.discontinuities = discontinuities;
+        self
+    }
+
+    /// Replaces [`Self::paused`].
+    pub fn with_paused(mut self, paused: bool) -> Self {
+        self.paused = paused;
+        self
+    }
+
+    /// Replaces [`Self::finished`].
+    pub fn with_finished(mut self, finished: bool) -> Self {
+        self.finished = finished;
+        self
+    }
+
+    /// Replaces [`Self::limit_reached`].
+    pub fn with_limit_reached(mut self, limit_reached: bool) -> Self {
+        self.limit_reached = limit_reached;
+        self
+    }
 }
 #[derive(Default)]
 struct Progress {
@@ -63,6 +117,7 @@ pub struct AudioRecording {
     _ring_reservation: Option<Arc<acacia_audio_core::memory::MemoryReservation>>,
 }
 
+#[non_exhaustive]
 pub struct AudioRecordedClip {
     pub clip: RuntimeAudioClip,
     pub status: AudioRecordingStatus,

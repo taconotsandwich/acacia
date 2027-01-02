@@ -119,12 +119,7 @@ impl UIDomFallback for RecordingFallback {
         if canvas != self.canvas || element != self.label {
             return Err(ui_error_status(UICommandError::UnknownElement));
         }
-        Ok(DomRect {
-            x: 1.0,
-            y: 2.0,
-            width: 3.0,
-            height: 4.0,
-        })
+        Ok(DomRect::new(1.0, 2.0, 3.0, 4.0))
     }
 
     fn scroll_offset(&self, canvas: Entity, element: Entity) -> Result<[f32; 2], StatusCode> {

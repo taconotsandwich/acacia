@@ -159,12 +159,10 @@ fn runtime_reset_cancels_pending_replacements_without_callback_destruction() {
 #[test]
 fn encoded_stream_layers_reopen_together_at_the_stream_limit() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 2,
-            virtual_voices: 2,
-            max_stream_voices: 2,
-            ..Default::default()
-        },
+        AudioMixerSettings::default()
+            .with_physical_voices(2)
+            .with_virtual_voices(2)
+            .with_max_stream_voices(2),
         8,
     );
     let mut bytes = std::io::Cursor::new(Vec::new());

@@ -8,14 +8,12 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_core::Vector3;
 
 fn positioned(priority: u8) -> AudioPlayOptions {
-    AudioPlayOptions {
-        looping: true,
-        priority: acacia_audio_core::AudioPriority::new(priority),
-        placement: Some(acacia_audio_mixer::state::options::AudioPlacement::At3D(Vector3::new(
+    AudioPlayOptions::default()
+        .with_looping(true)
+        .with_priority(acacia_audio_core::AudioPriority::new(priority))
+        .with_placement(acacia_audio_mixer::state::options::AudioPlacement::At3D(Vector3::new(
             1.0, 0.0, 1.0,
-        ))),
-        ..Default::default()
-    }
+        )))
 }
 
 /// Folding and promoting swap a voice's spatializer, and a recording has to bring
@@ -23,12 +21,10 @@ fn positioned(priority: u8) -> AudioPlayOptions {
 #[test]
 fn folding_and_promotion_replay_at_any_block_size() {
     let mut run = Run::new();
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4);
     let mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let first = run.audio.play(&clip(), &positioned(200)).unwrap();
@@ -76,19 +72,14 @@ fn folding_and_promotion_replay_at_any_block_size() {
 #[test]
 fn a_named_spatializer_returns_after_a_fold_in_replay() {
     let mut run = Run::new();
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4);
     let mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let top = run.audio.play(&clip(), &positioned(200)).unwrap();
-    let named = AudioPlayOptions {
-        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("hrtf")),
-        ..positioned(50)
-    };
+    let named = positioned(50).with_spatializer(acacia_audio_spatial::AudioSpatializer::new("hrtf"));
     let low = run.audio.play(&clip(), &named).unwrap();
     run.audio
         .set_audio_objects(

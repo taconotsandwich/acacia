@@ -185,10 +185,8 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
         audio
             .play(
                 &graph,
-                &AudioPlayOptions {
-                    mix_matrix: Some(AudioChannelMixMatrix::for_layouts(&output_layout, &output_layout)),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_mix_matrix(AudioChannelMixMatrix::for_layouts(&output_layout, &output_layout)),
             )
             .unwrap();
         let mut output = vec![0.0; 8 * width];
@@ -246,11 +244,9 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
                 audio
                     .play(
                         source,
-                        &AudioPlayOptions {
-                            playback_rate,
-                            looping: outputs.is_empty(),
-                            ..Default::default()
-                        },
+                        &AudioPlayOptions::default()
+                            .with_playback_rate(playback_rate)
+                            .with_looping(outputs.is_empty()),
                     )
                     .unwrap();
                 apply(&mut mixer, &rx);
@@ -400,11 +396,9 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
 #[test]
 fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
     let data = clip(&[0.1; 512], 1);
-    let granular = AudioGranularOptions {
-        grain_seconds: 0.001,
-        playback_rate: 0.0,
-        ..Default::default()
-    };
+    let granular = AudioGranularOptions::default()
+        .with_grain_seconds(0.001)
+        .with_playback_rate(0.0);
     let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(

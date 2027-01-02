@@ -123,13 +123,7 @@ fn overlapping_sources_follow_pause_volume_resume_and_stop() {
 
 #[test]
 fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
-    let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 2,
-            ..Default::default()
-        },
-        16,
-    );
+    let mut h = Harness::with_config(AudioMixerSettings::default().with_physical_voices(2), 16);
     let mut data = with_transition(false);
     data.timeline.transitions[0].quantization = Quantization::NextTick;
     let id = begin(&mut h, data);
@@ -139,11 +133,9 @@ fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
         .audio
         .play(
             &*clip,
-            &AudioPlayOptions {
-                volume: 0.0,
-                priority: acacia_audio_core::AudioPriority::new(255),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_volume(0.0)
+                .with_priority(acacia_audio_core::AudioPriority::new(255)),
         )
         .unwrap();
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
@@ -164,13 +156,7 @@ fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
 
 #[test]
 fn crossfade_admission_counts_both_groups_against_virtual_capacity() {
-    let mut h = Harness::with_config(
-        AudioMixerSettings {
-            virtual_voices: 2,
-            ..Default::default()
-        },
-        16,
-    );
+    let mut h = Harness::with_config(AudioMixerSettings::default().with_virtual_voices(2), 16);
     let id = begin(&mut h, with_transition(true));
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
@@ -187,13 +173,7 @@ fn crossfade_admission_counts_both_groups_against_virtual_capacity() {
 
 #[test]
 fn cancelling_a_prepared_crossfade_keeps_owned_sources_and_releases_destination_slots() {
-    let mut h = Harness::with_config(
-        AudioMixerSettings {
-            virtual_voices: 4,
-            ..Default::default()
-        },
-        16,
-    );
+    let mut h = Harness::with_config(AudioMixerSettings::default().with_virtual_voices(4), 16);
     let id = begin(&mut h, with_transition(true));
     let original: Vec<_> = h
         .events
@@ -233,13 +213,7 @@ fn cancelling_a_prepared_crossfade_keeps_owned_sources_and_releases_destination_
 
 #[test]
 fn superseding_an_uncommitted_crossfade_reuses_its_capacity_and_starts_only_the_latest_target() {
-    let mut h = Harness::with_config(
-        AudioMixerSettings {
-            virtual_voices: 4,
-            ..Default::default()
-        },
-        16,
-    );
+    let mut h = Harness::with_config(AudioMixerSettings::default().with_virtual_voices(4), 16);
     let mut data = with_transition(true);
     let mut next = data.timeline.transitions[0].clone();
     next.name = "immediate".into();
@@ -331,20 +305,11 @@ fn retiring_sources_do_not_fire_departed_markers_or_advance_parameters_twice() {
 
 #[test]
 fn prepared_groups_share_virtual_capacity_without_blocking_an_existing_event() {
-    let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 2,
-            ..Default::default()
-        },
-        16,
-    );
+    let mut h = Harness::with_config(AudioMixerSettings::default().with_physical_voices(2), 16);
     let id = begin(&mut h, with_transition(false));
     let original = h.events.instance(id).unwrap().voices[0].id;
     let clip = h.clips["short"].get().unwrap();
-    let future = AudioPlayOptions {
-        start_at: Some(96_000.into()),
-        ..Default::default()
-    };
+    let future = AudioPlayOptions::default().with_start_at(96_000.into());
     h.audio
         .transition_event_group(
             &[],

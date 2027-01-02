@@ -24,6 +24,7 @@ pub const MAX_MODULATORS: usize = 8;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioLfoWaveform {
     Sine,
     Triangle,
@@ -37,6 +38,7 @@ pub enum AudioLfoWaveform {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioModulationTarget {
     Volume,
     PlaybackRate,
@@ -71,6 +73,7 @@ pub enum AudioModulationTarget {
 /// restarts its phase.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AudioModulator {
     Lfo {
         waveform: AudioLfoWaveform,

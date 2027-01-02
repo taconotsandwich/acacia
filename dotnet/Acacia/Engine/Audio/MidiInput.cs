@@ -25,8 +25,8 @@ public sealed unsafe class MidiInput : IDisposable
                 NativeMethods.acacia_audio_midi_input_open(
                     (IntPtr)data,
                     bytes.Length,
-                    resolved.Capacity,
-                    resolved.MaxMessageBytes,
+                    (uint)resolved.Capacity,
+                    (uint)resolved.MaxMessageBytes,
                     (IntPtr)(&id)
                 ),
                 "MIDI input open failed"
@@ -56,9 +56,9 @@ public sealed unsafe class MidiInput : IDisposable
                 );
                 return new(
                     MidiDecoderStatus.FromNative(value.Decoder),
-                    value.Dropped,
-                    value.Buffered,
-                    value.BufferedBytes,
+                    (long)value.Dropped,
+                    (int)value.Buffered,
+                    (long)value.BufferedBytes,
                     (value.Flags & 1) != 0,
                     (value.Flags & 2) != 0,
                     (value.Flags & 4) != 0,

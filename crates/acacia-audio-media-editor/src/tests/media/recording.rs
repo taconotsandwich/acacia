@@ -537,11 +537,7 @@ fn the_window_shows_where_a_take_stands() {
         let lines = lines(status, &RecordingForm::default(), "kept", "");
         lines.into_iter().find(|(key, _)| *key == name).unwrap().1
     };
-    let capture = AudioCaptureStatus {
-        frames: 960,
-        dropped_frames: 7,
-        ..AudioCaptureStatus::default()
-    };
+    let capture = AudioCaptureStatus::default().with_frames(960).with_dropped_frames(7);
     let status = running(capture.clone(), None);
     assert_eq!(shown(&status, "record-state"), "Recording Music: 960 frames.");
     assert_eq!(
@@ -550,10 +546,7 @@ fn the_window_shows_where_a_take_stands() {
     );
     assert_eq!(shown(&status, "record-output"), "Output error: the device went away");
     assert_eq!(shown(&status, "record-result"), "kept");
-    let paused = AudioCaptureStatus {
-        paused: true,
-        ..capture.clone()
-    };
+    let paused = capture.clone().with_paused(true);
     assert!(shown(&running(paused, None), "record-state").starts_with("Paused on Music"));
     assert_eq!(
         shown(&running(capture, Some(4_800)), "record-state"),

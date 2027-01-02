@@ -41,11 +41,11 @@ pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, MixerPlanE
     let mut config = declared_mixer(text)?;
     let id = next_available_project_bus_id(text, MIXER_SETTINGS_PATH.to_string())?;
     let index = config.buses.len();
-    config.buses.push(acacia_audio_mixer::config::AudioBusConfig {
-        name: name.to_string(),
-        id: Some(id),
-        ..Default::default()
-    });
+    config.buses.push(
+        acacia_audio_mixer::config::AudioBusConfig::default()
+            .with_name(name.to_string())
+            .with_id(id),
+    );
     checked(&config)?;
     Ok(vec![
         FieldEdit::Add { path: "buses".into() },
@@ -203,11 +203,12 @@ pub fn plan_remove_bus(text: &str, resolved: &[AudioBusEntry], bus: &str) -> Res
     let (id, replacement) = removal_of(&config.buses[index], resolved)?;
     config.buses.remove(index);
     let retired = config.retired_buses.len();
-    config.retired_buses.push(AudioRetiredBusConfig {
-        id,
-        name: Some(bus.to_string()),
-        replacement: Some(replacement.clone()),
-    });
+    config.retired_buses.push(
+        AudioRetiredBusConfig::default()
+            .with_id(id)
+            .with_name(bus.to_string())
+            .with_replacement(replacement.clone()),
+    );
     checked(&config)?;
     let mut edits = vec![FieldEdit::Remove {
         path: "buses".into(),

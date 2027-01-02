@@ -2,11 +2,11 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiFileTimelineInfo(
     ulong DurationFrames,
-    uint SampleRate,
-    uint EventCount,
+    int SampleRate,
+    int EventCount,
     ushort Sequence
 )
 {
     internal static MidiFileTimelineInfo FromNative(FfiMidiFileTimelineInfo value) =>
-        new(value.DurationFrames, value.SampleRate, value.EventCount, value.Sequence);
+        new(value.DurationFrames, (int)value.SampleRate, (int)value.EventCount, value.Sequence);
 }

@@ -64,10 +64,9 @@ pub(super) fn graph(value: f32, name: &str, capacity: u32) -> AudioSourceGraph {
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            AudioSourceGraphOptions {
-                tail_seconds: 4.0 / 48000.0,
-                control_capacity: capacity,
-            },
+            AudioSourceGraphOptions::default()
+                .with_tail_seconds(4.0 / 48000.0)
+                .with_control_capacity(capacity),
             |_| {
                 Some(Arc::new(AudioClip::buffered(
                     vec![value; 64].into(),
@@ -88,13 +87,7 @@ fn command_capture_replay_preserves_graph_input_order_late_controls_and_voice_pa
     let source = graph(0.25, "gain", 8);
     let voice = run
         .audio
-        .play(
-            &source,
-            &AudioPlayOptions {
-                start_at: Some(3.into()),
-                ..Default::default()
-            },
-        )
+        .play(&source, &AudioPlayOptions::default().with_start_at(3.into()))
         .unwrap();
     run.audio
         .set_graph_value(voice, "gain", AudioGraphValue::Float(0.25), 19)
@@ -375,22 +368,18 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
             1,
             SourceGraphNodeKind::Granular {
                 clip: "grain".into(),
-                options: AudioGranularOptions {
-                    seed: 957,
-                    grains_per_second: 500.0,
-                    ..Default::default()
-                },
+                options: AudioGranularOptions::default()
+                    .with_seed(957)
+                    .with_grains_per_second(500.0),
                 autoplay: true,
             },
         )
         .node(
             2,
             SourceGraphNodeKind::Oscillator {
-                options: AudioOscillatorOptions {
-                    waveform: AudioWaveform::Noise,
-                    noise_seed: 43,
-                    ..Default::default()
-                },
+                options: AudioOscillatorOptions::default()
+                    .with_waveform(AudioWaveform::Noise)
+                    .with_noise_seed(43),
             },
         )
         .node(3, SourceGraphNodeKind::Gain { channels: 2, gain: 1.0 })

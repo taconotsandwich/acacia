@@ -577,7 +577,6 @@ fn is_active(value: &InputValue) -> bool {
 
 pub(crate) fn neutral_value(value: &InputValue) -> InputValue {
     match value {
-        InputValue::None => InputValue::None,
         InputValue::Button(_) => InputValue::Button(false),
         InputValue::Axis(_) => InputValue::Axis(0.0),
         InputValue::Vector2(_) => InputValue::Vector2(Vector2::ZERO),
@@ -599,5 +598,6 @@ pub(crate) fn neutral_value(value: &InputValue) -> InputValue {
             actuation_amount: 0.0,
             bytes: vec![0; bytes.len()],
         },
+        _ => InputValue::None,
     }
 }

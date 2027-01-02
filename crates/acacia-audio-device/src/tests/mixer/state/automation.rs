@@ -13,11 +13,7 @@ use realfft::num_traits::Signed;
 mod pan_modulation;
 
 fn point(dsp_sample: u64, volume: f32) -> AudioAutomationPoint {
-    AudioAutomationPoint {
-        dsp_sample,
-        value: volume,
-        shape: CurveShape::Linear,
-    }
+    AudioAutomationPoint::new(dsp_sample, volume, CurveShape::Linear)
 }
 
 #[test]
@@ -159,10 +155,7 @@ fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
 }
 
 fn constant_voice(start_at: Option<u64>) -> MixerEngine {
-    let config = AudioMixerSettings {
-        buffer_size: 8,
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default().with_buffer_size(8);
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer
         .apply_command(AudioCommand::PlayVoice {
@@ -190,7 +183,14 @@ fn fade_point_shape_controls_the_outgoing_segment() {
         (CurveShape::SCurve, 0.15625),
     ] {
         let curve = AutomationCurve::new(
-            &[AudioAutomationPoint { shape, ..point(0, 0.0) }, point(4, 1.0)],
+            &[
+                {
+                    let mut value = point(0, 0.0);
+                    value.shape = shape;
+                    value
+                },
+                point(4, 1.0),
+            ],
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();

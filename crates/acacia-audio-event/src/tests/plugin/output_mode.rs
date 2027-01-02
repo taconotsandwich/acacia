@@ -12,15 +12,13 @@ use acacia_loader::AssetLoaderPlugin;
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        buffer_size: 8,
-        output_backend: Some(if cfg!(target_os = "windows") {
+    app.add_resource(AudioMixerSettings::default().with_buffer_size(8).with_output_backend(
+        if cfg!(target_os = "windows") {
             acacia_audio_mixer::backend::AudioBackend::CoreAudio
         } else {
             acacia_audio_mixer::backend::AudioBackend::Wasapi
-        }),
-        ..Default::default()
-    });
+        },
+    ));
     app.add_plugin(AudioPlugin::without_output());
     AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::PlayVoice {
@@ -119,10 +117,7 @@ fn the_latest_mode_request_supersedes_an_unapplied_mode_or_device_request() {
 fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        buffer_size: 256,
-        ..Default::default()
-    });
+    app.add_resource(AudioMixerSettings::default().with_buffer_size(256));
     app.add_plugin(AudioPlugin::without_output());
     let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default();
     let state_audio = app.world.resource::<Audio>();

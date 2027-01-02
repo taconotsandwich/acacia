@@ -16,11 +16,9 @@ fn limiter(frames: f32) -> AudioEffectConfig {
 
 #[test]
 fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        sample_rate: 1_000,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_sample_rate(1_000);
     let (tx, rx) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -38,13 +36,7 @@ fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
     engine.drain_reclaims();
     let clip = AudioClip::buffered(std::sync::Arc::from([0.5; 4]), 1_000, 1, 4, 0.004);
     let voice = audio
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     let voice_effect = audio.add_effect(voice, &limiter(3.0)).unwrap();
     let bus_effect = mixer.add_effect(AudioBusId::MASTER, &limiter(5.0)).unwrap();

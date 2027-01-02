@@ -53,13 +53,11 @@ fn a_manual_clock_read_decodes_on_the_reading_thread_until_the_block_is_buffered
             codec: AudioCodec::Wav,
             source_rate: 48_000,
             channels: 1,
-            buffers: AudioStreamBufferOptions {
-                ring_ms: 20,
-                decode_frames: 1024,
-                refill_percent: 1,
-                prebuffer_percent: 1,
-                ..Default::default()
-            },
+            buffers: AudioStreamBufferOptions::default()
+                .with_ring_ms(20)
+                .with_decode_frames(1024)
+                .with_refill_percent(1)
+                .with_prebuffer_percent(1),
             start_frame: 0,
             looping: false,
             loop_region: None,

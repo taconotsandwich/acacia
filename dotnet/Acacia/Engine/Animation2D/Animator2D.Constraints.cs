@@ -18,7 +18,7 @@ public sealed partial class Animator2D
                 bendDirection,
                 "IK bend direction must be -1 or 1."
             );
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_ik_mix(Entity, constraint.Value, mix, softness, bendDirection),
             "Animator2D IK mix write failed"
         );
@@ -26,7 +26,7 @@ public sealed partial class Animator2D
 
     /// <summary>Clear the persistent IK constraint override.</summary>
     public void ClearIKOverride(IKConstraintIndex constraint) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_ik_override(Entity, constraint.Value),
             "Animator2D clear IK override failed"
         );
@@ -48,7 +48,7 @@ public sealed partial class Animator2D
         RequireUnitWeight(shearYMix, nameof(shearYMix));
         var tr = new Vec2 { X = translateMix.X, Y = translateMix.Y };
         var sc = new Vec2 { X = scaleMix.X, Y = scaleMix.Y };
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_transform_constraint_mix(
                 Entity,
                 constraint.Value,
@@ -63,7 +63,7 @@ public sealed partial class Animator2D
 
     /// <summary>Clear the persistent transform constraint override.</summary>
     public void ClearTransformConstraintOverride(TransformConstraintIndex constraint) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_transform_constraint_override(Entity, constraint.Value),
             "Animator2D clear transform constraint override failed"
         );
@@ -73,7 +73,7 @@ public sealed partial class Animator2D
     {
         AnimationGuards.RequireFinite(position, nameof(position));
         AnimationGuards.RequireFinite(spacing, nameof(spacing));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_path_constraint_position(Entity, constraint.Value, position, spacing),
             "Animator2D path constraint position write failed"
         );
@@ -86,7 +86,7 @@ public sealed partial class Animator2D
         RequireUnitWeight(translateMix.X, nameof(translateMix));
         RequireUnitWeight(translateMix.Y, nameof(translateMix));
         var tr = new Vec2 { X = translateMix.X, Y = translateMix.Y };
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_path_constraint_mix(Entity, constraint.Value, rotateMix, (IntPtr)(&tr)),
             "Animator2D path constraint mix write failed"
         );
@@ -94,7 +94,7 @@ public sealed partial class Animator2D
 
     /// <summary>Clear the persistent path constraint override.</summary>
     public void ClearPathConstraintOverride(PathConstraintIndex constraint) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_path_constraint_override(Entity, constraint.Value),
             "Animator2D clear path constraint override failed"
         );
@@ -103,7 +103,7 @@ public sealed partial class Animator2D
     public void SetPhysicsConstraintMix(PhysicsConstraintIndex constraint, float mix)
     {
         RequireUnitWeight(mix, nameof(mix));
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_set_physics_constraint_mix(Entity, constraint.Value, mix),
             "Animator2D physics constraint mix write failed"
         );
@@ -111,7 +111,7 @@ public sealed partial class Animator2D
 
     /// <summary>Clear the persistent physics constraint override.</summary>
     public void ClearPhysicsConstraintOverride(PhysicsConstraintIndex constraint) =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_physics_constraint_override(Entity, constraint.Value),
             "Animator2D clear physics constraint override failed"
         );
@@ -121,7 +121,7 @@ public sealed partial class Animator2D
     {
         RuntimeReferenceGuards.RequireFinite(delta, nameof(delta));
         var raw = new Vec2 { X = delta.X, Y = delta.Y };
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_physics_translate(Entity, (IntPtr)(&raw)),
             "Animator2D physics translate failed"
         );
@@ -133,7 +133,7 @@ public sealed partial class Animator2D
         RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
         AnimationGuards.RequireFinite(radians, nameof(radians));
         var raw = new Vec2 { X = origin.X, Y = origin.Y };
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_physics_rotate(Entity, (IntPtr)(&raw), radians),
             "Animator2D physics rotate failed"
         );
@@ -141,7 +141,7 @@ public sealed partial class Animator2D
 
     /// <summary>Reset Spine 4.2 physics constraint spring state.</summary>
     public void ResetPhysics() =>
-        Animation2DInterop.ThrowIfFailed(
+        Animator2DException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_reset_physics(Entity),
             "Animator2D reset physics failed"
         );

@@ -23,14 +23,12 @@ struct Harness {
 impl Harness {
     fn new(layout: AudioSpeakerLayout) -> Self {
         let channels = layout.channels();
-        let config = AudioMixerSettings {
-            buffer_size: 128,
-            mix_layout: Some(layout),
-            physical_voices: 2,
-            virtual_voices: 4,
-            ambisonic_order: AmbisonicOrder::new(5).unwrap(),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(128)
+            .with_mix_layout(layout)
+            .with_physical_voices(2)
+            .with_virtual_voices(4)
+            .with_ambisonic_order(AmbisonicOrder::new(5).unwrap());
         let (sender, commands) = crossbeam_channel::bounded(16);
         let audio = AudioState::new(sender, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -86,10 +84,7 @@ fn encoded_clip(value: AmbisonicOrder, direction: Vec3) -> (AudioClip, Vec<f32>)
 }
 
 fn looping() -> AudioPlayOptions {
-    AudioPlayOptions {
-        looping: true,
-        ..Default::default()
-    }
+    AudioPlayOptions::default().with_looping(true)
 }
 
 /// The whole path: a 9 to 36 channel clip through the voice and mix graph, at
@@ -166,13 +161,7 @@ fn a_first_order_soundfield_renders_like_native_ambisonic_playback() {
         let mut native = Harness::new(layout.clone());
         native
             .audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    ambisonic: Some(AudioAmbisonicOptions::default()),
-                    ..looping()
-                },
-            )
+            .play(&clip, &looping().with_ambisonic(AudioAmbisonicOptions::default()))
             .unwrap();
         let mut field = Harness::new(layout.clone());
         field
@@ -246,10 +235,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .play_soundfield(
                 &clip,
                 AmbisonicOrder::new(3).unwrap(),
-                &AudioPlayOptions {
-                    mix_matrix: Some(matrix),
-                    ..looping()
-                }
+                &looping().with_mix_matrix(matrix)
             )
             .is_err()
     );
@@ -259,10 +245,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .play_soundfield(
                 &clip,
                 AmbisonicOrder::new(3).unwrap(),
-                &AudioPlayOptions {
-                    ambisonic: Some(AudioAmbisonicOptions::default()),
-                    ..looping()
-                }
+                &looping().with_ambisonic(AudioAmbisonicOptions::default())
             )
             .is_err()
     );
@@ -272,10 +255,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .play_soundfield(
                 &clip,
                 AmbisonicOrder::new(3).unwrap(),
-                &AudioPlayOptions {
-                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("panning")),
-                    ..looping()
-                }
+                &looping().with_spatializer(acacia_audio_spatial::AudioSpatializer::new("panning"))
             )
             .is_err()
     );

@@ -127,8 +127,8 @@ impl Evaluation<'_, '_, '_, '_> {
         let continued = options.restart == AnimationRestart::Continue && usize::from(state) == self.shown_state(node);
         if !continued {
             let time = match options.sync {
-                AnimationSync::None => None,
                 AnimationSync::NormalizedTime => self.synced_time(node),
+                _ => None,
             };
             self.go_to(node, state, options.fade, time);
         }

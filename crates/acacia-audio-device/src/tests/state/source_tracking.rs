@@ -125,12 +125,9 @@ fn stopping_a_source_reports_whether_every_attached_voice_stopped() {
     let (tx, rx) = crossbeam_channel::bounded(2);
     let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default());
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-    let options = acacia_audio_mixer::state::options::AudioPlayOptions {
-        placement: Some(acacia_audio_mixer::state::options::AudioPlacement::Attached3D(
-            key(1).entity,
-        )),
-        ..Default::default()
-    };
+    let options = acacia_audio_mixer::state::options::AudioPlayOptions::default().with_placement(
+        acacia_audio_mixer::state::options::AudioPlacement::Attached3D(key(1).entity),
+    );
     let voices = [
         state.play(&clip, &options).unwrap(),
         state.play(&clip, &options).unwrap(),
@@ -164,12 +161,11 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
             .map(|index| {
                 (
                     &clip,
-                    acacia_audio_mixer::state::options::AudioPlayOptions {
-                        placement: Some(acacia_audio_mixer::state::options::AudioPlacement::Attached3D(
+                    acacia_audio_mixer::state::options::AudioPlayOptions::default().with_placement(
+                        acacia_audio_mixer::state::options::AudioPlacement::Attached3D(
                             key(1 + (index % 2) as u32).entity,
-                        )),
-                        ..Default::default()
-                    },
+                        ),
+                    ),
                 )
             })
             .collect();

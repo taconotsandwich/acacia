@@ -37,25 +37,23 @@ fn supported(session: &AVAudioSession) -> bool {
 }
 
 pub(in crate::input) fn capabilities() -> AudioInputProcessingCapabilities {
-    AudioInputProcessingCapabilities {
-        echo_cancellation: true,
-        noise_suppression: true,
-        automatic_gain_control: true,
-    }
+    AudioInputProcessingCapabilities::default()
+        .with_echo_cancellation(true)
+        .with_noise_suppression(true)
+        .with_automatic_gain_control(true)
 }
 
 fn read_status(session: &AVAudioSession) -> AudioInputProcessingStatus {
     // SAFETY: supported() finds the iOS 18.2 selector before it is sent.
     let enabled = supported(session) && unsafe { session.isEchoCancelledInputEnabled() };
-    AudioInputProcessingStatus {
-        echo_cancellation: if enabled {
+    AudioInputProcessingStatus::default()
+        .with_echo_cancellation(if enabled {
             AudioInputProcessingState::Enabled
         } else {
             AudioInputProcessingState::Disabled
-        },
-        noise_suppression: AudioInputProcessingState::Disabled,
-        automatic_gain_control: AudioInputProcessingState::Disabled,
-    }
+        })
+        .with_noise_suppression(AudioInputProcessingState::Disabled)
+        .with_automatic_gain_control(AudioInputProcessingState::Disabled)
 }
 pub(crate) fn status() -> AudioInputProcessingStatus {
     let _requests = REQUESTS.lock().unwrap();

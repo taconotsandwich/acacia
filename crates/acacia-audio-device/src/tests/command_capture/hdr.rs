@@ -6,33 +6,27 @@ use acacia_audio_mixer::schema::hdr::AudioHdrConfig;
 use acacia_audio_mixer::schema::hdr::AudioHdrReleaseMode;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
-const WINDOW: AudioHdrConfig = AudioHdrConfig {
-    threshold_db: -12.0,
-    ratio: 4.0,
-    attack_seconds: 0.002,
-    release_seconds: 0.02,
-    release_mode: AudioHdrReleaseMode::Exponential,
-};
+fn window() -> AudioHdrConfig {
+    AudioHdrConfig::default()
+        .with_threshold_db(-12.0)
+        .with_ratio(4.0)
+        .with_attack_seconds(0.002)
+        .with_release_seconds(0.02)
+        .with_release_mode(AudioHdrReleaseMode::Exponential)
+}
 const MASTER: AudioBusId = AudioBusId::MASTER;
 
 fn voice(run: &mut Run, volume: f32) -> AudioVoiceId {
     run.audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                volume,
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_volume(volume).with_looping(true),
         )
         .unwrap()
 }
 
 fn fade(seconds: f32) -> AudioFade {
-    AudioFade {
-        seconds,
-        ..AudioFade::IMMEDIATE
-    }
+    AudioFade::IMMEDIATE.with_seconds(seconds)
 }
 
 #[test]
@@ -43,16 +37,16 @@ fn hdr_commands_replay_exactly_and_render_without_allocating() {
     run.render(64);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.samples.clear();
-    run.audio.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    run.audio.set_bus_hdr(MASTER, Some(window())).unwrap();
     run.render(256);
     run.audio
         .set_bus_hdr(
             MASTER,
-            Some(AudioHdrConfig {
-                threshold_db: -24.0,
-                release_mode: AudioHdrReleaseMode::Linear,
-                ..WINDOW
-            }),
+            Some(
+                window()
+                    .with_threshold_db(-24.0)
+                    .with_release_mode(AudioHdrReleaseMode::Linear),
+            ),
         )
         .unwrap();
     run.render(256);
@@ -68,12 +62,12 @@ const COMMON_FRAMES: usize = 6_400;
 
 /// Render the same mix cut into `block` frames and check its replay.
 fn captured_at(block: usize, window: Option<AudioHdrConfig>) -> Vec<f32> {
-    let mut run = Run::configured(AudioMixerSettings {
-        buffer_size: 1_024,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    });
+    let mut run = Run::configured(
+        AudioMixerSettings::default()
+            .with_buffer_size(1_024)
+            .with_physical_voices(4)
+            .with_virtual_voices(4),
+    );
     let render = |run: &mut Run| {
         for _ in 0..COMMON_FRAMES / block {
             run.render(block);
@@ -113,12 +107,12 @@ fn largest_difference(a: &[f32], b: &[f32]) -> f32 {
 #[test]
 fn hdr_replay_at_two_block_sizes_agrees_within_tolerance() {
     let dry = captured_at(64, None);
-    let windowed = captured_at(64, Some(WINDOW));
+    let windowed = captured_at(64, Some(window()));
     assert!(windowed.iter().any(|sample| sample.abs() > 0.05));
     // The window has to be doing something for its agreement to mean anything.
     assert!(largest_difference(&dry, &windowed) > 0.05);
     for block in [100, 256] {
-        let difference = largest_difference(&windowed, &captured_at(block, Some(WINDOW)));
+        let difference = largest_difference(&windowed, &captured_at(block, Some(window())));
         let without = largest_difference(&dry, &captured_at(block, None));
         println!("64 against {block} frame blocks: {difference} with the window, {without} without");
         assert!(difference < 1e-3, "{block} frame blocks disagree by {difference}");
@@ -128,7 +122,7 @@ fn hdr_replay_at_two_block_sizes_agrees_within_tolerance() {
 #[test]
 fn hdr_checkpoint_resumes_a_window_mid_release() {
     let mut run = Run::new();
-    run.audio.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    run.audio.set_bus_hdr(MASTER, Some(window())).unwrap();
     let loud = voice(&mut run, 1.0);
     voice(&mut run, 0.1);
     run.render(1_024);
@@ -142,7 +136,7 @@ fn hdr_checkpoint_resumes_a_window_mid_release() {
     let log = finish(run, capture);
     let state = log.checkpoint.unwrap();
     let master = &state.graph.buses[0];
-    assert_eq!(master.hdr, Some(WINDOW));
+    assert_eq!(master.hdr, Some(window()));
     assert!(master.hdr_reduction_db > 0.0);
     assert!(master.hdr_reduction_db < 9.0);
 }
@@ -163,7 +157,7 @@ fn hdr_checkpoint_stays_out_of_the_log_while_no_window_is_set() {
 #[test]
 fn hdr_replay_refuses_a_tampered_window() {
     let mut run = Run::new();
-    run.audio.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
+    run.audio.set_bus_hdr(MASTER, Some(window())).unwrap();
     voice(&mut run, 1.0);
     run.render(64);
     let capture = run.audio.capture_commands(Default::default()).unwrap();

@@ -303,10 +303,9 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
             assert_eq!(start.volume, 0.25);
             assert_eq!(
                 start.listeners,
-                acacia_audio::AudioListenerSelection {
-                    mask: 128,
-                    blend: acacia_audio::AudioListenerBlend::Weighted
-                }
+                acacia_audio::AudioListenerSelection::default()
+                    .with_mask(128)
+                    .with_blend(acacia_audio::AudioListenerBlend::Weighted)
             );
             let spatial = start.spatial.unwrap();
             assert!((spatial.cone.unwrap().forward.to_glam() - glam::Vec3::X).length() < 1e-5);

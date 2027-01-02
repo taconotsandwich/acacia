@@ -167,7 +167,7 @@ public static partial class TestHelper
             return -1;
         try
         {
-            brain.ConfigureClock((BehaviorClock)clock, tickInterval);
+            brain.ConfigureClock((BehaviorClock)clock, (int)tickInterval);
             return 0;
         }
         catch

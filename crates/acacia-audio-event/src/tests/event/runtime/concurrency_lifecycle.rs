@@ -15,11 +15,9 @@ fn cooldown_history_is_bounded_and_expired_owners_free_capacity() {
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                limit_to_owner: true,
-                retrigger_seconds: 1.0,
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default()
+                .with_limit_to_owner(true)
+                .with_retrigger_seconds(1.0),
         )
         .unwrap();
     for owner in 0..4096 {
@@ -52,13 +50,7 @@ fn cooldown_history_is_bounded_and_expired_owners_free_capacity() {
 fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
     let mut h = Harness::new(8);
     h.audio
-        .configure_concurrency(
-            "shared",
-            AudioConcurrencySettings {
-                limit_to_owner: true,
-                ..Default::default()
-            },
-        )
+        .configure_concurrency("shared", AudioConcurrencySettings::default().with_limit_to_owner(true))
         .unwrap();
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);

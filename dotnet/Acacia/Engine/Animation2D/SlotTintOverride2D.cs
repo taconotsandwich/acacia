@@ -9,17 +9,17 @@ namespace Acacia.Engine.Animation2D;
 /// </summary>
 public struct SlotTintOverride2D
 {
-    /// <summary>Light tint multiplier in unit RGBA range.</summary>
-    public Color Color { get; set; }
+    private Color? _color;
+
+    /// <summary>Light tint multiplier in unit RGBA range; white in an unset override.</summary>
+    public Color Color
+    {
+        readonly get => _color ?? Color.White;
+        set => _color = Unset.Store(value, Color.White);
+    }
 
     /// <summary>Optional two-color dark tint in unit RGBA range.</summary>
     public Color? DarkColor { get; set; }
-
-    public SlotTintOverride2D()
-    {
-        Color = Color.White;
-        DarkColor = null;
-    }
 
     public SlotTintOverride2D(Color color, Color? darkColor = null)
     {

@@ -49,7 +49,7 @@ impl Permission {
         match self.poll().map_err(|error| AudioError::Device(error.to_string()))? {
             AudioInputPermission::Granted | AudioInputPermission::Pending => Ok(()),
             AudioInputPermission::Denied => Err(AudioError::InputPermission(AudioInputPermission::Denied)),
-            AudioInputPermission::Undetermined => {
+            _ => {
                 system::ask();
                 self.requested = true;
                 Ok(())

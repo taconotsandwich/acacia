@@ -245,6 +245,7 @@ impl WindowEvents {
 
 /// The look of a window's frame and system controls, asked of the platform.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum WindowTheme {
     /// The look the operating system gives its own windows, followed as it
     /// changes.
@@ -279,6 +280,7 @@ impl fmt::Display for WindowSize {
 
 /// Descriptor for creating a window. Built from PlayerSettings at startup.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct WindowDescriptor {
     pub title: String,
     /// How large the client area is asked to be.
@@ -298,6 +300,86 @@ pub struct WindowDescriptor {
     /// How the cursor starts constrained relative to the window.
     pub cursor_lock_mode: CursorLockMode,
     pub theme: WindowTheme,
+}
+
+impl WindowDescriptor {
+    /// Replaces [`Self::title`].
+    pub fn with_title(mut self, title: impl Into<String>) -> Self {
+        self.title = title.into();
+        self
+    }
+
+    /// Replaces [`Self::size`].
+    pub fn with_size(mut self, size: WindowSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Replaces [`Self::resizable`].
+    pub fn with_resizable(mut self, resizable: bool) -> Self {
+        self.resizable = resizable;
+        self
+    }
+
+    /// Replaces [`Self::transparent`].
+    pub fn with_transparent(mut self, transparent: bool) -> Self {
+        self.transparent = transparent;
+        self
+    }
+
+    /// Replaces [`Self::decorations`].
+    pub fn with_decorations(mut self, decorations: bool) -> Self {
+        self.decorations = decorations;
+        self
+    }
+
+    /// Replaces [`Self::click_through`].
+    pub fn with_click_through(mut self, click_through: bool) -> Self {
+        self.click_through = click_through;
+        self
+    }
+
+    /// Replaces [`Self::fit_primary_monitor`].
+    pub fn with_fit_primary_monitor(mut self, fit_primary_monitor: bool) -> Self {
+        self.fit_primary_monitor = fit_primary_monitor;
+        self
+    }
+
+    /// Replaces [`Self::always_on_top`].
+    pub fn with_always_on_top(mut self, always_on_top: bool) -> Self {
+        self.always_on_top = always_on_top;
+        self
+    }
+
+    /// Replaces [`Self::mode`].
+    pub fn with_mode(mut self, mode: WindowMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// Replaces [`Self::present_mode`].
+    pub fn with_present_mode(mut self, present_mode: PresentMode) -> Self {
+        self.present_mode = present_mode;
+        self
+    }
+
+    /// Replaces [`Self::cursor_visible`].
+    pub fn with_cursor_visible(mut self, cursor_visible: bool) -> Self {
+        self.cursor_visible = cursor_visible;
+        self
+    }
+
+    /// Replaces [`Self::cursor_lock_mode`].
+    pub fn with_cursor_lock_mode(mut self, cursor_lock_mode: CursorLockMode) -> Self {
+        self.cursor_lock_mode = cursor_lock_mode;
+        self
+    }
+
+    /// Replaces [`Self::theme`].
+    pub fn with_theme(mut self, theme: WindowTheme) -> Self {
+        self.theme = theme;
+        self
+    }
 }
 
 impl Default for WindowDescriptor {
@@ -332,11 +414,47 @@ impl Default for WindowDescriptor {
 /// [`WindowState`] is stated in; a reader that works in layout pixels divides
 /// them by the window's scale factor, exactly as it does its size.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[non_exhaustive]
 pub struct WindowSafeArea {
     pub top: f32,
     pub right: f32,
     pub bottom: f32,
     pub left: f32,
+}
+
+impl WindowSafeArea {
+    pub const fn new(top: f32, right: f32, bottom: f32, left: f32) -> Self {
+        Self {
+            top,
+            right,
+            bottom,
+            left,
+        }
+    }
+
+    /// Replaces [`Self::top`].
+    pub fn with_top(mut self, top: f32) -> Self {
+        self.top = top;
+        self
+    }
+
+    /// Replaces [`Self::right`].
+    pub fn with_right(mut self, right: f32) -> Self {
+        self.right = right;
+        self
+    }
+
+    /// Replaces [`Self::bottom`].
+    pub fn with_bottom(mut self, bottom: f32) -> Self {
+        self.bottom = bottom;
+        self
+    }
+
+    /// Replaces [`Self::left`].
+    pub fn with_left(mut self, left: f32) -> Self {
+        self.left = left;
+        self
+    }
 }
 
 impl WindowSafeArea {

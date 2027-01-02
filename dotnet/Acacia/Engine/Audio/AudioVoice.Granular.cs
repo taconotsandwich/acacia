@@ -37,7 +37,7 @@ public readonly partial struct AudioVoice
                 NativeMethods.acacia_audio_voice_get_granular_status(Id.NativeValue, (IntPtr)(&value)),
                 "Granular status failed"
             );
-            return new(value.PlayheadSeconds, value.ActiveGrains, value.DroppedGrains);
+            return new(value.PlayheadSeconds, (int)value.ActiveGrains, (long)value.DroppedGrains);
         }
     }
 

@@ -36,11 +36,7 @@ struct Harness {
 }
 
 fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
-    AudioAutomationPoint {
-        dsp_sample,
-        value,
-        shape: CurveShape::Linear,
-    }
+    AudioAutomationPoint::new(dsp_sample, value, CurveShape::Linear)
 }
 
 fn db(value: f32) -> f32 {
@@ -49,11 +45,7 @@ fn db(value: f32) -> f32 {
 
 impl Harness {
     fn new(bus: bool, effect: AudioEffectConfig, samples: &[f32], looping: bool) -> Self {
-        let config = AudioMixerSettings {
-            sample_rate: 1000,
-            buffer_size: 4,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_sample_rate(1000).with_buffer_size(4);
         let (tx, rx) = crossbeam_channel::bounded(32);
         let mut audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);
@@ -73,13 +65,7 @@ impl Harness {
             samples.len() as f64 / 1000.0,
         );
         let voice = audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    looping,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &AudioPlayOptions::default().with_looping(looping))
             .unwrap();
         let kind = effect.kind();
         let effect = if bus {

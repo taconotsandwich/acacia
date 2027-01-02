@@ -73,10 +73,7 @@ fn a_command_keeps_what_its_kinds_share_and_each_validates() {
     apply_text(&mut event, COMMAND_FADE, "0.5 ease_out").unwrap();
     let stop = EventCommand::StopEvent {
         event: "target".to_owned(),
-        fade: AudioFade {
-            seconds: 0.5,
-            shape: CurveShape::EaseOut,
-        },
+        fade: AudioFade::new(0.5, CurveShape::EaseOut),
     };
     assert_eq!(event.instrument, Instrument::Command { command: stop });
     event.validate().unwrap();

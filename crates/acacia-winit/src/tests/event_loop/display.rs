@@ -7,11 +7,7 @@ use crate::event_loop::display::{
 };
 
 fn mode(width: u32, height: u32, refresh_rate_millihertz: u32) -> VideoMode {
-    VideoMode {
-        width,
-        height,
-        refresh_rate_millihertz,
-    }
+    VideoMode::new(width, height, refresh_rate_millihertz)
 }
 
 fn monitor(refresh_rate_millihertz: Option<u32>, video_modes: Vec<VideoMode>) -> MonitorInfo {

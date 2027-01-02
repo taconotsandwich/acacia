@@ -17,12 +17,12 @@ fn snapshots_follow_pending_delay_pause_and_reverse_legs() {
         let handle = acacia_tween::engine::clip_play(
             &TweenClip::delay(1.)
                 .unwrap()
-                .with(TweenSettings {
-                    delay: 0.5,
-                    repeat,
-                    clock: TweenClock::Manual,
-                    ..Default::default()
-                })
+                .with(
+                    TweenSettings::default()
+                        .with_delay(0.5)
+                        .with_repeat(repeat)
+                        .with_clock(TweenClock::Manual),
+                )
                 .unwrap(),
             &mut world,
         )
@@ -84,11 +84,11 @@ fn infinite_and_unstarted_zero_duration_have_unambiguous_progress() {
     let infinite = acacia_tween::engine::clip_play(
         &TweenClip::delay(1.)
             .unwrap()
-            .with(TweenSettings {
-                repeat: TweenRepeat::forever(TweenCycleMode::Yoyo),
-                clock: TweenClock::Manual,
-                ..Default::default()
-            })
+            .with(
+                TweenSettings::default()
+                    .with_repeat(TweenRepeat::forever(TweenCycleMode::Yoyo))
+                    .with_clock(TweenClock::Manual),
+            )
             .unwrap(),
         &mut world,
     )
@@ -161,11 +161,11 @@ fn manual_advance_updates_every_manual_phase_and_defers_user_code() {
                         calls.fetch_add(1, Ordering::Relaxed);
                     }))
                     .unwrap()
-                    .with(TweenSettings {
-                        clock: TweenClock::Manual,
-                        update_phase,
-                        ..Default::default()
-                    })
+                    .with(
+                        TweenSettings::default()
+                            .with_clock(TweenClock::Manual)
+                            .with_update_phase(update_phase),
+                    )
                     .unwrap(),
                 &mut world,
             )

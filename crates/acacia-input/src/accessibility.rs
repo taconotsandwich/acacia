@@ -149,7 +149,7 @@ impl AccessibilityState {
                     out
                 }
 
-                ActionPhase::Waiting => SmallVec::new(),
+                _ => SmallVec::new(),
             },
         }
     }

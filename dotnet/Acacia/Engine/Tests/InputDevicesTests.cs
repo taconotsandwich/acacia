@@ -42,7 +42,7 @@ public sealed class InputDevicesTests
             Assert.True(path == parsed);
             Assert.Equal(path.GetHashCode(), parsed.GetHashCode());
         }
-        Assert.Throws<ArgumentOutOfRangeException>(() => InputControlPath.Of((Key)(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputControlPath.Of((Key)byte.MaxValue));
     }
 
     [Fact]

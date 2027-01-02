@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// How root motion is applied to the entity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum RootMotionMode {
     /// Root motion is discarded.
     #[default]

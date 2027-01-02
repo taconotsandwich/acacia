@@ -12,6 +12,7 @@ pub struct RebindRequest {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum InputRebindStatus {
     Listening,
     Completed { path: String },
@@ -170,6 +171,7 @@ pub use slots::{BindingError, InputBindingSlot};
 mod tests;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum InputConflictPolicy {
     #[default]
     Reject,

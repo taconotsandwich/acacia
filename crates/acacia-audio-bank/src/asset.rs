@@ -15,6 +15,7 @@ use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioBankAssetKind {
     Clip,
     Event,

@@ -14,17 +14,17 @@ public class AudioSourceGraphPlaybackTests
             .Output("audio", new(1, "audio"));
         memory.SetLimit(0, AudioMemoryCategory.Dsp);
         AudioExceptionTests.Refused<AudioError.MemoryBudget>(() => definition.Prepare(memory, 48000));
-        Assert.Equal(0ul, memory.Usage().ReservedBytes);
-        memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Dsp);
+        Assert.Equal(0, memory.Usage().ReservedBytes);
+        memory.SetLimit(long.MaxValue, AudioMemoryCategory.Dsp);
         using var graph = await Task.Run(() => definition.Prepare(memory, 48000));
         var usage = memory.Usage(AudioMemoryCategory.Dsp);
         Assert.True(usage.ReservedBytes > 0);
         Assert.True(usage.PeakBytes > usage.ReservedBytes);
         graph.Dispose();
-        Assert.Equal(0ul, memory.Usage().ReservedBytes);
+        Assert.Equal(0, memory.Usage().ReservedBytes);
         using var retained = definition.Prepare(memory, 48000);
         memory.Dispose();
-        Assert.Equal(48000u, retained.SampleRate);
+        Assert.Equal(48000, retained.SampleRate);
         Assert.Throws<ObjectDisposedException>(() => definition.Prepare(memory, 48000));
         retained.Dispose();
     }
@@ -48,7 +48,7 @@ public class AudioSourceGraphPlaybackTests
         var limits = new AudioSourceGraphOptions { TailSeconds = 0.25f, ControlCapacity = 16 };
         using var graph = Definition().Prepare(memory, 48000, limits, clips);
         clip.Dispose();
-        Assert.Equal(48000u, graph.SampleRate);
+        Assert.Equal(48000, graph.SampleRate);
         Assert.Equal(limits, graph.Options);
         Assert.Equal("gain", Assert.Single(graph.Layout.Inputs).Name);
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>

@@ -20,11 +20,11 @@ mod streams;
 fn offline_app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        sample_rate: 48_000,
-        buffer_size: 256,
-        ..AudioMixerSettings::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_sample_rate(48_000)
+            .with_buffer_size(256),
+    );
     app.add_plugin(AudioPlugin::without_output());
     app
 }
@@ -123,10 +123,7 @@ fn an_offline_render_is_captured_to_a_file() {
     let mut app = offline_app();
     play_ramp(&app);
     let path = std::env::temp_dir().join(format!("acacia-offline-{}.wav", std::process::id()));
-    let options = AudioCaptureOptions {
-        format: AudioCaptureFormat::Float32,
-        ..Default::default()
-    };
+    let options = AudioCaptureOptions::default().with_format(AudioCaptureFormat::Float32);
     app.world
         .resource_mut::<AudioMixer>()
         .start_capture(AudioBusId::MASTER, &path, &options)

@@ -8,6 +8,7 @@ use crate::control_path::ActionId;
 use crate::types::{ActionPhase, InputValue};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct InputIntent {
     pub action_id: ActionId,
     pub phase: ActionPhase,

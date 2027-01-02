@@ -46,7 +46,7 @@ pub fn window_of(config: &AudioMixerSettings, bus: &str) -> Result<Option<AudioH
 fn mode_text(mode: AudioHdrReleaseMode) -> &'static str {
     match mode {
         AudioHdrReleaseMode::Exponential => "exponential",
-        AudioHdrReleaseMode::Linear => "linear",
+        _ => "linear",
     }
 }
 
@@ -153,16 +153,13 @@ impl ViewMix {
     fn new() -> Result<Self, MixerPlanError> {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(AudioMixerSettings {
-            mix_layout: Some(AudioSpeakerLayout::mono()),
-            sample_rate: RATE,
-            buffer_size: BLOCK as u32,
-            buses: vec![AudioBusConfig {
-                name: VIEW_BUS.to_string(),
-                ..Default::default()
-            }],
-            ..Default::default()
-        });
+        app.add_resource(
+            AudioMixerSettings::default()
+                .with_mix_layout(AudioSpeakerLayout::mono())
+                .with_sample_rate(RATE)
+                .with_buffer_size(BLOCK as u32)
+                .with_buses(vec![AudioBusConfig::default().with_name(VIEW_BUS.to_string())]),
+        );
         app.add_plugin(AudioPlugin::without_output());
         let bus = app
             .world
@@ -177,11 +174,7 @@ impl ViewMix {
             frames as u64,
             frames as f64 / f64::from(RATE),
         );
-        let options = AudioPlayOptions {
-            bus,
-            looping: true,
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default().with_bus(bus).with_looping(true);
         let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>()).play(&clip, &options)?;
         Ok(Self { app, bus, voice })
     }
@@ -224,11 +217,7 @@ impl ViewMix {
 /// settled. Attack and release shape only how it gets there.
 pub fn window_view(window: &AudioHdrConfig) -> Result<Vec<WindowPoint>, MixerPlanError> {
     window.validate()?;
-    let settled = AudioHdrConfig {
-        attack_seconds: 0.0,
-        release_seconds: 0.0,
-        ..*window
-    };
+    let settled = (*window).with_attack_seconds(0.0).with_release_seconds(0.0);
     let mut mix = ViewMix::new()?;
     let points = OFFSETS_DB
         .iter()

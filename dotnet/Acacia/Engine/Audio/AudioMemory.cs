@@ -57,13 +57,16 @@ public sealed class AudioMemory : IDisposable
         return AudioMemoryUsage.FromNative(value);
     }
 
-    /// <summary>Defaults to ulong.MaxValue. Lowering below retained storage
+    /// <summary>Unlimited until set. Lowering below retained storage
     /// fails without changing the limit or evicting banks.</summary>
-    public void SetLimit(ulong bytes, AudioMemoryCategory? category = null) =>
+    public void SetLimit(long bytes, AudioMemoryCategory? category = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
         AudioInterop.Check(
-            NativeMethods.acacia_audio_set_memory_limit(RequireHandle(), Category(category), bytes),
+            NativeMethods.acacia_audio_set_memory_limit(RequireHandle(), Category(category), (ulong)bytes),
             "Audio memory limit change failed"
         );
+    }
 
     public void Dispose()
     {

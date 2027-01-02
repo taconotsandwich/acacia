@@ -6,7 +6,8 @@ mod reverb;
 
 fn kinds() -> impl Iterator<Item = AudioEffectKind> {
     AudioEffectKind::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .take(14)
         .chain([
             AudioEffectKind::Eq,

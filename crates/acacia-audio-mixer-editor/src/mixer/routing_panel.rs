@@ -155,13 +155,12 @@ impl RoutingPanel {
 
     fn sidechain(&self) -> Result<AudioSidechainConfig, String> {
         let defaults = AudioSidechainConfig::default();
-        Ok(AudioSidechainConfig {
-            key_bus: self.typed(KEY_BUS).to_string(),
-            threshold_db: self.number(THRESHOLD, "threshold in dB", defaults.threshold_db)?,
-            ratio: self.number(RATIO, "ratio", defaults.ratio)?,
-            attack_seconds: self.number(ATTACK, "time in seconds", defaults.attack_seconds)?,
-            release_seconds: self.number(RELEASE, "time in seconds", defaults.release_seconds)?,
-        })
+        Ok(AudioSidechainConfig::default()
+            .with_key_bus(self.typed(KEY_BUS).to_string())
+            .with_threshold_db(self.number(THRESHOLD, "threshold in dB", defaults.threshold_db)?)
+            .with_ratio(self.number(RATIO, "ratio", defaults.ratio)?)
+            .with_attack_seconds(self.number(ATTACK, "time in seconds", defaults.attack_seconds)?)
+            .with_release_seconds(self.number(RELEASE, "time in seconds", defaults.release_seconds)?))
     }
 
     /// What the button `id` would write to the settings text.

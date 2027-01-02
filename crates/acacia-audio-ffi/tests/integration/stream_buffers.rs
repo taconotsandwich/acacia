@@ -146,11 +146,11 @@ fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
     let mut audio = world.resource_mut::<Audio>();
     let audio = AudioState::of_mut(&mut audio);
     audio
-        .set_stream_buffers(AudioStreamBufferOptions {
-            ring_ms: 10,
-            decode_frames: 128,
-            ..Default::default()
-        })
+        .set_stream_buffers(
+            AudioStreamBufferOptions::default()
+                .with_ring_ms(10)
+                .with_decode_frames(128),
+        )
         .unwrap();
     let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let AudioCommand::PlayStream { stream: original, .. } = rx.recv().unwrap() else {
@@ -158,11 +158,11 @@ fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
     };
     assert_eq!(original.monitor().capacity_frames(), 480);
     audio
-        .set_stream_buffers(AudioStreamBufferOptions {
-            ring_ms: 20,
-            decode_frames: 4096,
-            ..Default::default()
-        })
+        .set_stream_buffers(
+            AudioStreamBufferOptions::default()
+                .with_ring_ms(20)
+                .with_decode_frames(4096),
+        )
         .unwrap();
     audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let AudioCommand::PlayStream { stream: next, .. } = rx.recv().unwrap() else {

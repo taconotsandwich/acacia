@@ -37,13 +37,11 @@ const RATE: u32 = 1000;
 const BLOCK: usize = 128;
 
 fn buffers() -> AudioStreamBufferOptions {
-    AudioStreamBufferOptions {
-        ring_ms: 256,
-        decode_frames: 128,
-        refill_percent: 100,
-        prebuffer_percent: 50,
-        ..Default::default()
-    }
+    AudioStreamBufferOptions::default()
+        .with_ring_ms(256)
+        .with_decode_frames(128)
+        .with_refill_percent(100)
+        .with_prebuffer_percent(50)
 }
 
 /// Never zero, so silence where a frame belongs shows.
@@ -286,13 +284,11 @@ struct Render {
 
 impl Render {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            sample_rate: 48_000,
-            buffer_size: 256,
-            stream_ring_ms: 100,
-            stream_decode_frames: 128,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_sample_rate(48_000)
+            .with_buffer_size(256)
+            .with_stream_ring_ms(100)
+            .with_stream_decode_frames(128);
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let audio = AudioState::new(sender, &config);
         let mut engine = MixerEngine::new_from_config(&config);

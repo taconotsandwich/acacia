@@ -30,7 +30,7 @@ impl Permission {
         match self.state {
             AudioInputPermission::Granted | AudioInputPermission::Pending => Ok(()),
             AudioInputPermission::Denied => Err(AudioError::InputPermission(AudioInputPermission::Denied)),
-            AudioInputPermission::Undetermined => {
+            _ => {
                 self.state = AudioInputPermission::Pending;
                 self.requests += 1;
                 Ok(())

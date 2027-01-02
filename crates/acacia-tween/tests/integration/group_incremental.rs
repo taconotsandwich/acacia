@@ -20,10 +20,7 @@ fn move_to(entity: Entity, to: f32) -> TweenClip {
     .unwrap()
 }
 fn repeat(count: u32) -> TweenSettings {
-    TweenSettings {
-        repeat: TweenRepeat::incremental(count).unwrap(),
-        ..Default::default()
-    }
+    TweenSettings::default().with_repeat(TweenRepeat::incremental(count).unwrap())
 }
 fn tick(world: &mut World, dt: f64) {
     runtime::advance(world, dt, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
@@ -116,10 +113,7 @@ fn incremental_group_uses_actual_final_pose_for_yoyo_and_quaternions() {
     )
     .unwrap();
     let return_trip = move_to(entity, 10.)
-        .with(TweenSettings {
-            repeat: TweenRepeat::yoyo(1).unwrap(),
-            ..Default::default()
-        })
+        .with(TweenSettings::default().with_repeat(TweenRepeat::yoyo(1).unwrap()))
         .unwrap();
     let clip = rotation.join(return_trip).unwrap().with(repeat(3)).unwrap();
     let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();

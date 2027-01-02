@@ -254,18 +254,15 @@ pub(super) fn context_menu(
             )
         })
         .unwrap_or_default();
-    let facts = UIPointerFacts {
-        pointer: UIPointerId::NONE,
-        pointer_type: UIPointerType::Mouse,
-        button: UIPointerButton::None,
-        buttons: UIPointerButtons::NONE,
-        window_x,
-        window_y,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: 0.0,
-        click_count: 1,
-    };
+    let facts = UIPointerFacts::new(UIPointerId::NONE, UIPointerType::Mouse)
+        .with_button(UIPointerButton::None)
+        .with_buttons(UIPointerButtons::NONE)
+        .with_window_x(window_x)
+        .with_window_y(window_y)
+        .with_delta_x(0.0)
+        .with_delta_y(0.0)
+        .with_pressure(0.0)
+        .with_click_count(1);
     acacia_ui_mount::systems::push_node_event(
         world,
         stream.as_deref_mut(),

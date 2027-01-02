@@ -31,11 +31,9 @@ fn loaded<T: Asset>(value: T) -> Handle<T> {
 
 #[test]
 fn banks_unload_preserves_queued_and_playing_samples_and_render_is_allocation_free() {
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 2,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(2);
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
@@ -79,11 +77,9 @@ fn banks_unload_preserves_queued_and_playing_samples_and_render_is_allocation_fr
 
 #[test]
 fn banks_sample_budget_covers_granular_and_graph_playback_before_voice_admission() {
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 1,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(1);
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let source = Arc::new(clip(128));
@@ -154,14 +150,14 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
         )
         .output("audio", AudioGraphPin::new(1, "audio"));
     let graph = loaded(definition);
-    let snapshot = loaded(AudioSnapshot {
-        name: "snapshot".into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), -6.0)],
-        effect_params: vec![],
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    });
+    let snapshot = loaded(
+        AudioSnapshot::new("snapshot")
+            .with_priority(1)
+            .with_bus_volumes(vec![("Master".into(), -6.0)])
+            .with_effect_params(vec![])
+            .with_fade_in_seconds(0.0)
+            .with_fade_out_seconds(0.0),
+    );
     banks
         .insert(bank, "tone", AudioBankAsset::try_from(&source).unwrap())
         .unwrap();

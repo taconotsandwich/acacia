@@ -28,7 +28,7 @@ public sealed unsafe class AudioPcmSubscription : IDisposable
                 NativeMethods.acacia_audio_pcm_get_format(RequireHandle(), (IntPtr)(&value)),
                 "PCM format read failed"
             );
-            return new(value.SampleRate, value.Channels);
+            return new((int)value.SampleRate, value.Channels);
         }
     }
 

@@ -67,24 +67,23 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
     let mut session = AudioInputSession::with_capture(
         reader,
-        AudioInputFormat {
-            buffering: Default::default(),
-            device_id: "original".into(),
-            device_name: "Original input".into(),
-            device_sample_rate: 48_000,
-            device_channels: 1,
-            capture_sample_rate: 48_000,
-            capture_channels: 1,
-            sample_rate: 48_000,
-            channels: 1,
-        },
+        AudioInputFormat::default()
+            .with_buffering(Default::default())
+            .with_device_id("original")
+            .with_device_name("Original input")
+            .with_device_sample_rate(48_000)
+            .with_device_channels(1)
+            .with_capture_sample_rate(48_000)
+            .with_capture_channels(1)
+            .with_sample_rate(48_000)
+            .with_channels(1),
     )
     .unwrap();
     let mut subscriber = session
-        .subscribe_pcm(acacia_audio_pcm::AudioPcmOptions { capacity_frames: 4096 })
+        .subscribe_pcm(acacia_audio_pcm::AudioPcmOptions::default().with_capacity_frames(4096))
         .unwrap();
     let recording = session
-        .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 4096 })
+        .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions::default().with_max_frames(4096))
         .unwrap();
     let (producer, monitor) = acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 100).unwrap();
     port.shared.install_monitor(producer);
@@ -239,7 +238,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
             acacia_audio_pcm::subscribe(
                 format,
                 clock,
-                acacia_audio_pcm::AudioPcmOptions { capacity_frames: 16 },
+                acacia_audio_pcm::AudioPcmOptions::default().with_capacity_frames(16),
                 None,
             )
         })
@@ -249,7 +248,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
         .attach_pcm(|format, _| {
             acacia_audio_pcm::recording::start(
                 format,
-                acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 8 },
+                acacia_audio_pcm::recording::AudioRecordingOptions::default().with_max_frames(8),
                 None,
                 None,
             )

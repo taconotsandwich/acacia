@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 /// Lifecycle state reported by an audio voice monitor or PCM stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioRenderState {
     Pending = 0,
     Scheduled = 1,

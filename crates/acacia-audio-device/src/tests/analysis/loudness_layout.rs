@@ -95,10 +95,7 @@ fn offline_clips_and_live_bus_taps_use_their_declared_layout() {
         let channels = layout.channels();
         let samples = tone(HZ, -23.0, 0.5, channels, &[channels - 1], RATE);
         let reference = measure(&layout, &samples);
-        let config = AudioMixerSettings {
-            mix_layout: Some(layout.clone()),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_mix_layout(layout.clone());
         let (sender, receiver) = crossbeam_channel::bounded(4);
         let audio = AudioState::new(sender, &config);
         let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

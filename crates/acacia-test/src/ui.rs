@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 /// The window a UI step acts on.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum TestWindow {
     /// The window with the id.
     #[serde(with = "window_id")]

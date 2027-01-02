@@ -4,7 +4,7 @@ namespace Acacia.Engine.Input;
 /// A physical key, named by its W3C <c>KeyboardEvent.code</c>: <see cref="Key.KeyW"/> is the
 /// key a US layout prints W on, wherever the active layout puts W.
 /// </summary>
-public enum Key
+public enum Key : byte
 {
     /// <summary>No key: what an unset binding holds. It is never down.</summary>
     None = 0,

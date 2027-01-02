@@ -134,11 +134,7 @@ fn bus(stage: &Stage, name: &str) -> acacia_audio::AudioBusId {
 /// Play the stage's sound `name` on `bus`, looping, as a game plays a clip.
 fn play_on(stage: &mut Stage, name: &str, on: &str) {
     let (sound, bus) = (clip(stage, name), bus(stage, on));
-    let options = AudioPlayOptions {
-        bus,
-        looping: true,
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default().with_bus(bus).with_looping(true);
     let mut audio = stage.app.world.resource_mut::<Audio>();
     let state = AudioState::of_mut(&mut audio);
     state.play(&sound, &options).unwrap();

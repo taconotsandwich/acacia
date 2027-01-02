@@ -61,22 +61,13 @@ fn command_capture_replay_keeps_event_layers_in_one_group() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let first = clip();
     let second = RuntimeAudioClip::generated(AudioWaveform::Triangle, 257.0, 0.1, 48000).unwrap();
-    let options = AudioPlayOptions {
-        looping: true,
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default().with_looping(true);
     let (voices, _) = run
         .audio
         .play_event_group(
             &[
-                (
-                    &first,
-                    AudioPlayOptions {
-                        pan: -0.7,
-                        ..options.clone()
-                    },
-                ),
-                (&second, AudioPlayOptions { pan: 0.6, ..options }),
+                (&first, options.clone().with_pan(-0.7)),
+                (&second, options.with_pan(0.6)),
             ],
             false,
             acacia_audio_mixer::command::DuckingRamp::default(),
@@ -131,12 +122,12 @@ fn command_capture_replay_uses_render_progress_when_group_clock_does_not_advance
 
 #[test]
 fn command_capture_replay_does_not_free_cancelled_group_capacity_before_its_original_render_frame() {
-    let mut run = Run::configured(AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 1,
-        virtual_voices: 2,
-        ..Default::default()
-    });
+    let mut run = Run::configured(
+        AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_physical_voices(1)
+            .with_virtual_voices(2),
+    );
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let (gate, _) = group(&run);
     run.render(64);

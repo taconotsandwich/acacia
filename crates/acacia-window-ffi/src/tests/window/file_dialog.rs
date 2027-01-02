@@ -74,22 +74,17 @@ fn dialog_world(native: bool) -> World {
 fn open_and_save_file_dialog_exports_encode_length_prefixed_utf8_and_busy() {
     let mut world = dialog_world(true);
     enter_world(&mut world, |scope| {
-        let options = encode_options(&FileDialogOptions {
-            title: Some("Choose Assets".to_owned()),
-            directory: Some("/projects".to_owned()),
-            default_name: Some("sprite.png".to_owned()),
-            filters: vec![
-                FileDialogFilter {
-                    name: "Images".to_owned(),
-                    extensions: vec!["png".to_owned(), "jpg".to_owned()],
-                },
-                FileDialogFilter {
-                    name: "All".to_owned(),
-                    extensions: vec!["*".to_owned()],
-                },
-            ],
-            allow_multiple: true,
-        });
+        let options = encode_options(
+            &FileDialogOptions::default()
+                .with_title("Choose Assets")
+                .with_directory("/projects")
+                .with_default_name("sprite.png")
+                .with_filters(vec![
+                    FileDialogFilter::new("Images".to_owned(), vec!["png".to_owned(), "jpg".to_owned()]),
+                    FileDialogFilter::new("All".to_owned(), vec!["*".to_owned()]),
+                ])
+                .with_allow_multiple(true),
+        );
 
         let mut handle = 0u64;
         // SAFETY: `options` holds readable bytes for its length.
@@ -234,13 +229,10 @@ fn file_dialog_dispose_works_off_thread_without_bound_world() {
 
 #[test]
 fn file_dialog_refuses_dot_extension_unavailable_host_and_non_utf8_paths() {
-    let bad = encode_options(&FileDialogOptions {
-        filters: vec![FileDialogFilter {
-            name: "Bad".to_owned(),
-            extensions: vec![".png".to_owned()],
-        }],
-        ..FileDialogOptions::default()
-    });
+    let bad = encode_options(
+        &FileDialogOptions::default()
+            .with_filters(vec![FileDialogFilter::new("Bad".to_owned(), vec![".png".to_owned()])]),
+    );
     let mut handle = 0u64;
     // Refused even with no world bound.
     assert_eq!(

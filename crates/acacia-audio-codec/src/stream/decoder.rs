@@ -13,7 +13,7 @@ pub fn codec_enabled(codec: AudioCodec) -> bool {
         AudioCodec::Flac => cfg!(feature = "flac"),
         AudioCodec::Mp3 => cfg!(feature = "mp3"),
         AudioCodec::Opus => cfg!(feature = "opus"),
-        AudioCodec::Qoa => cfg!(feature = "qoa"),
+        _ => cfg!(feature = "qoa"),
     }
 }
 

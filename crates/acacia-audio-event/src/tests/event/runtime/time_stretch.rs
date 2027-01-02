@@ -18,11 +18,10 @@ fn authored_processing_round_trips_and_drives_source_time_and_markers() {
     let mut h = Harness::new(16);
     h.clip("tone", 48_000);
     let mut data = single();
-    data.time_stretch = AudioTimeStretchOptions {
-        tempo: 0.5,
-        transpose_semitones: 7.0,
-        quality: AudioTimeStretchQuality::LowLatency,
-    };
+    data.time_stretch = AudioTimeStretchOptions::default()
+        .with_tempo(0.5)
+        .with_transpose_semitones(7.0)
+        .with_quality(AudioTimeStretchQuality::LowLatency);
     data.timeline.markers.push(Marker {
         name: "cue".into(),
         position_seconds: 0.02,
@@ -98,11 +97,10 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
     let mut h = Harness::new(16);
     h.clip("tone", 48_000);
     let mut leaf = single();
-    leaf.time_stretch = AudioTimeStretchOptions {
-        tempo: 0.5,
-        transpose_semitones: 5.0,
-        quality: AudioTimeStretchQuality::LowLatency,
-    };
+    leaf.time_stretch = AudioTimeStretchOptions::default()
+        .with_tempo(0.5)
+        .with_transpose_semitones(5.0)
+        .with_quality(AudioTimeStretchQuality::LowLatency);
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(leaf));
@@ -122,11 +120,10 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
     let voice = h.events.instance(child).unwrap().voices[0].id;
     assert_eq!(
         h.audio.time_stretch(voice).unwrap(),
-        AudioTimeStretchOptions {
-            tempo: 0.75,
-            transpose_semitones: 3.0,
-            quality: AudioTimeStretchQuality::LowLatency,
-        }
+        AudioTimeStretchOptions::default()
+            .with_tempo(0.75)
+            .with_transpose_semitones(3.0)
+            .with_quality(AudioTimeStretchQuality::LowLatency)
     );
     h.render(64);
     h.events.set_tempo(root, 0.25).unwrap();
@@ -134,11 +131,10 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
     h.tick();
     assert_eq!(
         h.audio.time_stretch(voice).unwrap(),
-        AudioTimeStretchOptions {
-            tempo: 0.25,
-            transpose_semitones: 24.0,
-            quality: AudioTimeStretchQuality::LowLatency,
-        }
+        AudioTimeStretchOptions::default()
+            .with_tempo(0.25)
+            .with_transpose_semitones(24.0)
+            .with_quality(AudioTimeStretchQuality::LowLatency)
     );
     assert_eq!(h.events.instance(child).unwrap().time_stretch().tempo, 0.5);
 }
@@ -186,10 +182,7 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
     h.events
         .set_time_stretch(
             id,
-            AudioTimeStretchOptions {
-                quality: AudioTimeStretchQuality::LowLatency,
-                ..Default::default()
-            },
+            AudioTimeStretchOptions::default().with_quality(AudioTimeStretchQuality::LowLatency),
         )
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();

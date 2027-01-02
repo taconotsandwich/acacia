@@ -15,13 +15,13 @@ use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 
 pub(crate) fn resolve(point: FfiAudioAutomationPoint) -> Result<AudioAutomationPoint, StatusCode> {
-    Ok(AudioAutomationPoint {
-        dsp_sample: point.dsp_sample,
-        value: point.value,
-        shape: crate::conversions::fade::resolve_fade(0.0, point.shape)
+    Ok(AudioAutomationPoint::new(
+        point.dsp_sample,
+        point.value,
+        crate::conversions::fade::resolve_fade(0.0, point.shape)
             .map_err(status_from_audio_error)?
             .shape,
-    })
+    ))
 }
 
 fn resolve_points(points: &[FfiAudioAutomationPoint]) -> Result<Vec<AudioAutomationPoint>, StatusCode> {

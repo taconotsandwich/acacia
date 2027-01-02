@@ -22,6 +22,7 @@ use crate::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TweenPlaybackState {
     Playing,
     Paused,
@@ -31,6 +32,7 @@ pub enum TweenPlaybackState {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct TweenResult {
     pub id: TweenId,
     pub outcome: TweenOutcome,

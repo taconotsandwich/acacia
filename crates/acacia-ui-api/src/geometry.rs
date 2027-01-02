@@ -27,6 +27,7 @@ impl UIExtent {
 
 /// A DOM element's bounding rectangle in logical window coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct DomRect {
     /// Left edge.
     pub x: f32,
@@ -36,6 +37,12 @@ pub struct DomRect {
     pub width: f32,
     /// Height; never negative.
     pub height: f32,
+}
+
+impl DomRect {
+    pub const fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
+        Self { x, y, width, height }
+    }
 }
 
 impl DomRect {

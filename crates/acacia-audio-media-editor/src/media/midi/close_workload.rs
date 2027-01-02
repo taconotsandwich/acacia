@@ -50,10 +50,7 @@ fn prepared(destination: &Path, long_release: bool) -> MidiLoad {
     assert_eq!(fs::read(&sample).expect("prepared MIDI close sample"), wav(0.5));
     let mut instrument = held(0, 0);
     if long_release {
-        instrument.articulation.amplitude = MidiEnvelope {
-            release_seconds: 600.0,
-            ..MidiEnvelope::default()
-        };
+        instrument.articulation.amplitude = MidiEnvelope::default().with_release_seconds(600.0);
     }
     load(vec![sample], vec![instrument])
 }

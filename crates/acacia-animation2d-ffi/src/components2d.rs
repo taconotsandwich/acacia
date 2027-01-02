@@ -1,7 +1,6 @@
 //! C ABI exports for `SkeletonShadowCaster`, `SocketAttachment2D`,
 //! `TransformAnimationTarget2D`, `SkeletonCollider`, and `RagdollMapping2D`.
 
-use acacia_animation_core::RagdollPhase;
 use acacia_animation2d::{
     RagdollBoneEntry2D, RagdollMapping2D, RagdollMode2D, SkeletonCollider, SkeletonShadowCaster, SocketAttachment2D,
     TransformAnimationTarget2D, engine,
@@ -772,13 +771,7 @@ pub extern "C" fn acacia_ragdoll_mapping2d_get_phase(entity: FfiEntity, out: Out
             RAGDOLL_OVERLAY,
             MISSING_RAGDOLL,
             |mapping: &RagdollMapping2D| {
-                let raw = match mapping.phase() {
-                    RagdollPhase::Animated => 0,
-                    RagdollPhase::Entering => 1,
-                    RagdollPhase::Simulated => 2,
-                    RagdollPhase::Recovering => 3,
-                };
-                out.write(raw);
+                out.write(mapping.phase() as u8);
                 StatusCode::Ok
             },
         )

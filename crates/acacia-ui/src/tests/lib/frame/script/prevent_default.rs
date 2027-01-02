@@ -1,6 +1,4 @@
-use acacia_ui_api::{
-    UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerOptions,
-};
+use acacia_ui_api::{UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerOptions};
 
 const CHECKBOX: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; }
@@ -37,11 +35,10 @@ fn listen_once(
 ) {
     let doc = document_from_world(world, canvas);
     let target = doc.get_element_by_id(id).expect("the document authors the element");
-    let options = UIListenerOptions {
-        capture: false,
-        passive: false,
-        once: true,
-    };
+    let options = UIListenerOptions::default()
+        .with_capture(false)
+        .with_passive(false)
+        .with_once(true);
     target
         .add_event_listener(event_type, options, acacia_ui_api::engine::ui_listener(listener))
         .expect("the element hears the event");

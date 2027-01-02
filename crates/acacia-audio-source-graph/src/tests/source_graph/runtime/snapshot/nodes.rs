@@ -15,7 +15,7 @@ fn an_oscillator_restores_a_finite_nonnegative_frequency_only() {
     let options = AudioOscillatorOptions::default();
     for (frequency, accepted) in [(0.0, true), (220.0, true), (-1.0, false), (f64::NAN, false)] {
         // The history carries the options it was written under.
-        let saved_options = AudioOscillatorOptions { frequency, ..options };
+        let saved_options = options.with_frequency(frequency);
         let history = written(|bytes| Oscillator::new(saved_options).write_snapshot(bytes));
         let mut node = NodeState::Oscillator {
             source: Oscillator::new(options),
@@ -59,23 +59,13 @@ fn a_granular_node_restores_only_its_live_options() {
             matches!(node, NodeState::Granular { playing: true, .. }),
         )
     };
-    let live = AudioGranularOptions {
-        grain_pitch: 2.0,
-        grains_per_second: 40.0,
-        ..options
-    };
+    let live = options.with_grain_pitch(2.0).with_grains_per_second(40.0);
     assert_eq!(restore(live), (true, true));
     // A grain length the node was not built with, though valid in itself.
-    let longer = AudioGranularOptions {
-        grain_seconds: 0.2,
-        ..options
-    };
+    let longer = options.with_grain_seconds(0.2);
     assert!(longer.validate().is_ok());
     assert_eq!(restore(longer), (false, false));
-    let out_of_range = AudioGranularOptions {
-        grain_pitch: 8.0,
-        ..options
-    };
+    let out_of_range = options.with_grain_pitch(8.0);
     assert_eq!(restore(out_of_range), (false, false));
 }
 

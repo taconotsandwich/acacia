@@ -29,10 +29,7 @@ fn punch_captures_at_activation_and_returns_to_that_baseline() {
         target.clone(),
         Vector3::UNIT_X * 2.,
         1.,
-        TweenPunchSettings {
-            frequency: 1.,
-            damping: 0.,
-        },
+        TweenPunchSettings::new(1., 0.),
     )
     .unwrap();
     let clip = TweenClip::to(target, Vector3::UNIT_X * 10., 1., TweenSettings::default())
@@ -54,11 +51,7 @@ fn shake(steps: &[f64], seed: u32) -> Vector3 {
         TweenTarget::local_position_3d(e).unwrap(),
         Vector3::splat(3.),
         1.,
-        TweenShakeSettings {
-            frequency: 8.,
-            damping: 0.5,
-            seed,
-        },
+        TweenShakeSettings::new(8., 0.5, seed),
     )
     .unwrap();
     let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
@@ -95,16 +88,10 @@ fn custom_ease_endpoints_cannot_prevent_effect_baseline_restoration() {
             TweenTarget::local_position_3d(e).unwrap(),
             Vector3::UNIT_X * 4.,
             1.,
-            TweenPunchSettings {
-                frequency: 1.,
-                damping: 0.,
-            },
+            TweenPunchSettings::new(1., 0.),
         )
         .unwrap()
-        .with(TweenSettings {
-            curve: Some(curve),
-            ..Default::default()
-        })
+        .with(TweenSettings::default().with_curve(curve))
         .unwrap(),
         &mut world,
     )
@@ -126,22 +113,10 @@ fn effects_reject_invalid_parameters_before_playback() {
                 target.clone(),
                 Vector3::ONE,
                 1.,
-                TweenPunchSettings { frequency, damping }
+                TweenPunchSettings::new(frequency, damping)
             )
             .is_err()
         );
     }
-    assert!(
-        TweenEffects::shake(
-            target,
-            Vector3::ONE,
-            f64::MAX,
-            TweenShakeSettings {
-                frequency: f32::MAX,
-                damping: 1.,
-                seed: 1
-            }
-        )
-        .is_err()
-    );
+    assert!(TweenEffects::shake(target, Vector3::ONE, f64::MAX, TweenShakeSettings::new(f32::MAX, 1., 1)).is_err());
 }

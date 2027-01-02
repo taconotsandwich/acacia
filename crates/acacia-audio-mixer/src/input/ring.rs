@@ -269,14 +269,12 @@ impl CaptureWriter {
             .min(u128::from(u64::MAX)) as u64;
         self.write_stamped(
             block,
-            AudioPcmRead {
-                source_frame: self.device_frames,
-                host_time_nanos: time.host_time_nanos,
-                dsp_sample: self.clock.current_samples().saturating_sub(delay),
-                dsp_sample_rate,
-                timestamp_source: time.source,
-                ..Default::default()
-            },
+            AudioPcmRead::default()
+                .with_source_frame(self.device_frames)
+                .with_host_time_nanos(time.host_time_nanos)
+                .with_dsp_sample(self.clock.current_samples().saturating_sub(delay))
+                .with_dsp_sample_rate(dsp_sample_rate)
+                .with_timestamp_source(time.source),
         );
     }
 

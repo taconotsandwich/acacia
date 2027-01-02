@@ -11,7 +11,7 @@ use crate::{
     authoring::EditorAuthoring,
     dock::DockFrame,
     follow_up::FollowUp,
-    presentation::{self, SHOWN},
+    presentation::{self, shown},
     ui_event,
 };
 
@@ -74,7 +74,7 @@ impl CommandPalette {
         }
         let next = doc
             .get_element_by_id("command-palette-results")
-            .filter(|el| el.check_visibility(SHOWN))
+            .filter(|el| el.check_visibility(shown()))
             .and_then(|el| element_layout_rect(&el).map(|rect| [el.scroll_offset().y, rect.height]));
         let changed = self.viewport != next;
         self.viewport = next;

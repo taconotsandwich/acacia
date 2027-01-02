@@ -84,11 +84,11 @@ public static partial class Network
         SessionManager.TryGetExistingDefault(out NetSession? session) && session.LastErrorDetailTruncated;
 
     /// <summary>Lifecycle events dropped from the engine-facing bounded queue.</summary>
-    public static ulong EngineEventsDropped =>
+    public static long EngineEventsDropped =>
         SessionManager.TryGetExistingDefault(out NetSession? session) ? session.EngineEventsDropped : 0;
 
     /// <summary>Lifecycle events dropped from the managed-facing bounded queue.</summary>
-    public static ulong ManagedEventsDropped =>
+    public static long ManagedEventsDropped =>
         SessionManager.TryGetExistingDefault(out NetSession? session) ? session.ManagedEventsDropped : 0;
 
     /// <summary>Latest engine-pump snapshot of the native runtime counters.</summary>

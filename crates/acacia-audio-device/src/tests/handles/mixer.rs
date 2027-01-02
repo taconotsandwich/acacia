@@ -4,14 +4,12 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 
 fn room(name: &str) -> AudioSnapshot {
-    AudioSnapshot {
-        name: name.into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), -12.0)],
-        effect_params: Vec::new(),
-        fade_in_seconds: 0.01,
-        fade_out_seconds: 0.02,
-    }
+    AudioSnapshot::new(name)
+        .with_priority(1)
+        .with_bus_volumes(vec![("Master".into(), -12.0)])
+        .with_effect_params(Vec::new())
+        .with_fade_in_seconds(0.01)
+        .with_fade_out_seconds(0.02)
 }
 
 /// Lets the mixer send what it changed, then plays `frames`.

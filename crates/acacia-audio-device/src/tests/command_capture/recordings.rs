@@ -17,7 +17,6 @@ use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::AudioPcmRead;
 use acacia_audio_pcm::recording::AudioRecording;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
-use acacia_audio_pcm::recording::AudioRecordingStatus;
 
 use super::*;
 
@@ -31,16 +30,10 @@ fn samples(clip: &AudioClip) -> &[f32] {
 fn start(run: &mut Run, frames: u32) -> AudioRecording {
     let voice = run
         .audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.audio
-        .start_voice_recording(voice, AudioRecordingOptions { max_frames: frames })
+        .start_voice_recording(voice, AudioRecordingOptions::default().with_max_frames(frames))
         .unwrap()
 }
 
@@ -78,19 +71,17 @@ fn replay_finished(log: AudioCommandCaptureLog, expected: &[f32], chunk: usize) 
 #[test]
 fn command_capture_replays_bus_and_voice_recordings_pauses_limits_layout_and_stops() {
     let layout = AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap();
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        mix_layout: Some(layout.clone()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4)
+        .with_mix_layout(layout.clone());
     let mut run = Run::configured(config.clone());
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let voice = start(&mut run, 200);
     let bus = mixer
-        .start_recording(AudioBusId::MASTER, AudioRecordingOptions { max_frames: 80 })
+        .start_recording(AudioBusId::MASTER, AudioRecordingOptions::default().with_max_frames(80))
         .unwrap();
     run.render(37);
     voice.set_paused(true).unwrap();
@@ -330,18 +321,13 @@ fn command_capture_checkpoint_preserves_recording_progress_and_exports_only_inte
         assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
         let id = log.checkpoint.as_ref().unwrap().analyzers().next().unwrap().id;
         let initial = AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
-        assert_eq!(
-            initial.recording_status(id),
-            Some(AudioRecordingStatus { frames: 0, ..before })
-        );
+        assert_eq!(initial.recording_status(id), Some(before.with_frames(0)));
         for chunk in [1, 257] {
             let (mut replay, ids) = replay_finished(log.clone(), &run.samples, chunk);
-            let expected = AudioRecordingStatus {
-                frames: after.frames - before.frames,
-                paused: false,
-                finished: true,
-                ..after
-            };
+            let expected = after
+                .with_frames(after.frames - before.frames)
+                .with_paused(false)
+                .with_finished(true);
             assert_eq!(replay.recording_status(ids[0]), Some(expected));
             let actual = replay.take_recording(ids[0]).unwrap();
             assert_eq!(actual.status, expected);
@@ -362,19 +348,17 @@ fn command_capture_checkpoint_restores_recording_discontinuities_and_pending_res
             channels: 2,
             sample_rate: 48000,
         },
-        AudioRecordingOptions { max_frames: 1000 },
+        AudioRecordingOptions::default().with_max_frames(1000),
         None,
         None,
     )
     .unwrap();
     tap.write_stamped(
         &[0.3; 14],
-        AudioPcmRead {
-            source_frame: 71,
-            dropped_frames: 13,
-            discontinuous: true,
-            ..Default::default()
-        },
+        AudioPcmRead::default()
+            .with_source_frame(71)
+            .with_dropped_frames(13)
+            .with_discontinuous(true),
     );
     tap.reset();
     run.audio
@@ -397,10 +381,7 @@ fn command_capture_checkpoint_restores_recording_discontinuities_and_pending_res
         drop(capture);
         assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
         let (mut replay, ids) = replay_finished(log, &run.samples, 17);
-        assert_eq!(
-            replay.recording_status(ids[0]),
-            Some(AudioRecordingStatus { frames: 102, ..after })
-        );
+        assert_eq!(replay.recording_status(ids[0]), Some(after.with_frames(102)));
         assert!(after.discontinuities >= before.discontinuities);
         assert_eq!(after.dropped_frames, 13);
         assert_eq!(replay.take_recording(ids[0]).unwrap().clip.frames, 102);

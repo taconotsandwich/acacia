@@ -36,9 +36,9 @@ use super::{AcaciaApp, monitor};
 
 pub(super) fn winit_theme(theme: WindowTheme) -> Option<Theme> {
     match theme {
-        WindowTheme::System => None,
         WindowTheme::Light => Some(Theme::Light),
         WindowTheme::Dark => Some(Theme::Dark),
+        _ => None,
     }
 }
 

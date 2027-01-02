@@ -8,10 +8,7 @@ fn descriptor(id: &str, tags: &[&str]) -> TestDescriptor {
         id: id.to_owned(),
         name: "player movement".to_owned(),
         language: TestLanguage::Rust,
-        source: SourceLocation {
-            file: "tests/movement.rs".to_owned(),
-            line: 12,
-        },
+        source: SourceLocation::new("tests/movement.rs".to_owned(), 12),
         options: TestOptions::default().with_tags(tags.iter().map(|tag| (*tag).to_owned()).collect()),
         covers: Vec::new(),
         parameters: Vec::new(),
@@ -192,18 +189,21 @@ fn canceled_status_cannot_hide_a_cleanup_failure_in_human_output() {
 #[test]
 fn human_output_renders_measurements_with_optional_managed_bytes() {
     let mut result = report(TestStatus::Passed).results.remove(0);
-    result.measurements.push(acacia_test::Measurement {
-        name: "walk.frame".into(),
-        sample_frames: 30,
-        median_frame_ms: 4.5,
-        p95_frame_ms: 6.25,
-        min_frame_ms: 3.0,
-        max_frame_ms: 7.0,
-        allocations_per_frame: Some(2),
-        allocated_bytes_per_frame: Some(256),
-        peak_rss_growth_bytes: Some(16_777_216),
-        managed_allocated_bytes_per_frame: Some(512),
-    });
+    result.measurements.push(
+        serde_json::from_value(serde_json::json!({
+            "name": "walk.frame",
+            "sample_frames": 30,
+            "median_frame_ms": 4.5,
+            "p95_frame_ms": 6.25,
+            "min_frame_ms": 3.0,
+            "max_frame_ms": 7.0,
+            "allocations_per_frame": 2,
+            "allocated_bytes_per_frame": 256,
+            "peak_rss_growth_bytes": 16_777_216,
+            "managed_allocated_bytes_per_frame": 512,
+        }))
+        .unwrap(),
+    );
     let mut bytes = Vec::new();
     output::event(&mut bytes, OutputFormat::Human, &TestEvent::Finished { result }).unwrap();
     let text = String::from_utf8(bytes).unwrap();

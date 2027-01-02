@@ -98,13 +98,11 @@ fn a_floating_panel_opens_at_its_own_size_below_and_right_of_the_main_window() {
     assert_eq!((state.width, state.height, state.scale_factor), (1040, 1240, 2.0));
     // 72 logical pixels on each axis, at the main window's scale.
     assert_eq!(state.desktop_origin, Some([244, 184]));
-    let descriptor = WindowDescriptor {
-        title: "Inspector".into(),
-        size: acacia_window::WindowSize::new(1040, 1240),
-        decorations: true,
-        theme: acacia_window::WindowTheme::Dark,
-        ..Default::default()
-    };
+    let descriptor = WindowDescriptor::default()
+        .with_title("Inspector")
+        .with_size(acacia_window::WindowSize::new(1040, 1240))
+        .with_decorations(true)
+        .with_theme(acacia_window::WindowTheme::Dark);
     assert_eq!(
         world.resource::<WindowCommands>().queue,
         vec![WindowCommand::Create { id, descriptor }]

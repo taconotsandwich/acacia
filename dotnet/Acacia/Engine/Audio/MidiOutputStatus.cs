@@ -2,8 +2,8 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiOutputStatus(
     MidiQueueStatus Queue,
-    ulong Sent,
-    ulong Failed,
+    long Sent,
+    long Failed,
     bool Closed,
     bool Connected,
     string? LastError

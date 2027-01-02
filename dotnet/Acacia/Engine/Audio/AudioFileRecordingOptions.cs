@@ -3,7 +3,7 @@ namespace Acacia.Engine.Audio;
 public readonly record struct AudioFileRecordingOptions
 {
     private readonly AudioCaptureFormat? _format;
-    private readonly uint? _bufferMs;
+    private readonly int? _bufferMs;
     private readonly ulong? _maxFrames;
 
     public AudioCaptureFormat Format
@@ -11,10 +11,10 @@ public readonly record struct AudioFileRecordingOptions
         get => _format ?? AudioCaptureFormat.Float32;
         init => _format = Unset.Store(value, AudioCaptureFormat.Float32);
     }
-    public uint BufferMs
+    public int BufferMs
     {
         get => _bufferMs ?? 1000;
-        init => _bufferMs = Unset.Store<uint>(value, 1000);
+        init => _bufferMs = Unset.Store<int>(value, 1000);
     }
     public ulong MaxFrames
     {

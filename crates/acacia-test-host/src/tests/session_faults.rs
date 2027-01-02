@@ -110,10 +110,7 @@ fn gameplay_faults_fail_managed_cases_even_when_the_case_body_passes() {
         id: "Managed.Passes".into(),
         name: "Passes".into(),
         language: TestLanguage::Csharp,
-        source: SourceLocation {
-            file: "Cases.cs".into(),
-            line: 10,
-        },
+        source: SourceLocation::new("Cases.cs", 10),
         options: TestOptions::default(),
         covers: Vec::new(),
         parameters: Vec::new(),

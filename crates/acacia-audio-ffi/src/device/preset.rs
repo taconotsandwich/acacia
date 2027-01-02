@@ -75,7 +75,7 @@ fn load_code(target: acacia_audio_clock::AudioEffectTargetKind) -> i32 {
         AudioEffectLoadState::Ready => 0,
         AudioEffectLoadState::NeedsImpulse => 1,
         AudioEffectLoadState::Loading => 2,
-        AudioEffectLoadState::Failed(_) => 3,
+        _ => 3,
     })
     .unwrap_or(-1)
 }

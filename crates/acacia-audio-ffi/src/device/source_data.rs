@@ -6,22 +6,24 @@ use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_core::Vector3;
 
 pub fn source_cone(data: FfiAudioSource) -> Option<acacia_audio_spatial::spatial::cone::AudioCone> {
-    (data.cone_enabled != 0).then_some(acacia_audio_spatial::spatial::cone::AudioCone {
-        inner_angle: data.cone_inner_angle,
-        outer_angle: data.cone_outer_angle,
-        outer_gain: data.cone_outer_gain,
-        forward: Vector3::UNIT_Z,
-    })
+    (data.cone_enabled != 0).then_some(
+        acacia_audio_spatial::spatial::cone::AudioCone::default()
+            .with_inner_angle(data.cone_inner_angle)
+            .with_outer_angle(data.cone_outer_angle)
+            .with_outer_gain(data.cone_outer_gain)
+            .with_forward(Vector3::UNIT_Z),
+    )
 }
 
 pub fn source_time_stretch(
     data: FfiAudioSource,
 ) -> Result<acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions, acacia_audio_core::AudioError> {
-    let options = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
-        tempo: data.tempo,
-        transpose_semitones: data.transpose_semitones,
-        quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::try_from(data.time_stretch_quality)?,
-    };
+    let options = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions::default()
+        .with_tempo(data.tempo)
+        .with_transpose_semitones(data.transpose_semitones)
+        .with_quality(
+            acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::try_from(data.time_stretch_quality)?,
+        );
     options.validate()?;
     Ok(options)
 }
@@ -55,10 +57,9 @@ pub fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudioSource)
     source.listeners = crate::device::listeners::selection(data.listener_mask, data.listener_blend)
         .expect("validated source listener selection");
     source.cone = source_cone(data);
-    source.occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-        occlusion: data.occlusion,
-        obstruction: data.obstruction,
-    };
+    source.occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+        .with_occlusion(data.occlusion)
+        .with_obstruction(data.obstruction);
     source.volume = data.volume;
     source.bus = acacia_audio_core::AudioBusId::from_raw(data.bus_id);
     source.playback_rate = data.playback_rate;

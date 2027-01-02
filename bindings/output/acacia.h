@@ -386,8 +386,8 @@ typedef uint8_t acacia_ease_direction;
 #define ACACIA_EASE_DIRECTION_IN_OUT 2
 
 typedef uint8_t acacia_curve_interpolation;
-#define ACACIA_CURVE_INTERPOLATION_STEP 0
-#define ACACIA_CURVE_INTERPOLATION_LINEAR 1
+#define ACACIA_CURVE_INTERPOLATION_LINEAR 0
+#define ACACIA_CURVE_INTERPOLATION_STEP 1
 #define ACACIA_CURVE_INTERPOLATION_CUBIC_SPLINE 2
 #define ACACIA_CURVE_INTERPOLATION_CUBIC_HERMITE 3
 
@@ -405,8 +405,8 @@ typedef uint8_t acacia_action_phase;
 #define ACACIA_ACTION_PHASE_CANCELED 3
 
 typedef uint8_t acacia_input_blocking;
-#define ACACIA_INPUT_BLOCKING_NONE 0
-#define ACACIA_INPUT_BLOCKING_BOUND_CONTROLS 1
+#define ACACIA_INPUT_BLOCKING_BOUND_CONTROLS 0
+#define ACACIA_INPUT_BLOCKING_NONE 1
 #define ACACIA_INPUT_BLOCKING_ALL 2
 
 typedef uint8_t acacia_gamepad_stick;
@@ -4777,6 +4777,7 @@ acacia_status_code acacia_environment_fog_get(acacia_entity entity, acacia_ffi_v
 acacia_status_code acacia_environment_fog_set(acacia_entity entity, const acacia_ffi_volumetric_fog* data);
 int32_t acacia_error_get_last(uint8_t* buf, int32_t buf_len);
 void acacia_error_clear(void);
+uint32_t acacia_error_take_refusal(void);
 void acacia_managed_report_bootstrap_error(const uint8_t* message, int32_t message_len);
 void acacia_managed_report_play_load_error(const uint8_t* message, int32_t message_len);
 acacia_status_code acacia_events_drain(uint32_t domain_mask, uint64_t entity_filter, uint64_t cursor, uint32_t flags, acacia_ffi_engine_event* out_events, int32_t event_capacity, uint8_t* out_arena, int32_t arena_capacity, acacia_ffi_engine_event_batch_info* out_info);
@@ -5627,6 +5628,7 @@ acacia_status_code acacia_sprite_animator_seek(acacia_entity entity, float time)
 acacia_status_code acacia_sprite_animator_is_playing(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_sprite_animator_time(acacia_entity entity, float* out);
 acacia_status_code acacia_sprite_animator_progress(acacia_entity entity, float* out);
+acacia_status_code acacia_sprite_animator_speed(acacia_entity entity, float* out);
 acacia_status_code acacia_sprite_animator_play_owned(acacia_entity entity, const uint8_t* asset_id_ptr, float speed, uint64_t owner, uint8_t replacement, acacia_playback_handle* out);
 acacia_status_code acacia_sprite_animator_stop_playback(acacia_entity entity, acacia_playback_handle handle);
 acacia_status_code acacia_sprite_animator_query_playback(acacia_entity entity, acacia_playback_handle handle, acacia_playback_status* out);

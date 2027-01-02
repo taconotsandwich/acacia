@@ -28,12 +28,7 @@ fn phone() -> WindowState {
     WindowState {
         width: 1080,
         height: 2400,
-        safe_area: WindowSafeArea {
-            top: 96.0,
-            right: 0.0,
-            bottom: 48.0,
-            left: 12.0,
-        },
+        safe_area: WindowSafeArea::new(96.0, 0.0, 48.0, 12.0),
         display_cutouts: vec![Rect::new(480.0, 0.0, 120.0, 96.0), Rect::new(0.0, 900.0, 40.0, 200.0)],
         reported_orientation: Some(ScreenOrientation::PortraitUpsideDown),
         allowed_orientations: ScreenOrientations::PORTRAIT | ScreenOrientations::PORTRAIT_UPSIDE_DOWN,
@@ -47,15 +42,7 @@ fn a_window_reads_what_the_platform_reported_of_its_screen() {
     harness.ctx(node, |ctx| {
         let main = Window::main();
 
-        assert_eq!(
-            main.safe_area(ctx),
-            Some(WindowSafeArea {
-                top: 96.0,
-                right: 0.0,
-                bottom: 48.0,
-                left: 12.0,
-            })
-        );
+        assert_eq!(main.safe_area(ctx), Some(WindowSafeArea::new(96.0, 0.0, 48.0, 12.0)));
         assert_eq!(
             main.display_cutouts(ctx),
             Some(vec![

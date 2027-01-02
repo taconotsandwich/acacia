@@ -39,7 +39,7 @@ fn validate_change(change: &UICollectionChange) -> Result<(), EditorDomError> {
             }
             Ok(())
         }
-        UICollectionChange::Move { .. } | UICollectionChange::Remove(_) | UICollectionChange::Clear => Ok(()),
+        _ => Ok(()),
     }
 }
 

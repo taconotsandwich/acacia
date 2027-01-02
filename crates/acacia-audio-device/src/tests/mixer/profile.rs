@@ -3,7 +3,6 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioSendConfig;
 use acacia_audio_mixer::config::AudioSidechainConfig;
 use acacia_audio_mixer::mixer::BusCpuCost;
@@ -35,20 +34,11 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
         bus("A"),
         bus("Return"),
         bus("Key"),
-        AudioBusConfig {
-            sidechain: Some(AudioSidechainConfig {
-                key_bus: "Key".into(),
-                ..Default::default()
-            }),
-            ..bus("Music")
-        },
+        (bus("Music")).with_sidechain(AudioSidechainConfig::default().with_key_bus("Key")),
     ]);
-    config.sends.push(AudioSendConfig {
-        source: "A".into(),
-        target: "Return".into(),
-        level: 1.0,
-        tap: AudioSendTap::PostFader,
-    });
+    config
+        .sends
+        .push(AudioSendConfig::new("A", "Return", 1.0, AudioSendTap::PostFader));
     let mut engine = MixerEngine::new_from_config(&config);
     voice(&mut engine, 1, 1);
     voice(&mut engine, 2, 3);
@@ -100,10 +90,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
 fn sparse_bus_ids_and_the_last_bus_use_layout_indices_for_costs() {
     let config = config(
         (0..63)
-            .map(|index| AudioBusConfig {
-                id: Some(1000 + index),
-                ..bus(&format!("Bus{index}"))
-            })
+            .map(|index| (bus(&format!("Bus{index}"))).with_id(1000 + index))
             .collect(),
     );
     let mut engine = MixerEngine::new_from_config(&config);

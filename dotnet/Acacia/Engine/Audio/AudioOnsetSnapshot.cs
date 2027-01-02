@@ -5,10 +5,10 @@ public readonly record struct AudioOnsetSnapshot(
     float Flux,
     float Threshold,
     float Rms,
-    uint SampleRate,
+    int SampleRate,
     ulong DspSample,
     ulong Sequence,
-    ulong OnsetCount,
+    long OnsetCount,
     ulong LastOnsetSample,
     ulong DroppedEvents
 );

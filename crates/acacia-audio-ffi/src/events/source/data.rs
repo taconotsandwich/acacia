@@ -68,11 +68,10 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(entity: FfiEntity, data:
         .as_ref()
         .map_or(Ok(()), acacia_audio_spatial::spatial::cone::AudioCone::validate)
         .and_then(|()| {
-            acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-                occlusion: data.occlusion,
-                obstruction: data.obstruction,
-            }
-            .validate()
+            acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+                .with_occlusion(data.occlusion)
+                .with_obstruction(data.obstruction)
+                .validate()
         })
     {
         return crate::events::status_from_audio_error(error);

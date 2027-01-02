@@ -30,11 +30,9 @@ fn play(handle: u64, out: Out<'_, u32>) -> StatusCode {
 
 #[test]
 fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
-    let config = acacia_audio::AudioMixerSettings {
-        mix_layout: Some(acacia_audio::AudioSpeakerLayout::mono()),
-        command_queue_capacity: 16,
-        ..Default::default()
-    };
+    let config = acacia_audio::AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio::AudioSpeakerLayout::mono())
+        .with_command_queue_capacity(16);
     let (mut world, rx) = super::support::audio_world_with_config(config.clone());
     rx.try_iter().for_each(drop);
     let mut definition = AudioSourceGraphDefinition::default();

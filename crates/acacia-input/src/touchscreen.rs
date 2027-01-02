@@ -9,6 +9,7 @@ use crate::raw::touch::{TouchPhase, TouchState};
 
 /// One finger on the touchscreen.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Touch {
     /// The finger's pointer, the one a gesture of the same finger names.
     pub finger_id: PointerId,

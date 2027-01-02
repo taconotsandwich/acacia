@@ -193,7 +193,7 @@ internal sealed class TweenPreparedClip : IDisposable
                 Byte(1);
                 UInt64(target.Entity.Bits);
                 UInt32(field.ComponentType);
-                UInt32(field.ByteOffset);
+                UInt32((uint)field.ByteOffset);
             }
             else if (target.FieldPath is { } path)
             {

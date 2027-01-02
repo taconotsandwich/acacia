@@ -64,12 +64,10 @@ fn play_at(run: &mut Run, at: AudioScheduledTime, volume: f32) -> AudioVoiceId {
     run.audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                start_at: Some(at),
-                looping: true,
-                volume,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_start_at(at)
+                .with_looping(true)
+                .with_volume(volume),
         )
         .unwrap()
 }

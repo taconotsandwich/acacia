@@ -21,26 +21,23 @@ fn edits_nested_graphs_without_losing_settings_curves_effects_or_join_cursor() {
         TweenTarget::<f32>::named("amplitude").unwrap(),
         2.,
         0.5,
-        acacia_tween::TweenPunchSettings {
-            frequency: 2.,
-            damping: 3.,
-        },
+        acacia_tween::TweenPunchSettings::new(2., 3.),
     )
     .unwrap()
-    .with(TweenSettings {
-        curve: Some(
-            acacia_tween::Curve::normalized(
-                vec![
-                    acacia_tween::CurveKey::hermite(0., 0., 0., 0.),
-                    acacia_tween::CurveKey::hermite(1., 1., 2., 2.),
-                ],
-                acacia_tween::CurveInterpolation::CubicHermite,
+    .with(
+        TweenSettings::default()
+            .with_curve(
+                acacia_tween::Curve::normalized(
+                    vec![
+                        acacia_tween::CurveKey::hermite(0., 0., 0., 0.),
+                        acacia_tween::CurveKey::hermite(1., 1., 2., 2.),
+                    ],
+                    acacia_tween::CurveInterpolation::CubicHermite,
+                )
+                .unwrap(),
             )
-            .unwrap(),
-        ),
-        repeat: acacia_tween::TweenRepeat::yoyo(2).unwrap(),
-        ..Default::default()
-    })
+            .with_repeat(acacia_tween::TweenRepeat::yoyo(2).unwrap()),
+    )
     .unwrap();
     let clip = TweenClip::sequence()
         .append(scalar("x", 10., 1.))

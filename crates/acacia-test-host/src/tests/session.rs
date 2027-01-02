@@ -97,10 +97,7 @@ fn session(max_frames: u32) -> (tempfile::TempDir, TestSession) {
         id: "Cases.Wait".into(),
         name: "Wait".into(),
         language: TestLanguage::Csharp,
-        source: SourceLocation {
-            file: "Cases.cs".into(),
-            line: 10,
-        },
+        source: SourceLocation::new("Cases.cs", 10),
         options: TestOptions::default().with_max_frames(max_frames),
         covers: Vec::new(),
         parameters: Vec::new(),
@@ -318,10 +315,7 @@ fn ui_failure_retains_its_call_site_and_still_finishes_scoped_cleanup() {
             commands: vec![TestCommand::UI {
                 target: acacia_test::UITestTarget::fixture("Hud", "choice"),
                 action: acacia_test::UITestAction::Click,
-                source: Some(SourceLocation {
-                    file: "Cases.cs".into(),
-                    line: 24,
-                }),
+                source: Some(SourceLocation::new("Cases.cs", 24)),
             }],
             frames: 0,
             fixed_ticks: 0,
@@ -397,10 +391,7 @@ fn failed_capture_preserves_source_and_still_awaits_cleanup() {
             commands: vec![TestCommand::CaptureFrame {
                 name: "unavailable".into(),
                 compare: None,
-                source: Some(SourceLocation {
-                    file: "CameraCase.cs".into(),
-                    line: 20,
-                }),
+                source: Some(SourceLocation::new("CameraCase.cs", 20)),
             }],
             frames: 0,
             fixed_ticks: 0,

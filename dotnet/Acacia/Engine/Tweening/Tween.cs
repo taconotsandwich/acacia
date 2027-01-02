@@ -56,7 +56,7 @@ public static partial class Tween
         var request = Writing(entity, to, duration, settings);
         request.Target = WritesField;
         request.Component = binding.ComponentType;
-        request.ByteOffset = binding.ByteOffset;
+        request.ByteOffset = (uint)binding.ByteOffset;
         return Start(request);
     }
 
@@ -199,13 +199,13 @@ public static partial class Tween
         TweenLease.Check(NativeMethods.acacia_tween_kill_all(entity));
     }
 
-    public static unsafe uint ActiveCount
+    public static unsafe int ActiveCount
     {
         get
         {
             uint count = 0;
             TweenLease.Check(NativeMethods.acacia_tween_active_count((IntPtr)(&count)));
-            return count;
+            return (int)count;
         }
     }
 

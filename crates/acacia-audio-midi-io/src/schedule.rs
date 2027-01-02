@@ -31,6 +31,7 @@ impl MidiScheduleIdInternal for MidiScheduleId {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MidiQueueStatus {
     pub pending: u32,
     pub pending_bytes: u64,

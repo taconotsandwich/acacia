@@ -91,10 +91,7 @@ fn a_source_plays_as_it_is_set_or_as_the_options_say() {
         component.set_looping(true);
 
         AudioSource3D::play(ctx, source, None).unwrap();
-        let options = AudioPlayOptions {
-            volume: 0.5,
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default().with_volume(0.5);
         AudioSource3D::play(ctx, source, Some(&options)).unwrap();
         assert!(ctx.get_on::<AudioSource3D>(source).unwrap().is_playing());
     });
@@ -146,10 +143,7 @@ fn a_source_that_cannot_play_says_why() {
             "the node has no such source component"
         );
         assert_eq!(reason(AudioSource3D::play(ctx, source, None)), "no sound is assigned");
-        let placed = AudioPlayOptions {
-            placement: Some(AudioPlacement::At3D(Vector3::ZERO)),
-            ..Default::default()
-        };
+        let placed = AudioPlayOptions::default().with_placement(AudioPlacement::At3D(Vector3::ZERO));
         assert_eq!(
             reason(AudioSource3D::play(ctx, source, Some(&placed))),
             "the source owns the placement; leave it out of the options"
@@ -247,10 +241,7 @@ fn a_spawn_that_cannot_play_leaves_no_node() {
     let mut sources = Sources::new();
     let before = sources.ctx(|ctx, clip, _| {
         let options = AudioSpawnOptions {
-            playback: AudioPlayOptions {
-                volume: f32::NAN,
-                ..Default::default()
-            },
+            playback: AudioPlayOptions::default().with_volume(f32::NAN),
             ..Default::default()
         };
         assert!(matches!(

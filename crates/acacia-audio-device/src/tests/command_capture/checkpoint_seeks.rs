@@ -53,11 +53,10 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 {
                     start.time_stretch = Some(
                         acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                            AudioTimeStretchOptions {
-                                tempo: 0.79,
-                                transpose_semitones: 2.1,
-                                quality: AudioTimeStretchQuality::LowLatency,
-                            },
+                            AudioTimeStretchOptions::default()
+                                .with_tempo(0.79)
+                                .with_transpose_semitones(2.1)
+                                .with_quality(AudioTimeStretchQuality::LowLatency),
                             2,
                             24000,
                             &acacia_audio_core::AudioMemory::default(),

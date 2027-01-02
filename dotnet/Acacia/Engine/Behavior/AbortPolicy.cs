@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Controls which running subtrees a reactive <c>Guard</c> aborts when its condition turns false.</summary>
-public enum AbortPolicy
+public enum AbortPolicy : byte
 {
     /// <summary>The guard does not abort any running subtree; it simply reports failure.</summary>
     None,

@@ -59,18 +59,21 @@ pub(super) struct InputForm {
 impl InputForm {
     fn options(&self) -> Result<AudioInputOptions, String> {
         let defaults = AudioInputOptions::default();
-        Ok(AudioInputOptions {
-            device: self.device.clone(),
-            channels: number(&self.channels, defaults.channels)?,
-            source_channel: optional(&self.source)?,
-            sample_rate: optional(&self.rate)?,
-            latency_ms: number(&self.latency, defaults.latency_ms)?,
-            buffer_size: number(&self.buffer, defaults.buffer_size)?,
-            processing: AudioInputProcessingOptions {
-                echo_cancellation: self.echo,
-                noise_suppression: self.noise,
-                automatic_gain_control: self.gain,
-            },
+        Ok({
+            let mut options = AudioInputOptions::default()
+                .with_channels(number(&self.channels, defaults.channels)?)
+                .with_latency_ms(number(&self.latency, defaults.latency_ms)?)
+                .with_buffer_size(number(&self.buffer, defaults.buffer_size)?)
+                .with_processing(
+                    AudioInputProcessingOptions::default()
+                        .with_echo_cancellation(self.echo)
+                        .with_noise_suppression(self.noise)
+                        .with_automatic_gain_control(self.gain),
+                );
+            options.device = self.device.clone();
+            options.source_channel = optional(&self.source)?;
+            options.sample_rate = optional(&self.rate)?;
+            options
         })
     }
 
@@ -84,21 +87,16 @@ impl InputForm {
                 .map(|(bus, _)| *bus)
                 .ok_or_else(|| format!("The mixer has no bus '{path}' any more."))?,
         };
-        Ok(AudioInputMonitorOptions {
-            bus,
-            volume: number(&self.volume, defaults.volume)?,
-            latency_ms: number(&self.monitor_latency, defaults.latency_ms)?,
-            ..defaults
-        })
+        let volume = number(&self.volume, defaults.volume)?;
+        let latency_ms = number(&self.monitor_latency, defaults.latency_ms)?;
+        Ok(defaults.with_bus(bus).with_volume(volume).with_latency_ms(latency_ms))
     }
 
     fn recording(&self) -> Result<AudioFileRecordingOptions, String> {
         let defaults = AudioFileRecordingOptions::default();
-        Ok(AudioFileRecordingOptions {
-            format: self.record_format,
-            max_frames: number(&self.record_frames, defaults.max_frames)?,
-            ..defaults
-        })
+        Ok(defaults
+            .with_format(self.record_format)
+            .with_max_frames(number(&self.record_frames, defaults.max_frames)?))
     }
 
     fn next_device(&mut self, inputs: &[AudioDeviceInfo]) {
@@ -133,7 +131,7 @@ fn permission_name(permission: AudioInputPermission) -> &'static str {
         AudioInputPermission::Undetermined => "not asked yet",
         AudioInputPermission::Pending => "waiting for the answer",
         AudioInputPermission::Granted => "allowed",
-        AudioInputPermission::Denied => "denied",
+        _ => "denied",
     }
 }
 
@@ -145,7 +143,7 @@ fn state_name(state: AudioInputProcessingState) -> &'static str {
     match state {
         AudioInputProcessingState::Unknown => "unknown",
         AudioInputProcessingState::Disabled => "off",
-        AudioInputProcessingState::Enabled => "on",
+        _ => "on",
     }
 }
 

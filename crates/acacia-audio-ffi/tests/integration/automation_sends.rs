@@ -52,21 +52,10 @@ fn empty_point() -> FfiAudioAutomationPoint {
 
 #[test]
 fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
-    let config = AudioMixerSettings {
-        buses: vec![
-            AudioBusConfig {
-                name: "Dry".into(),
-                id: Some(11),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Wet".into(),
-                id: Some(29),
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buses(vec![
+        AudioBusConfig::default().with_name("Dry").with_id(11),
+        AudioBusConfig::default().with_name("Wet").with_id(29),
+    ]);
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(tx, &config);
     let voice = state

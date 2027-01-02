@@ -20,12 +20,45 @@ pub(crate) mod recording;
 pub use articulation::{MidiArticulation, MidiEnvelope};
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct MidiBankOptions {
     pub max_file_bytes: u32,
     pub max_decoded_bytes: u32,
     pub max_samples: u32,
     pub max_instruments: u32,
     pub max_regions: u32,
+}
+
+impl MidiBankOptions {
+    /// Replaces [`Self::max_file_bytes`].
+    pub fn with_max_file_bytes(mut self, max_file_bytes: u32) -> Self {
+        self.max_file_bytes = max_file_bytes;
+        self
+    }
+
+    /// Replaces [`Self::max_decoded_bytes`].
+    pub fn with_max_decoded_bytes(mut self, max_decoded_bytes: u32) -> Self {
+        self.max_decoded_bytes = max_decoded_bytes;
+        self
+    }
+
+    /// Replaces [`Self::max_samples`].
+    pub fn with_max_samples(mut self, max_samples: u32) -> Self {
+        self.max_samples = max_samples;
+        self
+    }
+
+    /// Replaces [`Self::max_instruments`].
+    pub fn with_max_instruments(mut self, max_instruments: u32) -> Self {
+        self.max_instruments = max_instruments;
+        self
+    }
+
+    /// Replaces [`Self::max_regions`].
+    pub fn with_max_regions(mut self, max_regions: u32) -> Self {
+        self.max_regions = max_regions;
+        self
+    }
 }
 
 impl Default for MidiBankOptions {
@@ -85,12 +118,39 @@ pub struct MidiSampleLoop {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct MidiSampleOptions {
     pub root_key: u8,
     pub fine_tune_cents: f32,
     pub gain_db: f32,
     /// Forward loop; the amplitude envelope continues to control note release.
     pub loop_region: Option<MidiSampleLoop>,
+}
+
+impl MidiSampleOptions {
+    /// Replaces [`Self::root_key`].
+    pub fn with_root_key(mut self, root_key: u8) -> Self {
+        self.root_key = root_key;
+        self
+    }
+
+    /// Replaces [`Self::fine_tune_cents`].
+    pub fn with_fine_tune_cents(mut self, fine_tune_cents: f32) -> Self {
+        self.fine_tune_cents = fine_tune_cents;
+        self
+    }
+
+    /// Replaces [`Self::gain_db`].
+    pub fn with_gain_db(mut self, gain_db: f32) -> Self {
+        self.gain_db = gain_db;
+        self
+    }
+
+    /// Replaces [`Self::loop_region`].
+    pub fn with_loop_region(mut self, loop_region: MidiSampleLoop) -> Self {
+        self.loop_region = Some(loop_region);
+        self
+    }
 }
 
 impl Default for MidiSampleOptions {
@@ -125,7 +185,8 @@ impl MidiSampleOptions {
     }
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Default, Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct MidiRegion {
     pub keys: MidiKeyRange,
     pub velocities: MidiKeyRange,
@@ -137,7 +198,52 @@ pub struct MidiRegion {
     pub articulation: Option<MidiArticulation>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+impl MidiRegion {
+    /// Replaces [`Self::keys`].
+    pub fn with_keys(mut self, keys: MidiKeyRange) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// Replaces [`Self::velocities`].
+    pub fn with_velocities(mut self, velocities: MidiKeyRange) -> Self {
+        self.velocities = velocities;
+        self
+    }
+
+    /// Replaces [`Self::sample`].
+    pub fn with_sample(mut self, sample: u32) -> Self {
+        self.sample = sample;
+        self
+    }
+
+    /// Replaces [`Self::sample_options`].
+    pub fn with_sample_options(mut self, sample_options: MidiSampleOptions) -> Self {
+        self.sample_options = sample_options;
+        self
+    }
+
+    /// Replaces [`Self::key_group`].
+    pub fn with_key_group(mut self, key_group: u16) -> Self {
+        self.key_group = key_group;
+        self
+    }
+
+    /// Replaces [`Self::self_non_exclusive`].
+    pub fn with_self_non_exclusive(mut self, self_non_exclusive: bool) -> Self {
+        self.self_non_exclusive = self_non_exclusive;
+        self
+    }
+
+    /// Replaces [`Self::articulation`].
+    pub fn with_articulation(mut self, articulation: MidiArticulation) -> Self {
+        self.articulation = Some(articulation);
+        self
+    }
+}
+
+#[derive(Default, Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct MidiInstrument {
     /// Fourteen-bit bank: CC0 occupies bits 7..13 and CC32 bits 0..6.
     pub bank: u16,
@@ -146,6 +252,44 @@ pub struct MidiInstrument {
     pub name: String,
     pub regions: Vec<MidiRegion>,
     pub articulation: MidiArticulation,
+}
+
+impl MidiInstrument {
+    /// Replaces [`Self::bank`].
+    pub fn with_bank(mut self, bank: u16) -> Self {
+        self.bank = bank;
+        self
+    }
+
+    /// Replaces [`Self::program`].
+    pub fn with_program(mut self, program: u8) -> Self {
+        self.program = program;
+        self
+    }
+
+    /// Replaces [`Self::drums`].
+    pub fn with_drums(mut self, drums: bool) -> Self {
+        self.drums = drums;
+        self
+    }
+
+    /// Replaces [`Self::name`].
+    pub fn with_name(mut self, name: impl Into<String>) -> Self {
+        self.name = name.into();
+        self
+    }
+
+    /// Replaces [`Self::regions`].
+    pub fn with_regions(mut self, regions: Vec<MidiRegion>) -> Self {
+        self.regions = regions;
+        self
+    }
+
+    /// Replaces [`Self::articulation`].
+    pub fn with_articulation(mut self, articulation: MidiArticulation) -> Self {
+        self.articulation = articulation;
+        self
+    }
 }
 struct Data {
     samples: Vec<AudioClip>,
@@ -169,6 +313,7 @@ impl std::fmt::Debug for Data {
 
 /// What a sample bank holds, without its samples.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MidiBankInfo {
     /// PCM shared by sample slots counts once.
     pub decoded_bytes: u64,

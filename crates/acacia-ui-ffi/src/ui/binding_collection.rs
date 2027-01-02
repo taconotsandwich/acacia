@@ -1,4 +1,4 @@
-use acacia_core::{Entity, Vector4};
+use acacia_core::Entity;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_ui_api::value_codec::{
@@ -367,19 +367,7 @@ pub unsafe extern "C" fn acacia_ui_draw_replace(
             Ok(items) => items,
             Err(err) => return codec_error_status(err),
         };
-        let items: Vec<UIDrawItem> = decoded
-            .into_iter()
-            .map(|item| UIDrawItem {
-                kind: item.kind,
-                fill_rule: item.fill_rule,
-                bounds: Vector4::from_array(item.bounds),
-                fill: acacia_core::engine::color(item.fill[0], item.fill[1], item.fill[2], item.fill[3]),
-                stroke: acacia_core::engine::color(item.stroke[0], item.stroke[1], item.stroke[2], item.stroke[3]),
-                stroke_width: item.stroke_width,
-                font_size: item.font_size,
-                data: item.data,
-            })
-            .collect();
+        let items: Vec<UIDrawItem> = decoded.into_iter().map(UIDrawItem::from).collect();
         let el = Entity::from(element);
         let canvas_entity = resolve_canvas_arg(canvas);
         let world_res = with_instance_write(canvas, Some(el), |w, s| {

@@ -47,12 +47,14 @@ impl SpectrumFields {
     /// to refuse; this only reads the words.
     pub fn parse(&self) -> Result<AudioSpectrumOptions, SpectrumAnalysisError> {
         let defaults = AudioSpectrumOptions::default();
-        Ok(AudioSpectrumOptions {
-            window_size: number("Window size", &self.window_size)?.unwrap_or(defaults.window_size),
-            window: window(&self.window)?.unwrap_or(defaults.window),
-            hop_size: number("Hop", &self.hop_size)?.unwrap_or(defaults.hop_size),
-            min_hz: number("Lowest frequency", &self.min_hz)?.unwrap_or(defaults.min_hz),
-            max_hz: number("Highest frequency", &self.max_hz)?.or(defaults.max_hz),
+        Ok({
+            let mut options = AudioSpectrumOptions::default()
+                .with_window_size(number("Window size", &self.window_size)?.unwrap_or(defaults.window_size))
+                .with_window(window(&self.window)?.unwrap_or(defaults.window))
+                .with_hop_size(number("Hop", &self.hop_size)?.unwrap_or(defaults.hop_size))
+                .with_min_hz(number("Lowest frequency", &self.min_hz)?.unwrap_or(defaults.min_hz));
+            options.max_hz = number("Highest frequency", &self.max_hz)?.or(defaults.max_hz);
+            options
         })
     }
 }

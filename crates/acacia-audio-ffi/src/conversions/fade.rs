@@ -7,7 +7,7 @@ pub fn resolve_fade(seconds: f32, shape: u8) -> Result<AudioFade, acacia_audio_c
         name: "fade shape",
         reason: "must be in 0..=6",
     })?;
-    let fade = AudioFade { seconds, shape };
+    let fade = AudioFade::new(seconds, shape);
     fade.validate()?;
     Ok(fade)
 }

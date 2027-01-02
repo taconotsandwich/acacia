@@ -22,13 +22,14 @@ fn the_window_reads_a_voice_through_its_hdr_window() {
     let game = Game::start(editor.project.path());
     game.borrow_mut().set_bus_hdr(
         AudioBusId::MASTER,
-        Some(AudioHdrConfig {
-            threshold_db: -12.0,
-            ratio: 4.0,
-            attack_seconds: 0.0,
-            release_seconds: 0.0,
-            release_mode: AudioHdrReleaseMode::Exponential,
-        }),
+        Some(
+            AudioHdrConfig::default()
+                .with_threshold_db(-12.0)
+                .with_ratio(4.0)
+                .with_attack_seconds(0.0)
+                .with_release_seconds(0.0)
+                .with_release_mode(AudioHdrReleaseMode::Exponential),
+        ),
     );
     let voice = game.borrow_mut().hold(0.5);
     editor.enter_play();

@@ -160,7 +160,7 @@ public class AssetRefTests
         Assert.True(handle.IsDone);
         Assert.True(handle.HasFailed);
         Assert.True(awaiter.IsCompleted);
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await handle.Ready);
+        await Assert.ThrowsAsync<AssetException>(async () => await handle.Ready);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class AssetRefTests
         Assert.True(handle.IsDone);
         Assert.True(handle.HasFailed);
         Assert.True(awaiter.IsCompleted);
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await handle.Ready);
+        await Assert.ThrowsAsync<AssetException>(async () => await handle.Ready);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class AssetRefTests
             bytes: () => [1, 2, 3]
         );
         Assert.Equal(new byte[] { 1, 2, 3 }, bytesHandle.Bytes.ToArray());
-        Assert.Throws<InvalidOperationException>(() => bytesHandle.Text);
+        Assert.Throws<AssetException>(() => bytesHandle.Text);
         bytesHandle.Dispose();
         Assert.Throws<ObjectDisposedException>(() => bytesHandle.Bytes);
 
@@ -215,7 +215,7 @@ public class AssetRefTests
             text: () => "hello"
         );
         Assert.Equal("hello", textHandle.Text);
-        Assert.Throws<InvalidOperationException>(() => textHandle.Bytes);
+        Assert.Throws<AssetException>(() => textHandle.Bytes);
         textHandle.Dispose();
         Assert.Throws<ObjectDisposedException>(() => textHandle.Text);
     }

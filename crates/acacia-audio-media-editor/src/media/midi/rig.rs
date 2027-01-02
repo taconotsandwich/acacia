@@ -153,10 +153,7 @@ impl Audition {
                 &bank,
                 timeline.as_ref(),
                 document.sampler,
-                &AudioPlayOptions {
-                    bus,
-                    ..AudioPlayOptions::default()
-                },
+                &AudioPlayOptions::default().with_bus(bus),
             )
             .map_err(described)?;
         let monitor = state.midi_sampler_monitor(voice).map_err(described)?;
@@ -274,11 +271,7 @@ fn load_bank(state: &AudioState, load: &MidiLoad) -> Result<MidiSampleBank, Stri
                 bank,
                 &name,
                 StreamSource::Path(Arc::from(file.as_path())),
-                AudioBankLoadOptions {
-                    codec,
-                    load_type: AudioClipLoadType::Buffer,
-                    max_frames: MOST_SAMPLE_FRAMES,
-                },
+                AudioBankLoadOptions::new(codec, AudioClipLoadType::Buffer, MOST_SAMPLE_FRAMES),
             )
             .map_err(|error| refused(error.to_string()))?;
         let clip = banks

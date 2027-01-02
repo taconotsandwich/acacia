@@ -33,14 +33,12 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
         fade_in: acacia_audio_clock::AudioFade::default(),
         fade_out: acacia_audio_clock::AudioFade::default(),
     };
-    let snapshot = AudioSnapshot {
-        name: "Pause".to_string(),
-        priority: 10,
-        bus_volumes: vec![("Music".to_string(), -12.0)],
-        effect_params: Vec::new(),
-        fade_in_seconds: 0.5,
-        fade_out_seconds: 1.0,
-    };
+    let snapshot = AudioSnapshot::new("Pause".to_string())
+        .with_priority(10)
+        .with_bus_volumes(vec![("Music".to_string(), -12.0)])
+        .with_effect_params(Vec::new())
+        .with_fade_in_seconds(0.5)
+        .with_fade_out_seconds(1.0);
     let event_bytes = binary_value::encode(&to_value(&event).expect("event serializes")).unwrap();
     let snapshot_bytes = binary_value::encode(&to_value(&snapshot).expect("snapshot serializes")).unwrap();
 

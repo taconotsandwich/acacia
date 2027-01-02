@@ -109,14 +109,15 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
                 for region in &regions[instrument.first_region as usize..][..instrument.region_count as usize] {
                     parsed.push(resolve_region(*region)?);
                 }
-                definitions.push(acacia_audio_midi::bank::MidiInstrument {
-                    bank: instrument.bank,
-                    program: instrument.program,
-                    drums: flag(instrument.drums)?,
-                    name,
-                    regions: parsed,
-                    articulation: resolve_articulation(instrument.articulation)?,
-                });
+                definitions.push(
+                    acacia_audio_midi::bank::MidiInstrument::default()
+                        .with_bank(instrument.bank)
+                        .with_program(instrument.program)
+                        .with_drums(flag(instrument.drums)?)
+                        .with_name(name)
+                        .with_regions(parsed)
+                        .with_articulation(resolve_articulation(instrument.articulation)?),
+                );
             }
             let bank = MidiSampleBank::prepared(&memory, clips, definitions, limits, storage)
                 .map_err(status_from_audio_error)?;

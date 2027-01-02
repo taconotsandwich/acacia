@@ -94,11 +94,9 @@ fn read(
     };
     let mut analysis = AudioClipAnalysis::new(
         &clip,
-        &AudioClipAnalysisOptions {
-            loudness: true,
-            spectrum: Some(options),
-            ..Default::default()
-        },
+        &AudioClipAnalysisOptions::default()
+            .with_loudness(true)
+            .with_spectrum(options),
         &AudioState::of(&app.world.resource::<Audio>()).memory(),
     )
     .map_err(|error| error.to_string())?;

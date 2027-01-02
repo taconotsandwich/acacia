@@ -48,18 +48,17 @@ impl AudioConfigInternal for AudioMixerSettings {
                 message: "must be greater than or equal to physical_voices".to_string(),
             });
         }
-        acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-            ring_ms: self.stream_ring_ms,
-            decode_frames: self.stream_decode_frames,
-            read_chunk_bytes: self.stream_read_chunk_bytes,
-            refill_percent: self.stream_refill_percent,
-            prebuffer_percent: self.stream_prebuffer_percent,
-        }
-        .validate()
-        .map_err(|error| SettingsError::InvalidValue {
-            field: "stream_buffers".into(),
-            message: error.to_string(),
-        })?;
+        acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+            .with_ring_ms(self.stream_ring_ms)
+            .with_decode_frames(self.stream_decode_frames)
+            .with_read_chunk_bytes(self.stream_read_chunk_bytes)
+            .with_refill_percent(self.stream_refill_percent)
+            .with_prebuffer_percent(self.stream_prebuffer_percent)
+            .validate()
+            .map_err(|error| SettingsError::InvalidValue {
+                field: "stream_buffers".into(),
+                message: error.to_string(),
+            })?;
         for (field, value, maximum) in [
             ("max_stream_voices", self.max_stream_voices, 256),
             ("physical_voices", self.physical_voices, 256),

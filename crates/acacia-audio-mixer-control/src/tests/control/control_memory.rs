@@ -8,30 +8,20 @@ use acacia_audio_mixer::config::{AudioBusConfig, AudioSendConfig, AudioVcaConfig
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        buses: vec![
-            AudioBusConfig {
-                name: "Singing".into(),
-                vca: Some("Performers".into()),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Room".into(),
-                ..Default::default()
-            },
-        ],
-        vcas: vec![AudioVcaConfig {
-            name: "Performers".into(),
-            volume_db: -6.0,
-        }],
-        sends: vec![AudioSendConfig {
-            source: "Singing".into(),
-            target: "Room".into(),
-            level: 0.5,
-            tap: AudioSendTap::PostFader,
-        }],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_buses(vec![
+            AudioBusConfig::default().with_name("Singing").with_vca("Performers"),
+            AudioBusConfig::default().with_name("Room"),
+        ])
+        .with_vcas(vec![
+            AudioVcaConfig::default().with_name("Performers").with_volume_db(-6.0),
+        ])
+        .with_sends(vec![AudioSendConfig::new(
+            "Singing",
+            "Room",
+            0.5,
+            AudioSendTap::PostFader,
+        )])
 }
 
 #[test]

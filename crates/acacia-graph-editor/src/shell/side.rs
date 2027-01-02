@@ -21,9 +21,10 @@ use acacia_ui_mount::{
 use acacia_window::WindowInputFrames;
 
 use super::{
-    Graph, SHOWN,
+    Graph,
     editing::{Editing, Target, commit_edit},
     rows::property_item,
+    shown,
     sliders::Sliders,
 };
 use acacia_editor_ui::ui_event;
@@ -133,7 +134,7 @@ impl Plane {
     pub fn observe(&mut self, doc: &Document<'_>, frames: &WindowInputFrames, session: &SessionHandle) -> bool {
         let bounds = doc
             .get_element_by_id("graph-point-plane")
-            .filter(|el| el.check_visibility(SHOWN))
+            .filter(|el| el.check_visibility(shown()))
             .and_then(|el| element_layout_rect(&el))
             .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();

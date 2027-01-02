@@ -137,13 +137,7 @@ fn transition_instrument_tail_follows_controls_and_never_inherits_event_loops() 
 #[test]
 fn cancellation_and_supersession_release_every_prepared_instrument_slot() {
     for supersede in [false, true] {
-        let mut h = Harness::with_config(
-            AudioMixerSettings {
-                virtual_voices: 3,
-                ..Default::default()
-            },
-            16,
-        );
+        let mut h = Harness::with_config(AudioMixerSettings::default().with_virtual_voices(3), 16);
         h.clip("sting", 192);
         let mut data = authored(false);
         let mut next = data.timeline.transitions[0].clone();

@@ -11,6 +11,7 @@ mod snapshot;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioEnvelopeMode {
     /// Follow the largest absolute sample across channels.
     #[default]
@@ -20,6 +21,7 @@ pub enum AudioEnvelopeMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioEnvelopeOptions {
     /// One-pole time constant in milliseconds (63.2% of an amplitude/power step).
     /// Zero follows a rising level immediately.
@@ -29,6 +31,32 @@ pub struct AudioEnvelopeOptions {
     /// Frames between publications; smoothing still advances on every sample.
     pub hop_size: usize,
     pub mode: AudioEnvelopeMode,
+}
+
+impl AudioEnvelopeOptions {
+    /// Replaces [`Self::attack_ms`].
+    pub fn with_attack_ms(mut self, attack_ms: f32) -> Self {
+        self.attack_ms = attack_ms;
+        self
+    }
+
+    /// Replaces [`Self::release_ms`].
+    pub fn with_release_ms(mut self, release_ms: f32) -> Self {
+        self.release_ms = release_ms;
+        self
+    }
+
+    /// Replaces [`Self::hop_size`].
+    pub fn with_hop_size(mut self, hop_size: usize) -> Self {
+        self.hop_size = hop_size;
+        self
+    }
+
+    /// Replaces [`Self::mode`].
+    pub fn with_mode(mut self, mode: AudioEnvelopeMode) -> Self {
+        self.mode = mode;
+        self
+    }
 }
 
 impl Default for AudioEnvelopeOptions {
@@ -43,6 +71,7 @@ impl Default for AudioEnvelopeOptions {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[non_exhaustive]
 pub struct AudioEnvelopeSnapshot {
     /// Linear amplitude, including in RMS mode. Values may exceed full scale.
     pub level: f32,
@@ -50,6 +79,32 @@ pub struct AudioEnvelopeSnapshot {
     /// Clock immediately after the sample that produced this reading.
     pub dsp_sample: u64,
     pub sequence: u64,
+}
+
+impl AudioEnvelopeSnapshot {
+    /// Replaces [`Self::level`].
+    pub fn with_level(mut self, level: f32) -> Self {
+        self.level = level;
+        self
+    }
+
+    /// Replaces [`Self::sample_rate`].
+    pub fn with_sample_rate(mut self, sample_rate: u32) -> Self {
+        self.sample_rate = sample_rate;
+        self
+    }
+
+    /// Replaces [`Self::dsp_sample`].
+    pub fn with_dsp_sample(mut self, dsp_sample: u64) -> Self {
+        self.dsp_sample = dsp_sample;
+        self
+    }
+
+    /// Replaces [`Self::sequence`].
+    pub fn with_sequence(mut self, sequence: u64) -> Self {
+        self.sequence = sequence;
+        self
+    }
 }
 
 #[derive(Debug, Default)]

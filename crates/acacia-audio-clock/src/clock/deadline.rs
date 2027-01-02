@@ -23,6 +23,7 @@ pub use recording::{RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledT
 
 /// An absolute sample or a retained position on a musical clock.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum AudioScheduledTime {
     DspSample(u64),
     Musical(MusicalTime),

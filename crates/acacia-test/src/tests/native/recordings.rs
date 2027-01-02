@@ -1,6 +1,6 @@
+use acacia_app::Time;
 use acacia_ecs::FixedTimestep;
 use acacia_script_host::access::ResourceAccessRegistry;
-use acacia_script_rs::script::Time;
 use acacia_script_time::time::TimeSnapshot;
 
 use super::*;

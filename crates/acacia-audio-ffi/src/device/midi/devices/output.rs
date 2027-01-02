@@ -26,8 +26,14 @@ pub unsafe extern "C" fn acacia_audio_midi_output_open(
         let port = unsafe { abi::utf8(port, length) };
         let result = value::name("port", port).and_then(|port| {
             register(|audio| {
-                MidiOutput::open(audio, port, MidiQueueOptions { capacity, max_bytes })
-                    .map(|output| Device::Output(output, None))
+                MidiOutput::open(
+                    audio,
+                    port,
+                    MidiQueueOptions::default()
+                        .with_capacity(capacity)
+                        .with_max_bytes(max_bytes),
+                )
+                .map(|output| Device::Output(output, None))
             })
         });
         value::write(out, result)

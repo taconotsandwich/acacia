@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum AudioTransitionLatePolicy {
     /// Keep the source playing until destination data and voice capacity are
     /// available, then crossfade both groups for the full authored duration.

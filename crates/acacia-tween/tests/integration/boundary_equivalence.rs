@@ -38,16 +38,18 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
         }
         let handle = acacia_tween::engine::clip_play(
             &clip
-                .with(TweenSettings {
-                    repeat: match mode {
-                        TweenCycleMode::Restart => TweenRepeat::restart(4),
-                        TweenCycleMode::Yoyo => TweenRepeat::yoyo(2),
-                        TweenCycleMode::Rewind => TweenRepeat::rewind(2),
-                        TweenCycleMode::Incremental => TweenRepeat::incremental(4),
-                    }
-                    .unwrap(),
-                    ..Default::default()
-                })
+                .with(
+                    TweenSettings::default().with_repeat(
+                        match mode {
+                            TweenCycleMode::Restart => TweenRepeat::restart(4),
+                            TweenCycleMode::Yoyo => TweenRepeat::yoyo(2),
+                            TweenCycleMode::Rewind => TweenRepeat::rewind(2),
+                            TweenCycleMode::Incremental => TweenRepeat::incremental(4),
+                            _ => unreachable!("the loop names every mode"),
+                        }
+                        .unwrap(),
+                    ),
+                )
                 .unwrap(),
             &mut world,
         )

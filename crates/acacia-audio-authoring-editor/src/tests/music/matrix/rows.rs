@@ -19,11 +19,8 @@ fn every_field_of_a_rule_comes_back_from_its_row() {
         .enumerate()
         .map(|(index, shape)| MusicTransitionRule {
             sync: MusicSync::NextBeat,
-            fade_out: AudioFade {
-                seconds: index as f32 * 0.25,
-                shape,
-            },
-            fade_in: AudioFade { seconds: 0.125, shape },
+            fade_out: AudioFade::new(index as f32 * 0.25, shape),
+            fade_in: AudioFade::new(0.125, shape),
             ..rule(named(&format!("from {index}")), MusicRuleMatch::Any)
         })
         .collect();
@@ -78,10 +75,7 @@ fn a_row_shows_only_what_differs_from_the_runtimes_defaults() {
         [MusicTransitionRule {
             sync: MusicSync::NextBar,
             fade_out: AudioFade::linear(0.5),
-            fade_in: AudioFade {
-                seconds: 0.0,
-                shape: CurveShape::EaseIn,
-            },
+            fade_in: AudioFade::new(0.0, CurveShape::EaseIn),
             bridge: Some("b".to_owned()),
             destination_marker: Some("m".to_owned()),
             ..rule(named("grass"), MusicRuleMatch::Any)

@@ -10,21 +10,10 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 fn world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        buses: vec![
-            AudioBusConfig {
-                name: "Music".into(),
-                id: Some(42),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Return".into(),
-                id: Some(701),
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buses(vec![
+        AudioBusConfig::default().with_name("Music").with_id(42),
+        AudioBusConfig::default().with_name("Return").with_id(701),
+    ]);
     let (tx, rx) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();

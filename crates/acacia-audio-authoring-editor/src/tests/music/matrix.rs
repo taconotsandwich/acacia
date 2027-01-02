@@ -145,14 +145,8 @@ fn saved_rules_reopen_as_typed_beside_all_the_panel_left_alone() {
         switch.rules[1],
         MusicTransitionRule {
             sync: MusicSync::NextBeat,
-            fade_out: AudioFade {
-                seconds: 0.25,
-                shape: CurveShape::SCurve,
-            },
-            fade_in: AudioFade {
-                seconds: 0.5,
-                shape: CurveShape::EaseOut,
-            },
+            fade_out: AudioFade::new(0.25, CurveShape::SCurve),
+            fade_in: AudioFade::new(0.5, CurveShape::EaseOut),
             bridge: Some(BRIDGE.to_owned()),
             destination_marker: Some("mid".to_owned()),
             ..rule(named("grass"), named("stone"))

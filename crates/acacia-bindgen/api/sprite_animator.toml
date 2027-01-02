@@ -108,6 +108,15 @@ params = [
 doc = "Write playback progress in [0, 1] to out, or -1 while the bound clip has not loaded or when it has no duration."
 
 [[functions]]
+name = "acacia_sprite_animator_speed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Write the playback speed multiplier of an entity's SpriteAnimator to out."
+
+[[functions]]
 name = "acacia_sprite_animator_play_owned"
 returns = "StatusCode"
 params = [

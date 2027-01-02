@@ -130,7 +130,7 @@ fn quality_text(quality: AudioTimeStretchQuality) -> &'static str {
     match quality {
         AudioTimeStretchQuality::LowLatency => "low latency",
         AudioTimeStretchQuality::Balanced => "balanced",
-        AudioTimeStretchQuality::HighQuality => "high quality",
+        _ => "high quality",
     }
 }
 

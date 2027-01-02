@@ -40,10 +40,7 @@ fn delayed_claim_preserves_prior_writes_markers_and_the_victims_boundary_time() 
         let (mut world, entity) = setup();
         let delayed = acacia_tween::engine::clip_play(
             &movement(entity, 20., 1.)
-                .with(TweenSettings {
-                    delay: 0.5,
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_delay(0.5))
                 .unwrap(),
             &mut world,
         )
@@ -87,10 +84,7 @@ fn natural_completion_at_activation_boundary_keeps_its_completed_outcome() {
     for pending_first in [false, true] {
         let (mut world, entity) = setup();
         let pending = movement(entity, 20., 1.)
-            .with(TweenSettings {
-                delay: 0.5,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_delay(0.5))
             .unwrap();
         let (old, new) = if pending_first {
             let new = acacia_tween::engine::clip_play(&pending, &mut world).unwrap();
@@ -114,11 +108,11 @@ fn rejected_deferred_claim_has_an_outcome_and_does_not_replace_the_owner() {
     let (mut world, entity) = setup();
     let reject = acacia_tween::engine::clip_play(
         &movement(entity, 20., 1.)
-            .with(TweenSettings {
-                delay: 0.5,
-                conflict: TweenConflictPolicy::Reject,
-                ..Default::default()
-            })
+            .with(
+                TweenSettings::default()
+                    .with_delay(0.5)
+                    .with_conflict(TweenConflictPolicy::Reject),
+            )
             .unwrap(),
         &mut world,
     )
@@ -138,10 +132,7 @@ fn rejected_deferred_claim_has_an_outcome_and_does_not_replace_the_owner() {
 #[test]
 fn rejection_preserves_all_coexisting_owners_and_their_ordered_writes() {
     let (mut world, entity) = setup();
-    let settings = TweenSettings {
-        conflict: TweenConflictPolicy::Coexist,
-        ..Default::default()
-    };
+    let settings = TweenSettings::default().with_conflict(TweenConflictPolicy::Coexist);
     let first = acacia_tween::engine::clip_play(&movement(entity, 10., 2.).with(settings.clone()).unwrap(), &mut world)
         .unwrap();
     let second =
@@ -149,10 +140,7 @@ fn rejection_preserves_all_coexisting_owners_and_their_ordered_writes() {
     tick(&mut world, 0.25);
     let rejected = acacia_tween::engine::clip_play(
         &movement(entity, 30., 1.)
-            .with(TweenSettings {
-                conflict: TweenConflictPolicy::Reject,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_conflict(TweenConflictPolicy::Reject))
             .unwrap(),
         &mut world,
     )
@@ -171,10 +159,7 @@ fn seek_claims_only_reached_fields_and_captures_their_actual_start() {
     let (mut world, entity) = setup();
     let next = acacia_tween::engine::clip_play(
         &movement(entity, 10., 1.)
-            .with(TweenSettings {
-                delay: 1.,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_delay(1.))
             .unwrap(),
         &mut world,
     )
@@ -201,10 +186,7 @@ fn a_final_zero_duration_child_claims_and_writes_before_the_root_completes() {
     .unwrap();
     let next = acacia_tween::engine::clip_play(
         &movement(entity, 20., 1.)
-            .with(TweenSettings {
-                delay: 0.5,
-                ..Default::default()
-            })
+            .with(TweenSettings::default().with_delay(0.5))
             .unwrap(),
         &mut world,
     )
@@ -236,10 +218,7 @@ fn conflict_results_follow_creation_order_after_physical_slots_are_recycled() {
                     Vector3::ZERO,
                     Vector3::UNIT_X * 20.,
                     1.,
-                    TweenSettings {
-                        conflict: policy,
-                        ..Default::default()
-                    },
+                    TweenSettings::default().with_conflict(policy),
                 )
                 .unwrap(),
                 &mut world,
@@ -264,10 +243,7 @@ fn admission_at_full_capacity_does_not_prematurely_replace_an_owner() {
     assert_eq!(
         acacia_tween::engine::clip_play(
             &movement(entity, 20., 1.)
-                .with(TweenSettings {
-                    delay: 0.5,
-                    ..Default::default()
-                })
+                .with(TweenSettings::default().with_delay(0.5))
                 .unwrap(),
             &mut world
         )
@@ -291,10 +267,7 @@ fn explicit_starts_wait_for_activation_and_seek_restores_nonuniform_scale() {
             TweenTarget::uniform_scale_3d(entity).unwrap(),
             10.,
             1.,
-            TweenSettings {
-                delay: 1.,
-                ..Default::default()
-            },
+            TweenSettings::default().with_delay(1.),
         )
         .unwrap(),
         &mut world,
@@ -312,10 +285,7 @@ fn explicit_starts_wait_for_activation_and_seek_restores_nonuniform_scale() {
             Vector3::UNIT_X * 50.,
             Vector3::UNIT_X * 100.,
             1.,
-            TweenSettings {
-                delay: 0.5,
-                ..Default::default()
-            },
+            TweenSettings::default().with_delay(0.5),
         )
         .unwrap(),
         &mut world,
@@ -369,10 +339,7 @@ fn crowded_claims_bound_candidate_work_without_conflicting_adjacent_axes() {
             let target = TweenTarget::local_position_3d(entity).unwrap();
             let mut owners = Vec::new();
             for _ in 0..count {
-                let settings = TweenSettings {
-                    conflict: TweenConflictPolicy::Coexist,
-                    ..Default::default()
-                };
+                let settings = TweenSettings::default().with_conflict(TweenConflictPolicy::Coexist);
                 let clip = if adjacent {
                     TweenClip::to(
                         TweenTarget::axis(target.clone(), TweenAxis::X).unwrap(),
@@ -387,10 +354,7 @@ fn crowded_claims_bound_candidate_work_without_conflicting_adjacent_axes() {
                 owners.push(acacia_tween::engine::clip_play(&clip, &mut world).unwrap());
             }
             tick(&mut world, 0.);
-            let settings = TweenSettings {
-                conflict: policy,
-                ..Default::default()
-            };
+            let settings = TweenSettings::default().with_conflict(policy);
             let clip = if adjacent {
                 TweenClip::to(TweenTarget::axis(target, TweenAxis::Y).unwrap(), 20., 100., settings).unwrap()
             } else {

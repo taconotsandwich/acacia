@@ -6,7 +6,7 @@ public readonly record struct AudioPcmRead(
     ulong SourceFrame,
     ulong HostTimeNanos,
     ulong DspSample,
-    uint DspSampleRate,
+    int DspSampleRate,
     ulong DroppedFrames,
     bool Discontinuous,
     AudioTimestampSource TimestampSource
@@ -18,7 +18,7 @@ public readonly record struct AudioPcmRead(
             read.SourceFrame,
             read.HostTimeNanos,
             read.DspSample,
-            read.DspSampleRate,
+            (int)read.DspSampleRate,
             read.DroppedFrames,
             read.Discontinuous != 0,
             (AudioTimestampSource)read.TimestampSource

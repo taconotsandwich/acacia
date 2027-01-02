@@ -15,30 +15,19 @@ use acacia_loader::Handle;
 use std::sync::Arc;
 
 fn harness() -> Harness {
-    let config = AudioMixerSettings {
-        buses: vec![
-            AudioBusConfig {
-                name: "Parent".into(),
-                id: Some(1),
-                volume_db: -6.020_6,
-                effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Child".into(),
-                id: Some(2),
-                volume_db: -12.041_2,
-                effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Return".into(),
-                id: Some(3),
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_buses(vec![
+        AudioBusConfig::default()
+            .with_name("Parent")
+            .with_id(1)
+            .with_volume_db(-6.020_6)
+            .with_effects(vec![AudioEffectConfig::Gain { gain_db: 0.0 }]),
+        AudioBusConfig::default()
+            .with_name("Child")
+            .with_id(2)
+            .with_volume_db(-12.041_2)
+            .with_effects(vec![AudioEffectConfig::Gain { gain_db: 0.0 }]),
+        AudioBusConfig::default().with_name("Return").with_id(3),
+    ]);
     let mut h = Harness::with_config(config, 32);
     h.clip("tone", 96_000);
     h

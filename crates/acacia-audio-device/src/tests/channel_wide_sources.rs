@@ -26,13 +26,11 @@ struct Harness {
 
 impl Harness {
     fn new(channels: u16) -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 128,
-            mix_layout: Some(AudioSpeakerLayout::for_channels(channels).unwrap()),
-            physical_voices: 1,
-            virtual_voices: 4,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(128)
+            .with_mix_layout(AudioSpeakerLayout::for_channels(channels).unwrap())
+            .with_physical_voices(1)
+            .with_virtual_voices(4);
         let (sender, commands) = crossbeam_channel::bounded(16);
         let audio = AudioState::new(sender, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -82,17 +80,15 @@ fn wide_clip_channels_match_independent_mono_resampling_and_time_stretch() {
     for channels in [12, 64] {
         for (rate, tempo) in [(48_000, 1.0), (32_000, 1.0), (32_000, 1.25)] {
             let pcm = signal(channels, 512);
-            let options = AudioPlayOptions {
-                looping: true,
-                loop_region: Some(37..479),
-                playback_rate: 1.137,
-                time_stretch: AudioTimeStretchOptions {
-                    tempo,
-                    quality: AudioTimeStretchQuality::LowLatency,
-                    ..Default::default()
-                },
-                ..Default::default()
-            };
+            let options = AudioPlayOptions::default()
+                .with_looping(true)
+                .with_loop_region(37..479)
+                .with_playback_rate(1.137)
+                .with_time_stretch(
+                    AudioTimeStretchOptions::default()
+                        .with_tempo(tempo)
+                        .with_quality(AudioTimeStretchQuality::LowLatency),
+                );
             let mut wide = Harness::new(channels);
             play_buffer(&mut wide, pcm.clone(), rate, &options);
             let mut references = [Harness::new(1), Harness::new(1)];
@@ -128,13 +124,11 @@ fn wide_pcm_keeps_history_during_virtualization_and_resets_it_on_flush() {
     for channels in [12, 64] {
         let mut actual = Harness::new(channels);
         let mut reference = Harness::new(channels);
-        let options = AudioPcmStreamOptions {
-            sample_rate: 44_100,
-            channels,
-            latency_ms: 30,
-            priority: acacia_audio_core::AudioPriority::new(1),
-            ..Default::default()
-        };
+        let options = AudioPcmStreamOptions::default()
+            .with_sample_rate(44_100)
+            .with_channels(channels)
+            .with_latency_ms(30)
+            .with_priority(acacia_audio_core::AudioPriority::new(1));
         let mut writer = actual.audio.play_pcm_stream(options.clone()).unwrap();
         let mut expected_writer = reference.audio.play_pcm_stream(options).unwrap();
         let pcm = signal(channels, 512);
@@ -144,11 +138,9 @@ fn wide_pcm_keeps_history_during_virtualization_and_resets_it_on_flush() {
             &mut actual,
             vec![0.0; usize::from(channels) * 256],
             48_000,
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_priority(acacia_audio_core::AudioPriority::new(255))
+                .with_looping(true),
         );
         for frames in [1, 7, 19] {
             actual.render(frames);

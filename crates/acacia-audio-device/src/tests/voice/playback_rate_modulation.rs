@@ -99,12 +99,10 @@ fn engine(
             voice_id,
             granular: acacia_audio_voice::voice::granular::Granulator::new(
                 &AudioClip::buffered(data, 48_000, 1, 8192, 8192.0 / 48_000.0),
-                AudioGranularOptions {
-                    grain_seconds: 0.02,
-                    grains_per_second: 200.0,
-                    position_spread_seconds: 0.01,
-                    ..Default::default()
-                },
+                AudioGranularOptions::default()
+                    .with_grain_seconds(0.02)
+                    .with_grains_per_second(200.0)
+                    .with_position_spread_seconds(0.01),
                 &acacia_audio_core::AudioMemory::default(),
             )
             .unwrap(),
@@ -271,10 +269,7 @@ fn variable_playback_rate_wraps_source_loops_without_resetting_modulator_phase()
 #[test]
 fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
     let render = |modulated: bool| {
-        let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
         let (tx, rx) = crossbeam_channel::bounded(1);
         let mut audio = AudioState::new(tx, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -285,10 +280,7 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
             .play(
                 &clip,
                 &acacia_audio_mixer_control::preset::PresetPlayOptions {
-                    options: AudioPlayOptions {
-                        playback_rate: if modulated { 1.0 } else { 2.0 },
-                        ..Default::default()
-                    },
+                    options: AudioPlayOptions::default().with_playback_rate(if modulated { 1.0 } else { 2.0 }),
                     preset: Some(AudioPreset {
                         modulators: vec![modulated.then(|| fixed(2.0))],
                         effects: vec![
@@ -321,11 +313,9 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
 #[test]
 fn playback_rate_modulation_callbacks_keep_fixed_render_capacity_at_all_voice_counts() {
     for voices in [1, 16, 64] {
-        let config = AudioMixerSettings {
-            physical_voices: voices,
-            buffer_size: 512,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_physical_voices(voices)
+            .with_buffer_size(512);
         let mut mixer = MixerEngine::new_from_config(&config);
         let data: Arc<[f32]> = (0..48_000).map(|i| (i as f32 * 0.03).sin()).collect();
         for id in 1..=voices {

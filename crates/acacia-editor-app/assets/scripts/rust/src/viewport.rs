@@ -23,11 +23,10 @@ pub(crate) fn listen_for_game_keys(ctx: &ScriptCtx<'_>, doc: &Document<'_>, elem
     let listener = ctx.ui_listener(prevent_game_key_default);
     let _ = el.add_event_listener(
         "keydown",
-        UIListenerOptions {
-            capture: false,
-            passive: false,
-            once: false,
-        },
+        UIListenerOptions::default()
+            .with_capture(false)
+            .with_passive(false)
+            .with_once(false),
         listener,
     );
 }

@@ -287,14 +287,16 @@ fn apply_curve_interpolation(document: &mut TweenDocument, ctx: &EditContext<'_>
     };
     let keys: Vec<_> = curve
         .keys()
-        .map(|k| CurveKey {
-            time: k.time,
-            value: k.value,
-            in_tangent: (target == CurveInterpolation::CubicHermite).then_some(k.in_tangent.unwrap_or(0.0)),
-            out_tangent: (target == CurveInterpolation::CubicHermite).then_some(k.out_tangent.unwrap_or(0.0)),
-            in_weight: k.in_weight.filter(|_| target == CurveInterpolation::CubicHermite),
-            out_weight: k.out_weight.filter(|_| target == CurveInterpolation::CubicHermite),
-            ease: k.ease,
+        .map(|k| {
+            let mut key = CurveKey::new(k.time, k.value);
+            if target == CurveInterpolation::CubicHermite {
+                key.in_tangent = Some(k.in_tangent.unwrap_or(0.0));
+                key.out_tangent = Some(k.out_tangent.unwrap_or(0.0));
+                key.in_weight = k.in_weight;
+                key.out_weight = k.out_weight;
+            }
+            key.ease = k.ease;
+            key
         })
         .collect();
     let updated = rebuilt(&curve, keys, target)?;

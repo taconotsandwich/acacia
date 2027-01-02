@@ -6,7 +6,7 @@ namespace Acacia.Engine.Audio;
 /// </summary>
 public readonly record struct AudioGranularOptions
 {
-    private readonly ushort? _maxGrains;
+    private readonly int? _maxGrains;
     private readonly float? _grainsPerSecond;
     private readonly float? _grainSeconds;
     private readonly float? _grainPitch;
@@ -17,10 +17,10 @@ public readonly record struct AudioGranularOptions
     private readonly bool _notLooping;
 
     /// <summary>Preallocated pool size, 1..1024; fixed for this voice's lifetime.</summary>
-    public ushort MaxGrains
+    public int MaxGrains
     {
         get => _maxGrains ?? 64;
-        init => _maxGrains = Unset.Store<ushort>(value, 64);
+        init => _maxGrains = Unset.Store<int>(value, 64);
     }
     public float GrainsPerSecond
     {
@@ -102,7 +102,7 @@ public readonly record struct AudioGranularOptions
             Probability = Probability,
             PlaybackRate = PlaybackRate,
             Seed = Seed,
-            MaxGrains = MaxGrains,
+            MaxGrains = (ushort)MaxGrains,
             Envelope = (byte)Envelope,
             Looping = (byte)(Looping ? 1 : 0),
         };

@@ -15,17 +15,18 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
 
 fn notice(index: usize) -> PendingNotice {
-    PendingNotice::ConcurrencyDecision(AudioConcurrencyDecision {
-        kind: AudioConcurrencyDecisionKind::Rejected,
-        playback: AudioConcurrencyPlayback::Voice(AudioVoiceId::from_raw(index as u32)),
-        replacement: None,
-        owner: acacia_audio_core::engine::owner_from_code(index as u64),
-        scope: AudioConcurrencyScope::Group,
-        name: format!("voice-{index}-聲"),
-        reason: AudioConcurrencyReason::CountLimit,
-        rule: None,
-        dsp_sample: index as u64,
-        sample_rate: 48_000,
+    PendingNotice::ConcurrencyDecision({
+        let mut value = AudioConcurrencyDecision::new(
+            AudioConcurrencyDecisionKind::Rejected,
+            AudioConcurrencyPlayback::Voice(AudioVoiceId::from_raw(index as u32)),
+            AudioConcurrencyScope::Group,
+            format!("voice-{index}-聲"),
+            AudioConcurrencyReason::CountLimit,
+            index as u64,
+            48_000,
+        );
+        value.owner = acacia_audio_core::engine::owner_from_code(index as u64);
+        value
     })
 }
 

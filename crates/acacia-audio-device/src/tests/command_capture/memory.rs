@@ -170,7 +170,7 @@ fn replay_recording_exports_keep_the_original_budget_until_the_clip_is_released(
     let mut control = AudioMixer::new(run.audio.mixer_parts(), &AudioMixerSettings::default()).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let recording = control
-        .start_recording(AudioBusId::MASTER, AudioRecordingOptions { max_frames: 16 })
+        .start_recording(AudioBusId::MASTER, AudioRecordingOptions::default().with_max_frames(16))
         .unwrap();
     run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
     run.render(32);
@@ -214,10 +214,7 @@ fn replay_buffered_and_granular_samples_admit_before_conversion_and_release_afte
             let mut run = Run::new();
             let source = clip();
             let start = |run: &mut Run| {
-                let options = AudioPlayOptions {
-                    looping: !granular,
-                    ..Default::default()
-                };
+                let options = AudioPlayOptions::default().with_looping(!granular);
                 if granular {
                     run.audio.play_granular(&source, Default::default(), &options).unwrap();
                 } else {

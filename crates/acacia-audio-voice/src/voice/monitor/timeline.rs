@@ -26,9 +26,16 @@ impl std::ops::DerefMut for MarkerSender {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioVoiceMarker {
     pub index: u32,
     pub dsp_sample: u64,
+}
+
+impl AudioVoiceMarker {
+    pub const fn new(index: u32, dsp_sample: u64) -> Self {
+        Self { index, dsp_sample }
+    }
 }
 #[derive(Clone)]
 pub struct RenderProgress {

@@ -122,11 +122,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
     {
         let world = backend.session_world_mut().unwrap();
         InputState::of_mut(&mut world.resource_mut::<Input>()).add_provider(Box::new(pad.clone()));
-        let instant = AudioEnvelopeOptions {
-            attack_ms: 0.0,
-            release_ms: 0.0,
-            ..Default::default()
-        };
+        let instant = AudioEnvelopeOptions::default().with_attack_ms(0.0).with_release_ms(0.0);
         let resources = world.resources();
         let mut audio = resources.borrow_mut::<Audio>().unwrap();
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
@@ -138,14 +134,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
         let frames = 48_000;
         let clip = AudioClip::buffered(vec![0.5; frames].into(), 48_000, 1, frames as u64, 1.0);
         state
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    bus,
-                    looping: true,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &AudioPlayOptions::default().with_bus(bus).with_looping(true))
             .unwrap();
     }
     backend.step(1).unwrap();

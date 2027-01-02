@@ -55,12 +55,9 @@ impl PlayTrackClip {
         }
         let speed = match engine::check_animator_2d_speed(config.speed) {
             Ok(speed) => speed,
-            Err(message) => return fail(PLAY_TRACK_CLIP, TaskFailure::InvalidConfiguration, message),
+            Err(err) => return fail(PLAY_TRACK_CLIP, TaskFailure::InvalidConfiguration, &err.to_string()),
         };
-        let fade = match engine::check_animator_2d_fade(AnimationFade {
-            seconds: config.mix_duration,
-            ..AnimationFade::default()
-        }) {
+        let fade = match engine::check_animator_2d_fade(AnimationFade::default().with_seconds(config.mix_duration)) {
             Ok(fade) => fade,
             Err(err) => return fail(PLAY_TRACK_CLIP, TaskFailure::InvalidConfiguration, &err.to_string()),
         };

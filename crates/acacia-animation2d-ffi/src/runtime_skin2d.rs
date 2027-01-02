@@ -11,12 +11,12 @@ use acacia_scripting_core::ffi::access::{no_world_status, read_world};
 use acacia_scripting_core::{StatusCode, report};
 
 use crate::ffi_helpers::{invalid_argument, parse_asset_id, read_utf8_arg};
+use crate::refusal::refuse_runtime_skin;
 
 static OWNERS: SyncHandleTable<RuntimeSkinOwnerRef2D> = SyncHandleTable::new();
 
 pub(crate) fn map_runtime_skin_err(err: RuntimeSkin2DError) -> StatusCode {
-    set_last_error(&err.to_string());
-    match err {
+    let status = match err {
         RuntimeSkin2DError::NoSkinStore | RuntimeSkin2DError::UnresolvedAsset | RuntimeSkin2DError::WorldDropped => {
             StatusCode::NotReady
         }
@@ -26,7 +26,8 @@ pub(crate) fn map_runtime_skin_err(err: RuntimeSkin2DError) -> StatusCode {
         | RuntimeSkin2DError::SlotEntryNotFound
         | RuntimeSkin2DError::CapacityExceeded => StatusCode::InvalidArgument,
         _ => StatusCode::InternalError,
-    }
+    };
+    refuse_runtime_skin(status, &err)
 }
 
 pub(crate) fn resolve_owner(id: u64) -> Result<RuntimeSkinOwnerRef2D, StatusCode> {

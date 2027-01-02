@@ -204,7 +204,7 @@ fn cases() -> Vec<Case> {
             AudioCodec::Wav | AudioCodec::Flac => 3e-5,
             AudioCodec::Qoa => 4e-3,
             AudioCodec::Opus => 1e-2,
-            AudioCodec::Mp3 | AudioCodec::Vorbis => unreachable!("{codec:?} has no encoder"),
+            _ => unreachable!("{codec:?} has no encoder"),
         };
         Case {
             codec,

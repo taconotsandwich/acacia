@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Determines when a <c>Parallel</c> behavior-tree node resolves.</summary>
-public enum ParallelPolicy
+public enum ParallelPolicy : byte
 {
     /// <summary>Succeeds when any child succeeds; fails only when every child fails.</summary>
     RequireOne,

@@ -39,10 +39,7 @@ fn start(h: &mut Harness, id: AudioEventId) {
 }
 
 fn settings(rule: AudioConcurrencyRule) -> AudioConcurrencySettings {
-    AudioConcurrencySettings {
-        rule,
-        ..Default::default()
-    }
+    AudioConcurrencySettings::default().with_rule(rule)
 }
 
 #[test]
@@ -81,13 +78,7 @@ fn oldest_uses_admission_order_and_quietest_refreshes_live_volume() {
     for rule in [AudioConcurrencyRule::StopOldest, AudioConcurrencyRule::StopQuietest] {
         let mut h = Harness::new(8);
         h.audio
-            .configure_concurrency(
-                "shared",
-                AudioConcurrencySettings {
-                    max_count: 2,
-                    ..settings(rule)
-                },
-            )
+            .configure_concurrency("shared", settings(rule).with_max_count(2))
             .unwrap();
         let a = create(&mut h, "a", &["shared"]);
         let b = create(&mut h, "b", &["shared"]);
@@ -159,10 +150,7 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
             h.audio
                 .set_listener(
                     0,
-                    Some(AudioListener {
-                        position: (glam::Vec3::X * 10.0).to_script(),
-                        ..Default::default()
-                    }),
+                    Some(AudioListener::default().with_position((glam::Vec3::X * 10.0).to_script())),
                 )
                 .unwrap();
             h.events.update_spatial(0.01, |_| None);
@@ -192,10 +180,7 @@ fn rejection_by_a_later_group_does_not_steal_from_earlier_groups_or_reset_cooldo
     h.audio
         .configure_concurrency(
             "cooldown",
-            AudioConcurrencySettings {
-                retrigger_seconds: 1.0,
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default().with_retrigger_seconds(1.0),
         )
         .unwrap();
     let a = create(&mut h, "a", &["steal"]);
@@ -238,11 +223,9 @@ fn owner_limits_and_cooldowns_use_the_dsp_clock_even_after_stop_and_release() {
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                limit_to_owner: true,
-                retrigger_seconds: 0.5,
-                ..settings(AudioConcurrencyRule::StopOldest)
-            },
+            settings(AudioConcurrencyRule::StopOldest)
+                .with_limit_to_owner(true)
+                .with_retrigger_seconds(0.5),
         )
         .unwrap();
     let a = create(&mut h, "a", &["shared"]);
@@ -290,10 +273,7 @@ fn stealing_fades_survive_command_backpressure_and_release_the_reservation_immed
     h.audio
         .configure_concurrency(
             "shared",
-            AudioConcurrencySettings {
-                steal_fade: AudioFade::linear(0.01),
-                ..settings(AudioConcurrencyRule::StopOldest)
-            },
+            settings(AudioConcurrencyRule::StopOldest).with_steal_fade(AudioFade::linear(0.01)),
         )
         .unwrap();
     let mut a = event("a", &["shared"]);
@@ -323,22 +303,10 @@ fn configuration_and_authored_groups_validate_before_mutation() {
     let a = create(&mut h, "a", &["shared"]);
     assert!(h.events.start(a, Quantization::Immediate).is_err());
     for invalid in [
-        AudioConcurrencySettings {
-            max_count: 0,
-            ..Default::default()
-        },
-        AudioConcurrencySettings {
-            max_count: 4097,
-            ..Default::default()
-        },
-        AudioConcurrencySettings {
-            retrigger_seconds: f32::NAN,
-            ..Default::default()
-        },
-        AudioConcurrencySettings {
-            steal_fade: AudioFade::linear(-1.0),
-            ..Default::default()
-        },
+        AudioConcurrencySettings::default().with_max_count(0),
+        AudioConcurrencySettings::default().with_max_count(4097),
+        AudioConcurrencySettings::default().with_retrigger_seconds(f32::NAN),
+        AudioConcurrencySettings::default().with_steal_fade(AudioFade::linear(-1.0)),
     ] {
         assert!(h.audio.configure_concurrency("shared", invalid).is_err());
         assert!(h.audio.get_concurrency("shared").is_none());

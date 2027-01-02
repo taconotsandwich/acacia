@@ -2,8 +2,15 @@ use serde::{Deserialize, Serialize};
 
 /// Named section identifier within a montage asset.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct MontageSection {
     pub name: String,
+}
+
+impl MontageSection {
+    pub fn new(name: impl Into<String>) -> Self {
+        Self { name: name.into() }
+    }
 }
 
 /// What a new montage does to the playback already holding its slot. Every play
@@ -11,6 +18,7 @@ pub struct MontageSection {
 /// never an accident.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum SlotReplacement {
     /// Keep the current playback; the new one ends as `Rejected`.
     Reject = 0,
@@ -34,6 +42,7 @@ impl SlotReplacement {
 /// What a playback that named a section it does not have, or that holds no
 /// authority any more, gets back from a section request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum MontageSectionError {
     #[error("the playback is not the active montage of any slot")]
     NotActive,

@@ -3,7 +3,7 @@ namespace Acacia.Engine.Audio;
 /// <summary>How to capture a bus.</summary>
 public readonly record struct AudioCaptureOptions
 {
-    private readonly uint? _bufferMs;
+    private readonly int? _bufferMs;
 
     public AudioCaptureFormat Format { get; init; }
 
@@ -12,9 +12,9 @@ public readonly record struct AudioCaptureOptions
     /// only
     /// has to cover a stall of the disk.
     /// </summary>
-    public uint BufferMs
+    public int BufferMs
     {
         get => _bufferMs ?? 1000;
-        init => _bufferMs = Unset.Store<uint>(value, 1000);
+        init => _bufferMs = Unset.Store<int>(value, 1000);
     }
 }

@@ -16,10 +16,9 @@ fn command_replay_file_export_retries_after_io_failure_and_retains_the_capture()
         .start_capture(
             AudioBusId::MASTER,
             &source,
-            &acacia_audio_mixer::mixer::capture::AudioCaptureOptions {
-                format: acacia_audio_pcm::AudioCaptureFormat::Float32,
-                buffer_ms: 1000,
-            },
+            &acacia_audio_mixer::mixer::capture::AudioCaptureOptions::default()
+                .with_format(acacia_audio_pcm::AudioCaptureFormat::Float32)
+                .with_buffer_ms(1000),
         )
         .unwrap();
     run.play();

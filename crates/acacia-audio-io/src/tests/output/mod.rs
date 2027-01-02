@@ -175,10 +175,7 @@ fn buffered_play_command(
 
 #[test]
 fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
-    let config = AudioMixerSettings {
-        physical_voices: 2,
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default().with_physical_voices(2);
     let mut mixer = MixerEngine::new_from_config(&config);
     let (command_tx, mut command_rx) = runtime_channel(2);
     let runtime_control = AudioRuntimeControl::new(Default::default());
@@ -220,10 +217,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
         .listeners
         .set(
             0,
-            Some(acacia_audio_spatial::spatial::listeners::AudioListener {
-                position: [1.0; 3].into(),
-                ..Default::default()
-            }),
+            Some(acacia_audio_spatial::spatial::listeners::AudioListener::default().with_position([1.0; 3].into())),
         )
         .unwrap();
     mixer.clock.set_paused(true);
@@ -409,11 +403,9 @@ fn native_output_reports_autoplay_resumed_from_open() {
 fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 1,
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(1);
     let mut mixer = MixerEngine::new_from_config(&config);
     let (sender, mut receiver) = runtime_channel(200);
     let control = AudioRuntimeControl::new(Default::default());
@@ -462,10 +454,7 @@ fn audio_output_device_smoke_opens_default_stream() {
 #[test]
 #[ignore = "requires a real default audio output device"]
 fn audio_output_device_smoke_honors_requested_sample_rate() {
-    let config = AudioMixerSettings {
-        sample_rate: AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default().with_sample_rate(AUDIO_OUTPUT_PROBE_SAMPLE_RATE);
     let diagnostics = AudioDiagnostics::default();
     let runtime_control = AudioRuntimeControl::new(Default::default());
     runtime_control.begin_generation();
@@ -543,11 +532,8 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
     let before = clock.current_samples();
     assert!(before > 0, "the first output counted");
 
-    let config = AudioMixerSettings {
-        sample_rate: clock.sample_rate(),
-        output_device: Some(resources.format.as_ref().unwrap().device_id.clone()).filter(|id| !id.is_empty()),
-        ..config
-    };
+    let mut config = config.with_sample_rate(clock.sample_rate());
+    config.output_device = Some(resources.format.as_ref().unwrap().device_id.clone()).filter(|id| !id.is_empty());
     let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
     let (owner, reopened) = open_output(&config, diagnostics, control, Some(std::sync::Arc::clone(&clock)))

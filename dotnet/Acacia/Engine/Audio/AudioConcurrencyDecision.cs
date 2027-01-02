@@ -12,7 +12,7 @@ public readonly record struct AudioConcurrencyDecision(
     AudioConcurrencyReason Reason,
     AudioConcurrencyRule? Rule,
     ulong DspSample,
-    uint SampleRate
+    int SampleRate
 )
 {
     internal static AudioConcurrencyDecision DecodeEngineEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
@@ -53,7 +53,7 @@ public readonly record struct AudioConcurrencyDecision(
             (AudioConcurrencyReason)reason,
             rule == byte.MaxValue ? null : (AudioConcurrencyRule)rule,
             evt.U64Aux,
-            sampleRate
+            (int)sampleRate
         );
     }
 }

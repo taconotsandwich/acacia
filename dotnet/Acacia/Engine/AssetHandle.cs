@@ -90,7 +90,7 @@ public sealed class AssetHandle<T> : IDisposable
         {
             EnsureNotDisposed();
             if (_value == null)
-                throw new InvalidOperationException($"Asset '{AssetRef}' has no managed instance.");
+                throw new AssetException(AssetError.NotLoaded, $"Asset '{AssetRef}' has no managed instance.");
             return _value;
         }
     }
@@ -107,7 +107,7 @@ public sealed class AssetHandle<T> : IDisposable
                 return bytesAsset.Bytes;
             var handle = Handle;
             if (handle == 0)
-                throw new InvalidOperationException($"Asset '{AssetRef}' has no binary payload.");
+                throw new AssetException(AssetError.NotLoaded, $"Asset '{AssetRef}' has no binary payload.");
             return ReadNativeBytes(handle);
         }
     }
@@ -123,7 +123,7 @@ public sealed class AssetHandle<T> : IDisposable
                 return textAsset.Text;
             var handle = Handle;
             if (handle == 0)
-                throw new InvalidOperationException($"Asset '{AssetRef}' has no text payload.");
+                throw new AssetException(AssetError.NotLoaded, $"Asset '{AssetRef}' has no text payload.");
             return AssetServerAssetInterop.ReadUtf8(
                 handle,
                 NativeMethods.acacia_text_asset_text,
@@ -165,7 +165,8 @@ public sealed class AssetHandle<T> : IDisposable
             return Asset;
 
         var error = Error;
-        throw new InvalidOperationException(
+        throw new AssetException(
+            AssetError.LoadFailed,
             error == null
                 ? $"Asset '{AssetRef}' finished with state {state}."
                 : $"Asset '{AssetRef}' finished with state {state}: {error}"
@@ -182,14 +183,14 @@ public sealed class AssetHandle<T> : IDisposable
         if (len == 0)
             return null;
         if (len < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Asset error read failed."));
+            throw AssetException.Failure("Asset error read failed.");
 
         byte[] bytes = new byte[len];
         fixed (byte* ptr = bytes)
         {
             int required = NativeMethods.acacia_asset_handle_error(handle, (IntPtr)ptr, bytes.Length);
             if (required != bytes.Length)
-                throw new InvalidOperationException(NativeErrors.Describe("Asset error buffer contract was violated."));
+                throw AssetException.Failure("Asset error buffer contract was violated.");
         }
 
         return RuntimeReferenceGuards.GetUtf8String(bytes);

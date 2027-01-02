@@ -9,12 +9,10 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 #[test]
 fn a_secondary_output_leaves_command_capture_complete() {
     let mut run = Run::new();
-    let config = AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(64)
+        .with_physical_voices(4)
+        .with_virtual_voices(4);
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
@@ -30,13 +28,7 @@ fn a_secondary_output_leaves_command_capture_complete() {
         )
         .unwrap();
     run.audio
-        .play(
-            &clip(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     for frames in [37, 9, 23, 131] {
         run.render(frames);

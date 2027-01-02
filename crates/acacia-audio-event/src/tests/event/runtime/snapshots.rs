@@ -14,14 +14,12 @@ mod musical;
 mod owners;
 
 fn asset(h: &mut Harness, path: &str, fade_in: f32, fade_out: f32) -> AudioSnapshot {
-    let data = AudioSnapshot {
-        name: "duck".into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), -12.0)],
-        effect_params: vec![],
-        fade_in_seconds: fade_in,
-        fade_out_seconds: fade_out,
-    };
+    let data = AudioSnapshot::new("duck")
+        .with_priority(1)
+        .with_bus_volumes(vec![("Master".into(), -12.0)])
+        .with_effect_params(vec![])
+        .with_fade_in_seconds(fade_in)
+        .with_fade_out_seconds(fade_out);
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, data.clone());

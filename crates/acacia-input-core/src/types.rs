@@ -2,6 +2,7 @@ use acacia_core::{Quaternion, Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ActionPhase {
     Waiting,
     Started,
@@ -18,6 +19,7 @@ pub enum ActionType {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum InputValueKind {
     None,
     Button,
@@ -266,6 +268,7 @@ fn quaternion_angle_from_identity(bytes: &[u8], offset: usize) -> Option<f32> {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum InputValue {
     #[default]
     None,
@@ -395,6 +398,7 @@ pub enum AccessibilityMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum InputControlBindingKind {
     None,
     Button,
@@ -425,6 +429,7 @@ pub enum GamepadTrigger {
 /// fraction of the trigger's pull, 0 at rest to 1 fully pulled; strength and
 /// amplitude are 0 to 1.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum InputTriggerEffect {
     /// The trigger pulls freely.
     Off,
@@ -441,6 +446,7 @@ pub enum InputTriggerEffect {
 /// Whether the app may read the device's motion sensors.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum MotionSensorPermission {
     /// Nobody has asked to read motion sensors yet.
     #[default]

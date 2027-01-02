@@ -28,6 +28,7 @@ pub struct AudioMarkerNotice {
 
 /// A beat of the `BeatClock`.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AudioBeatEvent {
     pub beat: f64,
     pub bar: u32,
@@ -35,22 +36,53 @@ pub struct AudioBeatEvent {
     pub dsp_sample: u64,
 }
 
+impl AudioBeatEvent {
+    pub const fn new(beat: f64, bar: u32, beat_in_bar: u8, dsp_sample: u64) -> Self {
+        Self {
+            beat,
+            bar,
+            beat_in_bar,
+            dsp_sample,
+        }
+    }
+}
+
 /// The first beat of a bar of the `BeatClock`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioBarEvent {
     pub bar: u32,
     pub dsp_sample: u64,
 }
 
+impl AudioBarEvent {
+    pub const fn new(bar: u32, dsp_sample: u64) -> Self {
+        Self { bar, dsp_sample }
+    }
+}
+
 /// A grid line of a subdivision subscribed on the `BeatClock`; `index`
 /// counts the origin-anchored grid lines within the bar, starting at zero.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AudioSubdivisionEvent {
     pub quantization: Quantization,
     pub index: u32,
     pub bar: u32,
     pub beat: f64,
     pub dsp_sample: u64,
+}
+
+impl AudioSubdivisionEvent {
+    pub const fn new(quantization: Quantization, index: u32, bar: u32, beat: f64, dsp_sample: u64) -> Self {
+        Self {
+            quantization,
+            index,
+            bar,
+            beat,
+            dsp_sample,
+        }
+    }
 }
 
 /// An event instance reached a programmer instrument that has no clip yet;
@@ -70,14 +102,28 @@ pub struct AudioEventStoppedNotice {
 /// The device behind an input session stopped delivering and the capture
 /// closed; `AudioInputSession::error` has the host's message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioInputDeviceLost {
     pub session: AudioInputSessionId,
 }
 
+impl AudioInputDeviceLost {
+    pub const fn new(session: AudioInputSessionId) -> Self {
+        Self { session }
+    }
+}
+
 /// `AudioInput::permission` changed, to `permission`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioInputPermissionChanged {
     pub permission: AudioInputPermission,
+}
+
+impl AudioInputPermissionChanged {
+    pub const fn new(permission: AudioInputPermission) -> Self {
+        Self { permission }
+    }
 }
 
 /// An output device request completed; `AudioState::output_format`

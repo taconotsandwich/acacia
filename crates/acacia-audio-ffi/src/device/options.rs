@@ -168,9 +168,10 @@ pub fn resolve_play_options(
 ) -> Result<ResolvedPlayOptions, acacia_audio_core::AudioError> {
     let (attenuation, storage) = super::attenuation::resolve(options, curve, defaults.as_ref(), force_spatial, memory)?;
     let mut resolved = ResolvedPlayOptions {
-        options: AudioPlayOptions {
-            attenuation,
-            ..Default::default()
+        options: {
+            let mut options = AudioPlayOptions::default();
+            options.attenuation = attenuation;
+            options
         },
         preset: None,
         _attenuation_storage: storage,
@@ -193,24 +194,25 @@ pub fn resolve_play_options(
             resolved.bus = acacia_audio_core::AudioBusId::from_raw(data.bus_id);
             resolved.volume = data.volume;
             resolved.playback_rate = data.playback_rate;
-            resolved.time_stretch = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
-                tempo: data.tempo,
-                transpose_semitones: data.transpose_semitones,
-                quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::try_from(
-                    data.time_stretch_quality,
-                )?,
-            };
+            resolved.time_stretch = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions::default()
+                .with_tempo(data.tempo)
+                .with_transpose_semitones(data.transpose_semitones)
+                .with_quality(
+                    acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::try_from(
+                        data.time_stretch_quality,
+                    )?,
+                );
             resolved.pan = data.pan;
-            resolved.cone = (data.cone_enabled != 0).then_some(acacia_audio_spatial::spatial::cone::AudioCone {
-                inner_angle: data.cone_inner_angle,
-                outer_angle: data.cone_outer_angle,
-                outer_gain: data.cone_outer_gain,
-                forward: Vector3::UNIT_Z,
-            });
-            resolved.occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-                occlusion: data.occlusion,
-                obstruction: data.obstruction,
-            };
+            resolved.cone = (data.cone_enabled != 0).then_some(
+                acacia_audio_spatial::spatial::cone::AudioCone::default()
+                    .with_inner_angle(data.cone_inner_angle)
+                    .with_outer_angle(data.cone_outer_angle)
+                    .with_outer_gain(data.cone_outer_gain)
+                    .with_forward(Vector3::UNIT_Z),
+            );
+            resolved.occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+                .with_occlusion(data.occlusion)
+                .with_obstruction(data.obstruction);
             resolved.looping = data.looping != 0;
         }
     }
@@ -237,13 +239,12 @@ pub fn resolve_play_options(
         resolved.listeners = super::listeners::selection(ffi.listener_mask, ffi.listener_blend)?;
     }
     if ffi.flags & PLAY_OPT_TIME_STRETCH != 0 {
-        resolved.time_stretch = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
-            tempo: ffi.tempo,
-            transpose_semitones: ffi.transpose_semitones,
-            quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::try_from(
-                ffi.time_stretch_quality,
-            )?,
-        };
+        resolved.time_stretch = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions::default()
+            .with_tempo(ffi.tempo)
+            .with_transpose_semitones(ffi.transpose_semitones)
+            .with_quality(
+                acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::try_from(ffi.time_stretch_quality)?,
+            );
         resolved.time_stretch.validate()?;
     }
     resolved.use_clip_markers = ffi.flags & PLAY_OPT_IGNORE_CLIP_MARKERS == 0;
@@ -282,20 +283,18 @@ pub fn resolve_play_options(
     }
 
     if ffi.flags & PLAY_OPT_CONE != 0 {
-        let cone = acacia_audio_spatial::spatial::cone::AudioCone {
-            inner_angle: ffi.cone_inner_angle,
-            outer_angle: ffi.cone_outer_angle,
-            outer_gain: ffi.cone_outer_gain,
-            forward: Vector3::new(ffi.cone_forward_x, ffi.cone_forward_y, ffi.cone_forward_z),
-        };
+        let cone = acacia_audio_spatial::spatial::cone::AudioCone::default()
+            .with_inner_angle(ffi.cone_inner_angle)
+            .with_outer_angle(ffi.cone_outer_angle)
+            .with_outer_gain(ffi.cone_outer_gain)
+            .with_forward(Vector3::new(ffi.cone_forward_x, ffi.cone_forward_y, ffi.cone_forward_z));
         cone.validate()?;
         resolved.cone = Some(cone);
     }
     if ffi.flags & PLAY_OPT_OCCLUSION != 0 {
-        let occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-            occlusion: ffi.occlusion,
-            obstruction: ffi.obstruction,
-        };
+        let occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+            .with_occlusion(ffi.occlusion)
+            .with_obstruction(ffi.obstruction);
         occlusion.validate()?;
         resolved.occlusion = occlusion;
     }

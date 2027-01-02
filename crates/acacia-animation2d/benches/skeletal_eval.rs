@@ -600,10 +600,7 @@ fn skeletal_eval(c: &mut Criterion<Instructions>) {
                     loop_mode: LoopMode::Loop,
                     mix_blend: TrackMixBlend::Replace,
                     alpha: 0.7,
-                    fade: Some(AnimationFade {
-                        seconds: 100.0,
-                        ..AnimationFade::default()
-                    }),
+                    fade: Some(AnimationFade::default().with_seconds(100.0)),
                     ..TrackPlayOptions2D::default()
                 },
             )

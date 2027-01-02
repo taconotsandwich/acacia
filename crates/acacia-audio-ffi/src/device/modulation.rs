@@ -105,6 +105,7 @@ pub fn encode(value: Option<AudioModulator>) -> FfiAudioModulator {
             bus.raw(),
             u8::from(tap == acacia_audio_clock::AudioSendTap::PreFader),
         ),
+        _ => (0, 0, 0),
     };
     let encoded = match value {
         AudioModulator::Sidechain {
@@ -175,6 +176,7 @@ pub fn encode(value: Option<AudioModulator>) -> FfiAudioModulator {
             seed,
             ..empty()
         },
+        _ => empty(),
     };
     let (target_slot, target_parameter, amount) = match value.target() {
         AudioModulationTarget::EffectParameter {

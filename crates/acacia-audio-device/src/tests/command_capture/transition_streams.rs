@@ -182,11 +182,10 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
             playback_rate: 1.2,
             time_stretch: stretched.then(|| {
                 acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                    AudioTimeStretchOptions {
-                        tempo: 0.8,
-                        transpose_semitones: 2.0,
-                        quality: AudioTimeStretchQuality::LowLatency,
-                    },
+                    AudioTimeStretchOptions::default()
+                        .with_tempo(0.8)
+                        .with_transpose_semitones(2.0)
+                        .with_quality(AudioTimeStretchQuality::LowLatency),
                     1,
                     48000,
                     &acacia_audio_core::AudioMemory::default(),

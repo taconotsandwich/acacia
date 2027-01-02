@@ -88,10 +88,10 @@ pub(crate) fn pointer_type_from_feed(kind: FeedPointerKind) -> UIPointerType {
 
 pub(crate) fn pointer_kind_to_feed(kind: UIPointerType) -> FeedPointerKind {
     match kind {
-        UIPointerType::Mouse => FeedPointerKind::Mouse,
         UIPointerType::Touch => FeedPointerKind::Touch,
         UIPointerType::Pen => FeedPointerKind::Pen,
         UIPointerType::Ray => FeedPointerKind::Ray,
+        _ => FeedPointerKind::Mouse,
     }
 }
 

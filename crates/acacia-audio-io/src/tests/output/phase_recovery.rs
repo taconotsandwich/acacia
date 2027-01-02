@@ -43,12 +43,10 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
         .default_output_config()
         .unwrap()
         .sample_rate();
-    let config = AudioMixerSettings {
-        output_backend: Some(AudioBackend::Phase),
-        sample_rate,
-        buffer_size: 256,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_output_backend(AudioBackend::Phase)
+        .with_sample_rate(sample_rate)
+        .with_buffer_size(256);
     let diagnostics = AudioDiagnostics::default();
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
@@ -131,10 +129,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
     // real owner and CoreAudio stream, without a production fault-injection API.
     owner.consumer.fail_active_device();
     let paused = stopped_clock(&owner, &resources.clock);
-    let mut unavailable = AudioMixerSettings {
-        output_backend: Some(AudioBackend::Wasapi),
-        ..config.clone()
-    };
+    let mut unavailable = config.clone().with_output_backend(AudioBackend::Wasapi);
     assert!(recover_output(&owner, &unavailable).is_err());
     assert_eq!(stopped_clock(&owner, &resources.clock), paused);
     unavailable.output_fallback_backend = Some(AudioBackend::CoreAudio);

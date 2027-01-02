@@ -2,10 +2,11 @@ use acacia_input_core::cursor::CursorRequest;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum InputBlocking {
-    None = 0,
     #[default]
-    BoundControls = 1,
+    BoundControls = 0,
+    None = 1,
     All = 2,
 }
 
@@ -86,6 +87,7 @@ impl InputContext {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum InputContextError {
     #[error("input context requires one nonempty map")]
     InvalidMap,

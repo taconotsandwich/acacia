@@ -12,6 +12,7 @@ struct Position {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct MidiFileTimedEvent<'a> {
     pub sample: u64,
     pub track: u16,
@@ -20,6 +21,7 @@ pub struct MidiFileTimedEvent<'a> {
 
 /// The length of a timeline and what it was built for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MidiFileTimelineInfo {
     pub duration_frames: u64,
     pub sample_rate: u32,

@@ -13,10 +13,7 @@ pub extern "C" fn acacia_test_tween_native_output_failure() -> StatusCode {
                         target,
                         1.,
                         1.,
-                        acacia_tween::TweenSettings {
-                            clock: acacia_tween::TweenClock::Manual,
-                            ..Default::default()
-                        },
+                        acacia_tween::TweenSettings::default().with_clock(acacia_tween::TweenClock::Manual),
                     )
                 })
                 .and_then(|clip| acacia_tween::engine::clip_play(&clip, world))

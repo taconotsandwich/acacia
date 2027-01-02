@@ -14,7 +14,9 @@ use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 fn material(occlusion: f32, obstruction: f32) -> AudioSurfaceMaterialDefinition {
     AudioSurfaceMaterialDefinition {
         name: "Material".into(),
-        transmission: acacia_audio_spatial::spatial::occlusion::AudioOcclusion { occlusion, obstruction },
+        transmission: acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+            .with_occlusion(occlusion)
+            .with_obstruction(obstruction),
         absorption: [0.0; 3],
     }
 }

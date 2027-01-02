@@ -21,10 +21,11 @@ public static partial class Audio
 
     public static bool IsOwnerLive(AudioOwnerId owner) => NativeMethods.acacia_audio_sync_owner_live(owner.Value) != 0;
 
-    public static void SetOwnerBudget(uint budget)
+    public static void SetOwnerBudget(int budget)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(budget);
         AudioInterop.Check(
-            NativeMethods.acacia_audio_sync_set_owner_budget(budget),
+            NativeMethods.acacia_audio_sync_set_owner_budget((uint)budget),
             "Audio owner budget change failed"
         );
     }
@@ -142,17 +143,19 @@ public static partial class Audio
     }
 
     /// <summary>Why a bus binding cannot reach its target, or an empty string.</summary>
-    public static unsafe string GetBusBindingError(uint index)
+    public static unsafe string GetBusBindingError(int index)
     {
-        return AudioInterop.ReadText(index, (id, buffer, capacity) =>
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        return AudioInterop.ReadText((uint)index, (id, buffer, capacity) =>
             NativeMethods.acacia_audio_sync_get_bus_binding_error(id, buffer, capacity)
         );
     }
 
     /// <summary>Why a bus meter cannot read its bus, or an empty string.</summary>
-    public static unsafe string GetBusMeterError(uint index)
+    public static unsafe string GetBusMeterError(int index)
     {
-        return AudioInterop.ReadText(index, (id, buffer, capacity) =>
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        return AudioInterop.ReadText((uint)index, (id, buffer, capacity) =>
             NativeMethods.acacia_audio_sync_get_bus_meter_error(id, buffer, capacity)
         );
     }

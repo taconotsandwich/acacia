@@ -12,6 +12,7 @@ pub const MAX_AUDIO_EFFECT_DATA_BYTES: usize = 65_536;
 pub const MAX_AUDIO_EFFECT_PARAMETERS: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum AudioEffectParameterValue<'a> {
     Float(f32),
     Integer(i32),
@@ -53,6 +54,7 @@ impl<'a> From<&'a [u8]> for AudioEffectParameterValue<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum AudioEffectParameterShape {
     Float {
         min: f32,
@@ -74,6 +76,7 @@ pub enum AudioEffectParameterShape {
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioEffectParameterInfo {
     pub name: Cow<'static, str>,
     pub shape: AudioEffectParameterShape,
@@ -84,6 +87,14 @@ impl AudioEffectParameterInfo {
         Self {
             name: Cow::Borrowed(name),
             shape: AudioEffectParameterShape::Float { min, max, default },
+        }
+    }
+
+    /// A parameter of any shape.
+    pub fn from_shape(name: impl Into<Cow<'static, str>>, shape: AudioEffectParameterShape) -> Self {
+        Self {
+            name: name.into(),
+            shape,
         }
     }
 }

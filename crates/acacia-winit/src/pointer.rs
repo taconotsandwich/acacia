@@ -48,7 +48,7 @@ pub(crate) fn apply_grab(
     let attempts: &[acacia_core::CursorLockMode] = match mode {
         Locked => &[Locked, Confined, None],
         Confined => &[Confined, None],
-        None => &[None],
+        _ => &[None],
     };
     for &attempt in attempts {
         match capabilities.action(PointerOperation::Grab(attempt)) {

@@ -8,12 +8,10 @@ use acacia_audio_spatial::BuiltInSpatializer;
 #[test]
 fn spatial_rate_change_budget_refusal_preserves_live_renderer_and_format() {
     let memory = AudioMemory::default();
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 4,
-        spatializer: BuiltInSpatializer::Panning.into(),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(4)
+        .with_spatializer(BuiltInSpatializer::Panning.into());
     let mut engine = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
     engine.spatial_voices[0].bind(AudioVoiceId::from_raw(17));
     engine.spatial_voices[0].listeners[0].renderer.set_direction(0.7, 0.2);
@@ -43,12 +41,10 @@ fn spatial_rate_change_budget_refusal_preserves_live_renderer_and_format() {
 #[test]
 fn a_spatial_voice_restores_only_unit_listener_directions() {
     let memory = AudioMemory::default();
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 4,
-        spatializer: BuiltInSpatializer::Panning.into(),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(4)
+        .with_spatializer(BuiltInSpatializer::Panning.into());
     let mut engine = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
     engine.spatial_voices[0].bind(AudioVoiceId::from_raw(17));
     let captured =

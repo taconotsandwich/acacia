@@ -132,6 +132,7 @@ impl Color {
     }
 
     /// Clamps each linear-light channel to `0..=1` and encodes RGB back to sRGB; alpha passes through clamped.
+    /// NaN becomes 0.
     pub fn from_linear(linear: Vector4) -> Self {
         Self::clamped(
             encode_channel(linear.x),

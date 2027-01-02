@@ -34,35 +34,19 @@ struct Harness {
 }
 
 fn config() -> AudioMixerSettings {
-    AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        sample_rate: 1000,
-        buffer_size: 4,
-        buses: vec![
-            AudioBusConfig {
-                name: "A".into(),
-                id: Some(1),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Aux".into(),
-                id: Some(2),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Silent".into(),
-                id: Some(3),
-                volume_db: -80.0,
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Silent/Key".into(),
-                id: Some(9),
-                ..Default::default()
-            },
-        ],
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+        .with_sample_rate(1000)
+        .with_buffer_size(4)
+        .with_buses(vec![
+            AudioBusConfig::default().with_name("A").with_id(1),
+            AudioBusConfig::default().with_name("Aux").with_id(2),
+            AudioBusConfig::default()
+                .with_name("Silent")
+                .with_id(3)
+                .with_volume_db(-80.0),
+            AudioBusConfig::default().with_name("Silent/Key").with_id(9),
+        ])
 }
 
 impl Harness {
@@ -94,14 +78,7 @@ impl Harness {
             samples.len() as f64 / 1000.0,
         );
         self.audio
-            .play(
-                &clip,
-                &AudioPlayOptions {
-                    bus,
-                    looping: true,
-                    ..Default::default()
-                },
-            )
+            .play(&clip, &AudioPlayOptions::default().with_bus(bus).with_looping(true))
             .unwrap();
     }
     fn drain(&mut self) {
@@ -160,11 +137,7 @@ fn close_samples<const N: usize>(actual: [f32; N], expected: [f32; N]) {
     }
 }
 fn point(value: f32) -> AudioAutomationPoint {
-    AudioAutomationPoint {
-        dsp_sample: 0,
-        value,
-        shape: CurveShape::Linear,
-    }
+    AudioAutomationPoint::new(0, value, CurveShape::Linear)
 }
 
 #[test]
@@ -214,10 +187,9 @@ fn bus_modulation_sources_preserve_phase_and_seed_across_callback_sizes() {
 fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
     let mut config = config();
     config.buses[0].vca = Some("Group".into());
-    config.vcas.push(AudioVcaConfig {
-        name: "Group".into(),
-        volume_db: -6.0206,
-    });
+    config
+        .vcas
+        .push(AudioVcaConfig::default().with_name("Group").with_volume_db(-6.0206));
     let mut h = Harness::new(config, 64);
     h.mixer
         .set_bus_volume(AudioBusId::from_raw(1), 0.8, AudioFade::IMMEDIATE)
@@ -229,14 +201,14 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
     let multiply = h.install(0, constant(0.5));
     let add = h.install(1, constant(0.1).with_combination(AudioModulationCombination::Add));
     h.mixer
-        .register_snapshot(&AudioSnapshot {
-            name: "quiet".into(),
-            priority: 1,
-            bus_volumes: vec![("A".into(), -6.0206)],
-            effect_params: vec![],
-            fade_in_seconds: 0.0,
-            fade_out_seconds: 0.0,
-        })
+        .register_snapshot(
+            &AudioSnapshot::new("quiet")
+                .with_priority(1)
+                .with_bus_volumes(vec![("A".into(), -6.0206)])
+                .with_effect_params(vec![])
+                .with_fade_in_seconds(0.0)
+                .with_fade_out_seconds(0.0),
+        )
         .unwrap();
     h.mixer.activate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();

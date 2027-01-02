@@ -10,6 +10,6 @@ public readonly record struct AudioDeviceInfo(
     string Name,
     AudioDeviceKind Kind,
     bool IsDefault,
-    ushort? Channels,
-    uint? SampleRate
+    int? Channels,
+    int? SampleRate
 );

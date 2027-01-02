@@ -283,21 +283,20 @@ impl AudioInput {
         let sample_rate = options.sample_rate.unwrap_or_else(|| clock.dsp().sample_rate());
         let (owner, reader, device) = self.open_device(options, clock, sample_rate, memory)?;
         let capture_channels = options.capture_channels(device.channels)?;
-        let format = AudioInputFormat {
-            buffering: device.buffering,
-            channels: if options.channels == 0 {
+        let format = AudioInputFormat::default()
+            .with_buffering(device.buffering)
+            .with_channels(if options.channels == 0 {
                 capture_channels
             } else {
                 options.channels
-            },
-            sample_rate,
-            device_id: device.id,
-            device_name: device.name,
-            device_sample_rate: device.sample_rate,
-            device_channels: device.channels,
-            capture_sample_rate: device.sample_rate,
-            capture_channels,
-        };
+            })
+            .with_sample_rate(sample_rate)
+            .with_device_id(device.id)
+            .with_device_name(device.name)
+            .with_device_sample_rate(device.sample_rate)
+            .with_device_channels(device.channels)
+            .with_capture_sample_rate(device.sample_rate)
+            .with_capture_channels(capture_channels);
         let session = AudioInputSession::new(
             SessionState::from_capture(owner, reader, format)?,
             Arc::clone(&self.retired),

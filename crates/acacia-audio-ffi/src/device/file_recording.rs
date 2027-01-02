@@ -99,11 +99,10 @@ pub unsafe extern "C" fn acacia_audio_input_start_file_recording(
                 Ok(path) => path,
                 Err(status) => return status,
             };
-            let options = AudioFileRecordingOptions {
-                format,
-                buffer_ms,
-                max_frames,
-            };
+            let options = AudioFileRecordingOptions::default()
+                .with_format(format)
+                .with_buffer_ms(buffer_ms)
+                .with_max_frames(max_frames);
             pcm::register::<acacia_audio_io::AudioInput, _>(
                 out,
                 |input| {

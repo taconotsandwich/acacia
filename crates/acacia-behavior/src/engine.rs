@@ -22,7 +22,7 @@ pub use world::{TaskCommand, TaskWorld};
 pub(crate) const NATIVE_TASK_PREFIX: &str = "acacia.";
 
 pub use crate::typed_task::{BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError};
-use crate::{BehaviorGraph, ExecutionId, GraphError, GraphSource, LeafRequirement, Region, RegionId};
+use crate::{BehaviorGraph, ExecutionId, GraphError, GraphSource, LeafRequirement, Region, RegionId, VmError};
 
 /// The activation a runtime issued as `bits`.
 pub const fn execution_from_bits(bits: u64) -> ExecutionId {
@@ -37,6 +37,30 @@ pub const fn execution_bits(execution: ExecutionId) -> u64 {
 /// Compile a [`BehaviorGraph`] from its runtime binary blob.
 pub fn behavior_graph_from_runtime_bytes(bytes: &[u8]) -> Result<BehaviorGraph, GraphError> {
     BehaviorGraph::from_runtime_bytes(bytes)
+}
+
+/// The value of the C# `AgentBrainError` member a brain reports `error` as.
+pub fn agent_brain_error_code(error: &VmError) -> u8 {
+    match error {
+        VmError::Busy => 2,
+        VmError::InvalidDeltaTime => 6,
+        VmError::InvalidTickRate { .. } => 7,
+        VmError::WrongClock { .. } => 8,
+        VmError::AlreadyStepped { .. } => 9,
+        VmError::NotActive => 10,
+        VmError::UnknownRegion(_) => 11,
+        VmError::InactiveRegion(_) => 12,
+        VmError::AmbiguousRegion(_) => 13,
+        VmError::RegionNotFsm(_) => 14,
+        VmError::UnknownState { .. } => 15,
+        VmError::NotACondition(_)
+        | VmError::NotWaitingForLeaf
+        | VmError::NotWaitingForEvent
+        | VmError::WrongLeafResultKind
+        | VmError::NoOperation
+        | VmError::InvalidStopCause(_)
+        | VmError::RuntimeInvariant(_) => 16,
+    }
 }
 
 /// Optional authored-source mapping carried by `graph`.

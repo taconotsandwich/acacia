@@ -37,9 +37,9 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 const WINDOW: acacia_core::WindowId = PRIMARY_WINDOW_ID;
 
 /// Asks for an element that is displayed and whose `visibility` shows it.
-const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
-    visibility_property: true,
-};
+fn shown() -> CheckVisibilityOptions {
+    CheckVisibilityOptions::default().with_visibility_property(true)
+}
 
 include!("commands.rs");
 include!("scroll.rs");

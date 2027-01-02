@@ -3,12 +3,10 @@ use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::config::AudioMixerSettings;
 
 fn complete_log() -> Vec<u8> {
-    let config = AudioMixerSettings {
-        buffer_size: 32,
-        physical_voices: 1,
-        virtual_voices: 1,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(32)
+        .with_physical_voices(1)
+        .with_virtual_voices(1);
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);

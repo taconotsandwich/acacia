@@ -107,10 +107,7 @@ fn playback_costs() {
                     let (mut world, shared) = world();
                     if mode.starts_with("active-") || mode == "adjacent-active" {
                         for _ in 0..count {
-                            let settings = TweenSettings {
-                                conflict: TweenConflictPolicy::Coexist,
-                                ..Default::default()
-                            };
+                            let settings = TweenSettings::default().with_conflict(TweenConflictPolicy::Coexist);
                             let clip = if mode == "adjacent-active" {
                                 TweenClip::to(
                                     TweenTarget::axis(TweenTarget::local_position_3d(shared).unwrap(), TweenAxis::X)

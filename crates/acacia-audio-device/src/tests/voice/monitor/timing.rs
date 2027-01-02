@@ -46,10 +46,7 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
     assert_eq!(monitor.played_seconds(), 120.0 / 48_000.0);
     assert_eq!(
         monitor.read_marker(),
-        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index: 0,
-            dsp_sample: 0
-        })
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(0, 0))
     );
     assert!(monitor.read_marker().is_none());
     producer.write_interleaved(&[0.5; 480]);
@@ -61,17 +58,11 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
     assert_eq!(operations.deallocations, 0);
     assert_eq!(
         monitor.read_marker(),
-        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index: 1,
-            dsp_sample: 1080
-        })
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(1, 1080))
     );
     assert_eq!(
         monitor.read_marker(),
-        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
-            index: 2,
-            dsp_sample: 1320
-        })
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker::new(2, 1320))
     );
     assert!(monitor.read_marker().is_none());
     assert_eq!(monitor.read().state, AudioRenderState::Finished);

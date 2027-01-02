@@ -2,36 +2,36 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiBankOptions
 {
-    private readonly uint? _maxFileBytes;
-    private readonly uint? _maxDecodedBytes;
-    private readonly uint? _maxSamples;
-    private readonly uint? _maxInstruments;
-    private readonly uint? _maxRegions;
+    private readonly int? _maxFileBytes;
+    private readonly int? _maxDecodedBytes;
+    private readonly int? _maxSamples;
+    private readonly int? _maxInstruments;
+    private readonly int? _maxRegions;
 
-    public uint MaxFileBytes
+    public int MaxFileBytes
     {
         get => _maxFileBytes ?? 67_108_864;
-        init => _maxFileBytes = Unset.Store<uint>(value, 67_108_864);
+        init => _maxFileBytes = Unset.Store<int>(value, 67_108_864);
     }
-    public uint MaxDecodedBytes
+    public int MaxDecodedBytes
     {
         get => _maxDecodedBytes ?? 268_435_456;
-        init => _maxDecodedBytes = Unset.Store<uint>(value, 268_435_456);
+        init => _maxDecodedBytes = Unset.Store<int>(value, 268_435_456);
     }
-    public uint MaxSamples
+    public int MaxSamples
     {
         get => _maxSamples ?? 4096;
-        init => _maxSamples = Unset.Store<uint>(value, 4096);
+        init => _maxSamples = Unset.Store<int>(value, 4096);
     }
-    public uint MaxInstruments
+    public int MaxInstruments
     {
         get => _maxInstruments ?? 4096;
-        init => _maxInstruments = Unset.Store<uint>(value, 4096);
+        init => _maxInstruments = Unset.Store<int>(value, 4096);
     }
-    public uint MaxRegions
+    public int MaxRegions
     {
         get => _maxRegions ?? 65_536;
-        init => _maxRegions = Unset.Store<uint>(value, 65_536);
+        init => _maxRegions = Unset.Store<int>(value, 65_536);
     }
 
     public void Validate() =>
@@ -50,11 +50,11 @@ public readonly record struct MidiBankOptions
         Validate();
         return new()
         {
-            MaxFileBytes = MaxFileBytes,
-            MaxDecodedBytes = MaxDecodedBytes,
-            MaxSamples = MaxSamples,
-            MaxInstruments = MaxInstruments,
-            MaxRegions = MaxRegions,
+            MaxFileBytes = (uint)MaxFileBytes,
+            MaxDecodedBytes = (uint)MaxDecodedBytes,
+            MaxSamples = (uint)MaxSamples,
+            MaxInstruments = (uint)MaxInstruments,
+            MaxRegions = (uint)MaxRegions,
         };
     }
 }

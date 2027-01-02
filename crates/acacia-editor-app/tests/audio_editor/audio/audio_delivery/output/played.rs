@@ -57,11 +57,7 @@ fn play_on(app: &mut App, bus: &str, level: f32) -> AudioVoiceId {
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &dc(level),
-            &AudioPlayOptions {
-                bus,
-                looping: true,
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_bus(bus).with_looping(true),
         )
         .unwrap()
 }
@@ -160,17 +156,15 @@ fn place(app: &mut App, voice: usize, spatializer: Option<&str>) -> AudioVoiceId
     let (level, priority, [x, y, z]) = PLACED[voice];
     let bus = bus_of(app, "Stems");
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-        .play(
-            &dc(level),
-            &AudioPlayOptions {
-                bus,
-                looping: true,
-                priority,
-                spatializer: spatializer.map(acacia_audio::AudioSpatializer::new),
-                placement: Some(AudioPlacement::At3D(Vector3::new(x, y, z))),
-                ..Default::default()
-            },
-        )
+        .play(&dc(level), &{
+            let mut options = AudioPlayOptions::default()
+                .with_bus(bus)
+                .with_looping(true)
+                .with_priority(priority)
+                .with_placement(AudioPlacement::At3D(Vector3::new(x, y, z)));
+            options.spatializer = spatializer.map(acacia_audio::AudioSpatializer::new);
+            options
+        })
         .unwrap()
 }
 

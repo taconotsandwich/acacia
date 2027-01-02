@@ -1,20 +1,17 @@
 use super::*;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioSidechainConfig;
 
 fn render(chunk: usize, attack_seconds: f32, release_seconds: f32) -> [f32; 192] {
     let config = config(vec![
-        AudioBusConfig {
-            sidechain: Some(AudioSidechainConfig {
-                key_bus: "Key".into(),
-                threshold_db: -20.0,
-                ratio: 2.0,
-                attack_seconds,
-                release_seconds,
-            }),
-            ..bus("Music")
-        },
+        (bus("Music")).with_sidechain(
+            AudioSidechainConfig::default()
+                .with_key_bus("Key")
+                .with_threshold_db(-20.0)
+                .with_ratio(2.0)
+                .with_attack_seconds(attack_seconds)
+                .with_release_seconds(release_seconds),
+        ),
         bus("Key"),
     ]);
     let mut graph = BusGraph::from_config(
@@ -68,20 +65,15 @@ fn sidechain_attack_and_release_are_independent_of_callback_size() {
 #[test]
 fn sidechain_uses_the_key_after_fader_and_combines_channel_power() {
     let config = config(vec![
-        AudioBusConfig {
-            sidechain: Some(AudioSidechainConfig {
-                key_bus: "Key".into(),
-                threshold_db: -20.0,
-                ratio: 2.0,
-                attack_seconds: 0.0,
-                release_seconds: 0.0,
-            }),
-            ..bus("Music")
-        },
-        AudioBusConfig {
-            volume_db: -6.0206,
-            ..bus("Key")
-        },
+        (bus("Music")).with_sidechain(
+            AudioSidechainConfig::default()
+                .with_key_bus("Key")
+                .with_threshold_db(-20.0)
+                .with_ratio(2.0)
+                .with_attack_seconds(0.0)
+                .with_release_seconds(0.0),
+        ),
+        (bus("Key")).with_volume_db(-6.0206),
     ]);
     let mut graph = BusGraph::from_config(
         &config,

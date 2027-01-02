@@ -54,6 +54,7 @@ pub trait MonitorHost {
 
 /// How to play the microphone back.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct AudioInputMonitorOptions {
     pub concurrency: AudioConcurrencyOptions,
     /// The bus the voice plays on, with its effects and meters.
@@ -68,6 +69,50 @@ pub struct AudioInputMonitorOptions {
     /// Bounded clock correction. `None` uses a fixed conversion ratio.
     /// The queue may grow to fit the configured output block and filter.
     pub drift: Option<AudioInputDriftOptions>,
+}
+
+impl AudioInputMonitorOptions {
+    /// Replaces [`Self::concurrency`].
+    pub fn with_concurrency(mut self, concurrency: AudioConcurrencyOptions) -> Self {
+        self.concurrency = concurrency;
+        self
+    }
+
+    /// Replaces [`Self::bus`].
+    pub fn with_bus(mut self, bus: AudioBusId) -> Self {
+        self.bus = bus;
+        self
+    }
+
+    /// Replaces [`Self::volume`].
+    pub fn with_volume(mut self, volume: f32) -> Self {
+        self.volume = volume;
+        self
+    }
+
+    /// Replaces [`Self::priority`].
+    pub fn with_priority(mut self, priority: acacia_audio_core::AudioPriority) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    /// Replaces [`Self::fade_in`].
+    pub fn with_fade_in(mut self, fade_in: AudioFade) -> Self {
+        self.fade_in = fade_in;
+        self
+    }
+
+    /// Replaces [`Self::latency_ms`].
+    pub fn with_latency_ms(mut self, latency_ms: u32) -> Self {
+        self.latency_ms = latency_ms;
+        self
+    }
+
+    /// Replaces [`Self::drift`].
+    pub fn with_drift(mut self, drift: AudioInputDriftOptions) -> Self {
+        self.drift = Some(drift);
+        self
+    }
 }
 
 impl Default for AudioInputMonitorOptions {

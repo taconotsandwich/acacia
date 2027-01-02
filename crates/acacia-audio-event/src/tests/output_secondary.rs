@@ -43,14 +43,7 @@ fn tone(hertz: f32, amplitude: f32) -> AudioClip {
 fn play_on(app: &mut App, bus: &str, clip: &AudioClip) {
     let bus = app.world.resource::<AudioMixer>().find_bus(bus).unwrap();
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-        .play(
-            clip,
-            &AudioPlayOptions {
-                bus,
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(clip, &AudioPlayOptions::default().with_bus(bus).with_looping(true))
         .unwrap();
 }
 
@@ -113,11 +106,7 @@ fn offline_renders_the_main_and_the_secondary_output() {
     assert_eq!(audio.secondary_output_error("radio"), None);
     assert_eq!(
         audio.secondary_output_status("radio").unwrap(),
-        AudioPcmStatus {
-            available_frames: 0,
-            dropped_frames: 0,
-            finished: false,
-        }
+        AudioPcmStatus::new(0, 0, false)
     );
 }
 
@@ -241,7 +230,8 @@ fn a_device_that_cannot_open_is_refused_by_name_and_leaves_the_main_running() {
     let mut app = offline_app();
     play_on(&mut app, "Music", &clip);
     let backend = AudioBackend::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .find(|backend| acacia_audio_mixer::engine::backend_host_id(*backend).is_none())
         .unwrap();
     let error = open_as(
@@ -303,9 +293,7 @@ fn device_renderer(app: &mut App, channels: u16) -> (SecondaryRenderer, Arc<Seco
     let subscription = mixer
         .subscribe_pcm(
             mixer.find_bus("Music").unwrap(),
-            AudioPcmOptions {
-                capacity_frames: CAPACITY_FRAMES,
-            },
+            AudioPcmOptions::default().with_capacity_frames(CAPACITY_FRAMES),
         )
         .unwrap();
     let shared = Arc::new(SecondaryShared::new(0.0));

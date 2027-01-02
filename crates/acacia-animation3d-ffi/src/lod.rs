@@ -19,10 +19,7 @@ pub extern "C" fn acacia_animator3d_get_lod_mode(entity: FfiEntity, out: Out<'_,
             ANIMATOR3D_OVERLAY,
             MISSING_ANIMATOR3D,
             |animator: &Animator3D| {
-                out.write(match animator.lod_mode() {
-                    AnimationLodMode::View => 0,
-                    AnimationLodMode::Manual => 1,
-                });
+                out.write(animator.lod_mode() as u8);
                 StatusCode::Ok
             },
         )

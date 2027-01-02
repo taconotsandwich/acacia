@@ -25,11 +25,10 @@ fn a_steady_stretched_block_publishes_its_progress_as_one_span() {
     let delivery = DeliveryQueue::default();
     engine.defer_publications(delivery.clone());
     let monitor = AudioVoiceMonitor::new(&[], 48_000, 0.0, 0.0, &memory).unwrap();
-    let options = AudioTimeStretchOptions {
-        tempo: 1.0,
-        transpose_semitones: 0.0,
-        quality: AudioTimeStretchQuality::LowLatency,
-    };
+    let options = AudioTimeStretchOptions::default()
+        .with_tempo(1.0)
+        .with_transpose_semitones(0.0)
+        .with_quality(AudioTimeStretchQuality::LowLatency);
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId::from_raw(1),

@@ -8,17 +8,17 @@ pub(super) fn resolve_sampler_options(value: FfiMidiSamplerOptions) -> Result<Mi
     if value.looping > 1 || value.reserved != 0 {
         return Err(value::invalid("MIDI looping must be 0 or 1 and reserved must be zero"));
     }
-    let options = MidiSamplerOptions {
-        max_voices: value.max_voices,
-        drum_channels: value.drum_channels,
-        device_id: value.device_id,
-        looping: value.looping != 0,
-        queue: MidiQueueOptions {
-            capacity: value.queue_capacity,
-            max_bytes: value.queue_max_bytes,
-        },
-        max_message_bytes: value.max_message_bytes,
-    };
+    let options = MidiSamplerOptions::default()
+        .with_max_voices(value.max_voices)
+        .with_drum_channels(value.drum_channels)
+        .with_device_id(value.device_id)
+        .with_looping(value.looping != 0)
+        .with_queue(
+            MidiQueueOptions::default()
+                .with_capacity(value.queue_capacity)
+                .with_max_bytes(value.queue_max_bytes),
+        )
+        .with_max_message_bytes(value.max_message_bytes);
     options.validate().map_err(status_from_audio_error)?;
     Ok(options)
 }

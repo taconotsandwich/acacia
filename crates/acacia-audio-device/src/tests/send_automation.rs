@@ -29,30 +29,18 @@ struct Harness {
 
 impl Harness {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-            sample_rate: 1_000,
-            buffer_size: 4,
-            buses: vec![
-                AudioBusConfig {
-                    name: "Silent".into(),
-                    id: Some(10),
-                    ..Default::default()
-                },
-                AudioBusConfig {
-                    name: "Dry".into(),
-                    id: Some(11),
-                    parent: Some("Silent".into()),
-                    ..Default::default()
-                },
-                AudioBusConfig {
-                    name: "Return".into(),
-                    id: Some(29),
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+            .with_sample_rate(1_000)
+            .with_buffer_size(4)
+            .with_buses(vec![
+                AudioBusConfig::default().with_name("Silent").with_id(10),
+                AudioBusConfig::default()
+                    .with_name("Dry")
+                    .with_id(11)
+                    .with_parent("Silent"),
+                AudioBusConfig::default().with_name("Return").with_id(29),
+            ]);
         let (tx, rx) = crossbeam_channel::bounded(32);
         let mut state = AudioState::new(tx, &config);
         let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
@@ -66,12 +54,10 @@ impl Harness {
         let voice = state
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    bus: AudioBusId::from_raw(11),
-                    volume: 0.5,
-                    looping: true,
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_bus(AudioBusId::from_raw(11))
+                    .with_volume(0.5)
+                    .with_looping(true),
             )
             .unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
@@ -185,11 +171,7 @@ impl Harness {
 }
 
 fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
-    AudioAutomationPoint {
-        dsp_sample,
-        value,
-        shape: CurveShape::Linear,
-    }
+    AudioAutomationPoint::new(dsp_sample, value, CurveShape::Linear)
 }
 
 #[test]

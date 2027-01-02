@@ -183,10 +183,7 @@ fn ends(path: &[Segment]) -> Vec<([f32; 2], [f32; 2])> {
 
 #[test]
 fn tween_path_samples_equal_the_tweens_evaluation_and_a_gizmo_drag_on_a_key_edits_that_key() {
-    let settings = TweenSettings {
-        ease: Ease::InOutQuad,
-        ..Default::default()
-    };
+    let settings = TweenSettings::default().with_ease(Ease::InOutQuad);
     let mut fixture = moving_to(TO, DURATION, settings);
     let mut viewport = Viewport::new(&fixture);
     viewport.sync(&fixture.session);

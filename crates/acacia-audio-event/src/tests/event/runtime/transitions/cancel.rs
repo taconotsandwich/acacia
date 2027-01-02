@@ -23,11 +23,9 @@ fn cut() -> AudioEventDefinition {
 fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slots() {
     for prepared in [false, true] {
         let mut h = Harness::with_config(
-            AudioMixerSettings {
-                physical_voices: 2,
-                virtual_voices: 2,
-                ..Default::default()
-            },
+            AudioMixerSettings::default()
+                .with_physical_voices(2)
+                .with_virtual_voices(2),
             16,
         );
         let id = begin(&mut h, cut());
@@ -132,13 +130,7 @@ fn cancelling_an_unready_seek_resumes_the_actual_loop_cursor_and_live_controls()
 #[test]
 fn superseded_queued_requests_cancel_after_install_without_touching_unrelated_admissions() {
     for prepare_second in [false, true] {
-        let mut h = Harness::with_config(
-            AudioMixerSettings {
-                virtual_voices: 3,
-                ..Default::default()
-            },
-            16,
-        );
+        let mut h = Harness::with_config(AudioMixerSettings::default().with_virtual_voices(3), 16);
         let id = begin(&mut h, cut());
         let old: Vec<_> = h
             .events
@@ -208,13 +200,7 @@ fn a_committed_fade_wins_even_when_cancellation_was_requested_before_the_game_up
 
 #[test]
 fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity() {
-    let mut h = Harness::with_config(
-        AudioMixerSettings {
-            virtual_voices: 2,
-            ..Default::default()
-        },
-        16,
-    );
+    let mut h = Harness::with_config(AudioMixerSettings::default().with_virtual_voices(2), 16);
     let id = begin(&mut h, cut());
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
@@ -224,10 +210,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
         .audio
         .play(
             &*clip,
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255)),
         )
         .unwrap();
     assert!(h.events.cancel_transition(id).unwrap());
@@ -253,13 +236,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
 
 #[test]
 fn a_cancellation_retries_when_voice_capacity_becomes_available() {
-    let mut h = Harness::with_config(
-        AudioMixerSettings {
-            virtual_voices: 2,
-            ..Default::default()
-        },
-        16,
-    );
+    let mut h = Harness::with_config(AudioMixerSettings::default().with_virtual_voices(2), 16);
     let id = begin(&mut h, cut());
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
@@ -269,10 +246,7 @@ fn a_cancellation_retries_when_voice_capacity_becomes_available() {
         .audio
         .play(
             &*clip,
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255)),
         )
         .unwrap();
     assert!(h.events.cancel_transition(id).unwrap());

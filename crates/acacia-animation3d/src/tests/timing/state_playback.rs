@@ -194,11 +194,7 @@ fn a_request_applies_on_an_animator_at_speed_zero() {
 }
 
 fn tagged_state() -> AnimationState {
-    AnimationState {
-        channel: AnimationNodeId(TAGGED.channel),
-        index: TAGGED.state,
-        name: "Tagged".to_string(),
-    }
+    AnimationState::new(AnimationNodeId(TAGGED.channel), TAGGED.state, "Tagged".to_string())
 }
 
 #[test]
@@ -244,10 +240,7 @@ fn a_state_play_or_seek_with_invalid_input_queues_nothing() {
     };
     let before = queued(&animator);
     for seconds in [f32::NAN, f32::INFINITY, -0.25] {
-        let fade = AnimationFade {
-            seconds,
-            curve: acacia_curve::Ease::Linear,
-        };
+        let fade = AnimationFade::new(seconds, acacia_curve::Ease::Linear);
         let played = animator.play_state(
             &state,
             fade,

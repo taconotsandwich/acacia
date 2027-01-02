@@ -226,18 +226,15 @@ fn push_synthetic_click(
     modifiers: UIActionModifiers,
     target: Entity,
 ) {
-    let facts = UIPointerFacts {
-        pointer: acacia_ui_api::UIPointerId::NONE,
-        pointer_type: acacia_ui_api::UIPointerType::Mouse,
-        button: UIPointerButton::None,
-        buttons: acacia_ui_api::UIPointerButtons::NONE,
-        window_x: 0.0,
-        window_y: 0.0,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: 0.0,
-        click_count: 0,
-    };
+    let facts = UIPointerFacts::new(acacia_ui_api::UIPointerId::NONE, acacia_ui_api::UIPointerType::Mouse)
+        .with_button(UIPointerButton::None)
+        .with_buttons(acacia_ui_api::UIPointerButtons::NONE)
+        .with_window_x(0.0)
+        .with_window_y(0.0)
+        .with_delta_x(0.0)
+        .with_delta_y(0.0)
+        .with_pressure(0.0)
+        .with_click_count(0);
     acacia_ui_mount::systems::push_node_event(
         world,
         stream,

@@ -58,6 +58,7 @@ pub const MAX_GRAPH_DELAY_SAMPLES: usize = 16_777_216;
 /// sample; triggers carry at most one pulse per sample. No implicit conversions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[non_exhaustive]
 pub enum AudioGraphSignal {
     Audio { channels: u16 },
     Float,
@@ -68,6 +69,7 @@ pub enum AudioGraphSignal {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "snake_case", deny_unknown_fields)]
+#[non_exhaustive]
 pub enum AudioGraphValue {
     Float(f32),
     Integer(i32),

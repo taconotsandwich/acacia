@@ -13,16 +13,8 @@ fn compensation_delays_clock_send_automation_with_its_audio() {
             // Each curve uses the absolute clock at its own processing stage.
             let origin = if voice_send { 0 } else { 5 };
             let points = [
-                AudioAutomationPoint {
-                    dsp_sample: origin,
-                    value: 0.0,
-                    shape: CurveShape::Linear,
-                },
-                AudioAutomationPoint {
-                    dsp_sample: origin + 16,
-                    value: 1.0,
-                    shape: CurveShape::Linear,
-                },
+                AudioAutomationPoint::new(origin, 0.0, CurveShape::Linear),
+                AudioAutomationPoint::new(origin + 16, 1.0, CurveShape::Linear),
             ];
             if voice_send {
                 h.audio

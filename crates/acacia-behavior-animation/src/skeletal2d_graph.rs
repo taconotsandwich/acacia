@@ -245,10 +245,7 @@ impl PlayState2D {
         let Some(curve) = known_curve(PLAY_STATE_2D, config.curve) else {
             return LayerStatus::Failure;
         };
-        let fade = AnimationFade {
-            seconds: config.fade,
-            curve,
-        };
+        let fade = AnimationFade::new(config.fade, curve);
         let options = match acacia_animation_core::engine::check_play_state(fade, config.restart, config.sync, owner) {
             Ok(options) => options,
             Err(error) => return fail(PLAY_STATE_2D, TaskFailure::InvalidConfiguration, &error.to_string()),

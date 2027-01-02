@@ -134,11 +134,10 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
     let options = resolve(&ffi).unwrap();
     assert_eq!(
         options.time_stretch,
-        AudioTimeStretchOptions {
-            tempo: 1.5,
-            transpose_semitones: -7.0,
-            quality: AudioTimeStretchQuality::HighQuality,
-        }
+        AudioTimeStretchOptions::default()
+            .with_tempo(1.5)
+            .with_transpose_semitones(-7.0)
+            .with_quality(AudioTimeStretchQuality::HighQuality)
     );
     ffi.time_stretch_quality = 255;
     assert!(resolve(&ffi).is_err());
@@ -149,11 +148,10 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
 #[test]
 fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
     let source = acacia_audio_mixer::components::AudioSourceSettings {
-        time_stretch: AudioTimeStretchOptions {
-            tempo: 0.75,
-            transpose_semitones: 7.0,
-            quality: AudioTimeStretchQuality::LowLatency,
-        },
+        time_stretch: AudioTimeStretchOptions::default()
+            .with_tempo(0.75)
+            .with_transpose_semitones(7.0)
+            .with_quality(AudioTimeStretchQuality::LowLatency),
         ..Default::default()
     };
     let resolve = |options: Option<&FfiAudioPlayOptions>| {

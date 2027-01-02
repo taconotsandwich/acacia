@@ -1,9 +1,24 @@
 use acacia_audio_core::AudioError;
 use acacia_audio_core::engine::Validate;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct MidiQueueOptions {
     pub capacity: u32,
     pub max_bytes: u32,
+}
+
+impl MidiQueueOptions {
+    /// Replaces [`Self::capacity`].
+    pub fn with_capacity(mut self, capacity: u32) -> Self {
+        self.capacity = capacity;
+        self
+    }
+
+    /// Replaces [`Self::max_bytes`].
+    pub fn with_max_bytes(mut self, max_bytes: u32) -> Self {
+        self.max_bytes = max_bytes;
+        self
+    }
 }
 
 impl Default for MidiQueueOptions {

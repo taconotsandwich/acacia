@@ -48,13 +48,13 @@ fn app() -> App {
 fn app_with_ring(ring_ms: u32) -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        sample_rate: 48_000,
-        buffer_size: 256,
-        stream_ring_ms: ring_ms,
-        stream_decode_frames: 128,
-        ..Default::default()
-    });
+    app.add_resource(
+        AudioMixerSettings::default()
+            .with_sample_rate(48_000)
+            .with_buffer_size(256)
+            .with_stream_ring_ms(ring_ms)
+            .with_stream_decode_frames(128),
+    );
     app.add_plugin(AudioPlugin::without_output());
     app
 }
@@ -90,13 +90,7 @@ fn manual_encoded_streams_match_buffered_pcm_with_a_ring_smaller_than_a_block() 
         for clip in clips(rate, 8192) {
             let mut app = app();
             AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-                .play(
-                    &clip,
-                    &AudioPlayOptions {
-                        playback_rate: pitch,
-                        ..Default::default()
-                    },
-                )
+                .play(&clip, &AudioPlayOptions::default().with_playback_rate(pitch))
                 .unwrap();
             let output = render(&app, 100_000);
             assert!(output.iter().any(|sample| *sample != 0.0));
@@ -117,11 +111,9 @@ fn manual_stream_seek_loop_and_key_off_match_buffered_playback() {
         let id = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    loop_region: Some(1024..3072),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_looping(true)
+                    .with_loop_region(1024..3072),
             )
             .unwrap();
         let mut output = vec![render(&app, 9001)];
@@ -152,11 +144,9 @@ fn manual_stream_live_loop_edits_do_not_depend_on_ring_size() {
         let id = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    loop_region: Some(1024..3072),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_looping(true)
+                    .with_loop_region(1024..3072),
             )
             .unwrap();
         let mut output = render(&app, 9001);

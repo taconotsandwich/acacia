@@ -80,7 +80,7 @@ pub extern "C" fn acacia_animator2d_clear_slot_attachment_override(entity: FfiEn
         let slot = SlotIndex { value: slot };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(slot),
+            |_| Ok::<_, Animator2DError>(slot),
             Animator2D::clear_slot_attachment_override,
         )
     })
@@ -92,7 +92,7 @@ pub extern "C" fn acacia_animator2d_clear_slot_attachment_overrides(entity: FfiE
     acacia_ffi_abi::guard(|| {
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(()),
+            |_| Ok::<_, Animator2DError>(()),
             |animator, ()| animator.clear_slot_attachment_overrides(),
         )
     })
@@ -262,7 +262,7 @@ pub extern "C" fn acacia_animator2d_clear_bone_override(entity: FfiEntity, bone:
         let bone = BoneIndex { value: bone };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(bone),
+            |_| Ok::<_, Animator2DError>(bone),
             Animator2D::clear_bone_override,
         )
     })
@@ -274,7 +274,7 @@ pub extern "C" fn acacia_animator2d_clear_bone_overrides(entity: FfiEntity) -> S
     acacia_ffi_abi::guard(|| {
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(()),
+            |_| Ok::<_, Animator2DError>(()),
             |animator, ()| animator.clear_bone_overrides(),
         )
     })
@@ -440,7 +440,7 @@ pub extern "C" fn acacia_animator2d_clear_ik_override(entity: FfiEntity, constra
         let constraint = IKConstraintIndex { value: constraint };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(constraint),
+            |_| Ok::<_, Animator2DError>(constraint),
             Animator2D::clear_ik_override,
         )
     })
@@ -492,7 +492,7 @@ pub extern "C" fn acacia_animator2d_clear_transform_constraint_override(
         let constraint = TransformConstraintIndex { value: constraint };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(constraint),
+            |_| Ok::<_, Animator2DError>(constraint),
             Animator2D::clear_transform_constraint_override,
         )
     })
@@ -558,7 +558,7 @@ pub extern "C" fn acacia_animator2d_clear_path_constraint_override(entity: FfiEn
         let constraint = PathConstraintIndex { value: constraint };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(constraint),
+            |_| Ok::<_, Animator2DError>(constraint),
             Animator2D::clear_path_constraint_override,
         )
     })
@@ -596,7 +596,7 @@ pub extern "C" fn acacia_animator2d_clear_physics_constraint_override(
         let constraint = PhysicsConstraintIndex { value: constraint };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(constraint),
+            |_| Ok::<_, Animator2DError>(constraint),
             Animator2D::clear_physics_constraint_override,
         )
     })
@@ -612,7 +612,7 @@ pub extern "C" fn acacia_animator2d_physics_translate(entity: FfiEntity, delta: 
         };
         write_animator(
             Entity::from(entity),
-            |_| engine::check_finite_vec2(delta),
+            |_| engine::check_finite_vec2(delta).map_err(|_| Animator2DError::InvalidParameter),
             engine::apply_animator_2d_physics_translate,
         )
     })
@@ -633,9 +633,11 @@ pub extern "C" fn acacia_animator2d_physics_rotate(
         write_animator(
             Entity::from(entity),
             |_| {
-                let origin = engine::check_finite_vec2(origin)?;
-                let radians = engine::check_finite_f32(radians)?;
-                Ok::<_, &'static str>((origin, radians))
+                let origin = engine::check_finite_vec2(origin);
+                let radians = engine::check_finite_f32(radians);
+                origin
+                    .and_then(|origin| Ok((origin, radians?)))
+                    .map_err(|_| Animator2DError::InvalidParameter)
             },
             |animator, (origin, radians)| engine::apply_animator_2d_physics_rotate(animator, origin, radians),
         )
@@ -648,7 +650,7 @@ pub extern "C" fn acacia_animator2d_reset_physics(entity: FfiEntity) -> StatusCo
     acacia_ffi_abi::guard(|| {
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>(()),
+            |_| Ok::<_, Animator2DError>(()),
             |animator, ()| engine::apply_animator_2d_reset_physics(animator),
         )
     })

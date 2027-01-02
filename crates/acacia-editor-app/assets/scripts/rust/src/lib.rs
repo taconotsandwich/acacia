@@ -136,11 +136,10 @@ impl EditorShell {
         let Some(root_el) = doc.get_element(root) else {
             return;
         };
-        let options = UIListenerOptions {
-            capture: true,
-            passive: true,
-            once: false,
-        };
+        let options = UIListenerOptions::default()
+            .with_capture(true)
+            .with_passive(true)
+            .with_once(false);
         let mut seen = std::collections::BTreeSet::new();
         for row in acacia_ui_api::UI_EVENT_NAMES {
             if !seen.insert(row.name) {

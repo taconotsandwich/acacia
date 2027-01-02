@@ -3,7 +3,7 @@
 
 use acacia_animation_core::AnimationFade;
 use acacia_animation2d::tracks::{TrackPlayOptions, TrackPlayOptions2D};
-use acacia_animation2d::{Animator2D, engine};
+use acacia_animation2d::{Animator2D, Animator2DError, engine};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::playback::{PlaybackHandle, PlaybackStop};
 use acacia_core::{AssetId, AssetRef, Entity};
@@ -23,6 +23,7 @@ use acacia_scripting_ffi::ffi::curve::FfiEase;
 use crate::animator2d_access::{MISSING_ANIMATOR2D, read_animator, write_animator};
 use crate::commands::Animation2dCommand;
 use crate::ffi_helpers::{invalid_argument, parse_asset_id, parse_bool_byte};
+use crate::refusal::refuse_animator;
 
 fn parse_playback_stop(raw: u8) -> Result<PlaybackStop, StatusCode> {
     match raw {
@@ -36,11 +37,7 @@ fn parse_fade(fade_seconds: f32, curve: FfiEase) -> Result<AnimationFade, Status
     let Ok(curve) = ease_from_wire(curve.into()) else {
         return Err(invalid_argument("unknown blend curve"));
     };
-    engine::check_animator_2d_fade(AnimationFade {
-        seconds: fade_seconds,
-        curve,
-    })
-    .map_err(|err| invalid_argument(&err.to_string()))
+    engine::check_animator_2d_fade(AnimationFade::new(fade_seconds, curve)).map_err(|err| refuse_animator(&err))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -69,20 +66,19 @@ fn parse_track_options(
         true => Some(parse_fade(fade_seconds, curve)?),
         false => None,
     };
-    let options = TrackPlayOptions {
-        looped,
-        fade,
-        mix_blend,
-        alpha,
-        speed,
-        hold_previous,
-        shortest_rotation,
-        event_threshold,
-        attachment_threshold,
-        draw_order_threshold,
-        owner: acacia_core::engine::playback_owner_from_raw(owner),
-    };
-    engine::check_track_play_options(options).map_err(|err| invalid_argument(&err.to_string()))
+    let mut options = TrackPlayOptions::default()
+        .with_looped(looped)
+        .with_mix_blend(mix_blend)
+        .with_alpha(alpha)
+        .with_speed(speed)
+        .with_hold_previous(hold_previous)
+        .with_shortest_rotation(shortest_rotation)
+        .with_event_threshold(event_threshold)
+        .with_attachment_threshold(attachment_threshold)
+        .with_draw_order_threshold(draw_order_threshold)
+        .with_owner(acacia_core::engine::playback_owner_from_raw(owner));
+    options.fade = fade;
+    engine::check_track_play_options(options).map_err(|err| refuse_animator(&err))
 }
 
 fn issue_animator2d_playback(world: &World, entity: Entity) -> Result<PlaybackHandle, StatusCode> {
@@ -123,7 +119,7 @@ pub(crate) fn write_then_track_2d(
     let clip = engine::clip_2d_handle(world.get_resource::<AssetServer>().as_deref(), clip_id);
     if let Some(mut animator) = world.get_component_mut::<Animator2D>(entity) {
         engine::animator_2d_then_track_owned_as(&mut animator, handle, predecessor, clip, options, delay)
-            .map_err(|err| invalid_argument(&err.to_string()))?;
+            .map_err(|err| refuse_animator(&err))?;
     }
     Ok(())
 }
@@ -138,7 +134,7 @@ pub(crate) fn write_then_empty_track_2d(
 ) -> Result<(), StatusCode> {
     if let Some(mut animator) = world.get_component_mut::<Animator2D>(entity) {
         engine::animator_2d_then_empty_track_as(&mut animator, handle, predecessor, fade, delay)
-            .map_err(|err| invalid_argument(&err.to_string()))?;
+            .map_err(|err| refuse_animator(&err))?;
     }
     Ok(())
 }
@@ -155,7 +151,7 @@ fn dispatch_play_track(
     }
     let track = track as usize;
     if let Err(err) = engine::check_animator_2d_track(track) {
-        return invalid_argument(&err.to_string());
+        return refuse_animator(&err);
     }
     let clip_id = match parse_asset_id("asset_id_ptr", asset_id_ptr) {
         Ok(id) => id,
@@ -465,7 +461,7 @@ pub extern "C" fn acacia_animator2d_set_mix(
         };
         write_animator(
             Entity::from(entity),
-            |_| Ok::<_, &str>((AssetRef::new(from_id), AssetRef::new(to_id), fade)),
+            |_| Ok::<_, Animator2DError>((AssetRef::new(from_id), AssetRef::new(to_id), fade)),
             |animator, (from, to, fade)| engine::apply_animator_2d_mix(animator, from, to, fade),
         )
     })
@@ -482,7 +478,7 @@ pub extern "C" fn acacia_animator2d_set_empty_track(
     acacia_ffi_abi::guard(|| {
         let track = track as usize;
         if let Err(err) = engine::check_animator_2d_track(track) {
-            return invalid_argument(&err.to_string());
+            return refuse_animator(&err);
         }
         let fade = match parse_fade(fade_seconds, curve) {
             Ok(fade) => fade,
@@ -506,7 +502,7 @@ pub extern "C" fn acacia_animator2d_clear_track(entity: FfiEntity, track: u32) -
     acacia_ffi_abi::guard(|| {
         let track = track as usize;
         if let Err(err) = engine::check_animator_2d_track(track) {
-            return invalid_argument(&err.to_string());
+            return refuse_animator(&err);
         }
         dispatch_component_command(
             entity,
@@ -644,7 +640,7 @@ pub extern "C" fn acacia_animator2d_set_track_speed(entity: FfiEntity, track: u3
             Entity::from(entity),
             |animator| {
                 engine::check_animator_2d_track(track)?;
-                let speed = engine::check_animator_2d_speed_err(speed)?;
+                let speed = engine::check_animator_2d_speed(speed)?;
                 if animator.get_track_speed(track).is_none() {
                     return Err(acacia_animation2d::Animator2DError::TrackNotActive);
                 }

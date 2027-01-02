@@ -104,10 +104,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
             },
         )
         .unwrap();
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default().with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);

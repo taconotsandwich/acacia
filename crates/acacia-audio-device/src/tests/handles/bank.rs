@@ -2,11 +2,7 @@ use super::*;
 use acacia_audio_bank::AudioBankLoadOptions;
 use acacia_audio_core::{AudioClipLoadType, AudioCodec};
 
-const OPTIONS: AudioBankLoadOptions = AudioBankLoadOptions {
-    codec: AudioCodec::Wav,
-    load_type: AudioClipLoadType::Buffer,
-    max_frames: 1_000,
-};
+const OPTIONS: AudioBankLoadOptions = AudioBankLoadOptions::new(AudioCodec::Wav, AudioClipLoadType::Buffer, 1_000);
 
 #[test]
 fn a_script_manages_a_bank_through_its_handle() {

@@ -10,9 +10,9 @@ use super::frame::winit_cursor_icon;
 
 fn native_cursor_grab(mode: CursorLockMode) -> CursorGrabMode {
     match mode {
-        CursorLockMode::None => CursorGrabMode::None,
         CursorLockMode::Locked => CursorGrabMode::Locked,
         CursorLockMode::Confined => CursorGrabMode::Confined,
+        _ => CursorGrabMode::None,
     }
 }
 

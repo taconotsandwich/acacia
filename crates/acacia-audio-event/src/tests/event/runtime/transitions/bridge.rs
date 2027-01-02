@@ -31,11 +31,9 @@ fn near(value: f32, mono: f32) {
 #[test]
 fn bridge_plays_between_departure_and_destination_on_exact_samples() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 2,
-            virtual_voices: 3,
-            ..Default::default()
-        },
+        AudioMixerSettings::default()
+            .with_physical_voices(2)
+            .with_virtual_voices(3),
         16,
     );
     h.clip("bridge", 1000);
@@ -186,11 +184,9 @@ fn seeking_during_a_bridge_preserves_live_control_of_the_departing_instrument() 
 #[test]
 fn both_bridge_edges_overlap_for_the_authored_fade_duration() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 2,
-            virtual_voices: 3,
-            ..Default::default()
-        },
+        AudioMixerSettings::default()
+            .with_physical_voices(2)
+            .with_virtual_voices(3),
         16,
     );
     h.clip("bridge", 2000);
@@ -310,11 +306,9 @@ fn tempo_edits_retime_departure_then_leave_the_bridge_duration_fixed() {
 #[test]
 fn cancelling_before_departure_preserves_source_and_releases_bridge_resources() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 2,
-            virtual_voices: 3,
-            ..Default::default()
-        },
+        AudioMixerSettings::default()
+            .with_physical_voices(2)
+            .with_virtual_voices(3),
         16,
     );
     h.clip("bridge", 1000);

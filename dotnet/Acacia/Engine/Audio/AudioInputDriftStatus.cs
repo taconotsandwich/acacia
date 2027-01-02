@@ -10,7 +10,7 @@ namespace Acacia.Engine.Audio;
 /// </param>
 public readonly record struct AudioInputDriftStatus(
     float CorrectionPpm,
-    uint BufferedFrames,
-    uint TargetFrames,
+    int BufferedFrames,
+    int TargetFrames,
     bool Limited
 );

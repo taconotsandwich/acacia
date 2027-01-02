@@ -93,11 +93,10 @@ fn listen_once(
     what: (UIEventId, UIEventPhase),
     listener: Cancel,
 ) {
-    let options = acacia_ui_api::UIListenerOptions {
-        capture: false,
-        passive: false,
-        once: true,
-    };
+    let options = acacia_ui_api::UIListenerOptions::default()
+        .with_capture(false)
+        .with_passive(false)
+        .with_once(true);
     let event_type = acacia_ui_api::dom_event_name(what.0, what.1).expect("known DOM event");
     with_canvas_mut(world, canvas, |world, state| {
         state

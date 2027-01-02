@@ -113,10 +113,7 @@ impl Game {
         let samples: Arc<[f32]> = vec![0.25; frames].into();
         let seconds = frames as f64 / RATE as f64;
         let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, seconds);
-        let options = AudioPlayOptions {
-            looping: true,
-            ..Default::default()
-        };
+        let options = AudioPlayOptions::default().with_looping(true);
         AudioState::of_mut(&mut self.run.app.world.resource_mut::<Audio>())
             .play(&clip, &options)
             .unwrap()

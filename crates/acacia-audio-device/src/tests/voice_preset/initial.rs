@@ -15,12 +15,10 @@ use acacia_audio_voice::{voice::monitor::AudioVoiceMonitor, voice::preset::Audio
 use acacia_loader::Handle;
 
 fn fixture() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        sample_rate: 1_000,
-        buffer_size: 64,
-        mix_layout: Some(AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_sample_rate(1_000)
+        .with_buffer_size(64)
+        .with_mix_layout(AudioSpeakerLayout::mono());
     let (sender, commands) = crossbeam_channel::bounded(1);
     (
         AudioState::new(sender, &config),
@@ -31,11 +29,9 @@ fn fixture() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioComma
 
 fn options(names: &[&str]) -> acacia_audio_mixer_control::preset::PresetPlayOptions {
     acacia_audio_mixer_control::preset::PresetPlayOptions {
-        options: AudioPlayOptions {
-            looping: true,
-            marker_positions: vec![0.001],
-            ..Default::default()
-        },
+        options: AudioPlayOptions::default()
+            .with_looping(true)
+            .with_marker_positions(vec![0.001]),
         preset: Some(AudioPreset {
             effects: names
                 .iter()
@@ -138,15 +134,7 @@ fn stopping_a_pending_initial_preset_does_not_wait_for_its_fade_or_asset() {
     let voice = audio.play(&super::clip(), &options(&["later"])).unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();
-    audio
-        .stop(
-            voice,
-            AudioFade {
-                seconds: 1.0,
-                shape: CurveShape::Linear,
-            },
-        )
-        .unwrap();
+    audio.stop(voice, AudioFade::new(1.0, CurveShape::Linear)).unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();
     assert!(monitor.read().state.is_terminal());
     audio.update_impulse_responses(|_| panic!("stopped voices abandon pending assets"));
@@ -163,10 +151,7 @@ fn scheduled_stop_retires_an_initial_preset_while_its_source_is_still_waiting() 
         .stop_at(
             voice,
             AudioScheduledTime::DspSample(32),
-            AudioFade {
-                seconds: 1.0,
-                shape: CurveShape::Linear,
-            },
+            AudioFade::new(1.0, CurveShape::Linear),
         )
         .unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();
@@ -255,13 +240,7 @@ fn transitions_keep_the_outgoing_audio_until_destination_presets_are_ready() {
     let (mut audio, mut engine, commands) = fixture();
     let clip = super::clip();
     let old = audio
-        .play(
-            &clip,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&clip, &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();
     let (voices, _) = audio
@@ -270,10 +249,7 @@ fn transitions_keep_the_outgoing_audio_until_destination_presets_are_ready() {
             &[(&clip, options(&["destination"]))],
             false,
             false,
-            AudioFade {
-                seconds: 0.064,
-                shape: CurveShape::Linear,
-            },
+            AudioFade::new(0.064, CurveShape::Linear),
             Default::default(),
             AudioTransitionLatePolicy::WaitForReady,
             true,
@@ -323,24 +299,20 @@ fn completing_an_initial_preset_preserves_an_explicit_pause() {
 
 #[test]
 fn invalid_initial_impulse_references_restore_the_previous_voice_allocation() {
-    let config = AudioMixerSettings {
-        sample_rate: 1_000,
-        buffer_size: 64,
-        virtual_voices: 1,
-        mix_layout: Some(AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_sample_rate(1_000)
+        .with_buffer_size(64)
+        .with_virtual_voices(1)
+        .with_mix_layout(AudioSpeakerLayout::mono());
     let (sender, commands) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
     let old = audio
         .play(
             &super::clip(),
-            &AudioPlayOptions {
-                looping: true,
-                priority: acacia_audio_core::AudioPriority::new(1),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_looping(true)
+                .with_priority(acacia_audio_core::AudioPriority::new(1)),
         )
         .unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();

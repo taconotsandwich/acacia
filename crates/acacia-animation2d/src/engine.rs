@@ -17,7 +17,7 @@ use acacia_core::ClockId;
 use acacia_core::playback::{PlaybackHandle, PlaybackTable};
 
 #[cfg(feature = "render")]
-use crate::animator::{SpriteAnimator, SpritePlayOptions, SpriteReplacement};
+use crate::animator::{SpriteAnimator, SpritePlayError, SpritePlayOptions, SpriteReplacement};
 
 pub fn clip_new(
     frames: Vec<Handle<Sprite>>,
@@ -160,31 +160,31 @@ pub fn animator_tick(animator: &mut SpriteAnimator, dt: f32) {
 }
 
 #[cfg(feature = "render")]
-pub fn check_speed(speed: f32) -> Result<f32, &'static str> {
+pub fn check_speed(speed: f32) -> Result<f32, SpritePlayError> {
     if speed.is_finite() {
         Ok(speed)
     } else {
-        Err("sprite animation speed must be finite")
+        Err(SpritePlayError::InvalidSpeed)
     }
 }
 
 #[cfg(feature = "render")]
 pub fn apply_speed(animator: &mut SpriteAnimator, speed: f32) {
-    animator.set_speed(speed);
+    let _ = animator.set_speed(speed);
 }
 
 #[cfg(feature = "render")]
-pub fn check_seek(time: f32) -> Result<f32, &'static str> {
+pub fn check_seek(time: f32) -> Result<f32, SpritePlayError> {
     if time.is_finite() {
         Ok(time)
     } else {
-        Err("sprite animation seek time must be finite")
+        Err(SpritePlayError::InvalidTime)
     }
 }
 
 #[cfg(feature = "render")]
 pub fn apply_seek(animator: &mut SpriteAnimator, time: f32) {
-    animator.seek(time);
+    let _ = animator.seek(time);
 }
 
 #[cfg(feature = "render")]
@@ -246,8 +246,8 @@ pub use crate::engine_skeletal::{
     apply_transform_animation_target_2d_bone_index, apply_transform_animation_target_2d_import_scale,
     check_animator_2d_bone_index, check_animator_2d_bone_pose, check_animator_2d_constraint_index,
     check_animator_2d_fade, check_animator_2d_ik_params, check_animator_2d_slot_index, check_animator_2d_speed,
-    check_animator_2d_speed_err, check_animator_2d_track, check_animator_2d_unit_vec2, check_animator_2d_unit_weight,
-    check_finite_f32, check_finite_vec2, check_node_pose_2d, check_non_negative_finite_f32, check_ragdoll_2d_animator,
+    check_animator_2d_track, check_animator_2d_unit_vec2, check_animator_2d_unit_weight, check_finite_f32,
+    check_finite_vec2, check_node_pose_2d, check_non_negative_finite_f32, check_ragdoll_2d_animator,
     check_ragdoll_2d_transition, check_ragdoll_bone_weight, check_skeleton_renderer_separator_slots,
     check_skeleton_renderer_slot_tint, check_track_play_options, ragdoll_2d_state, ragdoll_mapping_2d_validate,
     ragdoll_mode_2d_from_raw,

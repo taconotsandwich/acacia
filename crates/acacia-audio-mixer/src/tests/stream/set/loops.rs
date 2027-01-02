@@ -23,13 +23,11 @@ fn paired_voice(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
-                decode_frames: 1024,
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default()
+                .with_decode_frames(1024)
                 // The synchronous fixture refills before one 64-frame callback; its
                 // 100-frame ring must target enough PCM to cover the whole callback.
-                refill_percent: 100,
-                ..Default::default()
-            },
+                .with_refill_percent(100),
             source: source(32, rate),
             codec: AudioCodec::Wav,
             source_rate: rate,

@@ -28,10 +28,9 @@ const THIN: [u8; 2] = [20, 0];
 const THICK: [u8; 2] = [90, 10];
 
 fn params([occlusion, obstruction]: [u8; 2]) -> AudioOcclusion {
-    AudioOcclusion {
-        occlusion: f32::from(occlusion) / 100.0,
-        obstruction: f32::from(obstruction) / 100.0,
-    }
+    AudioOcclusion::default()
+        .with_occlusion(f32::from(occlusion) / 100.0)
+        .with_obstruction(f32::from(obstruction) / 100.0)
 }
 
 /// Decodes the two percentages. The real `.acaciadata` loader is not this test's
@@ -169,14 +168,12 @@ impl Scene {
         let voice = AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>())
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    placement: Some(match self.dimension {
+                &AudioPlayOptions::default()
+                    .with_placement(match self.dimension {
                         AudioGeometryDimension::TwoD => AudioPlacement::Attached2D(self.source),
                         AudioGeometryDimension::ThreeD => AudioPlacement::Attached3D(self.source),
-                    }),
-                    listeners: selection(),
-                    ..Default::default()
-                },
+                    })
+                    .with_listeners(selection()),
             )
             .unwrap();
         let mut playing = Playing { scene: self, voice };
@@ -190,13 +187,13 @@ impl Playing {
         AudioState::of_mut(&mut self.scene.app.world.resource_mut::<Audio>())
             .set_geometry_occlusion(
                 self.voice,
-                Some(AudioGeometryOcclusion {
-                    dimension: self.scene.dimension,
-                    layer_mask,
-                    query_interval_seconds: 0.0,
-                    surface_materials,
-                    ..Default::default()
-                }),
+                Some(
+                    AudioGeometryOcclusion::default()
+                        .with_dimension(self.scene.dimension)
+                        .with_layer_mask(layer_mask)
+                        .with_query_interval_seconds(0.0)
+                        .with_surface_materials(surface_materials),
+                ),
             )
             .unwrap();
     }
@@ -226,10 +223,9 @@ impl Playing {
 }
 
 fn selection() -> AudioListenerSelection {
-    AudioListenerSelection {
-        mask: 1,
-        blend: AudioListenerBlend::Weighted,
-    }
+    AudioListenerSelection::default()
+        .with_mask(1)
+        .with_blend(AudioListenerBlend::Weighted)
 }
 
 fn dc() -> Vec<f32> {
@@ -261,10 +257,9 @@ fn a_ray_accumulates_the_material_of_every_wall_it_crosses() {
         let mut playing = scene.play(dc(), true);
         close(
             playing.loss(),
-            AudioOcclusion {
-                occlusion: 1.0 - 0.8 * 0.1,
-                obstruction: 0.1,
-            },
+            AudioOcclusion::default()
+                .with_occlusion(1.0 - 0.8 * 0.1)
+                .with_obstruction(0.1),
         );
 
         playing.configure(1, true);

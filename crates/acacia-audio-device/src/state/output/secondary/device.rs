@@ -62,19 +62,19 @@ pub(super) fn open(
             stream
                 .play()
                 .map_err(|error| format!("failed to play output stream: {error}"))?;
-            let format = AudioOutputFormat {
-                buffering: Default::default(),
-                backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())?,
-                device_id: device
+            let format = AudioOutputFormat::new(
+                Default::default(),
+                acacia_audio_mixer::backend::AudioBackend::from_host(host.id())?,
+                device
                     .id()
                     .map(|id| acacia_audio_mixer::backend::device_id::format(&id))
                     .unwrap_or_default(),
-                device_name: device
+                device
                     .description()
                     .map_or_else(|_| device.to_string(), |description| description.name().to_owned()),
-                sample_rate: selected.sample_rate(),
-                channels: selected.channels(),
-            };
+                selected.sample_rate(),
+                selected.channels(),
+            );
             Ok((stream, format, crossbeam_channel::never::<()>()))
         },
         |_: &mut cpal::Stream, (): ()| {},

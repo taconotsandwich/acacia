@@ -177,10 +177,7 @@ fn queue_with_time_scale_and_step_subdivisions_switches_at_exact_scaled_trigger(
 
     // 4. Mid-crossfade step-subdivision invariance: one large step (dt = 1.7s, landing 0.1s into
     // the 0.2s crossfade after switching at 1.6s real time) vs 17 small steps (dt = 0.1s).
-    let fade = AnimationFade {
-        seconds: 0.2,
-        curve: Ease::InOutQuad,
-    };
+    let fade = AnimationFade::new(0.2, Ease::InOutQuad);
     let make_subdiv_mixer = || {
         let mut m = TrackMixer2D::new();
         m.set_animation(0, clip_a_id, TrackPlayOptions2D::default().with_time_scale(0.5))

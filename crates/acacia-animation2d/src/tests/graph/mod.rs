@@ -653,16 +653,8 @@ fn state_channel_follow_ons_masked_montage_hot_reload_and_checkpoint() {
 
     // Queue state A then follow-on state B, plus masked montage on "upper", and set float parameter to 0.75.
     let intensity_param = graph_handle.get().unwrap().float("intensity").unwrap();
-    let state_a = AnimationState {
-        channel: AnimationNodeId(3),
-        index: 0,
-        name: "attack_a".into(),
-    };
-    let _state_b = AnimationState {
-        channel: AnimationNodeId(3),
-        index: 1,
-        name: "attack_b".into(),
-    };
+    let state_a = AnimationState::new(AnimationNodeId(3), 0, "attack_a");
+    let _state_b = AnimationState::new(AnimationNodeId(3), 1, "attack_b");
     let (h_a, h_b, h_m) = {
         let mut anim = app.world.get_component_mut::<Animator2D>(entity).unwrap();
         assert!(anim.set_float(&intensity_param, 0.75));
@@ -708,10 +700,7 @@ fn state_channel_follow_ons_masked_montage_hot_reload_and_checkpoint() {
             (arm_x - 50.0).abs() < 1e-4,
             "arm should be masked montage 50.0, got {arm_x}"
         );
-        assert!(anim.is_montage_active(&AnimationSlot {
-            id: AnimationSlotId(1),
-            name: "upper".into(),
-        }));
+        assert!(anim.is_montage_active(&AnimationSlot::new(AnimationSlotId(1), "upper")));
         assert_eq!(anim.query_playback(h_m).contribution, PlaybackContribution::Active);
     }
 

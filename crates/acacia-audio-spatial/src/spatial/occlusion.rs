@@ -3,9 +3,24 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioOcclusion {
     pub occlusion: f32,
     pub obstruction: f32,
+}
+
+impl AudioOcclusion {
+    /// Replaces [`Self::occlusion`].
+    pub fn with_occlusion(mut self, occlusion: f32) -> Self {
+        self.occlusion = occlusion;
+        self
+    }
+
+    /// Replaces [`Self::obstruction`].
+    pub fn with_obstruction(mut self, obstruction: f32) -> Self {
+        self.obstruction = obstruction;
+        self
+    }
 }
 
 impl Validate for AudioOcclusion {

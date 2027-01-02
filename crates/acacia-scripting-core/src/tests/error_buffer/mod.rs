@@ -98,3 +98,22 @@ fn report_names_the_argument_and_returns_invalid_argument() {
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(read_error(), "name: null pointer with length 3");
 }
+
+#[test]
+fn a_typed_refusal_is_taken_once_and_leaves_its_message() {
+    set_refusal(2, 3, "the clip is not loaded");
+    assert_eq!(acacia_error_take_refusal(), 2 * 256 + 3);
+    assert_eq!(acacia_error_take_refusal(), u32::MAX);
+    assert_eq!(read_error(), "the clip is not loaded");
+}
+
+#[test]
+fn a_later_error_or_a_clear_drops_the_typed_refusal() {
+    set_refusal(0, 0, "typed");
+    set_last_error("plain");
+    assert_eq!(acacia_error_take_refusal(), u32::MAX);
+
+    set_refusal(0, 0, "typed");
+    acacia_error_clear();
+    assert_eq!(acacia_error_take_refusal(), u32::MAX);
+}

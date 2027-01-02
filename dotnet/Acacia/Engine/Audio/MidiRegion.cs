@@ -4,16 +4,18 @@ public readonly record struct MidiRegion
 {
     public MidiKeyRange Keys { get; init; }
     public MidiKeyRange Velocities { get; init; }
-    public uint Sample { get; init; }
+    public int Sample { get; init; }
     public MidiSampleOptions SampleOptions { get; init; }
     public ushort KeyGroup { get; init; }
     public bool SelfNonExclusive { get; init; }
     public MidiArticulation? Articulation { get; init; }
 
-    internal FfiMidiRegion ToNative() =>
-        new()
+    internal FfiMidiRegion ToNative()
+    {
+        AudioGuards.RequireParameter(Sample >= 0, "MIDI sample bank", "a region's sample must be at least zero");
+        return new()
         {
-            Sample = Sample,
+            Sample = (uint)Sample,
             SampleOptions = SampleOptions.ToNative(),
             KeyGroup = KeyGroup,
             KeyLow = Keys.Low,
@@ -24,11 +26,12 @@ public readonly record struct MidiRegion
             HasArticulation = Articulation.HasValue ? (byte)1 : (byte)0,
             Articulation = Articulation?.ToNative() ?? default,
         };
+    }
 
     internal static MidiRegion FromNative(FfiMidiRegion value) =>
         new()
         {
-            Sample = value.Sample,
+            Sample = (int)value.Sample,
             SampleOptions = MidiSampleOptions.FromNative(value.SampleOptions),
             KeyGroup = value.KeyGroup,
             Keys = new(value.KeyLow, value.KeyHigh),

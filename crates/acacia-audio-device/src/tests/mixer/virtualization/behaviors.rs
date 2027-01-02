@@ -58,10 +58,7 @@ fn ramp_clip() -> AudioClip {
 }
 
 fn low_priority() -> AudioPlayOptions {
-    AudioPlayOptions {
-        priority: acacia_audio_core::AudioPriority::new(1),
-        ..Default::default()
-    }
+    AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(1))
 }
 
 fn play(h: &mut Harness, options: AudioPlayOptions, settings: VirtualSettings) -> AudioVoiceId {
@@ -203,14 +200,9 @@ fn kill_ends_a_voice_that_loses_its_slot_for_good() {
 #[test]
 fn kill_spares_a_protected_voice_which_stays_virtual() {
     let mut h = Harness::new(1, 4);
-    let options = AudioPlayOptions {
-        priority: acacia_audio_core::AudioPriority::new(1),
-        concurrency: AudioConcurrencyOptions {
-            protected: true,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default()
+        .with_priority(acacia_audio_core::AudioPriority::new(1))
+        .with_concurrency(AudioConcurrencyOptions::default().with_protected(true));
     let voice = play(&mut h, options, behavior(VirtualBehavior::Kill));
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.render(16);
@@ -271,11 +263,7 @@ fn a_voice_on_a_paused_bus_neither_dies_nor_rewinds() {
 #[test]
 fn threshold_virtualizes_with_spare_slots_and_returns_when_volume_rises() {
     let mut h = Harness::new(4, 4);
-    let quiet = AudioPlayOptions {
-        volume: 0.05,
-        looping: true,
-        ..Default::default()
-    };
+    let quiet = AudioPlayOptions::default().with_volume(0.05).with_looping(true);
     let filtered = play(&mut h, quiet.clone(), threshold(VirtualBehavior::Continue, -20.0));
     let plain = h.audio.play(&ramp_clip(), &quiet).unwrap();
     let filtered_monitor = h.audio.voice_monitor(filtered).unwrap();
@@ -309,10 +297,7 @@ fn threshold_virtualizes_with_spare_slots_and_returns_when_volume_rises() {
 #[test]
 fn a_threshold_just_under_the_volume_stays_physical() {
     let mut h = Harness::new(4, 4);
-    let options = AudioPlayOptions {
-        volume: 0.5,
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default().with_volume(0.5);
     let db = 20.0 * 0.5f32.log10();
     let voice = play(&mut h, options, threshold(VirtualBehavior::Continue, db - 0.01));
     let monitor = h.audio.voice_monitor(voice).unwrap();
@@ -359,11 +344,9 @@ fn default_settings_render_exactly_like_plain_play_through_a_virtual_cycle() {
 #[test]
 fn every_behavior_leaves_and_returns_without_allocating() {
     let mut h = Harness::new(4, 8);
-    let looping = AudioPlayOptions {
-        priority: acacia_audio_core::AudioPriority::new(1),
-        looping: true,
-        ..Default::default()
-    };
+    let looping = AudioPlayOptions::default()
+        .with_priority(acacia_audio_core::AudioPriority::new(1))
+        .with_looping(true);
     for settings in [
         VirtualBehavior::Continue,
         VirtualBehavior::Kill,

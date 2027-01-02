@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// Selects the simulation clock that owns an animator. Rendering never advances it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum AnimationUpdateMode {
     #[default]
     Frame,

@@ -19,7 +19,8 @@ use acacia_audio_session_editor::catalog::load_mixer;
 /// Every effect a rack can add. `Custom` names a processor, which has no key.
 pub fn effect_kinds() -> impl Iterator<Item = AudioEffectKind> {
     AudioEffectKind::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|kind| *kind != AudioEffectKind::Custom)
 }
 
@@ -131,9 +132,7 @@ pub(super) fn parameter_value(
                 })
             }
         }
-        AudioEffectParameterShape::Data { .. } => {
-            Err(MixerPlanError::DataParameterUnsupported { name: name.to_string() })
-        }
+        _ => Err(MixerPlanError::DataParameterUnsupported { name: name.to_string() }),
     }
 }
 
@@ -149,6 +148,7 @@ pub(super) fn descriptor_text(param: &AudioEffectParameterInfo) -> String {
         }
         AudioEffectParameterShape::Boolean { default } => format!("{name}: 1 or 0, default {default}"),
         AudioEffectParameterShape::Data { max_bytes, .. } => format!("{name}: data up to {max_bytes} bytes"),
+        _ => name.to_string(),
     }
 }
 

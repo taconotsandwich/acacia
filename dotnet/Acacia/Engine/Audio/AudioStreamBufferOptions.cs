@@ -3,36 +3,36 @@ namespace Acacia.Engine.Audio;
 /// <summary>Requested buffer policy for encoded clip streams, including live decoder updates.</summary>
 public readonly record struct AudioStreamBufferOptions
 {
-    private readonly uint? _ringMs;
-    private readonly uint? _decodeFrames;
-    private readonly uint? _readChunkBytes;
-    private readonly uint? _refillPercent;
-    private readonly uint? _prebufferPercent;
+    private readonly int? _ringMs;
+    private readonly int? _decodeFrames;
+    private readonly int? _readChunkBytes;
+    private readonly int? _refillPercent;
+    private readonly int? _prebufferPercent;
 
-    public uint RingMs
+    public int RingMs
     {
         get => _ringMs ?? 1500;
-        init => _ringMs = Unset.Store<uint>(value, 1500);
+        init => _ringMs = Unset.Store<int>(value, 1500);
     }
-    public uint DecodeFrames
+    public int DecodeFrames
     {
         get => _decodeFrames ?? 1024;
-        init => _decodeFrames = Unset.Store<uint>(value, 1024);
+        init => _decodeFrames = Unset.Store<int>(value, 1024);
     }
-    public uint ReadChunkBytes
+    public int ReadChunkBytes
     {
         get => _readChunkBytes ?? 131072;
-        init => _readChunkBytes = Unset.Store<uint>(value, 131072);
+        init => _readChunkBytes = Unset.Store<int>(value, 131072);
     }
-    public uint RefillPercent
+    public int RefillPercent
     {
         get => _refillPercent ?? 50;
-        init => _refillPercent = Unset.Store<uint>(value, 50);
+        init => _refillPercent = Unset.Store<int>(value, 50);
     }
-    public uint PrebufferPercent
+    public int PrebufferPercent
     {
         get => _prebufferPercent ?? 25;
-        init => _prebufferPercent = Unset.Store<uint>(value, 25);
+        init => _prebufferPercent = Unset.Store<int>(value, 25);
     }
 
     internal FfiAudioStreamBufferOptions ToNative()
@@ -50,17 +50,17 @@ public readonly record struct AudioStreamBufferOptions
         );
         AudioGuards.RequireParameter(RefillPercent is >= 1 and <= 100, "stream_refill_percent", "must be in 1..=100");
         AudioGuards.RequireParameter(
-            PrebufferPercent <= RefillPercent,
+            PrebufferPercent >= 0 && PrebufferPercent <= RefillPercent,
             "stream_prebuffer_percent",
             "must be in 0..=stream_refill_percent"
         );
         return new FfiAudioStreamBufferOptions
         {
-            RingMs = RingMs,
-            DecodeFrames = DecodeFrames,
-            ReadChunkBytes = ReadChunkBytes,
-            RefillPercent = RefillPercent,
-            PrebufferPercent = PrebufferPercent,
+            RingMs = (uint)RingMs,
+            DecodeFrames = (uint)DecodeFrames,
+            ReadChunkBytes = (uint)ReadChunkBytes,
+            RefillPercent = (uint)RefillPercent,
+            PrebufferPercent = (uint)PrebufferPercent,
         };
     }
 }

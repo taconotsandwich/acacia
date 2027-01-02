@@ -5,11 +5,38 @@ pub mod recording;
 pub(crate) mod recording;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct MidiDecoderStatus {
     pub messages: u64,
     pub malformed: u64,
     pub oversized: u64,
     pub partial_bytes: usize,
+}
+
+impl MidiDecoderStatus {
+    /// Replaces [`Self::messages`].
+    pub fn with_messages(mut self, messages: u64) -> Self {
+        self.messages = messages;
+        self
+    }
+
+    /// Replaces [`Self::malformed`].
+    pub fn with_malformed(mut self, malformed: u64) -> Self {
+        self.malformed = malformed;
+        self
+    }
+
+    /// Replaces [`Self::oversized`].
+    pub fn with_oversized(mut self, oversized: u64) -> Self {
+        self.oversized = oversized;
+        self
+    }
+
+    /// Replaces [`Self::partial_bytes`].
+    pub fn with_partial_bytes(mut self, partial_bytes: usize) -> Self {
+        self.partial_bytes = partial_bytes;
+        self
+    }
 }
 
 /// Incremental MIDI 1.0 wire decoder. Storage is allocated at construction;

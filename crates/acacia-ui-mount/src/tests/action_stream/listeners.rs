@@ -172,7 +172,10 @@ fn listen_on(
                 world,
                 element,
                 "click",
-                UIListenerOptions { capture, passive, once },
+                UIListenerOptions::default()
+                    .with_capture(capture)
+                    .with_passive(passive)
+                    .with_once(once),
                 recorder.build(),
             )
             .unwrap()

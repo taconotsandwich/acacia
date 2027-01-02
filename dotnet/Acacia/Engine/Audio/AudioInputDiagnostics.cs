@@ -12,7 +12,7 @@ namespace Acacia.Engine.Audio;
 /// </param>
 public readonly record struct AudioInputDiagnostics(
     ulong OverflowFrames,
-    ulong Overflows,
+    long Overflows,
     ulong MonitorOverflowFrames,
     ulong MonitorUnderrunFrames
 );

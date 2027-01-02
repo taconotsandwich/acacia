@@ -53,14 +53,11 @@ pub extern "C" fn acacia_input_rebind_start(
                                 .to_owned(),
                         )
                     };
-                    input.start_rebind(
-                        &slot,
-                        InputRebindOptions {
-                            cancel_with,
-                            timeout,
-                            conflicts,
-                        },
-                    )
+                    let mut options = InputRebindOptions::default()
+                        .with_timeout(timeout)
+                        .with_conflicts(conflicts);
+                    options.cancel_with = cancel_with;
+                    input.start_rebind(&slot, options)
                 })();
                 match result {
                     Ok(handle) => handle.id(),
@@ -96,7 +93,7 @@ pub extern "C" fn acacia_input_rebind_get_state(
                     InputRebindStatus::Completed { .. } => 1,
                     InputRebindStatus::Canceled => 2,
                     InputRebindStatus::TimedOut => 3,
-                    InputRebindStatus::Rejected { .. } => 4,
+                    _ => 4,
                 };
                 let candidate = input.rebind_candidate(handle).unwrap_or("").to_owned();
                 let swapped = input.rebind_swapped_with(handle).cloned();

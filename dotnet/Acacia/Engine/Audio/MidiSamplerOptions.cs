@@ -2,17 +2,17 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiSamplerOptions
 {
-    private readonly ushort? _maxVoices;
+    private readonly int? _maxVoices;
     private readonly ushort? _drumChannels;
-    private readonly uint? _maxMessageBytes;
+    private readonly int? _maxMessageBytes;
     private readonly MidiQueueOptions? _queue;
 
     private static MidiQueueOptions DefaultQueue => new() { Capacity = 128, MaxBytes = 65_536 };
 
-    public ushort MaxVoices
+    public int MaxVoices
     {
         get => _maxVoices ?? 32;
-        init => _maxVoices = Unset.Store<ushort>(value, 32);
+        init => _maxVoices = Unset.Store<int>(value, 32);
     }
     public ushort DrumChannels
     {
@@ -28,10 +28,10 @@ public readonly record struct MidiSamplerOptions
         get => _queue ?? DefaultQueue;
         init => _queue = Unset.Store(value, DefaultQueue);
     }
-    public uint MaxMessageBytes
+    public int MaxMessageBytes
     {
         get => _maxMessageBytes ?? 1024;
-        init => _maxMessageBytes = Unset.Store<uint>(value, 1024);
+        init => _maxMessageBytes = Unset.Store<int>(value, 1024);
     }
 
     internal FfiMidiSamplerOptions ToNative()
@@ -41,20 +41,20 @@ public readonly record struct MidiSamplerOptions
             MaxVoices is >= 1 and <= 256
                 && DeviceId <= 126
                 && MaxMessageBytes is >= 3 and <= 1_048_576
-                && (ulong)Queue.Capacity * MaxMessageBytes <= 67_108_864,
+                && (long)Queue.Capacity * MaxMessageBytes <= 67_108_864,
             "MIDI sampler",
             "requires 1..=256 voices, device ID 0..=126, decoder capacity 3..=1048576 bytes and at most 64 MiB "
                 + "of retained messages"
         );
         return new()
         {
-            MaxVoices = MaxVoices,
+            MaxVoices = (ushort)MaxVoices,
             DrumChannels = DrumChannels,
             DeviceId = DeviceId,
             Looping = Looping ? (byte)1 : (byte)0,
-            QueueCapacity = Queue.Capacity,
-            QueueMaxBytes = Queue.MaxBytes,
-            MaxMessageBytes = MaxMessageBytes,
+            QueueCapacity = (uint)Queue.Capacity,
+            QueueMaxBytes = (uint)Queue.MaxBytes,
+            MaxMessageBytes = (uint)MaxMessageBytes,
         };
     }
 
@@ -65,7 +65,7 @@ public readonly record struct MidiSamplerOptions
             DrumChannels = value.DrumChannels,
             DeviceId = value.DeviceId,
             Looping = value.Looping != 0,
-            Queue = new() { Capacity = value.QueueCapacity, MaxBytes = value.QueueMaxBytes },
-            MaxMessageBytes = value.MaxMessageBytes,
+            Queue = new() { Capacity = (int)value.QueueCapacity, MaxBytes = (int)value.QueueMaxBytes },
+            MaxMessageBytes = (int)value.MaxMessageBytes,
         };
 }

@@ -22,6 +22,7 @@ use records::Records;
 /// are not sample residency. Shared payloads are counted once until their
 /// final owner releases them, including owners outside the bank registry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioSampleMemory {
     pub limit_bytes: u64,
     pub pcm_bytes: u64,

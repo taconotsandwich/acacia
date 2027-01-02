@@ -11,14 +11,12 @@ fn playing_output(
     sample_rate: u32,
     callback_frames: usize,
 ) -> crate::output::runtime::PreparedRuntime {
-    let config = AudioMixerSettings {
+    let config = AudioMixerSettings::default()
         // An inherited mixer clock determines the transport rate on replacement.
-        sample_rate: 22_050,
-        buffer_size: requested_frames,
-        physical_voices: 2,
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-        ..Default::default()
-    };
+        .with_sample_rate(22_050)
+        .with_buffer_size(requested_frames)
+        .with_physical_voices(2)
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono());
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let runtime = crate::output::runtime::prepare(

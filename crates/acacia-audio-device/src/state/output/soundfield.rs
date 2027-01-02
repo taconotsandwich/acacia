@@ -2,7 +2,7 @@ use crate::AudioState;
 use acacia_audio_core::{AudioChannelMixMatrix, AudioClip, AudioError, AudioSpeakerLayout, AudioVoiceId};
 use acacia_audio_mixer::channels::soundfield_order::invalid;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
+use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_core::engine::ToScript;
 use glam::Quat;
 impl AudioState {
@@ -27,10 +27,7 @@ impl AudioState {
             ));
         }
         let decoder = self.soundfield_decoder(order, Quat::IDENTITY)?;
-        let decoded = AudioPlayOptions {
-            mix_matrix: Some(decoder),
-            ..base.clone()
-        };
+        let decoded = base.clone().with_mix_matrix(decoder);
         self.play(
             clip,
             &crate::source_graph::BorrowedPlayPreset {

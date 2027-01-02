@@ -205,6 +205,7 @@ fn effect_row(owner: &str, effect: &AudioEffectInspection, budget: Option<f64>) 
         AudioEffectLoadState::NeedsImpulse => ", needs an impulse".to_owned(),
         AudioEffectLoadState::Loading => ", loading".to_owned(),
         AudioEffectLoadState::Failed(reason) => format!(", failed: {reason}"),
+        _ => String::new(),
     };
     format!(
         "{owner} {:?}{}: {} us ({}), at most {} us, latency {} frames{state}",

@@ -211,13 +211,11 @@ fn acacia_open_error(input: bool) -> Option<String> {
         let clock = AudioClock::from_dsp(Arc::new(DspClock::new(48000)));
         AudioInput::default()
             .open(
-                &AudioInputOptions {
-                    device: Some("pulseaudio:acacia_sink.monitor".into()),
-                    channels: 2,
-                    sample_rate: Some(48000),
-                    buffer_size: 256,
-                    ..Default::default()
-                },
+                &AudioInputOptions::default()
+                    .with_device("pulseaudio:acacia_sink.monitor")
+                    .with_channels(2)
+                    .with_sample_rate(48000)
+                    .with_buffer_size(256),
                 &clock,
                 &acacia_audio::AudioMemory::default(),
             )
@@ -226,13 +224,13 @@ fn acacia_open_error(input: bool) -> Option<String> {
     } else {
         let mut app = acacia_app::App::new();
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        app.add_resource(AudioMixerSettings {
-            output_backend: Some(AudioBackend::PulseAudio),
-            output_device: Some("pulseaudio:acacia_sink".into()),
-            buffer_size: 256,
-            physical_voices: 2,
-            ..Default::default()
-        });
+        app.add_resource(
+            AudioMixerSettings::default()
+                .with_output_backend(AudioBackend::PulseAudio)
+                .with_output_device("pulseaudio:acacia_sink")
+                .with_buffer_size(256)
+                .with_physical_voices(2),
+        );
         app.add_plugin(AudioPlugin);
         AudioState::of(&app.world.resource::<Audio>())
             .output_error()

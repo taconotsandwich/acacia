@@ -72,7 +72,7 @@ public sealed class AudioCommandReplayResultsTests
         var envelope = replay.Envelope(ids[0])!.Value;
         Assert.Equal(expected.GetProperty("envelope").GetSingle(), envelope.Level);
         Assert.Equal(expected.GetProperty("envelope_sequence").GetUInt64(), envelope.Sequence);
-        Assert.Equal(48000u, envelope.SampleRate);
+        Assert.Equal(48000, envelope.SampleRate);
         Assert.Null(replay.Envelope(ids[1]));
         Assert.Null(replay.Loudness(ids[0]));
         var loudness = replay.Loudness(ids[1])!.Value;
@@ -81,7 +81,7 @@ public sealed class AudioCommandReplayResultsTests
         Assert.True(replay.ReadLoudnessHistogram(ids[1], histogram));
         Assert.Equal(loudness, histogram.Snapshot);
         Assert.Equal(
-            expected.GetProperty("histogram").EnumerateArray().Select(value => value.GetUInt64()),
+            expected.GetProperty("histogram").EnumerateArray().Select(value => value.GetInt64()),
             histogram.Counts
         );
         var spectrum = new AudioSpectrumSnapshot();
@@ -102,7 +102,7 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Equal(Samples(expected, "constant_q"), constantQ.Magnitudes);
         Assert.Equal(Samples(expected, "constant_q_phase"), constantQ.Phases);
         var onset = replay.Onset(ids[4])!.Value;
-        Assert.Equal(expected.GetProperty("onset_count").GetUInt64(), onset.OnsetCount);
+        Assert.Equal(expected.GetProperty("onset_count").GetInt64(), onset.OnsetCount);
         Assert.Equal(expected.GetProperty("dropped_events").GetUInt64(), onset.DroppedEvents);
         Assert.True(onset.DroppedEvents > 0);
         var detected = replay.PollOnset(ids[4])!.Value;
@@ -113,7 +113,7 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Null(replay.Onset(ulong.MaxValue));
         Assert.False(replay.ReadLoudnessHistogram(ulong.MaxValue, histogram));
         replay.Dispose();
-        Assert.Equal(0ul, memory.Usage().ReservedBytes);
+        Assert.Equal(0, memory.Usage().ReservedBytes);
         Assert.Throws<ObjectDisposedException>(() => replay.Envelope(ids[0]));
         Assert.Throws<ObjectDisposedException>(() => replay.ReadSpectrum(ids[2], spectrum));
     }
@@ -161,9 +161,9 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Null(replay.RecordingStatus(recording));
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => replay.TakeRecording(recording));
         replay.Dispose();
-        Assert.Equal(0ul, memory.Usage(AudioMemoryCategory.Recording).ReservedBytes);
+        Assert.Equal(0, memory.Usage(AudioMemoryCategory.Recording).ReservedBytes);
         Assert.True(memory.Usage(AudioMemoryCategory.Samples).ReservedBytes > 0);
-        Assert.Equal(31ul * 2 * sizeof(float), clip.Asset.SampleBytes);
+        Assert.Equal(31 * 2 * sizeof(float), clip.Asset.SampleBytes);
         using var original = RuntimeAudioClip.Buffered(Samples(expected, "recording"));
         using var actualAnalysis = new AudioClipAnalysis(clip.Asset, analysisMemory);
         using var originalAnalysis = new AudioClipAnalysis(original.Asset, analysisMemory);
@@ -192,12 +192,12 @@ public sealed class AudioCommandReplayResultsTests
             );
             byte[] sentinel = [1, 2, 3, 4];
             File.WriteAllBytes(path, sentinel);
-            ulong recordingBytes = memory.Usage(AudioMemoryCategory.Recording).ReservedBytes;
+            long recordingBytes = memory.Usage(AudioMemoryCategory.Recording).ReservedBytes;
             memory.SetLimit(recordingBytes, AudioMemoryCategory.Recording);
             AudioExceptionTests.Refused<AudioError.MemoryBudget>(() => replay.ExportCapture(analyzer, path));
             Assert.Equal(sentinel, File.ReadAllBytes(path));
             Assert.Equal(recordingBytes, memory.Usage(AudioMemoryCategory.Recording).ReservedBytes);
-            memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Recording);
+            memory.SetLimit(long.MaxValue, AudioMemoryCategory.Recording);
             for (int i = 0; i < 2; i++)
             {
                 var status = replay.ExportCapture(analyzer, path);

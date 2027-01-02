@@ -92,7 +92,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             Value::String(
                 match value.listeners.blend {
                     acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Nearest => "Nearest",
-                    acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted => "Weighted",
+                    _ => "Weighted",
                 }
                 .into(),
             ),
@@ -118,7 +118,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
                 match value.time_stretch.quality {
                     acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency => "LowLatency",
                     acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::Balanced => "Balanced",
-                    acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::HighQuality => "HighQuality",
+                    _ => "HighQuality",
                 }
                 .into(),
             ),
@@ -167,19 +167,18 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             max_distance: f32_field(component, table, "MaxDistance", 100.0)?,
             attenuation_model: attenuation_model_field(component, table)?,
             cone: if bool_field(component, table, "ConeEnabled", false)? {
-                Some(acacia_audio_spatial::spatial::cone::AudioCone {
-                    inner_angle: f32_field(component, table, "ConeInnerAngle", std::f32::consts::TAU)?,
-                    outer_angle: f32_field(component, table, "ConeOuterAngle", std::f32::consts::TAU)?,
-                    outer_gain: f32_field(component, table, "ConeOuterGain", 1.0)?,
-                    ..Default::default()
-                })
+                Some(
+                    acacia_audio_spatial::spatial::cone::AudioCone::default()
+                        .with_inner_angle(f32_field(component, table, "ConeInnerAngle", std::f32::consts::TAU)?)
+                        .with_outer_angle(f32_field(component, table, "ConeOuterAngle", std::f32::consts::TAU)?)
+                        .with_outer_gain(f32_field(component, table, "ConeOuterGain", 1.0)?),
+                )
             } else {
                 None
             },
-            occlusion: acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-                occlusion: f32_field(component, table, "Occlusion", 0.0)?,
-                obstruction: f32_field(component, table, "Obstruction", 0.0)?,
-            },
+            occlusion: acacia_audio_spatial::spatial::occlusion::AudioOcclusion::default()
+                .with_occlusion(f32_field(component, table, "Occlusion", 0.0)?)
+                .with_obstruction(f32_field(component, table, "Obstruction", 0.0)?),
             looping: bool_field(component, table, "Looping", false)?,
             play_on_start: bool_field(component, table, "PlayOnStart", false)?,
         })
@@ -203,7 +202,11 @@ fn listener_selection(
             return Err(component_error(component, "ListenerBlend must be Nearest or Weighted"));
         }
     };
-    Ok(acacia_audio_spatial::spatial::listeners::AudioListenerSelection { mask, blend })
+    Ok(
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default()
+            .with_mask(mask)
+            .with_blend(blend),
+    )
 }
 
 fn time_stretch_field(
@@ -221,11 +224,10 @@ fn time_stretch_field(
             ));
         }
     };
-    let options = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
-        tempo: f32_field(component, table, "Tempo", 1.0)?,
-        transpose_semitones: f32_field(component, table, "TransposeSemitones", 0.0)?,
-        quality,
-    };
+    let options = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions::default()
+        .with_tempo(f32_field(component, table, "Tempo", 1.0)?)
+        .with_transpose_semitones(f32_field(component, table, "TransposeSemitones", 0.0)?)
+        .with_quality(quality);
     options
         .validate()
         .map_err(|error| component_error(component, error.to_string()))?;
@@ -238,7 +240,7 @@ fn attenuation_model_to_str(model: &AudioAttenuationMode) -> &'static str {
         AudioAttenuationMode::Inverse => "Inverse",
         AudioAttenuationMode::InverseSquared => "InverseSquared",
         AudioAttenuationMode::Logarithmic => "Logarithmic",
-        AudioAttenuationMode::Custom { .. } => "Custom",
+        _ => "Custom",
     }
 }
 

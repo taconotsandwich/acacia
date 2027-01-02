@@ -22,7 +22,7 @@ public sealed partial class Animator2D
         byte phase = 0;
         byte ownsRootMotion = 0;
         float weight = 0f;
-        Animation2DInterop.ThrowIfFailed(
+        RagdollTransitionException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_ragdoll_state(
                 Entity,
                 (IntPtr)(&phase),
@@ -45,7 +45,7 @@ public sealed partial class Animator2D
     {
         AnimationGuards.RequireFinite(blendSeconds, nameof(blendSeconds));
         AnimationGuards.RequireNonNegative(blendSeconds, nameof(blendSeconds));
-        Animation2DInterop.ThrowIfFailed(
+        RagdollTransitionException.ThrowIfFailed(
             NativeMethods.acacia_animator2d_ragdoll_transition(Entity, simulate ? (byte)1 : (byte)0, blendSeconds),
             "Animator2D ragdoll transition failed"
         );

@@ -21,6 +21,7 @@ pub enum TestInstanceRole {
 /// `Debug` shows the keys of the launch values only, because a value can be a
 /// secret.
 #[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct TestInstanceSpec {
     /// The name no other running game of the test has: lowercase ASCII
     /// letters, digits and `-`.
@@ -36,6 +37,32 @@ pub struct TestInstanceSpec {
     /// `Headless` or `Windowed`. A server is headless whatever this says.
     #[serde(default)]
     pub presentation: TestPresentation,
+}
+
+impl TestInstanceSpec {
+    /// Replaces [`Self::role`].
+    pub fn with_role(mut self, role: TestInstanceRole) -> Self {
+        self.role = role;
+        self
+    }
+
+    /// Replaces [`Self::fixture`].
+    pub fn with_fixture(mut self, fixture: impl Into<String>) -> Self {
+        self.fixture = Some(fixture.into());
+        self
+    }
+
+    /// Replaces [`Self::launch_values`].
+    pub fn with_launch_values(mut self, launch_values: BTreeMap<String, String>) -> Self {
+        self.launch_values = launch_values;
+        self
+    }
+
+    /// Replaces [`Self::presentation`].
+    pub fn with_presentation(mut self, presentation: TestPresentation) -> Self {
+        self.presentation = presentation;
+        self
+    }
 }
 
 impl TestInstanceSpec {

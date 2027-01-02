@@ -121,14 +121,14 @@ pub(super) fn command(
             replacement: match interruption.replacement {
                 SlotReplacement::BlendOut => SlotReplacement::Cut,
                 SlotReplacement::Cut => SlotReplacement::Reject,
-                SlotReplacement::Reject => SlotReplacement::BlendOut,
+                _ => SlotReplacement::BlendOut,
             },
             ..interruption
         }),
         "montage-owner-exit" => MontageEdit::Interruption(MontageInterruption {
             on_owner_exit: match interruption.on_owner_exit {
                 PlaybackStop::BlendOut => PlaybackStop::Immediate,
-                PlaybackStop::Immediate => PlaybackStop::BlendOut,
+                _ => PlaybackStop::BlendOut,
             },
             ..interruption
         }),

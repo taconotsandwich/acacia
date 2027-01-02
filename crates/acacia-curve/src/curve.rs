@@ -26,11 +26,12 @@ pub const MAX_CURVE_KEYS: usize = 65_536;
 /// Interpolation strategy applied between consecutive [`CurveKey`]s.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum CurveInterpolation {
     /// Holds each keyframe's value from its timestamp until the next key (glTF `STEP`).
-    Step = 0,
+    Step = 1,
     #[default]
-    Linear = 1,
+    Linear = 0,
     /// Smooth C1 Catmull-Rom spline through neighbor keyframes (shortest-arc slerp for `Quaternion`).
     CubicSpline = 2,
     /// Cubic Hermite spline using each key's explicit `in_tangent` and `out_tangent`.
@@ -40,8 +41,8 @@ pub enum CurveInterpolation {
 impl CurveInterpolation {
     pub(crate) const fn from_u8_internal(raw: u8) -> Option<Self> {
         match raw {
-            0 => Some(Self::Step),
-            1 => Some(Self::Linear),
+            0 => Some(Self::Linear),
+            1 => Some(Self::Step),
             2 => Some(Self::CubicSpline),
             3 => Some(Self::CubicHermite),
             _ => None,
@@ -91,6 +92,7 @@ impl CurveExtrapolation {
 /// leaving the key reach, as a fraction in `0..=1` of the time span of the segment they
 /// shape. An unset weight reaches a third of it, the plain Hermite handle.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct CurveKey<T> {
     pub time: f32,
     pub value: T,
@@ -953,6 +955,14 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Curve<T> {
                 }
             }
             let mut curve = Curve::from_unchecked_keys_internal(keys, interpolation);
+            let shared = (1..curve.len()).find(|&index| curve.storage.time(index - 1) >= curve.storage.time(index));
+            if let Some(index) = shared {
+                let time = curve.storage.time(index);
+                return Err(de::Error::custom(alloc::format!(
+                    "{}: {time}",
+                    CurveError::DuplicateTime
+                )));
+            }
             curve.pre_extrapolation = pre_extrapolation;
             curve.post_extrapolation = post_extrapolation;
             Ok(curve)

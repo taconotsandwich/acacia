@@ -15,25 +15,68 @@ pub enum AudioInputProcessingMode {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioInputProcessingOptions {
     pub echo_cancellation: AudioInputProcessingMode,
     pub noise_suppression: AudioInputProcessingMode,
     pub automatic_gain_control: AudioInputProcessingMode,
 }
 
+impl AudioInputProcessingOptions {
+    /// Replaces [`Self::echo_cancellation`].
+    pub fn with_echo_cancellation(mut self, echo_cancellation: AudioInputProcessingMode) -> Self {
+        self.echo_cancellation = echo_cancellation;
+        self
+    }
+
+    /// Replaces [`Self::noise_suppression`].
+    pub fn with_noise_suppression(mut self, noise_suppression: AudioInputProcessingMode) -> Self {
+        self.noise_suppression = noise_suppression;
+        self
+    }
+
+    /// Replaces [`Self::automatic_gain_control`].
+    pub fn with_automatic_gain_control(mut self, automatic_gain_control: AudioInputProcessingMode) -> Self {
+        self.automatic_gain_control = automatic_gain_control;
+        self
+    }
+}
+
 /// Controls understood by the current capture backend. Availability on a
 /// particular device is checked when it opens; these flags do not promise
 /// that any processing is active.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioInputProcessingCapabilities {
     pub echo_cancellation: bool,
     pub noise_suppression: bool,
     pub automatic_gain_control: bool,
 }
 
+impl AudioInputProcessingCapabilities {
+    /// Replaces [`Self::echo_cancellation`].
+    pub fn with_echo_cancellation(mut self, echo_cancellation: bool) -> Self {
+        self.echo_cancellation = echo_cancellation;
+        self
+    }
+
+    /// Replaces [`Self::noise_suppression`].
+    pub fn with_noise_suppression(mut self, noise_suppression: bool) -> Self {
+        self.noise_suppression = noise_suppression;
+        self
+    }
+
+    /// Replaces [`Self::automatic_gain_control`].
+    pub fn with_automatic_gain_control(mut self, automatic_gain_control: bool) -> Self {
+        self.automatic_gain_control = automatic_gain_control;
+        self
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AudioInputProcessingState {
     /// The backend cannot report it, or capture is still opening.
     #[default]
@@ -43,10 +86,31 @@ pub enum AudioInputProcessingState {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioInputProcessingStatus {
     pub echo_cancellation: AudioInputProcessingState,
     pub noise_suppression: AudioInputProcessingState,
     pub automatic_gain_control: AudioInputProcessingState,
+}
+
+impl AudioInputProcessingStatus {
+    /// Replaces [`Self::echo_cancellation`].
+    pub fn with_echo_cancellation(mut self, echo_cancellation: AudioInputProcessingState) -> Self {
+        self.echo_cancellation = echo_cancellation;
+        self
+    }
+
+    /// Replaces [`Self::noise_suppression`].
+    pub fn with_noise_suppression(mut self, noise_suppression: AudioInputProcessingState) -> Self {
+        self.noise_suppression = noise_suppression;
+        self
+    }
+
+    /// Replaces [`Self::automatic_gain_control`].
+    pub fn with_automatic_gain_control(mut self, automatic_gain_control: AudioInputProcessingState) -> Self {
+        self.automatic_gain_control = automatic_gain_control;
+        self
+    }
 }
 
 impl AudioInputProcessingOptions {}

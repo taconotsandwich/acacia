@@ -64,12 +64,10 @@ fn progress(replay: u64) -> FfiAudioCommandReplayProgress {
 
 #[test]
 fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released() {
-    let config = AudioMixerSettings {
-        physical_voices: 1,
-        virtual_voices: 1,
-        buffer_size: 64,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_physical_voices(1)
+        .with_virtual_voices(1)
+        .with_buffer_size(64);
     let (tx, rx) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(tx, &config);
     audio.clock_handle().advance(u64::MAX - 1024);

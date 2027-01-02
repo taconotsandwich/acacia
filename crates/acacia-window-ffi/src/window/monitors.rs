@@ -305,11 +305,7 @@ pub extern "C" fn acacia_window_set_video_mode_by_id(
     acacia_ffi_abi::guard(|| {
         write_window_command(WindowCommand::SetVideoMode {
             id: acacia_core::engine::window_id_from_raw(window_id),
-            mode: VideoMode {
-                width: from_i32(width),
-                height: from_i32(height),
-                refresh_rate_millihertz: from_i32(refresh_rate_millihertz),
-            },
+            mode: VideoMode::new(from_i32(width), from_i32(height), from_i32(refresh_rate_millihertz)),
         })
     })
 }

@@ -43,13 +43,12 @@ pub extern "C" fn acacia_audio_set_stream_buffers(options: In<'_, FfiAudioStream
             Ok(options) => options,
             Err(err) => return report("options", err),
         };
-        let options = AudioStreamBufferOptions {
-            ring_ms: options.ring_ms,
-            decode_frames: options.decode_frames,
-            read_chunk_bytes: options.read_chunk_bytes,
-            refill_percent: options.refill_percent,
-            prebuffer_percent: options.prebuffer_percent,
-        };
+        let options = AudioStreamBufferOptions::default()
+            .with_ring_ms(options.ring_ms)
+            .with_decode_frames(options.decode_frames)
+            .with_read_chunk_bytes(options.read_chunk_bytes)
+            .with_refill_percent(options.refill_percent)
+            .with_prebuffer_percent(options.prebuffer_percent);
         super::voice::with_audio_state_mut(|audio| audio.set_stream_buffers(options))
     })
 }

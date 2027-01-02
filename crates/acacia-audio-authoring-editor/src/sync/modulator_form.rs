@@ -164,6 +164,7 @@ pub(super) fn target_text(target: &AudioModulationTarget, buses: &[AudioBusEntry
         AudioModulationTarget::SendLevel { bus, tap } => {
             format!("send_level {} {}", bus_text(bus, buses), name_of(&TAPS, tap))
         }
+        _ => String::new(),
     }
 }
 
@@ -218,7 +219,8 @@ fn parse_parameter(kind: AudioEffectKind, text: &str) -> Result<AudioEffectParam
 
 fn effect_kind(text: &str) -> Result<AudioEffectKind, String> {
     AudioEffectKind::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .find(|kind| acacia_audio_effects::engine::effect_name(*kind) == text)
         .ok_or_else(|| {
             let names: Vec<&str> = AudioEffectKind::ALL
@@ -324,6 +326,7 @@ impl ModulatorForm {
                     (INVERT, inverted.to_string()),
                 ],
             ),
+            _ => ("", Vec::new()),
         };
         let mut form = Self::fresh();
         form.target = target_text(&modulator.target(), buses);

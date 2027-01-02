@@ -14,14 +14,12 @@ fn asset() -> u64 {
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(
         &handle,
-        AudioSnapshot {
-            name: "水中".into(),
-            priority: 1,
-            bus_volumes: vec![("Master".into(), -12.0)],
-            effect_params: vec![],
-            fade_in_seconds: 2.0,
-            fade_out_seconds: 3.0,
-        },
+        AudioSnapshot::new("水中")
+            .with_priority(1)
+            .with_bus_volumes(vec![("Master".into(), -12.0)])
+            .with_effect_params(vec![])
+            .with_fade_in_seconds(2.0)
+            .with_fade_out_seconds(3.0),
     );
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }

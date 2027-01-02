@@ -138,10 +138,7 @@ impl AudioState {
                 let emitter = self.voice_emitter(voice);
                 #[cfg(feature = "dimension-2d")]
                 {
-                    let sel = AudioListenerSelection {
-                        mask: selection.mask & mask_2d,
-                        ..selection
-                    };
+                    let sel = selection.with_mask(selection.mask & mask_2d);
                     if sel.mask != 0 {
                         let part = match emitter {
                             Some(emitter) => graph_2d.emitter_paths(position, emitter, &listeners, sel, diffraction),
@@ -177,10 +174,7 @@ impl AudioState {
                 }
                 #[cfg(feature = "dimension-3d")]
                 {
-                    let sel = AudioListenerSelection {
-                        mask: selection.mask & mask_3d,
-                        ..selection
-                    };
+                    let sel = selection.with_mask(selection.mask & mask_3d);
                     if sel.mask != 0 {
                         let part = match emitter {
                             Some(emitter) => graph_3d.emitter_paths(position, emitter, &listeners, sel, diffraction),

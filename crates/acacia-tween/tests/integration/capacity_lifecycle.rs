@@ -26,10 +26,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
         )
         .unwrap();
         world.register_component::<Transform3D>("Transform");
-        let settings = TweenSettings {
-            clock: TweenClock::Manual,
-            ..Default::default()
-        };
+        let settings = TweenSettings::default().with_clock(TweenClock::Manual);
         let blocker = acacia_tween::engine::clip_play(
             &TweenClip::delay(0.125)
                 .unwrap()
@@ -37,10 +34,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
                     panic!("rejected step ran a marker")
                 }))
                 .unwrap()
-                .with(TweenSettings {
-                    repeat: TweenRepeat::restart(16).unwrap(),
-                    ..settings.clone()
-                })
+                .with(settings.clone().with_repeat(TweenRepeat::restart(16).unwrap()))
                 .unwrap(),
             &mut world,
         )
@@ -61,10 +55,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
                     TweenTarget::local_position_3d(entity).unwrap(),
                     acacia_core::Vector3::UNIT_X,
                     1.,
-                    TweenSettings {
-                        delay: 10.,
-                        ..settings.clone()
-                    },
+                    settings.clone().with_delay(10.),
                 )
                 .unwrap()
                 .append(acacia_tween::engine::clip_callback(|_| {

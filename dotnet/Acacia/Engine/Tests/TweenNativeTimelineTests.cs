@@ -211,7 +211,7 @@ public sealed partial class TweenNativeTimelineTests
             infinite.Complete();
             TweenPlugin.DrainCompletions();
             Assert.Equal(0, X(entity));
-            Assert.Equal(2ul, infiniteWait.Settled().CompletedCycles);
+            Assert.Equal(2, infiniteWait.Settled().CompletedCycles);
             Assert.Equal(1, completions);
             Assert.Equal(1, markers);
             Move(entity, 10)
@@ -394,14 +394,14 @@ public sealed partial class TweenNativeTimelineTests
             paused.Pause();
             var scale = Tween.UniformScale(b, 2, 1, Manual);
             var scaleWait = scale.WaitAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(3u, Tween.ActiveCount);
+            Assert.Equal(3, Tween.ActiveCount);
             TweenPlugin.Advance(0.5);
             Assert.Equal(5, X(a));
             Assert.Equal(0, X(b));
             Assert.Equal(new Vector3(1.5f), new Transform3D(b).LocalScale);
             Tween.KillAll(b);
             TweenPlugin.DrainCompletions();
-            Assert.Equal(1u, Tween.ActiveCount);
+            Assert.Equal(1, Tween.ActiveCount);
             Assert.Equal(TweenOutcome.Killed, pausedWait.Outcome());
             Assert.Equal(TweenOutcome.Killed, scaleWait.Outcome());
             Assert.True(active.IsActive);
@@ -411,7 +411,7 @@ public sealed partial class TweenNativeTimelineTests
             Tween.KillAll(a);
             TweenPlugin.DrainCompletions();
             Assert.False(replacement.IsActive);
-            Assert.Equal(0u, Tween.ActiveCount);
+            Assert.Equal(0, Tween.ActiveCount);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
     }
@@ -497,7 +497,7 @@ public sealed partial class TweenNativeTimelineTests
         {
             var cutsceneEntity = Entity();
             var gameEntity = Entity();
-            var cutsceneClock = TweenClock.Named("cutscene");
+            var cutsceneClock = TweenClock.Named(new ClockId("cutscene"));
             var cutscene = Move(cutsceneEntity, 10).With(new() { Clock = cutsceneClock }).Play();
             var game = Move(gameEntity, 10).With(new() { Clock = TweenClock.Game }).Play();
 

@@ -118,13 +118,8 @@ fn reordered_clip_layouts_survive_resampling_and_time_stretch() {
                 audio
                     .play(
                         &source,
-                        &AudioPlayOptions {
-                            time_stretch: AudioTimeStretchOptions {
-                                tempo,
-                                ..Default::default()
-                            },
-                            ..Default::default()
-                        },
+                        &AudioPlayOptions::default()
+                            .with_time_stretch(AudioTimeStretchOptions::default().with_tempo(tempo)),
                     )
                     .unwrap();
                 let mut result = Vec::new();
@@ -149,11 +144,9 @@ fn reordered_clip_layouts_survive_resampling_and_time_stretch() {
 #[test]
 fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
     for kind in 0..4 {
-        let config = AudioMixerSettings {
-            buffer_size: 32,
-            mix_layout: Some(AudioSpeakerLayout::surround_5_1()),
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_buffer_size(32)
+            .with_mix_layout(AudioSpeakerLayout::surround_5_1());
         let (tx, rx) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(tx, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -164,12 +157,12 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
             }
             1 => {
                 let mut pcm = audio
-                    .play_pcm_stream(AudioPcmStreamOptions {
-                        channels: 1,
-                        sample_rate: 48_000,
-                        latency_ms: 100,
-                        ..Default::default()
-                    })
+                    .play_pcm_stream(
+                        AudioPcmStreamOptions::default()
+                            .with_channels(1)
+                            .with_sample_rate(48_000)
+                            .with_latency_ms(100),
+                    )
                     .unwrap();
                 assert_eq!(pcm.write_interleaved(&[0.25; 1024]), 1024);
                 pcm.finish();

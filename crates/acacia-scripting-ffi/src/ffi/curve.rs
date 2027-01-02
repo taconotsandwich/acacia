@@ -190,15 +190,13 @@ fn key_ease(key: &FfiCurveKey) -> Result<Option<Ease>, StatusCode> {
 
 fn to_curve_key<T>(key: &FfiCurveKey, unpack: fn(FfiCurveValue) -> T) -> Result<CurveKey<T>, StatusCode> {
     let ease = key_ease(key)?;
-    Ok(CurveKey {
-        time: key.time,
-        value: unpack(key.value),
-        in_tangent: (key.flags & FLAG_HAS_IN_TANGENT != 0).then(|| unpack(key.in_tangent)),
-        out_tangent: (key.flags & FLAG_HAS_OUT_TANGENT != 0).then(|| unpack(key.out_tangent)),
-        in_weight: (key.flags & FLAG_HAS_IN_WEIGHT != 0).then_some(key.in_weight),
-        out_weight: (key.flags & FLAG_HAS_OUT_WEIGHT != 0).then_some(key.out_weight),
-        ease,
-    })
+    let mut read = CurveKey::new(key.time, unpack(key.value));
+    read.in_tangent = (key.flags & FLAG_HAS_IN_TANGENT != 0).then(|| unpack(key.in_tangent));
+    read.out_tangent = (key.flags & FLAG_HAS_OUT_TANGENT != 0).then(|| unpack(key.out_tangent));
+    read.in_weight = (key.flags & FLAG_HAS_IN_WEIGHT != 0).then_some(key.in_weight);
+    read.out_weight = (key.flags & FLAG_HAS_OUT_WEIGHT != 0).then_some(key.out_weight);
+    read.ease = ease;
+    Ok(read)
 }
 
 /// A scalar curve key as the C ABI carries it, the inverse of reading one.

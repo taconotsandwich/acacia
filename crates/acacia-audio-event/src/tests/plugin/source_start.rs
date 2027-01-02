@@ -107,19 +107,17 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         entity,
         AudioSource3D::from(AudioSourceSettings {
             sound: Some(handle.clone()),
-            listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
-                mask: 0x80,
-                blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted,
-            },
+            listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default()
+                .with_mask(0x80)
+                .with_blend(acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted),
             play_on_start: true,
             bus: AudioBusId::from_raw(1),
             volume: 0.3,
             playback_rate: 1.5,
-            time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
-                tempo: 0.75,
-                transpose_semitones: 7.0,
-                quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency,
-            },
+            time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions::default()
+                .with_tempo(0.75)
+                .with_transpose_semitones(7.0)
+                .with_quality(acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency),
             pan: -0.25,
             looping: true,
             min_distance: 3.0,
@@ -140,18 +138,16 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     assert!(start.looping);
     assert_eq!(
         start.listeners,
-        acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
-            mask: 0x80,
-            blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted
-        }
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default()
+            .with_mask(0x80)
+            .with_blend(acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted)
     );
     assert_eq!(
         start.time_stretch.as_ref().unwrap().options,
-        acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
-            tempo: 0.75,
-            transpose_semitones: 7.0,
-            quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency,
-        }
+        acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions::default()
+            .with_tempo(0.75)
+            .with_transpose_semitones(7.0)
+            .with_quality(acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency)
     );
     let spatial = start.spatial.unwrap();
     assert_eq!((spatial.min_distance, spatial.max_distance), (3.0, 42.0));

@@ -16,9 +16,24 @@ pub enum MeasureBudgetError {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct MeasureOptions {
     pub warmup_frames: u32,
     pub sample_frames: u32,
+}
+
+impl MeasureOptions {
+    /// Replaces [`Self::warmup_frames`].
+    pub fn with_warmup_frames(mut self, warmup_frames: u32) -> Self {
+        self.warmup_frames = warmup_frames;
+        self
+    }
+
+    /// Replaces [`Self::sample_frames`].
+    pub fn with_sample_frames(mut self, sample_frames: u32) -> Self {
+        self.sample_frames = sample_frames;
+        self
+    }
 }
 
 impl Default for MeasureOptions {
@@ -41,6 +56,7 @@ impl MeasureOptions {
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct MeasureBudget {
     pub max_median_frame_ms: Option<f64>,
     pub max_p95_frame_ms: Option<f64>,
@@ -52,6 +68,44 @@ pub struct MeasureBudget {
     /// reports `0`.
     pub max_peak_rss_growth_bytes: Option<u64>,
     pub max_managed_allocated_bytes_per_frame: Option<u64>,
+}
+
+impl MeasureBudget {
+    /// Replaces [`Self::max_median_frame_ms`].
+    pub fn with_max_median_frame_ms(mut self, max_median_frame_ms: f64) -> Self {
+        self.max_median_frame_ms = Some(max_median_frame_ms);
+        self
+    }
+
+    /// Replaces [`Self::max_p95_frame_ms`].
+    pub fn with_max_p95_frame_ms(mut self, max_p95_frame_ms: f64) -> Self {
+        self.max_p95_frame_ms = Some(max_p95_frame_ms);
+        self
+    }
+
+    /// Replaces [`Self::max_allocations_per_frame`].
+    pub fn with_max_allocations_per_frame(mut self, max_allocations_per_frame: u64) -> Self {
+        self.max_allocations_per_frame = Some(max_allocations_per_frame);
+        self
+    }
+
+    /// Replaces [`Self::max_allocated_bytes_per_frame`].
+    pub fn with_max_allocated_bytes_per_frame(mut self, max_allocated_bytes_per_frame: u64) -> Self {
+        self.max_allocated_bytes_per_frame = Some(max_allocated_bytes_per_frame);
+        self
+    }
+
+    /// Replaces [`Self::max_peak_rss_growth_bytes`].
+    pub fn with_max_peak_rss_growth_bytes(mut self, max_peak_rss_growth_bytes: u64) -> Self {
+        self.max_peak_rss_growth_bytes = Some(max_peak_rss_growth_bytes);
+        self
+    }
+
+    /// Replaces [`Self::max_managed_allocated_bytes_per_frame`].
+    pub fn with_max_managed_allocated_bytes_per_frame(mut self, max_managed_allocated_bytes_per_frame: u64) -> Self {
+        self.max_managed_allocated_bytes_per_frame = Some(max_managed_allocated_bytes_per_frame);
+        self
+    }
 }
 
 impl MeasureBudget {
@@ -255,6 +309,7 @@ fn budget_failure_u64(name: &str, metric: &str, measured: u64, limit: u64, unit:
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Measurement {
     pub name: String,
     pub sample_frames: u32,

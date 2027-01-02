@@ -71,7 +71,11 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         ThrowIfInvalid();
         ulong handle;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_voice_start_recording(Id.NativeValue, resolved.MaxFrames, (IntPtr)(&handle)),
+            NativeMethods.acacia_audio_voice_start_recording(
+                Id.NativeValue,
+                (uint)resolved.MaxFrames,
+                (IntPtr)(&handle)
+            ),
             "Voice recording failed"
         );
         return new AudioRecording(handle);
@@ -88,7 +92,11 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         ThrowIfInvalid();
         ulong handle;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_voice_subscribe_pcm(Id.NativeValue, resolved.CapacityFrames, (IntPtr)(&handle)),
+            NativeMethods.acacia_audio_voice_subscribe_pcm(
+                Id.NativeValue,
+                (uint)resolved.CapacityFrames,
+                (IntPtr)(&handle)
+            ),
             "Voice PCM subscription failed"
         );
         return new AudioPcmSubscription(handle);

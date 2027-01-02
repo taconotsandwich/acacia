@@ -25,10 +25,7 @@ use acacia_audio_mixer::{
 };
 
 fn listener(x: f32) -> AudioListener {
-    AudioListener {
-        position: (glam::Vec3::X * x).to_script(),
-        ..Default::default()
-    }
+    AudioListener::default().with_position((glam::Vec3::X * x).to_script())
 }
 
 fn clip() -> AudioClip {
@@ -71,25 +68,19 @@ fn raw_invalid_listener_commands_do_not_change_controller_or_renderer() {
 fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &AudioMixerSettings::default());
-    let selection = AudioListenerSelection {
-        mask: 0x80,
-        blend: AudioListenerBlend::Weighted,
-    };
+    let selection = AudioListenerSelection::default()
+        .with_mask(0x80)
+        .with_blend(AudioListenerBlend::Weighted);
     let voice = state
         .play(
             &clip(),
-            &AudioPlayOptions {
-                listeners: selection,
-                start_at: Some(AudioScheduledTime::DspSample(100)),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_listeners(selection)
+                .with_start_at(AudioScheduledTime::DspSample(100)),
         )
         .unwrap();
     assert_eq!(state.voice_listeners(voice).unwrap(), selection);
-    let silent = AudioListenerSelection {
-        mask: 0,
-        ..Default::default()
-    };
+    let silent = AudioListenerSelection::default().with_mask(0);
     assert!(matches!(
         state.set_voice_listeners(voice, silent),
         Err(AudioError::CommandQueueFull)
@@ -130,10 +121,9 @@ fn listener_zone_filter_validates_index_preserves_state_on_queue_failure_and_com
     state.set_listener_zone_filter(0, default).unwrap();
     assert!(rx.is_empty());
 
-    let custom = ListenerZoneFilter {
-        dimension: acacia_audio_spatial::AudioGeometryDimension::TwoD,
-        layers: 0x05,
-    };
+    let custom = ListenerZoneFilter::default()
+        .with_dimension(acacia_audio_spatial::AudioGeometryDimension::TwoD)
+        .with_layers(acacia_zone::ZoneLayerMask::new(0x05));
     state.set_listener_zone_filter(2, custom).unwrap();
     assert_eq!(state.get_listener_zone_filter(2).unwrap(), custom);
     assert!(matches!(
@@ -155,32 +145,18 @@ fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
     state
         .configure_concurrency(
             "space",
-            AudioConcurrencySettings {
-                rule: AudioConcurrencyRule::StopFarthestThenPreventNew,
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default().with_rule(AudioConcurrencyRule::StopFarthestThenPreventNew),
         )
         .unwrap();
     state.set_listener(7, Some(listener(100.0))).unwrap();
-    let mut options = AudioPlayOptions {
-        concurrency: AudioConcurrencyOptions {
-            groups: vec!["space".into()],
-            ..Default::default()
-        },
-        placement: Some(AudioPlacement::At3D((glam::Vec3::X * 99.0).to_script())),
-        ..Default::default()
-    };
+    let mut options = AudioPlayOptions::default()
+        .with_concurrency(AudioConcurrencyOptions::default().with_groups(vec!["space".into()]))
+        .with_placement(AudioPlacement::At3D((glam::Vec3::X * 99.0).to_script()));
     let retained = state.play(&clip(), &options).unwrap();
     options.placement = Some(AudioPlacement::At3D((glam::Vec3::X * 3.0).to_script()));
     assert!(state.play(&clip(), &options).is_err());
     state
-        .set_voice_listeners(
-            retained,
-            AudioListenerSelection {
-                mask: 1,
-                ..Default::default()
-            },
-        )
+        .set_voice_listeners(retained, AudioListenerSelection::default().with_mask(1))
         .unwrap();
     state.play(&clip(), &options).unwrap();
     assert!(!rx.is_empty());
@@ -195,20 +171,12 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
     state
         .configure_concurrency(
             "space",
-            AudioConcurrencySettings {
-                rule: AudioConcurrencyRule::StopFarthestThenPreventNew,
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default().with_rule(AudioConcurrencyRule::StopFarthestThenPreventNew),
         )
         .unwrap();
-    let mut options = AudioPlayOptions {
-        concurrency: AudioConcurrencyOptions {
-            groups: vec!["space".into()],
-            ..Default::default()
-        },
-        placement: Some(AudioPlacement::At3D((glam::Vec3::X * 12.0).to_script())),
-        ..Default::default()
-    };
+    let mut options = AudioPlayOptions::default()
+        .with_concurrency(AudioConcurrencyOptions::default().with_groups(vec!["space".into()]))
+        .with_placement(AudioPlacement::At3D((glam::Vec3::X * 12.0).to_script()));
     let voice = state.play(&clip(), &options).unwrap();
     state
         .try_send(AudioCommand::UpdateVoice {
@@ -224,10 +192,9 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
     options.placement = Some(AudioPlacement::At3D(Vector3::UNIT_X));
     assert!(state.play(&clip(), &options).is_err());
     for mask in [0x80, 1] {
-        let selection = AudioListenerSelection {
-            mask,
-            blend: AudioListenerBlend::Nearest,
-        };
+        let selection = AudioListenerSelection::default()
+            .with_mask(mask)
+            .with_blend(AudioListenerBlend::Nearest);
         state
             .try_send(AudioCommand::UpdateVoice {
                 source_rotation: None,

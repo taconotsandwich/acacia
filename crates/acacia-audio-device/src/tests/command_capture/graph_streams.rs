@@ -95,23 +95,20 @@ fn graph(definition: &AudioSourceGraphDefinition, clip: AudioClip) -> AudioSourc
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            AudioSourceGraphOptions {
-                tail_seconds: 0.0,
-                ..Default::default()
-            },
+            AudioSourceGraphOptions::default().with_tail_seconds(0.0),
             |_| Some(Arc::clone(&clip)),
         )
         .unwrap()
 }
 
 fn run() -> Run {
-    Run::configured(AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        stream_ring_ms: 20,
-        ..Default::default()
-    })
+    Run::configured(
+        AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_physical_voices(4)
+            .with_virtual_voices(4)
+            .with_stream_ring_ms(20),
+    )
 }
 
 fn recipe(log: &mut AudioCommandCaptureLog) -> &mut RecordedGraph {
@@ -171,13 +168,7 @@ fn command_capture_graph_streams_replay_live_decoder_reads_restarts_pauses_and_r
         );
         let voice = run
             .audio
-            .play(
-                &source,
-                &AudioPlayOptions {
-                    pan: -0.2,
-                    ..Default::default()
-                },
-            )
+            .play(&source, &AudioPlayOptions::default().with_pan(-0.2))
             .unwrap();
         run.render(991);
         run.audio.trigger_graph(voice, "play", 1001).unwrap();

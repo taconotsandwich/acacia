@@ -117,7 +117,7 @@ fn codec_to_u32(codec: AudioCodec) -> u32 {
         AudioCodec::Opus => 2,
         AudioCodec::Flac => 3,
         AudioCodec::Qoa => 4,
-        AudioCodec::Mp3 => 5,
+        _ => 5,
     }
 }
 
@@ -136,7 +136,7 @@ fn codec_from_u32(value: u32) -> Result<AudioCodec, AudioError> {
 fn load_type_to_u32(load_type: AudioClipLoadType) -> u32 {
     match load_type {
         AudioClipLoadType::Buffer => 0,
-        AudioClipLoadType::Streaming => 1,
+        _ => 1,
     }
 }
 

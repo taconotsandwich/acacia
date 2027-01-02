@@ -3,18 +3,14 @@ fn user_ffi_reads_never_fall_back_to_primary_for_invalid_or_removed_users() {
     let (mut world, action) = setup_world_with_action("Jump");
     let secondary = {
         let mut input = world.resource_mut::<Input>();
-let input = InputState::of_mut(&mut input);
-        input
-            .primary_mut()
-            .intent_log
-            .push(acacia_input::InputIntent {
-                action_id: ActionId(action),
-                phase: ActionPhase::Performed,
-                value: InputValue::Button(true),
-                timestamp: 0.0,
-                frame: 0,
-                ..Default::default()
-            });
+        let input = InputState::of_mut(&mut input);
+        input.primary_mut().intent_log.push(intent(
+            ActionId(action),
+            ActionPhase::Performed,
+            InputValue::Button(true),
+            0.0,
+            0,
+        ));
         input.add_user().unwrap().index().unwrap() as i32
     };
     enter_world(&mut world, |_| {
@@ -29,10 +25,7 @@ let input = InputState::of_mut(&mut input);
             assert_eq!(value, 0.0);
             assert_eq!(acacia_input_is_pressed(invalid, action), FfiBool::FALSE);
             assert_eq!(acacia_input_action_value_kind(invalid, action), 0);
-            assert_eq!(
-                acacia_input_pop_context(invalid, 0),
-                StatusCode::InvalidHandle
-            );
+            assert_eq!(acacia_input_pop_context(invalid, 0), StatusCode::InvalidHandle);
         }
         assert_eq!(acacia_input_remove_user(secondary), StatusCode::Ok);
         let mut value = 12.0;
@@ -50,9 +43,8 @@ let input = InputState::of_mut(&mut input);
 #[test]
 fn user_ffi_contexts_and_pairing_are_scoped_to_the_requested_user() {
     let mut world = setup_world_with_input();
-    InputState::of_mut(&mut world.resource_mut::<Input>()).set_provider(Box::new(
-        acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
-    ));
+    InputState::of_mut(&mut world.resource_mut::<Input>())
+        .set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
     enter_world(&mut world, |_| {
         let first = acacia_input_add_user();
         let second = acacia_input_add_user();
@@ -73,10 +65,7 @@ fn user_ffi_contexts_and_pairing_are_scoped_to_the_requested_user() {
             )
         };
         assert_eq!(context, 0);
-        assert_eq!(
-            acacia_input_pop_context(second, context),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_input_pop_context(second, context), StatusCode::InvalidArgument);
         assert_eq!(acacia_input_pop_context(first, context), StatusCode::Ok);
         assert_eq!(acacia_input_pair_device(first, 0), StatusCode::Ok);
         assert_eq!(

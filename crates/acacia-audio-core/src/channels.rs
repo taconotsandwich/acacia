@@ -36,7 +36,7 @@ pub enum AudioSpeaker {
 }
 
 impl AudioSpeaker {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: &'static [Self] = &[
         Self::FrontLeft,
         Self::FrontRight,
         Self::FrontCenter,
@@ -248,7 +248,8 @@ impl AudioSpeakerLayout {
         let mut speakers = Vec::with_capacity(usize::from(channels));
         speakers.extend(
             AudioSpeaker::ALL
-                .into_iter()
+                .iter()
+                .copied()
                 .filter(|speaker| mask & (1 << *speaker as u8) != 0),
         );
         Self::new(speakers)

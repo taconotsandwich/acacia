@@ -28,10 +28,7 @@ pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
 }
 
 pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
-    audio_world_with_config(AudioMixerSettings {
-        command_queue_capacity: capacity,
-        ..AudioMixerSettings::default()
-    })
+    audio_world_with_config(AudioMixerSettings::default().with_command_queue_capacity(capacity))
 }
 
 pub fn audio_world_with_config(config: AudioMixerSettings) -> (World, Receiver<AudioCommand>) {

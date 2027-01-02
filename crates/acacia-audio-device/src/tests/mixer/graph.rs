@@ -26,18 +26,13 @@ mod ducking;
 mod profile;
 
 fn config(buses: Vec<AudioBusConfig>) -> AudioMixerSettings {
-    AudioMixerSettings {
-        sample_rate: 1000,
-        buffer_size: 4,
-        buses,
-        ..Default::default()
-    }
+    AudioMixerSettings::default()
+        .with_sample_rate(1000)
+        .with_buffer_size(4)
+        .with_buses(buses)
 }
 fn bus(name: &str) -> AudioBusConfig {
-    AudioBusConfig {
-        name: name.into(),
-        ..Default::default()
-    }
+    AudioBusConfig::default().with_name(name)
 }
 fn graph(config: &AudioMixerSettings) -> Box<BusGraph> {
     BusGraph::from_config(
@@ -54,11 +49,7 @@ fn close(actual: f32, expected: f32) {
 #[test]
 fn nested_paths_route_children_before_parents_with_explicit_ids() {
     let config = config(vec![
-        AudioBusConfig {
-            id: Some(42),
-            volume_db: -6.0206,
-            ..bus("Music")
-        },
+        (bus("Music")).with_id(42).with_volume_db(-6.0206),
         bus("Music/Ambient"),
     ]);
     let mut graph = graph(&config);
@@ -73,38 +64,11 @@ fn nested_paths_route_children_before_parents_with_explicit_ids() {
 #[test]
 fn graph_rejects_bad_parents_ids_effect_capacity_and_cycles() {
     for buses in [
-        vec![AudioBusConfig {
-            parent: Some("Missing".into()),
-            ..bus("A")
-        }],
-        vec![AudioBusConfig {
-            id: Some(0),
-            ..bus("A")
-        }],
-        vec![
-            AudioBusConfig {
-                id: Some(3),
-                ..bus("A")
-            },
-            AudioBusConfig {
-                id: Some(3),
-                ..bus("B")
-            },
-        ],
-        vec![
-            AudioBusConfig {
-                parent: Some("B".into()),
-                ..bus("A")
-            },
-            AudioBusConfig {
-                parent: Some("A".into()),
-                ..bus("B")
-            },
-        ],
-        vec![AudioBusConfig {
-            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }; 9],
-            ..bus("A")
-        }],
+        vec![(bus("A")).with_parent("Missing")],
+        vec![(bus("A")).with_id(0)],
+        vec![(bus("A")).with_id(3), (bus("B")).with_id(3)],
+        vec![(bus("A")).with_parent("B"), (bus("B")).with_parent("A")],
+        vec![(bus("A")).with_effects(vec![AudioEffectConfig::Gain { gain_db: 0.0 }; 9])],
     ] {
         assert!(
             BusGraph::from_config(
@@ -130,19 +94,12 @@ fn graph_rejects_bad_parents_ids_effect_capacity_and_cycles() {
 fn sends_tap_after_effects_and_on_the_requested_side_of_fader() {
     for (tap, expected) in [(AudioSendTap::PreFader, 1.0), (AudioSendTap::PostFader, 0.5)] {
         let mut config = config(vec![
-            AudioBusConfig {
-                volume_db: -6.0206,
-                effects: vec![AudioEffectConfig::Gain { gain_db: 6.0206 }],
-                ..bus("A")
-            },
+            (bus("A"))
+                .with_volume_db(-6.0206)
+                .with_effects(vec![AudioEffectConfig::Gain { gain_db: 6.0206 }]),
             bus("Aux"),
         ]);
-        config.sends.push(AudioSendConfig {
-            source: "A".into(),
-            target: "Aux".into(),
-            level: 0.5,
-            tap,
-        });
+        config.sends.push(AudioSendConfig::new("A", "Aux", 0.5, tap));
         let mut graph = graph(&config);
         graph.buses[1].mix_buffer.fill(1.0);
         graph.process(4, 1, 1000, 0, None);
@@ -154,11 +111,9 @@ fn sends_tap_after_effects_and_on_the_requested_side_of_fader() {
 #[test]
 fn master_fader_and_effects_are_applied() {
     let mut config = config(vec![bus("A")]);
-    config.master = AudioMasterConfig {
-        volume_db: -6.0206,
-        effects: vec![AudioEffectConfig::Gain { gain_db: -6.0206 }],
-        ..Default::default()
-    };
+    config.master = AudioMasterConfig::default()
+        .with_volume_db(-6.0206)
+        .with_effects(vec![AudioEffectConfig::Gain { gain_db: -6.0206 }]);
     let mut graph = graph(&config);
     graph.buses[1].mix_buffer.fill(1.0);
     graph.process(4, 1, 1000, 0, None);
@@ -167,20 +122,10 @@ fn master_fader_and_effects_are_applied() {
 
 #[test]
 fn vca_fade_advances_once_per_frame_across_all_member_buses() {
-    let mut config = config(vec![
-        AudioBusConfig {
-            vca: Some("Group".into()),
-            ..bus("A")
-        },
-        AudioBusConfig {
-            vca: Some("Group".into()),
-            ..bus("B")
-        },
-    ]);
-    config.vcas.push(AudioVcaConfig {
-        name: "Group".into(),
-        volume_db: 0.0,
-    });
+    let mut config = config(vec![(bus("A")).with_vca("Group"), (bus("B")).with_vca("Group")]);
+    config
+        .vcas
+        .push(AudioVcaConfig::default().with_name("Group").with_volume_db(0.0));
     let mut graph = graph(&config);
     graph.vcas[0].fade =
         acacia_audio_capture_api::FadeState::new_transition(0.0, 1.0, 4, acacia_audio_effects::CurveShape::EaseIn);
@@ -224,16 +169,14 @@ fn live_send_and_sidechain_cycles_leave_previous_routing_intact() {
 #[test]
 fn sidechain_reads_key_post_fader_rms_before_processing_ducked_bus() {
     let config = config(vec![
-        AudioBusConfig {
-            sidechain: Some(AudioSidechainConfig {
-                key_bus: "Key".into(),
-                threshold_db: -20.0,
-                ratio: 2.0,
-                attack_seconds: 0.0,
-                release_seconds: 0.0,
-            }),
-            ..bus("Music")
-        },
+        (bus("Music")).with_sidechain(
+            AudioSidechainConfig::default()
+                .with_key_bus("Key")
+                .with_threshold_db(-20.0)
+                .with_ratio(2.0)
+                .with_attack_seconds(0.0)
+                .with_release_seconds(0.0),
+        ),
         bus("Key"),
     ]);
     let mut graph = graph(&config);
@@ -340,10 +283,7 @@ fn control_mirror_changes_only_after_queue_accepts_command() {
 #[test]
 fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
     let config = config(vec![
-        AudioBusConfig {
-            effects: vec![AudioEffectConfig::Gain { gain_db: -3.0 }],
-            ..bus("A")
-        },
+        (bus("A")).with_effects(vec![AudioEffectConfig::Gain { gain_db: -3.0 }]),
         bus("B"),
     ]);
     let mut engine = MixerEngine::new_from_config(&config);
@@ -430,10 +370,9 @@ fn bus_fade_commands_reach_the_fader_at_exact_sample_positions() {
 
 #[test]
 fn graph_replacement_retires_all_old_effects_without_callback_destruction() {
-    let config = config(vec![AudioBusConfig {
-        effects: vec![AudioEffectConfig::Gain { gain_db: -3.0 }],
-        ..bus("A")
-    }]);
+    let config = config(vec![
+        (bus("A")).with_effects(vec![AudioEffectConfig::Gain { gain_db: -3.0 }]),
+    ]);
     let mut engine = MixerEngine::new_from_config(&config);
     let resources = engine.render_resources().unwrap();
     let replacement = AudioMixer::reset_graph(&config, &resources, &acacia_audio_core::AudioMemory::default()).unwrap();

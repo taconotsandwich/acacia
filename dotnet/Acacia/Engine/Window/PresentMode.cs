@@ -11,16 +11,16 @@ namespace Acacia.Engine.Window;
 public enum PresentMode : byte
 {
     /// <summary>
-    /// Each frame shows as soon as it is ready, without waiting for the display's refresh: frames can tear, and the
-    /// frame rate is not capped.
-    /// </summary>
-    Off = 0,
-
-    /// <summary>
     /// Each frame waits for the display's next refresh: frames never tear, and the frame rate follows the refresh
     /// rate.
     /// </summary>
-    On = 1,
+    On = 0,
+
+    /// <summary>
+    /// Each frame shows as soon as it is ready, without waiting for the display's refresh: frames can tear, and the
+    /// frame rate is not capped.
+    /// </summary>
+    Off = 1,
 
     /// <summary>
     /// Frames wait for the refresh as with <see cref="On"/>, but one that misses its refresh shows at once, so a late

@@ -5,6 +5,7 @@ use acacia_audio_clock::ports::ControlHost;
 use super::AudioGraphSignal;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct AudioGraphNodePin {
     pub name: String,
     pub signal: AudioGraphSignal,
@@ -129,6 +130,6 @@ pub(super) fn parameter_signal(shape: &acacia_audio_effects::AudioEffectParamete
         acacia_audio_effects::AudioEffectParameterShape::Float { .. } => Some(AudioGraphSignal::Float),
         acacia_audio_effects::AudioEffectParameterShape::Integer { .. } => Some(AudioGraphSignal::Integer),
         acacia_audio_effects::AudioEffectParameterShape::Boolean { .. } => Some(AudioGraphSignal::Boolean),
-        acacia_audio_effects::AudioEffectParameterShape::Data { .. } => None,
+        _ => None,
     }
 }

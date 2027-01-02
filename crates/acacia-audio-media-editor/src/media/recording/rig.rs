@@ -148,19 +148,11 @@ impl Take {
             .start_capture(
                 self.bus,
                 file,
-                &AudioCaptureOptions {
-                    format: self.plan.format,
-                    ..AudioCaptureOptions::default()
-                },
+                &AudioCaptureOptions::default().with_format(self.plan.format),
             )
             .map_err(|error| format!("The take cannot be written to {}: {error}", file.display()))?;
-        let played = AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>()).play(
-            clip,
-            &AudioPlayOptions {
-                bus: self.bus,
-                ..AudioPlayOptions::default()
-            },
-        );
+        let played = AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>())
+            .play(clip, &AudioPlayOptions::default().with_bus(self.bus));
         if let Err(error) = played {
             let _ = self.close();
             discard(&self.plan.file);

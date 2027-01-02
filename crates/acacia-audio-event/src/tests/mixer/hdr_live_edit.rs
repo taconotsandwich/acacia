@@ -37,11 +37,7 @@ fn hdr_live_edit_carries_the_window_on_the_wire() {
     assert_eq!(bus, MUSIC);
     assert_eq!(
         config,
-        Some(AudioHdrConfig {
-            threshold_db: -6.0,
-            ratio: 2.0,
-            ..AudioHdrConfig::default()
-        })
+        Some(AudioHdrConfig::default().with_threshold_db(-6.0).with_ratio(2.0))
     );
 }
 
@@ -52,10 +48,7 @@ struct Mix {
 
 impl Mix {
     fn new() -> Self {
-        let config = AudioMixerSettings {
-            buffer_size: 1024,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default().with_buffer_size(1024);
         let (sender, receiver) = crossbeam_channel::bounded(64);
         let audio = AudioState::new(sender, &config);
         Self { audio, receiver }

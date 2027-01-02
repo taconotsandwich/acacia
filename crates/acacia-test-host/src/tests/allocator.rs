@@ -97,10 +97,7 @@ fn descriptor() -> TestDescriptor {
         id: "Perf.Window".into(),
         name: "Window".into(),
         language: TestLanguage::Csharp,
-        source: SourceLocation {
-            file: "tests/Perf.cs".into(),
-            line: 12,
-        },
+        source: SourceLocation::new("tests/Perf.cs", 12),
         options: TestOptions::default().with_max_frames(64),
         covers: Vec::new(),
         parameters: Vec::new(),
@@ -136,22 +133,17 @@ fn counting_allocator_excludes_warmup_counts_exact_allocs_and_reads_rss_once() {
         0,
         vec![TestCommand::BeginMeasure {
             name: "combat.frame".into(),
-            options: MeasureOptions {
-                warmup_frames: 2,
-                sample_frames: 4,
-            },
-            budget: Some(MeasureBudget {
-                max_median_frame_ms: Some(10.0),
-                max_p95_frame_ms: Some(15.0),
-                max_allocations_per_frame: Some(1),
-                max_allocated_bytes_per_frame: Some(1024),
-                max_peak_rss_growth_bytes: Some(2 * 1024 * 1024),
-                max_managed_allocated_bytes_per_frame: Some(512),
-            }),
-            source: Some(SourceLocation {
-                file: "tests/Perf.cs".into(),
-                line: 25,
-            }),
+            options: MeasureOptions::default().with_warmup_frames(2).with_sample_frames(4),
+            budget: Some(
+                MeasureBudget::default()
+                    .with_max_median_frame_ms(10.0)
+                    .with_max_p95_frame_ms(15.0)
+                    .with_max_allocations_per_frame(1)
+                    .with_max_allocated_bytes_per_frame(1024)
+                    .with_max_peak_rss_growth_bytes(2 * 1024 * 1024)
+                    .with_max_managed_allocated_bytes_per_frame(512),
+            ),
+            source: Some(SourceLocation::new("tests/Perf.cs", 25)),
         }],
     );
     commands.insert(
@@ -211,18 +203,9 @@ fn budget_violation_records_measurement_and_names_measured_limit_and_frames() {
         0,
         vec![TestCommand::BeginMeasure {
             name: "slow.frame".into(),
-            options: MeasureOptions {
-                warmup_frames: 1,
-                sample_frames: 3,
-            },
-            budget: Some(MeasureBudget {
-                max_median_frame_ms: Some(16.0),
-                ..Default::default()
-            }),
-            source: Some(SourceLocation {
-                file: "tests/Perf.cs".into(),
-                line: 40,
-            }),
+            options: MeasureOptions::default().with_warmup_frames(1).with_sample_frames(3),
+            budget: Some(MeasureBudget::default().with_max_median_frame_ms(16.0)),
+            source: Some(SourceLocation::new("tests/Perf.cs", 40)),
         }],
     );
     let mut host = ScriptedHost {
@@ -279,14 +262,8 @@ fn allocation_budget_fails_exactly_on_live_heap_allocations() {
             0,
             vec![TestCommand::BeginMeasure {
                 name: "alloc.budget".into(),
-                options: MeasureOptions {
-                    warmup_frames: 0,
-                    sample_frames: 3,
-                },
-                budget: Some(MeasureBudget {
-                    max_allocated_bytes_per_frame: Some(512),
-                    ..Default::default()
-                }),
+                options: MeasureOptions::default().with_warmup_frames(0).with_sample_frames(3),
+                budget: Some(MeasureBudget::default().with_max_allocated_bytes_per_frame(512)),
                 source: None,
             }],
         );
@@ -353,14 +330,8 @@ fn unmeasured_allocations_fail_allocation_budget_through_test_session() {
         0,
         vec![TestCommand::BeginMeasure {
             name: "alloc.unmeasured".into(),
-            options: MeasureOptions {
-                warmup_frames: 0,
-                sample_frames: 2,
-            },
-            budget: Some(MeasureBudget {
-                max_allocations_per_frame: Some(0),
-                ..Default::default()
-            }),
+            options: MeasureOptions::default().with_warmup_frames(0).with_sample_frames(2),
+            budget: Some(MeasureBudget::default().with_max_allocations_per_frame(0)),
             source: None,
         }],
     );
@@ -413,14 +384,8 @@ fn omitted_allocator_reason_names_plugin_crate_and_file_in_budget_failure() {
             0,
             vec![TestCommand::BeginMeasure {
                 name: "alloc.omitted".into(),
-                options: MeasureOptions {
-                    warmup_frames: 0,
-                    sample_frames: 2,
-                },
-                budget: Some(MeasureBudget {
-                    max_allocated_bytes_per_frame: Some(0),
-                    ..Default::default()
-                }),
+                options: MeasureOptions::default().with_warmup_frames(0).with_sample_frames(2),
+                budget: Some(MeasureBudget::default().with_max_allocated_bytes_per_frame(0)),
                 source: None,
             }],
         );
@@ -606,14 +571,8 @@ mod real_worker_end_to_end {
                 return Measure::frames(
                     test,
                     "real.steady",
-                    MeasureOptions {
-                        warmup_frames: 2,
-                        sample_frames: 4,
-                    },
-                    Some(MeasureBudget {
-                        max_allocated_bytes_per_frame: Some(128 * 1024),
-                        ..Default::default()
-                    }),
+                    MeasureOptions::default().with_warmup_frames(2).with_sample_frames(4),
+                    Some(MeasureBudget::default().with_max_allocated_bytes_per_frame(128 * 1024)),
                 );
             }
             Ok(TestStep::Complete)

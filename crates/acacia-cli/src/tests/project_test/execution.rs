@@ -6,10 +6,7 @@ fn descriptor(id: &str, tags: &[&str]) -> TestDescriptor {
         id: id.to_owned(),
         name: "player movement".to_owned(),
         language: TestLanguage::Rust,
-        source: SourceLocation {
-            file: "tests/movement.rs".to_owned(),
-            line: 12,
-        },
+        source: SourceLocation::new("tests/movement.rs".to_owned(), 12),
         options: TestOptions::default().with_tags(tags.iter().map(|tag| (*tag).to_owned()).collect()),
         covers: Vec::new(),
         parameters: Vec::new(),

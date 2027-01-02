@@ -90,13 +90,7 @@ pub(super) fn waiting(
 pub(super) fn old_voice(run: &mut Run) -> AudioVoiceId {
     let source = AudioClip::buffered(vec![0.25; 1024].into(), 48000, 1, 1024, 1024.0 / 48000.0);
     run.audio
-        .play(
-            &source,
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&source, &AudioPlayOptions::default().with_looping(true))
         .unwrap()
 }
 
@@ -119,21 +113,20 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
         run.render(31);
         let next = clip();
         let options = acacia_audio_mixer_control::preset::PresetPlayOptions {
-            options: AudioPlayOptions {
-                start_at: Some(80.into()),
-                start_time: 0.001,
-                looping: true,
-                fade_in: AudioFade::s_curve(13.7 / 48000.0),
-                volume: 0.35,
-                pan: 0.3,
-                playback_rate: 1.2,
-                time_stretch: AudioTimeStretchOptions {
-                    tempo: 0.8,
-                    transpose_semitones: 1.5,
-                    quality: AudioTimeStretchQuality::LowLatency,
-                },
-                ..Default::default()
-            },
+            options: AudioPlayOptions::default()
+                .with_start_at(80.into())
+                .with_start_time(0.001)
+                .with_looping(true)
+                .with_fade_in(AudioFade::s_curve(13.7 / 48000.0))
+                .with_volume(0.35)
+                .with_pan(0.3)
+                .with_playback_rate(1.2)
+                .with_time_stretch(
+                    AudioTimeStretchOptions::default()
+                        .with_tempo(0.8)
+                        .with_transpose_semitones(1.5)
+                        .with_quality(AudioTimeStretchQuality::LowLatency),
+                ),
             preset: Some(AudioPreset {
                 effects: vec![
                     AudioEffectConfig::Tremolo {
@@ -376,11 +369,7 @@ fn command_capture_replay_retimes_paused_released_transition_voices() {
     let old = old_voice(&mut run);
     let at = clock.schedule_beat(&run.audio, 0.01).unwrap();
     let source = clip();
-    let options = AudioPlayOptions {
-        looping: true,
-        start_at: Some(at),
-        ..Default::default()
-    };
+    let options = AudioPlayOptions::default().with_looping(true).with_start_at(at);
     let (voices, _) = run
         .audio
         .transition_event_group(
@@ -417,10 +406,10 @@ fn command_capture_replay_supersedes_pending_transition_without_replacing_its_or
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let old = old_voice(&mut run);
     let source = clip();
-    let options = |at| AudioPlayOptions {
-        start_at: Some(AudioScheduledTime::from(at)),
-        looping: true,
-        ..Default::default()
+    let options = |at| {
+        AudioPlayOptions::default()
+            .with_start_at(AudioScheduledTime::from(at))
+            .with_looping(true)
     };
     let (first, _) = run
         .audio

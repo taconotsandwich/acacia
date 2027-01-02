@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>The completion status a region or behavior-tree node reports to its parent layer.</summary>
-public enum LayerStatus
+public enum LayerStatus : byte
 {
     /// <summary>The layer is still executing and has not yet completed.</summary>
     Running,

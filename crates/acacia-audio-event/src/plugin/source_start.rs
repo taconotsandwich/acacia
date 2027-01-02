@@ -184,35 +184,35 @@ pub(crate) fn play_source(
         _ => None,
     };
     if let Some(options) = options {
-        return state.play(
-            clip,
-            &AudioPlayOptions {
-                placement,
-                ..options.clone()
-            },
-        );
+        return state.play(clip, &{
+            let mut options = options.clone();
+            options.placement = placement;
+            options
+        });
     }
     let _attenuation_storage = state.memory().reserve(
         acacia_audio_core::AudioMemoryCategory::Dsp,
         settings.attenuation_model.copy_storage_bytes() as u64,
     )?;
-    let options = AudioPlayOptions {
-        listeners: settings.listeners,
-        bus: settings.bus,
-        volume: settings.volume,
-        playback_rate: settings.playback_rate,
-        time_stretch: settings.time_stretch,
-        pan: settings.pan,
-        looping: settings.looping,
-        attenuation: Some(AudioAttenuation {
-            min_distance: settings.min_distance,
-            max_distance: settings.max_distance,
-            model: settings.attenuation_model.clone(),
-        }),
-        cone: settings.cone,
-        occlusion: settings.occlusion,
-        placement,
-        ..AudioPlayOptions::default()
+    let options = {
+        let mut options = AudioPlayOptions::default()
+            .with_listeners(settings.listeners)
+            .with_bus(settings.bus)
+            .with_volume(settings.volume)
+            .with_playback_rate(settings.playback_rate)
+            .with_time_stretch(settings.time_stretch)
+            .with_pan(settings.pan)
+            .with_looping(settings.looping)
+            .with_attenuation(
+                AudioAttenuation::default()
+                    .with_min_distance(settings.min_distance)
+                    .with_max_distance(settings.max_distance)
+                    .with_model(settings.attenuation_model.clone()),
+            )
+            .with_occlusion(settings.occlusion);
+        options.cone = settings.cone;
+        options.placement = placement;
+        options
     };
     state.play(clip, &options)
 }

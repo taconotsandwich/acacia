@@ -19,22 +19,19 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
     ] {
         for scheduled in [false, true] {
             let mut run = Run::new();
-            let options = AudioOscillatorOptions {
-                waveform,
-                frequency: 733.713,
-                noise_seed: 817,
-            };
+            let options = AudioOscillatorOptions::default()
+                .with_waveform(waveform)
+                .with_frequency(733.713)
+                .with_noise_seed(817);
             let id = run
                 .audio
-                .play_oscillator(
-                    options,
-                    &AudioPlayOptions {
-                        playback_rate: 0.731,
-                        start_at: scheduled.then(|| 277.into()),
-                        fade_in: AudioFade::linear(0.013),
-                        ..Default::default()
-                    },
-                )
+                .play_oscillator(options, &{
+                    let mut options = AudioPlayOptions::default()
+                        .with_playback_rate(0.731)
+                        .with_fade_in(AudioFade::linear(0.013));
+                    options.start_at = scheduled.then(|| 277.into());
+                    options
+                })
                 .unwrap();
             run.audio.reset_oscillator_phase(id, 0.391).unwrap();
             run.render(179);
@@ -43,26 +40,11 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
             run.render(53);
             run.audio.set_pan(id, -0.31).unwrap();
             run.render(79);
-            run.audio
-                .set_oscillator(
-                    id,
-                    AudioOscillatorOptions {
-                        frequency: 411.731,
-                        ..options
-                    },
-                )
-                .unwrap();
+            run.audio.set_oscillator(id, options.with_frequency(411.731)).unwrap();
             run.render(101);
             run.audio.reset_oscillator_phase(id, 0.277).unwrap();
             run.audio
-                .set_oscillator(
-                    id,
-                    AudioOscillatorOptions {
-                        waveform: AudioWaveform::Noise,
-                        noise_seed: 219,
-                        ..options
-                    },
-                )
+                .set_oscillator(id, options.with_waveform(AudioWaveform::Noise).with_noise_seed(219))
                 .unwrap();
             run.render(127);
             run.audio.stop(id, AudioFade::linear(0.001)).unwrap();
@@ -74,26 +56,21 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
 
 #[test]
 fn command_capture_checkpoint_preserves_paused_and_virtual_generator_voices() {
-    let mut run = Run::configured(AudioMixerSettings {
-        buffer_size: 64,
-        physical_voices: 1,
-        virtual_voices: 4,
-        ..Default::default()
-    });
+    let mut run = Run::configured(
+        AudioMixerSettings::default()
+            .with_buffer_size(64)
+            .with_physical_voices(1)
+            .with_virtual_voices(4),
+    );
     let mut voices = Vec::new();
     for index in 0..3 {
         voices.push(
             run.audio
                 .play_oscillator(
-                    AudioOscillatorOptions {
-                        waveform: AudioWaveform::Noise,
-                        noise_seed: 919 + index,
-                        ..Default::default()
-                    },
-                    &AudioPlayOptions {
-                        volume: (index + 1) as f32 / 5.0,
-                        ..Default::default()
-                    },
+                    AudioOscillatorOptions::default()
+                        .with_waveform(AudioWaveform::Noise)
+                        .with_noise_seed(919 + index),
+                    &AudioPlayOptions::default().with_volume((index + 1) as f32 / 5.0),
                 )
                 .unwrap(),
         );
@@ -113,22 +90,20 @@ fn command_capture_checkpoint_preserves_paused_and_virtual_generator_voices() {
 }
 
 fn granular_options(envelope: AudioGrainEnvelope) -> AudioGranularOptions {
-    AudioGranularOptions {
-        max_grains: 5,
-        grains_per_second: 917.0,
-        grain_seconds: 0.017,
-        duration_spread: 0.37,
-        position_spread_seconds: 0.017,
-        grain_pitch: -0.93,
-        pitch_spread_semitones: 19.1,
-        pan_spread: 0.71,
-        volume_spread: 0.39,
-        probability: 0.79,
-        playback_rate: -1.11,
-        envelope,
-        seed: 9731,
-        ..Default::default()
-    }
+    AudioGranularOptions::default()
+        .with_max_grains(5)
+        .with_grains_per_second(917.0)
+        .with_grain_seconds(0.017)
+        .with_duration_spread(0.37)
+        .with_position_spread_seconds(0.017)
+        .with_grain_pitch(-0.93)
+        .with_pitch_spread_semitones(19.1)
+        .with_pan_spread(0.71)
+        .with_volume_spread(0.39)
+        .with_probability(0.79)
+        .with_playback_rate(-1.11)
+        .with_envelope(envelope)
+        .with_seed(9731)
 }
 
 #[test]
@@ -147,11 +122,7 @@ fn command_capture_checkpoint_preserves_live_grains_seek_and_key_off_tails() {
                 .play_granular(
                     &clip(),
                     options,
-                    &AudioPlayOptions {
-                        volume: 0.31,
-                        playback_rate: 1.31,
-                        ..Default::default()
-                    },
+                    &AudioPlayOptions::default().with_volume(0.31).with_playback_rate(1.31),
                 )
                 .unwrap();
             run.render(919);
@@ -164,14 +135,7 @@ fn command_capture_checkpoint_preserves_live_grains_seek_and_key_off_tails() {
             run.samples.clear();
             run.render(79);
             run.audio
-                .set_granular(
-                    id,
-                    AudioGranularOptions {
-                        seed: 133,
-                        pan: -0.27,
-                        ..options
-                    },
-                )
+                .set_granular(id, options.with_seed(133).with_pan(-0.27))
                 .unwrap();
             run.render(117);
             run.audio.set_playback_rate(id, 0.731).unwrap();

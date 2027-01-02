@@ -62,8 +62,6 @@ internal static class AnimationGuards
     internal static void CheckStatus(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe($"Animation runtime operation failed ({status})")
-            );
+            throw AnimationRefusals.Failure(status, "Animation runtime operation failed");
     }
 }

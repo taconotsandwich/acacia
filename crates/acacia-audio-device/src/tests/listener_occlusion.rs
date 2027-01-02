@@ -23,12 +23,10 @@ use crossbeam_channel::Receiver;
 use glam::Vec3;
 
 fn engine(capacity: usize) -> (AudioState, MixerEngine, Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        buffer_size: 32,
-        physical_voices: 2,
-        virtual_voices: 4,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_buffer_size(32)
+        .with_physical_voices(2)
+        .with_virtual_voices(4);
     let (tx, rx) = crossbeam_channel::bounded(capacity);
     let audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -52,10 +50,7 @@ fn render(mixer: &mut MixerEngine, rx: &Receiver<AudioCommand>, output: &mut [f3
 }
 
 fn blocked() -> AudioOcclusion {
-    AudioOcclusion {
-        occlusion: 1.0,
-        obstruction: 0.0,
-    }
+    AudioOcclusion::default().with_occlusion(1.0).with_obstruction(0.0)
 }
 
 fn listeners(audio: &AudioState, soundfield: bool) {
@@ -64,25 +59,24 @@ fn listeners(audio: &AudioState, soundfield: bool) {
         audio
             .set_listener(
                 index,
-                Some(AudioListener {
-                    position: position.to_script(),
-                    forward: if soundfield && index == 7 {
-                        (-Vec3::Z).to_script()
-                    } else {
-                        Vector3::UNIT_Z
-                    },
-                    ..Default::default()
-                }),
+                Some(
+                    AudioListener::default()
+                        .with_position(position.to_script())
+                        .with_forward(if soundfield && index == 7 {
+                            (-Vec3::Z).to_script()
+                        } else {
+                            Vector3::UNIT_Z
+                        }),
+                ),
             )
             .unwrap();
     }
 }
 
 fn selection() -> AudioListenerSelection {
-    AudioListenerSelection {
-        mask: 0x81,
-        blend: AudioListenerBlend::Weighted,
-    }
+    AudioListenerSelection::default()
+        .with_mask(0x81)
+        .with_blend(AudioListenerBlend::Weighted)
 }
 
 fn close(frame: &[f32], expected: [f32; 2]) {
@@ -95,13 +89,7 @@ fn close(frame: &[f32], expected: [f32; 2]) {
 fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles() {
     let (mut audio, mut mixer, rx) = engine(1);
     let voice = audio
-        .play(
-            &clip(&[1.0]),
-            &AudioPlayOptions {
-                start_at: Some(128.into()),
-                ..Default::default()
-            },
-        )
+        .play(&clip(&[1.0]), &AudioPlayOptions::default().with_start_at(128.into()))
         .unwrap();
     assert_eq!(audio.voice_listener_occlusion(voice, 7).unwrap(), None);
     assert!(matches!(
@@ -113,10 +101,7 @@ fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles(
         (8, None),
         (
             0,
-            Some(AudioOcclusion {
-                occlusion: f32::NAN,
-                obstruction: 0.0,
-            }),
+            Some(AudioOcclusion::default().with_occlusion(f32::NAN).with_obstruction(0.0)),
         ),
     ] {
         assert!(audio.set_listener_occlusion(voice, listener, value).is_err());
@@ -136,10 +121,7 @@ fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles(
         (usize::MAX, None),
         (
             0,
-            Some(AudioOcclusion {
-                occlusion: 2.0,
-                obstruction: 0.0,
-            }),
+            Some(AudioOcclusion::default().with_occlusion(2.0).with_obstruction(0.0)),
         ),
     ] {
         audio
@@ -168,11 +150,9 @@ fn point_listener_occlusion_leaves_the_clear_path_and_manual_filter_independent(
     let voice = audio
         .play(
             &clip(&[1.0]),
-            &AudioPlayOptions {
-                placement: Some(AudioPlacement::At3D(Vector3::ZERO)),
-                listeners: selection(),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_placement(AudioPlacement::At3D(Vector3::ZERO))
+                .with_listeners(selection()),
         )
         .unwrap();
     audio.set_listener_occlusion(voice, 0, Some(blocked())).unwrap();
@@ -182,10 +162,7 @@ fn point_listener_occlusion_leaves_the_clear_path_and_manual_filter_independent(
     audio
         .set_occlusion(
             voice,
-            AudioOcclusion {
-                occlusion: 0.0,
-                obstruction: 1.0,
-            },
+            AudioOcclusion::default().with_occlusion(0.0).with_obstruction(1.0),
         )
         .unwrap();
     render(&mut mixer, &rx, &mut output);
@@ -204,30 +181,23 @@ fn ambisonic_listener_occlusion_filters_before_combining_orientations() {
                 listeners(&audio, true);
                 let frame = match format {
                     AudioAmbisonicFormat::Ambix => [1.0, 1.0, 0.0, 0.0],
-                    AudioAmbisonicFormat::Fuma => [std::f32::consts::FRAC_1_SQRT_2, 0.0, 1.0, 0.0],
+                    _ => [std::f32::consts::FRAC_1_SQRT_2, 0.0, 1.0, 0.0],
                 };
                 let source = clip(&frame);
-                let options = AudioPlayOptions {
-                    ambisonic: Some(AudioAmbisonicOptions {
-                        format,
-                        ..Default::default()
-                    }),
-                    time_stretch: AudioTimeStretchOptions {
-                        tempo,
-                        ..Default::default()
-                    },
-                    listeners: selection(),
-                    ..Default::default()
-                };
+                let options = AudioPlayOptions::default()
+                    .with_ambisonic(AudioAmbisonicOptions::default().with_format(format))
+                    .with_time_stretch(AudioTimeStretchOptions::default().with_tempo(tempo))
+                    .with_listeners(selection());
                 let mut writer = None;
                 let voice = if stream {
                     let mut pcm = audio
-                        .play_pcm_stream(AudioPcmStreamOptions {
-                            channels: 4,
-                            sample_rate: 48_000,
-                            latency_ms: 500,
-                            ambisonic: options.ambisonic,
-                            ..Default::default()
+                        .play_pcm_stream({
+                            let mut stream = AudioPcmStreamOptions::default()
+                                .with_channels(4)
+                                .with_sample_rate(48_000)
+                                .with_latency_ms(500);
+                            stream.ambisonic = options.ambisonic;
+                            stream
                         })
                         .unwrap();
                     let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&source) else {
@@ -266,11 +236,9 @@ fn listener_occlusion_removed_slots_reset_their_filter_history() {
     let voice = audio
         .play(
             &clip(&[1.0, 1.0, 0.0, 0.0]),
-            &AudioPlayOptions {
-                ambisonic: Some(AudioAmbisonicOptions::default()),
-                listeners: selection(),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_ambisonic(AudioAmbisonicOptions::default())
+                .with_listeners(selection()),
         )
         .unwrap();
     audio.set_listener_occlusion(voice, 0, Some(blocked())).unwrap();
@@ -294,11 +262,9 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
         AudioSpeakerLayout::surround_7_1_4(),
     ] {
         for stream in [false, true] {
-            let config = AudioMixerSettings {
-                buffer_size: 32,
-                mix_layout: Some(layout.clone()),
-                ..Default::default()
-            };
+            let config = AudioMixerSettings::default()
+                .with_buffer_size(32)
+                .with_mix_layout(layout.clone());
             let channels = layout.channels();
             let (tx, rx) = crossbeam_channel::bounded(16);
             let mut audio = AudioState::new(tx, &config);
@@ -309,10 +275,7 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
             let voice = audio
                 .play(
                     &source,
-                    &AudioPlayOptions {
-                        ambisonic: Some(AudioAmbisonicOptions::default()),
-                        ..Default::default()
-                    },
+                    &AudioPlayOptions::default().with_ambisonic(AudioAmbisonicOptions::default()),
                 )
                 .unwrap();
             let mut command = rx.recv().unwrap();

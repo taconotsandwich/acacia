@@ -6,9 +6,7 @@ use acacia_ffi_abi::Out;
 use acacia_ui_api::value_codec::{
     decode_collection_keys, encode_collection_key, encode_collection_records, encode_value,
 };
-use acacia_ui_api::{
-    UIBindingId, UICollectionField, UICollectionFieldId, UICollectionId, UICollectionKey, UICollectionRecord, UIValue,
-};
+use acacia_ui_api::{UIBindingId, UICollectionField, UICollectionId, UICollectionKey, UICollectionRecord, UIValue};
 use acacia_ui_ffi::{
     UIDomFallback, acacia_ui_binding_get, acacia_ui_binding_set, acacia_ui_collection_find_item,
     acacia_ui_collection_replace, acacia_ui_document_get_element_by_id, acacia_ui_document_is_mounted,
@@ -153,14 +151,7 @@ fn per_call_collection_projection_and_typed_selection_share_document_scoped_bind
             .iter()
             .cloned()
             .zip(["zero", "empty"])
-            .map(|(key, text)| UICollectionRecord {
-                key,
-                parent: None,
-                fields: vec![UICollectionField {
-                    field: UICollectionFieldId::from_name("label"),
-                    value: UIValue::Text(text.to_owned()),
-                }],
-            })
+            .map(|(key, text)| UICollectionRecord::new(key, vec![UICollectionField::new("label", text)]))
             .collect();
         let encoded_records = encode_collection_records(&records).unwrap();
         let mut changed = 0_u8;

@@ -274,6 +274,7 @@ pub fn encode_parameter(
             info.shape = 3;
             info.data_max_bytes = *max_bytes as u32;
         }
+        _ => {}
     }
     info
 }

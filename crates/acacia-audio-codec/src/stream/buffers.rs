@@ -10,6 +10,7 @@ use acacia_audio_core::AudioError;
 /// and unread PCM; a smaller ring waits for its unread frames to drain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AudioStreamBufferOptions {
     /// Per-stream ring capacity in milliseconds, in 1..=10000.
     pub ring_ms: u32,
@@ -24,6 +25,38 @@ pub struct AudioStreamBufferOptions {
     pub refill_percent: u32,
     /// Ring occupancy required to start, in 0..=refill_percent. Zero starts immediately.
     pub prebuffer_percent: u32,
+}
+
+impl AudioStreamBufferOptions {
+    /// Replaces [`Self::ring_ms`].
+    pub fn with_ring_ms(mut self, ring_ms: u32) -> Self {
+        self.ring_ms = ring_ms;
+        self
+    }
+
+    /// Replaces [`Self::decode_frames`].
+    pub fn with_decode_frames(mut self, decode_frames: u32) -> Self {
+        self.decode_frames = decode_frames;
+        self
+    }
+
+    /// Replaces [`Self::read_chunk_bytes`].
+    pub fn with_read_chunk_bytes(mut self, read_chunk_bytes: u32) -> Self {
+        self.read_chunk_bytes = read_chunk_bytes;
+        self
+    }
+
+    /// Replaces [`Self::refill_percent`].
+    pub fn with_refill_percent(mut self, refill_percent: u32) -> Self {
+        self.refill_percent = refill_percent;
+        self
+    }
+
+    /// Replaces [`Self::prebuffer_percent`].
+    pub fn with_prebuffer_percent(mut self, prebuffer_percent: u32) -> Self {
+        self.prebuffer_percent = prebuffer_percent;
+        self
+    }
 }
 
 pub fn default_read_chunk_bytes() -> u32 {

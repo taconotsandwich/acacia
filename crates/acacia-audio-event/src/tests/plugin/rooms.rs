@@ -48,11 +48,7 @@ const CLIP_FRAMES: usize = 480_000;
 fn app_with_config(config: AudioMixerSettings) -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioMixerSettings {
-        sample_rate: 48_000,
-        buffer_size: 256,
-        ..config
-    });
+    app.add_resource(config.with_sample_rate(48_000).with_buffer_size(256));
     app.add_plugin(AudioPlugin::without_output());
     register_zone_components(&mut app.world);
     app
@@ -191,12 +187,11 @@ fn reverb_profile(
     insert_zone_override(
         &mut profile,
         &bindings.reverb_send,
-        AudioReverbSend {
-            bus: SettingOverride::set(bus.to_string()),
-            level: SettingOverride::set(level),
-            listener_mask: SettingOverride::set(listener_mask),
-            fade_seconds: SettingOverride::set(fade_seconds),
-        },
+        AudioReverbSend::default()
+            .with_bus(SettingOverride::set(bus.to_string()))
+            .with_level(SettingOverride::set(level))
+            .with_listener_mask(SettingOverride::set(listener_mask))
+            .with_fade_seconds(SettingOverride::set(fade_seconds)),
     )
     .unwrap();
     loaded(profile)
@@ -217,24 +212,16 @@ fn play_at(app: &mut App, position: Vec3) -> AudioVoiceId {
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
-            &AudioPlayOptions {
-                looping: true,
-                placement: Some(AudioPlacement::At3D(position.to_script())),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_looping(true)
+                .with_placement(AudioPlacement::At3D(position.to_script())),
         )
         .unwrap()
 }
 
 fn set_listener(app: &App, position: Vec3) {
     AudioState::of(&app.world.resource::<Audio>())
-        .set_listener(
-            0,
-            Some(AudioListener {
-                position: position.to_script(),
-                ..Default::default()
-            }),
-        )
+        .set_listener(0, Some(AudioListener::default().with_position(position.to_script())))
         .unwrap();
 }
 
@@ -243,10 +230,9 @@ fn set_listener_2d(app: &App, position: Vec2) {
     AudioState::of(&app.world.resource::<Audio>())
         .set_listener_zone_filter(
             0,
-            acacia_audio_spatial::spatial::listeners::ListenerZoneFilter {
-                dimension: AudioGeometryDimension::TwoD,
-                layers: ZoneLayerMask::ALL.value(),
-            },
+            acacia_audio_spatial::spatial::listeners::ListenerZoneFilter::default()
+                .with_dimension(AudioGeometryDimension::TwoD)
+                .with_layers(ZoneLayerMask::ALL),
         )
         .unwrap();
 }
@@ -364,22 +350,18 @@ fn a_voice_sharing_a_room_with_its_listener_renders_byte_identically() {
 
 #[test]
 fn route_commands_are_sent_only_when_a_route_changes() {
-    let config = AudioMixerSettings {
-        sample_rate: 48_000,
-        buffer_size: 256,
-        ..AudioMixerSettings::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_sample_rate(48_000)
+        .with_buffer_size(256);
     let (tx, rx) = crossbeam_channel::bounded::<AudioCommand>(16);
     let mut audio = AudioState::new(tx, &config);
     let clip = constant_clip(0.5);
     let voice = audio
         .play(
             &clip,
-            &AudioPlayOptions {
-                looping: true,
-                placement: Some(AudioPlacement::At3D(HALL.to_script())),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default()
+                .with_looping(true)
+                .with_placement(AudioPlacement::At3D(HALL.to_script())),
         )
         .unwrap();
     let drain = || rx.try_iter().count();
@@ -402,13 +384,7 @@ fn route_commands_are_sent_only_when_a_route_changes() {
     assert_eq!(drain(), 0, "one space, no route");
 
     audio
-        .set_listener(
-            0,
-            Some(AudioListener {
-                position: KITCHEN.to_script(),
-                ..Default::default()
-            }),
-        )
+        .set_listener(0, Some(AudioListener::default().with_position(KITCHEN.to_script())))
         .unwrap();
     drain();
     audio.update_room_paths(&RoomGraph2D::default(), &graph);
@@ -425,27 +401,11 @@ fn route_commands_are_sent_only_when_a_route_changes() {
 }
 
 fn reverb_app() -> App {
-    app_with_config(AudioMixerSettings {
-        buses: vec![
-            AudioBusConfig {
-                name: "Dry".into(),
-                id: Some(41),
-                volume_db: -80.0,
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "Verb".into(),
-                id: Some(9),
-                ..Default::default()
-            },
-            AudioBusConfig {
-                name: "HallVerb".into(),
-                id: Some(10),
-                ..Default::default()
-            },
-        ],
-        ..AudioMixerSettings::default()
-    })
+    app_with_config(AudioMixerSettings::default().with_buses(vec![
+            AudioBusConfig::default().with_name("Dry").with_id(41).with_volume_db(-80.0),
+            AudioBusConfig::default().with_name("Verb").with_id(9),
+            AudioBusConfig::default().with_name("HallVerb").with_id(10),
+        ]))
 }
 
 #[test]
@@ -522,12 +482,10 @@ fn a_listener_in_a_room_sends_to_the_room_reverb_bus() {
         AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    looping: true,
-                    bus: AudioBusId::from_raw(41),
-                    placement: Some(AudioPlacement::At3D(HALL.to_script())),
-                    ..Default::default()
-                },
+                &AudioPlayOptions::default()
+                    .with_looping(true)
+                    .with_bus(AudioBusId::from_raw(41))
+                    .with_placement(AudioPlacement::At3D(HALL.to_script())),
             )
             .unwrap();
         let profile = with_bus.then(|| reverb_profile(&app.world, "Verb", 0.5, 0xFF, 0.0));
@@ -695,10 +653,9 @@ fn a_corner_sounds_from_the_virtual_position_with_the_curve_applied() {
     close(routed, at_the_virtual_position * 0.8);
 
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-        .set_diffraction_settings(acacia_audio_spatial::schema::AudioDiffractionSettings {
-            points: vec![(0.0, 0.0)],
-            ..Default::default()
-        })
+        .set_diffraction_settings(
+            acacia_audio_spatial::schema::AudioDiffractionSettings::default().with_points(vec![(0.0, 0.0)]),
+        )
         .unwrap();
     close(level(&mut app), at_the_virtual_position);
 }

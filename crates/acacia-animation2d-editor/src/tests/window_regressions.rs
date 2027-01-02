@@ -329,18 +329,15 @@ impl WindowHarness {
     }
 
     pub(super) fn click(&self, id: &str) {
-        let facts = UIPointerFacts {
-            pointer: UIPointerId::new(1),
-            pointer_type: UIPointerType::Mouse,
-            button: UIPointerButton::Primary,
-            buttons: UIPointerButtons::NONE,
-            window_x: 0.0,
-            window_y: 0.0,
-            delta_x: 0.0,
-            delta_y: 0.0,
-            pressure: 0.0,
-            click_count: 1,
-        };
+        let facts = UIPointerFacts::new(UIPointerId::new(1), UIPointerType::Mouse)
+            .with_button(UIPointerButton::Primary)
+            .with_buttons(UIPointerButtons::NONE)
+            .with_window_x(0.0)
+            .with_window_y(0.0)
+            .with_delta_x(0.0)
+            .with_delta_y(0.0)
+            .with_pressure(0.0)
+            .with_click_count(1);
         self.push_event(
             id,
             UIEventId::Click.at(UIEventPhase::End),
@@ -376,18 +373,15 @@ impl WindowHarness {
             (UIEventId::Hover, UIEventPhase::Update, to, UIPointerButtons::PRIMARY),
             (UIEventId::Press, UIEventPhase::End, to, UIPointerButtons::NONE),
         ] {
-            let facts = UIPointerFacts {
-                pointer: UIPointerId::new(1),
-                pointer_type: UIPointerType::Mouse,
-                button: UIPointerButton::Primary,
-                buttons,
-                window_x: x,
-                window_y: y,
-                delta_x: 0.0,
-                delta_y: 0.0,
-                pressure: 1.0,
-                click_count: 1,
-            };
+            let facts = UIPointerFacts::new(UIPointerId::new(1), UIPointerType::Mouse)
+                .with_button(UIPointerButton::Primary)
+                .with_buttons(buttons)
+                .with_window_x(x)
+                .with_window_y(y)
+                .with_delta_x(0.0)
+                .with_delta_y(0.0)
+                .with_pressure(1.0)
+                .with_click_count(1);
             self.push_event(id, event_id.at(phase), &UIActionPayloadData::Pointer(facts));
             self.flush_and_tick(&format!("drag '{id}'"));
         }

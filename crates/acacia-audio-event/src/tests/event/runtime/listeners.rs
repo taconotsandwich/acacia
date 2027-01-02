@@ -17,19 +17,19 @@ use acacia_core::engine::ToScript;
 use acacia_audio_mixer::state::options::AudioPlacement;
 
 fn selection(mask: u8) -> AudioListenerSelection {
-    AudioListenerSelection {
-        mask,
-        blend: AudioListenerBlend::Nearest,
-    }
+    AudioListenerSelection::default()
+        .with_mask(mask)
+        .with_blend(AudioListenerBlend::Nearest)
 }
 
 #[test]
 fn authored_listener_selection_roundtrips_and_can_be_cleared() {
     let mut data = definition(Instrument::Single { clip: "tone".into() });
-    data.listeners = Some(AudioListenerSelection {
-        mask: 0x81,
-        blend: AudioListenerBlend::Weighted,
-    });
+    data.listeners = Some(
+        AudioListenerSelection::default()
+            .with_mask(0x81)
+            .with_blend(AudioListenerBlend::Weighted),
+    );
     let encoded = acacia_binary::to_value(&data).unwrap();
     assert_eq!(AudioEventDefinition::from_value(encoded).unwrap(), data);
     assert_eq!(
@@ -58,10 +58,7 @@ fn two_sides(h: &mut Harness) {
     h.audio
         .set_listener(
             7,
-            Some(AudioListener {
-                position: (glam::Vec3::X * 8.0).to_script(),
-                ..Default::default()
-            }),
+            Some(AudioListener::default().with_position((glam::Vec3::X * 8.0).to_script())),
         )
         .unwrap();
     h.render(1);
@@ -221,19 +218,13 @@ fn event_distance_admission_uses_its_effective_listener_mask() {
     h.audio
         .configure_concurrency(
             "space",
-            AudioConcurrencySettings {
-                rule: AudioConcurrencyRule::StopFarthestThenPreventNew,
-                ..Default::default()
-            },
+            AudioConcurrencySettings::default().with_rule(AudioConcurrencyRule::StopFarthestThenPreventNew),
         )
         .unwrap();
     h.audio
         .set_listener(
             7,
-            Some(AudioListener {
-                position: (glam::Vec3::X * 100.0).to_script(),
-                ..Default::default()
-            }),
+            Some(AudioListener::default().with_position((glam::Vec3::X * 100.0).to_script())),
         )
         .unwrap();
     let mut data = definition(Instrument::Programmer { name: "pending".into() });
@@ -265,22 +256,11 @@ fn event_builtins_follow_the_nearest_active_listener_and_removal() {
     h.events
         .set_placement(id, AudioPlacement::At3D((glam::Vec3::X * 99.0).to_script()))
         .unwrap();
-    let listener = AudioListener {
-        position: (glam::Vec3::X * 100.0).to_script(),
-        ..Default::default()
-    };
+    let listener = AudioListener::default().with_position((glam::Vec3::X * 100.0).to_script());
     h.audio.set_listener(7, Some(listener)).unwrap();
     h.events.update_spatial(0.01, |_| Some(glam::Vec3::X * 99.0));
     assert_eq!(h.events.instance(id).unwrap().builtins, [1.0, 90.0, 0.0, 0.0]);
-    h.audio
-        .set_listener(
-            7,
-            Some(AudioListener {
-                weight: 0.0,
-                ..listener
-            }),
-        )
-        .unwrap();
+    h.audio.set_listener(7, Some(listener.with_weight(0.0))).unwrap();
     h.events.update_spatial(0.01, |_| Some(glam::Vec3::X * 99.0));
     assert_eq!(h.events.instance(id).unwrap().builtins, [99.0, -90.0, 0.0, 0.0]);
     h.audio.set_listener(0, None).unwrap();
@@ -294,26 +274,22 @@ fn directional_builtins_use_the_dominant_weighted_listener_without_overflow() {
     listeners
         .set(
             1,
-            Some(AudioListener {
-                position: (glam::Vec3::X * 10.0).to_script(),
-                weight: 3.0,
-                ..Default::default()
-            }),
+            Some(
+                AudioListener::default()
+                    .with_position((glam::Vec3::X * 10.0).to_script())
+                    .with_weight(3.0),
+            ),
         )
         .unwrap();
-    let selection = AudioListenerSelection {
-        mask: 3,
-        blend: AudioListenerBlend::Weighted,
-    };
+    let selection = AudioListenerSelection::default()
+        .with_mask(3)
+        .with_blend(AudioListenerBlend::Weighted);
     let builtins = crate::event::automation_runtime::spatial_builtins(&listeners, selection, glam::Vec3::X * 9.0, 2.0);
     assert_eq!(builtins, [3.0, 90.0, 0.0, 2.0]);
     listeners
         .set(
             0,
-            Some(AudioListener {
-                position: (glam::Vec3::X * -f32::MAX).to_script(),
-                ..Default::default()
-            }),
+            Some(AudioListener::default().with_position((glam::Vec3::X * -f32::MAX).to_script())),
         )
         .unwrap();
     listeners.set(1, None).unwrap();

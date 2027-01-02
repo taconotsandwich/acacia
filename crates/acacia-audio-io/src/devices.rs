@@ -105,6 +105,7 @@ pub enum AudioDeviceKind {
 
 /// One entry of the device list.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioDeviceInfo {
     /// The backend-qualified identifier, `backend:device`. It is what the input and output
     /// options take to pick a device, and stays the same across reconnects
@@ -121,6 +122,28 @@ pub struct AudioDeviceInfo {
     pub channels: Option<u16>,
     /// Sample rate of the device's default configuration, when known.
     pub sample_rate: Option<u32>,
+}
+
+impl AudioDeviceInfo {
+    pub fn new(
+        id: impl Into<String>,
+        backend: acacia_audio_mixer::backend::AudioBackend,
+        name: impl Into<String>,
+        kind: AudioDeviceKind,
+        is_default: bool,
+        channels: Option<u16>,
+        sample_rate: Option<u32>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            backend,
+            name: name.into(),
+            kind,
+            is_default,
+            channels,
+            sample_rate,
+        }
+    }
 }
 /// The list shared between the watcher and the game.
 #[derive(Default)]

@@ -26,15 +26,8 @@ fn bursts() -> AudioClip {
 }
 
 fn attach(run: &Run, capacity: usize) -> Arc<OnsetShared> {
-    let analyzer = OnsetAnalyzer::new(
-        &AudioOnsetOptions {
-            event_capacity: capacity,
-            ..Default::default()
-        },
-        48000,
-        None,
-    )
-    .unwrap();
+    let analyzer =
+        OnsetAnalyzer::new(&AudioOnsetOptions::default().with_event_capacity(capacity), 48000, None).unwrap();
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
@@ -325,13 +318,7 @@ fn command_capture_checkpoint_keeps_onset_resets_and_repeated_capture_ownership(
     let mut run = Run::new();
     let shared = attach(&run, 1);
     run.audio
-        .play(
-            &bursts(),
-            &AudioPlayOptions {
-                looping: true,
-                ..Default::default()
-            },
-        )
+        .play(&bursts(), &AudioPlayOptions::default().with_looping(true))
         .unwrap();
     run.render(12017);
     for reset in [false, true, false] {

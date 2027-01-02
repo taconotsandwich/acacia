@@ -59,12 +59,10 @@ fn saw() -> AudioModulator {
 
 impl Harness {
     fn new(samples: &[f32], looping: bool, effects: Vec<AudioEffectConfig>, mods: Vec<AudioModulator>) -> Self {
-        let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
-            sample_rate: 1000,
-            buffer_size: 64,
-            ..Default::default()
-        };
+        let config = AudioMixerSettings::default()
+            .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::mono())
+            .with_sample_rate(1000)
+            .with_buffer_size(64);
         let (sender, receiver) = crossbeam_channel::bounded(32);
         let mut audio = AudioState::new(sender, &config);
         let engine = MixerEngine::new_from_config(&config);
@@ -79,10 +77,7 @@ impl Harness {
             .play(
                 &clip,
                 &acacia_audio_mixer_control::preset::PresetPlayOptions {
-                    options: AudioPlayOptions {
-                        looping,
-                        ..Default::default()
-                    },
+                    options: AudioPlayOptions::default().with_looping(looping),
                     preset: Some(AudioPreset {
                         effects: effects.into_iter().map(Into::into).collect(),
                         modulators: mods.into_iter().map(Some).collect(),

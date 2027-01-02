@@ -316,10 +316,7 @@ fn multi_accepts_events_and_sequence_settings() {
             SelectionMode::Sequential,
             Vec::new(),
             Some(SequenceSettings {
-                item_crossfade: AudioFade {
-                    seconds: -1.0,
-                    ..AudioFade::IMMEDIATE
-                },
+                item_crossfade: AudioFade::IMMEDIATE.with_seconds(-1.0),
                 ..Default::default()
             }),
         )

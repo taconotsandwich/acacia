@@ -4,11 +4,11 @@ namespace Acacia.Engine.Audio;
 public readonly record struct AudioInputFormat(
     string DeviceId,
     string DeviceName,
-    uint DeviceSampleRate,
-    ushort DeviceChannels,
-    uint CaptureSampleRate,
-    ushort CaptureChannels,
-    uint SampleRate,
-    ushort Channels,
+    int DeviceSampleRate,
+    int DeviceChannels,
+    int CaptureSampleRate,
+    int CaptureChannels,
+    int SampleRate,
+    int Channels,
     AudioStreamBuffering Buffering
 );

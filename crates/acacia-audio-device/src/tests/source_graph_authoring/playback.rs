@@ -43,18 +43,15 @@ fn render(
             &AudioMemory::default(),
             None,
             48_000,
-            AudioSourceGraphOptions {
-                tail_seconds: 0.0,
-                control_capacity: 8,
-            },
+            AudioSourceGraphOptions::default()
+                .with_tail_seconds(0.0)
+                .with_control_capacity(8),
             |_| Some(tone_clip()),
         )
         .unwrap();
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(1).unwrap()),
-        buffer_size: 64,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::for_channels(1).unwrap())
+        .with_buffer_size(64);
     let (tx, rx) = crossbeam_channel::bounded::<AudioCommand>(64);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -212,10 +209,9 @@ fn the_runtime_memory_budget_still_applies_to_an_authored_delay() {
         &memory,
         None,
         48_000,
-        AudioSourceGraphOptions {
-            tail_seconds: 0.0,
-            control_capacity: 8,
-        },
+        AudioSourceGraphOptions::default()
+            .with_tail_seconds(0.0)
+            .with_control_capacity(8),
         |_| None,
     );
 

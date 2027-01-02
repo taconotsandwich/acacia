@@ -20,7 +20,8 @@ fn of_finds_the_animator_and_writes_through_to_it() {
     let speed = harness.ctx(node, |ctx| {
         SpriteAnimator::of(ctx, node)
             .expect("the node has an animator")
-            .set_speed(2.0);
+            .set_speed(2.0)
+            .unwrap();
         ctx.get_on::<SpriteAnimator>(node).map(|animator| animator.speed())
     });
 
@@ -105,7 +106,7 @@ fn play_binds_the_host_clip_and_the_frame_reads_back_through_the_host() {
 
     let read = harness.ctx(node, |ctx| {
         SpriteAnimator::play(ctx, node, AssetRef::new(id)).unwrap();
-        SpriteAnimator::of(ctx, node).unwrap().seek(0.5);
+        SpriteAnimator::of(ctx, node).unwrap().seek(0.5).unwrap();
         (
             SpriteAnimator::current_frame(ctx, node),
             SpriteAnimator::progress(ctx, node),
@@ -163,7 +164,7 @@ fn play_refuses_what_it_cannot_bind_and_leaves_the_animator_alone() {
     assert_eq!(bound(&mut harness, node), before);
     assert!(!before.1);
     assert_eq!(
-        SpritePlayError::Speed.to_string(),
+        SpritePlayError::InvalidSpeed.to_string(),
         "sprite animation speed must be finite"
     );
 }
@@ -187,7 +188,7 @@ fn play_owned_returns_the_handle_its_result_is_read_by() {
     });
 
     assert_ne!(playing, rejected);
-    assert_eq!(speed, Err(SpritePlayError::Speed));
+    assert_eq!(speed, Err(SpritePlayError::InvalidSpeed));
     assert_eq!(results, [PlaybackResult::Active, PlaybackResult::Rejected]);
     assert_eq!(bound(&mut harness, node), (id, true, playing, 2.0));
 }

@@ -53,6 +53,7 @@ impl PlaybackOwner {
 /// What became of a playback. The first terminal value recorded is final.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum PlaybackResult {
     /// Never issued, released, or evicted from the retained results.
     Unknown = 0,
@@ -79,6 +80,7 @@ impl PlaybackResult {
 /// What a playback still contributes to the pose, whatever its result says.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum PlaybackContribution {
     None = 0,
     /// Holds authority over its target.
@@ -90,6 +92,7 @@ pub enum PlaybackContribution {
 /// How a stop ends the visible pose.
 #[repr(u8)]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum PlaybackStop {
     #[default]
     BlendOut = 0,
@@ -109,9 +112,16 @@ impl PlaybackStop {
 /// One answer to a query by handle.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct PlaybackStatus {
     pub result: PlaybackResult,
     pub contribution: PlaybackContribution,
+}
+
+impl PlaybackStatus {
+    pub const fn new(result: PlaybackResult, contribution: PlaybackContribution) -> Self {
+        Self { result, contribution }
+    }
 }
 
 impl PlaybackStatus {

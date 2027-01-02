@@ -91,12 +91,12 @@ fn command_capture_checkpoint_starts_waiting_groups_by_render_frame_when_clock_i
 fn command_capture_checkpoint_preserves_group_cancellation_rejection_and_capacity() {
     for rejected in [false, true] {
         for before_capture in [false, true] {
-            let mut run = Run::configured(AudioMixerSettings {
-                buffer_size: 64,
-                physical_voices: 1,
-                virtual_voices: 2,
-                ..Default::default()
-            });
+            let mut run = Run::configured(
+                AudioMixerSettings::default()
+                    .with_buffer_size(64)
+                    .with_physical_voices(1)
+                    .with_virtual_voices(2),
+            );
             let (gate, _) = groups::group(&run);
             run.render(37);
             let cancel = || {

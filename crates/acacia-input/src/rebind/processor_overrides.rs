@@ -9,6 +9,7 @@ use crate::types::InputValueKind;
 /// processors: the sensitivity, invert and dead zone settings of an options
 /// menu. The authored action map never changes; the user's maps carry these.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct InputProcessorOverrides {
     /// Multiplies an Axis action's value by `x`, or a Vector2 action's value
     /// by each component, after every authored processor. Each component is
@@ -23,6 +24,32 @@ pub struct InputProcessorOverrides {
     /// `StickDeadzone` processor on the action's bindings; a binding with
     /// neither keeps none. From zero up to, not including, one.
     pub deadzone: Option<f32>,
+}
+
+impl InputProcessorOverrides {
+    /// Replaces [`Self::scale`].
+    pub fn with_scale(mut self, scale: Vector2) -> Self {
+        self.scale = scale;
+        self
+    }
+
+    /// Replaces [`Self::invert_x`].
+    pub fn with_invert_x(mut self, invert_x: bool) -> Self {
+        self.invert_x = invert_x;
+        self
+    }
+
+    /// Replaces [`Self::invert_y`].
+    pub fn with_invert_y(mut self, invert_y: bool) -> Self {
+        self.invert_y = invert_y;
+        self
+    }
+
+    /// Replaces [`Self::deadzone`].
+    pub fn with_deadzone(mut self, deadzone: f32) -> Self {
+        self.deadzone = Some(deadzone);
+        self
+    }
 }
 
 impl Default for InputProcessorOverrides {

@@ -3,6 +3,7 @@ use std::fmt;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum AudioError {
     #[error("audio memory budget {category:?} exceeded: requested {requested} bytes, {available} available")]
     MemoryBudget {
@@ -101,6 +102,7 @@ impl GraphErrorInternal for GraphError {
 /// Whether the app may open the microphone.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AudioInputPermission {
     /// Nobody has asked the user yet; `AudioInput::request_permission` does.
     #[default]

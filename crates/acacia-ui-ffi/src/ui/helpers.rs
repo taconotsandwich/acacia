@@ -63,11 +63,7 @@ pub struct FfiDomRect {
 }
 
 pub(crate) fn render_mode_to_u8(mode: acacia_ui_mount::RenderMode) -> u8 {
-    match mode {
-        acacia_ui_mount::RenderMode::ScreenSpaceOverlay => 0,
-        acacia_ui_mount::RenderMode::ScreenSpaceCamera => 1,
-        acacia_ui_mount::RenderMode::WorldSpace => 2,
-    }
+    mode as u8
 }
 
 pub(crate) fn u8_to_render_mode(v: u8) -> Option<acacia_ui_mount::RenderMode> {
@@ -80,10 +76,7 @@ pub(crate) fn u8_to_render_mode(v: u8) -> Option<acacia_ui_mount::RenderMode> {
 }
 
 pub(crate) fn frame_mode_to_u8(mode: acacia_ui_mount::CanvasFrameMode) -> u8 {
-    match mode {
-        acacia_ui_mount::CanvasFrameMode::Window => 0,
-        acacia_ui_mount::CanvasFrameMode::CameraFrame => 1,
-    }
+    mode as u8
 }
 
 pub(crate) fn u8_to_frame_mode(v: u8) -> Option<acacia_ui_mount::CanvasFrameMode> {
@@ -95,11 +88,7 @@ pub(crate) fn u8_to_frame_mode(v: u8) -> Option<acacia_ui_mount::CanvasFrameMode
 }
 
 pub(crate) fn scale_mode_to_u8(mode: acacia_ui_mount::CanvasScaleMode) -> u8 {
-    match mode {
-        acacia_ui_mount::CanvasScaleMode::ConstantPixelSize => 0,
-        acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize => 1,
-        acacia_ui_mount::CanvasScaleMode::ConstantPhysicalSize => 2,
-    }
+    mode as u8
 }
 
 pub(crate) fn u8_to_scale_mode(v: u8) -> Option<acacia_ui_mount::CanvasScaleMode> {
@@ -112,11 +101,7 @@ pub(crate) fn u8_to_scale_mode(v: u8) -> Option<acacia_ui_mount::CanvasScaleMode
 }
 
 pub(crate) fn screen_match_mode_to_u8(mode: acacia_ui_mount::CanvasScreenMatchMode) -> u8 {
-    match mode {
-        acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight => 0,
-        acacia_ui_mount::CanvasScreenMatchMode::Expand => 1,
-        acacia_ui_mount::CanvasScreenMatchMode::Shrink => 2,
-    }
+    mode as u8
 }
 
 pub(crate) fn u8_to_screen_match_mode(v: u8) -> Option<acacia_ui_mount::CanvasScreenMatchMode> {
@@ -440,18 +425,7 @@ pub fn ui_error_status(err: UICommandError) -> StatusCode {
     set_last_error(&err.to_string());
     match err {
         UICommandError::UnknownElement | UICommandError::StaleGeneration => StatusCode::EntityDead,
-        UICommandError::WrongValueKind
-        | UICommandError::PropertyNotWritable
-        | UICommandError::TopologyMutation
-        | UICommandError::UnknownProperty
-        | UICommandError::PropertyNotReadable
-        | UICommandError::UnknownBinding
-        | UICommandError::UnknownCollection
-        | UICommandError::UnknownField
-        | UICommandError::DuplicateKey
-        | UICommandError::MissingKey
-        | UICommandError::ParentCycle
-        | UICommandError::EmptyEventType => StatusCode::InvalidArgument,
+        _ => StatusCode::InvalidArgument,
     }
 }
 

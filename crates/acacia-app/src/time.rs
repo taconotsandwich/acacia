@@ -143,6 +143,7 @@ impl Default for ClockState {
 
 /// Errors returned by clock-table mutations on [`Time`].
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
+#[non_exhaustive]
 pub enum ClockError {
     #[error("clock '{0}' already exists")]
     AlreadyExists(ClockId),

@@ -24,11 +24,10 @@ pub extern "C" fn acacia_audio_voice_set_time_stretch(
         with_audio_state_mut(|state| {
             state.set_time_stretch(
                 AudioVoiceId::from_raw(voice_id),
-                AudioTimeStretchOptions {
-                    tempo,
-                    transpose_semitones,
-                    quality: AudioTimeStretchQuality::try_from(quality)?,
-                },
+                AudioTimeStretchOptions::default()
+                    .with_tempo(tempo)
+                    .with_transpose_semitones(transpose_semitones)
+                    .with_quality(AudioTimeStretchQuality::try_from(quality)?),
             )
         })
     })

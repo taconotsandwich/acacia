@@ -60,15 +60,15 @@ public class AudioInputTests
         Assert.Equal((ushort)1, input.Channels);
         Assert.Null(input.SourceChannel);
         Assert.Null(input.SampleRate);
-        Assert.Equal(500u, input.LatencyMs);
-        Assert.Equal(0u, input.BufferSize);
+        Assert.Equal(500, input.LatencyMs);
+        Assert.Equal(0, input.BufferSize);
 
         var monitor = new AudioInputMonitorOptions();
         Assert.Equal(AudioBusId.Master, monitor.Bus);
         Assert.Equal(1f, monitor.Volume);
         Assert.Equal(new AudioPriority(128), monitor.Priority);
         Assert.Equal(AudioFade.Immediate, monitor.FadeIn);
-        Assert.Equal(20u, monitor.LatencyMs);
+        Assert.Equal(20, monitor.LatencyMs);
         Assert.Equal(new AudioInputDriftOptions(), monitor.Drift);
     }
 
@@ -86,6 +86,15 @@ public class AudioInputTests
         );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioInput.Open(new AudioInputOptions { LatencyMs = 0 }, null!)
+        );
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            AudioInput.Open(new AudioInputOptions { LatencyMs = -1 }, null!)
+        );
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            AudioInput.Open(new AudioInputOptions { Channels = -1 }, null!)
+        );
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            AudioInput.Open(new AudioInputOptions { BufferSize = -1 }, null!)
         );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioInput.Open(new AudioInputOptions { Device = "" }, null!)

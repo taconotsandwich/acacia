@@ -88,7 +88,13 @@ fn listener_at(position: Vec3, dimension: AudioGeometryDimension, layers: u32) -
         )
         .unwrap();
     listeners
-        .set_zone_filter(0, ListenerZoneFilter { dimension, layers })
+        .set_zone_filter(
+            0,
+            ListenerZoneFilter {
+                dimension,
+                layers: acacia_zone::ZoneLayerMask::new(layers),
+            },
+        )
         .unwrap();
     listeners
 }
@@ -418,7 +424,7 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
             7,
             ListenerZoneFilter {
                 dimension: AudioGeometryDimension::ThreeD,
-                layers: 0x04,
+                layers: acacia_zone::ZoneLayerMask::new(0x04),
             },
         )
         .unwrap();

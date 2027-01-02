@@ -12,11 +12,9 @@ use acacia_audio_voice::voice::source::AudioPlaybackState;
 #[test]
 fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_source() {
     let mut h = Harness::with_config(
-        AudioMixerSettings {
-            physical_voices: 1,
-            virtual_voices: 1,
-            ..Default::default()
-        },
+        AudioMixerSettings::default()
+            .with_physical_voices(1)
+            .with_virtual_voices(1),
         16,
     );
     let mut data = with_transition(false);
@@ -32,10 +30,7 @@ fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_sou
         .audio
         .play_oscillator(
             AudioOscillatorOptions::default(),
-            &AudioPlayOptions {
-                priority: acacia_audio_core::AudioPriority::new(255),
-                ..Default::default()
-            },
+            &AudioPlayOptions::default().with_priority(acacia_audio_core::AudioPriority::new(255)),
         )
         .unwrap();
     let mut output = [0.0; 2];
@@ -65,11 +60,9 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
     for layered in [false, true] {
         for bridge in [false, true] {
             let mut h = Harness::with_config(
-                AudioMixerSettings {
-                    physical_voices: 1,
-                    virtual_voices: 8,
-                    ..Default::default()
-                },
+                AudioMixerSettings::default()
+                    .with_physical_voices(1)
+                    .with_virtual_voices(8),
                 32,
             );
             let mut data = with_transition(layered);
@@ -99,12 +92,10 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                 .audio
                 .play(
                     &*clip,
-                    &AudioPlayOptions {
-                        priority: acacia_audio_core::AudioPriority::new(255),
-                        volume: 0.25,
-                        looping: true,
-                        ..Default::default()
-                    },
+                    &AudioPlayOptions::default()
+                        .with_priority(acacia_audio_core::AudioPriority::new(255))
+                        .with_volume(0.25)
+                        .with_looping(true),
                 )
                 .unwrap();
             h.render(1);

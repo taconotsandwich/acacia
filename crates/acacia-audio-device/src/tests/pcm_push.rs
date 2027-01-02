@@ -11,22 +11,16 @@ use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn setup(capacity: usize, channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(channels).unwrap()),
-        sample_rate: 48_000,
-        buffer_size: 32,
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_mix_layout(acacia_audio_core::AudioSpeakerLayout::for_channels(channels).unwrap())
+        .with_sample_rate(48_000)
+        .with_buffer_size(32);
     let (tx, rx) = crossbeam_channel::bounded(capacity);
     (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 
 fn options() -> AudioPcmStreamOptions {
-    AudioPcmStreamOptions {
-        channels: 1,
-        latency_ms: 1,
-        ..Default::default()
-    }
+    AudioPcmStreamOptions::default().with_channels(1).with_latency_ms(1)
 }
 
 fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>) {
@@ -38,12 +32,7 @@ fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>
 #[test]
 fn pcm_stream_backpressure_finish_and_whole_frame_contract() {
     let (mut audio, mut mixer, rx) = setup(8, 2);
-    let mut stream = audio
-        .play_pcm_stream(AudioPcmStreamOptions {
-            channels: 2,
-            ..options()
-        })
-        .unwrap();
+    let mut stream = audio.play_pcm_stream(options().with_channels(2)).unwrap();
     assert_eq!(
         stream.format(),
         AudioPcmFormat {
@@ -98,30 +87,12 @@ fn pcm_stream_flush_drops_old_samples_and_drop_drains_short_final_block() {
 fn stopped_stream_cannot_write_or_restart_and_validation_does_not_queue() {
     let (mut audio, mut mixer, rx) = setup(8, 1);
     for bad in [
-        AudioPcmStreamOptions {
-            channels: 0,
-            ..options()
-        },
-        AudioPcmStreamOptions {
-            sample_rate: 0,
-            ..options()
-        },
-        AudioPcmStreamOptions {
-            latency_ms: u32::MAX,
-            ..options()
-        },
-        AudioPcmStreamOptions {
-            bus: AudioBusId::from_raw(999),
-            ..options()
-        },
-        AudioPcmStreamOptions {
-            volume: f32::NAN,
-            ..options()
-        },
-        AudioPcmStreamOptions {
-            fade_in: AudioFade::linear(-1.0),
-            ..options()
-        },
+        options().with_channels(0),
+        options().with_sample_rate(0),
+        options().with_latency_ms(u32::MAX),
+        options().with_bus(AudioBusId::from_raw(999)),
+        options().with_volume(f32::NAN),
+        options().with_fade_in(AudioFade::linear(-1.0)),
     ] {
         assert!(audio.play_pcm_stream(bad).is_err());
     }
@@ -206,30 +177,22 @@ fn pcm_memory_rejection_does_not_queue_a_voice_and_reclamation_keeps_live_owners
 
 #[test]
 fn pcm_stream_goes_by_bus_id_not_by_how_many_buses_stand() {
-    let config = AudioMixerSettings {
-        sample_rate: 48_000,
-        buffer_size: 32,
-        buses: vec![acacia_audio_mixer::config::AudioBusConfig {
-            name: "Far".into(),
-            id: Some(41),
-            ..Default::default()
-        }],
-        ..Default::default()
-    };
+    let config = AudioMixerSettings::default()
+        .with_sample_rate(48_000)
+        .with_buffer_size(32)
+        .with_buses(vec![
+            acacia_audio_mixer::config::AudioBusConfig::default()
+                .with_name("Far")
+                .with_id(41),
+        ]);
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     audio
-        .play_pcm_stream(AudioPcmStreamOptions {
-            bus: acacia_audio_core::AudioBusId::from_raw(41),
-            ..options()
-        })
+        .play_pcm_stream(options().with_bus(acacia_audio_core::AudioBusId::from_raw(41)))
         .unwrap();
     // An id below the count that no bus holds is no bus either.
     assert!(matches!(
-        audio.play_pcm_stream(AudioPcmStreamOptions {
-            bus: acacia_audio_core::AudioBusId::from_raw(1),
-            ..options()
-        }),
+        audio.play_pcm_stream(options().with_bus(acacia_audio_core::AudioBusId::from_raw(1))),
         Err(acacia_audio_core::AudioError::InvalidBus(_))
     ));
 }

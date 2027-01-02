@@ -23,7 +23,7 @@ fn ids_of_a_host_cpal_names_otherwise_keep_the_engine_prefix() {
 #[test]
 fn ids_of_every_compiled_backend_round_trip() {
     let mut compiled = 0;
-    for backend in AudioBackend::ALL {
+    for &backend in AudioBackend::ALL {
         let id = format!("{}:hw:0,0", crate::engine::backend_id(backend));
         match crate::engine::backend_host_id(backend) {
             Some(host) => {

@@ -45,10 +45,7 @@ pub fn notched_window(width: u32, height: u32, scale_factor: f64, top: f32) -> W
         width,
         height,
         scale_factor,
-        safe_area: acacia_window::WindowSafeArea {
-            top,
-            ..acacia_window::WindowSafeArea::NONE
-        },
+        safe_area: acacia_window::WindowSafeArea::NONE.with_top(top),
         ..WindowState::default()
     }
 }

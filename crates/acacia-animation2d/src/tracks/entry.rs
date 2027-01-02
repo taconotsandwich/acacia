@@ -18,6 +18,7 @@ pub const MAX_MIX_TABLE_ENTRIES_2D: usize = 1024;
 #[repr(u8)]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum TrackMixBlend {
     /// Blends over the current accumulated pose (or setup pose when `TrackMixer2D::apply`
     /// resets the pose at the start of the frame).
@@ -47,6 +48,7 @@ impl TrackMixBlend {
 /// Script-facing options for playing or chaining an [`super::AnimationClip2D`]
 /// on a track of an [`crate::skeletal_animator::Animator2D`].
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct TrackPlayOptions {
     pub looped: bool,
     /// The blend from the clip the track shows, or `None` for the one the
@@ -61,6 +63,74 @@ pub struct TrackPlayOptions {
     pub attachment_threshold: f32,
     pub draw_order_threshold: f32,
     pub owner: PlaybackOwner,
+}
+
+impl TrackPlayOptions {
+    /// Replaces [`Self::looped`].
+    pub fn with_looped(mut self, looped: bool) -> Self {
+        self.looped = looped;
+        self
+    }
+
+    /// Replaces [`Self::fade`].
+    pub fn with_fade(mut self, fade: AnimationFade) -> Self {
+        self.fade = Some(fade);
+        self
+    }
+
+    /// Replaces [`Self::mix_blend`].
+    pub fn with_mix_blend(mut self, mix_blend: TrackMixBlend) -> Self {
+        self.mix_blend = mix_blend;
+        self
+    }
+
+    /// Replaces [`Self::alpha`].
+    pub fn with_alpha(mut self, alpha: f32) -> Self {
+        self.alpha = alpha;
+        self
+    }
+
+    /// Replaces [`Self::speed`].
+    pub fn with_speed(mut self, speed: f32) -> Self {
+        self.speed = speed;
+        self
+    }
+
+    /// Replaces [`Self::hold_previous`].
+    pub fn with_hold_previous(mut self, hold_previous: bool) -> Self {
+        self.hold_previous = hold_previous;
+        self
+    }
+
+    /// Replaces [`Self::shortest_rotation`].
+    pub fn with_shortest_rotation(mut self, shortest_rotation: bool) -> Self {
+        self.shortest_rotation = shortest_rotation;
+        self
+    }
+
+    /// Replaces [`Self::event_threshold`].
+    pub fn with_event_threshold(mut self, event_threshold: f32) -> Self {
+        self.event_threshold = event_threshold;
+        self
+    }
+
+    /// Replaces [`Self::attachment_threshold`].
+    pub fn with_attachment_threshold(mut self, attachment_threshold: f32) -> Self {
+        self.attachment_threshold = attachment_threshold;
+        self
+    }
+
+    /// Replaces [`Self::draw_order_threshold`].
+    pub fn with_draw_order_threshold(mut self, draw_order_threshold: f32) -> Self {
+        self.draw_order_threshold = draw_order_threshold;
+        self
+    }
+
+    /// Replaces [`Self::owner`].
+    pub fn with_owner(mut self, owner: PlaybackOwner) -> Self {
+        self.owner = owner;
+        self
+    }
 }
 
 impl Default for TrackPlayOptions {
@@ -565,10 +635,9 @@ impl QueuedTrackEntry2D {
     pub(crate) fn into_options(self) -> TrackPlayOptions2D {
         TrackPlayOptions2D {
             loop_mode: self.loop_mode,
-            fade: self.fade_seconds.map(|seconds| AnimationFade {
-                seconds,
-                curve: self.fade_curve,
-            }),
+            fade: self
+                .fade_seconds
+                .map(|seconds| AnimationFade::new(seconds, self.fade_curve)),
             mix_blend: self.mix_blend,
             alpha: self.alpha,
             time_scale: self.time_scale,
@@ -617,10 +686,7 @@ impl From<AnimationFade> for FadeSnapshot2D {
 
 impl From<FadeSnapshot2D> for AnimationFade {
     fn from(snap: FadeSnapshot2D) -> Self {
-        Self {
-            seconds: snap.seconds,
-            curve: snap.curve,
-        }
+        Self::new(snap.seconds, snap.curve)
     }
 }
 

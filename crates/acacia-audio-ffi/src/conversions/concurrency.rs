@@ -26,20 +26,20 @@ impl FromFfi<FfiAudioConcurrencySettings> for AudioConcurrencySettings {
             2 => AudioDuckingMode::Priority,
             _ => return Err(AudioError::InvalidEvent("invalid ducking mode".into())),
         };
-        let settings = Self {
-            max_count: raw.max_count,
-            retrigger_seconds: raw.retrigger_seconds,
-            steal_fade: resolve_fade(raw.steal_fade_seconds, raw.steal_fade_shape)?,
-            rule,
-            limit_to_owner: raw.limit_to_owner != 0,
-            ducking: AudioConcurrencyDucking {
-                volume_scale: raw.duck_volume_scale,
-                attack_seconds: raw.duck_attack_seconds,
-                recovery_seconds: raw.duck_recovery_seconds,
-                mode,
-                can_recover: raw.duck_can_recover != 0,
-            },
-        };
+        let settings = Self::default()
+            .with_max_count(raw.max_count)
+            .with_retrigger_seconds(raw.retrigger_seconds)
+            .with_steal_fade(resolve_fade(raw.steal_fade_seconds, raw.steal_fade_shape)?)
+            .with_rule(rule)
+            .with_limit_to_owner(raw.limit_to_owner != 0)
+            .with_ducking(
+                AudioConcurrencyDucking::default()
+                    .with_volume_scale(raw.duck_volume_scale)
+                    .with_attack_seconds(raw.duck_attack_seconds)
+                    .with_recovery_seconds(raw.duck_recovery_seconds)
+                    .with_mode(mode)
+                    .with_can_recover(raw.duck_can_recover != 0),
+            );
         settings.validate()?;
         Ok(settings)
     }

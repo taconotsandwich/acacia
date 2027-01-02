@@ -21,6 +21,7 @@ use acacia_audio_event_model::{AudioEvent, AudioEventDefinition, Instrument, sti
 
 /// What a trigger posted on an event has done so far.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioMusicTriggerStatus {
     /// A post is waiting for its stinger to load or for the music to resume.
     pub pending: bool,

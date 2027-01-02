@@ -124,6 +124,7 @@ fn script_reading(error: &crate::script::AudioError) -> String {
             let permission: &AudioInputPermission = permission;
             format!("permission {permission}")
         }
+        _ => unreachable!("the test makes no other error"),
     }
 }
 

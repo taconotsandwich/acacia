@@ -74,10 +74,7 @@ fn case(id: &str, status: TestStatus, covers: &[&str]) -> TestResult {
             id: id.to_owned(),
             name: id.to_owned(),
             language: TestLanguage::Rust,
-            source: SourceLocation {
-                file: "tests/movement.rs".to_owned(),
-                line: 1,
-            },
+            source: SourceLocation::new("tests/movement.rs".to_owned(), 1),
             options: TestOptions::default(),
             covers: covers.iter().map(|claim| (*claim).to_owned()).collect(),
             parameters: Vec::new(),

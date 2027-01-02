@@ -3,8 +3,8 @@ namespace Acacia.Engine.Audio;
 public readonly record struct AudioClipAnalysisProgress(
     ulong ProcessedFrames,
     ulong? TotalFrames,
-    uint SampleRate,
-    ushort Channels,
+    int SampleRate,
+    int Channels,
     AudioClipAnalysisState State,
     float Peak,
     float Rms,
@@ -15,7 +15,7 @@ public readonly record struct AudioClipAnalysisProgress(
         new(
             value.ProcessedFrames,
             value.TotalKnown != 0 ? value.TotalFrames : null,
-            value.SampleRate,
+            (int)value.SampleRate,
             value.Channels,
             (AudioClipAnalysisState)value.State,
             value.Peak,

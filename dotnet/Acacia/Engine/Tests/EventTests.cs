@@ -402,7 +402,7 @@ public class EventTests : IDisposable
     }
 
     [Fact]
-    public void Read_Copies_To_Caller_Buffer()
+    public void Read_Into_A_Short_Buffer_Returns_Every_Event_There_Was()
     {
         Send(new TestEvent { Value = 1 });
         Send(new TestEvent { Value = 2 });
@@ -411,7 +411,7 @@ public class EventTests : IDisposable
         Span<TestEvent> buffer = stackalloc TestEvent[1];
         int count = Read(buffer);
 
-        Assert.Equal(1, count);
+        Assert.Equal(2, count);
         Assert.Equal(1, buffer[0].Value);
     }
 
@@ -783,7 +783,7 @@ public class EventTests : IDisposable
 
         var anim2d = Read<Animation2D.SpriteAnimatorFinishedEvent>();
         Assert.Equal(1, anim2d.Count);
-        Assert.Equal(clipId, anim2d[0].Clip);
+        Assert.Equal(clipId, anim2d[0].Clip.Id);
 
         var markers = Read<Timeline.TimelineMarkerEvent>();
         Assert.Equal(1, markers.Count);
@@ -794,7 +794,7 @@ public class EventTests : IDisposable
 
         var finished = Read<Timeline.TimelineFinishedEvent>();
         Assert.Equal(1, finished.Count);
-        Assert.Equal(timelineId, finished[0].Timeline);
+        Assert.Equal(timelineId, finished[0].Timeline.Id);
     }
 
     private static void AppendU32(List<byte> dst, uint value)

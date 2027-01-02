@@ -2204,6 +2204,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_environment_sky_cubemap_set();
         fn acacia_error_clear();
         fn acacia_error_get_last();
+        fn acacia_error_take_refusal();
         fn acacia_events_drain();
         fn acacia_float_curve_asset_curve();
         #[cfg(feature = "acacia-rendering")]
@@ -3924,6 +3925,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_sprite_animator_set_clock();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_sprite_animator_set_speed();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_sprite_animator_speed();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_sprite_animator_stop_playback();
         #[cfg(feature = "acacia-animation2d")]
@@ -7309,6 +7312,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_environment_sky_cubemap_set as *const () as usize);
     black_box(acacia_error_clear as *const () as usize);
     black_box(acacia_error_get_last as *const () as usize);
+    black_box(acacia_error_take_refusal as *const () as usize);
     black_box(acacia_events_drain as *const () as usize);
     black_box(acacia_float_curve_asset_curve as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -9029,6 +9033,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_sprite_animator_set_clock as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_sprite_animator_set_speed as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_sprite_animator_speed as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_sprite_animator_stop_playback as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]

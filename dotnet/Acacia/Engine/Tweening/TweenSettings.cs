@@ -27,7 +27,6 @@ public sealed record TweenSettings
                 "Tween curve must be normalized over [0, 1]."
             );
         TweenErrors.RequireEnum(CycleMode, nameof(CycleMode));
-        Clock.Validate(nameof(Clock));
         TweenErrors.RequireEnum(UpdatePhase, nameof(UpdatePhase));
         TweenErrors.RequireEnum(Conflict, nameof(Conflict));
         if (double.IsNaN(duration) || duration < 0 || (duration == 0 && Cycles == 0))

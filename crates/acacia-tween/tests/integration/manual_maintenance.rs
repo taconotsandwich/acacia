@@ -29,10 +29,7 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
                     TweenTarget::local_rotation_3d(entity).unwrap(),
                     Quaternion::IDENTITY,
                     10.,
-                    TweenSettings {
-                        clock,
-                        ..Default::default()
-                    },
+                    TweenSettings::default().with_clock(clock),
                 )
                 .unwrap(),
                 &mut world,
@@ -45,12 +42,10 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
                     TweenTarget::component(entity, w.clone()).unwrap(),
                     0.,
                     1.,
-                    TweenSettings {
-                        clock: TweenClock::Manual,
-                        update_phase: phase,
-                        conflict: TweenConflictPolicy::Coexist,
-                        ..Default::default()
-                    },
+                    TweenSettings::default()
+                        .with_clock(TweenClock::Manual)
+                        .with_update_phase(phase)
+                        .with_conflict(TweenConflictPolicy::Coexist),
                 )
                 .unwrap(),
                 &mut world,
@@ -203,10 +198,7 @@ fn rotation_targets_are_checked_on_every_pass_while_a_tween_writes_a_field() {
                 TweenTarget::component(entity, w).unwrap(),
                 1.,
                 10.,
-                TweenSettings {
-                    conflict: TweenConflictPolicy::Coexist,
-                    ..Default::default()
-                },
+                TweenSettings::default().with_conflict(TweenConflictPolicy::Coexist),
             )
             .unwrap(),
             &mut world,

@@ -36,6 +36,7 @@ use acacia_animation_core::{ClipPlaybackCursor, PlaybackStep};
 /// What an owned play does while the animator is already playing.
 #[repr(u8)]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum SpriteReplacement {
     /// The new request takes over; what was running reads `Interrupted`.
     #[default]
@@ -56,10 +57,31 @@ impl SpriteReplacement {
 
 /// How one owned play runs.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct SpritePlayOptions {
     pub speed: f32,
     pub owner: PlaybackOwner,
     pub replacement: SpriteReplacement,
+}
+
+impl SpritePlayOptions {
+    /// Replaces [`Self::speed`].
+    pub fn with_speed(mut self, speed: f32) -> Self {
+        self.speed = speed;
+        self
+    }
+
+    /// Replaces [`Self::owner`].
+    pub fn with_owner(mut self, owner: PlaybackOwner) -> Self {
+        self.owner = owner;
+        self
+    }
+
+    /// Replaces [`Self::replacement`].
+    pub fn with_replacement(mut self, replacement: SpriteReplacement) -> Self {
+        self.replacement = replacement;
+        self
+    }
 }
 
 impl Default for SpritePlayOptions {
@@ -74,9 +96,10 @@ impl Default for SpritePlayOptions {
 
 /// Event emitted once on the frame a finite `Once` clip completes playback.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SpriteAnimatorFinishedEvent {
     pub entity: acacia_core::Entity,
-    pub clip: acacia_core::AssetId,
+    pub clip: acacia_core::AssetRef<SpriteAnimationClip>,
 }
 
 impl acacia_ecs::Event for SpriteAnimatorFinishedEvent {}
@@ -255,21 +278,19 @@ impl SpriteAnimator {
         self.playing = true;
     }
 
-    /// Set the playhead absolute time (in seconds). Non-finite values are
-    /// ignored.
-    pub fn seek(&mut self, time: f32) {
-        if let Ok(time) = crate::engine::check_seek(time) {
-            self.time = time;
-            self.finished_pulse = false;
-        }
+    /// Set the playhead absolute time (in seconds). A time that is not finite
+    /// is refused.
+    pub fn seek(&mut self, time: f32) -> Result<(), SpritePlayError> {
+        self.time = crate::engine::check_seek(time)?;
+        self.finished_pulse = false;
+        Ok(())
     }
 
     /// Set playback speed. `1.0` = forward normal, `< 0` = reverse,
-    /// `0.0` = freeze on current frame. Non-finite values are ignored.
-    pub fn set_speed(&mut self, speed: f32) {
-        if speed.is_finite() {
-            self.speed = speed;
-        }
+    /// `0.0` = freeze on current frame. A speed that is not finite is refused.
+    pub fn set_speed(&mut self, speed: f32) -> Result<(), SpritePlayError> {
+        self.speed = crate::engine::check_speed(speed)?;
+        Ok(())
     }
 
     pub(crate) fn animation(&self) -> &Handle<SpriteAnimationClip> {
@@ -419,7 +440,10 @@ pub fn sprite_animator_tick_system(
             .map_or(0.0, |c| c.delta_time);
         if player.tick_step(dt) {
             let clip = player.animation().id();
-            finished_events.send(SpriteAnimatorFinishedEvent { entity, clip });
+            finished_events.send(SpriteAnimatorFinishedEvent {
+                entity,
+                clip: acacia_core::AssetRef::new(clip),
+            });
             if let Some(queue) = engine_events.as_deref_mut() {
                 let mut draft = acacia_events::EventDraft::new(
                     acacia_events::EventId::SPRITE_ANIMATOR_FINISHED,
@@ -435,6 +459,7 @@ pub fn sprite_animator_tick_system(
 
 /// Why a script could not play a sprite clip on a node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SpritePlayError {
     /// The node is dead or carries no [`SpriteAnimator`].
     MissingAnimator,
@@ -445,7 +470,9 @@ pub enum SpritePlayError {
     /// id under another asset type.
     UnresolvedClip,
     /// The playback speed is not finite.
-    Speed,
+    InvalidSpeed,
+    /// The playhead time is not finite.
+    InvalidTime,
 }
 
 impl core::fmt::Display for SpritePlayError {
@@ -454,7 +481,8 @@ impl core::fmt::Display for SpritePlayError {
             Self::MissingAnimator => "the node has no SpriteAnimator",
             Self::EmptyClip => "the sprite animation clip reference is empty",
             Self::UnresolvedClip => "the sprite animation clip could not be resolved",
-            Self::Speed => "sprite animation speed must be finite",
+            Self::InvalidSpeed => "sprite animation speed must be finite",
+            Self::InvalidTime => "sprite animation seek time must be finite",
         })
     }
 }
@@ -516,7 +544,7 @@ impl SpriteAnimator {
         speed: f32,
         owner: PlaybackOwner,
     ) -> Result<PlaybackHandle, SpritePlayError> {
-        let speed = crate::engine::check_speed(speed).map_err(|_| SpritePlayError::Speed)?;
+        let speed = crate::engine::check_speed(speed)?;
         let clip = resolve_clip(ctx, clip)?;
         let animator = ctx.get_on_mut::<Self>(entity).ok_or(SpritePlayError::MissingAnimator)?;
         let handle = animator.issue_playback();

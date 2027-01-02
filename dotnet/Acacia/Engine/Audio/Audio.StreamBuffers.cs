@@ -28,12 +28,12 @@ public static partial class Audio
                 "Stream buffer status read failed"
             );
             return new(
-                value.ActiveDecoders,
-                value.PendingDecoders,
+                (int)value.ActiveDecoders,
+                (int)value.PendingDecoders,
                 value.BufferedFrames,
                 value.CapacityFrames,
                 value.RequestedCapacityFrames,
-                value.RefillCount,
+                (long)value.RefillCount,
                 value.DecodedFrames
             );
         }
@@ -54,11 +54,11 @@ public static partial class Audio
             );
             return new AudioStreamBufferOptions
             {
-                RingMs = value.RingMs,
-                DecodeFrames = value.DecodeFrames,
-                ReadChunkBytes = value.ReadChunkBytes,
-                RefillPercent = value.RefillPercent,
-                PrebufferPercent = value.PrebufferPercent,
+                RingMs = (int)value.RingMs,
+                DecodeFrames = (int)value.DecodeFrames,
+                ReadChunkBytes = (int)value.ReadChunkBytes,
+                RefillPercent = (int)value.RefillPercent,
+                PrebufferPercent = (int)value.PrebufferPercent,
             };
         }
         set

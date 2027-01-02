@@ -6,6 +6,7 @@ use crate::rebind::parts;
 use crate::rebind::processor_overrides::InputProcessorOverrides;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct InputOverrideIssue {
     pub key: String,
     pub reason: String,

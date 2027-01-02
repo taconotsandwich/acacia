@@ -10,14 +10,13 @@ fn world_with_one_intent() -> (World, u64) {
     let input = InputState::of_mut(&mut input);
     let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
     input.time = 0.1;
-    input.primary_mut().intent_log.push(acacia_input::InputIntent {
-        action_id: ActionId(action_id),
-        phase: ActionPhase::Performed,
-        value: InputValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
-        timestamp: 0.1,
-        frame: 1,
-        ..Default::default()
-    });
+    input.primary_mut().intent_log.push(intent(
+        ActionId(action_id),
+        ActionPhase::Performed,
+        InputValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
+        0.1,
+        1,
+    ));
     (world, action_id)
 }
 
@@ -224,14 +223,13 @@ fn read_history_zero_byte_custom_payload_writes_minus_one_offset() {
         let input = InputState::of_mut(&mut input);
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
         input.time = 0.2;
-        input.primary_mut().intent_log.push(acacia_input::InputIntent {
-            action_id: ActionId(action_id),
-            phase: ActionPhase::Performed,
-            value: InputValue::custom(type_id, schema_hash, []),
-            timestamp: 0.2,
-            frame: 1,
-            ..Default::default()
-        });
+        input.primary_mut().intent_log.push(intent(
+            ActionId(action_id),
+            ActionPhase::Performed,
+            InputValue::custom(type_id, schema_hash, []),
+            0.2,
+            1,
+        ));
     }
     enter_world(&mut world, |_| {
         let mut entry = untouched_entry();

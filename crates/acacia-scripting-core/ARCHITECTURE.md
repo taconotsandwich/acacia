@@ -21,7 +21,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_error_get_last` |
+| `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode`, the last-error buffer behind `acacia_error_get_last` and the typed refusal behind `acacia_error_take_refusal` |
 | `handle_ids`, `hook_registry` | One id space for asset, asset group, zone and MIDI device handles; `Registry`, the owner-keyed callbacks packages register |
 | `script_commands` | `CoreCommand` (with the hierarchy verbs `SetParent`, `RemoveParent` and `ReparentKeepingWorldPose`, `TeleportTransform` and `TeleportTransform2D`), `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the overlays of what a dispatch wrote (`acacia_ecs::id_map` maps that keep the room of the largest dispatch) and activity observers |
 | `ffi`, `types`, `conversions` | Core C exports (entity, component, hierarchy, name, time (in a managed phase the scale and pause sets change the phase's `TimeSnapshot` and read back at once; the phase applies them to `Time`), events, `transform3d::{local, world}`, `transform2d::{local, world}`); `world_transform_{2d,3d}`, the one world pose read of scripts and domain exports, which shows applied and pending moves before propagation stores them; `world_ptr` frames; `Ffi*` types and inline layout assertions; `conversions::texture_ref`, the checked decoder of a script's `FfiTextureRef` |
@@ -141,7 +141,7 @@ Package: `acacia-core`. Zone: runtime.
 ## Entry points
 
 - C exports under `ffi`, plus `acacia_error_get_last`,
-  `acacia_error_clear`, `acacia_ffi_main_program_marker`,
+  `acacia_error_take_refusal`, `acacia_error_clear`, `acacia_ffi_main_program_marker`,
   `acacia_managed_report_bootstrap_error` and
   `acacia_managed_report_play_load_error`.
 - `domain_ffi_exports!`, `push_world_command`, `register_activity_observer`

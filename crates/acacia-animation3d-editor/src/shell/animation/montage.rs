@@ -100,7 +100,7 @@ impl MontagePanel {
                     match descriptor.interruption.replacement {
                         SlotReplacement::Reject => "keep it, refuse this one",
                         SlotReplacement::BlendOut => "blend it out",
-                        SlotReplacement::Cut => "cut it",
+                        _ => "cut it",
                     }
                 ),
             ),
@@ -278,7 +278,7 @@ fn curve_label(curve: Ease) -> &'static str {
 fn stop_label(stop: PlaybackStop) -> &'static str {
     match stop {
         PlaybackStop::BlendOut => "blend out",
-        PlaybackStop::Immediate => "stop at once",
+        _ => "stop at once",
     }
 }
 
