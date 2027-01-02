@@ -132,10 +132,10 @@ public sealed class TreeWriter
     public static bool IsNull(object? value) => value is null or IScriptCollectionView { IsFieldNull: true };
 
     /// <summary>A value error: the rule-breaking exceptions a leaf encoding or decoding throws.</summary>
-    public static bool IsValueError(Exception error) => error is FormatException or OverflowException;
+    public static bool IsValueError(Exception error) => error is TreeException or FormatException or OverflowException;
 
     /// <summary>The failure of the value at <paramref name="segment"/>, with its path.</summary>
-    public static Exception Fail(Exception error, string segment) => TreeValueException.At(error, segment);
+    public static Exception Fail(Exception error, string segment) => TreeException.At(error, segment);
 
     public static string Index(int index) => "[" + index.ToString(CultureInfo.InvariantCulture) + "]";
 

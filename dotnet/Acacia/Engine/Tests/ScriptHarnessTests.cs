@@ -451,7 +451,7 @@ public sealed partial class ScriptHarnessTests
             harness.InsertResource("harness_custom", new Dictionary<string, object> { ["max_combo"] = 9L });
             Assert.Equal(9, ProjectSettings.Get<ScriptHarnessCustomSettings>().MaxCombo);
 
-            var unknown = Assert.Throws<InvalidOperationException>(() =>
+            var unknown = Assert.Throws<TreeException>(() =>
                 harness.InsertResource(
                     "harness_custom",
                     new Dictionary<string, object> { ["max_combo"] = 9L, ["bogus_field"] = 3L }

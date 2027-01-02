@@ -140,7 +140,7 @@ impl CommandSeam {
             #[cfg(feature = "assets")]
             create_node: acacia_scripting_ffi::script_spawn::enqueue_node,
             #[cfg(not(feature = "assets"))]
-            create_node: |_, _, _, _| Err(StatusCode::NotReady),
+            create_node: |_, _, _, _| Err(StatusCode::InternalError),
             set_active: |entity, active| script_commands::push_command(CoreCommand::SetActive { entity, active }),
             clone_recursive_into: |source, root| {
                 script_commands::push_command(CoreCommand::CloneRecursiveInto { source, root })

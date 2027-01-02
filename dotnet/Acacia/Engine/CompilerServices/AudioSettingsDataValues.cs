@@ -261,7 +261,7 @@ public static class AudioSettingsDataValues
         }
         catch (FormatException error)
         {
-            throw new TreeValueException(name, error.Message, error);
+            throw new TreeException(name, error.Message, error);
         }
     }
 

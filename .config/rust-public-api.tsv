@@ -9038,6 +9038,7 @@ acacia-script-rs	Acacia.Engine	const	NodePath	THIS		script
 acacia-script-rs	Acacia.Engine	const	ProjectSettingsType	KEY		script
 acacia-script-rs	Acacia.Engine	data_enum	DataError			script
 acacia-script-rs	Acacia.Engine	data_enum	OpenUrlError			script
+acacia-script-rs	Acacia.Engine	enum	ApplicationError			script
 acacia-script-rs	Acacia.Engine	enum	AssetError			script
 acacia-script-rs	Acacia.Engine	enum	InstantiateError			script
 acacia-script-rs	Acacia.Engine	enum	NodeIdParseError			script
@@ -9106,7 +9107,7 @@ acacia-script-rs	Acacia.Engine	method	Debug	log_warning	ctx	script
 acacia-script-rs	Acacia.Engine	method	Events	read	ctx	script
 acacia-script-rs	Acacia.Engine	method	Events	read_for	ctx	script
 acacia-script-rs	Acacia.Engine	method	Events	send	ctx	script
-acacia-script-rs	Acacia.Engine	method	Events	send_to	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Events	send_to	ctx	script
 acacia-script-rs	Acacia.Engine	method	FixedUpdate	fixed_update	trait	script
 acacia-script-rs	Acacia.Engine	method	LateUpdate	late_update	trait	script
 acacia-script-rs	Acacia.Engine	method	NodeId	is_nil	self	script
@@ -9265,6 +9266,7 @@ acacia-script-rs	Acacia.Engine	trait	ProjectSettingsType			script
 acacia-script-rs	Acacia.Engine	trait	ResourceSet			script
 acacia-script-rs	Acacia.Engine	trait	Start			script
 acacia-script-rs	Acacia.Engine	trait	Update			script
+acacia-script-rs	Acacia.Engine	variant	ApplicationError	Unavailable	unit	script
 acacia-script-rs	Acacia.Engine	variant	AssetError	AssetIdNotFound	unit	script
 acacia-script-rs	Acacia.Engine	variant	AssetError	HandleReleased	unit	script
 acacia-script-rs	Acacia.Engine	variant	AssetError	InvalidCatalog	unit	script

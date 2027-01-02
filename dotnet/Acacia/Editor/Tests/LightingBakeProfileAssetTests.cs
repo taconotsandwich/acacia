@@ -23,7 +23,7 @@ public sealed class LightingBakeProfileAssetTests
     public void BakeProfileRejectsUnknownKeysAndLeavesEngineAssembly()
     {
         var profile = new LightingBakeProfileAsset();
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             TreeSerializer.ReadDataAsset(ref profile, new Dictionary<string, object> { ["rays"] = 4L })
         );
         Assert.Equal(("rays", "unknown key."), (error.Path, error.Detail));

@@ -80,7 +80,7 @@ public class PersistenceTests
         );
 
         Assert.Equal(PersistenceError.Serialization, refused.Error);
-        var error = Assert.IsType<TreeValueException>(refused.InnerException);
+        var error = Assert.IsType<TreeException>(refused.InnerException);
         Assert.Equal("stats.mana", error.Path);
         Assert.Equal("stats.mana: unknown key.", error.Message);
     }

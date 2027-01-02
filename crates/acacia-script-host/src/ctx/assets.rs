@@ -273,7 +273,7 @@ impl AssetSeam {
     /// rather than a panic or a handle that stands for nothing.
     pub fn unavailable() -> Self {
         Self {
-            spawn_node: |_, _, _| Err(StatusCode::NotReady),
+            spawn_node: |_, _, _| Err(StatusCode::InternalError),
             load_id: |_, _| Err(AssetError::Unavailable),
             get_loaded: |_, _, _| Err(AssetError::Unavailable),
             resolve_key: |_, _| Err(AssetError::Unavailable),

@@ -99,7 +99,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
             """
         );
         var settings = ProjectSettings.Get<AudioMixerSettingsAsset>();
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             DataBridge.ReloadCachedDataAsset(
                 Id,
                 TestDataPayload.Encode(
@@ -124,7 +124,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     public void InvalidAuthoredValuesDoNotEnterTheCache(string fields, string path)
     {
         byte[] payload = TestDataPayload.Encode("type = \"acacia.audio.audiomixersettings\"\n" + fields);
-        Assert.Equal(path, Assert.Throws<TreeValueException>(() => DataBridge.CacheDataAsset(Id, payload)).Path);
+        Assert.Equal(path, Assert.Throws<TreeException>(() => DataBridge.CacheDataAsset(Id, payload)).Path);
         Assert.Null(DataBridge.GetCached(Id));
     }
 
@@ -427,7 +427,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
         byte[] payload = TestDataPayload.Encode(
             "type = \"acacia.audio.audiomixersettings\"\n[[master.effects]]\n" + effectFields
         );
-        Assert.Throws<TreeValueException>(() => DataBridge.ReloadCachedDataAsset(Id, payload));
+        Assert.Throws<TreeException>(() => DataBridge.ReloadCachedDataAsset(Id, payload));
         Assert.Same(master, settings.Master);
         Assert.Equal(-4f, settings.Master.VolumeDb);
     }

@@ -200,7 +200,7 @@ public static class Options
             {
                 return TreeSerializer.Read<T>(bytes.AsSpan(0, (int)required), TreeLoadMode.Strict);
             }
-            catch (TreeValueException error)
+            catch (TreeException error)
             {
                 throw PersistenceException.Serialization(error);
             }
@@ -215,7 +215,7 @@ public static class Options
         {
             encoded = TreeSerializer.Write(options);
         }
-        catch (TreeValueException error)
+        catch (TreeException error)
         {
             throw PersistenceException.Serialization(error);
         }

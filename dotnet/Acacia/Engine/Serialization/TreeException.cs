@@ -5,9 +5,9 @@ namespace Acacia.Engine.Serialization;
 /// message is <c>path: detail</c>, where the path names the field from the root:
 /// <c>actions[2].damageType</c>, <c>costs["iron"]</c>.
 /// </summary>
-internal sealed class TreeValueException : FormatException
+public sealed class TreeException : InvalidOperationException
 {
-    public TreeValueException(string path, string detail, Exception? innerException = null)
+    internal TreeException(string path, string detail, Exception? innerException = null)
         : base(path.Length == 0 ? detail : $"{path}: {detail}", innerException)
     {
         Path = path;
@@ -32,13 +32,13 @@ internal sealed class TreeValueException : FormatException
     /// already carrying a path gets the segment in front of it. An unknown enum name stays
     /// marked through an element; a field ends the mark, because the field's own type decided.
     /// </summary>
-    internal static TreeValueException At(Exception error, string segment, bool field = false) =>
-        error is TreeValueException tree
-            ? new TreeValueException(Join(segment, tree.Path), tree.Detail, tree.InnerException ?? tree)
+    internal static TreeException At(Exception error, string segment, bool field = false) =>
+        error is TreeException tree
+            ? new TreeException(Join(segment, tree.Path), tree.Detail, tree.InnerException ?? tree)
             {
                 UnknownEnumName = !field && tree.UnknownEnumName,
             }
-            : new TreeValueException(segment, error.Message, error)
+            : new TreeException(segment, error.Message, error)
             {
                 UnknownEnumName = !field && error is UnknownEnumNameException,
             };
@@ -47,7 +47,7 @@ internal sealed class TreeValueException : FormatException
     /// True when <paramref name="error"/> is a stored enum name that is not a member, or such an element.
     /// </summary>
     internal static bool IsUnknownEnumName(Exception error) =>
-        error is UnknownEnumNameException or TreeValueException { UnknownEnumName: true };
+        error is UnknownEnumNameException or TreeException { UnknownEnumName: true };
 
     private static string Join(string segment, string path) =>
         path.Length == 0 ? segment

@@ -408,7 +408,7 @@
     <Compile Include="CompilerServices/TreeRead.cs" />
     <Compile Include="CompilerServices/TreeSerializer.cs" />
     <Compile Include="CompilerServices/TreeWrite.cs" />
-    <Compile Include="Serialization/TreeValueException.cs" />
+    <Compile Include="Serialization/TreeException.cs" />
     <Compile Include="CompilerServices/TreeWriter.cs" />
     <Compile Include="Serialization/UuidConvert.cs" />
     <Compile Include="SerializeFieldAttribute.cs" />

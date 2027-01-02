@@ -3,9 +3,9 @@
 
 use alloc::sync::Arc;
 
+use crate::ctx::ApplicationError;
 use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerSettings};
 use acacia_ecs::{World, WorldAccess};
-use acacia_scripting_core::StatusCode;
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::{Application, ApplicationSeam, OpenUrlError, ScriptCtx, ScriptSeams};
@@ -43,7 +43,7 @@ fn a_host_without_an_exit_resource_plays_on_and_refuses_a_quit() {
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
     assert!(Application::is_playing(&ctx));
-    assert_eq!(Application::quit(&ctx, 0), Err(StatusCode::NotReady));
+    assert_eq!(Application::quit(&ctx, 0), Err(ApplicationError::Unavailable));
 }
 
 #[test]
@@ -101,15 +101,15 @@ fn a_host_without_frame_demand_has_no_modes_and_refuses_requests() {
     assert_eq!(Application::render_mode(&ctx), None);
     assert_eq!(
         Application::set_update_mode(&ctx, FrameUpdateMode::OnDemand),
-        Err(StatusCode::NotReady)
+        Err(ApplicationError::Unavailable)
     );
     assert_eq!(
         Application::set_render_mode(&ctx, FrameRenderMode::OnDemand),
-        Err(StatusCode::NotReady)
+        Err(ApplicationError::Unavailable)
     );
-    assert_eq!(Application::request_update(&ctx), Err(StatusCode::NotReady));
-    assert_eq!(Application::request_render(&ctx), Err(StatusCode::NotReady));
-    assert_eq!(Application::request_frame(&ctx), Err(StatusCode::NotReady));
+    assert_eq!(Application::request_update(&ctx), Err(ApplicationError::Unavailable));
+    assert_eq!(Application::request_render(&ctx), Err(ApplicationError::Unavailable));
+    assert_eq!(Application::request_frame(&ctx), Err(ApplicationError::Unavailable));
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn a_host_without_player_settings_has_no_cap_and_refuses_one() {
     assert_eq!(Application::target_frame_rate(&ctx), None);
     assert_eq!(
         Application::set_target_frame_rate(&mut ctx, 60),
-        Err(StatusCode::NotReady)
+        Err(ApplicationError::Unavailable)
     );
 }
 

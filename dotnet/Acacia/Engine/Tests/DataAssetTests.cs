@@ -232,7 +232,7 @@ public partial class DataAssetTests
         DataBridge.ClearCache();
         var toml = "type = \"NestedDataAsset\"\n" + body;
 
-        var error = Assert.Throws<TreeValueException>(() =>
+        var error = Assert.Throws<TreeException>(() =>
             DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml))
         );
 
@@ -380,7 +380,7 @@ public partial class DataAssetTests
         );
 
         DataBridge.ClearCache();
-        var error = Assert.Throws<TreeValueException>(() => DataBridge.CacheDataAsset(AssetId.New(), fixture));
+        var error = Assert.Throws<TreeException>(() => DataBridge.CacheDataAsset(AssetId.New(), fixture));
 
         Assert.Equal(("native_only", "unknown key."), (error.Path, error.Detail));
     }

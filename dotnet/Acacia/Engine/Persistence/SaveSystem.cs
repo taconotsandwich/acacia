@@ -258,7 +258,7 @@ public static partial class SaveSystem
         {
             table = TreeSerializer.WriteTable(data);
         }
-        catch (TreeValueException error)
+        catch (TreeException error)
         {
             throw PersistenceException.Serialization(error);
         }
@@ -278,7 +278,7 @@ public static partial class SaveSystem
         {
             return TreeSerializer.Read<T>(bytes, TreeLoadMode.Strict);
         }
-        catch (TreeValueException error)
+        catch (TreeException error)
         {
             throw PersistenceException.Serialization(error);
         }

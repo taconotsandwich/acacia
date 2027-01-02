@@ -810,8 +810,8 @@ internal static partial class EditorPluginBootstrap
             }
             catch (Exception error)
             {
-                string at = error is TreeValueException { Path.Length: > 0 } tree ? $"'{tree.Path}'" : "the root";
-                string detail = error is TreeValueException value ? value.Detail : error.Message;
+                string at = error is TreeException { Path.Length: > 0 } tree ? $"'{tree.Path}'" : "the root";
+                string detail = error is TreeException value ? value.Detail : error.Message;
                 EditorReports.Warn(
                     $"Acacia editor window '{state.Id}' ({entry.WindowType.FullName}) state was dropped at {at} "
                         + $"({detail.TrimEnd('.')}); the window opens with its defaults."

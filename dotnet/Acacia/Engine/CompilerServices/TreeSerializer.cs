@@ -178,10 +178,7 @@ public static class TreeSerializer
     private static void RequireDepth(object value, int depth)
     {
         if (depth > BinaryValueReader.MaxDepth)
-            throw new TreeValueException(
-                string.Empty,
-                $"the value nests deeper than {BinaryValueReader.MaxDepth} levels."
-            );
+            throw new TreeException(string.Empty, $"the value nests deeper than {BinaryValueReader.MaxDepth} levels.");
         switch (value)
         {
             case Dictionary<string, object> table:

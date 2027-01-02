@@ -284,7 +284,7 @@ public partial class SerializationGoldenTests
             BinaryValueWriter.EncodeTable(InvalidTree(name))
         );
 
-        var error = Assert.Throws<TreeValueException>(() => ReadInvalidTree(name, fixture, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => ReadInvalidTree(name, fixture, TreeLoadMode.Strict));
 
         Assert.Equal((path, detail), (error.Path, error.Detail));
     }

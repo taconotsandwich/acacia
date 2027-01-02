@@ -73,7 +73,7 @@ public partial class TreeSerializerTests
             [field] = new List<object> { element, element },
         };
 
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeCollections>(table, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => Read<TreeCollections>(table, TreeLoadMode.Strict));
 
         Assert.Equal(path, error.Path);
         Assert.Equal("the element appears twice.", error.Detail);
@@ -96,7 +96,7 @@ public partial class TreeSerializerTests
         };
         var table = new Dictionary<string, object> { [field] = new Dictionary<string, object> { [key] = value } };
 
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeCollections>(table, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => Read<TreeCollections>(table, TreeLoadMode.Strict));
 
         Assert.Equal(path, error.Path);
         Assert.Contains(detail, error.Detail, StringComparison.Ordinal);
@@ -110,7 +110,7 @@ public partial class TreeSerializerTests
             ["resist"] = new Dictionary<string, object> { ["Fire"] = 1.0, ["fire"] = 2.0 },
         };
 
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeCollections>(table, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeException>(() => Read<TreeCollections>(table, TreeLoadMode.Strict));
 
         Assert.Equal("resist[\"fire\"]", error.Path);
         Assert.Equal("the key appears twice.", error.Detail);

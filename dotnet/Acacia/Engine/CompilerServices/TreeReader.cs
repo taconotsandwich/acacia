@@ -48,7 +48,7 @@ public sealed class TreeReader
     public bool DataAsset { get; }
 
     /// <summary>A value error: the rule-breaking exceptions a leaf decoding throws.</summary>
-    public static bool IsValueError(Exception error) => error is FormatException or OverflowException;
+    public static bool IsValueError(Exception error) => error is TreeException or FormatException or OverflowException;
 
     /// <summary>
     /// Runs <see cref="ISerializationCallbacks.OnAfterLoad"/> on a value whose fields are filled, in place.
@@ -85,7 +85,7 @@ public sealed class TreeReader
         string? problem = VersionProblem(stored, current, out version);
         if (problem is null)
             return true;
-        return Mode == TreeLoadMode.Lenient ? false : throw new TreeValueException(TreeWriter.VersionKey, problem);
+        return Mode == TreeLoadMode.Lenient ? false : throw new TreeException(TreeWriter.VersionKey, problem);
     }
 
     /// <summary>
@@ -95,7 +95,7 @@ public sealed class TreeReader
     public void Field(Exception error, string name)
     {
         if (Mode == TreeLoadMode.Strict)
-            throw TreeValueException.At(error, name, field: true);
+            throw TreeException.At(error, name, field: true);
     }
 
     /// <summary>
@@ -105,7 +105,7 @@ public sealed class TreeReader
     /// </summary>
     public void UpgradableField(Exception error, string name)
     {
-        if (!TreeValueException.IsUnknownEnumName(error))
+        if (!TreeException.IsUnknownEnumName(error))
             Field(error, name);
     }
 
@@ -114,7 +114,7 @@ public sealed class TreeReader
     /// which fails the field that holds it.
     /// </summary>
     public Exception Element(Exception error, string segment) =>
-        Mode == TreeLoadMode.Strict ? TreeValueException.At(error, segment) : error;
+        Mode == TreeLoadMode.Strict ? TreeException.At(error, segment) : error;
 
     /// <summary>
     /// Ends an object's table. <paramref name="found"/> counts the keys the read used; any
@@ -135,7 +135,7 @@ public sealed class TreeReader
                 continue;
             if (reference && (DataAsset ? key == DataTypeKey : key is TreeWriter.IdKey or TreeWriter.TypeKey))
                 continue;
-            throw new TreeValueException(key, "unknown key.");
+            throw new TreeException(key, "unknown key.");
         }
     }
 
@@ -323,7 +323,7 @@ public sealed class TreeReader
         if (!table.TryGetValue(DataTypeKey, out object? value))
             throw new FormatException($"A [Reference] object needs a '{DataTypeKey}' key.");
         if (value is not string name)
-            throw new TreeValueException(DataTypeKey, $"Expected a string, found {Kind(value)}.");
+            throw new TreeException(DataTypeKey, $"Expected a string, found {Kind(value)}.");
         for (int i = 0; i < names.Length; i += 2)
         {
             if (names[i] == name || names[i + 1] == name)
@@ -364,7 +364,7 @@ public sealed class TreeReader
         if (Mode == TreeLoadMode.Lenient)
             return null;
         string detail = $"'{typeName}' is not a known [Reference] implementation of '{contract}'.";
-        throw DataAsset ? new TreeValueException(DataTypeKey, detail) : new FormatException(detail);
+        throw DataAsset ? new TreeException(DataTypeKey, detail) : new FormatException(detail);
     }
 
     /// <summary>A data asset holds a tree, so a table that shares an object is an error.</summary>

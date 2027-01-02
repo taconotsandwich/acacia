@@ -425,7 +425,7 @@ files = [
   "CompilerServices/TreeRead.cs",
   "CompilerServices/TreeSerializer.cs",
   "CompilerServices/TreeWrite.cs",
-  "Serialization/TreeValueException.cs",
+  "Serialization/TreeException.cs",
   "CompilerServices/TreeWriter.cs",
   "Serialization/UuidConvert.cs",
   "SerializeFieldAttribute.cs",

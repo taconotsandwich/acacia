@@ -1,5 +1,5 @@
 //! The one error a value-tree read or write reports, with the path of the value that broke a
-//! rule. Its text is the text the C# `TreeValueException` gives for the same tree.
+//! rule. Its text is the text the C# `TreeException` gives for the same tree.
 
 use alloc::string::{String, ToString};
 use core::fmt;
