@@ -23,6 +23,10 @@ fn text(value: &str) -> Value {
 struct Texture;
 impl Resource for Texture {}
 
+impl Asset for Texture {
+    const TYPE_NAME: &'static str = "test.texture";
+}
+
 #[test]
 fn integers_keep_their_managed_range_and_bits() {
     assert_eq!(written(u64::MAX - 1), Ok(Value::Integer(-2)));

@@ -1,5 +1,6 @@
 use acacia_core::{AssetId, Vector2};
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 use acacia_api_desc::{
     self as desc, ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey,
@@ -76,7 +77,7 @@ fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
 
 fn sample_canvas() -> UICanvas {
     UICanvas::default()
-        .with_document_id(Handle::<NodeAsset>::new(AssetId::NIL))
+        .with_document_id_handle(Handle::<NodeAsset>::new(AssetId::NIL))
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(PRIMARY_WINDOW_ID)

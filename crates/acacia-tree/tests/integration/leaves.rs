@@ -3,14 +3,18 @@ use crate::tree_object;
 use crate::types::{TreeAction, TreeDamage};
 use acacia_core::engine::EntityBits;
 use acacia_core::{
-    AssetRef, Color, Color32, Entity, Matrix4x4, Quaternion, RangeInt, Rect, RectInt, Resource, Vector2, Vector2Int,
-    Vector3, Vector3Int, Vector4,
+    Asset, AssetRef, Color, Color32, Entity, Matrix4x4, Quaternion, RangeInt, Rect, RectInt, Resource, Vector2,
+    Vector2Int, Vector3, Vector3Int, Vector4,
 };
 use acacia_tree::LoadMode;
 use uuid::Uuid;
 
 pub struct TextureAsset;
 impl Resource for TextureAsset {}
+
+impl Asset for TextureAsset {
+    const TYPE_NAME: &'static str = "test.texture";
+}
 
 /// The managed `TreeLeafSet`, field for field.
 #[derive(Debug, PartialEq)]

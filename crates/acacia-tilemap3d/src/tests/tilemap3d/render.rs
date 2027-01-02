@@ -1,3 +1,4 @@
+use crate::engine::Tilemap3DHandles;
 use acacia_core::engine::ToGlam;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
@@ -107,7 +108,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
         Tileset3D::new(vec![tile(0, floor_mesh, material), tile(1, wall_mesh, material)]).unwrap(),
     );
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(tileset);
+    tilemap.set_tileset_handle(tileset);
     for (x, z) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
         tilemap
             .set_tile(Vector3Int::new(x, 0, z), TileCell3D::new(0, CellOrientation::IDENTITY))
@@ -202,7 +203,7 @@ fn chunk_instances_carry_world_bounds_center_and_radius() {
     acacia_loader::engine::handle_set_loading(&tileset);
     acacia_loader::engine::handle_set_loaded(&tileset, Tileset3D::new(vec![tile(0, mesh, material)]).unwrap());
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(tileset);
+    tilemap.set_tileset_handle(tileset);
     tilemap
         .set_tile(Vector3Int::new(1, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY))
         .unwrap();
@@ -276,7 +277,7 @@ fn tilemap_and_tile_shadow_casting_mode_combine_and_receive_shadows_sets_instanc
     acacia_loader::engine::handle_set_loading(&tileset);
     acacia_loader::engine::handle_set_loaded(&tileset, Tileset3D::new(vec![tile_two_sided, tile_off]).unwrap());
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(tileset);
+    tilemap.set_tileset_handle(tileset);
     tilemap
         .set_tile(Vector3Int::ZERO, TileCell3D::new(0, CellOrientation::IDENTITY))
         .unwrap();
@@ -351,7 +352,7 @@ fn a_tile_that_does_not_draw_and_a_tile_without_parts_add_no_batch() {
         Tileset3D::new(vec![tile(0, mesh, material), hidden, bare]).unwrap(),
     );
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(tileset);
+    tilemap.set_tileset_handle(tileset);
     for (x, id) in [(0, 0), (1, 1), (2, 2), (3, 0)] {
         tilemap
             .set_tile(Vector3Int::new(x, 0, 0), TileCell3D::new(id, CellOrientation::IDENTITY))

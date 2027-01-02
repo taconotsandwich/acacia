@@ -14,7 +14,7 @@ fn loaded_document_handle(markup: &str) -> Handle<NodeAsset> {
 
 fn overlay_canvas(handle: Handle<NodeAsset>) -> UICanvas {
     UICanvas::default()
-        .with_document_id(handle)
+        .with_document_id_handle(handle)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(PRIMARY_WINDOW_ID)

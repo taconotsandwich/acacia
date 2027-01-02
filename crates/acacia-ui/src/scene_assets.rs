@@ -21,7 +21,7 @@ pub(crate) fn collect(
     let mut uses_fonts = false;
     for &id in ids {
         if let Some(node_asset) = server.get_handle::<NodeAsset>(id).and_then(|handle| handle.get())
-            && node_asset.0.is_ui_document()
+            && acacia_node::engine::node_asset_file(&node_asset).is_ui_document()
             && let Ok(document) = UINodeDocument::from_node_asset(&node_asset)
         {
             uses_fonts = true;

@@ -24,6 +24,7 @@
 //! dimensions and tile world size come exclusively from the loaded
 //! [`TerrainData`] asset rather than from `.node` fields.
 
+use crate::engine::terrain3d::TerrainDataHandle;
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
@@ -177,7 +178,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         if terrain.terrain_data.id() != AssetId::NIL
             && let Some(server) = world.get_resource::<acacia_loader::AssetServer>()
         {
-            terrain.set_terrain_data(server.load::<TerrainData>(terrain.terrain_data.id()));
+            terrain.set_terrain_data_handle(server.load::<TerrainData>(terrain.terrain_data.id()));
         }
 
         world.add_component(entity, terrain);

@@ -6,6 +6,7 @@ use acacia_gpu::{MAX_TEXTURE_EXCHANGE_SLOTS, TextureExchangeDescriptor, texture_
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat, TextureUsages};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_ui_paint::{UIDynamicFramePumps, UIDynamicImageSources, UIDynamicSourceFormat};
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -48,7 +49,7 @@ fn replace_preview(generation: u64) {
     world.add_component(
         canvas,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)

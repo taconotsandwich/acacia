@@ -1,3 +1,4 @@
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::Arc;
 
 use acacia_app::{App, SortLayer, SortOrder};
@@ -353,7 +354,7 @@ fn setup_app_with_motion(
 
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_document("custom-material.html", html, &manifest).unwrap();
-    let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
+    let bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&compiled)).unwrap();
     let doc_id = AssetId::new();
     let doc_handle = app
         .world
@@ -363,7 +364,7 @@ fn setup_app_with_motion(
     app.world.add_component(
         canvas,
         UICanvas::default()
-            .with_document_id(doc_handle)
+            .with_document_id_handle(doc_handle)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)

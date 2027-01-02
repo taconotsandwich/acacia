@@ -2,6 +2,7 @@ mod animations;
 mod events_and_layers;
 mod transitions;
 
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -53,7 +54,7 @@ impl UIAppHarness {
         app.world.add_component(
             canvas,
             UICanvas::default()
-                .with_document_id(Handle::new(AssetId::new()))
+                .with_document_id_handle(Handle::new(AssetId::new()))
                 .with_mode(RenderMode::ScreenSpaceOverlay)
                 .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
                 .with_target_window(PRIMARY_WINDOW_ID)

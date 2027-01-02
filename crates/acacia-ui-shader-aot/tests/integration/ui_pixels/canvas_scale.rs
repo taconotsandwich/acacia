@@ -5,6 +5,7 @@ use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetEvent, Handle};
 use acacia_rhi::TextureFormat;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_ui_paint::batch::{BatchKind, UIBatch, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
 use acacia_ui_paint::clip::{ClipId, ClipShape};
 use acacia_ui_paint::{UIColorMatrix, UIDrawList, UIEffect, UILayerId, UIRectInstance};
@@ -212,7 +213,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     world.add_component(
         entity,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPhysicalSize)
             .with_target_window(PRIMARY_WINDOW_ID)
@@ -296,7 +297,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     world.add_component(
         entity,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
             .with_target_window(PRIMARY_WINDOW_ID)
@@ -389,7 +390,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     world.add_component(
         entity,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
             .with_target_window(PRIMARY_WINDOW_ID)

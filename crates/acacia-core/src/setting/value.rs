@@ -111,8 +111,8 @@ macro_rules! field_conversion {
         }
     )*};
 }
-field_conversion!(bool => Bool, i32 => I32, u32 => U32, f32 => F32, Vector2 => Vec2,
-    Vector3 => Vec3, Vector4 => Vec4, Color => Color, AssetId => AssetReference, String => NameReference);
+field_conversion!(bool => Bool, i32 => Int, u32 => UInt, f32 => Float, Vector2 => Vector2,
+    Vector3 => Vector3, Vector4 => Vector4, Color => Color, AssetId => AssetReference, String => NameReference);
 
 /// How a setting moves from the running value toward an override's value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

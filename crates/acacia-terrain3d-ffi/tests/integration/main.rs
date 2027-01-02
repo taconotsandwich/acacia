@@ -6,6 +6,7 @@
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this
 //! crate declares.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::path::Path;
 
 use acacia_core::{AssetId, Entity, HeightmapFormat, Vector2};
@@ -82,7 +83,7 @@ fn spawn_terrain(world: &mut World) -> Entity {
     world.add_component(
         terrain_entity,
         Terrain3D::default()
-            .with_terrain_data(data_handle)
+            .with_terrain_data_handle(data_handle)
             .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig {
                 load_distance: 1_000.0,
@@ -188,7 +189,7 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
     world.add_component(
         terrain_entity,
         Terrain3D::default()
-            .with_terrain_data(data_handle)
+            .with_terrain_data_handle(data_handle)
             .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig {
                 load_distance: 1_000.0,

@@ -21,6 +21,42 @@ use crate::{ZoneQuery2D, ZoneSnapshot2D};
 #[cfg(feature = "dimension-3d")]
 use crate::{ZoneQuery3D, ZoneSnapshot3D};
 
+/// The loaded asset a zone holds, for the engine code that loads and reads
+/// it. Scripts name assets by reference.
+pub trait ZoneProfileHandle: Sized {
+    fn profile_handle(&self) -> &Handle<ZoneProfile>;
+
+    fn set_profile_handle(&mut self, profile: Handle<ZoneProfile>);
+
+    #[must_use]
+    fn with_profile_handle(mut self, profile: Handle<ZoneProfile>) -> Self {
+        self.set_profile_handle(profile);
+        self
+    }
+}
+
+#[cfg(feature = "dimension-2d")]
+impl ZoneProfileHandle for crate::Zone2D {
+    fn profile_handle(&self) -> &Handle<ZoneProfile> {
+        &self.profile
+    }
+
+    fn set_profile_handle(&mut self, profile: Handle<ZoneProfile>) {
+        self.profile = profile;
+    }
+}
+
+#[cfg(feature = "dimension-3d")]
+impl ZoneProfileHandle for crate::Zone3D {
+    fn profile_handle(&self) -> &Handle<ZoneProfile> {
+        &self.profile
+    }
+
+    fn set_profile_handle(&mut self, profile: Handle<ZoneProfile>) {
+        self.profile = profile;
+    }
+}
+
 /// Install zones into `world`: the override registry, the zone components,
 /// the [`Zones`] resource and, with an `AssetServer`, the profile loader.
 pub fn install_zones(world: &mut World) {

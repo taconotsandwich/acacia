@@ -6316,17 +6316,11 @@ acacia-loader	Acacia.Engine	method	Bytes	bytes	self	script
 acacia-loader	Acacia.Engine	method	Bytes	new	assoc	script
 acacia-loader	Acacia.Engine	method	Bytes	set_bytes	self	script
 acacia-loader	Acacia.Engine	method	Bytes	with_bytes	self	script
-acacia-loader	Acacia.Engine	method	Handle	from_loaded	assoc	script
-acacia-loader	Acacia.Engine	method	Handle	get	self|fallible	script
-acacia-loader	Acacia.Engine	method	Handle	id	self	script
-acacia-loader	Acacia.Engine	method	Handle	new	assoc	script
-acacia-loader	Acacia.Engine	method	Handle	state	self	script
 acacia-loader	Acacia.Engine	method	Text	new	assoc	script
 acacia-loader	Acacia.Engine	method	Text	set_text	self	script
 acacia-loader	Acacia.Engine	method	Text	text	self	script
 acacia-loader	Acacia.Engine	method	Text	with_text	self	script
 acacia-loader	Acacia.Engine	struct	Bytes			script
-acacia-loader	Acacia.Engine	struct	Handle			script
 acacia-loader	Acacia.Engine	struct	Text			script
 acacia-material	Acacia.Engine	field	ContactShadowOverride	length		script
 acacia-material	Acacia.Engine	field	ContactShadowOverride	max_distance		script
@@ -9229,7 +9223,6 @@ acacia-script-rs	Acacia.Engine	struct	BehaviorStep			script
 acacia-script-rs	Acacia.Engine	struct	Debug			script
 acacia-script-rs	Acacia.Engine	struct	EventStream			script
 acacia-script-rs	Acacia.Engine	struct	Events			script
-acacia-script-rs	Acacia.Engine	struct	NodeAsset			script
 acacia-script-rs	Acacia.Engine	struct	NodeId			script
 acacia-script-rs	Acacia.Engine	struct	NodePath			script
 acacia-script-rs	Acacia.Engine	struct	Options			script

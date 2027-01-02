@@ -17,6 +17,7 @@ mod role_terrain3d {
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::{Transform3D, WorldTransform3D};
     use acacia_loader::{AssetLoaderPlugin, AssetServer, Handle, LocalProvider};
+    use acacia_terrain::engine::terrain3d::TerrainDataHandle;
     use acacia_terrain::{
         HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainPlugin3D, TerrainStreamingSource, TerrainSurface,
         TerrainTile,
@@ -325,7 +326,7 @@ mod role_terrain3d {
         app.world.add_component(
             terrain_entity,
             Terrain3D::default()
-                .with_terrain_data(terrain_handle)
+                .with_terrain_data_handle(terrain_handle)
                 .with_streaming_config(StreamingConfig {
                     load_distance: 256.0,
                     hysteresis_margin: 32.0,

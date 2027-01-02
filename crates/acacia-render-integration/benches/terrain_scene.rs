@@ -2,6 +2,7 @@
 //! 257 heights to a side, with four blended layers, streamed around the
 //! camera.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::collections::BTreeMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -250,7 +251,7 @@ fn spawn_terrain(app: &mut App, tile: AssetId) -> Entity {
     app.world.add_component(
         terrain,
         Terrain3D::default()
-            .with_terrain_data(scenes::loaded(data))
+            .with_terrain_data_handle(scenes::loaded(data))
             .with_streaming_config(streaming),
     );
     terrain

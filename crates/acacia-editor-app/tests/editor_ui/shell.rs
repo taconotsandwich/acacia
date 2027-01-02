@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 fn status_context(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> String {
     let (label, detail, _, _) = acacia_editor::presentation::preview::world_viewport_context(snapshot);
@@ -211,7 +212,7 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
         .world
         .get_component::<UICanvas>(entity)
         .unwrap()
-        .document_id()
+        .document_id_handle()
         .clone();
     assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
     app.world

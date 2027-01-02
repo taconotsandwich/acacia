@@ -15,6 +15,7 @@
 //! Either closes the keyboard and restores focus, as does the game's last
 //! session ending.
 
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::collections::HashMap;
 
 use acacia_app::{SortLayer, SortOrder};
@@ -276,7 +277,7 @@ fn open(world: &mut World, window: WindowId, target: OskTarget, purpose: TextInp
     }
 
     let ui_canvas = UICanvas::default()
-        .with_document_id(handle)
+        .with_document_id_handle(handle)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(window)

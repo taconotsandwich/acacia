@@ -2,6 +2,7 @@ use acacia_app::App;
 use acacia_binary::Value;
 use acacia_core::{AssetId, Entity, Vector2};
 use acacia_node::{NodeAsset, NodeComponentRegistry, NodePlugin};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_ui_mount::{RenderMode, UICanvas};
 use acacia_window::{WindowState, Windows};
 
@@ -263,7 +264,7 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
         let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
         assert_eq!(canvas.document_id().id(), document);
         assert!(
-            canvas.document_id().get().is_some(),
+            canvas.document_id_handle().get().is_some(),
             "the canvas holds the loaded document"
         );
     }
@@ -273,7 +274,7 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     {
         let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
         assert_eq!(canvas.document_id().id(), unknown);
-        assert!(canvas.document_id().get().is_none());
+        assert!(canvas.document_id_handle().get().is_none());
     }
 
     let entity = decode(&mut app, &registry, &[("Document", Value::String(String::new()))]).unwrap();

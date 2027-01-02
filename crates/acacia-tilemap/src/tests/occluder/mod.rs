@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -649,7 +650,7 @@ fn shifted_bounds_idempotence_and_dependency_rebuilds_keep_occluders_accurate() 
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tileset(Handle::new(AssetId::new()));
+        .set_tileset_handle(Handle::new(AssetId::new()));
     generate_tilemap_2d_occluders_system(&mut world);
     assert!(occluder_children(&world, entity).is_empty());
     assert!(world.get_component::<TilemapOccluderState>(entity).is_none());

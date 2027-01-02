@@ -147,7 +147,10 @@ fn node_file_and_binary_round_trip_preserve_document() {
 
     let bytes = doc.to_node_bytes().expect("encodes to packed NodeAsset bytes");
     let (asset, decoded_from_bytes) = UINodeDocument::from_node_bytes(&bytes).expect("decodes from packed bytes");
-    assert_eq!(asset.0.header.format_version, NODE_FILE_FORMAT);
+    assert_eq!(
+        acacia_node::engine::node_asset_file(&asset).header.format_version,
+        NODE_FILE_FORMAT
+    );
     assert_eq!(decoded_from_bytes, doc);
     assert_eq!(decoded_from_bytes.stylesheet_links(), vec!["theme.css"]);
 

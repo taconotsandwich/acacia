@@ -5,6 +5,7 @@
 //! and queues a single live-world command on flush.
 
 use acacia_core::engine::{ToScript, glam_slice};
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use std::sync::Arc;
 
 use acacia_core::{Entity, Vector2Int};
@@ -51,7 +52,7 @@ fn loaded_auto_tile_tileset(
     tilemap: &Tilemap2D,
 ) -> Result<Arc<Tileset2D>, (StatusCode, AutoTileFfiError)> {
     let server = world.get_resource::<AssetServer>();
-    match AssetServer::canonical_handle(server.as_deref(), tilemap.tileset()).get() {
+    match AssetServer::canonical_handle(server.as_deref(), tilemap.tileset_handle()).get() {
         Some(tileset) => Ok(tileset),
         None => {
             set_last_error("tileset asset is not loaded");
@@ -133,7 +134,7 @@ fn run_auto_tiles(
                     return;
                 };
                 let server = world.get_resource::<AssetServer>();
-                AssetServer::canonical_handle(server.as_deref(), tilemap.tileset()).get()
+                AssetServer::canonical_handle(server.as_deref(), tilemap.tileset_handle()).get()
             };
             let Some(tileset) = tileset else {
                 return;

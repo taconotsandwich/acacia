@@ -7,6 +7,7 @@ use acacia_input::InputPlugin;
 use acacia_loader::Handle;
 use acacia_ui_api::{UIActionCommand, UIActionId, UIActionPayloadData, UIEventId, UIEventPhase};
 use acacia_ui_mount::UIActionQueueExt;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_node::NodeAsset;
@@ -86,7 +87,7 @@ fn loaded_ui_document(markup: &str) -> Handle<NodeAsset> {
 
 fn overlay_canvas(document: Handle<NodeAsset>) -> UICanvas {
     UICanvas::default()
-        .with_document_id(document)
+        .with_document_id_handle(document)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(PRIMARY_WINDOW_ID)

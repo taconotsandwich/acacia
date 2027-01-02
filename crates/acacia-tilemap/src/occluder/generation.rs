@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::Entity;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::Active;
@@ -23,7 +24,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         return;
     }
     let Some(tileset) = tilemap
-        .tileset()
+        .tileset_handle()
         .get()
         .filter(|ts| ts.tile_size().to_glam().min_element() > 0)
     else {

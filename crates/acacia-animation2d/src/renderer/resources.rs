@@ -406,7 +406,9 @@ impl SkinUploadScanContext<'_> {
             if !resident.atlas_ids.contains(&atlas_id) {
                 resident.atlas_ids.push(atlas_id);
             }
-            if let Some(atlas) = canonical_handle(self.server, sprite.atlas()).get() {
+            if let Some(atlas) =
+                canonical_handle(self.server, acacia_render2d::engine::sprite_atlas_handle(&sprite)).get()
+            {
                 if acacia_render2d::engine::atlas_gpu_texture(&atlas).is_none()
                     && let Some(tex_handle) = acacia_render2d::engine::atlas_texture(&atlas)
                     && tex_handle.id() != AssetId::NIL

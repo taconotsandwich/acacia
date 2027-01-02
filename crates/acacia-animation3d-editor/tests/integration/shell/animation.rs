@@ -1,6 +1,7 @@
 use super::*;
 use acacia_animation3d_editor::session::AnimationEditing;
 use acacia_editor::session::EditorSession;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 fn project_fixture() -> (
     tempfile::TempDir,
@@ -318,7 +319,7 @@ fn animation_asset_switch_and_ui_reload_discard_old_timing_drafts() {
         .world
         .get_component::<UICanvas>(entity)
         .unwrap()
-        .document_id()
+        .document_id_handle()
         .clone();
     assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
     app.world

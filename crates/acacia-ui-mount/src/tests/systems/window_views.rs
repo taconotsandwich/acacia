@@ -1,3 +1,5 @@
+use crate::engine::UICanvasDocumentHandle;
+
 #[test]
 fn each_window_rasterizes_its_own_glyphs_for_its_own_display() {
     let mut world = two_display_world();
@@ -283,7 +285,7 @@ fn camera_frame_on_secondary_window_covers_full_window() {
 
     let make_canvas = |window: WindowId, target_camera: Option<acacia_render::CameraRef>| {
         crate::canvas::UICanvas::default()
-            .with_document_id(handle.clone())
+            .with_document_id_handle(handle.clone())
             .with_mode(crate::canvas::RenderMode::ScreenSpaceOverlay)
             .with_frame_mode(crate::canvas::CanvasFrameMode::CameraFrame)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)

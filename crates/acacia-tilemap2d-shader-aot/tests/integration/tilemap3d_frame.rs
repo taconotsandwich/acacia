@@ -3,6 +3,7 @@
 
 use acacia_core::engine::ToScript;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+use acacia_tilemap3d::engine::Tilemap3DHandles;
 
 use std::{
     collections::HashMap,
@@ -187,7 +188,7 @@ impl Scene {
         );
 
         let mut tilemap = Tilemap3D::new();
-        tilemap.set_tileset(tileset);
+        tilemap.set_tileset_handle(tileset);
         // Cells centred on y = 0 so the middle row crosses them.
         tilemap.set_tile_anchor(Vector3::new(0.5, 0.0, 0.5)).unwrap();
         let turned = CellOrientation::IDENTITY.rotate_y(2);

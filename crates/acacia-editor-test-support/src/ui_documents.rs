@@ -5,7 +5,8 @@
 /// tests load.
 pub fn compiled_bytes(markup: &str) -> Vec<u8> {
     let asset = document(markup);
-    acacia_node::binary::write::write_binary(&asset.0).expect("UI NodeAsset encodes")
+    acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&asset))
+        .expect("UI NodeAsset encodes")
 }
 
 /// The document a canvas mounts for `markup`.

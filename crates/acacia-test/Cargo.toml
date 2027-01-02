@@ -17,6 +17,7 @@ native = [
 ]
 
 [dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-test-derive = { path = "../acacia-test-derive", optional = true }
 serde.workspace = true
 serde_json.workspace = true
@@ -28,6 +29,7 @@ linkme = { workspace = true, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, optional = true }
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app", default-features = false }
 acacia-script-time = { path = "../acacia-script-time" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }

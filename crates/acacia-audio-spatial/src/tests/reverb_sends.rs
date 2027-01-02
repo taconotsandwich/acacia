@@ -17,7 +17,7 @@ use acacia_loader::Handle;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::ZoneProfile;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones};
+use acacia_zone::engine::{ZoneProfileHandle, insert_zone_override, install_zones, prepare_zones};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::collections::HashMap;
 #[cfg(feature = "dimension-2d")]
@@ -228,7 +228,7 @@ fn normalized_send_scales_above_one_and_preserves_priority_occlusion() {
                 .with_blend_distance(2.0)
                 .with_weight(1.0)
                 .with_layers(ZoneLayerMask::ALL.value())
-                .with_profile(profile_handle(&bindings, send_value)),
+                .with_profile_handle(profile_handle(&bindings, send_value)),
         );
     };
 
@@ -289,7 +289,7 @@ fn zone_weight_scales_its_send_inside_and_across_the_blend() {
             .with_shape(ZoneShape3D::Sphere { radius: 1.0 })
             .with_blend_distance(2.0)
             .with_weight(0.5)
-            .with_profile(profile_handle(&bindings, send("half", 1.0, 0xFF, 0.1))),
+            .with_profile_handle(profile_handle(&bindings, send("half", 1.0, 0xFF, 0.1))),
     );
     let mut prepared = compile_world(
         &mut world,
@@ -322,7 +322,7 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
             .with_priority(100)
             .with_weight(1.0)
             .with_layers(0b01)
-            .with_profile(profile_handle(&bindings, send("high", 1.0, 0x02, 0.2))),
+            .with_profile_handle(profile_handle(&bindings, send("high", 1.0, 0x02, 0.2))),
     );
 
     let e_zero_weight = world.spawn();
@@ -334,7 +334,7 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
             .with_priority(100)
             .with_weight(0.0)
             .with_layers(0b10)
-            .with_profile(profile_handle(&bindings, send("high", 1.0, 0x01, 0.2))),
+            .with_profile_handle(profile_handle(&bindings, send("high", 1.0, 0x01, 0.2))),
     );
 
     let e_low = world.spawn();
@@ -346,7 +346,7 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
             .with_priority(0)
             .with_weight(1.0)
             .with_layers(0b01)
-            .with_profile(profile_handle(&bindings, send("low", 0.8, 0x01, 0.1))),
+            .with_profile_handle(profile_handle(&bindings, send("low", 0.8, 0x01, 0.1))),
     );
 
     let resolver = |name: &str| match name {
@@ -391,7 +391,7 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
             .with_blend_distance(2.0)
             .with_weight(1.0)
             .with_layers(0x04)
-            .with_profile(profile_handle(&bindings, send("box_bus", 1.0, 0x80, 0.05))),
+            .with_profile_handle(profile_handle(&bindings, send("box_bus", 1.0, 0x80, 0.05))),
     );
 
     let mut listeners = listener_at(Vec3::new(4.0, 1.5, 0.0), AudioGeometryDimension::ThreeD, 0x04);
@@ -447,7 +447,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
             Zone3D::default()
                 .with_shape(ZoneShape3D::Sphere { radius: 1.0 })
                 .with_priority(i)
-                .with_profile(profile_handle(&bindings, send("shared", 1.0, 0xFF, 0.05))),
+                .with_profile_handle(profile_handle(&bindings, send("shared", 1.0, 0xFF, 0.05))),
         );
     }
 
@@ -474,7 +474,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
             e,
             Zone3D::default()
                 .with_shape(ZoneShape3D::Global)
-                .with_profile(profile_handle(&bindings8, send(&format!("b{bus}"), 1.0, 0xFF, 0.05))),
+                .with_profile_handle(profile_handle(&bindings8, send(&format!("b{bus}"), 1.0, 0xFF, 0.05))),
         );
         entities.push(e);
     }
@@ -498,7 +498,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         e8,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
-            .with_profile(profile_handle(&bindings8, send("b8", 1.0, 0xFF, 0.05))),
+            .with_profile_handle(profile_handle(&bindings8, send("b8", 1.0, 0xFF, 0.05))),
     );
     let replacement = compile_world(&mut world8, &full, &HashMap::new(), parse_bus).unwrap();
     for bus in 1..8 {
@@ -515,7 +515,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         e9,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
-            .with_profile(profile_handle(&bindings8, send("b9", 1.0, 0xFF, 0.05))),
+            .with_profile_handle(profile_handle(&bindings8, send("b9", 1.0, 0xFF, 0.05))),
     );
     assert!(compile_world(&mut world8, &replacement, &HashMap::new(), parse_bus).is_err());
 
@@ -531,7 +531,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         e_empty,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
-            .with_profile(profile_handle(&empty_bindings, send("", 1.0, 0xFF, 0.05))),
+            .with_profile_handle(profile_handle(&empty_bindings, send("", 1.0, 0xFF, 0.05))),
     );
     assert!(
         compile_world(
@@ -570,7 +570,7 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
             .with_blend_distance(5.0)
             .with_weight(0.6)
             .with_layers(ZoneLayerMask::ALL.value())
-            .with_profile(profile_handle(&bindings, send("hall", 1.0, 0xFF, 0.05))),
+            .with_profile_handle(profile_handle(&bindings, send("hall", 1.0, 0xFF, 0.05))),
     );
 
     let e_closet = world.spawn();
@@ -594,7 +594,7 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
             .with_priority(0)
             .with_weight(1.0)
             .with_layers(ZoneLayerMask::ALL.value())
-            .with_profile(profile_handle(&bindings, send("outdoors", 1.0, 0xFF, 0.05))),
+            .with_profile_handle(profile_handle(&bindings, send("outdoors", 1.0, 0xFF, 0.05))),
     );
 
     let mut room_entities = HashMap::new();
@@ -658,7 +658,7 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
             .with_blend_distance(2.0)
             .with_weight(1.0)
             .with_layers(ZoneLayerMask::ALL.value())
-            .with_profile(profile_handle(&bindings, send("poly", 1.0, 0xFF, 0.05))),
+            .with_profile_handle(profile_handle(&bindings, send("poly", 1.0, 0xFF, 0.05))),
     );
     let _ = compile_world(
         &mut world,

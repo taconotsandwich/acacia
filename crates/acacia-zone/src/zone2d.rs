@@ -1,5 +1,7 @@
+use crate::engine::ZoneProfileHandle;
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
+use acacia_core::AssetRef;
 use acacia_core::{AssetId, Vector2};
 use acacia_curve::Curve;
 use acacia_ecs::{Component, World, WorldTransform2D};
@@ -141,16 +143,18 @@ impl Zone2D {
         self
     }
 
-    pub fn profile(&self) -> &Handle<ZoneProfile> {
-        &self.profile
+    pub fn profile(&self) -> AssetRef<ZoneProfile> {
+        AssetRef::new(self.profile.id())
     }
 
-    pub fn set_profile(&mut self, profile: Handle<ZoneProfile>) {
-        self.profile = profile;
+    pub fn set_profile(&mut self, profile: AssetRef<ZoneProfile>) {
+        if self.profile.id() != profile.id() {
+            self.set_profile_handle(Handle::new(profile.id()));
+        }
     }
 
-    pub fn with_profile(mut self, profile: Handle<ZoneProfile>) -> Self {
-        self.profile = profile;
+    pub fn with_profile(mut self, profile: AssetRef<ZoneProfile>) -> Self {
+        self.set_profile(profile);
         self
     }
 

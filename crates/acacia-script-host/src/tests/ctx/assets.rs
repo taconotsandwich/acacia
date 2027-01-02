@@ -182,14 +182,14 @@ mod with_the_asset_stack {
                 _: &[u8],
                 _: &mut acacia_loader::LoadContext,
             ) -> Result<Self::Asset, acacia_loader::AssetError> {
-                Ok(acacia_node::NodeAsset(self.0.clone()))
+                Ok(acacia_node::engine::node_asset(self.0.clone()))
             }
             fn extensions(&self) -> &[&str] {
                 &["acacia"]
             }
         }
         server.register_loader(NodeFixtureLoader(node_file));
-        server.add_catalog(TestCatalog::new().with_entry(id, "project://actor", crate::ctx::NodeAsset::TYPE_NAME));
+        server.add_catalog(TestCatalog::new().with_entry(id, "project://actor", acacia_node::NodeAsset::TYPE_NAME));
         let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &[]);
         assert_eq!(loaded.state(), AssetState::Loaded);
         let mut world = World::new();
@@ -199,11 +199,11 @@ mod with_the_asset_stack {
         let mut scope = DeferredWorldScope::enter(&mut world);
         let root = {
             let mut ctx = exclusive_ctx(scope.world(), &seams);
-            let asset = Assets::load(&ctx, AssetRef::<crate::ctx::NodeAsset>::new(id)).unwrap();
-            assert_eq!(asset.asset_ref(), AssetRef::<crate::ctx::NodeAsset>::new(id));
-            let resolved = Assets::resolve::<crate::ctx::NodeAsset>(&ctx, "project://actor").unwrap();
+            let asset = Assets::load(&ctx, AssetRef::<acacia_node::NodeAsset>::new(id)).unwrap();
+            assert_eq!(asset.asset_ref(), AssetRef::<acacia_node::NodeAsset>::new(id));
+            let resolved = Assets::resolve::<acacia_node::NodeAsset>(&ctx, "project://actor").unwrap();
             let by_key = Assets::load(&ctx, resolved).unwrap();
-            assert_eq!(by_key.asset_ref(), AssetRef::<crate::ctx::NodeAsset>::new(id));
+            assert_eq!(by_key.asset_ref(), AssetRef::<acacia_node::NodeAsset>::new(id));
             drop(by_key);
             crate::ctx::World::spawn(&mut ctx, &asset, crate::ctx::SpawnOptions::default()).unwrap()
         };

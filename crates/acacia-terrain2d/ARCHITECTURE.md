@@ -28,7 +28,7 @@ Package: `acacia-terrain2d`. Zone: runtime.
 | `mesh`, `fill`, `edges`, `corners`, `mesh_cache` | `ShapeMesh`, `ShapeEdgeBatch`, `ShapeVertex`, `ShapeMeshSettings`; `ShapeMeshCache` and `rebuild_terrain_2d_mesh_system` |
 | `collider`, `plugin` | `sync_terrain_2d_collider_system` (`physics-2d`); `TerrainPlugin2D` |
 | `render`, `render_pipeline`, `render_resources`, `render_upload`, `shaders` | `TERRAIN2D_DRAW_CONTRIBUTOR`, `TerrainRenderPlugin2D` (`render-2d`); `SHAPE_SHADER_VARIANTS` (`shader-authoring`) and `src/shaders/terrain2d.wgsl` minified by `build.rs` |
-| `src/engine.rs`, `src/script.rs` | Validated `check_terrain_2d`/`apply_terrain_2d` hooks and `ShapeProfile` helpers; opt-in script API re-exports |
+| `src/engine.rs`, `src/script.rs` | Validated `check_terrain_2d`/`apply_terrain_2d` hooks, `ShapeProfile` helpers and the loaded profile of a terrain (`Terrain2DProfileHandle`); opt-in script API re-exports |
 
 ## Key types
 

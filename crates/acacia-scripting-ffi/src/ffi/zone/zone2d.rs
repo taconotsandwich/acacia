@@ -7,6 +7,7 @@ use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, slice};
 use acacia_loader::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode, report};
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::{Zone2D, ZoneShape2D};
 
 use super::{
@@ -86,7 +87,7 @@ fn decode(data: &FfiZone2D, points: &[Vector2]) -> Result<ZoneShape2D, StatusCod
         .with_blend_distance(data.blend_distance)
         .with_weight(data.weight)
         .with_layers(data.layers)
-        .with_profile(Handle::new(AssetId::NIL));
+        .with_profile_handle(Handle::new(AssetId::NIL));
     probe.validate().map_err(zone_error)?;
     Ok(shape)
 }
@@ -108,7 +109,7 @@ fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
         ),
     };
     FfiZone2D {
-        profile: profile_bytes(zone.profile()),
+        profile: profile_bytes(zone.profile_handle()),
         revision: revision_of(world, entity, zone),
         size,
         radius,
@@ -205,7 +206,7 @@ impl ZoneFfiComponent for Zone2D {
         zone.set_weight(d.weight);
         zone.set_layers(d.layers);
         if let Some(profile) = profile {
-            zone.set_profile(profile);
+            zone.set_profile_handle(profile);
         }
     }
 

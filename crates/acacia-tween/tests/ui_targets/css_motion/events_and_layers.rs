@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Vector2;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_value::Value;
 
 #[test]
@@ -207,7 +208,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
 
     let make_canvas = |doc: Handle<NodeAsset>, mode, placement: Option<acacia_core::Entity>, clock| {
         UICanvas::default()
-            .with_document_id(doc)
+            .with_document_id_handle(doc)
             .with_mode(mode)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)
@@ -312,7 +313,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     app.world.add_component(
         canvas,
         UICanvas::default()
-            .with_document_id(Handle::new(AssetId::new()))
+            .with_document_id_handle(Handle::new(AssetId::new()))
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)

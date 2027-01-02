@@ -1,6 +1,7 @@
 use acacia_core::{AssetId, SettingBlend, SettingOverride, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D};
 use glam::{Quat, Vec3};
@@ -43,7 +44,7 @@ fn spawn_zone(world: &mut World, exposure: ExposureOverride, weight: f32) {
             })
             .with_weight(weight)
             .with_layers(1)
-            .with_profile(profile),
+            .with_profile_handle(profile),
     );
     world.add_component(zone, placed(Vec3::ZERO));
 }

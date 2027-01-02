@@ -2,8 +2,8 @@ use super::types::{TreeAction, TreeDamage};
 use crate::support::tree_fixture;
 use acacia_core::engine::EntityBits;
 use acacia_core::{
-    AssetRef, Color, Color32, Entity, Matrix4x4, Quaternion, RangeInt, Rect, RectInt, Resource, Vector2, Vector2Int,
-    Vector3, Vector3Int, Vector4,
+    Asset, AssetRef, Color, Color32, Entity, Matrix4x4, Quaternion, RangeInt, Rect, RectInt, Resource, Vector2,
+    Vector2Int, Vector3, Vector3Int, Vector4,
 };
 use acacia_script_rs::script::serializable;
 use acacia_tree::LoadMode;
@@ -11,6 +11,10 @@ use uuid::Uuid;
 
 pub struct TextureAsset;
 impl Resource for TextureAsset {}
+
+impl Asset for TextureAsset {
+    const TYPE_NAME: &'static str = "test.texture";
+}
 
 /// The managed `TreeLeafSet`, field for field, with Rust field names.
 #[serializable(name = "Acacia.Engine.Tests.TreeLeafSet")]

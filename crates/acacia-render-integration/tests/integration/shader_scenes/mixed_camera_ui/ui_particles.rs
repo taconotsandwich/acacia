@@ -41,7 +41,7 @@ fn render(bits: u64) -> UIImage {
 
 fn overlay_canvas(document: acacia_loader::Handle<NodeAsset>) -> UICanvas {
     UICanvas::default()
-        .with_document_id(document)
+        .with_document_id_handle(document)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(PRIMARY_WINDOW_ID)
@@ -189,7 +189,8 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
             .unwrap(),
     );
 
-    let doc_bytes = acacia_node::binary::write::write_binary(&doc.0).expect("encode UI node document");
+    let doc_bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&doc))
+        .expect("encode UI node document");
     let handle = app
         .world
         .resource_mut::<AssetServer>()
@@ -400,7 +401,8 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.world.add_component(emitter, RenderLayers(1 << 1));
 
     let doc = compiled_vfx_doc(VFX_MARKUP);
-    let doc_bytes = acacia_node::binary::write::write_binary(&doc.0).expect("encode UI node document");
+    let doc_bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&doc))
+        .expect("encode UI node document");
     let ui_handle = app
         .world
         .resource_mut::<AssetServer>()

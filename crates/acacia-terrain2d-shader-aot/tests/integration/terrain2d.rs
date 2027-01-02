@@ -1,5 +1,6 @@
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Rect, Vector2};
+use acacia_terrain2d::engine::Terrain2DProfileHandle;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
@@ -112,7 +113,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     acacia_render2d::engine::set_sprite_normal_map(&mut edge, Some(loaded(normal_image.as_ref().clone())));
     let mut terrain = Terrain2D::default();
     terrain.set_fill_pixels_per_unit(1.0).unwrap();
-    terrain.set_profile(loaded(acacia_terrain2d::engine::new_shape_profile(
+    terrain.set_profile_handle(loaded(acacia_terrain2d::engine::new_shape_profile(
         ShapeFill {
             texture: Some(fill),
             normal_map: Some(normal),

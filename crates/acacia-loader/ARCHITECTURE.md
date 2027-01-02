@@ -147,4 +147,4 @@ and `ref_count_cleanup_system` runs `enforce_memory_budget` every 30 frames.
 ## Entry points
 
 - `AssetLoaderPlugin`; `AssetServer::{add_catalog,add_provider,register_loader,loader_type_names,load,load_key}`; `Handle::{get,state}`; `AssetEvent`.
-- `script`: opt-in script surface re-exporting `Handle`, `Bytes` and `Text`.
+- `script`: opt-in script surface re-exporting `Bytes` and `Text`. `Handle` is engine API: scripts name assets by `AssetRef` and hold them by `AssetHandle`.

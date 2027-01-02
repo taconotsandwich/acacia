@@ -6,6 +6,7 @@ use acacia_input::{Input, InputPlugin, engine::InputState};
 use acacia_input_core::raw::TextInputPurpose;
 use acacia_loader::Handle;
 use acacia_node::NodeAsset;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentAssets, UIDocumentStore, UIWorldViews,
     set_presentation_class, try_presentation_focus,
@@ -38,7 +39,7 @@ fn spawn_gallery_canvas(app: &mut App, markup: &str) -> acacia_core::Entity {
     app.world.insert(
         entity,
         UICanvas::default()
-            .with_document_id(handle)
+            .with_document_id_handle(handle)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)

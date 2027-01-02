@@ -3,6 +3,7 @@ use super::surface::{SurfaceRenderer, SurfaceScene};
 use acacia_core::Vector3;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
+use acacia_zone::engine::ZoneProfileHandle;
 
 pub fn qualify(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
@@ -108,7 +109,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                             size: Vector3::splat(20.0),
                                         })
                                         .with_layers(1)
-                                        .with_profile(profile),
+                                        .with_profile_handle(profile),
                                 );
                                 app.world.insert(
                                     zone,

@@ -173,7 +173,7 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
-        .set_terrain_data(data);
+        .set_terrain_data_handle(data);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         let mut heightmap = Slot::new(0_u32);
@@ -192,7 +192,7 @@ fn get_resolutions_rejects_unloaded_terrain_data() {
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
-        .set_terrain_data(Handle::new(AssetId::new()));
+        .set_terrain_data_handle(Handle::new(AssetId::new()));
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         let mut heightmap = Slot::new(0_u32);
@@ -240,7 +240,7 @@ fn get_physics_writes_the_terrain_data_collider_material() {
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
-        .set_terrain_data(data);
+        .set_terrain_data_handle(data);
     with_scoped_world(&mut world, || {
         let mut physics = Slot::new(FfiTerrainPhysics {
             friction: f32::NAN,
@@ -270,7 +270,7 @@ fn get_physics_reports_unloaded_data_missing_terrain_and_null_out() {
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
-        .set_terrain_data(Handle::new(AssetId::new()));
+        .set_terrain_data_handle(Handle::new(AssetId::new()));
     let bare = world.spawn();
     with_scoped_world(&mut world, || {
         let mut physics = Slot::new(FfiTerrainPhysics {
@@ -323,7 +323,7 @@ fn sample_height_respects_terrain_world_origin() {
     world.add_component(
         terrain_entity,
         Terrain3D::default()
-            .with_terrain_data(data_handle)
+            .with_terrain_data_handle(data_handle)
             .with_world_origin_xz(Vector2::new(100.0, 50.0))
             .with_streaming_config(StreamingConfig {
                 load_distance: 1_000.0,

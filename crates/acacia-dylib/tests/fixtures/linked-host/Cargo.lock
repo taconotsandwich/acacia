@@ -276,6 +276,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-node",
  "acacia-script-fields",
  "acacia-script-manifest",
  "acacia-script-time",

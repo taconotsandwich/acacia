@@ -1,6 +1,7 @@
 //! C# script verification of `Terrain3D.CreateTile` and `Terrain3D.UpdateTile`
 //! rules on asset-listed vs unlisted cells.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -42,7 +43,7 @@ fn script_create_tile_refuses_listed_cell_and_update_changes_running_copy_only()
     });
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
         Terrain3D::default()
-            .with_terrain_data(terrain_data)
+            .with_terrain_data_handle(terrain_data)
             .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig::default())
             .with_clipmap_levels(6)

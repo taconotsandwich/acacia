@@ -4,6 +4,7 @@ use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::engine::terrain3d as terrain_engine;
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use acacia_terrain::{Terrain3D, TerrainTile, TerrainTileData, TerrainTileError, TileState};
 use glam::UVec2;
 
@@ -74,7 +75,7 @@ pub(super) fn resolve_resident_tile_terrain(
         set_last_error("entity has no Terrain3D component");
         return Err(StatusCode::ComponentNotFound);
     };
-    let Some(data) = terrain.terrain_data().get() else {
+    let Some(data) = terrain.terrain_data_handle().get() else {
         set_last_error("Terrain3D.terrain_data handle is not loaded");
         return Err(StatusCode::InvalidArgument);
     };

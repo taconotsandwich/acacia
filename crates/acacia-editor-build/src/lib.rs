@@ -90,7 +90,7 @@ pub fn prepare_assets(package: &str, root: &Path, out: &Path) -> Result<Vec<Stri
                     source,
                 }
             })?;
-            acacia_node::binary::write::write_binary(&asset.0)
+            acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&asset))
                 .map_err(|source| PrepareAssetsError::Encode { uri, source })?
         } else {
             let source_path = root.join(path);

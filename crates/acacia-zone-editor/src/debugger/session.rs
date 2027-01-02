@@ -1,6 +1,7 @@
 //! Session fallback zone query evaluator from authored `EditorState` and `.acaciadata` profiles.
 
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_zone::engine::ZoneProfileHandle;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -325,7 +326,7 @@ fn build_zone_2d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
                 .unwrap_or(1) as u32,
         )
         .with_falloff(OptionalCurveField::decode_group("Zone2D", "Falloff", table).unwrap_or_default())
-        .with_profile(profile)
+        .with_profile_handle(profile)
 }
 
 fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> Zone3D {
@@ -399,7 +400,7 @@ fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
                 .unwrap_or(1) as u32,
         )
         .with_falloff(OptionalCurveField::decode_group("Zone3D", "Falloff", table).unwrap_or_default())
-        .with_profile(profile)
+        .with_profile_handle(profile)
 }
 
 fn world_pose_2d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<String>) -> WorldTransform2D {

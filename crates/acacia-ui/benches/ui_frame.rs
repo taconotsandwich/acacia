@@ -15,6 +15,7 @@
 //! on eight screens, and on eight cards of one screen, each resolved by
 //! itself.
 
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::hint::black_box;
 use std::time::Duration;
 
@@ -106,7 +107,8 @@ fn compiled(template: &str, body: &str) -> Handle<NodeAsset> {
     let html = format!("<!DOCTYPE html><html><head><style>{STYLE}</style>{template}</head><body>{body}</body></html>");
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine manifest assembles");
     let compiled = acacia_ui_compiler::compile_ui_document("bench/screen.html", &html, &manifest).expect("compiles");
-    let bytes = acacia_node::binary::write::write_binary(&compiled.0).expect("encodes");
+    let bytes =
+        acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&compiled)).expect("encodes");
     let id = AssetId::from_uuid(uuid::Uuid::from_u128(0x5c4ee7));
     let loaded = NodeAssetLoader.load(&bytes, &mut LoadContext::new(id)).expect("loads");
     let handle = Handle::new(id);
@@ -139,7 +141,7 @@ impl Mounted {
         app.world.add_component(
             canvas,
             UICanvas::default()
-                .with_document_id(document)
+                .with_document_id_handle(document)
                 .with_target_window(PRIMARY_WINDOW_ID)
                 .with_mode(RenderMode::ScreenSpaceOverlay)
                 .with_scale_mode(CanvasScaleMode::ConstantPixelSize),

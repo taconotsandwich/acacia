@@ -50,7 +50,7 @@ pub fn install(world: &mut World, file: NodeFile, waiting: bool) -> (AssetId, Ha
             if let Some(id) = self.dependency.filter(|id| *id != context.asset_id) {
                 context.add_dependency(id);
             }
-            Ok(NodeAsset(self.file.clone()))
+            Ok(acacia_node::engine::node_asset(self.file.clone()))
         }
         fn extensions(&self) -> &[&str] {
             &["acacia"]

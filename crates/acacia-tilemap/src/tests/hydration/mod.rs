@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
@@ -162,7 +163,7 @@ fn hydration_marker_invalidates_when_tile_data_handle_changes() {
     hydrate_tilemap_2d_tiles_system(&mut world);
 
     let mut changed = world.get_component::<Tilemap2D>(entity).unwrap().clone();
-    changed.set_tile_data(second.clone());
+    changed.set_tile_data_handle(second.clone());
     world.add_component(entity, changed);
 
     hydrate_tilemap_2d_tiles_system(&mut world);

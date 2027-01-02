@@ -9,6 +9,7 @@ use acacia_editor_host::world_view::extensions::{
     resolve_world_view_asset,
 };
 use acacia_render2d::PixelsPerUnit;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 use acacia_tilemap::{Tilemap2D, encode_tilemap_sort_key};
 use glam::Vec2;
 
@@ -31,7 +32,7 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
         let Some(transform) = context.world.get_component::<WorldTransform2D>(entity) else {
             return;
         };
-        let Some(tileset) = resolve_world_view_asset(context.world, tilemap.tileset()) else {
+        let Some(tileset) = resolve_world_view_asset(context.world, tilemap.tileset_handle()) else {
             return;
         };
         // Tilemaps honour only their transform position (rotation/scale

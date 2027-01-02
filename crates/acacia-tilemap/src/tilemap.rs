@@ -13,7 +13,9 @@
 //! shape but mirrors the way `acacia-render2d::SpriteRenderer` carries
 //! `Handle<Sprite>` alongside the data fields.
 
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::AssetRef;
 use acacia_core::engine::{ToGlam, ToScript, glam_slice};
 use acacia_core::{Color, Entity, RectInt, Vector2, Vector2Int};
 use acacia_ecs::Component;
@@ -129,6 +131,30 @@ pub struct Tilemap2D {
     dirty_history: DirtyHistory,
 }
 
+impl crate::engine::tilemap2d::Tilemap2DHandles for Tilemap2D {
+    fn tileset_handle(&self) -> &Handle<Tileset2D> {
+        &self.tileset
+    }
+
+    fn set_tileset_handle(&mut self, tileset: Handle<Tileset2D>) {
+        self.tileset = tileset;
+        self.bump_revision();
+        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
+        self.collision_dirty.mark_all(self.revision);
+    }
+
+    fn tile_data_handle(&self) -> &Handle<TileData2D> {
+        &self.tile_data
+    }
+
+    fn set_tile_data_handle(&mut self, tile_data: Handle<TileData2D>) {
+        self.tile_data = tile_data;
+        self.bump_revision();
+        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
+        self.collision_dirty.mark_all(self.revision);
+    }
+}
+
 impl Tilemap2D {
     /// Tilemap with `bounds` and every cell empty. The hydration system
     /// replaces the bounds and cells once the referenced [`TileData2D`] asset
@@ -205,12 +231,12 @@ impl Tilemap2D {
         self
     }
 
-    pub fn tileset(&self) -> &Handle<Tileset2D> {
-        &self.tileset
+    pub fn tileset(&self) -> AssetRef<Tileset2D> {
+        AssetRef::new(self.tileset.id())
     }
 
-    pub fn tile_data(&self) -> &Handle<TileData2D> {
-        &self.tile_data
+    pub fn tile_data(&self) -> AssetRef<TileData2D> {
+        AssetRef::new(self.tile_data.id())
     }
 
     /// The cells the tilemap stores. Every cell outside them is empty.
@@ -520,24 +546,22 @@ impl Tilemap2D {
         self.collision_dirty.mark_all(self.revision);
     }
 
-    pub fn set_tileset(&mut self, tileset: Handle<Tileset2D>) {
-        self.tileset = tileset;
-        self.bump_revision();
-        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
-        self.collision_dirty.mark_all(self.revision);
+    pub fn set_tileset(&mut self, tileset: AssetRef<Tileset2D>) {
+        if self.tileset.id() != tileset.id() {
+            self.set_tileset_handle(Handle::new(tileset.id()));
+        }
     }
 
-    pub fn set_tile_data(&mut self, tile_data: Handle<TileData2D>) {
-        self.tile_data = tile_data;
-        self.bump_revision();
-        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
-        self.collision_dirty.mark_all(self.revision);
+    pub fn set_tile_data(&mut self, tile_data: AssetRef<TileData2D>) {
+        if self.tile_data.id() != tile_data.id() {
+            self.set_tile_data_handle(Handle::new(tile_data.id()));
+        }
     }
 
     /// Select a tile-data asset for an animated tilemap frame. The bounds
     /// and cells are cleared until hydration applies the selected asset,
     /// which carries the frame's own bounds.
-    pub fn set_tile_data_frame(&mut self, tile_data: Handle<TileData2D>) {
+    pub(crate) fn set_tile_data_frame(&mut self, tile_data: Handle<TileData2D>) {
         if self.tile_data.id() == tile_data.id() {
             return;
         }

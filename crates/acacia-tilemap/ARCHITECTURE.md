@@ -30,7 +30,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 | `scene_tiles` | `sync_tilemap_2d_scene_tiles_system`, `TilemapSceneTileChild2D`, `TilemapSceneTileState2D` over `acacia-tilemap-core`'s `SceneTileInstances` |
 | `collision`, `occluder`, `tile_merge`, `tile_geometry`, `navigation` | 2D colliders (`generate_tilemap_2d_colliders_system`), 2D shadow occluders (`generate_tilemap_2d_occluders_system`), greedy solid merge, shared tile outlines, `tilemap_navigation_sources_system` |
 | `src/shaders/` | `tilemap.wgsl`; `build.rs` minifies it and the shared `shaders/common` modules into `OUT_DIR` |
-| `src/script.rs`, `src/engine.rs` | Opt-in `Acacia.Engine.Tilemap2D` script surface; `engine::tilemap2d` internal accessors, byte codecs, cell outlines and validated check/apply hooks |
+| `src/script.rs`, `src/engine.rs` | Opt-in `Acacia.Engine.Tilemap2D` script surface; `engine::tilemap2d` the loaded assets of a tilemap (`Tilemap2DHandles`), internal accessors, byte codecs, cell outlines and validated check/apply hooks |
 
 ## Key types
 

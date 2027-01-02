@@ -2,6 +2,7 @@ use super::*;
 use acacia_core::Color;
 use acacia_core::engine::ToScript;
 use acacia_material::ContactShadowConfig;
+use acacia_zone::engine::ZoneProfileHandle;
 
 #[derive(Clone, Copy, Debug)]
 struct Scene {
@@ -102,8 +103,10 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         contact_override.length = acacia_core::SettingOverride::set(length);
         acacia_zone::engine::insert_zone_override(&mut authored, &binding, contact_override).unwrap();
         let zone = app.world.spawn();
-        app.world
-            .add_component(zone, acacia_zone::Zone3D::default().with_profile(loaded(authored)));
+        app.world.add_component(
+            zone,
+            acacia_zone::Zone3D::default().with_profile_handle(loaded(authored)),
+        );
     }
     if blocker {
         shadow_occluder(&mut app, FACE + Vec3::new(-0.8, 0.0, 0.8), 0.8);

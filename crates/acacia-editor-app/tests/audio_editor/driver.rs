@@ -8,6 +8,7 @@ use acacia_loader::{
 };
 use acacia_runtime::NativeScriptHost;
 use acacia_script_fields::PendingScriptFields;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowEvent,
     WindowEventKind, WindowInputFrames, WindowMenus, WindowState, Windows,
@@ -182,7 +183,7 @@ fn compiled_document_bytes(markup: &str) -> Vec<u8> {
         .expect("editor UI source in the workspace");
     let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
-    acacia_node::binary::write::write_binary(&compiled.0).unwrap()
+    acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&compiled)).unwrap()
 }
 
 fn load_compiled_document(bytes: &[u8]) -> NodeAsset {
@@ -339,7 +340,7 @@ fn fixture_with_document(
     app.world.add_component(
         entity,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)

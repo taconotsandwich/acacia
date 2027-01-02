@@ -164,7 +164,7 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
         return;
     };
     let server = world.get_resource::<AssetServer>();
-    let Some(tileset) = loaded_tileset(server.as_deref(), tilemap.tileset()) else {
+    let Some(tileset) = loaded_tileset(server.as_deref(), tilemap.tileset_handle()) else {
         return;
     };
     let transform = world

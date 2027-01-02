@@ -2,6 +2,7 @@
 //! its camera and the scene's atmosphere lights, against the CPU model.
 
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_zone::engine::ZoneProfileHandle;
 use std::sync::Arc;
 
 use acacia_app::App;
@@ -344,7 +345,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
                 size: Vector3::splat(10.0),
             })
             .with_layers(1)
-            .with_profile(profile),
+            .with_profile_handle(profile),
     );
     app.world.insert(
         zone,

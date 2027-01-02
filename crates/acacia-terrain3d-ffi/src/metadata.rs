@@ -6,6 +6,7 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_terrain::Terrain3D;
 use acacia_terrain::engine::terrain3d as terrain_engine;
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 
 /// Returns the cached `(min, max)` height range from the loaded
 /// `TerrainData`, written into the two `f32` out-pointers. Returns
@@ -34,7 +35,7 @@ pub extern "C" fn acacia_terrain3d_get_height_range(
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::InvalidArgument;
             };
-            let Some(data) = terrain.terrain_data().get() else {
+            let Some(data) = terrain.terrain_data_handle().get() else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return StatusCode::InvalidArgument;
             };
@@ -103,7 +104,7 @@ pub extern "C" fn acacia_terrain3d_get_layer_count(entity: FfiEntity) -> i32 {
             let Some(terrain) = world.get_component::<Terrain3D>(e) else {
                 return -1;
             };
-            let Some(data) = terrain.terrain_data().get() else {
+            let Some(data) = terrain.terrain_data_handle().get() else {
                 return -1;
             };
             terrain_engine::terrain_data_layers(&data).len() as i32
@@ -159,7 +160,7 @@ pub extern "C" fn acacia_terrain3d_get_resolutions(
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::InvalidArgument;
             };
-            let Some(data) = terrain.terrain_data().get() else {
+            let Some(data) = terrain.terrain_data_handle().get() else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return StatusCode::InvalidArgument;
             };

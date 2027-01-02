@@ -145,13 +145,13 @@ pub trait Asset: Resource {
 
 #[derive(Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct AssetRef<T: Resource> {
+pub struct AssetRef<T: Asset> {
     id: AssetId,
     #[serde(skip)]
     _marker: PhantomData<fn() -> T>,
 }
 
-impl<T: Resource> AssetRef<T> {
+impl<T: Asset> AssetRef<T> {
     pub const fn nil() -> Self {
         Self {
             id: AssetId::NIL,
@@ -179,35 +179,35 @@ impl<T: Resource> AssetRef<T> {
     }
 }
 
-impl<T: Resource> Default for AssetRef<T> {
+impl<T: Asset> Default for AssetRef<T> {
     fn default() -> Self {
         Self::nil()
     }
 }
 
-impl<T: Resource> Clone for AssetRef<T> {
+impl<T: Asset> Clone for AssetRef<T> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<T: Resource> Copy for AssetRef<T> {}
+impl<T: Asset> Copy for AssetRef<T> {}
 
-impl<T: Resource> fmt::Debug for AssetRef<T> {
+impl<T: Asset> fmt::Debug for AssetRef<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "AssetRef<{}>({})", core::any::type_name::<T>(), self.id)
     }
 }
 
-impl<T: Resource> PartialEq for AssetRef<T> {
+impl<T: Asset> PartialEq for AssetRef<T> {
     fn eq(&self, other: &Self) -> bool {
         self.id == other.id
     }
 }
 
-impl<T: Resource> Eq for AssetRef<T> {}
+impl<T: Asset> Eq for AssetRef<T> {}
 
-impl<T: Resource> core::hash::Hash for AssetRef<T> {
+impl<T: Asset> core::hash::Hash for AssetRef<T> {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.id.hash(state);
     }

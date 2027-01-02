@@ -1,5 +1,6 @@
 //! World-aware authoring and loading codecs for `#[derive(NodeComponent)]` UI components.
 
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::Arc;
 
 use acacia_core::{AssetId, AssetState, Entity, WindowId};
@@ -141,7 +142,7 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
         let table = expect_table(value, "UICanvas")?;
         let mut canvas = UICanvas::decode_component(value)?;
         let doc_id = canvas.document_id().id();
-        canvas.set_document_id(ui_document_handle(world, doc_id));
+        canvas.set_document_id_handle(ui_document_handle(world, doc_id));
         canvas.set_target_camera(
             optional_entity_ref(world, table, "TargetCamera")?
                 .map(acacia_render::engine::camera_ref_from_entity_unchecked),

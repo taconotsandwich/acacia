@@ -137,7 +137,7 @@ impl AssetLoads {
                     let data = handle
                         .get()
                         .ok_or_else(|| ClientApplyError::NodeAsset("loaded asset has no data".into()))?;
-                    files.insert(*asset, data.0.clone());
+                    files.insert(*asset, acacia_node::engine::node_asset_file(&data).clone());
                 }
                 AssetState::Failed => {
                     return Err(ClientApplyError::NodeAsset(

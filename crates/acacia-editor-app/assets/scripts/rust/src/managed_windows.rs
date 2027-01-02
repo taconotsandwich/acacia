@@ -3,6 +3,7 @@
 //! overlay's panel content in its panel in the viewport, and the shown
 //! settings page's GUI in the Inspector's page area.
 
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::collections::BTreeMap;
 
 use acacia_app::{App, FrameDemand, SortLayer, SortOrder};
@@ -334,7 +335,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     if let Some(canvas) = canvas {
         let mut component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let revision = component.document_id().id() == asset;
-        component.set_document_id(handle.clone());
+        component.set_document_id_handle(handle.clone());
         if revision {
             let doc = handle.get().expect("the handle was loaded above");
             world.resource_scope::<UIDocumentStore, _>(|world, mut store| {
@@ -349,7 +350,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     world.add_component(
         canvas,
         UICanvas::default()
-            .with_document_id(handle)
+            .with_document_id_handle(handle)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)

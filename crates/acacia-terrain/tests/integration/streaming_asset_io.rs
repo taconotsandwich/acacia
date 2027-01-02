@@ -18,6 +18,7 @@
 //! `handle.set_loaded` directly. This file is the first place we
 //! exercise the production wiring end-to-end.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -171,7 +172,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_by_id() {
     world.add_component(
         terrain_entity,
         Terrain3D::default()
-            .with_terrain_data(terrain_data_handle)
+            .with_terrain_data_handle(terrain_data_handle)
             .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig {
                 load_distance: 10_000.0,
@@ -284,7 +285,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
     world.add_component(
         terrain_entity,
         Terrain3D::default()
-            .with_terrain_data(handle)
+            .with_terrain_data_handle(handle)
             .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig {
                 load_distance: 10_000.0,
@@ -468,7 +469,7 @@ fn absent_cell_stays_unloaded_without_issuing_load_when_server_present() {
     world.add_component(
         terrain,
         Terrain3D::default()
-            .with_terrain_data(data_handle)
+            .with_terrain_data_handle(data_handle)
             .with_streaming_config(StreamingConfig {
                 load_distance: 10_000.0,
                 hysteresis_margin: 100.0,
@@ -545,7 +546,7 @@ fn failed_tile_stays_latched_and_recovers_on_reimport_without_moving() {
     world.add_component(
         terrain,
         Terrain3D::default()
-            .with_terrain_data(data_handle)
+            .with_terrain_data_handle(data_handle)
             .with_streaming_config(StreamingConfig {
                 load_distance: 10_000.0,
                 hysteresis_margin: 100.0,
@@ -709,7 +710,7 @@ fn scripted_tile_survives_terrain_data_reload_and_logs_one_warning_on_conflict()
     world.add_component(
         terrain,
         Terrain3D::default()
-            .with_terrain_data(data_handle.clone())
+            .with_terrain_data_handle(data_handle.clone())
             .with_streaming_config(StreamingConfig {
                 load_distance: 100.0,
                 hysteresis_margin: 10.0,
@@ -854,7 +855,10 @@ fn reloading_terrain_data_evicts_removed_or_replaced_streamed_tiles() {
     world.insert_resource(server);
     world.insert_resource(acacia_terrain::TerrainGpuReleaseQueue::default());
     let terrain = world.spawn();
-    world.add_component(terrain, Terrain3D::default().with_terrain_data(data_handle.clone()));
+    world.add_component(
+        terrain,
+        Terrain3D::default().with_terrain_data_handle(data_handle.clone()),
+    );
 
     let camera = Vec3::new(32.0, 0.0, 32.0);
     terrain_streaming_system(&mut world, camera);
@@ -952,7 +956,7 @@ fn mismatched_tile_resolution_stays_non_active_and_recovers_on_reload() {
     register_components(&mut world);
     world.insert_resource(server);
     let terrain = world.spawn();
-    world.add_component(terrain, Terrain3D::default().with_terrain_data(data_handle));
+    world.add_component(terrain, Terrain3D::default().with_terrain_data_handle(data_handle));
 
     let camera = Vec3::new(32.0, 0.0, 32.0);
     terrain_streaming_system(&mut world, camera);

@@ -1,6 +1,7 @@
 //! Picking the World View's 3D terrains along a ray.
 
 use acacia_core::engine::ToGlam;
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -25,7 +26,7 @@ fn nearest_terrain3d_hit(context: &WorldViewContext<'_>, origin: Vec3, direction
         if !context.entity_to_node.contains_key(&entity) {
             return;
         }
-        let Some(terrain_data) = terrain.terrain_data().get() else {
+        let Some(terrain_data) = terrain.terrain_data_handle().get() else {
             return;
         };
         let world_matrix = world

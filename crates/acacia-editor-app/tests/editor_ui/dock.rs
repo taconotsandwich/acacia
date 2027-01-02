@@ -2,6 +2,7 @@ use super::*;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Vector2;
 use acacia_editor_ui::dock::{DockAction, EditorDock};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 #[test]
 fn pointer_click_reaches_tabs_through_the_dock_layers() {
@@ -210,12 +211,17 @@ fn open_panel_window(
         .resource_mut::<EditorDock>()
         .frames
         .insert(window.value(), frame);
-    let document = app.world.get_component::<UICanvas>(main).unwrap().document_id().clone();
+    let document = app
+        .world
+        .get_component::<UICanvas>(main)
+        .unwrap()
+        .document_id_handle()
+        .clone();
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(window)

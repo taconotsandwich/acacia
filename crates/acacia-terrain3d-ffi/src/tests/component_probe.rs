@@ -6,6 +6,7 @@ use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_scripting_ffi::ffi::component_probe::{
     acacia_component_exists, acacia_component_first, acacia_component_get_enabled, acacia_component_set_enabled,
 };
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 
 const COMPONENT_CATEGORY: u32 = 0;
 
@@ -32,7 +33,7 @@ fn terrain_enable_bit_round_trips_through_the_managed_kind() {
     world.add_component(
         entity,
         Terrain3D::default()
-            .with_terrain_data(acacia_loader::Handle::<TerrainData>::new(acacia_core::AssetId::new()))
+            .with_terrain_data_handle(acacia_loader::Handle::<TerrainData>::new(acacia_core::AssetId::new()))
             .with_world_origin_xz(Vector2::ZERO)
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)

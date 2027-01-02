@@ -18,6 +18,7 @@
 //! [`crate::render_contributor::TILEMAP_DRAW_CONTRIBUTOR`] and consumes the
 //! prepared frame each graph execute.
 
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::SortLayer;
 use acacia_core::engine::ToGlam;
 use std::{
@@ -427,7 +428,7 @@ fn prepare_tilemap_with_prepared_tables(
         sort_mode: TilemapSortMode::None,
         draw_slices: Vec::new(),
         atlas_index,
-        tileset: tilemap.tileset().clone(),
+        tileset: tilemap.tileset_handle().clone(),
     })
 }
 

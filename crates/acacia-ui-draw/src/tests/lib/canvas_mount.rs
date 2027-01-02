@@ -3,6 +3,7 @@
 //! same document. Drawing it there leaves it in the store as it was, with the
 //! listeners registered on it.
 
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::{Arc, Mutex};
 
 use super::*;
@@ -42,7 +43,7 @@ pub(super) fn overlay(markup: &str) -> UICanvas {
         acacia_ui_mount::test_support::document(markup)
     ));
     UICanvas::default()
-        .with_document_id(handle)
+        .with_document_id_handle(handle)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(PRIMARY_WINDOW_ID)

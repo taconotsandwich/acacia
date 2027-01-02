@@ -241,7 +241,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
                 e,
                 Zone2D::default()
                     .with_shape(ZoneShape2D::Circle { radius: 3.0 })
-                    .with_profile(profile.clone()),
+                    .with_profile_handle(profile.clone()),
             );
             world.add_component(e, WorldTransform2D::identity());
             (e, profile.id())
@@ -440,7 +440,7 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
                         })
                         .with_priority(priority)
                         .with_weight(weight)
-                        .with_profile(profile),
+                        .with_profile_handle(profile),
                 );
                 world.add_component(e, WorldTransform3D::identity());
             }

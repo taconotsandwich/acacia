@@ -10,6 +10,7 @@ use acacia_editor::project::open_project_into_state;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_node::TransformData2D;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones, query_zones_3d};
 use acacia_zone::{
     Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode, ZoneShape2D, ZoneShape3D,
@@ -112,7 +113,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
             .with_blend_distance(0.0)
             .with_weight(1.0)
             .with_layers(ZoneLayerMask::ALL.value())
-            .with_profile(global_handle),
+            .with_profile_handle(global_handle),
     );
 
     // Local box on layer bit 1 (0x2), half-contained at origin (priority 10, weight 1.0).
@@ -136,7 +137,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
             .with_blend_distance(2.0)
             .with_weight(1.0)
             .with_layers(1 << 1)
-            .with_profile(local_handle.clone()),
+            .with_profile_handle(local_handle.clone()),
     );
 
     // Build Zones snapshots from World.
@@ -229,7 +230,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
             .with_blend_distance(1.0)
             .with_weight(1.0)
             .with_layers(1)
-            .with_profile(local_handle),
+            .with_profile_handle(local_handle),
     );
     prepare_zones(&mut world);
     let _ = acacia_zone::engine::snapshot_2d(&world);

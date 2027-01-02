@@ -1,6 +1,7 @@
 //! Integration tests for [`TerrainDataLoader`] decoding baked `AVAL`
 //! payloads of type `acacia.terrain.terraindata`.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::collections::BTreeMap;
 
 use acacia_core::{AssetId, HeightmapFormat};
@@ -147,7 +148,7 @@ fn terrain_data_loader_reads_collision_filter() {
     let handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, data);
-    let terrain = Terrain3D::default().with_terrain_data(handle);
+    let terrain = Terrain3D::default().with_terrain_data_handle(handle);
     assert_eq!(
         terrain.collision_filter(),
         Some(CollisionFilter {

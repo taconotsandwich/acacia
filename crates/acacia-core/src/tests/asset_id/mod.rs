@@ -220,6 +220,9 @@ fn asset_id_is_send_sync() {
 fn asset_ref_clone_debug_hash() {
     struct Dummy;
     impl Resource for Dummy {}
+    impl Asset for Dummy {
+        const TYPE_NAME: &'static str = "test.dummy";
+    }
 
     let r = AssetRef::<Dummy>::new(AssetId::new());
 

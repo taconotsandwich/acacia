@@ -3,6 +3,7 @@
 use acacia_core::Vector3Int;
 use acacia_core::engine::ToScript;
 use acacia_ecs::transform3d::WorldTransform3D;
+use acacia_loader::Handle;
 use acacia_tilemap_core::engine::{Stagger, validate_runtime_auto_tiles};
 use acacia_tilemap_core::{AutoTileError, AutoTileSet, TilemapStaggerAxis, TilemapStaggerIndex};
 use glam::{IVec3, Vec3};
@@ -12,6 +13,18 @@ use crate::{
     CellHit, Chunk3D, TileCell3D, TileData3D, TileData3DDecodeError, TileDef3D, Tilemap3D, Tilemap3DSettingError,
     TilemapCellLayout, Tileset3D, Tileset3DError,
 };
+
+/// The loaded assets a tilemap holds, for the engine code that loads and reads
+/// them. Scripts name assets by reference.
+pub trait Tilemap3DHandles: Sized {
+    fn tileset_handle(&self) -> &Handle<Tileset3D>;
+
+    fn set_tileset_handle(&mut self, tileset: Handle<Tileset3D>);
+
+    fn tile_data_handle(&self) -> &Handle<TileData3D>;
+
+    fn set_tile_data_handle(&mut self, tile_data: Handle<TileData3D>);
+}
 
 pub fn tilemap_3d_revision(tilemap: &Tilemap3D) -> u64 {
     tilemap.content_revision()

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::terrain3d::TerrainDataHandle;
 
 #[test]
 fn streaming_config_defaults_satisfy_hysteresis_invariant() {
@@ -194,7 +195,7 @@ fn terrain_with_loaded_physics() -> Terrain3D {
     let handle = Handle::<TerrainData>::new(acacia_core::AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, data);
-    Terrain3D::default().with_terrain_data(handle)
+    Terrain3D::default().with_terrain_data_handle(handle)
 }
 
 #[test]

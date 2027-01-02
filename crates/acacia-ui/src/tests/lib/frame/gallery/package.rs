@@ -20,7 +20,7 @@ fn package_gallery_checks_compile_ownership_and_schema_without_claiming_behavior
         matches!(entry.obligation(), UIAuthoringObligation::Package { owner, .. } if owner.as_str() == "acacia-video")
     );
     let compiled = compile_ui_document("gallery.html", markup, &manifest).unwrap();
-    let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
+    let bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&compiled)).unwrap();
     let (_asset, loaded) = UINodeDocument::from_node_bytes(&bytes).unwrap();
     assert_eq!(loaded.manifest_digest, manifest.digest());
     let requirement = loaded

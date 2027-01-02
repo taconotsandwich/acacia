@@ -1,3 +1,4 @@
+use crate::engine::terrain3d::TerrainDataHandle;
 use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
@@ -48,7 +49,7 @@ fn terrain_data() -> TerrainData {
 
 fn terrain_component(terrain_data: Handle<TerrainData>) -> Terrain3D {
     Terrain3D::default()
-        .with_terrain_data(terrain_data)
+        .with_terrain_data_handle(terrain_data)
         .with_world_origin_xz(ORIGIN.to_script())
 }
 

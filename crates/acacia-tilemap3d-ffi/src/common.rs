@@ -1,3 +1,4 @@
+use acacia_tilemap3d::engine::Tilemap3DHandles;
 use std::mem::MaybeUninit;
 use std::sync::Arc;
 
@@ -57,7 +58,7 @@ pub(super) fn apply(
 
 pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap3D) -> Result<Arc<Tileset3D>, StatusCode> {
     let server = world.get_resource::<AssetServer>();
-    loaded(server.as_deref(), tilemap.tileset()).ok_or_else(|| {
+    loaded(server.as_deref(), tilemap.tileset_handle()).ok_or_else(|| {
         set_last_error("tileset asset is not loaded");
         StatusCode::InvalidArgument
     })

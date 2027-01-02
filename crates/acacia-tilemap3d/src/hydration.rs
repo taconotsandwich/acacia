@@ -6,6 +6,7 @@
 //! tilemap applied that asset, hydration leaves it alone until the handle
 //! names another, so runtime edits stay.
 
+use crate::engine::Tilemap3DHandles;
 use acacia_core::AssetId;
 use acacia_ecs::Component;
 use acacia_ecs::world::World;
@@ -27,7 +28,7 @@ impl HydratableTilemap for Tilemap3D {
     type Data = TileData3D;
 
     fn tile_data_handle(&self) -> &Handle<Self::Data> {
-        self.tile_data()
+        Tilemap3DHandles::tile_data_handle(self)
     }
 
     fn marker_tile_data(marker: &Self::Marker) -> AssetId {

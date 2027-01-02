@@ -4,6 +4,7 @@
 
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Quaternion, Vector3};
+use acacia_zone::engine::ZoneProfileHandle;
 use std::f32::consts::{FRAC_PI_3, PI};
 
 use acacia_app::App;
@@ -381,7 +382,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
             profile
         };
         app.world
-            .add_component(zone, Zone3D::default().with_profile(loaded(profile(0.1))));
+            .add_component(zone, Zone3D::default().with_profile_handle(loaded(profile(0.1))));
         app.world.add_component(zone, WorldTransform3D::default());
         let blurred = render(&mut app, &target, &gpu);
         assert!(
@@ -404,7 +405,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
         app.world
             .get_component_mut::<Zone3D>(zone)
             .unwrap()
-            .set_profile(loaded(profile(0.0)));
+            .set_profile_handle(loaded(profile(0.0)));
         let capped = render(&mut app, &target, &gpu);
         assert_eq!(outside, capped, "a zero zone radius removes the blur");
     }

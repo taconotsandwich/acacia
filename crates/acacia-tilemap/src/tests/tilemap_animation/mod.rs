@@ -5,7 +5,7 @@ use acacia_core::{AssetId, RectInt, Vector2Int};
 use crate::TileCell2D;
 
 fn frame(id: AssetId) -> TilemapAnimationFrame {
-    TilemapAnimationFrame::new(Handle::new(id))
+    TilemapAnimationFrame::new(acacia_core::AssetRef::new(id))
 }
 
 fn clip(repeat_count: u32, direction: PlaybackDirection) -> (TilemapAnimationClip, [AssetId; 3]) {

@@ -35,7 +35,10 @@ fn import(markup: &str) -> Result<(UINodeDocument, String), String> {
         assert_eq!(output.type_name, NodeAsset::TYPE_NAME);
         let bytes = fs::read(&output.output_path).expect("read cache");
         let (asset, document) = UINodeDocument::from_node_bytes(&bytes).expect("the import wrote a UI node document");
-        assert_eq!(asset.0.header.format_version, acacia_node::NODE_FILE_FORMAT);
+        assert_eq!(
+            acacia_node::engine::node_asset_file(&asset).header.format_version,
+            acacia_node::NODE_FILE_FORMAT
+        );
         (document, output.type_name.clone())
     });
 

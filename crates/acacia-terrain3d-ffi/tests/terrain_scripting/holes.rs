@@ -1,6 +1,7 @@
 //! C# script verification that the hole flags of `Terrain3D.CreateTile` and
 //! `Terrain3D.UpdateTile` reach the tile's hole mask texel for texel.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::collections::BTreeMap;
 
 use acacia_core::{Entity, HeightmapFormat, Vector2};
@@ -71,7 +72,7 @@ fn script_tile_holes_reach_the_hole_mask_texel_for_texel() {
     });
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
         Terrain3D::default()
-            .with_terrain_data(terrain_data)
+            .with_terrain_data_handle(terrain_data)
             .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig::default())
             .with_clipmap_levels(6)

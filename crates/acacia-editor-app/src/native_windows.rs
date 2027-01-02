@@ -1,3 +1,4 @@
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::collections::BTreeMap;
 
 use acacia_app::{App, FrameDemand, SortLayer, SortOrder};
@@ -377,7 +378,7 @@ pub(crate) fn create_canvas_window(
 ) -> Option<(WindowId, Entity)> {
     let document = world.resource::<UIDocumentStore>().iter().find_map(|(entity, _)| {
         let canvas = world.get_component::<UICanvas>(*entity)?;
-        (canvas.target_window() == PRIMARY_WINDOW_ID).then(|| canvas.document_id().clone())
+        (canvas.target_window() == PRIMARY_WINDOW_ID).then(|| canvas.document_id_handle().clone())
     })?;
     let opening = floating_opening_size(floating_logical_sizes(min_size, max_size));
     let id = open_floating_window(world, title, min_size, max_size);
@@ -385,7 +386,7 @@ pub(crate) fn create_canvas_window(
     world.add_component(
         entity,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(id)

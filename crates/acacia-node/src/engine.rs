@@ -1,6 +1,18 @@
 //! Cross-crate engine helpers for `acacia-node` types.
 
-use crate::NodeDimension;
+use crate::{NodeAsset, NodeDimension, NodeFile};
+
+/// The node asset a file decodes to.
+#[inline]
+pub fn node_asset(file: NodeFile) -> NodeAsset {
+    NodeAsset(file)
+}
+
+/// The file a node asset was decoded from.
+#[inline]
+pub fn node_asset_file(asset: &NodeAsset) -> &NodeFile {
+    &asset.0
+}
 
 /// Encode a [`NodeDimension`] to its raw `u8` ABI/wire tag.
 #[inline]

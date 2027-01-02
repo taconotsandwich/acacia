@@ -5,6 +5,7 @@
 //! `Flatten` strength/falloff semantics, cross-border seam continuity for
 //! heights and normals, operation-scope batching, and Play C# height sampling.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::collections::BTreeMap;
 use std::f32::consts::FRAC_PI_2;
 use std::path::{Path, PathBuf};
@@ -677,7 +678,7 @@ fn apply_brush_across_tile_border_has_no_seam_step_in_heights_or_normals() {
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&data_handle);
     acacia_loader::engine::handle_set_loaded(&data_handle, data);
-    let terrain = Terrain3D::default().with_terrain_data(data_handle);
+    let terrain = Terrain3D::default().with_terrain_data_handle(data_handle);
     let make_active = |coord: UVec2, tile_data: TerrainTileData| {
         let h = Handle::<TerrainTileData>::new(AssetId::new());
         acacia_loader::engine::handle_set_loading(&h);

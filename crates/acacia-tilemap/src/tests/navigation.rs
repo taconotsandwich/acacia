@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Entity, Rect, RectInt, Vector2, Vector2Int};
@@ -221,7 +222,11 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
         .unwrap()
         .set_tile(Vector2Int::ZERO, TileCell2D::new(0))
         .unwrap();
-    let handle = world.get_component::<Tilemap2D>(entity).unwrap().tileset().clone();
+    let handle = world
+        .get_component::<Tilemap2D>(entity)
+        .unwrap()
+        .tileset_handle()
+        .clone();
     assert!(acacia_loader::engine::handle_reload_with(
         &handle,
         tileset(vec![full(5)], UVec2::splat(32))
@@ -249,7 +254,7 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tileset(Handle::new(AssetId::new()));
+        .set_tileset_handle(Handle::new(AssetId::new()));
     tilemap_navigation_sources_system(&mut world);
     assert!(world.get_component::<NavMeshSource2D>(entity).is_none());
 }

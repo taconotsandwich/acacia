@@ -1,3 +1,4 @@
+use crate::engine::Tilemap3DHandles;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 
@@ -53,7 +54,7 @@ fn spawn_tilemap(world: &mut World, tiles: Vec<TileDef3D>, cells: &[IVec3]) -> E
     acacia_loader::engine::handle_set_loading(&tileset);
     acacia_loader::engine::handle_set_loaded(&tileset, Tileset3D::new(tiles).unwrap());
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(tileset);
+    tilemap.set_tileset_handle(tileset);
     for &cell in cells {
         tilemap
             .set_tile(cell.to_script(), TileCell3D::new(0, CellOrientation::IDENTITY))

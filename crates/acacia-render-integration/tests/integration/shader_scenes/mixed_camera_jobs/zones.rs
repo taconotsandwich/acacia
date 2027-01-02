@@ -9,6 +9,7 @@ use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaColorGradingFeature, ColorGradingOverride};
 use acacia_render::{AcaciaRenderer, FrameTarget};
 use acacia_render3d::Camera3D;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 use glam::Vec3;
@@ -35,7 +36,7 @@ fn spawn_grey_zone(app: &mut App) {
                 size: Vector3::splat(10.0),
             })
             .with_layers(1)
-            .with_profile(loaded(profile)),
+            .with_profile_handle(loaded(profile)),
     );
     app.world.add_component(
         zone,

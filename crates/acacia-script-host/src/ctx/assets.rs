@@ -56,14 +56,6 @@ pub use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 #[derive(Debug)]
 pub struct Assets;
 
-/// The catalog marker used to load reusable node assets from a script plugin.
-#[derive(Debug)]
-pub struct NodeAsset;
-impl acacia_core::Resource for NodeAsset {}
-impl acacia_core::Asset for NodeAsset {
-    const TYPE_NAME: &'static str = "acacia.node.nodeasset";
-}
-
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
     AssetOpError, add_asset_ref, alloc_asset_handle, asset_path, binary_asset, dependency_at, dependency_count,
@@ -574,7 +566,7 @@ impl super::World {
     /// children.
     pub fn spawn(
         ctx: &mut super::ScriptCtx<'_>,
-        asset: &AssetHandle<NodeAsset>,
+        asset: &AssetHandle<acacia_node::NodeAsset>,
         options: SpawnOptions,
     ) -> Result<Entity, StatusCode> {
         if let Some(view) = ctx.declared_view() {

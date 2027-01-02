@@ -254,7 +254,7 @@ f 4 1 5 8
         };
 
         let prefab = load::<NodeAsset>(&app, "post.acacia").get().unwrap();
-        acacia_node::load_node_file_into_world(&mut app.world, &prefab.0).unwrap();
+        acacia_node::load_node_file_into_world(&mut app.world, acacia_node::engine::node_asset_file(&prefab)).unwrap();
         app.run_once();
         assert_eq!(mesh_state(&app, "block.obj"), None, "a server draws no prefab");
 

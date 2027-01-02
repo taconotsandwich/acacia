@@ -203,7 +203,7 @@ public class AssetRefTests
             state: () => AssetState.Loaded,
             bytes: () => [1, 2, 3]
         );
-        Assert.Equal(new byte[] { 1, 2, 3 }, bytesHandle.Bytes);
+        Assert.Equal(new byte[] { 1, 2, 3 }, bytesHandle.Bytes.ToArray());
         Assert.Throws<InvalidOperationException>(() => bytesHandle.Text);
         bytesHandle.Dispose();
         Assert.Throws<ObjectDisposedException>(() => bytesHandle.Bytes);

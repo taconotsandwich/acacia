@@ -1,4 +1,5 @@
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_zone::engine::ZoneProfileHandle;
 use std::{hint::black_box, time::Duration};
 
 use acacia_core::{AssetId, Entity, SettingOverride, Vector2, Vector3};
@@ -234,7 +235,7 @@ pub fn crowded_world() -> World {
             .with_priority((index * 7 % 13) as i32 - 6)
             .with_blend_distance(4.0)
             .with_weight(0.5 + offset * 0.5)
-            .with_profile(loaded(fog_profile(&world, offset)));
+            .with_profile_handle(loaded(fog_profile(&world, offset)));
         let entity = world.spawn();
         world.add_component(entity, zone);
         world.add_component(
@@ -266,7 +267,7 @@ pub fn crowded_world_2d() -> World {
             .with_priority((index * 7 % 13) as i32 - 6)
             .with_blend_distance(4.0)
             .with_weight(0.5 + offset * 0.5)
-            .with_profile(loaded(fog_profile(&world, offset)));
+            .with_profile_handle(loaded(fog_profile(&world, offset)));
         let entity = world.spawn();
         world.add_component(entity, zone);
         world.add_component(
@@ -299,7 +300,7 @@ pub fn crowded_multi_type_world_3d() -> (World, BenchBindings) {
                 .with_priority((index * 7 % 13) as i32 - 6)
                 .with_blend_distance(4.0)
                 .with_weight(0.5 + offset * 0.5)
-                .with_profile(handles[index % handles.len()].clone()),
+                .with_profile_handle(handles[index % handles.len()].clone()),
         );
         world.add_component(
             entity,
@@ -336,7 +337,7 @@ pub fn crowded_multi_type_world_2d() -> (World, BenchBindings) {
                 .with_priority((index * 7 % 13) as i32 - 6)
                 .with_blend_distance(4.0)
                 .with_weight(0.5 + offset * 0.5)
-                .with_profile(handles[index % handles.len()].clone()),
+                .with_profile_handle(handles[index % handles.len()].clone()),
         );
         world.add_component(
             entity,
@@ -402,7 +403,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
                 .with_blend_distance(blend_distance)
                 .with_weight(0.8)
                 .with_layers(1)
-                .with_profile(handles[idx].clone()),
+                .with_profile_handle(handles[idx].clone()),
         );
         world.add_component(
             e,
@@ -446,7 +447,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
                 .with_blend_distance(2.0)
                 .with_weight(0.75)
                 .with_layers(layers)
-                .with_profile(handles[i % handles.len()].clone()),
+                .with_profile_handle(handles[i % handles.len()].clone()),
         );
         world.add_component(
             e,
@@ -503,7 +504,7 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
                 .with_blend_distance(blend_distance)
                 .with_weight(0.8)
                 .with_layers(1)
-                .with_profile(handles[idx].clone()),
+                .with_profile_handle(handles[idx].clone()),
         );
         world.add_component(
             e,
@@ -542,7 +543,7 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
                 .with_blend_distance(2.0)
                 .with_weight(0.75)
                 .with_layers(layers)
-                .with_profile(handles[i % handles.len()].clone()),
+                .with_profile_handle(handles[i % handles.len()].clone()),
         );
         world.add_component(
             e,
@@ -583,7 +584,7 @@ pub fn complex_shapes_world_3d() -> (World, BenchBindings) {
                 .with_blend_distance(4.0)
                 .with_weight(0.5 + offset * 0.5)
                 .with_layers(1)
-                .with_profile(handles[index % handles.len()].clone()),
+                .with_profile_handle(handles[index % handles.len()].clone()),
         );
         world.add_component(
             e,
@@ -624,7 +625,7 @@ pub fn complex_shapes_world_2d() -> (World, BenchBindings) {
                 .with_blend_distance(4.0)
                 .with_weight(0.5 + offset * 0.5)
                 .with_layers(1)
-                .with_profile(handles[index % handles.len()].clone()),
+                .with_profile_handle(handles[index % handles.len()].clone()),
         );
         world.add_component(
             e,
@@ -800,7 +801,7 @@ impl DirtyProfileRig {
         let mut handle = None;
         world.query_each::<&Zone3D, acacia_ecs::Active, ()>(|zone| {
             if handle.is_none() {
-                handle = Some(zone.profile().clone());
+                handle = Some(zone.profile_handle().clone());
             }
         });
         let variants = [full_profile(&world, &b, 0.25, 0), full_profile(&world, &b, 0.75, 1)];
@@ -817,7 +818,7 @@ impl DirtyProfileRig {
         let mut handle = None;
         world.query_each::<&Zone2D, acacia_ecs::Active, ()>(|zone| {
             if handle.is_none() {
-                handle = Some(zone.profile().clone());
+                handle = Some(zone.profile_handle().clone());
             }
         });
         let variants = [full_profile(&world, &b, 0.25, 0), full_profile(&world, &b, 0.75, 1)];

@@ -6,6 +6,7 @@
 //!   player streams tile and C# `Terrain3D.SampleHeight` returns the exact
 //!   stored height.
 
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
@@ -146,7 +147,7 @@ pub(crate) fn spawn_terrain_with_source(app: &mut App, terrain_handle: Handle<Te
     app.world.add_component(
         terrain,
         Terrain3D::default()
-            .with_terrain_data(terrain_handle)
+            .with_terrain_data_handle(terrain_handle)
             .with_streaming_config(StreamingConfig {
                 load_distance: 128.0,
                 hysteresis_margin: 16.0,

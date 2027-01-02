@@ -1,6 +1,7 @@
 use super::*;
 use acacia_core::SettingOverride;
 use acacia_core::engine::ToGlam;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 
@@ -62,7 +63,7 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
         zone,
         Zone3D::default()
             .with_shape(ZoneShape3D::Sphere { radius: 2.0 })
-            .with_profile(profile),
+            .with_profile_handle(profile),
     );
     world.add_component(
         zone,

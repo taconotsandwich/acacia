@@ -1,6 +1,7 @@
 //! The UI package's canvases in a play session: what the Game View mirrors of
 //! them, and the documents they load at Play entry.
 
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -48,7 +49,7 @@ fn hydrate_documents(
     let mut pending = HashSet::new();
     world.for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_entity, canvas| {
         let id = canvas.document_id().id();
-        if id != AssetId::NIL && canvas.document_id().get().is_none() {
+        if id != AssetId::NIL && canvas.document_id_handle().get().is_none() {
             pending.insert(id);
         }
     });

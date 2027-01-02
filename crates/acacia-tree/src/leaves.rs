@@ -157,7 +157,7 @@ leaf_codec!(
     }
 );
 
-impl<T: Resource> TreeCodec for AssetRef<T> {
+impl<T: Asset> TreeCodec for AssetRef<T> {
     fn write(&mut self, _: &mut TreeWriter) -> Result<Value, TreeError> {
         Ok(Value::String(if self.is_nil() {
             String::new()

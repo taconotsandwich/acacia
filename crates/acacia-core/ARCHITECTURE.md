@@ -60,7 +60,7 @@ Package: `acacia-core`. Zone: runtime.
 ## Key types
 
 - `AssetId`: a UUID naming an asset. `AssetId::NIL` means none; the `Default` id is a fresh one, not nil.
-  `AssetRef<T>` is an `AssetId` typed by the `Resource` it names and serializes as the bare id, so
+  `AssetRef<T>` is an `AssetId` typed by the `Asset` it names and serializes as the bare id, so
   components store references in node files. `AssetTypeId` numbers asset types in first-use order, so it
   is valid only within one process.
 - `Entity` and `EntityId`: the runtime handle (index and generation in a `u64`) and the UUID that node

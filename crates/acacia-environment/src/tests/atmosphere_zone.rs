@@ -4,6 +4,7 @@ use acacia_core::AssetId;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_loader::Handle;
+use acacia_zone::engine::ZoneProfileHandle;
 #[cfg(feature = "authoring")]
 use acacia_zone::engine::encode_zone_profile;
 use acacia_zone::engine::insert_zone_override;
@@ -23,7 +24,7 @@ fn world(value: AtmosphereOverride, weight: f32) -> World {
     assert!(acacia_loader::engine::handle_set_loading(&profile));
     assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = world.spawn();
-    world.insert(zone, Zone3D::default().with_profile(profile).with_weight(weight));
+    world.insert(zone, Zone3D::default().with_profile_handle(profile).with_weight(weight));
     world.insert(zone, WorldTransform3D::default());
     acacia_zone::engine::prepare_zones(&mut world);
     world

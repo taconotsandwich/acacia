@@ -3,6 +3,7 @@ use acacia_editor::presentation::{
     asset_structure::AssetStructurePanel,
     inspector::{InspectorPanel, InspectorRow},
 };
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 fn panel(thread: &SessionThread) -> InspectorPanel {
     let snapshot = thread.handle().read().snapshot;
@@ -329,7 +330,7 @@ fn document_reload_discards_the_picker_and_restores_inspector_controls() {
         .world
         .get_component::<UICanvas>(entity)
         .unwrap()
-        .document_id()
+        .document_id_handle()
         .clone();
     assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
     app.world

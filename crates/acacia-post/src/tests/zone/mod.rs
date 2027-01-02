@@ -1,6 +1,7 @@
 use acacia_core::{AssetId, SettingBlend, Vector3};
 use acacia_loader::Handle;
 use acacia_render::engine::RhiRenderGraph;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_2d, query_zones_3d};
 use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
@@ -39,7 +40,7 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
             })
             .with_weight(weight)
             .with_layers(1)
-            .with_profile(loaded(profile)),
+            .with_profile_handle(loaded(profile)),
     );
     world.add_component(
         zone,
@@ -170,7 +171,7 @@ fn a_global_2d_zone_tunes_the_views_of_2d_cameras_only() {
         .unwrap();
         profile
     });
-    world.add_component(zone, Zone2D::default().with_profile(profile));
+    world.add_component(zone, Zone2D::default().with_profile_handle(profile));
     let tonemap = AcaciaTonemapFeature::new();
 
     view_at(&mut world, ZonePoint::Point2D(Vec2::new(-40.0, 7.0)), 1);

@@ -2,6 +2,7 @@
 //! active [`Tilemap3D`], holding one triangle surface per chunk and navigation
 //! area in tilemap-local space.
 
+use crate::engine::Tilemap3DHandles;
 use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -103,7 +104,7 @@ enum PlanOutcome {
 }
 
 fn tile_data_is_pending(world: &World, entity: Entity, tilemap: &Tilemap3D, server: Option<&AssetServer>) -> bool {
-    let handle = tilemap.tile_data();
+    let handle = tilemap.tile_data_handle();
     let id = handle.id();
     if id == acacia_core::AssetId::NIL || matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
         return false;
@@ -140,7 +141,7 @@ fn update_source(world: &mut World, entity: Entity) -> bool {
         let tilemap = query.get();
         let server = world.get_resource::<AssetServer>();
         let data_pending = tile_data_is_pending(world, entity, tilemap, server.as_deref());
-        let handle = tilemap.tileset();
+        let handle = tilemap.tileset_handle();
         let outcome = if handle.id() == acacia_core::AssetId::NIL
             || matches!(handle.state(), AssetState::Failed | AssetState::Missing)
         {

@@ -1,5 +1,6 @@
 use super::{CanvasMode, SIZE, gallery, render_configured};
 use acacia_core::Vector2;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_ui_paint::{UIDrawList, UIOverlayDrawList};
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::layout::ui_layout_system,
@@ -275,7 +276,7 @@ fn render_2x_canvas_text(
     world.add_component(
         entity,
         acacia_ui_mount::UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(scale_mode)
             .with_reference_resolution(Vector2::new(32.0, 32.0))

@@ -10,6 +10,7 @@
 //! The system is idempotent: once a tilemap has applied the `TileData2D` it
 //! references, the system is a no-op for it until the handle changes.
 
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_core::AssetId;
 use acacia_ecs::Component;
 use acacia_ecs::world::World;
@@ -32,7 +33,7 @@ impl HydratableTilemap for Tilemap2D {
     type Data = TileData2D;
 
     fn tile_data_handle(&self) -> &Handle<Self::Data> {
-        self.tile_data()
+        Tilemap2DHandles::tile_data_handle(self)
     }
 
     fn marker_tile_data(marker: &Self::Marker) -> AssetId {

@@ -8,6 +8,7 @@ use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::{encode_zone_profile, install_zones};
 use std::ptr::{null, null_mut};
 
@@ -289,7 +290,7 @@ fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
         let state = read_world(|w| {
             w.get_component::<Zone2D>(Entity::from(entity))
                 .unwrap()
-                .profile()
+                .profile_handle()
                 .state()
         })
         .unwrap();
@@ -299,7 +300,7 @@ fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
         let cleared = read_world(|w| {
             w.get_component::<Zone2D>(Entity::from(entity))
                 .unwrap()
-                .profile()
+                .profile_handle()
                 .state()
         })
         .unwrap();

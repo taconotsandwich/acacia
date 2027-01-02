@@ -70,7 +70,7 @@ fn mount(app: &mut App, document: Handle<NodeAsset>, window: WindowId) -> Entity
     app.world.add_component(
         entity,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(window)

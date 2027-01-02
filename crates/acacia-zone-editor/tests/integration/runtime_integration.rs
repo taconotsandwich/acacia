@@ -6,6 +6,7 @@ use acacia_core::{
 };
 use acacia_ecs::{Name, World, WorldTransform3D};
 use acacia_inspection::InspectionProvider;
+use acacia_zone::engine::ZoneProfileHandle;
 use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneResolveMode, ZoneShape3D};
 use acacia_zone_editor::debugger::report::{ZONE_INSPECTION_DOMAIN, ZoneDebugQueryRequest, ZoneDebugSourceKind};
@@ -76,7 +77,7 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
             .with_blend_distance(0.0)
             .with_weight(1.0)
             .with_layers(ZoneLayerMask::ALL.value())
-            .with_profile(handle),
+            .with_profile_handle(handle),
     );
     prepare_zones(&mut world);
 

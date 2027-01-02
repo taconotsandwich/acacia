@@ -1,6 +1,7 @@
 //! A terrain drawing into the image of a Camera3D.
 
 use acacia_core::engine::ToScript;
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 mod lighting;
 mod views;
 
@@ -95,7 +96,7 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
         app.world.add_component(
             terrain,
             Terrain3D::default()
-                .with_terrain_data(loaded(data))
+                .with_terrain_data_handle(loaded(data))
                 .with_world_origin_xz((centre - Vec2::splat(TILE_SIZE / 2.0)).to_script())
                 .with_clipmap_levels(1)
                 .with_clipmap_base_resolution(clipmap_base_resolution)
@@ -493,7 +494,7 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
     app.world.add_component(
         terrain,
         Terrain3D::default()
-            .with_terrain_data(loaded(data))
+            .with_terrain_data_handle(loaded(data))
             .with_world_origin_xz(Vector2::splat(-tile_size * 0.5))
             .with_clipmap_levels(4)
             .with_clipmap_base_resolution(32)
@@ -590,7 +591,7 @@ fn spawn_two_tile_step_terrain(app: &mut App, clipmap_levels: u32) -> acacia_cor
     app.world.add_component(
         terrain,
         Terrain3D::default()
-            .with_terrain_data(loaded(data))
+            .with_terrain_data_handle(loaded(data))
             .with_world_origin_xz(Vector2::new(-tile_size, -tile_size * 0.5))
             .with_clipmap_levels(clipmap_levels)
             .with_clipmap_base_resolution(64)
@@ -923,7 +924,7 @@ fn asset_server_loaded_single_tile_terrain_renders_non_empty_pixels() {
     app.world.add_component(
         terrain,
         Terrain3D::default()
-            .with_terrain_data(terrain_handle)
+            .with_terrain_data_handle(terrain_handle)
             .with_world_origin_xz(Vector2::splat(-TILE_SIZE * 0.5))
             .with_clipmap_levels(1)
             .with_clipmap_base_resolution(64)

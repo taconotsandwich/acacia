@@ -1,3 +1,4 @@
+use crate::engine::tilemap2d::Tilemap2DHandles;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Vector2Int};
 use acacia_loader::Handle;
@@ -52,8 +53,8 @@ fn metadata_changes_leave_the_cells_clean() {
     let observed = map.content_revision();
 
     map.set_projection(TilemapProjection::Isometric);
-    map.set_tileset(Handle::<Tileset2D>::new(AssetId::new()));
-    map.set_tile_data(Handle::<TileData2D>::new(AssetId::new()));
+    map.set_tileset_handle(Handle::<Tileset2D>::new(AssetId::new()));
+    map.set_tile_data_handle(Handle::<TileData2D>::new(AssetId::new()));
 
     assert_ne!(map.content_revision(), observed);
     assert_eq!(map.render_rows_since(observed), DirtyInvalidation::None);

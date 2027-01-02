@@ -1,6 +1,7 @@
 use super::*;
 use acacia_editor::session::EditorSession;
 use acacia_timeline_editor::session::TimelineEditing;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::path::PathBuf;
 
 pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity, PathBuf) {
@@ -265,7 +266,7 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
                     .world
                     .get_component::<UICanvas>(entity)
                     .unwrap()
-                    .document_id()
+                    .document_id_handle()
                     .clone();
                 assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
                 app.world

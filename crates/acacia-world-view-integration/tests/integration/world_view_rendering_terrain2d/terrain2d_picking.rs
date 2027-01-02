@@ -10,6 +10,7 @@ use acacia_terrain2d::ShapeAngleRange;
 use acacia_terrain2d::ShapeFill;
 use acacia_terrain2d::ShapePointStyle;
 use acacia_terrain2d::Terrain2D;
+use acacia_terrain2d::engine::Terrain2DProfileHandle;
 use glam::Vec2;
 
 /// Gives `terrain` straight sides through `positions`, each point in the default style.
@@ -31,7 +32,7 @@ fn clicking_inside_a_terrain2d_fill_selects_its_node() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new_without_gpu(256, 256);
     let mut terrain = Terrain2D::default();
-    terrain.set_profile(loaded(acacia_terrain2d::engine::new_shape_profile(
+    terrain.set_profile_handle(loaded(acacia_terrain2d::engine::new_shape_profile(
         ShapeFill {
             texture: Some(AssetId::new()),
             ..ShapeFill::default()
@@ -67,7 +68,7 @@ fn clicking_an_open_terrain2d_edge_selects_it() {
         100.0,
     );
     let mut terrain = Terrain2D::default();
-    terrain.set_profile(loaded(acacia_terrain2d::engine::new_shape_profile(
+    terrain.set_profile_handle(loaded(acacia_terrain2d::engine::new_shape_profile(
         ShapeFill::default(),
         vec![ShapeAngleRange {
             start: -45.0,

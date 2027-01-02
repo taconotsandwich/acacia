@@ -62,7 +62,7 @@ impl Importer for UIDocumentImporter {
         })?;
         let asset: NodeAsset = compile_ui_source(ctx.source_key().as_str(), &authored, &manifest)
             .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
-        let bytes = acacia_node::binary::write::write_binary(&asset.0)
+        let bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&asset))
             .map_err(|error| AssetRegistryError::Import(format!("failed to encode UI node asset: {error}")))?;
 
         acacia_import_core::typed::write_payload(ctx, NodeAsset::TYPE_NAME.to_string(), &bytes)

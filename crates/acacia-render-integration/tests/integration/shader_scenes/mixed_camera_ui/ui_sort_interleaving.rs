@@ -1,3 +1,4 @@
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
@@ -180,7 +181,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         &manifest,
     )
     .unwrap();
-    let doc_bytes = acacia_node::binary::write::write_binary(&doc.0).unwrap();
+    let doc_bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&doc)).unwrap();
     let doc_handle = app
         .world
         .resource::<AssetServer>()
@@ -191,7 +192,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     app.world.add_component(
         ui_entity,
         UICanvas::default()
-            .with_document_id(doc_handle)
+            .with_document_id_handle(doc_handle)
             .with_mode(RenderMode::WorldSpace)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)

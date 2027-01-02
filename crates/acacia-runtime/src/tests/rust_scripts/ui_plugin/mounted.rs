@@ -1,4 +1,5 @@
 use acacia_core::{Vector2, WindowId};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
@@ -177,7 +178,7 @@ fn build_conformance_ui_document() -> acacia_node::NodeAsset {
 
 fn canvas(app: &mut App, target_window: WindowId) -> Entity {
     let compiled = build_conformance_ui_document();
-    let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
+    let bytes = acacia_node::binary::write::write_binary(acacia_node::engine::node_asset_file(&compiled)).unwrap();
     let id = acacia_core::AssetId::new();
     let document = NodeAssetLoader.load(&bytes, &mut LoadContext::new(id)).unwrap();
     let handle = Handle::new(id);
@@ -187,7 +188,7 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
     app.world.add_component(
         entity,
         UICanvas::default()
-            .with_document_id(handle)
+            .with_document_id_handle(handle)
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(target_window)

@@ -2,6 +2,7 @@ use super::*;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Vector2;
 use acacia_editor_host::presentation::{self, EditorDomForwarder, EditorDomOp};
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 #[test]
 fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
@@ -17,7 +18,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
     app.world.add_component(
         canvas,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)

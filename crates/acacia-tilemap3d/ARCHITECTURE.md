@@ -30,7 +30,7 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 | `meshes`, `render`, `render_plugin` | Tile part mesh resolution, `Tilemap3DRenderCache`, `build_tilemap_3d_batches_system`, `TilemapRenderPlugin3D` |
 | `scene_tiles` | `sync_tilemap_3d_scene_tiles_system`, `TilemapSceneTileChild3D`, `TilemapSceneTileState3D` over `acacia-tilemap-core`'s `SceneTileInstances` |
 | `collision`, `navigation` | Chunk trimesh colliders (`generate_tilemap_3d_colliders_system`) and `NavMeshSource3D` triangle surfaces (`tilemap_3d_navigation_sources_system`) |
-| `engine`, `script` | Engine-internal accessors, byte codecs, raycast/world helpers and validated check/apply hooks; opt-in `Acacia.Engine.Tilemap3D` script surface |
+| `engine`, `script` | The loaded assets of a tilemap (`Tilemap3DHandles`), engine-internal accessors, byte codecs, raycast/world helpers and validated check/apply hooks; opt-in `Acacia.Engine.Tilemap3D` script surface |
 
 ## Key types
 

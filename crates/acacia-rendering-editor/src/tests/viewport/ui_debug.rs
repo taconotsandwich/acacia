@@ -1,5 +1,6 @@
 use super::ViewportRenderer;
 use acacia_ecs::IncludeInactive;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 
 impl ViewportRenderer {
     #[doc(hidden)]
@@ -44,7 +45,7 @@ impl ViewportRenderer {
             .world
             .for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_, canvas| {
                 canvases += 1;
-                loaded_documents += usize::from(canvas.document_id().get().is_some());
+                loaded_documents += usize::from(canvas.document_id_handle().get().is_some());
                 cached_documents += usize::from(
                     assets
                         .as_ref()

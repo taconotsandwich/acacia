@@ -3,6 +3,7 @@
 //! it through.
 
 use acacia_core::engine::ToScript;
+use acacia_tilemap3d::engine::Tilemap3DHandles;
 use std::collections::HashMap;
 
 use acacia_app::App;
@@ -90,7 +91,7 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
     // A 3x3 floor of unit boxes over four chunks; the cells at y = 0 span
     // y in [0, 1].
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_tileset(floor_tileset());
+    tilemap.set_tileset_handle(floor_tileset());
     for x in -1..=1 {
         for z in -1..=1 {
             tilemap

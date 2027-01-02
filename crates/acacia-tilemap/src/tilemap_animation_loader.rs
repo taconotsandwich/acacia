@@ -1,11 +1,9 @@
 use acacia_animation_core::PlaybackDirection;
 use acacia_core::AssetId;
-use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
 
-use crate::TileData2D;
 use crate::tilemap_animation::{TilemapAnimationClip, TilemapAnimationFrame};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -37,7 +35,7 @@ impl AssetLoader for TilemapAnimationClipLoader {
         let mut frame_durations = Vec::with_capacity(stored.frames.len());
         for frame in stored.frames {
             ctx.add_dependency(frame.tile_data);
-            frames.push(TilemapAnimationFrame::new(Handle::<TileData2D>::new(frame.tile_data)));
+            frames.push(TilemapAnimationFrame::new(acacia_core::AssetRef::new(frame.tile_data)));
             frame_durations.push(frame.duration);
         }
         TilemapAnimationClip::build(frames, frame_durations, stored.repeat_count, stored.direction)

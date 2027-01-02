@@ -12,6 +12,7 @@ use acacia_editor_host::world_view::extensions::{
 use acacia_editor_theme::viewport::rgba_u8;
 use acacia_render2d::PixelsPerUnit;
 use acacia_tilemap::Tilemap2D;
+use acacia_tilemap::engine::tilemap2d::Tilemap2DHandles;
 
 use super::geometry::grid_edges;
 
@@ -40,7 +41,7 @@ impl WorldViewExtension for TileGrid {
             let Some(transform) = world.get_component::<WorldTransform2D>(entity) else {
                 return;
             };
-            let Some(tileset) = resolve_world_view_asset(world, tilemap.tileset()) else {
+            let Some(tileset) = resolve_world_view_asset(world, tilemap.tileset_handle()) else {
                 return;
             };
             let ppu = ppu.0.abs().max(f32::EPSILON);

@@ -3,6 +3,7 @@ use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{Entity, Vector2, WindowId};
 use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_editor_ui::dock::EditorDock;
+use acacia_ui_mount::engine::UICanvasDocumentHandle;
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
 use extension_shortcuts::WINDOW;
 
@@ -315,7 +316,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     app.world.add_component(
         child,
         UICanvas::default()
-            .with_document_id(document)
+            .with_document_id_handle(document)
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)

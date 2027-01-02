@@ -4,6 +4,7 @@ use acacia_ffi_abi::{IdIn, IdOut, In, Out, required};
 use acacia_loader::Handle;
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 use acacia_terrain2d::TerrainError;
+use acacia_terrain2d::engine::Terrain2DProfileHandle;
 
 use crate::access::{get_property, mutate};
 use crate::types::invalid;
@@ -190,7 +191,7 @@ pub extern "C" fn acacia_terrain2d_set_profile(entity: FfiEntity, value: IdIn<'_
         };
         let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes));
         mutate(entity, move |terrain| {
-            terrain.set_profile(Handle::new(id));
+            terrain.set_profile_handle(Handle::new(id));
             Ok(())
         })
     })

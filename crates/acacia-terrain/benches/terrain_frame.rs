@@ -5,6 +5,7 @@
 //! waits for a disk.
 
 use acacia_core::engine::ToScript;
+use acacia_terrain::engine::terrain3d::TerrainDataHandle;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -130,7 +131,7 @@ impl Landscape {
         });
         let terrain = app.world.spawn();
         app.world
-            .insert(terrain, Terrain3D::default().with_terrain_data(ready(data)));
+            .insert(terrain, Terrain3D::default().with_terrain_data_handle(ready(data)));
         app.world.insert(terrain, Transform3D::identity());
         app.world.insert(terrain, Transform3D::identity().to_world());
         let camera = app.world.spawn();
