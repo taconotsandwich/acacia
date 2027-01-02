@@ -1,3 +1,4 @@
+#[cfg(feature = "plugin")]
 use acacia_core::engine::EntityBits;
 use serde_json::Value;
 

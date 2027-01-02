@@ -12,6 +12,7 @@ use acacia_audio_mixer::event::ducking::AudioDuckingMode;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToScript;
 
 fn options() -> AudioPlayOptions {

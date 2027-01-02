@@ -12,6 +12,7 @@ use acacia_audio_mixer::event::parameter::ParameterKind;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
 
 fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEventDefinition {

@@ -1,7 +1,10 @@
 use acacia_audio_core::AudioBusId;
 use acacia_audio_core::engine::RawId as _;
+use acacia_core::SettingOverride;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::engine::ToScript;
-use acacia_core::{SettingOverride, Vector3};
 use acacia_zone::ZoneOverride;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

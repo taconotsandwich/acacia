@@ -118,10 +118,8 @@ fn csharp_project(name: &str, file: &str, script: &str) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("imported.acaprj"),
-        format!(
-            "[project]\n[engine]\nversion = \"0.1.0\"\n\
-             [engine.packages]\nenabled = [\"acacia-script-cs\"]\n"
-        ),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();
     let csproj = acacia_project::scaffold::ensure_csproj(project.path(), name).unwrap();

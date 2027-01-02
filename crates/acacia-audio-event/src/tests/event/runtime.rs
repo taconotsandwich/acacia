@@ -2,8 +2,11 @@ use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
+use acacia_core::AssetId;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToScript;
-use acacia_core::{AssetId, Vector3};
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};

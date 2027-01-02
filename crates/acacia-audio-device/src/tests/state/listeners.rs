@@ -1,6 +1,7 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::engine::AudioClipInternal;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
 use acacia_core::engine::ToScript;
 

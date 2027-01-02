@@ -73,6 +73,7 @@ pub fn animator_2d_reset_graph_state(animator: &mut Animator2D) {
     animator.reset_graph_state();
 }
 
+#[cfg(feature = "render")]
 pub fn graph_2d_parameter_layout(graph: &AnimationGraph2D) -> &acacia_animation_core::ParameterLayout {
     &graph.parameter_layout
 }

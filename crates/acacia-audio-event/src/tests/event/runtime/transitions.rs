@@ -16,6 +16,7 @@ use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
 #[path = "transitions/bridge.rs"]
 mod bridge;

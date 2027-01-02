@@ -1,5 +1,7 @@
 use super::*;
-use acacia_core::{AssetId, Vector2};
+use acacia_core::AssetId;
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_node::{NodeDimension, NodeInstanceSource, NodeRole};
 
